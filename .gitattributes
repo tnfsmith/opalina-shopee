@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+# Files below are kept in the repository but left out of the release zip (git archive).
+/.github            export-ignore
+/bin                export-ignore
+/docs               export-ignore
+/tests              export-ignore
+/.editorconfig      export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/composer.json      export-ignore
+/composer.lock      export-ignore
+/phpcs.xml.dist     export-ignore
+/phpstan.neon.dist  export-ignore
+/phpunit.xml.dist   export-ignore
+/CHANGELOG.md       export-ignore

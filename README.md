@@ -1,0 +1,54 @@
+# Opalina Shopee Sync
+
+Plugin WordPress/WooCommerce **chỉ đọc**: đồng bộ toàn bộ dữ liệu của một gian hàng Shopee về website `opalina.vn` để truy xuất số liệu và báo cáo.
+
+- Sản phẩm và biến thể (giá, tồn kho, lượt bán, đánh giá)
+- Đơn hàng và dòng hàng, kèm thông tin người mua/người nhận
+- Tài chính từng đơn (escrow: tiền thực nhận, phí sàn, phí vận chuyển, voucher)
+- Trả hàng/hoàn tiền
+- Báo cáo trong WP Admin, xuất CSV, REST API cho Google Sheets/Looker Studio, WP-CLI
+- Khớp SKU với WooCommerce: so sánh tồn kho và doanh số giữa hai kênh
+
+Plugin **không** sửa bất cứ thứ gì trên Shopee. Dữ liệu Shopee nằm trong bảng riêng, không tạo đơn hay sản phẩm WooCommerce.
+
+## Yêu cầu
+
+| Thành phần | Phiên bản |
+|---|---|
+| WordPress | ≥ 6.5 |
+| WooCommerce | ≥ 8.0 (cung cấp Action Scheduler) |
+| PHP | ≥ 7.4 (khuyến nghị 8.1+), có OpenSSL |
+| MySQL / MariaDB | ≥ 5.7 / ≥ 10.3 |
+| Shopee Open Platform | App đã được duyệt, có quyền API Shop, Product, Order, Payment, Returns |
+
+## Cài đặt nhanh
+
+1. Tải `opalina-shopee-sync.zip` từ mục [Releases](../../releases), vào **Plugins → Add New → Upload Plugin**.
+2. **Nếu đang dùng snippet cũ "Opalina Shopee Reports", hãy tắt nó trước.** Plugin tự nhập cấu hình đã lưu của snippet nên không cần kết nối lại shop.
+3. Vào **Shopee → Cài đặt**, nhập Partner ID/Partner Key, bấm **Kết nối shop qua Shopee**.
+4. Backfill chạy nền. Theo dõi tiến độ ở **Shopee → Đồng bộ**.
+
+Hướng dẫn đầy đủ và checklist kiểm thử: [`docs/SETUP.md`](docs/SETUP.md). Kế hoạch và kiến trúc: [`docs/PLAN.md`](docs/PLAN.md).
+
+## Phát triển
+
+```bash
+composer install
+composer test      # PHPUnit
+composer phpcs     # WordPress Coding Standards + PHPCompatibilityWP
+composer phpstan   # Phân tích tĩnh
+```
+
+Quy trình làm việc:
+
+- Làm trên nhánh `feature/*`, mở PR vào `main`. CI phải xanh.
+- Phát hành: tăng phiên bản ở `opalina-shopee-sync.php` (header `Version` và hằng `OPL_SHOPEE_VERSION`), ghi `CHANGELOG.md`, rồi chạy `git tag vX.Y.Z && git push --tags`. GitHub Actions sẽ build zip và tạo Release.
+- Site đã cài plugin tự thấy bản cập nhật trong WP Admin. Vì repo private, cần thêm vào `wp-config.php`:
+
+  ```php
+  define( 'OPL_SHOPEE_GITHUB_TOKEN', 'github_pat_...' ); // fine-grained token, chỉ Contents: Read cho repo này
+  ```
+
+## Giấy phép
+
+GPL-2.0-or-later. Xem [LICENSE](LICENSE).
