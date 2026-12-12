@@ -1,0 +1,228 @@
+/**
+ * Opalina Shopee Sync – admin charts (no dependencies).
+ *
+ * <div class="opl-chart" data-chart='[{"label":"2026-01-01","orders":3,"value":1250000}]' data-unit="₫">
+ * Single-series column chart: ≤24px columns, 4px rounded tops, 2px gaps,
+ * hairline grid, per-column tooltip on hover/focus, plus a data table view.
+ */
+( function () {
+	'use strict';
+
+	var SVG_NS = 'http://www.w3.org/2000/svg';
+
+	function el( name, attrs, parent ) {
+		var node = document.createElementNS( SVG_NS, name );
+		Object.keys( attrs || {} ).forEach( function ( key ) {
+			node.setAttribute( key, attrs[ key ] );
+		} );
+		if ( parent ) {
+			parent.appendChild( node );
+		}
+		return node;
+	}
+
+	function fmtFull( value ) {
+		return Math.round( value ).toLocaleString( 'vi-VN' );
+	}
+
+	function fmtCompact( value ) {
+		var abs = Math.abs( value );
+		if ( abs >= 1e9 ) {
+			return trim( value / 1e9 ) + ' tỷ';
+		}
+		if ( abs >= 1e6 ) {
+			return trim( value / 1e6 ) + ' tr';
+		}
+		if ( abs >= 1e4 ) {
+			return trim( value / 1e3 ) + 'N';
+		}
+		return fmtFull( value );
+	}
+
+	function trim( n ) {
+		return ( Math.round( n * 10 ) / 10 ).toLocaleString( 'vi-VN' );
+	}
+
+	function niceMax( max ) {
+		if ( max <= 0 ) {
+			return 1;
+		}
+		var exp = Math.pow( 10, Math.floor( Math.log10( max ) ) );
+		var steps = [ 1, 2, 2.5, 5, 10 ];
+		for ( var i = 0; i < steps.length; i++ ) {
+			if ( steps[ i ] * exp >= max ) {
+				return steps[ i ] * exp;
+			}
+		}
+		return 10 * exp;
+	}
+
+	function dateLabel( iso ) {
+		var p = String( iso ).split( '-' );
+		return p.length === 3 ? p[ 2 ] + '/' + p[ 1 ] : String( iso );
+	}
+
+	function render( box, data, unit ) {
+		while ( box.firstChild ) {
+			box.removeChild( box.firstChild );
+		}
+		var width = Math.max( 280, box.clientWidth );
+		var height = 240;
+		var pad = { top: 12, right: 8, bottom: 26, left: 56 };
+		var plotW = width - pad.left - pad.right;
+		var plotH = height - pad.top - pad.bottom;
+		var max = niceMax( data.reduce( function ( m, d ) {
+			return Math.max( m, Number( d.value ) || 0 );
+		}, 0 ) );
+
+		var svg = el( 'svg', {
+			width: width,
+			height: height,
+			viewBox: '0 0 ' + width + ' ' + height,
+			role: 'img',
+			'aria-label': 'Doanh số theo ngày, ' + data.length + ' ngày',
+			class: 'opl-chart__svg',
+		}, box );
+
+		// Gridlines + y ticks (4 steps, clean numbers).
+		for ( var t = 0; t <= 4; t++ ) {
+			var v = ( max / 4 ) * t;
+			var y = pad.top + plotH - ( v / max ) * plotH;
+			el( 'line', { x1: pad.left, x2: width - pad.right, y1: y, y2: y, class: t === 0 ? 'opl-chart__base' : 'opl-chart__grid' }, svg );
+			var tick = el( 'text', { x: pad.left - 8, y: y + 4, 'text-anchor': 'end', class: 'opl-chart__tick' }, svg );
+			tick.textContent = fmtCompact( v );
+		}
+
+		var slot = plotW / Math.max( 1, data.length );
+		var barW = Math.max( 1, Math.min( 24, slot - 2 ) );
+		var radius = Math.min( 4, barW / 2 );
+		var labelEvery = Math.max( 1, Math.ceil( data.length / Math.floor( plotW / 48 ) ) );
+
+		var tip = document.createElement( 'div' );
+		tip.className = 'opl-chart__tip';
+		tip.setAttribute( 'role', 'status' );
+		tip.hidden = true;
+		box.appendChild( tip );
+
+		data.forEach( function ( d, i ) {
+			var value = Number( d.value ) || 0;
+			var x = pad.left + i * slot + ( slot - barW ) / 2;
+			var h = ( value / max ) * plotH;
+			var base = pad.top + plotH;
+
+			var g = el( 'g', { class: 'opl-chart__col', tabindex: 0, 'aria-label': d.label + ': ' + fmtFull( value ) + ' ' + unit + ', ' + d.orders + ' đơn' }, svg );
+			// Hit target: the whole slot, taller than the mark.
+			el( 'rect', { x: pad.left + i * slot, y: pad.top, width: slot, height: plotH, class: 'opl-chart__hit' }, g );
+			if ( h > 0 ) {
+				var r = Math.min( radius, h );
+				// Rounded data-end (top), square at the baseline.
+				var path = 'M' + x + ',' + base +
+					'V' + ( base - h + r ) +
+					'Q' + x + ',' + ( base - h ) + ' ' + ( x + r ) + ',' + ( base - h ) +
+					'H' + ( x + barW - r ) +
+					'Q' + ( x + barW ) + ',' + ( base - h ) + ' ' + ( x + barW ) + ',' + ( base - h + r ) +
+					'V' + base + 'Z';
+				el( 'path', { d: path, class: 'opl-chart__bar' }, g );
+			}
+
+			if ( i % labelEvery === 0 ) {
+				var lab = el( 'text', { x: x + barW / 2, y: height - 8, 'text-anchor': 'middle', class: 'opl-chart__tick' }, svg );
+				lab.textContent = dateLabel( d.label );
+			}
+
+			function show() {
+				while ( tip.firstChild ) {
+					tip.removeChild( tip.firstChild );
+				}
+				var strong = document.createElement( 'strong' );
+				strong.textContent = fmtFull( value ) + ' ' + unit;
+				var line = document.createElement( 'div' );
+				line.textContent = d.orders + ' đơn · ' + dateLabel( d.label ) + '/' + String( d.label ).slice( 0, 4 );
+				tip.appendChild( strong );
+				tip.appendChild( line );
+				tip.hidden = false;
+				var left = Math.min( Math.max( 0, x + barW / 2 - 70 ), width - 150 );
+				tip.style.left = left + 'px';
+				tip.style.top = Math.max( 0, base - h - 52 ) + 'px';
+				g.classList.add( 'is-active' );
+			}
+			function hide() {
+				tip.hidden = true;
+				g.classList.remove( 'is-active' );
+			}
+			g.addEventListener( 'pointerenter', show );
+			g.addEventListener( 'pointerleave', hide );
+			g.addEventListener( 'focus', show );
+			g.addEventListener( 'blur', hide );
+		} );
+
+		// Table view: every value reachable without hovering.
+		var details = document.createElement( 'details' );
+		details.className = 'opl-chart__table';
+		var summary = document.createElement( 'summary' );
+		summary.textContent = 'Xem bảng số liệu';
+		details.appendChild( summary );
+		var table = document.createElement( 'table' );
+		table.className = 'widefat striped';
+		var head = table.createTHead().insertRow();
+		[ 'Ngày', 'Số đơn', 'Doanh số (' + unit + ')' ].forEach( function ( text, idx ) {
+			var th = document.createElement( 'th' );
+			th.textContent = text;
+			if ( idx > 0 ) {
+				th.className = 'num';
+			}
+			head.appendChild( th );
+		} );
+		var body = table.createTBody();
+		data.forEach( function ( d ) {
+			var row = body.insertRow();
+			[ d.label, String( d.orders ), fmtFull( Number( d.value ) || 0 ) ].forEach( function ( text, idx ) {
+				var cell = row.insertCell();
+				cell.textContent = text;
+				if ( idx > 0 ) {
+					cell.className = 'num';
+				}
+			} );
+		} );
+		details.appendChild( table );
+		box.appendChild( details );
+	}
+
+	function init() {
+		var boxes = document.querySelectorAll( '.opl-chart[data-chart]' );
+		Array.prototype.forEach.call( boxes, function ( box ) {
+			var data;
+			try {
+				data = JSON.parse( box.getAttribute( 'data-chart' ) || '[]' );
+			} catch ( e ) {
+				return;
+			}
+			if ( ! Array.isArray( data ) || ! data.length ) {
+				box.textContent = 'Chưa có dữ liệu.';
+				return;
+			}
+			var unit = box.getAttribute( 'data-unit' ) || '';
+			var open = false;
+			var draw = function () {
+				var current = box.querySelector( '.opl-chart__table' );
+				open = !! ( current && current.open );
+				render( box, data, unit );
+				if ( open ) {
+					box.querySelector( '.opl-chart__table' ).open = true;
+				}
+			};
+			draw();
+			var timer;
+			window.addEventListener( 'resize', function () {
+				clearTimeout( timer );
+				timer = setTimeout( draw, 150 );
+			} );
+		} );
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', init );
+	} else {
+		init();
+	}
+}() );

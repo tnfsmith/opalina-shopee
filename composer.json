@@ -1,0 +1,41 @@
+{
+  "name": "opalina/opalina-shopee-sync",
+  "description": "Read-only Shopee to WordPress/WooCommerce sync and reporting for opalina.vn.",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=7.4"
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Opalina\\ShopeeSync\\": "src/",
+      "Opalina\\ShopeeSync\\Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "platform": {
+      "php": "7.4.33"
+    },
+    "sort-packages": true,
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "phpcs": "phpcs",
+    "phpcbf": "phpcbf",
+    "phpstan": "phpstan analyse --memory-limit=1G"
+  },
+  "require-dev": {
+    "dealerdirect/phpcodesniffer-composer-installer": "*",
+    "php-stubs/woocommerce-stubs": "*",
+    "php-stubs/wp-cli-stubs": "*",
+    "phpcompatibility/phpcompatibility-wp": "*",
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^9.6",
+    "squizlabs/php_codesniffer": "^3.10",
+    "szepeviktor/phpstan-wordpress": "^2.0",
+    "wp-coding-standards/wpcs": "^3.1"
+  }
+}

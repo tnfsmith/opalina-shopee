@@ -25,8 +25,8 @@ Plugin **không** sửa bất cứ thứ gì trên Shopee. Dữ liệu Shopee n�
 
 1. Tải `opalina-shopee-sync.zip` từ mục [Releases](../../releases), vào **Plugins → Add New → Upload Plugin**.
 2. **Nếu đang dùng snippet cũ "Opalina Shopee Reports", hãy tắt nó trước.** Plugin tự nhập cấu hình đã lưu của snippet nên không cần kết nối lại shop.
-3. Vào **Shopee → Cài đặt**, nhập Partner ID/Partner Key, bấm **Kết nối shop qua Shopee**.
-4. Backfill chạy nền. Theo dõi tiến độ ở **Shopee → Đồng bộ**.
+3. Vào **Shopee Sync → Cài đặt**, nhập Partner ID/Partner Key, bấm **Kết nối shop qua Shopee**.
+4. Backfill chạy nền. Theo dõi tiến độ ở **Shopee Sync → Đồng bộ**.
 
 Hướng dẫn đầy đủ và checklist kiểm thử: [`docs/SETUP.md`](docs/SETUP.md). Kế hoạch và kiến trúc: [`docs/PLAN.md`](docs/PLAN.md).
 

@@ -1,0 +1,413 @@
+<?php
+/**
+ * Background jobs on Action Scheduler. Every run works for a short time
+ * budget, saves its position and schedules a continuation when unfinished.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Sync;
+
+use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Support\SyncException;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Scheduler {
+
+	const GROUP = 'opalina-shopee';
+
+	const H_ORDERS           = 'opl_shopee_orders_incremental';
+	const H_ORDERS_BACKFILL  = 'opl_shopee_orders_backfill';
+	const H_PRODUCTS         = 'opl_shopee_products_incremental';
+	const H_PRODUCTS_FULL    = 'opl_shopee_products_full';
+	const H_RETURNS          = 'opl_shopee_returns_incremental';
+	const H_RETURNS_BACKFILL = 'opl_shopee_returns_backfill';
+	const H_ESCROW           = 'opl_shopee_escrow';
+	const H_SHOP_INFO        = 'opl_shopee_shop_info';
+	const H_MAINTENANCE      = 'opl_shopee_maintenance';
+	const H_PUSH             = 'opl_shopee_push_queue';
+
+	/** Hook định kỳ => khóa cài đặt (phút) hoặc số phút cố định. */
+	const RECURRING = [
+		self::H_ORDERS        => 'orders_interval',
+		self::H_ESCROW        => 'escrow_interval',
+		self::H_PRODUCTS      => 'products_interval',
+		self::H_RETURNS       => 'returns_interval',
+		self::H_SHOP_INFO     => 720,
+		self::H_PRODUCTS_FULL => 1440,
+		self::H_MAINTENANCE   => 1440,
+	];
+
+	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
+	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_PUSH ];
+
+	const LABELS = [
+		self::H_ORDERS           => 'Đơn hàng (cập nhật mới)',
+		self::H_ORDERS_BACKFILL  => 'Đơn hàng (lịch sử)',
+		self::H_ESCROW           => 'Doanh thu / phí (escrow)',
+		self::H_PRODUCTS         => 'Sản phẩm (cập nhật mới)',
+		self::H_PRODUCTS_FULL    => 'Sản phẩm (quét toàn bộ)',
+		self::H_RETURNS          => 'Trả hàng / hoàn tiền (cập nhật mới)',
+		self::H_RETURNS_BACKFILL => 'Trả hàng / hoàn tiền (lịch sử)',
+		self::H_SHOP_INFO        => 'Thông tin shop',
+		self::H_PUSH             => 'Hàng đợi push',
+		self::H_MAINTENANCE      => 'Dọn dẹp',
+	];
+
+	/** Tên ngắn dùng cho WP-CLI / nút "Chạy ngay". */
+	const JOBS = [
+		'orders'           => self::H_ORDERS,
+		'orders-backfill'  => self::H_ORDERS_BACKFILL,
+		'escrow'           => self::H_ESCROW,
+		'products'         => self::H_PRODUCTS,
+		'products-full'    => self::H_PRODUCTS_FULL,
+		'returns'          => self::H_RETURNS,
+		'returns-backfill' => self::H_RETURNS_BACKFILL,
+		'shop-info'        => self::H_SHOP_INFO,
+		'push'             => self::H_PUSH,
+		'maintenance'      => self::H_MAINTENANCE,
+	];
+
+	const STATUS_PREFIX    = 'opl_shopee_job_';
+	const INTERVALS_OPTION = 'opl_shopee_schedule_intervals';
+	const CHECK_TRANSIENT  = 'opl_shopee_schedules_checked';
+
+	/** Thời gian làm việc mỗi lượt (giây). */
+	const BUDGET = 20;
+
+	/** Sau chừng này lần lỗi liên tiếp thì ngừng tự lên lịch lại và cảnh báo. */
+	const MAX_FAILS = 8;
+
+	/** @var Plugin */
+	private $plugin;
+
+	public function __construct( Plugin $plugin ) {
+		$this->plugin = $plugin;
+	}
+
+	public function register(): void {
+		foreach ( self::hooks() as $hook ) {
+			add_action(
+				$hook,
+				function () use ( $hook ) {
+					$this->run( $hook );
+				}
+			);
+		}
+		add_action( 'init', [ $this, 'maybe_ensure_schedules' ], 30 );
+	}
+
+	/**
+	 * @return string[]
+	 */
+	public static function hooks(): array {
+		return array_merge( array_keys( self::RECURRING ), self::CHAINED );
+	}
+
+	public static function available(): bool {
+		return function_exists( 'as_schedule_recurring_action' )
+			&& function_exists( 'as_has_scheduled_action' )
+			&& function_exists( 'as_get_scheduled_actions' )
+			&& did_action( 'action_scheduler_init' ) > 0;
+	}
+
+	public function maybe_ensure_schedules(): void {
+		if ( ! self::available() || get_transient( self::CHECK_TRANSIENT ) ) {
+			return;
+		}
+		set_transient( self::CHECK_TRANSIENT, 1, 10 * MINUTE_IN_SECONDS );
+		$this->ensure_schedules();
+	}
+
+	/**
+	 * Create / update / remove recurring actions to match settings and state.
+	 */
+	public function ensure_schedules(): void {
+		if ( ! self::available() ) {
+			return;
+		}
+		$blocked = '' !== $this->plugin->sync_blocker();
+		$saved   = get_option( self::INTERVALS_OPTION, [] );
+		$saved   = is_array( $saved ) ? $saved : [];
+		$current = [];
+		$i       = 0;
+		foreach ( self::RECURRING as $hook => $setting ) {
+			++$i;
+			if ( $blocked && self::H_MAINTENANCE !== $hook ) {
+				if ( as_has_scheduled_action( $hook, null, self::GROUP ) ) {
+					as_unschedule_all_actions( $hook, [], self::GROUP );
+				}
+				continue;
+			}
+			$interval         = $this->interval( $hook ) * MINUTE_IN_SECONDS;
+			$current[ $hook ] = $interval;
+			$exists           = as_has_scheduled_action( $hook, [], self::GROUP );
+			if ( $exists && (int) ( $saved[ $hook ] ?? 0 ) === $interval ) {
+				continue;
+			}
+			as_unschedule_all_actions( $hook, [], self::GROUP );
+			as_schedule_recurring_action( time() + 30 * $i, $interval, $hook, [], self::GROUP );
+		}
+		update_option( self::INTERVALS_OPTION, $current, false );
+
+		if ( $blocked ) {
+			foreach ( self::CHAINED as $hook ) {
+				as_unschedule_all_actions( $hook, [], self::GROUP );
+			}
+			return;
+		}
+		// Tiếp tục các tác vụ lịch sử chưa xong (vd. sau khi tạm dừng / kết nối lại).
+		$shop = $this->plugin->connected_shop();
+		if ( $shop ) {
+			foreach ( [
+				self::H_ORDERS_BACKFILL  => 'orders_backfill',
+				self::H_RETURNS_BACKFILL => 'returns_backfill',
+			] as $hook => $job ) {
+				$state = $this->plugin->state()->get( $shop['env'], $shop['shop_id'], $job );
+				if ( empty( $state['done'] ) ) {
+					$this->enqueue( $hook, 15 );
+				}
+			}
+		}
+		if ( PushQueue::size() > 0 ) {
+			$this->enqueue( self::H_PUSH, 15 );
+		}
+	}
+
+	/** Minutes between runs of a recurring hook. */
+	public function interval( string $hook ): int {
+		$setting = self::RECURRING[ $hook ] ?? 60;
+		$minutes = is_int( $setting ) ? $setting : (int) $this->plugin->settings()->get( $setting );
+		return max( 5, $minutes );
+	}
+
+	/**
+	 * Run a job for one time budget.
+	 *
+	 * @param int|null $budget Seconds (default BUDGET; WP-CLI passes more).
+	 * @return bool|null true finished, false unfinished, null skipped/failed.
+	 */
+	public function run( string $hook, ?int $budget = null, bool $reschedule = true ): ?bool {
+		if ( ! isset( self::LABELS[ $hook ] ) ) {
+			return null;
+		}
+		$started  = microtime( true );
+		$deadline = time() + $this->budget( $budget );
+
+		if ( self::H_MAINTENANCE !== $hook ) {
+			$blocker = $this->plugin->sync_blocker();
+			if ( '' !== $blocker ) {
+				$this->record( $hook, 'skipped', $blocker, $started );
+				return null;
+			}
+		}
+		$lock = 'job_' . $hook;
+		if ( ! $this->plugin->lock()->acquire( $lock, 900 ) ) {
+			$this->record( $hook, 'busy', 'Một lượt khác của tác vụ này đang chạy.', $started );
+			if ( $reschedule && in_array( $hook, self::CHAINED, true ) ) {
+				$this->enqueue( $hook, 120 );
+			}
+			return null;
+		}
+		try {
+			$done = $this->dispatch( $hook, $deadline );
+			$this->record( $hook, $done ? 'ok' : 'partial', '', $started );
+			if ( $reschedule && ! $done ) {
+				$this->continue_later( $hook, 5 );
+			}
+			if ( $reschedule && $done && in_array( $hook, [ self::H_ORDERS, self::H_ORDERS_BACKFILL ], true ) ) {
+				$this->continue_later( self::H_ESCROW, 30 );
+			}
+			return $done;
+		} catch ( \Throwable $e ) {
+			$this->failed( $hook, $e, $started, $reschedule );
+			return null;
+		} finally {
+			$this->plugin->lock()->release( $lock );
+		}
+	}
+
+	/**
+	 * @throws SyncException On errors.
+	 */
+	private function dispatch( string $hook, int $deadline ): bool {
+		if ( self::H_MAINTENANCE === $hook ) {
+			$this->ensure_schedules();
+			return ( new Maintenance( $this->plugin->settings(), $this->plugin->logger() ) )->run();
+		}
+		$ctx = $this->plugin->context();
+		switch ( $hook ) {
+			case self::H_ORDERS:
+				return ( new OrderSync( $ctx ) )->incremental( $deadline );
+			case self::H_ORDERS_BACKFILL:
+				return ( new OrderSync( $ctx ) )->backfill( $deadline );
+			case self::H_ESCROW:
+				return ( new EscrowSync( $ctx ) )->run( $deadline );
+			case self::H_PRODUCTS:
+				return ( new ProductSync( $ctx ) )->incremental( $deadline );
+			case self::H_PRODUCTS_FULL:
+				return ( new ProductSync( $ctx ) )->full( $deadline );
+			case self::H_RETURNS:
+				return ( new ReturnSync( $ctx ) )->incremental( $deadline );
+			case self::H_RETURNS_BACKFILL:
+				return ( new ReturnSync( $ctx ) )->backfill( $deadline );
+			case self::H_SHOP_INFO:
+				return ( new ShopInfoJob( $ctx ) )->run();
+			case self::H_PUSH:
+				return ( new PushQueue( $ctx ) )->process( $deadline );
+		}
+		throw new SyncException( 'Tác vụ không hợp lệ: ' . $hook );
+	}
+
+	private function failed( string $hook, \Throwable $e, float $started, bool $reschedule ): void {
+		$status = $this->status( $hook );
+		$fails  = (int) ( $status['fails'] ?? 0 ) + 1;
+		$this->record( $hook, 'error', $e->getMessage(), $started, $fails );
+
+		$context = $e instanceof ApiException ? $e->context() : [ 'type' => get_class( $e ) ];
+		if ( ! $e instanceof SyncException ) {
+			$context['at'] = basename( $e->getFile() ) . ':' . $e->getLine();
+		}
+		$this->plugin->logger()->error( 'sync', self::LABELS[ $hook ] . ': ' . $e->getMessage(), $context );
+
+		$auth_error = $e instanceof ApiException && $e->is_auth_error();
+		if ( $fails >= self::MAX_FAILS ) {
+			$this->plugin->notifier()->alert( 'job_' . $hook, 'Tác vụ "' . self::LABELS[ $hook ] . '" lỗi ' . $fails . ' lần liên tiếp: ' . $e->getMessage() );
+			return;
+		}
+		if ( ! $reschedule || $auth_error ) {
+			return;
+		}
+		$retryable = $e instanceof SyncException && $e->is_retryable();
+		if ( $retryable || in_array( $hook, self::CHAINED, true ) ) {
+			$rate_limited = $e instanceof SyncException && $e->is_rate_limited();
+			$this->continue_later( $hook, $rate_limited ? 120 : ( $retryable ? 300 : 900 ) );
+		}
+	}
+
+	private function budget( ?int $budget ): int {
+		$budget = $budget ?? (int) apply_filters( 'opl_shopee_job_budget', self::BUDGET );
+		$max    = (int) ini_get( 'max_execution_time' );
+		if ( $max > 0 ) {
+			$budget = min( $budget, max( 5, $max - 15 ) );
+		}
+		return max( 5, $budget );
+	}
+
+	/** Continuations of recurring hooks carry an argument so they never clash with the recurring action. */
+	public function continue_later( string $hook, int $delay ): void {
+		$this->enqueue( $hook, $delay, isset( self::RECURRING[ $hook ] ) ? [ 'continue' ] : [] );
+	}
+
+	/**
+	 * Schedule a single run unless one is already pending.
+	 *
+	 * @param array<int|string,mixed> $args Args.
+	 */
+	public function enqueue( string $hook, int $delay = 0, array $args = [] ): bool {
+		if ( ! self::available() ) {
+			return false;
+		}
+		if ( $this->has_pending( $hook, $args ) ) {
+			return true;
+		}
+		return (bool) as_schedule_single_action( time() + max( 0, $delay ), $hook, $args, self::GROUP );
+	}
+
+	/**
+	 * Pending only: a running action must be able to schedule its own continuation.
+	 *
+	 * @param array<int|string,mixed> $args Args.
+	 */
+	public function has_pending( string $hook, array $args = [] ): bool {
+		$ids = as_get_scheduled_actions(
+			[
+				'hook'     => $hook,
+				'args'     => $args,
+				'group'    => self::GROUP,
+				'status'   => \ActionScheduler_Store::STATUS_PENDING,
+				'per_page' => 1,
+			],
+			'ids'
+		);
+		return ! empty( $ids );
+	}
+
+	/** Run soon in the background (admin "Chạy ngay"). */
+	public function run_soon( string $hook ): bool {
+		return $this->enqueue( $hook, 0, isset( self::RECURRING[ $hook ] ) ? [ 'continue' ] : [] );
+	}
+
+	public function on_connected(): void {
+		delete_transient( self::CHECK_TRANSIENT );
+		foreach ( self::hooks() as $hook ) {
+			delete_option( self::STATUS_PREFIX . $hook );
+		}
+		$this->ensure_schedules();
+		$this->enqueue( self::H_SHOP_INFO, 0, [ 'continue' ] );
+		$this->enqueue( self::H_PRODUCTS_FULL, 20, [ 'continue' ] );
+		$this->enqueue( self::H_ORDERS, 40, [ 'continue' ] );
+	}
+
+	/**
+	 * @param string $what orders|returns.
+	 */
+	public function restart_backfill( string $what ): void {
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			return;
+		}
+		$job  = 'returns' === $what ? 'returns_backfill' : 'orders_backfill';
+		$hook = 'returns' === $what ? self::H_RETURNS_BACKFILL : self::H_ORDERS_BACKFILL;
+		$this->plugin->state()->delete( $shop['env'], $shop['shop_id'], $job );
+		delete_option( self::STATUS_PREFIX . $hook );
+		$this->enqueue( $hook, 0 );
+	}
+
+	/**
+	 * @return array<string,mixed> status, message, last_run, duration, fails, last_ok.
+	 */
+	public function status( string $hook ): array {
+		$status = get_option( self::STATUS_PREFIX . $hook, [] );
+		return is_array( $status ) ? $status : [];
+	}
+
+	/**
+	 * @return int|null Next run timestamp.
+	 */
+	public function next_run( string $hook ): ?int {
+		if ( ! self::available() ) {
+			return null;
+		}
+		$next = as_next_scheduled_action( $hook, null, self::GROUP );
+		return is_int( $next ) ? $next : ( true === $next ? time() : null );
+	}
+
+	private function record( string $hook, string $status, string $message, float $started, int $fails = 0 ): void {
+		$prev = $this->status( $hook );
+		update_option(
+			self::STATUS_PREFIX . $hook,
+			[
+				'status'   => $status,
+				'message'  => mb_substr( $message, 0, 500 ),
+				'last_run' => time(),
+				'duration' => round( microtime( true ) - $started, 1 ),
+				'fails'    => 'error' === $status ? $fails : ( in_array( $status, [ 'skipped', 'busy' ], true ) ? (int) ( $prev['fails'] ?? 0 ) : 0 ),
+				'last_ok'  => in_array( $status, [ 'ok', 'partial' ], true ) ? time() : (int) ( $prev['last_ok'] ?? 0 ),
+			],
+			false
+		);
+		if ( in_array( $status, [ 'ok', 'partial' ], true ) && ! empty( $prev['fails'] ) ) {
+			$this->plugin->notifier()->clear( 'job_' . $hook );
+		}
+	}
+
+	public static function unschedule_all(): void {
+		if ( function_exists( 'as_unschedule_all_actions' ) ) {
+			as_unschedule_all_actions( '', [], self::GROUP );
+		}
+		delete_transient( self::CHECK_TRANSIENT );
+	}
+}

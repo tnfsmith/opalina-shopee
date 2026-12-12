@@ -1,0 +1,52 @@
+<?php
+/**
+ * Unit-test bootstrap: minimal WordPress function stubs (no database).
+ *
+ * @package OpalinaShopeeSync
+ */
+
+define( 'ABSPATH', __DIR__ . '/' );
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS', 3600 );
+define( 'DAY_IN_SECONDS', 86400 );
+define( 'OPL_SHOPEE_VERSION', 'test' );
+
+require dirname( __DIR__ ) . '/vendor/autoload.php';
+
+if ( ! function_exists( 'wp_salt' ) ) {
+	function wp_salt( $scheme = 'auth' ) {
+		return 'test-salt-' . $scheme;
+	}
+}
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $data, $options = 0, $depth = 512 ) {
+		return json_encode( $data, $options, $depth );
+	}
+}
+if ( ! function_exists( 'wp_timezone' ) ) {
+	function wp_timezone() {
+		return new DateTimeZone( 'Asia/Ho_Chi_Minh' );
+	}
+}
+if ( ! function_exists( 'wp_date' ) ) {
+	function wp_date( $format, $timestamp = null, $timezone = null ) {
+		$date = new DateTimeImmutable( '@' . ( $timestamp ?? time() ) );
+		return $date->setTimezone( $timezone ?? wp_timezone() )->format( $format );
+	}
+}
+if ( ! function_exists( 'wp_check_invalid_utf8' ) ) {
+	function wp_check_invalid_utf8( $text, $strip = false ) {
+		return mb_check_encoding( (string) $text, 'UTF-8' ) ? (string) $text : '';
+	}
+}
+if ( ! function_exists( 'get_option' ) ) {
+	function get_option( $name, $default_value = false ) {
+		return $GLOBALS['opl_test_options'][ $name ] ?? $default_value;
+	}
+}
+if ( ! function_exists( 'update_option' ) ) {
+	function update_option( $name, $value, $autoload = null ) {
+		$GLOBALS['opl_test_options'][ $name ] = $value;
+		return true;
+	}
+}

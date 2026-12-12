@@ -1,0 +1,170 @@
+<?php
+/**
+ * App credentials, shop connection, sync settings, data removal.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Admin\Pages;
+
+use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Api\Environment;
+use Opalina\ShopeeSync\Auth\CredentialStore;
+use Opalina\ShopeeSync\Auth\OAuthController;
+use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Db\ShopRepository;
+use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Push\PushController;
+use Opalina\ShopeeSync\Support\Settings;
+
+defined( 'ABSPATH' ) || exit;
+
+final class SettingsPage extends BasePage {
+
+	const SLUG = 'opl-shopee-settings';
+
+	public function render(): void {
+		$this->guard( Caps::MANAGE );
+		Html::page_start( 'Shopee – Cài đặt' );
+		if ( Plugin::legacy_active() ) {
+			echo '<div class="notice notice-error inline"><p>Snippet cũ "Opalina Shopee Reports" đang bật. Hãy tắt snippet trước khi kết nối hoặc đồng bộ.</p></div>';
+		}
+		$this->console_values();
+		echo '<div class="opl-grid">';
+		foreach ( Environment::ENVS as $env ) {
+			$this->environment( $env );
+		}
+		echo '</div>';
+		$this->settings_form();
+		$this->danger_zone();
+		Html::page_end();
+	}
+
+	private function console_values(): void {
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		echo '<div class="opl-card"><h2>Khai báo trong Shopee Open Platform Console</h2>';
+		Html::kv(
+			[
+				'Redirect URL Domain'            => '<code>' . esc_html( ( is_ssl() ? 'https://' : 'http://' ) . $host ) . '</code>',
+				'Callback (tự dùng khi kết nối)' => '<code>' . esc_html( OAuthController::callback_url() ) . '</code>',
+				'Push Callback URL'              => '<code>' . esc_html( PushController::url() ) . '</code> <span class="opl-muted">(bật: Order Status Push, Order TrackingNo Push, Shop Deauthorization, Open API Authorization Expiry)</span>',
+			]
+		);
+		echo '</div>';
+	}
+
+	private function environment( string $env ): void {
+		$creds     = $this->plugin->credentials()->get( $env );
+		$active    = $this->plugin->settings()->active_env() === $env;
+		$const_id  = null !== CredentialStore::constant( $env, 'PARTNER_ID' );
+		$const_key = null !== CredentialStore::constant( $env, 'PARTNER_KEY' );
+
+		echo '<div class="opl-card' . ( $active ? ' opl-card--active' : '' ) . '"><h2>' . esc_html( Environment::label( $env ) ) . ( $active ? ' ' . Html::badge( 'Đang dùng', 'ok' ) : '' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
+		Html::form_start( 'opl_shopee_save_credentials' );
+		echo '<input type="hidden" name="env" value="' . esc_attr( $env ) . '">';
+		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th scope="row"><label for="opl-pid-' . esc_attr( $env ) . '">Partner ID</label></th><td>';
+		if ( $const_id ) {
+			echo '<code>' . esc_html( (string) $creds['partner_id'] ) . '</code> <span class="opl-muted">(khai báo trong wp-config.php)</span>';
+		} else {
+			echo '<input type="text" inputmode="numeric" class="regular-text" id="opl-pid-' . esc_attr( $env ) . '" name="partner_id" value="' . esc_attr( $creds['partner_id'] ? (string) $creds['partner_id'] : '' ) . '" autocomplete="off">';
+		}
+		echo '</td></tr><tr><th scope="row"><label for="opl-pkey-' . esc_attr( $env ) . '">Partner Key</label></th><td>';
+		if ( $const_key ) {
+			echo '<span class="opl-muted">Khai báo trong wp-config.php</span>';
+		} else {
+			echo '<input type="password" class="regular-text" id="opl-pkey-' . esc_attr( $env ) . '" name="partner_key" value="" autocomplete="new-password" placeholder="' . esc_attr( '' !== $creds['partner_key'] ? '•••••••• (đã lưu – để trống nếu không đổi)' : 'Dán Partner Key' ) . '">';
+			echo '<p class="description">Được mã hóa AES-256-GCM trước khi lưu. Không gửi khóa này qua email/chat.</p>';
+		}
+		echo '</td></tr></tbody></table>';
+		if ( ! ( $const_id && $const_key ) ) {
+			submit_button( 'Lưu thông tin ứng dụng', 'secondary', '', false );
+		}
+		echo '</form>';
+
+		echo '<h3>Kết nối shop</h3>';
+		if ( CredentialStore::is_connected( $creds ) ) {
+			$rows = [
+				'Shop ID'              => esc_html( (string) $creds['shop_id'] ),
+				'Kết nối lúc'          => Html::date( $creds['connected_at'] ),
+				'Access token hết hạn' => Html::date( $creds['expires_at'] ) . ' <span class="opl-muted">(tự làm mới)</span>',
+			];
+			if ( '' !== $creds['auth_error'] ) {
+				$rows['Lỗi'] = '<span class="opl-bad">' . esc_html( $creds['auth_error'] ) . '</span>';
+			}
+			$shop = ( new ShopRepository() )->get( (int) $creds['shop_id'] );
+			if ( $shop ) {
+				$rows['Tên shop']         = esc_html( (string) $shop['shop_name'] ) . ' <span class="opl-muted">(' . esc_html( (string) $shop['region'] ) . ', ' . esc_html( (string) $shop['status'] ) . ')</span>';
+				$rows['Ủy quyền hết hạn'] = Html::date( $shop['expire_time'], 'd/m/Y' );
+			}
+			Html::kv( $rows );
+		} else {
+			echo '<p class="opl-muted">Chưa kết nối.</p>';
+		}
+		if ( CredentialStore::has_partner( $creds ) ) {
+			echo '<div class="opl-actions">';
+			Html::form_start( 'opl_shopee_connect', 'opl-inline' );
+			echo '<input type="hidden" name="env" value="' . esc_attr( $env ) . '">';
+			submit_button( CredentialStore::is_connected( $creds ) ? 'Kết nối lại / gia hạn' : 'Kết nối shop qua Shopee', 'primary', '', false );
+			echo '</form> ';
+			if ( CredentialStore::is_connected( $creds ) ) {
+				Html::form_start( 'opl_shopee_disconnect', 'opl-inline' );
+				echo '<input type="hidden" name="env" value="' . esc_attr( $env ) . '">';
+				submit_button( 'Ngắt kết nối', 'delete', '', false, [ 'onclick' => "return confirm('Ngắt kết nối shop? Dữ liệu đã đồng bộ vẫn được giữ.');" ] );
+				echo '</form>';
+			}
+			echo '</div>';
+		}
+		echo '</div>';
+	}
+
+	private function settings_form(): void {
+		$s = $this->plugin->settings()->all();
+		echo '<div class="opl-card"><h2>Đồng bộ</h2>';
+		Html::form_start( 'opl_shopee_save_settings' );
+		echo '<table class="form-table" role="presentation"><tbody>';
+
+		echo '<tr><th scope="row">Môi trường dùng để đồng bộ</th><td><select name="settings[active_env]">';
+		foreach ( Environment::ENVS as $env ) {
+			echo '<option value="' . esc_attr( $env ) . '"' . selected( $s['active_env'], $env, false ) . '>' . esc_html( Environment::label( $env ) ) . '</option>';
+		}
+		echo '</select></td></tr>';
+
+		echo '<tr><th scope="row">Tạm dừng</th><td><label><input type="checkbox" name="settings[sync_paused]" value="1"' . checked( $s['sync_paused'], true, false ) . '> Tạm dừng mọi đồng bộ nền</label></td></tr>';
+
+		foreach ( [
+			'orders_interval'   => 'Chu kỳ đơn hàng',
+			'escrow_interval'   => 'Chu kỳ số liệu thanh toán',
+			'products_interval' => 'Chu kỳ sản phẩm',
+			'returns_interval'  => 'Chu kỳ trả hàng',
+		] as $key => $label ) {
+			echo '<tr><th scope="row">' . esc_html( $label ) . '</th><td><select name="settings[' . esc_attr( $key ) . ']">';
+			foreach ( Settings::INTERVALS as $minutes ) {
+				$text = $minutes >= 60 ? ( $minutes / 60 ) . ' giờ' : $minutes . ' phút';
+				echo '<option value="' . esc_attr( (string) $minutes ) . '"' . selected( (int) $s[ $key ], $minutes, false ) . '>' . esc_html( $text ) . '</option>';
+			}
+			echo '</select></td></tr>';
+		}
+
+		echo '<tr><th scope="row"><label for="opl-email">Email cảnh báo</label></th><td><input type="email" class="regular-text" id="opl-email" name="settings[notify_email]" value="' . esc_attr( (string) $s['notify_email'] ) . '" placeholder="' . esc_attr( (string) get_option( 'admin_email' ) ) . '"><p class="description">Nhận email khi mất kết nối, sắp hết hạn ủy quyền hoặc tác vụ lỗi liên tục (tối đa 1 email/ngày cho mỗi loại).</p></td></tr>';
+
+		echo '<tr><th scope="row"><label for="opl-retention">Lưu thông tin người mua</label></th><td><input type="number" min="0" max="120" class="small-text" id="opl-retention" name="settings[buyer_retention_months]" value="' . esc_attr( (string) $s['buyer_retention_months'] ) . '"> tháng <p class="description">0 = lưu vô thời hạn. Khi đặt số tháng, tên/SĐT/địa chỉ/lời nhắn của đơn cũ hơn sẽ tự xóa (số liệu bán hàng vẫn giữ).</p></td></tr>';
+
+		echo '<tr><th scope="row"><label for="opl-log">Giữ nhật ký</label></th><td><input type="number" min="1" max="365" class="small-text" id="opl-log" name="settings[log_retention_days]" value="' . esc_attr( (string) $s['log_retention_days'] ) . '"> ngày</td></tr>';
+
+		echo '<tr><th scope="row">Khi xóa plugin</th><td><label><input type="checkbox" name="settings[delete_data_on_uninstall]" value="1"' . checked( $s['delete_data_on_uninstall'], true, false ) . '> Xóa toàn bộ bảng dữ liệu và cấu hình</label></td></tr>';
+
+		echo '</tbody></table>';
+		submit_button( 'Lưu cài đặt' );
+		echo '</form></div>';
+	}
+
+	private function danger_zone(): void {
+		echo '<div class="opl-card opl-card--danger"><h2>Xóa dữ liệu đã đồng bộ</h2><p>Xóa toàn bộ đơn hàng, sản phẩm, số liệu thanh toán và trả hàng đã lưu (không ảnh hưởng gì trên Shopee hay WooCommerce). Nếu shop còn kết nối, dữ liệu sẽ được tải lại từ đầu.</p>';
+		Html::form_start( 'opl_shopee_purge' );
+		echo '<label>Gõ <code>XOA</code> để xác nhận: <input type="text" name="confirm" class="small-text" autocomplete="off"></label> ';
+		submit_button( 'Xóa dữ liệu', 'delete', '', false );
+		echo '</form></div>';
+	}
+}

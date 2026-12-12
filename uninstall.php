@@ -1,0 +1,52 @@
+<?php
+/**
+ * Uninstall: removes data only when "Xóa toàn bộ bảng dữ liệu và cấu hình"
+ * was enabled in the plugin settings.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
+
+/**
+ * Clean one site.
+ */
+function opl_shopee_uninstall_site() {
+	global $wpdb;
+
+	if ( function_exists( 'as_unschedule_all_actions' ) ) {
+		as_unschedule_all_actions( '', array(), 'opalina-shopee' );
+	}
+
+	$settings = get_option( 'opl_shopee_settings', array() );
+	if ( ! is_array( $settings ) || empty( $settings['delete_data_on_uninstall'] ) ) {
+		return;
+	}
+
+	foreach ( array( 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns', 'log' ) as $table ) {
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . $wpdb->prefix . 'opl_shopee_' . $table ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange -- fixed names.
+	}
+	foreach ( array( 'opl_shopee_', '_opl_shopee_', '_transient_opl_shopee_', '_transient_timeout_opl_shopee_', '_site_transient_opl_shopee_', '_site_transient_timeout_opl_shopee_' ) as $prefix ) {
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $prefix ) . '%' ) );
+	}
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key = %s", 'opl_shopee_oauth' ) );
+
+	foreach ( array( 'administrator', 'shop_manager' ) as $role_name ) {
+		$role = get_role( $role_name );
+		if ( $role ) {
+			$role->remove_cap( 'opl_shopee_view_reports' );
+			$role->remove_cap( 'opl_shopee_view_buyer' );
+		}
+	}
+	wp_cache_flush();
+}
+
+if ( is_multisite() ) {
+	foreach ( get_sites( array( 'fields' => 'ids' ) ) as $opl_shopee_site_id ) {
+		switch_to_blog( $opl_shopee_site_id );
+		opl_shopee_uninstall_site();
+		restore_current_blog();
+	}
+} else {
+	opl_shopee_uninstall_site();
+}

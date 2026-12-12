@@ -1,0 +1,281 @@
+<?php
+/**
+ * Database schema (dbDelta).
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Db;
+
+use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Mapper\EscrowMapper;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Schema {
+
+	const VERSION = '1';
+
+	const OPTION = 'opl_shopee_db_version';
+
+	public static function maybe_upgrade(): void {
+		if ( get_option( self::OPTION ) !== self::VERSION ) {
+			self::install();
+		}
+	}
+
+	public static function install(): void {
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		foreach ( self::sql() as $statement ) {
+			dbDelta( $statement );
+		}
+		Caps::add_to_roles();
+		update_option( self::OPTION, self::VERSION, true );
+	}
+
+	/**
+	 * @return string[]
+	 */
+	public static function sql(): array {
+		global $wpdb;
+		$collate = $wpdb->get_charset_collate();
+
+		$shops        = Tables::name( 'shops' );
+		$items        = Tables::name( 'items' );
+		$models       = Tables::name( 'models' );
+		$orders       = Tables::name( 'orders' );
+		$order_items  = Tables::name( 'order_items' );
+		$order_income = Tables::name( 'order_income' );
+		$returns      = Tables::name( 'returns' );
+		$log          = Tables::name( 'log' );
+
+		$money = '';
+		foreach ( EscrowMapper::MONEY_FIELDS as $field ) {
+			$money .= "\t{$field} bigint(20) DEFAULT NULL,\n";
+		}
+
+		return [
+			"CREATE TABLE {$shops} (
+	shop_id bigint(20) unsigned NOT NULL,
+	env varchar(10) NOT NULL DEFAULT 'live',
+	shop_name varchar(255) NOT NULL DEFAULT '',
+	region varchar(8) NOT NULL DEFAULT '',
+	status varchar(32) NOT NULL DEFAULT '',
+	is_cb tinyint(1) NOT NULL DEFAULT 0,
+	auth_time int(10) unsigned DEFAULT NULL,
+	expire_time int(10) unsigned DEFAULT NULL,
+	raw longtext,
+	synced_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (shop_id)
+) {$collate};",
+
+			"CREATE TABLE {$items} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	item_id bigint(20) unsigned NOT NULL,
+	item_name text,
+	item_sku varchar(191) NOT NULL DEFAULT '',
+	item_status varchar(32) NOT NULL DEFAULT '',
+	category_id bigint(20) unsigned DEFAULT NULL,
+	brand_name varchar(255) NOT NULL DEFAULT '',
+	has_model tinyint(1) NOT NULL DEFAULT 0,
+	currency varchar(3) NOT NULL DEFAULT '',
+	price_min bigint(20) DEFAULT NULL,
+	price_max bigint(20) DEFAULT NULL,
+	stock_total int(11) DEFAULT NULL,
+	sale int(11) DEFAULT NULL,
+	views int(11) DEFAULT NULL,
+	likes int(11) DEFAULT NULL,
+	rating_star decimal(4,2) DEFAULT NULL,
+	comment_count int(11) DEFAULT NULL,
+	image_url text,
+	create_time int(10) unsigned DEFAULT NULL,
+	update_time int(10) unsigned DEFAULT NULL,
+	raw longtext,
+	synced_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_item (shop_id,item_id),
+	KEY item_sku (item_sku),
+	KEY item_status (item_status)
+) {$collate};",
+
+			"CREATE TABLE {$models} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	item_id bigint(20) unsigned NOT NULL,
+	model_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	model_sku varchar(191) NOT NULL DEFAULT '',
+	sku varchar(191) NOT NULL DEFAULT '',
+	model_name varchar(255) NOT NULL DEFAULT '',
+	model_status varchar(32) NOT NULL DEFAULT '',
+	currency varchar(3) NOT NULL DEFAULT '',
+	current_price bigint(20) DEFAULT NULL,
+	original_price bigint(20) DEFAULT NULL,
+	stock_available int(11) DEFAULT NULL,
+	stock_reserved int(11) DEFAULT NULL,
+	raw longtext,
+	synced_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_item_model (shop_id,item_id,model_id),
+	KEY sku (sku)
+) {$collate};",
+
+			"CREATE TABLE {$orders} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	order_sn varchar(64) NOT NULL,
+	order_status varchar(40) NOT NULL DEFAULT '',
+	region varchar(8) NOT NULL DEFAULT '',
+	currency varchar(3) NOT NULL DEFAULT '',
+	total_amount bigint(20) DEFAULT NULL,
+	cod tinyint(1) NOT NULL DEFAULT 0,
+	payment_method varchar(100) NOT NULL DEFAULT '',
+	shipping_carrier varchar(191) NOT NULL DEFAULT '',
+	checkout_shipping_carrier varchar(191) NOT NULL DEFAULT '',
+	estimated_shipping_fee bigint(20) DEFAULT NULL,
+	actual_shipping_fee bigint(20) DEFAULT NULL,
+	days_to_ship int(11) DEFAULT NULL,
+	ship_by_date int(10) unsigned DEFAULT NULL,
+	create_time int(10) unsigned NOT NULL,
+	update_time int(10) unsigned NOT NULL,
+	pay_time int(10) unsigned DEFAULT NULL,
+	pickup_done_time int(10) unsigned DEFAULT NULL,
+	cancel_by varchar(32) NOT NULL DEFAULT '',
+	cancel_reason varchar(255) NOT NULL DEFAULT '',
+	buyer_cancel_reason varchar(255) NOT NULL DEFAULT '',
+	buyer_user_id bigint(20) unsigned DEFAULT NULL,
+	buyer_username varchar(191) NOT NULL DEFAULT '',
+	recipient_name varchar(255) NOT NULL DEFAULT '',
+	recipient_phone varchar(64) NOT NULL DEFAULT '',
+	recipient_town varchar(191) NOT NULL DEFAULT '',
+	recipient_district varchar(191) NOT NULL DEFAULT '',
+	recipient_city varchar(191) NOT NULL DEFAULT '',
+	recipient_state varchar(191) NOT NULL DEFAULT '',
+	recipient_region varchar(8) NOT NULL DEFAULT '',
+	recipient_zipcode varchar(32) NOT NULL DEFAULT '',
+	recipient_full_address text,
+	message_to_seller text,
+	note text,
+	fulfillment_flag varchar(64) NOT NULL DEFAULT '',
+	item_count int(11) NOT NULL DEFAULT 0,
+	raw longtext,
+	escrow_dirty tinyint(1) NOT NULL DEFAULT 1,
+	escrow_attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
+	escrow_synced_at int(10) unsigned DEFAULT NULL,
+	buyer_purged tinyint(1) NOT NULL DEFAULT 0,
+	synced_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_order (shop_id,order_sn),
+	KEY shop_create (shop_id,create_time),
+	KEY shop_update (shop_id,update_time),
+	KEY order_status (order_status),
+	KEY buyer_user_id (buyer_user_id),
+	KEY escrow_dirty (shop_id,escrow_dirty)
+) {$collate};",
+
+			"CREATE TABLE {$order_items} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	order_sn varchar(64) NOT NULL,
+	line_no smallint(5) unsigned NOT NULL DEFAULT 0,
+	order_item_id bigint(20) unsigned DEFAULT NULL,
+	item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	model_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	item_name text,
+	item_sku varchar(191) NOT NULL DEFAULT '',
+	model_name varchar(255) NOT NULL DEFAULT '',
+	model_sku varchar(191) NOT NULL DEFAULT '',
+	sku varchar(191) NOT NULL DEFAULT '',
+	quantity int(11) NOT NULL DEFAULT 0,
+	original_price bigint(20) DEFAULT NULL,
+	discounted_price bigint(20) DEFAULT NULL,
+	promotion_type varchar(64) NOT NULL DEFAULT '',
+	promotion_id bigint(20) unsigned DEFAULT NULL,
+	promotion_group_id bigint(20) unsigned DEFAULT NULL,
+	is_add_on_deal tinyint(1) NOT NULL DEFAULT 0,
+	is_main_item tinyint(1) NOT NULL DEFAULT 0,
+	add_on_deal_id bigint(20) unsigned DEFAULT NULL,
+	image_url text,
+	PRIMARY KEY  (id),
+	KEY shop_order (shop_id,order_sn),
+	KEY item_model (item_id,model_id),
+	KEY sku (sku)
+) {$collate};",
+
+			"CREATE TABLE {$order_income} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	order_sn varchar(64) NOT NULL,
+{$money}	buyer_payment_method varchar(100) NOT NULL DEFAULT '',
+	buyer_user_name varchar(191) NOT NULL DEFAULT '',
+	return_order_sn_list text,
+	raw longtext,
+	synced_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_order (shop_id,order_sn)
+) {$collate};",
+
+			"CREATE TABLE {$returns} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	return_sn varchar(64) NOT NULL,
+	order_sn varchar(64) NOT NULL DEFAULT '',
+	status varchar(40) NOT NULL DEFAULT '',
+	reason varchar(64) NOT NULL DEFAULT '',
+	text_reason text,
+	refund_amount bigint(20) DEFAULT NULL,
+	amount_before_discount bigint(20) DEFAULT NULL,
+	currency varchar(3) NOT NULL DEFAULT '',
+	create_time int(10) unsigned DEFAULT NULL,
+	update_time int(10) unsigned DEFAULT NULL,
+	due_date int(10) unsigned DEFAULT NULL,
+	needs_logistics tinyint(1) NOT NULL DEFAULT 0,
+	tracking_number varchar(100) NOT NULL DEFAULT '',
+	negotiation_status varchar(40) NOT NULL DEFAULT '',
+	seller_proof_status varchar(40) NOT NULL DEFAULT '',
+	seller_compensation_status varchar(40) NOT NULL DEFAULT '',
+	return_refund_type varchar(16) NOT NULL DEFAULT '',
+	return_solution tinyint(3) DEFAULT NULL,
+	buyer_username varchar(191) NOT NULL DEFAULT '',
+	buyer_email varchar(191) NOT NULL DEFAULT '',
+	item_count int(11) NOT NULL DEFAULT 0,
+	raw longtext,
+	synced_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_return (shop_id,return_sn),
+	KEY order_sn (order_sn),
+	KEY shop_create (shop_id,create_time)
+) {$collate};",
+
+			"CREATE TABLE {$log} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	created_at int(10) unsigned NOT NULL,
+	level varchar(10) NOT NULL DEFAULT 'info',
+	channel varchar(40) NOT NULL DEFAULT '',
+	message text,
+	context longtext,
+	PRIMARY KEY  (id),
+	KEY created_at (created_at),
+	KEY level (level)
+) {$collate};",
+		];
+	}
+
+	public static function drop_all(): void {
+		global $wpdb;
+		foreach ( Tables::ALL as $table ) {
+			$name = Tables::name( $table );
+			$wpdb->query( "DROP TABLE IF EXISTS {$name}" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange -- fixed table names.
+		}
+		delete_option( self::OPTION );
+	}
+
+	/** Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng và nhật ký). */
+	public static function truncate_data(): void {
+		global $wpdb;
+		foreach ( [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns' ] as $table ) {
+			$name = Tables::name( $table );
+			$wpdb->query( "DELETE FROM {$name}" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed table names.
+		}
+	}
+}

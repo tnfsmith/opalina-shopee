@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<ruleset name="Opalina Shopee Sync">
+	<description>WordPress coding standards with a focus on security and PHP 7.4+ compatibility.</description>
+
+	<file>.</file>
+	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/build/*</exclude-pattern>
+	<exclude-pattern>/dist/*</exclude-pattern>
+	<exclude-pattern>/tests/*</exclude-pattern>
+	<exclude-pattern>/node_modules/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="cache" value=".phpcs-cache"/>
+	<arg name="parallel" value="8"/>
+	<arg value="sp"/>
+
+	<config name="testVersion" value="7.4-"/>
+	<config name="minimum_wp_version" value="6.5"/>
+
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress-Extra">
+		<!-- PSR-4 file names (src/Api/Client.php) instead of class-*.php. -->
+		<exclude name="WordPress.Files.FileName"/>
+		<!-- Short array syntax is used throughout. -->
+		<exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
+		<!-- Readable non-Yoda comparisons. -->
+		<exclude name="WordPress.PHP.YodaConditions"/>
+		<!-- Strings are written in Vietnamese and documented in docs/. -->
+		<exclude name="Squiz.Commenting"/>
+		<exclude name="Generic.Commenting.DocComment"/>
+		<!-- Custom tables are queried directly by design; queries are prepared. -->
+		<exclude name="WordPress.DB.DirectDatabaseQuery"/>
+		<exclude name="WordPress.DB.SlowDBQuery"/>
+		<!-- Table names are interpolated from a fixed whitelist (Db\Tables). -->
+		<exclude name="WordPress.DB.PreparedSQL.InterpolatedNotPrepared"/>
+		<exclude name="Universal.Operators.DisallowShortTernary"/>
+		<exclude name="Generic.CodeAnalysis.AssignmentInCondition"/>
+		<exclude name="WordPress.CodeAnalysis.AssignmentInTernaryCondition"/>
+		<exclude name="Universal.NamingConventions.NoReservedKeywordParameterNames"/>
+		<!-- Exception messages are plain text; they are escaped where they are printed. -->
+		<exclude name="WordPress.Security.EscapeOutput.ExceptionNotEscaped"/>
+	</rule>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="opalina-shopee-sync"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="opl_shopee"/>
+				<element value="OPL_SHOPEE"/>
+				<element value="Opalina\ShopeeSync"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.Security.EscapeOutput">
+		<properties>
+			<property name="customEscapingFunctions" type="array">
+				<element value="Opalina\ShopeeSync\Admin\Html::money"/>
+				<element value="Opalina\ShopeeSync\Admin\Html::date"/>
+				<element value="Opalina\ShopeeSync\Admin\Html::badge"/>
+				<element value="Opalina\ShopeeSync\Admin\Html::status"/>
+				<element value="Opalina\ShopeeSync\Admin\Html::number"/>
+				<element value="Opalina\ShopeeSync\Admin\Html::text"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>
