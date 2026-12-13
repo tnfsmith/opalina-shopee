@@ -7,10 +7,17 @@
 
 namespace Opalina\ShopeeSync\Admin;
 
+use Opalina\ShopeeSync\Accounting\Activity;
+use Opalina\ShopeeSync\Accounting\Ledger;
+use Opalina\ShopeeSync\Accounting\Workbooks;
+use Opalina\ShopeeSync\Admin\Pages\ReportsPage;
 use Opalina\ShopeeSync\Api\Environment;
+use Opalina\ShopeeSync\Auth\BotToken;
 use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Db\Schema;
+use Opalina\ShopeeSync\Db\ShopRepository;
+use Opalina\ShopeeSync\Export\Xlsx;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -39,7 +46,7 @@ final class Actions {
 	}
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'purge', 'clear_log', 'dismiss_alert', 'export' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'bot_token', 'bot_settings' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -206,11 +213,151 @@ final class Actions {
 		);
 	}
 
+	/**
+	 * Excel download: accounting day report or period summary.
+	 */
+	public function xlsx(): void {
+		if ( ! Caps::can_view() ) {
+			wp_die( 'Bạn không có quyền xuất dữ liệu.', 'Opalina Shopee Sync', [ 'response' => 403 ] );
+		}
+		check_admin_referer( 'opl_shopee_xlsx' );
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- đã kiểm tra ở trên.
+		$type       = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : '';
+		$with_buyer = ! empty( $_GET['buyer'] ) && Caps::can_view_buyer();
+		$date       = isset( $_GET['date'] ) ? sanitize_text_field( wp_unslash( $_GET['date'] ) ) : '';
+		$from       = isset( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : '';
+		$to         = isset( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$shop_id = $this->plugin->report_shop_id();
+		$shop    = ( new ShopRepository() )->get( $shop_id );
+		$label   = trim( ( $shop ? (string) $shop['shop_name'] : '' ) . ' (#' . $shop_id . ')' );
+		try {
+			if ( 'accounting' === $type ) {
+				$ledger = $this->plugin->ledger();
+				if ( ! $ledger || ! Time::parse_date( $date ) ) {
+					throw new SyncException( 'Ngày không hợp lệ hoặc chưa có shop.' );
+				}
+				$report   = $ledger->day_report( $date );
+				$xlsx     = Workbooks::accounting( $report, $label, $with_buyer );
+				$filename = Workbooks::accounting_filename( $date, $report['provisional'] );
+			} elseif ( 'summary' === $type ) {
+				Time::day_range( $from, $to );
+				$xlsx     = Workbooks::summary( new Activity( $shop_id ), $from, $to, $label, $with_buyer );
+				$filename = Workbooks::summary_filename( $from, $to );
+			} else {
+				throw new SyncException( 'Loại báo cáo không hợp lệ.' );
+			}
+		} catch ( SyncException $e ) {
+			wp_die( esc_html( $e->getMessage() ) );
+		}
+		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải Excel ' . $filename . ( $with_buyer ? ' (kèm thông tin người mua)' : '' ) . '.' );
+		$content = $xlsx->build();
+		nocache_headers();
+		header( 'Content-Type: ' . Xlsx::MIME );
+		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $filename ) . '"' );
+		header( 'Content-Length: ' . strlen( $content ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- nội dung file nhị phân.
+		exit;
+	}
+
+	/**
+	 * @param array<string,string> $args Query args (date or from/to).
+	 */
+	public static function xlsx_url( string $type, array $args, bool $buyer = false ): string {
+		return wp_nonce_url(
+			add_query_arg(
+				array_merge(
+					$args,
+					[
+						'action' => 'opl_shopee_xlsx',
+						'type'   => $type,
+						'buyer'  => $buyer ? 1 : 0,
+					]
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'opl_shopee_xlsx'
+		);
+	}
+
+	public function close_day(): void {
+		$this->guard( 'opl_shopee_close_day' );
+		$date   = isset( $_POST['date'] ) ? sanitize_text_field( wp_unslash( $_POST['date'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$ledger = $this->plugin->ledger();
+		$back   = Html::url(
+			ReportsPage::SLUG,
+			[
+				'tab'  => 'accounting',
+				'date' => $date,
+			]
+		);
+		if ( ! $ledger || ! Time::parse_date( $date ) || $date >= Ledger::today() ) {
+			$this->back_to( 'error', 'Chỉ chốt được ngày đã kết thúc.', $back );
+		}
+		try {
+			$result = $ledger->close_until( $date, get_current_user_id() );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $back );
+		}
+		$message = $result['closed'] ? 'Đã chốt sổ ' . count( $result['closed'] ) . ' ngày (' . implode( ', ', $result['closed'] ) . ').' : 'Không có ngày nào được chốt.';
+		if ( '' !== $result['blocked'] ) {
+			$message .= ' Dừng ở ngày ' . $result['blocked'] . ': ' . $result['reason'];
+		}
+		$this->back_to( '' !== $result['blocked'] ? 'warning' : 'success', $message, $back );
+	}
+
+	public function accounting_start(): void {
+		$this->guard( 'opl_shopee_accounting_start' );
+		$date   = isset( $_POST['start_date'] ) ? sanitize_text_field( wp_unslash( $_POST['start_date'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$ledger = $this->plugin->ledger();
+		$back   = Html::url( ReportsPage::SLUG, [ 'tab' => 'accounting' ] );
+		if ( ! $ledger ) {
+			$this->back_to( 'error', 'Chưa có shop.', $back );
+		}
+		try {
+			$ledger->set_start_date( $date );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $back );
+		}
+		$this->plugin->logger()->info( 'accounting', 'Người dùng #' . get_current_user_id() . ' đặt ngày bắt đầu sổ kế toán: ' . $date . '.' );
+		$this->plugin->scheduler()->run_soon( Scheduler::H_ACCOUNTING );
+		$this->back_to( 'success', 'Đã đặt ngày bắt đầu sổ: ' . $date . '. Các ngày đã kết thúc sẽ được chốt lần lượt khi dữ liệu đủ.', $back );
+	}
+
+	public function bot_token(): void {
+		$this->guard( 'opl_shopee_bot_token' );
+		$op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( 'revoke' === $op ) {
+			BotToken::revoke();
+			$this->plugin->logger()->warning( 'settings', 'Người dùng #' . get_current_user_id() . ' đã thu hồi khóa API của bot.' );
+			$this->back( 'success', 'Đã thu hồi khóa API. Bot dùng khóa cũ sẽ không truy cập được nữa.', 'settings' );
+		}
+		$token = BotToken::create();
+		$this->plugin->logger()->warning( 'settings', 'Người dùng #' . get_current_user_id() . ' đã tạo khóa API mới cho bot.' );
+		$this->back( 'warning', 'Khóa API mới (chỉ hiện một lần, hãy lưu vào Secret của Cloudflare Worker ngay): ' . $token, 'settings' );
+	}
+
+	public function bot_settings(): void {
+		$this->guard( 'opl_shopee_bot_settings' );
+		$this->plugin->settings()->update( [ 'bot_include_buyer' => ! empty( $_POST['bot_include_buyer'] ) ] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$this->back( 'success', 'Đã lưu cài đặt bot.', 'settings' );
+	}
+
 	private function guard( string $action ): void {
 		if ( ! Caps::can_manage() ) {
 			wp_die( 'Bạn không có quyền thực hiện thao tác này.', 'Opalina Shopee Sync', [ 'response' => 403 ] );
 		}
 		check_admin_referer( $action );
+	}
+
+	/**
+	 * @return never
+	 */
+	private function back_to( string $type, string $message, string $url ): void {
+		Notice::add( $type, $message );
+		wp_safe_redirect( $url );
+		exit;
 	}
 
 	/**

@@ -1,0 +1,121 @@
+<?php
+/**
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Tests\Unit;
+
+use Opalina\ShopeeSync\Accounting\Rules;
+use PHPUnit\Framework\TestCase;
+
+final class RulesTest extends TestCase {
+
+	public function test_cancel_before_shipping(): void {
+		$order = [
+			'pickup_done_time' => 0,
+			'cancel_reason'    => 'Out of Stock',
+		];
+		$this->assertFalse( Rules::is_failed_delivery( $order ) );
+		$this->assertSame( Rules::CANCEL, Rules::cancel_event( $order ) );
+		$this->assertSame( Rules::CANCEL, Rules::cancel_event( [] ) );
+	}
+
+	public function test_failed_delivery_by_pickup_or_reason(): void {
+		$this->assertSame( Rules::FAILED, Rules::cancel_event( [ 'pickup_done_time' => 1767200400 ] ) );
+		$this->assertSame( Rules::FAILED, Rules::cancel_event( [ 'cancel_reason' => 'Failed Delivery' ] ) );
+		$this->assertSame( Rules::FAILED, Rules::cancel_event( [ 'cancel_reason' => 'Parcel is Lost' ] ) );
+		$this->assertSame( Rules::FAILED, Rules::cancel_event( [ 'cancel_reason' => 'FAILED_DELIVERY' ] ) );
+	}
+
+	public function test_failed_sql_escapes_percent_for_prepare(): void {
+		$sql = Rules::failed_sql( 'o' );
+		$this->assertStringContainsString( 'COALESCE(o.pickup_done_time,0) > 0', $sql );
+		$this->assertStringContainsString( "LIKE '%%failed delivery%%'", $sql );
+		$this->assertSame( 0, preg_match( '/(?<!%)%(?!%)/', $sql ), 'Mọi dấu % phải được nhân đôi.' );
+	}
+
+	public function test_invoice_lines_use_discounted_price(): void {
+		$lines = Rules::invoice_lines(
+			[
+				[
+					'sku'              => 'SERUM-30',
+					'item_name'        => 'Serum',
+					'model_name'       => '30ml',
+					'quantity'         => 2,
+					'original_price'   => 25000000,
+					'discounted_price' => 19900000,
+				],
+				[
+					'sku'              => 'KEM',
+					'item_name'        => 'Kem',
+					'quantity'         => 1,
+					'original_price'   => 15000000,
+					'discounted_price' => 0,
+				],
+				[
+					'item_name' => 'Quà tặng',
+					'quantity'  => 1,
+				],
+			]
+		);
+		$this->assertCount( 3, $lines );
+		$this->assertSame( 19900000, $lines[0]['price'] );
+		$this->assertSame( 39800000, $lines[0]['total'] );
+		$this->assertSame( '30ml', $lines[0]['model'] );
+		$this->assertSame( 15000000, $lines[1]['price'] );
+		$this->assertSame( 15000000, $lines[1]['total'] );
+		$this->assertNull( $lines[2]['price'] );
+		$this->assertNull( $lines[2]['total'] );
+		$this->assertSame( 54800000, Rules::lines_total( $lines ) );
+		$this->assertSame( 4, Rules::lines_qty( $lines ) );
+		$this->assertNull( Rules::lines_total( [] ) );
+	}
+
+	public function test_return_lines_from_api_entry(): void {
+		$lines = Rules::return_lines(
+			[
+				'item' => [
+					[
+						'name'          => 'Serum',
+						'item_sku'      => 'SERUM',
+						'variation_sku' => 'SERUM-30',
+						'amount'        => 1,
+						'item_price'    => 199000,
+						'refund_amount' => '199000.00',
+					],
+					[
+						'name'     => 'Kem',
+						'item_sku' => 'KEM',
+						'amount'   => 2,
+					],
+					'bad',
+				],
+			]
+		);
+		$this->assertCount( 2, $lines );
+		$this->assertSame( 'SERUM-30', $lines[0]['sku'] );
+		$this->assertSame( 19900000, $lines[0]['price'] );
+		$this->assertSame( 19900000, $lines[0]['refund'] );
+		$this->assertSame( 'KEM', $lines[1]['sku'] );
+		$this->assertSame( 2, $lines[1]['qty'] );
+		$this->assertNull( $lines[1]['refund'] );
+		$this->assertSame( [], Rules::return_lines( [] ) );
+	}
+
+	public function test_return_scope(): void {
+		$this->assertSame( Rules::SCOPE_FULL, Rules::return_scope( 3, 3 ) );
+		$this->assertSame( Rules::SCOPE_PARTIAL, Rules::return_scope( 1, 3 ) );
+		// Không có số lượng: so số tiền hoàn với giá trị hóa đơn.
+		$this->assertSame( Rules::SCOPE_PARTIAL, Rules::return_scope( 0, 3, 100, 500 ) );
+		$this->assertSame( Rules::SCOPE_FULL, Rules::return_scope( 0, 0, 500, 500 ) );
+		// Không đủ dữ liệu: coi như trả toàn bộ để kế toán kiểm lại.
+		$this->assertSame( Rules::SCOPE_FULL, Rules::return_scope( 0, 0 ) );
+		$this->assertStringContainsString( 'điều chỉnh', Rules::scope_label( Rules::SCOPE_PARTIAL ) );
+	}
+
+	public function test_payment_label(): void {
+		$this->assertSame( 'COD', Rules::payment_label( [ 'cod' => 1 ] ) );
+		$this->assertSame( 'Cash on Delivery', Rules::payment_label( [ 'cod' => 1, 'payment_method' => 'Cash on Delivery' ] ) );
+		$this->assertSame( 'ShopeePay', Rules::payment_label( [ 'cod' => 0, 'payment_method' => 'ShopeePay' ] ) );
+	}
+}

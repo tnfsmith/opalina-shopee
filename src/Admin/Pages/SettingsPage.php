@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Api\Environment;
+use Opalina\ShopeeSync\Auth\BotToken;
 use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Auth\OAuthController;
 use Opalina\ShopeeSync\Caps;
@@ -36,6 +37,7 @@ final class SettingsPage extends BasePage {
 		}
 		echo '</div>';
 		$this->settings_form();
+		$this->bot_section();
 		$this->danger_zone();
 		Html::page_end();
 	}
@@ -158,6 +160,41 @@ final class SettingsPage extends BasePage {
 		echo '</tbody></table>';
 		submit_button( 'Lưu cài đặt' );
 		echo '</form></div>';
+	}
+
+	private function bot_section(): void {
+		$info = BotToken::info();
+		$base = rest_url( 'opalina-shopee/v1/bot' );
+		echo '<div class="opl-card"><h2>API cho bot (Telegram trên Cloudflare Worker)</h2>';
+		echo '<p>Bot dùng một khóa API riêng, chỉ đọc được báo cáo kế toán và báo cáo tổng hợp (không đọc được dữ liệu khác của website). Gửi khóa trong header <code>X-Opl-Token</code>. Hướng dẫn và mã Worker mẫu: <code>docs/TELEGRAM-BOT.md</code> trong repo.</p>';
+		$used = $info && $info['last_used'] ? Html::date( $info['last_used'] ) : 'chưa dùng';
+		Html::kv(
+			[
+				'Khóa hiện tại'           => $info ? '<code>' . esc_html( $info['hint'] ) . '</code> · tạo lúc ' . Html::date( $info['created_at'] ) . ' · dùng gần nhất: ' . $used : 'Chưa tạo',
+				'Trạng thái sổ'           => '<code>GET ' . esc_html( $base . '/status' ) . '</code>',
+				'Báo cáo kế toán (JSON)'  => '<code>GET ' . esc_html( $base . '/accounting?date=YYYY-MM-DD' ) . '</code>',
+				'File Excel kế toán'      => '<code>GET ' . esc_html( $base . '/accounting/file?date=YYYY-MM-DD' ) . '</code>',
+				'Các ngày đã chốt'        => '<code>GET ' . esc_html( $base . '/accounting/days?from=YYYY-MM-DD&to=YYYY-MM-DD' ) . '</code>',
+				'Tổng hợp (JSON / Excel)' => '<code>GET ' . esc_html( $base . '/summary?from=…&to=…' ) . '</code> · <code>' . esc_html( '/summary/file?from=…&to=…' ) . '</code>',
+			]
+		);
+		echo '<div class="opl-actions">';
+		Html::form_start( 'opl_shopee_bot_token', 'opl-inline' );
+		echo '<input type="hidden" name="op" value="create">';
+		submit_button( $info ? 'Tạo lại khóa (khóa cũ hết hiệu lực)' : 'Tạo khóa API', $info ? 'secondary' : 'primary', 'submit', false );
+		echo '</form>';
+		if ( $info ) {
+			Html::form_start( 'opl_shopee_bot_token', 'opl-inline' );
+			echo '<input type="hidden" name="op" value="revoke">';
+			submit_button( 'Thu hồi khóa', 'delete', 'submit', false );
+			echo '</form>';
+		}
+		echo '</div>';
+		Html::form_start( 'opl_shopee_bot_settings', 'opl-actions' );
+		echo '<label><input type="checkbox" name="bot_include_buyer" value="1"' . checked( (bool) $this->plugin->settings()->get( 'bot_include_buyer' ), true, false ) . '> File Excel gửi qua bot kèm tên đăng nhập, tên, SĐT, địa chỉ người nhận</label> ';
+		submit_button( 'Lưu', 'secondary', 'submit', false );
+		echo '<p class="description">Chỉ bật nếu nhóm Telegram nhận file là nhóm nội bộ của kế toán. Shopee thường đã che bớt các thông tin này.</p></form>';
+		echo '</div>';
 	}
 
 	private function danger_zone(): void {

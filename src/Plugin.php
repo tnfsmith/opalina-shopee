@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync;
 
+use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Admin\Admin;
 use Opalina\ShopeeSync\Api\ShopApi;
 use Opalina\ShopeeSync\Auth\CredentialStore;
@@ -15,6 +16,7 @@ use Opalina\ShopeeSync\Auth\TokenManager;
 use Opalina\ShopeeSync\Cli\Command;
 use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Push\PushController;
+use Opalina\ShopeeSync\Rest\BotController;
 use Opalina\ShopeeSync\Rest\DataController;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
@@ -79,6 +81,7 @@ final class Plugin {
 		$plugin->scheduler()->register();
 		( new PushController( $plugin ) )->register();
 		( new DataController( $plugin ) )->register();
+		( new BotController( $plugin ) )->register();
 		( new GitHubUpdater() )->register();
 		if ( is_admin() ) {
 			( new Admin( $plugin ) )->register();
@@ -211,6 +214,20 @@ final class Plugin {
 		$api     = new ShopApi( $this->tokens()->client( $env, $creds ), $this->tokens(), $env, $shop_id );
 		$since   = (int) $creds['connected_at'] > 0 ? (int) $creds['connected_at'] : time();
 		return new Context( $env, $shop_id, $since, $api, $this->logger(), $this->state(), $this->notifier() );
+	}
+
+	/**
+	 * Accounting ledger of the report shop (null when no shop has data yet).
+	 * Days can only be closed while that shop is the connected one.
+	 */
+	public function ledger(): ?Ledger {
+		$shop_id = $this->report_shop_id();
+		if ( $shop_id <= 0 ) {
+			return null;
+		}
+		$shop = $this->connected_shop();
+		$env  = $shop && $shop['shop_id'] === $shop_id && '' === $this->sync_blocker() ? $shop['env'] : '';
+		return new Ledger( $shop_id, $env, $this->state(), $this->lock(), $this->logger() );
 	}
 
 	/** Shop whose data the reports show. */
