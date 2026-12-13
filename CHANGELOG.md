@@ -2,6 +2,20 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.10.2] – beta
+
+### Fixed
+
+- Sổ kế toán không còn có thể chờ escrow mãi. Từ 0.10.1, ngày chỉ chốt khi các đơn đã mua có escrow hoặc đã hết lượt thử. Nhưng khi Shopee trả lỗi cho cả lô `get_escrow_detail_batch` (quyền API, mạng, bảo trì), lượt thử không được đếm, nên ngày bị kẹt và bot không gửi file. Nay lỗi cả lô cũng tính một lượt thử. Sau 5 lượt, ngày chốt theo giá `get_order_detail`, có ghi chú.
+- Trang **Xuất hóa đơn**, dòng combo (`activity_type = bundle_deal`): Shopee trả `discount_from_coin = 0` cho sản phẩm combo, nên cột Shopee Xu để trống. Ghi chú nêu Shopee Xu của cả đơn (`order_income.coins`, trường FAQ 639 dùng cho báo cáo Seller Center).
+- Tải Excel và CSV (trang quản trị và API bot): bỏ phần đang chờ trong bộ đệm PHP trước khi gửi file. Một cảnh báo hay khoảng trắng của plugin hoặc theme khác lọt vào đầu file làm Excel báo file hỏng.
+- `/bot/status` chỉ tính độ sẵn sàng của hôm qua một lần (trước đây chạy các truy vấn hai lần).
+
+### Tests
+
+- `LedgerTest::test_sample_workbooks` dựng sổ có đủ các trường hợp: escrow có voucher và Xu, combo, đơn COD không có escrow, giao thất bại, trả một phần. Test xuất file Kế toán (đã chốt và tạm tính) và file Tổng hợp. Test kiểm tra mọi phần của file là XML hợp lệ, không ô nào nằm ngoài bảng, tên cột đúng như Seller Center, và các số tiền.
+- CI lưu các file Excel mẫu đó thành artifact `excel-mau` (14 ngày) để mở thử bằng Excel.
+
 ## [0.10.1] – beta
 
 ### Security

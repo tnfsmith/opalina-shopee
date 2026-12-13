@@ -50,7 +50,20 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
       - uses: ramsey/composer-install@v3
+      - name: Folder for the sample Excel files
+        run: mkdir -p "$RUNNER_TEMP/xlsx-samples"
       - run: vendor/bin/phpunit
+        env:
+          # LedgerTest::test_sample_workbooks writes the report files it builds here.
+          OPL_XLSX_SAMPLES: ${{ runner.temp }}/xlsx-samples
+      - name: Keep the sample Excel files
+        if: matrix.php == '8.3'
+        uses: actions/upload-artifact@v4
+        with:
+          name: excel-mau
+          path: ${{ runner.temp }}/xlsx-samples/*.xlsx
+          retention-days: 14
+          if-no-files-found: error
 
   static:
     name: PHPCS + PHPStan

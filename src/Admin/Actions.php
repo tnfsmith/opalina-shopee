@@ -20,6 +20,7 @@ use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Export\Xlsx;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
+use Opalina\ShopeeSync\Support\Download;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Support\Time;
 use Opalina\ShopeeSync\Sync\PushQueue;
@@ -252,6 +253,7 @@ final class Actions {
 		}
 		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải Excel ' . $filename . ( $with_buyer ? ' (kèm thông tin người mua)' : '' ) . '.' );
 		$content = $xlsx->build();
+		Download::clean_buffers();
 		nocache_headers();
 		header( 'Content-Type: ' . Xlsx::MIME );
 		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $filename ) . '"' );

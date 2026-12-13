@@ -106,6 +106,9 @@ final class Rules {
 		return "({$alias}.cod = 1 OR COALESCE({$alias}.pay_time,0) > 0 OR {$alias}.order_status NOT IN ('UNPAID','CANCELLED','IN_CANCEL',''))";
 	}
 
+	/** order_income.items[].activity_type của sản phẩm trong combo khuyến mãi. */
+	const BUNDLE_DEAL = 'bundle_deal';
+
 	/** Ghi chú cho dòng combo khi chưa có escrow. */
 	const BUNDLE_NOTE = 'Combo khuyến mãi: get_order_detail không chia giá theo sản phẩm (trả 0), tạm lấy giá gốc. Đối chiếu Seller Center.';
 
@@ -150,10 +153,14 @@ final class Rules {
 	 * report (Open Platform FAQ 639: Original Price, Deal Price, Quantity, SKU, names). original_price,
 	 * discounted_price and the discounts are the line's subtotals; unit prices are derived. Money in minor units.
 	 *
-	 * @param array<int,mixed> $items order_income.items.
+	 * Shopee gives discount_from_coin 0 for a bundle deal item (its coins are not split per item), so such a line
+	 * leaves Shopee Xu empty and notes the order's coins (order_income.coins, the field FAQ 639 maps to the report).
+	 *
+	 * @param array<int,mixed> $items       order_income.items.
+	 * @param int|null         $order_coins order_income.coins in minor units.
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function escrow_lines( array $items ): array {
+	public static function escrow_lines( array $items, ?int $order_coins = null ): array {
 		$lines = [];
 		foreach ( $items as $item ) {
 			if ( ! is_array( $item ) ) {
@@ -164,6 +171,7 @@ final class Rules {
 			$total     = Money::minor_or_null( $item['discounted_price'] ?? null );
 			$item_sku  = (string) ( $item['item_sku'] ?? '' );
 			$model_sku = (string) ( $item['model_sku'] ?? '' );
+			$bundle    = is_string( $item['activity_type'] ?? null ) && self::BUNDLE_DEAL === strtolower( trim( $item['activity_type'] ) );
 			$lines[]   = [
 				'sku'            => '' !== $model_sku ? $model_sku : $item_sku,
 				'item_sku'       => $item_sku,
@@ -176,12 +184,21 @@ final class Rules {
 				'total'          => $total,
 				'voucher_seller' => Money::minor_or_null( $item['discount_from_voucher_seller'] ?? null ),
 				'voucher_shopee' => Money::minor_or_null( $item['discount_from_voucher_shopee'] ?? null ),
-				'coins'          => Money::minor_or_null( $item['discount_from_coin'] ?? null ),
+				'coins'          => $bundle ? null : Money::minor_or_null( $item['discount_from_coin'] ?? null ),
 				'source'         => 'escrow',
-				'note'           => '',
+				'note'           => $bundle ? self::bundle_coins_note( $order_coins ) : '',
 			];
 		}
 		return $lines;
+	}
+
+	/** Ghi chú Shopee Xu cho dòng combo (escrow). */
+	public static function bundle_coins_note( ?int $order_coins ): string {
+		$note = 'Combo khuyến mãi: Shopee không chia Shopee Xu theo sản phẩm (discount_from_coin = 0).';
+		if ( null !== $order_coins && 0 !== $order_coins ) {
+			$note .= ' Shopee Xu cả đơn: ' . Money::format( $order_coins ) . ' (order_income.coins).';
+		}
+		return $note;
 	}
 
 	/** Unit price from a line's subtotal. */

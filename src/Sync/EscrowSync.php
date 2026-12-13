@@ -32,9 +32,16 @@ final class EscrowSync {
 			if ( ! $sns ) {
 				return true;
 			}
-			$entries = $this->ctx->api->escrow_detail_batch( $sns );
-			$ok      = [];
-			$failed  = [];
+			try {
+				$entries = $this->ctx->api->escrow_detail_batch( $sns );
+			} catch ( \Throwable $e ) {
+				// Cả lô lỗi (quyền API, mạng, Shopee bảo trì...) vẫn tính là một lần thử: sổ kế toán chỉ chờ escrow
+				// tối đa OrderRepository::MAX_ESCROW_ATTEMPTS lần, sau đó chốt ngày theo get_order_detail.
+				$this->ctx->orders->escrow_failed( $sns, $this->ctx->shop_id );
+				throw $e;
+			}
+			$ok     = [];
+			$failed = [];
 			foreach ( $entries as $entry ) {
 				$detail = is_array( $entry['escrow_detail'] ?? null ) ? $entry['escrow_detail'] : $entry;
 				$sn     = $detail['order_sn'] ?? ( $entry['order_sn'] ?? '' );

@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
+use Opalina\ShopeeSync\Support\Download;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\Time;
 
@@ -23,6 +24,7 @@ final class Csv {
 	 * @param iterable<array<string,mixed>> $rows Rows.
 	 */
 	public static function stream( string $filename, iterable $rows ): void {
+		Download::clean_buffers();
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $filename ) . '"' );
