@@ -28,6 +28,7 @@ final class Scheduler {
 	const H_SHOP_INFO        = 'opl_shopee_shop_info';
 	const H_MAINTENANCE      = 'opl_shopee_maintenance';
 	const H_PUSH             = 'opl_shopee_push_queue';
+	const H_ACCOUNTING       = 'opl_shopee_accounting_close';
 
 	/** Hook định kỳ => khóa cài đặt (phút) hoặc số phút cố định. */
 	const RECURRING = [
@@ -38,6 +39,7 @@ final class Scheduler {
 		self::H_SHOP_INFO     => 720,
 		self::H_PRODUCTS_FULL => 1440,
 		self::H_MAINTENANCE   => 1440,
+		self::H_ACCOUNTING    => 30,
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
@@ -54,6 +56,7 @@ final class Scheduler {
 		self::H_SHOP_INFO        => 'Thông tin shop',
 		self::H_PUSH             => 'Hàng đợi push',
 		self::H_MAINTENANCE      => 'Dọn dẹp',
+		self::H_ACCOUNTING       => 'Chốt sổ kế toán',
 	];
 
 	/** Tên ngắn dùng cho WP-CLI / nút "Chạy ngay". */
@@ -68,6 +71,7 @@ final class Scheduler {
 		'shop-info'        => self::H_SHOP_INFO,
 		'push'             => self::H_PUSH,
 		'maintenance'      => self::H_MAINTENANCE,
+		'accounting'       => self::H_ACCOUNTING,
 	];
 
 	const STATUS_PREFIX    = 'opl_shopee_job_';
@@ -236,6 +240,10 @@ final class Scheduler {
 		if ( self::H_MAINTENANCE === $hook ) {
 			$this->ensure_schedules();
 			return ( new Maintenance( $this->plugin->settings(), $this->plugin->logger() ) )->run();
+		}
+		if ( self::H_ACCOUNTING === $hook ) {
+			$ledger = $this->plugin->ledger();
+			return $ledger ? $ledger->auto_close() : true;
 		}
 		$ctx = $this->plugin->context();
 		switch ( $hook ) {

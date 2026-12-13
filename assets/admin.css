@@ -35,7 +35,10 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-kv th { width: 38%; font-weight: 500; }
 .opl-inline { display: inline-block; margin: 0 4px 0 0; }
 .opl-actions { margin-top: 12px; }
-.opl-export { margin: 12px 0; }
+.opl-export { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opl-export form { margin: 0; }
+.opl-tabs { margin-bottom: 12px; }
+.opl-table tfoot th { font-weight: 600; }
 .opl-empty { background: var(--opl-surface); border: 1px dashed #c3c4c7; border-radius: 8px; padding: 24px; text-align: center; }
 .opl-raw, .opl-log pre { max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
 .opl-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; float: left; margin: 0 8px 4px 0; }

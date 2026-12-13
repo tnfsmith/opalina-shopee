@@ -11,6 +11,7 @@ use Opalina\ShopeeSync\Admin\Pages\DashboardPage;
 use Opalina\ShopeeSync\Admin\Pages\FinancePage;
 use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
 use Opalina\ShopeeSync\Admin\Pages\ProductsPage;
+use Opalina\ShopeeSync\Admin\Pages\ReportsPage;
 use Opalina\ShopeeSync\Admin\Pages\ReturnsPage;
 use Opalina\ShopeeSync\Admin\Pages\SettingsPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
@@ -44,6 +45,7 @@ final class Admin {
 	public function menu(): void {
 		$pages         = [
 			self::SLUG               => [ 'Tổng quan', Caps::VIEW_REPORTS, [ new DashboardPage( $this->plugin ), 'render' ] ],
+			ReportsPage::SLUG        => [ 'Báo cáo', Caps::VIEW_REPORTS, [ new ReportsPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-orders'   => [ 'Đơn hàng', Caps::VIEW_REPORTS, [ new OrdersPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-products' => [ 'Sản phẩm', Caps::VIEW_REPORTS, [ new ProductsPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-finance'  => [ 'Tài chính', Caps::VIEW_REPORTS, [ new FinancePage( $this->plugin ), 'render' ] ],

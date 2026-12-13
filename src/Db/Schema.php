@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '1';
+	const VERSION = '2';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -48,6 +48,8 @@ final class Schema {
 		$order_income = Tables::name( 'order_income' );
 		$returns      = Tables::name( 'returns' );
 		$log          = Tables::name( 'log' );
+		$ledger       = Tables::name( 'ledger' );
+		$closings     = Tables::name( 'closings' );
 
 		$money = '';
 		foreach ( EscrowMapper::MONEY_FIELDS as $field ) {
@@ -247,6 +249,34 @@ final class Schema {
 	KEY shop_create (shop_id,create_time)
 ) {$collate};",
 
+			"CREATE TABLE {$ledger} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	report_date date NOT NULL,
+	event varchar(20) NOT NULL,
+	order_sn varchar(64) NOT NULL,
+	ref_sn varchar(64) NOT NULL DEFAULT '',
+	event_time int(10) unsigned NOT NULL DEFAULT 0,
+	amount bigint(20) DEFAULT NULL,
+	invoice_date date DEFAULT NULL,
+	detail longtext,
+	created_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY event_key (shop_id,event,order_sn,ref_sn),
+	KEY shop_date (shop_id,report_date)
+) {$collate};",
+
+			"CREATE TABLE {$closings} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	report_date date NOT NULL,
+	closed_at int(10) unsigned NOT NULL DEFAULT 0,
+	closed_by bigint(20) unsigned NOT NULL DEFAULT 0,
+	summary longtext,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_date (shop_id,report_date)
+) {$collate};",
+
 			"CREATE TABLE {$log} (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 	created_at int(10) unsigned NOT NULL,
@@ -270,7 +300,7 @@ final class Schema {
 		delete_option( self::OPTION );
 	}
 
-	/** Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng và nhật ký). */
+	/** Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng, nhật ký và sổ kế toán đã chốt). */
 	public static function truncate_data(): void {
 		global $wpdb;
 		foreach ( [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns' ] as $table ) {

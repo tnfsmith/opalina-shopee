@@ -26,6 +26,7 @@ final class Settings {
 		'buyer_retention_months'   => 0,
 		'log_retention_days'       => 30,
 		'delete_data_on_uninstall' => false,
+		'bot_include_buyer'        => false,
 	];
 
 	/** Chu kỳ cho phép (phút). */
@@ -82,6 +83,7 @@ final class Settings {
 		$out['buyer_retention_months']   = max( 0, min( 120, (int) ( $v['buyer_retention_months'] ?? 0 ) ) );
 		$out['log_retention_days']       = max( 1, min( 365, (int) ( $v['log_retention_days'] ?? 30 ) ) );
 		$out['delete_data_on_uninstall'] = ! empty( $v['delete_data_on_uninstall'] );
+		$out['bot_include_buyer']        = ! empty( $v['bot_include_buyer'] );
 		return $out;
 	}
 

@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+## [0.10.0] – beta
+
+### Added
+
+- Menu **Báo cáo** với hai thẻ:
+  - Tổng hợp: đơn mới, hủy trước giao, giao thất bại, trả hàng/hoàn tiền theo từng ngày, xuất Excel;
+  - Kế toán – hóa đơn hằng ngày: danh sách đơn cần xuất hóa đơn (từng dòng hàng), đơn cần hủy hóa đơn (hủy, giao thất bại) và trả hàng cần hủy/điều chỉnh hóa đơn, kèm ngày đã xuất HĐ trước đó.
+- Sổ kế toán tự chốt từng ngày (tác vụ 30 phút một lần) khi đơn hàng và trả hàng đã đồng bộ qua hết ngày; ngày đã chốt không thay đổi. Mỗi đơn chỉ vào danh sách xuất hóa đơn một lần. Ngày bắt đầu sổ riêng theo shop.
+- Xuất Excel (.xlsx) không cần thư viện ngoài: nhiều trang, định dạng tiền và ngày giờ Việt Nam, dòng tiêu đề cố định, bộ lọc.
+- API chỉ đọc cho bot `opalina-shopee/v1/bot/*` (status, accounting, accounting/file, accounting/days, summary, summary/file) với khóa API riêng: lưu dạng băm, thu hồi được, giới hạn số lần sai khóa theo IP. Tùy chọn kèm thông tin người mua trong file gửi qua bot (mặc định tắt).
+- Mã mẫu bot Telegram trên Cloudflare Workers (`docs/telegram-worker.js`) và hướng dẫn `docs/TELEGRAM-BOT.md`.
+
+### Changed
+
+- Cấu trúc CSDL phiên bản 2: thêm bảng `opl_shopee_ledger` và `opl_shopee_closings`. **Xóa dữ liệu đã đồng bộ** không xóa sổ kế toán.
+
 ## [0.9.0] – beta
 
 ### Added

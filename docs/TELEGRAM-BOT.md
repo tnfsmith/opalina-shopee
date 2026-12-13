@@ -1,0 +1,180 @@
+# Bot Telegram gửi báo cáo kế toán (Cloudflare Workers)
+
+Bot lấy file Excel kế toán từ website rồi gửi vào nhóm Telegram:
+
+- **Tự động mỗi sáng**: gửi file của ngày hôm qua khi ngày đó đã chốt sổ và có phát sinh (đơn mới cần xuất hóa đơn, hủy đơn, giao thất bại, trả hàng). Đến giờ cảnh báo mà chưa chốt sổ được thì bot nhắn lý do.
+- **Theo lệnh**: `/baocao 12/12/2026` lấy file một ngày bất kỳ, `/tonghop 01/12 12/12` lấy báo cáo tổng hợp một khoảng ngày.
+
+Bot chỉ **đọc** báo cáo. Khóa API của bot không đọc được dữ liệu nào khác của website và thu hồi được bất cứ lúc nào.
+
+Mã Worker mẫu: [`telegram-worker.js`](telegram-worker.js).
+
+## 1. Tạo khóa API trên website
+
+1. Vào **Shopee Sync → Cài đặt → API cho bot**, bấm **Tạo khóa API**.
+2. Khóa (dạng `oplbot_…`) **chỉ hiện một lần**. Chép ngay vào chỗ an toàn để bước 3 dùng. Website chỉ lưu mã băm SHA-256 của khóa.
+3. Mất khóa thì bấm **Tạo lại khóa**: khóa cũ hết hiệu lực ngay. Không dùng bot nữa thì bấm **Thu hồi khóa**.
+
+Ô **File Excel gửi qua bot kèm tên đăng nhập, tên, SĐT, địa chỉ người nhận** mặc định tắt. Chỉ bật khi kế toán cần các thông tin này để xuất hóa đơn. File gửi qua Telegram sẽ nằm trên máy chủ Telegram.
+
+## 2. Tạo bot Telegram
+
+1. Nhắn [@BotFather](https://t.me/BotFather): `/newbot`, đặt tên. BotFather trả về **token** của bot (dạng `123456:ABC…`). Không gửi token này cho ai.
+2. Tạo nhóm Telegram cho kế toán (hoặc dùng nhóm có sẵn) rồi thêm bot vào nhóm.
+3. Chat id của nhóm sẽ lấy ở bước 5 bằng lệnh `/chatid`.
+
+## 3. Tạo Worker
+
+Cần tài khoản Cloudflare (gói miễn phí là đủ) và Node.js để chạy `wrangler`.
+
+```bash
+npm create cloudflare@latest opl-shopee-bot -- --type=hello-world --lang=js
+cd opl-shopee-bot
+```
+
+Chép nội dung `docs/telegram-worker.js` vào `src/index.js`. Sửa `wrangler.toml` (hoặc `wrangler.jsonc` tương ứng):
+
+```toml
+name = "opl-shopee-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+# 01:00 UTC = 08:00 giờ Việt Nam; 04:00 UTC = 11:00 giờ Việt Nam.
+crons = ["0 1 * * *", "0 4 * * *"]
+
+[[kv_namespaces]]
+binding = "OPL_STATE"
+id = "<id in ra ở lệnh tạo KV bên dưới>"
+```
+
+Tạo KV (để bot nhớ ngày đã gửi, không gửi trùng và tự gửi bù ngày bị lỡ):
+
+```bash
+npx wrangler kv namespace create OPL_STATE
+```
+
+Không muốn dùng KV thì xóa khối `[[kv_namespaces]]` và **chỉ để một cron** (`crons = ["0 1 * * *"]`). Khi đó bot chỉ gửi file của ngày hôm qua; nếu lúc đó chưa chốt sổ thì nhắn cảnh báo ngay.
+
+Đặt các biến bí mật (mỗi lệnh sẽ hỏi giá trị, gõ vào terminal, không ghi vào file):
+
+```bash
+npx wrangler secret put WP_BASE            # https://opalina.vn
+npx wrangler secret put OPL_TOKEN          # khóa oplbot_… ở bước 1
+npx wrangler secret put TG_BOT_TOKEN       # token từ BotFather
+npx wrangler secret put TG_WEBHOOK_SECRET  # chuỗi ngẫu nhiên tự đặt, ví dụ: openssl rand -hex 24
+npx wrangler secret put TG_CHAT_ID         # tạm nhập 0, sửa ở bước 5
+npx wrangler deploy
+```
+
+Lệnh deploy in ra địa chỉ Worker, ví dụ `https://opl-shopee-bot.<tên>.workers.dev`.
+
+Biến tùy chọn (đặt trong Dashboard → Worker → Settings → Variables, hoặc `[vars]` trong `wrangler.toml`):
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `WARN_HOUR` | `11` | Từ giờ này (giờ Việt Nam) trở đi, nếu hôm qua chưa chốt sổ thì bot nhắn cảnh báo (chỉ áp dụng khi có KV). |
+| `NOTIFY_EMPTY` | (tắt) | Đặt `1` để bot vẫn nhắn "không có phát sinh" vào ngày không có đơn. |
+
+## 4. Nối Telegram với Worker (webhook)
+
+Chạy trên máy của anh (thay giá trị trong `<…>`):
+
+```bash
+curl -s "https://api.telegram.org/bot<TG_BOT_TOKEN>/setWebhook" \
+  -d "url=https://opl-shopee-bot.<tên>.workers.dev/telegram" \
+  -d "secret_token=<TG_WEBHOOK_SECRET>" \
+  -d 'allowed_updates=["message"]'
+```
+
+Kết quả đúng: `{"ok":true,"result":true,"description":"Webhook was set"}`. Worker từ chối mọi yêu cầu không mang đúng `secret_token`.
+
+## 5. Lấy chat id và chạy thử
+
+1. Trong nhóm kế toán, gõ `/chatid`. Bot trả lời chat id (nhóm thường là số âm, dạng `-100…`).
+2. Đặt lại biến: `npx wrangler secret put TG_CHAT_ID` → nhập chat id. Nhiều nơi nhận thì cách nhau dấu phẩy: `-1001234567890,987654321`.
+3. Gõ `/trangthai` để xem bot đọc được website chưa, rồi `/baocao homqua`.
+
+Bot chỉ trả lời các chat có trong `TG_CHAT_ID` (riêng `/chatid` thì trả lời mọi chat). Ai trong nhóm cũng dùng được lệnh, nên chỉ thêm bot vào nhóm có người được phép xem số liệu.
+
+## 6. Lệnh của bot
+
+| Lệnh | Việc làm |
+|---|---|
+| `/baocao` | File kế toán ngày hôm qua |
+| `/baocao 12/12/2026` | File kế toán một ngày. Nhận `12/12/2026`, `12/12` (năm nay), `2026-12-12`, `homqua`, `homnay`. Ngày chưa chốt sổ thì file có chữ **tạm tính**. |
+| `/tonghop` | Báo cáo tổng hợp 7 ngày tới hôm qua |
+| `/tonghop 01/12/2026 12/12/2026` | Báo cáo tổng hợp từ ngày … đến ngày … (tối đa 366 ngày) |
+| `/trangthai` | Ngày bắt đầu sổ, đã chốt đến ngày nào, lý do nếu hôm qua chưa chốt |
+| `/chatid` | Xem chat id |
+
+## 7. API cho bot
+
+Gốc: `https://opalina.vn/wp-json/opalina-shopee/v1/bot`. Mọi yêu cầu là `GET` và gửi khóa trong header:
+
+```bash
+curl -H "X-Opl-Token: oplbot_..." "https://opalina.vn/wp-json/opalina-shopee/v1/bot/accounting?date=2026-12-12"
+curl -H "X-Opl-Token: oplbot_..." -o bao-cao.xlsx "https://opalina.vn/wp-json/opalina-shopee/v1/bot/accounting/file?date=2026-12-12"
+```
+
+Header `Authorization: Bearer oplbot_...` cũng được chấp nhận. Không đặt khóa trên URL.
+
+| Endpoint | Trả về |
+|---|---|
+| `/status` | Shop, ngày bắt đầu sổ, ngày đã chốt gần nhất, ngày sẽ chốt tiếp, hôm qua đã sẵn sàng chốt chưa (kèm lý do) |
+| `/accounting?date=YYYY-MM-DD` | Báo cáo kế toán một ngày (mặc định hôm qua): trạng thái, số đơn và số tiền từng nghiệp vụ, danh sách sự kiện (tối đa 500), đường dẫn file |
+| `/accounting/file?date=YYYY-MM-DD` | File Excel kế toán của ngày đó |
+| `/accounting/days?from=…&to=…` | Trạng thái từng ngày (mặc định 7 ngày tới hôm qua, tối đa 62 ngày) |
+| `/summary?from=…&to=…` | Tổng hợp theo ngày: đơn mới, hủy, giao thất bại, hoàn tiền (tối đa 366 ngày) |
+| `/summary/file?from=…&to=…` | File Excel tổng hợp |
+
+Ví dụ `/accounting`:
+
+```json
+{
+  "shop": { "id": 123456, "name": "Opalina" },
+  "date": "2026-12-12",
+  "status": "closed",
+  "provisional": false,
+  "reason": "",
+  "closed_at": 1797094800,
+  "has_activity": true,
+  "summary": {
+    "invoice":         { "label": "Xuất hóa đơn", "count": 12, "amount": 3450000 },
+    "cancel":          { "label": "Hủy đơn (trước khi giao)", "count": 1, "amount": 199000 },
+    "failed_delivery": { "label": "Giao thất bại / hoàn về", "count": 0, "amount": 0 },
+    "return":          { "label": "Trả hàng / hoàn tiền", "count": 1, "amount": 150000 }
+  },
+  "events": [
+    { "event": "invoice", "label": "Xuất hóa đơn", "order_sn": "261212ABCDEF01", "return_sn": null,
+      "time": 1797066000, "amount": 548000, "invoice_date": null }
+  ],
+  "events_total": 14,
+  "file": { "name": "shopee-ke-toan-2026-12-12.xlsx", "url": "https://opalina.vn/wp-json/opalina-shopee/v1/bot/accounting/file?date=2026-12-12" }
+}
+```
+
+- `status`: `closed` (đã chốt sổ, số liệu cố định), `open` (chưa chốt, số liệu tạm tính), `before_start` (trước ngày bắt đầu sổ), `future`.
+- Tiền tính bằng đồng (VND), không nhân 100. Thời gian là Unix timestamp. Ngày theo giờ Việt Nam.
+- `invoice_date` của dòng hủy/trả hàng là ngày báo cáo đã đưa đơn đó vào mục xuất hóa đơn.
+
+Mã lỗi:
+
+| HTTP | Nghĩa |
+|---|---|
+| 400 | Ngày sai định dạng hoặc khoảng ngày quá dài |
+| 401 | Thiếu khóa, sai khóa hoặc khóa đã bị thu hồi |
+| 429 | Một địa chỉ IP gửi sai khóa quá 20 lần trong 15 phút. Chờ 15 phút. |
+| 503 | Website chưa có dữ liệu shop Shopee |
+
+## 8. Xử lý sự cố
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| Bot im lặng khi gõ lệnh | Kiểm tra webhook: `curl "https://api.telegram.org/bot<TOKEN>/getWebhookInfo"`. Xem `last_error_message`. Chat chưa có trong `TG_CHAT_ID` thì bot không trả lời. |
+| "Website trả lỗi 401" | Khóa sai hoặc đã tạo khóa mới. Đặt lại `OPL_TOKEN`. |
+| "Website không trả JSON" | Tường lửa (Cloudflare WAF, Bot Fight Mode, Wordfence, …) chặn Worker. Cho phép đường dẫn `/wp-json/opalina-shopee/v1/bot/` hoặc bỏ chặn theo header `X-Opl-Token`. |
+| Bot báo "Chưa chốt sổ" | Lý do nằm trong tin nhắn. Thường do đồng bộ đơn hàng hoặc trả hàng đang dừng: xem **Shopee Sync → Đồng bộ**. Khi đồng bộ chạy lại, sổ tự chốt (30 phút một lần) và bot gửi bù ở lượt cron sau (khi có KV). |
+| Muốn gửi lại file một ngày | Gõ `/baocao <ngày>`. |
+
+Xem nhật ký Worker: `npx wrangler tail`. Website ghi lại mỗi lần bot tải file ở **Shopee Sync → Đồng bộ → Nhật ký**.

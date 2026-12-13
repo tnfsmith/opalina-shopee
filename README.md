@@ -7,6 +7,8 @@ Plugin WordPress/WooCommerce **chỉ đọc**: đồng bộ toàn bộ dữ li�
 - Tài chính từng đơn (escrow: tiền thực nhận, phí sàn, phí vận chuyển, voucher)
 - Trả hàng/hoàn tiền
 - Báo cáo trong WP Admin, xuất CSV, REST API cho Google Sheets/Looker Studio, WP-CLI
+- Menu **Báo cáo**: báo cáo tổng hợp theo ngày và sổ kế toán hằng ngày (xuất hóa đơn, hủy đơn, giao thất bại, trả hàng) xuất Excel
+- API chỉ đọc cho bot Telegram trên Cloudflare Workers: tự gửi file Excel kế toán mỗi sáng ([`docs/TELEGRAM-BOT.md`](docs/TELEGRAM-BOT.md))
 - Khớp SKU với WooCommerce: so sánh tồn kho và doanh số giữa hai kênh
 
 Plugin **không** sửa bất cứ thứ gì trên Shopee. Dữ liệu Shopee nằm trong bảng riêng, không tạo đơn hay sản phẩm WooCommerce.

@@ -134,7 +134,8 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | M3 | Escrow, trả hàng, push, cảnh báo hạn ủy quyền | ✅ |
 | M4 | Báo cáo, danh sách, CSV, khớp SKU với Woo, REST API, WP-CLI | ✅ |
 | M5 | Tự cập nhật, release, `docs/SETUP.md`, phiên bản 0.9.0 (beta) | ✅ |
-| M6 | Anh kiểm thử Sandbox → Live trên staging, sửa lỗi, phát hành 1.0.0 | ⏳ |
+| M6 | Menu Báo cáo, sổ kế toán xuất hóa đơn hằng ngày, xuất Excel, API cho bot Telegram (0.10.0) | ✅ |
+| M7 | Anh kiểm thử Sandbox → Live trên staging, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử
 
