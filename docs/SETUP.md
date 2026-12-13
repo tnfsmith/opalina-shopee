@@ -47,7 +47,8 @@ Redirect URL Domain phải trùng **chính xác** với **Settings → General �
 | Your client user interface screenshot | Ảnh trang **Shopee Sync → Tổng quan** và **Đơn hàng** đã có dữ liệu Sandbox. |
 | Test Redirect URL Domain | Giữ như mục 2.1. |
 | Live Redirect URL Domain | `https://opalina.vn` (cùng quy tắc với mục 2.1). |
-| Does this App require buyer PII access? | Đề xuất **tắt** (xem bên dưới). |
+| Does this App require buyer PII access? | **Bật** nếu muốn lưu đủ tên, SĐT, địa chỉ người mua; khi đó phải khai IP máy chủ (mục 2.5). Không cần thì tắt. |
+| IP Address Whitelist | Bắt buộc khi bật quyền PII ở trên: IP máy chủ website (mục 2.5). |
 
 Brief Introduction:
 
@@ -57,8 +58,8 @@ Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used onl
 
 **Quyền PII người mua.**
 
-- Tắt: Shopee che bớt tên, SĐT và địa chỉ người nhận. Mọi số liệu doanh số, phí, sản phẩm vẫn đầy đủ. Hồ sơ duyệt đơn giản hơn.
-- Bật: chỉ khi thật sự cần dữ liệu người nhận đầy đủ, ví dụ tự đóng gói và giao hàng bằng hệ thống riêng. Shopee sẽ hỏi thêm lý do và cách bảo vệ dữ liệu. Plugin chỉ đọc nên tự nó không cần quyền này.
+- Tắt: Shopee che tên, SĐT và địa chỉ người nhận. Doanh số, phí, sản phẩm và sổ kế toán vẫn đầy đủ. Không phải khai IP.
+- Bật: Shopee trả dữ liệu người nhận đầy đủ, nhưng phải khai IP máy chủ và bật IP Whitelist (mục 2.5). Từ đó chỉ máy chủ đã khai mới gọi được Shopee API. Nếu Shopee hỏi lý do, dùng đoạn tiếng Anh ở mục 2.5.
 - Plugin lưu đúng những gì Shopee trả về. Bật hay tắt thì quyền `opl_shopee_view_buyer` vẫn quyết định ai được xem.
 
 **Ảnh chụp màn hình.** Không để lộ Partner Key, token, hay thông tin người mua thật trong ảnh. Trang Cài đặt không bao giờ hiện lại Partner Key, nên chụp được.
@@ -87,6 +88,36 @@ Push chỉ giúp đơn hàng cập nhật nhanh hơn. Không bật push thì plu
 ### 2.4. Tài khoản Sandbox
 
 Tạo shop thử ở **Console → Test Account-Sandbox**. Khi bấm kết nối trong khung Sandbox của plugin, đăng nhập bằng tài khoản shop thử này, không phải shop thật. Đơn thử tạo ở **Console → Test Order**.
+
+### 2.5. Dữ liệu người mua và IP Whitelist
+
+Mặc định Shopee **che** tên, SĐT, địa chỉ người nhận và thông tin xuất hóa đơn của người mua trong dữ liệu đơn hàng và trả hàng. Muốn plugin lưu đủ các thông tin này thì phải làm cả hai việc trong Console (form **Go Live**, hoặc **Edit** nếu app đã Live):
+
+1. Bật **Does this App require buyer PII access?** (mục PII Necessity Declaration).
+2. Ở mục **IP Address Whitelist**: nhập IP máy chủ website vào **APP IP Address Management** (mỗi dòng một IP), bật **Enable IP Address Whitelist**, rồi bấm **Submit**.
+
+Khi đã bật, **chỉ những IP đã khai mới gọi được Shopee API**. Gọi từ IP khác, Shopee trả lỗi `Request Source IP (x.x.x.x) is undeclared`. Nhờ vậy, nếu Partner Key bị lộ, người khác cũng không dùng được từ máy của họ.
+
+**IP cần khai** là IP *đi ra* của máy chủ hosting đang chạy WordPress opalina.vn:
+
+- **Không** phải IP của Cloudflare. Nếu tên miền đi qua Cloudflare, Cloudflare chỉ nằm ở chiều khách truy cập vào website; plugin gọi Shopee thẳng từ máy chủ.
+- Có SSH thì chạy trên máy chủ: `curl -4 -s https://api.ipify.org; echo`. Không có SSH thì hỏi nhà cung cấp hosting "IP outbound của máy chủ" và có mấy IP. Hosting chạy nhiều máy thì phải khai đủ tất cả (Shopee cho tối đa 1.000 IP).
+- Máy chủ API của Shopee hiện chỉ có IPv4, nên chỉ cần khai IPv4.
+- Cách kiểm tra chắc nhất: sau khi bật, vào **Shopee Sync → Đồng bộ → Thông tin shop → Chạy ngay**. Nếu báo lỗi `Request Source IP (…) is undeclared` thì IP trong ngoặc chính là IP thật của máy chủ; thêm IP đó vào danh sách.
+
+**Lưu ý:**
+
+- Đổi hosting, đổi máy chủ, hoặc hosting báo đổi IP: thêm IP mới vào whitelist **trước** khi chuyển. Nếu không, mọi tác vụ đồng bộ sẽ báo lỗi cho tới khi khai IP mới.
+- Mọi công cụ khác dùng app này để gọi Shopee (Postman, script trên máy cá nhân…) cũng bị chặn nếu IP chưa khai. **Bot Telegram không bị ảnh hưởng**, vì bot chỉ gọi opalina.vn chứ không gọi Shopee.
+- Đơn đã tải về lúc dữ liệu còn bị che sẽ giữ bản đã che cho tới khi được lấy lại. Đơn nào Shopee cập nhật thì plugin tự lấy lại đơn đó. Muốn lấy lại toàn bộ: vào **Đồng bộ**, ở mục lịch sử **Đơn hàng** và **Trả hàng** bấm **Quét lại từ đầu**. Có thể lấy lại một đơn bằng `wp opalina-shopee refresh-order <mã đơn>`.
+- Dù đã bật, ở một số trạng thái đơn Shopee vẫn che thông tin theo chính sách của họ. Đó không phải lỗi plugin.
+- Shopee chỉ đòi báo cáo kiểm thử xâm nhập (penetration test) với nhà phát triển loại đối tác bên thứ ba (ISV). Người bán tự làm app cho shop của mình thì không cần.
+
+Nếu Shopee hỏi vì sao cần dữ liệu người mua:
+
+```text
+Opalina Shopee Sync is used only by our own Shopee shop. We need the recipient name, phone and address to issue VAT e-invoices for our orders, to cancel or adjust invoices for failed deliveries and returns, and to support our customers. Data is stored only on our own server, API calls come only from our whitelisted server IP, access is limited to authorized staff by role, keys and tokens are encrypted, and buyer data can be deleted automatically after a retention period we set.
+```
 
 ## 3. Cài plugin
 
@@ -151,10 +182,11 @@ wp opalina-shopee refresh-order 240101ABCDEF12
 ## 7. Chuyển từ Sandbox sang Live
 
 1. Sau khi Go-Live được duyệt, lấy **Live Partner ID** và **Live Partner Key** trong Console. Nhập vào khung **Live** rồi bấm **Lưu thông tin ứng dụng**.
-2. Bấm **Kết nối shop qua Shopee** trong khung Live, đăng nhập bằng tài khoản shop Opalina thật.
-3. Khai báo Push (mục 2.3) nếu muốn.
-4. Dữ liệu Sandbox vẫn nằm trong CSDL (theo shop_id riêng); báo cáo tự chuyển sang shop Live. Muốn dọn sạch thì dùng **Xóa dữ liệu đã đồng bộ** ở cuối trang Cài đặt, rồi để plugin tải lại.
-5. Sổ kế toán tính riêng theo từng shop: sổ của shop Live bắt đầu từ ngày kết nối Live (xem mục 10 nếu muốn đổi ngày bắt đầu).
+2. Nếu đã bật quyền PII: kiểm tra IP Whitelist đã có IP máy chủ và đã bật (mục 2.5).
+3. Bấm **Kết nối shop qua Shopee** trong khung Live, đăng nhập bằng tài khoản shop Opalina thật.
+4. Khai báo Push (mục 2.3) nếu muốn.
+5. Dữ liệu Sandbox vẫn nằm trong CSDL (theo shop_id riêng); báo cáo tự chuyển sang shop Live. Muốn dọn sạch thì dùng **Xóa dữ liệu đã đồng bộ** ở cuối trang Cài đặt, rồi để plugin tải lại.
+6. Sổ kế toán tính riêng theo từng shop: sổ của shop Live bắt đầu từ ngày kết nối Live (xem mục 10 nếu muốn đổi ngày bắt đầu).
 
 ## 8. Phân quyền
 
@@ -164,7 +196,7 @@ wp opalina-shopee refresh-order 240101ABCDEF12
 | `opl_shopee_view_buyer` | Administrator, Shop manager | Xem tên đăng nhập, tên, SĐT, địa chỉ người nhận, lời nhắn |
 | `manage_options` | Administrator | Cài đặt, kết nối, chạy đồng bộ, xem nhật ký |
 
-Gỡ `opl_shopee_view_buyer` khỏi một vai trò (ví dụ bằng plugin quản lý vai trò) thì người đó vẫn xem số liệu nhưng không thấy thông tin cá nhân. Shopee đã che bớt một phần tên, SĐT và địa chỉ người nhận với ứng dụng bên ngoài.
+Gỡ `opl_shopee_view_buyer` khỏi một vai trò (ví dụ bằng plugin quản lý vai trò) thì người đó vẫn xem số liệu nhưng không thấy thông tin cá nhân. Nếu app chưa bật quyền PII và IP Whitelist (mục 2.5), Shopee chỉ trả về tên, SĐT, địa chỉ đã bị che.
 
 Mục **Lưu thông tin người mua (tháng)** trong Cài đặt: đặt số tháng để tự xóa thông tin cá nhân của đơn cũ. Số liệu bán hàng vẫn giữ nguyên.
 
@@ -182,7 +214,7 @@ curl -u "ten-dang-nhap:xxxx xxxx xxxx xxxx" \
 | `GET /opalina-shopee/v1/summary` | KPI, doanh số theo ngày, theo trạng thái, bán chạy |
 | `GET /opalina-shopee/v1/orders` | Danh sách đơn (`status`, `search`, `page`, `per_page` ≤ 500) |
 | `GET /opalina-shopee/v1/orders/<order_sn>` | Chi tiết đơn, dòng hàng, escrow, trả hàng |
-| `GET /opalina-shopee/v1/products` | Biến thể Shopee kèm sản phẩm Woo khớp SKU (`match=matched|unmatched|nosku`) |
+| `GET /opalina-shopee/v1/products` | Biến thể Shopee kèm sản phẩm Woo khớp SKU (`match=matched\|unmatched\|nosku`) |
 | `GET /opalina-shopee/v1/finance` | Doanh thu/phí từng đơn và tổng theo khoản |
 | `GET /opalina-shopee/v1/returns` | Trả hàng / hoàn tiền |
 
@@ -225,6 +257,9 @@ define( 'OPL_SHOPEE_GITHUB_TOKEN', 'github_pat_...' );
 
 Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bình thường.
 
+- Bản cập nhật chỉ hiện khi GitHub đã có **Release** với số phiên bản cao hơn bản đang cài. Merge vào `main` thôi thì chưa đủ: Release được tạo tự động khi đẩy tag `vX.Y.Z` khớp với `Version:` trong `opalina-shopee-sync.php`.
+- Plugin nhớ kết quả kiểm tra GitHub tối đa 6 giờ (1 giờ nếu chưa có bản mới), nên bản mới có thể hiện chậm vài giờ sau khi phát hành.
+
 ## 13. Checklist kiểm thử (Sandbox → Live)
 
 - [ ] Snippet cũ đã tắt, không còn cảnh báo đỏ.
@@ -243,6 +278,7 @@ Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bì
 - [ ] **Báo cáo → Kế toán**: hôm sau ngày có đơn thử, ngày đó tự chuyển sang "Đã chốt sổ"; file Excel mở được, có đơn ở trang "Xuất hóa đơn".
 - [ ] Hủy một đơn thử đã nằm trong danh sách xuất HĐ: hôm sau đơn hiện ở trang "Hủy – Giao thất bại" với đúng **Ngày đã xuất HĐ**.
 - [ ] Bot Telegram: `/trangthai` trả lời; `/baocao homqua` gửi file; sáng hôm sau bot tự gửi file khi có phát sinh.
+- [ ] Live, nếu bật quyền PII: IP Whitelist đã bật; **Đồng bộ → Thông tin shop → Chạy ngay** không báo lỗi `Request Source IP`; đơn mới có đủ tên, SĐT, địa chỉ.
 - [ ] Lặp lại với **Live**, đối chiếu doanh số 1 tháng với báo cáo của Seller Centre.
 
 ## 14. Xử lý sự cố
@@ -253,6 +289,8 @@ Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bì
 | "Kết nối Shopee đang lỗi: Làm mới token thất bại" | Token đã bị thu hồi hoặc hết hạn. Bấm **Kết nối lại / gia hạn**. |
 | "Không giải mã được cấu hình" | Salt trong `wp-config.php` đã đổi. Nhập lại Partner Key và kết nối lại shop; nên đặt `OPL_SHOPEE_ENCRYPTION_KEY`. |
 | Tác vụ đứng yên, "Lần tới" đã qua lâu | WP-Cron không chạy. Đặt cron thật (mục 1), kiểm tra **WooCommerce → Status → Scheduled Actions** nhóm `opalina-shopee`. |
+| `Request Source IP (x.x.x.x) is undeclared` | IP máy chủ chưa có trong IP Whitelist (hosting đổi IP, hoặc máy chủ có nhiều IP ra). Thêm đúng IP trong thông báo vào Console → App → IP Address Whitelist (mục 2.5). |
+| Tên, SĐT, địa chỉ người mua bị che (có dấu `*`) | App chưa bật quyền PII hoặc IP Whitelist (mục 2.5). Bật xong, bấm **Quét lại từ đầu** ở trang Đồng bộ để lấy lại đơn cũ. |
 | Báo lỗi `error_permission` / `error_auth` cho một nhóm API | App chưa được cấp quyền API đó trong Console. Bổ sung quyền rồi kết nối lại shop. |
 | Doanh thu thiếu ở đơn mới | Escrow chỉ có sau khi đơn được thanh toán; plugin tự lấy lại. Có thể chạy **Doanh thu & phí → Chạy ngay**. |
 | Sổ kế toán không tự chốt | Thẻ **Báo cáo → Kế toán** ghi lý do (thường là đơn hàng hoặc trả hàng chưa đồng bộ qua hết ngày). Cho đồng bộ chạy lại; sổ chốt bù trong vòng 30 phút. |

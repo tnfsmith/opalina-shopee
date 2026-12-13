@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Workflow Release: bước kiểm tra phiên bản đọc nhầm dòng `if ( defined( 'OPL_SHOPEE_VERSION' ) )` nên tag nào cũng bị từ chối. Release v0.10.0 được tạo tay từ đúng tag, với cùng file zip.
+
+### Docs
+
+- `docs/SETUP.md`: mục 2.5 về quyền PII người mua và IP Whitelist (IP nào cần khai, cách kiểm tra, lấy lại đơn đã bị che), cùng các mục liên quan trong form Go-Live, chuyển sang Live, checklist và xử lý sự cố; ghi rõ cập nhật chỉ hiện khi có Release mới.
+
 ## [0.10.0] – beta
 
 ### Added
