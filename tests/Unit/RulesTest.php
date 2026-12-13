@@ -69,6 +69,48 @@ final class RulesTest extends TestCase {
 		$this->assertSame( 54800000, Rules::lines_total( $lines ) );
 		$this->assertSame( 4, Rules::lines_qty( $lines ) );
 		$this->assertNull( Rules::lines_total( [] ) );
+		// Giá ưu đãi 0 là hàng combo: get_order_detail không chia giá, dòng ghi chú.
+		$this->assertSame( Rules::BUNDLE_NOTE, $lines[1]['note'] );
+		$this->assertSame( '', $lines[0]['note'] );
+		$this->assertSame( 'order', $lines[0]['source'] );
+	}
+
+	public function test_escrow_lines_follow_the_seller_center_order_report(): void {
+		// order_income.items[] của get_escrow_detail: giá là tổng của dòng (đã nhân số lượng), kể cả combo.
+		$lines = Rules::escrow_lines(
+			[
+				[
+					'item_name'                    => 'Serum',
+					'item_sku'                     => 'SERUM',
+					'model_name'                   => '30ml',
+					'model_sku'                    => 'SERUM-30',
+					'quantity_purchased'           => 2,
+					'original_price'               => 500000.0,
+					'discounted_price'             => 398000.0,
+					'discount_from_voucher_seller' => 20000.0,
+					'discount_from_voucher_shopee' => 10000.0,
+					'discount_from_coin'           => 0.0,
+				],
+				[
+					'item_name'          => 'Kem',
+					'item_sku'           => 'KEM',
+					'model_sku'          => '',
+					'quantity_purchased' => 3,
+					'original_price'     => 450000,
+					'discounted_price'   => 400000,
+				],
+				'không phải dòng hàng',
+			]
+		);
+		$this->assertCount( 2, $lines );
+		$this->assertSame( [ 'SERUM-30', 'SERUM', 'SERUM-30', 2 ], [ $lines[0]['sku'], $lines[0]['item_sku'], $lines[0]['model_sku'], $lines[0]['qty'] ] );
+		$this->assertSame( [ 25000000, 19900000, 39800000 ], [ $lines[0]['original_price'], $lines[0]['price'], $lines[0]['total'] ] );
+		$this->assertSame( [ 2000000, 1000000, 0 ], [ $lines[0]['voucher_seller'], $lines[0]['voucher_shopee'], $lines[0]['coins'] ] );
+		$this->assertSame( 'escrow', $lines[0]['source'] );
+		// Combo 3 hũ 400.000: đơn giá chia đều, tổng giữ đúng số Shopee trả.
+		$this->assertSame( [ 'KEM', 15000000, 13333333, 40000000 ], [ $lines[1]['sku'], $lines[1]['original_price'], $lines[1]['price'], $lines[1]['total'] ] );
+		$this->assertNull( $lines[1]['voucher_seller'] );
+		$this->assertSame( 79800000, Rules::lines_total( $lines ) );
 	}
 
 	public function test_return_lines_from_api_entry(): void {

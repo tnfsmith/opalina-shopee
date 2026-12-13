@@ -153,8 +153,15 @@ final class WorkbooksTest extends TestCase {
 		$with    = self::sheets( Workbooks::accounting( self::sample_report(), 'Opalina (123)', true )->build() );
 		$without = self::sheets( Workbooks::accounting( self::sample_report(), 'Opalina (123)', false )->build() );
 
-		$this->assertCount( 4, $with );
+		$this->assertCount( 5, $with );
 		$this->assertStringContainsString( 'Đã chốt sổ lúc', $with[0] );
+		$this->assertStringContainsString( 'get_escrow_detail', $with[0] );
+		// Tên cột theo báo cáo đơn hàng của Seller Center; trang cuối đối chiếu từng cột với API Shopee.
+		foreach ( [ 'Mã đơn hàng', 'SKU phân loại hàng', 'Giá ưu đãi', 'Tổng giá bán (sản phẩm)', 'Mã giảm giá của Shop', 'Tổng số tiền người mua thanh toán', 'get_order_detail (chưa có escrow)' ] as $title ) {
+			$this->assertStringContainsString( $title, $with[1] );
+		}
+		$this->assertStringContainsString( 'order_income.items[].discounted_price', $with[4] );
+		$this->assertSame( count( Workbooks::API_FIELDS ) + 1, substr_count( $with[4], '<row ' ) );
 		// Hóa đơn: một dòng mỗi sản phẩm, có STT đơn và thành tiền.
 		$this->assertSame( 3, substr_count( $with[1], '<row ' ) );
 		$this->assertStringContainsString( 'Kem &quot;dưỡng&quot; &lt;ẩm&gt;', $with[1] );

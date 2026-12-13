@@ -39,8 +39,9 @@ final class LedgerTest extends TestCase {
 		$GLOBALS['wpdb']          = $this->db;
 		$GLOBALS['opl_test_options'] = [];
 		$p                        = 'wp_opl_shopee_';
-		$this->db->exec( "CREATE TABLE {$p}orders (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, order_status TEXT, currency TEXT DEFAULT 'VND', total_amount INTEGER, cod INTEGER DEFAULT 0, payment_method TEXT DEFAULT '', create_time INTEGER, update_time INTEGER, pay_time INTEGER, pickup_done_time INTEGER, cancel_by TEXT DEFAULT '', cancel_reason TEXT DEFAULT '', buyer_cancel_reason TEXT DEFAULT '', buyer_username TEXT DEFAULT '', recipient_name TEXT DEFAULT '', recipient_phone TEXT DEFAULT '', recipient_full_address TEXT DEFAULT '', item_count INTEGER DEFAULT 0)" );
-		$this->db->exec( "CREATE TABLE {$p}order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, line_no INTEGER, item_name TEXT, model_name TEXT DEFAULT '', sku TEXT DEFAULT '', quantity INTEGER, original_price INTEGER, discounted_price INTEGER)" );
+		$this->db->exec( "CREATE TABLE {$p}orders (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, order_status TEXT, currency TEXT DEFAULT 'VND', total_amount INTEGER, cod INTEGER DEFAULT 0, payment_method TEXT DEFAULT '', create_time INTEGER, update_time INTEGER, pay_time INTEGER, pickup_done_time INTEGER, cancel_by TEXT DEFAULT '', cancel_reason TEXT DEFAULT '', buyer_cancel_reason TEXT DEFAULT '', buyer_username TEXT DEFAULT '', recipient_name TEXT DEFAULT '', recipient_phone TEXT DEFAULT '', recipient_full_address TEXT DEFAULT '', item_count INTEGER DEFAULT 0, escrow_dirty INTEGER DEFAULT 0, escrow_attempts INTEGER DEFAULT 0)" );
+		$this->db->exec( "CREATE TABLE {$p}order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, line_no INTEGER, item_name TEXT, item_sku TEXT DEFAULT '', model_name TEXT DEFAULT '', model_sku TEXT DEFAULT '', sku TEXT DEFAULT '', quantity INTEGER, original_price INTEGER, discounted_price INTEGER)" );
+		$this->db->exec( "CREATE TABLE {$p}order_income (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, buyer_total_amount INTEGER, raw TEXT, UNIQUE (shop_id, order_sn))" );
 		$this->db->exec( "CREATE TABLE {$p}returns (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, return_sn TEXT, order_sn TEXT, status TEXT, reason TEXT DEFAULT '', text_reason TEXT DEFAULT '', refund_amount INTEGER, create_time INTEGER, update_time INTEGER, item_count INTEGER DEFAULT 0, buyer_username TEXT DEFAULT '', raw TEXT)" );
 		$this->db->exec( "CREATE TABLE {$p}ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, report_date TEXT, event TEXT, order_sn TEXT, ref_sn TEXT DEFAULT '', event_time INTEGER, amount INTEGER NULL, invoice_date TEXT NULL, detail TEXT, created_at INTEGER, UNIQUE (shop_id, event, order_sn, ref_sn))" );
 		$this->db->exec( "CREATE TABLE {$p}closings (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, report_date TEXT, closed_at INTEGER, closed_by INTEGER, summary TEXT, UNIQUE (shop_id, report_date))" );
@@ -150,6 +151,81 @@ final class LedgerTest extends TestCase {
 		$this->assertSame( [ 1, 1, 0 ], array_map( 'intval', array_column( $daily, 'cancel_count' ) ) );
 		$this->assertSame( [ 0, 1, 0 ], array_map( 'intval', array_column( $daily, 'failed_count' ) ) );
 		$this->assertSame( [ 0, 0, 2 ], array_map( 'intval', array_column( $daily, 'refund_count' ) ) );
+	}
+
+	public function test_day_waits_for_escrow_then_uses_shopee_prices(): void {
+		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+		// Combo 2 sản phẩm: get_order_detail trả giá ưu đãi 0, escrow chưa về.
+		$this->order( 'K', '2026-12-03 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-03 09:01' ), 'total_amount' => 35000000, 'escrow_dirty' => 1 ] );
+		$this->item( 'K', 'KEM', 1, 20000000, 0 );
+		$this->item( 'K', 'SON', 1, 20000000, 0 );
+		$result = $ledger->close_until( '2026-12-05' );
+		$this->assertSame( [ '2026-12-01', '2026-12-02' ], $result['closed'] );
+		$this->assertSame( '2026-12-03', $result['blocked'] );
+		$this->assertStringContainsString( 'escrow', $result['reason'] );
+
+		$this->db->insert(
+			'wp_opl_shopee_order_income',
+			[
+				'shop_id'            => self::SHOP,
+				'order_sn'           => 'K',
+				'buyer_total_amount' => 35000000,
+				'raw'                => (string) json_encode(
+					[
+						'order_sn'     => 'K',
+						'order_income' => [
+							'buyer_total_amount' => 350000,
+							'items'              => [
+								[
+									'item_name'                    => 'Kem',
+									'item_sku'                     => 'KEM',
+									'model_sku'                    => 'KEM-50',
+									'quantity_purchased'           => 1,
+									'original_price'               => 200000,
+									'discounted_price'             => 180000,
+									'discount_from_voucher_seller' => 10000,
+								],
+								[
+									'item_name'          => 'Son',
+									'item_sku'           => 'SON',
+									'quantity_purchased' => 1,
+									'original_price'     => 200000,
+									'discounted_price'   => 180000,
+								],
+							],
+						],
+					]
+				),
+			]
+		);
+		$result = $ledger->close_until( '2026-12-05' );
+		$this->assertSame( [ '2026-12-03', '2026-12-04', '2026-12-05' ], $result['closed'] );
+		$day3 = $ledger->day_report( '2026-12-03' );
+		$this->assertSame( 36000000, $day3['summary'][ Rules::INVOICE ]['amount'] );
+		$event = $day3['events'][0];
+		$this->assertSame( 'escrow', $event['detail']['source'] );
+		$this->assertSame( 35000000, $event['detail']['buyer_total'] );
+		$this->assertSame( [ 'KEM-50', 18000000, 1000000 ], [ $event['detail']['lines'][0]['sku'], $event['detail']['lines'][0]['price'], $event['detail']['lines'][0]['voucher_seller'] ] );
+
+		// Hết lượt thử escrow thì ngày không chờ nữa: dòng combo theo giá gốc, có ghi chú.
+		$this->order( 'L', '2026-12-06 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-06 09:01' ), 'escrow_dirty' => 1, 'escrow_attempts' => 5 ] );
+		$this->item( 'L', 'KEM', 1, 20000000, 0 );
+		$this->assertSame( [ '2026-12-06' ], $ledger->close_until( '2026-12-06' )['closed'] );
+		$line = $ledger->day_report( '2026-12-06' )['events'][0]['detail']['lines'][0];
+		$this->assertSame( [ 'order', 20000000, Rules::BUNDLE_NOTE ], [ $line['source'], $line['price'], $line['note'] ] );
+	}
+
+	public function test_synced_to(): void {
+		$GLOBALS['opl_test_options']['opl_shopee_state_live_1_returns_incremental'] = [ 'last_to' => 1797140000 ];
+		unset( $GLOBALS['opl_test_options']['opl_shopee_state_live_1_orders_incremental'] );
+		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+		$this->assertSame(
+			[
+				'orders'  => null,
+				'returns' => 1797140000,
+			],
+			$ledger->synced_to()
+		);
 	}
 
 	public function test_day_waits_for_sync(): void {

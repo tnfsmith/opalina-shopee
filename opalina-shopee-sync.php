@@ -3,7 +3,7 @@
  * Plugin Name:       Opalina Shopee Sync
  * Plugin URI:        https://github.com/tnfsmith/opalina-shopee
  * Description:       Đồng bộ chỉ đọc sản phẩm, đơn hàng, tài chính và trả hàng từ một gian hàng Shopee về WordPress/WooCommerce để báo cáo.
- * Version:           0.10.0
+ * Version:           0.10.1
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -23,7 +23,7 @@ if ( defined( 'OPL_SHOPEE_VERSION' ) ) {
 	return;
 }
 
-define( 'OPL_SHOPEE_VERSION', '0.10.0' );
+define( 'OPL_SHOPEE_VERSION', '0.10.1' );
 define( 'OPL_SHOPEE_FILE', __FILE__ );
 define( 'OPL_SHOPEE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'OPL_SHOPEE_URL', plugin_dir_url( __FILE__ ) );
