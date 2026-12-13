@@ -558,10 +558,10 @@ final class Ledger {
 		$income = $this->income_for( $sns );
 		$out    = [];
 		foreach ( $rows as $row ) {
-			$sn     = (string) $row['order_sn'];
-			$paid   = $income[ $sn ] ?? null;
 			// Giá theo get_escrow_detail (nguồn của báo cáo đơn hàng trên Seller Center, chia đúng giá combo); chưa có
 			// escrow thì theo get_order_detail.
+			$sn     = (string) $row['order_sn'];
+			$paid   = $income[ $sn ] ?? null;
 			$escrow = null !== $paid && [] !== $paid['items'];
 			$lines  = $escrow ? Rules::escrow_lines( $paid['items'] ) : Rules::invoice_lines( $items[ $sn ] ?? [] );
 			$amount = Rules::lines_total( $lines );
@@ -731,9 +731,10 @@ final class Ledger {
 			$sql  = "SELECT order_sn, buyer_total_amount, raw FROM {$oi} WHERE shop_id = %d AND order_sn IN ({$in})";
 			$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( [ $this->shop_id ], $chunk ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- danh sách %s sinh theo số phần tử.
 			foreach ( (array) $rows as $row ) {
-				$raw   = json_decode( (string) $row['raw'], true );
-				$items = is_array( $raw ) && is_array( $raw['order_income']['items'] ?? null ) ? array_values( array_filter( $raw['order_income']['items'], 'is_array' ) ) : [];
-				$out[ (string) $row['order_sn'] ] = [
+				$sn         = (string) $row['order_sn'];
+				$raw        = json_decode( (string) $row['raw'], true );
+				$items      = is_array( $raw ) && is_array( $raw['order_income']['items'] ?? null ) ? array_values( array_filter( $raw['order_income']['items'], 'is_array' ) ) : [];
+				$out[ $sn ] = [
 					'items'       => $items,
 					'buyer_total' => null === $row['buyer_total_amount'] ? null : (int) $row['buyer_total_amount'],
 				];
