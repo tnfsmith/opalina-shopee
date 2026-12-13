@@ -1,0 +1,221 @@
+<?php
+/**
+ * Low-level Shopee v2 HTTP client. Read-only by construction: only paths in
+ * the whitelists below can be called.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Api;
+
+use Opalina\ShopeeSync\Support\SyncException;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Client {
+
+	/** API đọc gọi bằng GET. */
+	const READ_GET_PATHS = [
+		'/api/v2/shop/get_shop_info',
+		'/api/v2/shop/get_profile',
+		'/api/v2/product/get_item_list',
+		'/api/v2/product/get_item_base_info',
+		'/api/v2/product/get_item_extra_info',
+		'/api/v2/product/get_model_list',
+		'/api/v2/order/get_order_list',
+		'/api/v2/order/get_order_detail',
+		'/api/v2/returns/get_return_list',
+		'/api/v2/returns/get_return_detail',
+		'/api/v2/payment/get_escrow_detail',
+	];
+
+	/** API đọc nhưng Shopee yêu cầu POST. */
+	const READ_POST_PATHS = [
+		'/api/v2/payment/get_escrow_detail_batch',
+	];
+
+	/** API lấy/làm mới token (public, POST). */
+	const AUTH_PATHS = [
+		'/api/v2/auth/token/get',
+		'/api/v2/auth/access_token/get',
+	];
+
+	const MAX_BODY = 10485760;
+
+	/** @var string */
+	private $env;
+
+	/** @var int */
+	private $partner_id;
+
+	/** @var string */
+	private $partner_key;
+
+	/** @var callable(string,string,?string):array{0:int,1:string} */
+	private $transport;
+
+	/** @var int */
+	private $max_retries;
+
+	/**
+	 * @param callable|null $transport fn(method, url, body|null): [status, body].
+	 * @throws SyncException When the partner credentials are missing.
+	 */
+	public function __construct( string $env, int $partner_id, string $partner_key, ?callable $transport = null, int $max_retries = 2 ) {
+		if ( $partner_id < 1 || '' === $partner_key ) {
+			throw new SyncException( 'Chưa có Partner ID và Partner Key cho môi trường này.' );
+		}
+		$this->env         = Environment::check( $env );
+		$this->partner_id  = $partner_id;
+		$this->partner_key = $partner_key;
+		$this->transport   = $transport ?? [ self::class, 'wp_transport' ];
+		$this->max_retries = max( 0, $max_retries );
+	}
+
+	/**
+	 * Public-level POST (token exchange / refresh).
+	 *
+	 * @param array<string,mixed> $body JSON body.
+	 * @return array<string,mixed>
+	 * @throws SyncException When the path is not allowed.
+	 */
+	public function auth_post( string $path, array $body ): array {
+		if ( ! in_array( $path, self::AUTH_PATHS, true ) ) {
+			throw new SyncException( 'API không nằm trong danh sách cho phép.' );
+		}
+		$ts    = time();
+		$query = [
+			'partner_id' => $this->partner_id,
+			'timestamp'  => $ts,
+			'sign'       => Signer::sign( $this->partner_id, $path, $ts, $this->partner_key ),
+		];
+		return $this->send( 'POST', $path, $query, $body );
+	}
+
+	/**
+	 * Shop-level read request.
+	 *
+	 * @param array<string,mixed> $params Query (GET) or JSON body (POST).
+	 * @return array<string,mixed>
+	 * @throws SyncException When the path is not allowed.
+	 */
+	public function shop_request( string $method, string $path, array $params, int $shop_id, string $access_token ): array {
+		$method  = strtoupper( $method );
+		$allowed = 'GET' === $method ? self::READ_GET_PATHS : ( 'POST' === $method ? self::READ_POST_PATHS : [] );
+		if ( ! in_array( $path, $allowed, true ) ) {
+			throw new SyncException( 'API không nằm trong danh sách chỉ đọc được phép.' );
+		}
+		if ( $shop_id < 1 || '' === $access_token ) {
+			throw new SyncException( 'Shop chưa được kết nối.' );
+		}
+		$ts    = time();
+		$query = [
+			'partner_id'   => $this->partner_id,
+			'timestamp'    => $ts,
+			'access_token' => $access_token,
+			'shop_id'      => $shop_id,
+			'sign'         => Signer::sign( $this->partner_id, $path, $ts, $this->partner_key, $access_token, (string) $shop_id ),
+		];
+		if ( 'GET' === $method ) {
+			return $this->send( 'GET', $path, $query + $params, null );
+		}
+		return $this->send( 'POST', $path, $query, $params );
+	}
+
+	/**
+	 * @param array<string,mixed>      $query Query parameters.
+	 * @param array<string,mixed>|null $body  JSON body.
+	 * @return array<string,mixed>
+	 * @throws ApiException On API or transport errors.
+	 */
+	private function send( string $method, string $path, array $query, ?array $body ): array {
+		$url     = Environment::api_host( $this->env ) . $path . '?' . self::build_query( $query );
+		$payload = null === $body ? null : (string) wp_json_encode( (object) $body );
+		$attempt = 0;
+		while ( true ) {
+			try {
+				$result = call_user_func( $this->transport, $method, $url, $payload );
+				return self::decode( (int) $result[0], (string) $result[1] );
+			} catch ( ApiException $e ) {
+				if ( ! $e->is_retryable() || $e->is_rate_limited() || $attempt >= $this->max_retries ) {
+					throw $e;
+				}
+				++$attempt;
+				sleep( $attempt );
+			}
+		}
+	}
+
+	/**
+	 * Build a query string. Arrays become repeated keys (item_status=A&item_status=B),
+	 * booleans become "true"/"false".
+	 *
+	 * @param array<string,mixed> $params Params.
+	 */
+	public static function build_query( array $params ): string {
+		$parts = [];
+		foreach ( $params as $key => $value ) {
+			$values = is_array( $value ) ? $value : [ $value ];
+			foreach ( $values as $item ) {
+				if ( is_bool( $item ) ) {
+					$item = $item ? 'true' : 'false';
+				}
+				$parts[] = rawurlencode( (string) $key ) . '=' . rawurlencode( (string) $item );
+			}
+		}
+		return implode( '&', $parts );
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 * @throws ApiException When the response is an error or not JSON.
+	 */
+	public static function decode( int $status, string $raw ): array {
+		if ( '' === trim( $raw ) ) {
+			throw new ApiException( 'empty_body', 'Shopee trả phản hồi rỗng (HTTP ' . $status . ').', '', $status );
+		}
+		if ( strlen( $raw ) > self::MAX_BODY ) {
+			throw new ApiException( 'body_too_large', 'Phản hồi Shopee quá lớn.', '', $status );
+		}
+		$data = json_decode( $raw, true, 512, JSON_BIGINT_AS_STRING );
+		if ( ! is_array( $data ) ) {
+			throw new ApiException( 'invalid_json', 'Shopee trả dữ liệu không phải JSON (HTTP ' . $status . ').', '', $status );
+		}
+		$error = isset( $data['error'] ) && is_scalar( $data['error'] ) ? trim( (string) $data['error'] ) : '';
+		if ( '' !== $error || $status >= 400 || $status < 200 ) {
+			$message = isset( $data['message'] ) && is_scalar( $data['message'] ) ? (string) $data['message'] : '';
+			$request = isset( $data['request_id'] ) && is_scalar( $data['request_id'] ) ? (string) $data['request_id'] : '';
+			throw new ApiException( '' !== $error ? $error : 'http_' . $status, $message, $request, $status );
+		}
+		return $data;
+	}
+
+	/**
+	 * Default transport using the WordPress HTTP API.
+	 *
+	 * @return array{0:int,1:string}
+	 * @throws ApiException On transport errors.
+	 */
+	public static function wp_transport( string $method, string $url, ?string $body ): array {
+		$args = [
+			'method'              => $method,
+			'timeout'             => 25,
+			'redirection'         => 0,
+			'sslverify'           => true,
+			'limit_response_size' => self::MAX_BODY,
+			'user-agent'          => 'OpalinaShopeeSync/' . ( defined( 'OPL_SHOPEE_VERSION' ) ? OPL_SHOPEE_VERSION : 'dev' ) . '; WordPress',
+			'headers'             => [ 'Accept' => 'application/json' ],
+		];
+		if ( null !== $body ) {
+			$args['headers']['Content-Type'] = 'application/json';
+			$args['body']                    = $body;
+		}
+		$response = wp_remote_request( $url, $args );
+		if ( is_wp_error( $response ) ) {
+			// Không đưa URL (có access_token) vào thông báo lỗi.
+			$message = preg_replace( '/https?:\/\/\S+/', '[url]', $response->get_error_message() );
+			throw new ApiException( 'transport', 'Không kết nối được Shopee: ' . $message );
+		}
+		return [ (int) wp_remote_retrieve_response_code( $response ), (string) wp_remote_retrieve_body( $response ) ];
+	}
+}

@@ -1,0 +1,48 @@
+<?php
+/**
+ * Products and SKU matching with WooCommerce.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Admin\Pages;
+
+use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\Tables\ProductsTable;
+
+defined( 'ABSPATH' ) || exit;
+
+final class ProductsPage extends BasePage {
+
+	const SLUG = 'opl-shopee-products';
+
+	public function render(): void {
+		$this->guard();
+		Html::page_start( 'Shopee – Sản phẩm' );
+		if ( $this->empty_state() ) {
+			Html::page_end();
+			return;
+		}
+		$q      = $this->queries();
+		$counts = $q->product_status_counts();
+		$labels = [];
+		foreach ( $counts as $status => $n ) {
+			$labels[] = ( ProductsTable::ITEM_STATUSES[ $status ] ?? $status ) . ': ' . number_format_i18n( $n );
+		}
+		if ( $labels ) {
+			echo '<p class="opl-muted">' . esc_html( implode( ' · ', $labels ) ) . '</p>';
+		}
+		$range = Html::range();
+		Html::date_filter( self::SLUG, $range );
+		$table = new ProductsTable( $q, $range, self::SLUG, 'product', 'products' );
+		$table->prepare_items();
+		echo '<form method="get">';
+		$table->hidden_fields();
+		$table->search_box( 'Tìm tên / SKU / ID', 'opl-product-search' );
+		$table->display();
+		echo '</form>';
+		echo '<p class="opl-muted">* Số lượng bán trong khoảng ngày đã chọn. Khớp sản phẩm Woo theo SKU (SKU phân loại trên Shopee, nếu trống thì dùng SKU sản phẩm). Plugin chỉ đọc dữ liệu: không sửa giá hay tồn kho ở Shopee hoặc Woo.</p>';
+		$this->export_links( $range, [ 'products' ] );
+		Html::page_end();
+	}
+}

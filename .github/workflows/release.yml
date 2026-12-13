@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the plugin version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          HEADER=$(grep -m1 -E '^\s*\*\s*Version:' opalina-shopee-sync.php | awk '{print $NF}')
+          CONST=$(grep -m1 "OPL_SHOPEE_VERSION'" opalina-shopee-sync.php | sed -E "s/.*'([^']+)'\);.*/\1/")
+          echo "tag=$TAG header=$HEADER const=$CONST"
+          test "$TAG" = "$HEADER" && test "$TAG" = "$CONST"
+
+      - name: Build zip (git archive respects export-ignore)
+        run: |
+          mkdir -p build/opalina-shopee-sync
+          git archive HEAD | tar -x -C build/opalina-shopee-sync
+          cd build && zip -qr opalina-shopee-sync.zip opalina-shopee-sync
+          unzip -l opalina-shopee-sync.zip | tail -n 3
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PRERELEASE=""
+          case "$GITHUB_REF_NAME" in *-*) PRERELEASE="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" build/opalina-shopee-sync.zip \
+            --title "Opalina Shopee Sync $GITHUB_REF_NAME" --generate-notes $PRERELEASE
