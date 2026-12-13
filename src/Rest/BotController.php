@@ -7,6 +7,10 @@
  * the key created in Shopee Sync → Cài đặt. Money is in VND (major units),
  * times are Unix timestamps, dates are Y-m-d in the site time zone.
  *
+ * The answers are private: no page cache may keep them. LiteSpeed Cache caches
+ * REST answers by URL for visitors who are not logged in, which the bot is, so
+ * every answer of this namespace is marked not cacheable.
+ *
  * @package OpalinaShopeeSync
  */
 
@@ -35,6 +39,9 @@ final class BotController {
 	const MAX_FAILS   = 20;
 	const FAIL_WINDOW = 900;
 
+	/** Đánh dấu đã xóa một lần bộ nhớ đệm mà bản 0.10.0 để LiteSpeed Cache giữ. */
+	const PURGED_OPTION = 'opl_shopee_bot_cache_purged';
+
 	/** Số ngày tối đa mỗi truy vấn. */
 	const MAX_DAYS         = 62;
 	const MAX_SUMMARY_DAYS = 366;
@@ -52,6 +59,64 @@ final class BotController {
 	public function register(): void {
 		add_action( 'rest_api_init', [ $this, 'routes' ] );
 		add_filter( 'rest_pre_serve_request', [ FileResponse::class, 'serve' ], 10, 2 );
+		add_filter( 'rest_pre_dispatch', [ self::class, 'no_cache' ], 0, 3 );
+		add_filter( 'rest_post_dispatch', [ self::class, 'no_cache_headers' ], 10, 3 );
+		add_action( 'admin_init', [ self::class, 'purge_cached_answers' ] );
+	}
+
+	/**
+	 * Whether a request is for one of this plugin's REST routes.
+	 *
+	 * @param mixed $request Request.
+	 */
+	public static function ours( $request ): bool {
+		return $request instanceof \WP_REST_Request && 0 === strpos( (string) $request->get_route(), '/' . self::NS . '/' );
+	}
+
+	/**
+	 * Hooked on rest_pre_dispatch, before the key is checked: page caches must not keep the answer.
+	 *
+	 * @param mixed $result  Result so far.
+	 * @param mixed $server  Server.
+	 * @param mixed $request Request.
+	 * @return mixed
+	 */
+	public static function no_cache( $result, $server, $request ) {
+		if ( self::ours( $request ) ) {
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- hằng chung mà các plugin bộ nhớ đệm đọc.
+			}
+			do_action( 'litespeed_control_set_nocache', 'opalina-shopee: báo cáo riêng tư' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- hook của LiteSpeed Cache.
+		}
+		return $result;
+	}
+
+	/**
+	 * Hooked on rest_post_dispatch: headers that keep proxies and the LiteSpeed server from storing the answer.
+	 *
+	 * @param mixed $response Response.
+	 * @param mixed $server   Server.
+	 * @param mixed $request  Request.
+	 * @return mixed
+	 */
+	public static function no_cache_headers( $response, $server, $request ) {
+		if ( $response instanceof \WP_HTTP_Response && self::ours( $request ) ) {
+			$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, private' );
+			$response->header( 'Pragma', 'no-cache' );
+			$response->header( 'X-LiteSpeed-Cache-Control', 'no-cache' );
+		}
+		return $response;
+	}
+
+	/**
+	 * Shopee Sync 0.10.0 let LiteSpeed Cache keep the bot's answers and serve them without a key: clear the cache once.
+	 */
+	public static function purge_cached_answers(): void {
+		if ( get_option( self::PURGED_OPTION ) ) {
+			return;
+		}
+		do_action( 'litespeed_purge_all', 'Opalina Shopee Sync: xóa báo cáo bot bị lưu đệm' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- hook của LiteSpeed Cache.
+		update_option( self::PURGED_OPTION, time(), false );
 	}
 
 	public function routes(): void {
@@ -92,12 +157,6 @@ final class BotController {
 		if ( Caps::can_view() ) {
 			return true;
 		}
-		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$key   = 'opl_shopee_bot_fail_' . md5( $ip );
-		$fails = (int) get_transient( $key );
-		if ( $fails >= self::MAX_FAILS ) {
-			return new \WP_Error( 'opl_bot_throttled', 'Sai khóa API quá nhiều lần. Thử lại sau 15 phút.', [ 'status' => 429 ] );
-		}
 		$token = trim( (string) $request->get_header( 'x-opl-token' ) );
 		if ( '' === $token ) {
 			$auth = (string) $request->get_header( 'authorization' );
@@ -105,12 +164,20 @@ final class BotController {
 				$token = trim( substr( $auth, 7 ) );
 			}
 		}
-		if ( '' === $token || ! BotToken::verify( $token ) ) {
-			set_transient( $key, $fails + 1, self::FAIL_WINDOW );
-			return new \WP_Error( 'opl_bot_unauthorized', 'Khóa API không hợp lệ hoặc chưa tạo.', [ 'status' => 401 ] );
+		// Khóa đúng luôn qua: sau Cloudflare, REMOTE_ADDR có thể là IP chung của Cloudflare, nên người đoán khóa
+		// không làm bot bị chặn theo. Chỉ các lần sai khóa bị đếm và chặn.
+		if ( '' !== $token && BotToken::verify( $token ) ) {
+			BotToken::touch();
+			return true;
 		}
-		BotToken::touch();
-		return true;
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$key   = 'opl_shopee_bot_fail_' . md5( $ip );
+		$fails = (int) get_transient( $key );
+		if ( $fails >= self::MAX_FAILS ) {
+			return new \WP_Error( 'opl_bot_throttled', 'Sai khóa API quá nhiều lần. Thử lại sau 15 phút.', [ 'status' => 429 ] );
+		}
+		set_transient( $key, $fails + 1, self::FAIL_WINDOW );
+		return new \WP_Error( 'opl_bot_unauthorized', 'Khóa API không hợp lệ hoặc chưa tạo.', [ 'status' => 401 ] );
 	}
 
 	/**
@@ -124,6 +191,8 @@ final class BotController {
 		$yesterday = Ledger::shift( Ledger::today(), -1 );
 		return rest_ensure_response(
 			[
+				'version'          => OPL_SHOPEE_VERSION,
+				'now'              => time(),
 				'shop'             => $this->shop( $ledger->shop_id() ),
 				'today'            => Ledger::today(),
 				'start_date'       => $ledger->start_date(),
@@ -132,6 +201,7 @@ final class BotController {
 				'yesterday_ready'  => '' === $ledger->readiness( $yesterday ),
 				'yesterday_reason' => $ledger->readiness( $yesterday ),
 				'include_buyer'    => $this->with_buyer(),
+				'synced_to'        => $ledger->synced_to(),
 			]
 		);
 	}

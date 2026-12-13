@@ -2,7 +2,22 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [Unreleased]
+## [0.10.1] – beta
+
+### Security
+
+- API cho bot: mọi câu trả lời của `opalina-shopee/v1` được đánh dấu không lưu đệm (`litespeed_control_set_nocache`, `DONOTCACHEPAGE`, `Cache-Control: no-store`, `X-LiteSpeed-Cache-Control: no-cache`). Bản 0.10.0 để LiteSpeed Cache lưu câu trả lời JSON của bot theo URL rồi phát lại cho người gọi không có khóa. Lần đầu vào trang quản trị sau khi cập nhật, plugin xóa bộ nhớ đệm LiteSpeed một lần (`litespeed_purge_all`).
+- Khóa API đúng luôn được nhận, kể cả khi IP đang bị chặn vì sai khóa (sau Cloudflare, nhiều người dùng chung IP). Chỉ lần sai khóa bị đếm.
+
+### Added
+
+- `/bot/status` trả thêm `version` (phiên bản plugin), `now` và `synced_to` (đơn hàng và trả hàng đã đồng bộ tới lúc nào).
+- File kế toán: trang **Đối chiếu API Shopee** ghi mỗi cột lấy từ API và trường nào của Shopee.
+
+### Changed
+
+- Trang **Xuất hóa đơn** theo báo cáo đơn hàng của Seller Center: giá gốc, giá ưu đãi, số lượng, SKU sản phẩm, SKU phân loại, tên lấy từ `get_escrow_detail` (`order_income.items[]`), đúng như Shopee đối chiếu ở FAQ 639. Thêm cột Mã giảm giá của Shop, Mã giảm giá của Shopee, Shopee Xu, Tổng số tiền người mua thanh toán (`buyer_total_amount`), Nguồn số liệu và Ghi chú. Tên cột theo Seller Center.
+- Hàng combo (bundle deal): `get_order_detail` trả `model_discounted_price` bằng 0, nên giá sau combo chỉ có trong escrow. Sổ chờ escrow của đơn đã mua trước khi chốt ngày (tối đa số lần thử escrow); đơn không lấy được escrow dùng giá gốc và có ghi chú.
 
 ### Fixed
 

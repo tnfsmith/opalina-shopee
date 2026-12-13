@@ -91,14 +91,66 @@ final class Workbooks {
 				[ 'Trạng thái', $state ],
 				[ 'Sổ bắt đầu từ ngày', (string) $report['start_date'], 'date' ],
 				[ 'Xuất lúc', time(), 'datetime' ],
+				[ 'Nguồn số liệu', 'Shopee Open API: giá, số lượng, SKU theo get_escrow_detail như báo cáo đơn hàng trên Seller Center; đơn theo get_order_detail; trả hàng theo get_return_list. Xem trang "Đối chiếu API Shopee".' ],
+				[ 'Mã giảm giá', 'Mã giảm giá của Shop do shop chịu. Mã giảm giá của Shopee và Shopee Xu do Shopee chịu (get_escrow_detail).' ],
 			]
 		);
 
 		$xlsx->add_sheet( 'Xuất hóa đơn', self::with_buyer_columns( self::invoice_columns(), $with_buyer ), self::invoice_rows( $events, $with_buyer ) );
 		$xlsx->add_sheet( 'Hủy - Giao thất bại', self::with_buyer_columns( self::cancel_columns(), $with_buyer ), self::cancel_rows( $events, $with_buyer ) );
 		$xlsx->add_sheet( 'Trả hàng - Hoàn tiền', self::with_buyer_columns( self::return_columns(), $with_buyer ), self::return_rows( $events, $with_buyer ) );
+		$xlsx->add_sheet(
+			'Đối chiếu API Shopee',
+			[
+				[
+					'title' => 'Cột trong file',
+					'width' => 34,
+				],
+				[
+					'title' => 'API Shopee',
+					'width' => 30,
+				],
+				[
+					'title' => 'Trường dữ liệu',
+					'width' => 60,
+				],
+			],
+			self::API_FIELDS
+		);
 		return $xlsx;
 	}
+
+	/**
+	 * Where each column comes from in Shopee Open API v2. Prices follow Shopee's own mapping of the Seller Center
+	 * order report (Open Platform FAQ 639).
+	 */
+	const API_FIELDS = [
+		[ 'Mã đơn hàng', 'v2.order.get_order_detail', 'order_sn' ],
+		[ 'Ngày đặt hàng', 'v2.order.get_order_detail', 'create_time' ],
+		[ 'Thời gian đơn hàng được thanh toán', 'v2.order.get_order_detail', 'pay_time' ],
+		[ 'Phương thức thanh toán', 'v2.order.get_order_detail', 'payment_method, cod' ],
+		[ 'SKU sản phẩm', 'v2.payment.get_escrow_detail', 'order_income.items[].item_sku' ],
+		[ 'SKU phân loại hàng', 'v2.payment.get_escrow_detail', 'order_income.items[].model_sku' ],
+		[ 'Tên sản phẩm', 'v2.payment.get_escrow_detail', 'order_income.items[].item_name' ],
+		[ 'Tên phân loại hàng', 'v2.payment.get_escrow_detail', 'order_income.items[].model_name' ],
+		[ 'Số lượng', 'v2.payment.get_escrow_detail', 'order_income.items[].quantity_purchased' ],
+		[ 'Giá gốc', 'v2.payment.get_escrow_detail', 'order_income.items[].original_price ÷ số lượng' ],
+		[ 'Giá ưu đãi', 'v2.payment.get_escrow_detail', 'order_income.items[].discounted_price ÷ số lượng' ],
+		[ 'Tổng giá bán (sản phẩm)', 'v2.payment.get_escrow_detail', 'order_income.items[].discounted_price' ],
+		[ 'Mã giảm giá của Shop', 'v2.payment.get_escrow_detail', 'order_income.items[].discount_from_voucher_seller' ],
+		[ 'Mã giảm giá của Shopee', 'v2.payment.get_escrow_detail', 'order_income.items[].discount_from_voucher_shopee' ],
+		[ 'Shopee Xu', 'v2.payment.get_escrow_detail', 'order_income.items[].discount_from_coin' ],
+		[ 'Tiền hàng của đơn', 'Tính từ get_escrow_detail', 'Tổng các dòng "Tổng giá bán (sản phẩm)" của đơn' ],
+		[ 'Tổng số tiền người mua thanh toán', 'v2.payment.get_escrow_detail', 'order_income.buyer_total_amount' ],
+		[ 'Khi chưa có escrow', 'v2.order.get_order_detail', 'item_list[].item_sku, model_sku, item_name, model_name, model_quantity_purchased, model_original_price, model_discounted_price; total_amount' ],
+		[ 'Hủy bởi, Lý do', 'v2.order.get_order_detail', 'cancel_by, cancel_reason, buyer_cancel_reason' ],
+		[ 'Giao thất bại / hoàn về', 'v2.order.get_order_detail', 'pickup_done_time (đã giao cho đơn vị vận chuyển) hoặc lý do hủy' ],
+		[ 'Mã yêu cầu trả hàng, Trạng thái', 'v2.returns.get_return_list', 'return_sn, status (ACCEPTED)' ],
+		[ 'Tiền hoàn của yêu cầu', 'v2.returns.get_return_list', 'refund_amount' ],
+		[ 'SKU, Tên hàng, SL trả, Đơn giá (trả hàng)', 'v2.returns.get_return_list', 'item[].variation_sku | item_sku, name, amount, item_price' ],
+		[ 'Tên đăng nhập người mua', 'v2.order.get_order_detail', 'buyer_username' ],
+		[ 'Người nhận, SĐT, Địa chỉ', 'v2.order.get_order_detail', 'recipient_address.name, phone, full_address' ],
+	];
 
 	/**
 	 * Period summary workbook.
@@ -324,45 +376,61 @@ final class Workbooks {
 				'width' => 8,
 			],
 			[
-				'title' => 'Mã đơn',
+				'title' => 'Mã đơn hàng',
 				'width' => 18,
 			],
 			[
-				'title' => 'Thời gian đặt',
+				'title' => 'Ngày đặt hàng',
 				'type'  => 'datetime',
 			],
 			[
-				'title' => 'Thời gian thanh toán',
+				'title' => 'Thời gian đơn hàng được thanh toán',
 				'type'  => 'datetime',
 			],
-			[ 'title' => 'Thanh toán' ],
+			[ 'title' => 'Phương thức thanh toán' ],
 			[
-				'title' => 'SKU',
+				'title' => 'SKU sản phẩm',
 				'width' => 16,
 			],
 			[
-				'title' => 'Tên hàng',
+				'title' => 'SKU phân loại hàng',
+				'width' => 16,
+			],
+			[
+				'title' => 'Tên sản phẩm',
 				'width' => 40,
 			],
 			[
-				'title' => 'Phân loại',
+				'title' => 'Tên phân loại hàng',
 				'width' => 18,
 			],
 			[
-				'title' => 'SL',
+				'title' => 'Số lượng',
 				'type'  => 'int',
-				'width' => 6,
+				'width' => 8,
 			],
 			[
-				'title' => 'Đơn giá gốc',
+				'title' => 'Giá gốc',
 				'type'  => 'money',
 			],
 			[
-				'title' => 'Đơn giá bán',
+				'title' => 'Giá ưu đãi',
 				'type'  => 'money',
 			],
 			[
-				'title' => 'Thành tiền',
+				'title' => 'Tổng giá bán (sản phẩm)',
+				'type'  => 'money',
+			],
+			[
+				'title' => 'Mã giảm giá của Shop',
+				'type'  => 'money',
+			],
+			[
+				'title' => 'Mã giảm giá của Shopee',
+				'type'  => 'money',
+			],
+			[
+				'title' => 'Shopee Xu',
 				'type'  => 'money',
 			],
 			[
@@ -370,8 +438,16 @@ final class Workbooks {
 				'type'  => 'money',
 			],
 			[
-				'title' => 'Người mua trả (Shopee)',
+				'title' => 'Tổng số tiền người mua thanh toán',
 				'type'  => 'money',
+			],
+			[
+				'title' => 'Nguồn số liệu',
+				'width' => 24,
+			],
+			[
+				'title' => 'Ghi chú',
+				'width' => 40,
 			],
 		];
 	}
@@ -392,6 +468,7 @@ final class Workbooks {
 			$lines = (array) ( $d['lines'] ?? [] );
 			$lines = $lines ? $lines : [ [] ];
 			foreach ( $lines as $line ) {
+				$source = (string) ( $line['source'] ?? ( $d['source'] ?? 'order' ) );
 				$rows[] = array_merge(
 					[
 						$no,
@@ -399,15 +476,21 @@ final class Workbooks {
 						(int) ( $d['create_time'] ?? 0 ),
 						(int) ( $d['pay_time'] ?? 0 ),
 						Rules::payment_label( $d ),
-						$line['sku'] ?? '',
+						$line['item_sku'] ?? '',
+						$line['model_sku'] ?? ( $line['sku'] ?? '' ),
 						$line['name'] ?? '',
 						$line['model'] ?? '',
 						$line['qty'] ?? null,
 						$line['original_price'] ?? null,
 						$line['price'] ?? null,
 						$line['total'] ?? null,
+						$line['voucher_seller'] ?? null,
+						$line['voucher_shopee'] ?? null,
+						$line['coins'] ?? null,
 						$e['amount'],
-						$d['total_amount'] ?? null,
+						$d['buyer_total'] ?? ( $d['total_amount'] ?? null ),
+						'escrow' === $source ? 'get_escrow_detail' : 'get_order_detail (chưa có escrow)',
+						$line['note'] ?? '',
 					],
 					self::buyer_cells( $e, $with_buyer )
 				);

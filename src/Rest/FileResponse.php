@@ -41,7 +41,8 @@ final class FileResponse extends \WP_REST_Response {
 		header( 'Content-Type: ' . $result->mime );
 		header( 'Content-Disposition: attachment; filename="' . $name . '"' );
 		header( 'Content-Length: ' . strlen( $result->content ) );
-		header( 'Cache-Control: no-store, private' );
+		header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private' );
+		header( 'X-LiteSpeed-Cache-Control: no-cache' );
 		header( 'X-Content-Type-Options: nosniff' );
 		echo $result->content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- nội dung file nhị phân.
 		return true;

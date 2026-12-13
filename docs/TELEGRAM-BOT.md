@@ -121,7 +121,7 @@ Header `Authorization: Bearer oplbot_...` cũng được chấp nhận. Không �
 
 | Endpoint | Trả về |
 |---|---|
-| `/status` | Shop, ngày bắt đầu sổ, ngày đã chốt gần nhất, ngày sẽ chốt tiếp, hôm qua đã sẵn sàng chốt chưa (kèm lý do) |
+| `/status` | Phiên bản plugin (`version`, từ 0.10.1), giờ máy chủ (`now`), shop, ngày bắt đầu sổ, ngày đã chốt gần nhất, ngày sẽ chốt tiếp, hôm qua đã sẵn sàng chốt chưa (kèm lý do), đơn hàng và trả hàng đã đồng bộ tới lúc nào (`synced_to.orders`, `synced_to.returns`, Unix time) |
 | `/accounting?date=YYYY-MM-DD` | Báo cáo kế toán một ngày (mặc định hôm qua): trạng thái, số đơn và số tiền từng nghiệp vụ, danh sách sự kiện (tối đa 500), đường dẫn file |
 | `/accounting/file?date=YYYY-MM-DD` | File Excel kế toán của ngày đó |
 | `/accounting/days?from=…&to=…` | Trạng thái từng ngày (mặc định 7 ngày tới hôm qua, tối đa 62 ngày) |
@@ -157,6 +157,10 @@ Ví dụ `/accounting`:
 - `status`: `closed` (đã chốt sổ, số liệu cố định), `open` (chưa chốt, số liệu tạm tính), `before_start` (trước ngày bắt đầu sổ), `future`.
 - Tiền tính bằng đồng (VND), không nhân 100. Thời gian là Unix timestamp. Ngày theo giờ Việt Nam.
 - `invoice_date` của dòng hủy/trả hàng là ngày báo cáo đã đưa đơn đó vào mục xuất hóa đơn.
+- Ngày chưa chốt (`open`, kể cả hôm nay) được tính lúc nhận yêu cầu, từ dữ liệu đã đồng bộ (xem `synced_to` ở `/status`).
+- Mọi câu trả lời có `Cache-Control: no-store` và `X-LiteSpeed-Cache-Control: no-cache` (từ 0.10.1). Bộ nhớ đệm trang (LiteSpeed Cache, proxy) không được giữ báo cáo.
+
+File kế toán (`/accounting/file`): trang **Xuất hóa đơn** theo báo cáo đơn hàng của Seller Center. Giá gốc, giá ưu đãi, số lượng, SKU và tên lấy từ `get_escrow_detail` (`order_income.items[]`), như Shopee đối chiếu ở [FAQ 639](https://open.shopee.com/faq/639). Trang **Đối chiếu API Shopee** ghi nguồn của từng cột.
 
 Mã lỗi:
 
@@ -174,6 +178,7 @@ Mã lỗi:
 | Bot im lặng khi gõ lệnh | Kiểm tra webhook: `curl "https://api.telegram.org/bot<TOKEN>/getWebhookInfo"`. Xem `last_error_message`. Chat chưa có trong `TG_CHAT_ID` thì bot không trả lời. |
 | "Website trả lỗi 401" | Khóa sai hoặc đã tạo khóa mới. Đặt lại `OPL_TOKEN`. |
 | "Website không trả JSON" | Tường lửa (Cloudflare WAF, Bot Fight Mode, Wordfence, …) chặn Worker. Cho phép đường dẫn `/wp-json/opalina-shopee/v1/bot/` hoặc bỏ chặn theo header `X-Opl-Token`. |
+| Gọi `/bot/status` không có khóa vẫn nhận 200, header `x-litespeed-cache: hit` | Bộ nhớ đệm trang đang giữ báo cáo (bản 0.10.0). Cập nhật lên 0.10.1. Trong **LiteSpeed Cache → Cache → Excludes → Do Not Cache URIs** thêm `/wp-json/opalina-shopee/`, rồi **Purge All**. Kiểm lại: `curl -sI https://opalina.vn/wp-json/opalina-shopee/v1/bot/status` phải trả 401. |
 | Bot báo "Chưa chốt sổ" | Lý do nằm trong tin nhắn. Thường do đồng bộ đơn hàng hoặc trả hàng đang dừng: xem **Shopee Sync → Đồng bộ**. Khi đồng bộ chạy lại, sổ tự chốt (30 phút một lần) và bot gửi bù ở lượt cron sau (khi có KV). |
 | Muốn gửi lại file một ngày | Gõ `/baocao <ngày>`. |
 

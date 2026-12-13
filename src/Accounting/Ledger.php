@@ -20,6 +20,7 @@
 
 namespace Opalina\ShopeeSync\Accounting;
 
+use Opalina\ShopeeSync\Db\OrderRepository;
 use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
@@ -207,7 +208,48 @@ final class Ledger {
 				return 'Lịch sử ' . $label . ' chưa tải tới ngày bắt đầu sổ.';
 			}
 		}
+		$waiting = $this->escrow_waiting( $start_ts, $end );
+		if ( $waiting > 0 ) {
+			return 'Còn ' . $waiting . ' đơn chờ dữ liệu escrow từ Shopee (giá theo báo cáo đơn hàng của Shopee).';
+		}
 		return '';
+	}
+
+	/**
+	 * How far orders and returns have come from Shopee (Unix time), null when the job has not run.
+	 *
+	 * @return array{orders:int|null,returns:int|null}
+	 */
+	public function synced_to(): array {
+		$to = [];
+		foreach ( [ 'orders', 'returns' ] as $job ) {
+			$inc        = $this->state->get( $this->env, $this->shop_id, $job . '_incremental' );
+			$last       = (int) ( $inc['last_to'] ?? 0 );
+			$to[ $job ] = $last > 0 ? $last : null;
+		}
+		return [
+			'orders'  => $to['orders'],
+			'returns' => $to['returns'],
+		];
+	}
+
+	/**
+	 * Bought orders, not yet invoiced, whose escrow (Shopee's item prices, the source of the Seller Center order
+	 * report) has not come while Shopee may still give it. A day waits for them so its invoice lines carry Shopee's
+	 * prices; after OrderRepository::MAX_ESCROW_ATTEMPTS failures the order's own prices are used.
+	 */
+	private function escrow_waiting( int $from, int $until ): int {
+		global $wpdb;
+		$o   = Tables::name( 'orders' );
+		$oi  = Tables::name( 'order_income' );
+		$l   = Tables::name( 'ledger' );
+		$ex  = "'" . implode( "','", Rules::NOT_PURCHASED ) . "'";
+		$sql = "SELECT COUNT(*) FROM {$o} o
+			LEFT JOIN {$oi} i ON i.shop_id = o.shop_id AND i.order_sn = o.order_sn
+			LEFT JOIN {$l} l ON l.shop_id = o.shop_id AND l.event = %s AND l.order_sn = o.order_sn AND l.ref_sn = ''
+			WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status NOT IN ({$ex}) AND o.order_status <> ''
+			AND i.id IS NULL AND l.id IS NULL AND o.escrow_dirty = 1 AND o.escrow_attempts < %d";
+		return (int) $wpdb->get_var( $wpdb->prepare( $sql, Rules::INVOICE, $this->shop_id, $from, $until, OrderRepository::MAX_ESCROW_ATTEMPTS ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql chỉ chứa tên bảng và hằng số.
 	}
 
 	/**
@@ -511,11 +553,17 @@ final class Ledger {
 		if ( ! $rows ) {
 			return [];
 		}
-		$items = $this->items_for( array_column( $rows, 'order_sn' ) );
-		$out   = [];
+		$sns    = array_column( $rows, 'order_sn' );
+		$items  = $this->items_for( $sns );
+		$income = $this->income_for( $sns );
+		$out    = [];
 		foreach ( $rows as $row ) {
+			// Giá theo get_escrow_detail (nguồn của báo cáo đơn hàng trên Seller Center, chia đúng giá combo); chưa có
+			// escrow thì theo get_order_detail.
 			$sn     = (string) $row['order_sn'];
-			$lines  = Rules::invoice_lines( $items[ $sn ] ?? [] );
+			$paid   = $income[ $sn ] ?? null;
+			$escrow = null !== $paid && [] !== $paid['items'];
+			$lines  = $escrow ? Rules::escrow_lines( $paid['items'] ) : Rules::invoice_lines( $items[ $sn ] ?? [] );
 			$amount = Rules::lines_total( $lines );
 			$amount = null !== $amount ? $amount : ( null === $row['total_amount'] ? null : (int) $row['total_amount'] );
 			$out[]  = [
@@ -532,7 +580,9 @@ final class Ledger {
 					'payment_method' => (string) $row['payment_method'],
 					'cod'            => (int) $row['cod'],
 					'total_amount'   => null === $row['total_amount'] ? null : (int) $row['total_amount'],
+					'buyer_total'    => null !== $paid && null !== $paid['buyer_total'] ? $paid['buyer_total'] : ( null === $row['total_amount'] ? null : (int) $row['total_amount'] ),
 					'currency'       => (string) $row['currency'],
+					'source'         => $escrow ? 'escrow' : 'order',
 					'lines'          => $lines,
 				],
 			];
@@ -657,10 +707,37 @@ final class Ledger {
 		$out = [];
 		foreach ( array_chunk( array_values( array_unique( $order_sns ) ), 500 ) as $chunk ) {
 			$in   = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
-			$sql  = "SELECT order_sn, sku, item_name, model_name, quantity, original_price, discounted_price FROM {$oi} WHERE shop_id = %d AND order_sn IN ({$in}) ORDER BY order_sn, line_no";
+			$sql  = "SELECT order_sn, sku, item_sku, model_sku, item_name, model_name, quantity, original_price, discounted_price FROM {$oi} WHERE shop_id = %d AND order_sn IN ({$in}) ORDER BY order_sn, line_no";
 			$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( [ $this->shop_id ], $chunk ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- danh sách %s sinh theo số phần tử.
 			foreach ( (array) $rows as $row ) {
 				$out[ (string) $row['order_sn'] ][] = $row;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Escrow of these orders: order_income.items[] of get_escrow_detail and what the buyer paid.
+	 *
+	 * @param string[] $order_sns Order numbers.
+	 * @return array<string,array{items:array<int,mixed>,buyer_total:int|null}>
+	 */
+	private function income_for( array $order_sns ): array {
+		global $wpdb;
+		$oi  = Tables::name( 'order_income' );
+		$out = [];
+		foreach ( array_chunk( array_values( array_unique( $order_sns ) ), 500 ) as $chunk ) {
+			$in   = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
+			$sql  = "SELECT order_sn, buyer_total_amount, raw FROM {$oi} WHERE shop_id = %d AND order_sn IN ({$in})";
+			$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( [ $this->shop_id ], $chunk ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- danh sách %s sinh theo số phần tử.
+			foreach ( (array) $rows as $row ) {
+				$sn         = (string) $row['order_sn'];
+				$raw        = json_decode( (string) $row['raw'], true );
+				$items      = is_array( $raw ) && is_array( $raw['order_income']['items'] ?? null ) ? array_values( array_filter( $raw['order_income']['items'], 'is_array' ) ) : [];
+				$out[ $sn ] = [
+					'items'       => $items,
+					'buyer_total' => null === $row['buyer_total_amount'] ? null : (int) $row['buyer_total_amount'],
+				];
 			}
 		}
 		return $out;

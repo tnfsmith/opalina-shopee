@@ -106,11 +106,16 @@ final class Rules {
 		return "({$alias}.cod = 1 OR COALESCE({$alias}.pay_time,0) > 0 OR {$alias}.order_status NOT IN ('UNPAID','CANCELLED','IN_CANCEL',''))";
 	}
 
+	/** Ghi chú cho dòng combo khi chưa có escrow. */
+	const BUNDLE_NOTE = 'Combo khuyến mãi: get_order_detail không chia giá theo sản phẩm (trả 0), tạm lấy giá gốc. Đối chiếu Seller Center.';
+
 	/**
-	 * Invoice lines from order_items rows (money in minor units).
+	 * Invoice lines from order_items rows (get_order_detail item_list, money in minor units), used while the order's
+	 * escrow has not come. Shopee gives model_discounted_price 0 for a bundle deal item: its price is not split per
+	 * item, so the line keeps the original price and says so.
 	 *
 	 * @param array<int,array<string,mixed>> $items Items.
-	 * @return array<int,array{sku:string,name:string,model:string,qty:int,original_price:int|null,price:int|null,total:int|null}>
+	 * @return array<int,array<string,mixed>>
 	 */
 	public static function invoice_lines( array $items ): array {
 		$lines = [];
@@ -118,18 +123,73 @@ final class Rules {
 			$qty      = (int) ( $item['quantity'] ?? 0 );
 			$original = self::int_or_null( $item['original_price'] ?? null );
 			$price    = self::int_or_null( $item['discounted_price'] ?? null );
+			$bundle   = 0 === $price && null !== $original && $original > 0;
 			$price    = null !== $price && $price > 0 ? $price : $original;
 			$lines[]  = [
 				'sku'            => (string) ( $item['sku'] ?? '' ),
+				'item_sku'       => (string) ( $item['item_sku'] ?? '' ),
+				'model_sku'      => (string) ( $item['model_sku'] ?? '' ),
 				'name'           => (string) ( $item['item_name'] ?? '' ),
 				'model'          => (string) ( $item['model_name'] ?? '' ),
 				'qty'            => $qty,
 				'original_price' => $original,
 				'price'          => $price,
 				'total'          => null === $price ? null : $price * $qty,
+				'voucher_seller' => null,
+				'voucher_shopee' => null,
+				'coins'          => null,
+				'source'         => 'order',
+				'note'           => $bundle ? self::BUNDLE_NOTE : '',
 			];
 		}
 		return $lines;
+	}
+
+	/**
+	 * Invoice lines from get_escrow_detail order_income.items[], the source Shopee gives for the Seller Center order
+	 * report (Open Platform FAQ 639: Original Price, Deal Price, Quantity, SKU, names). original_price,
+	 * discounted_price and the discounts are the line's subtotals; unit prices are derived. Money in minor units.
+	 *
+	 * @param array<int,mixed> $items order_income.items.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function escrow_lines( array $items ): array {
+		$lines = [];
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$qty       = max( 0, (int) ( $item['quantity_purchased'] ?? 0 ) );
+			$original  = Money::minor_or_null( $item['original_price'] ?? null );
+			$total     = Money::minor_or_null( $item['discounted_price'] ?? null );
+			$item_sku  = (string) ( $item['item_sku'] ?? '' );
+			$model_sku = (string) ( $item['model_sku'] ?? '' );
+			$lines[]   = [
+				'sku'            => '' !== $model_sku ? $model_sku : $item_sku,
+				'item_sku'       => $item_sku,
+				'model_sku'      => $model_sku,
+				'name'           => (string) ( $item['item_name'] ?? '' ),
+				'model'          => (string) ( $item['model_name'] ?? '' ),
+				'qty'            => $qty,
+				'original_price' => self::unit( $original, $qty ),
+				'price'          => self::unit( $total, $qty ),
+				'total'          => $total,
+				'voucher_seller' => Money::minor_or_null( $item['discount_from_voucher_seller'] ?? null ),
+				'voucher_shopee' => Money::minor_or_null( $item['discount_from_voucher_shopee'] ?? null ),
+				'coins'          => Money::minor_or_null( $item['discount_from_coin'] ?? null ),
+				'source'         => 'escrow',
+				'note'           => '',
+			];
+		}
+		return $lines;
+	}
+
+	/** Unit price from a line's subtotal. */
+	private static function unit( ?int $subtotal, int $qty ): ?int {
+		if ( null === $subtotal ) {
+			return null;
+		}
+		return $qty > 1 ? (int) round( $subtotal / $qty ) : $subtotal;
 	}
 
 	/**
