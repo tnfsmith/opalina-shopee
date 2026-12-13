@@ -10,6 +10,7 @@
 - Trang **Xuất hóa đơn**, dòng combo (`activity_type = bundle_deal`): Shopee trả `discount_from_coin = 0` cho sản phẩm combo, nên cột Shopee Xu để trống. Ghi chú nêu Shopee Xu của cả đơn (`order_income.coins`, trường FAQ 639 dùng cho báo cáo Seller Center).
 - Tải Excel và CSV (trang quản trị và API bot): bỏ phần đang chờ trong bộ đệm PHP trước khi gửi file. Một cảnh báo hay khoảng trắng của plugin hoặc theme khác lọt vào đầu file làm Excel báo file hỏng.
 - `/bot/status` chỉ tính độ sẵn sàng của hôm qua một lần (trước đây chạy các truy vấn hai lần).
+- Cập nhật từ GitHub: **Bảng tin → Cập nhật → Kiểm tra lại** bỏ qua bộ đệm kết quả (6 giờ) và hỏi GitHub ngay. Trước đây bản mới (như bản sửa bảo mật 0.10.1) có thể 6 giờ sau mới hiện.
 
 ### Tests
 

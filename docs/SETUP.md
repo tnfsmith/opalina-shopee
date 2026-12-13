@@ -258,7 +258,7 @@ define( 'OPL_SHOPEE_GITHUB_TOKEN', 'github_pat_...' );
 Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bình thường.
 
 - Bản cập nhật chỉ hiện khi GitHub đã có **Release** với số phiên bản cao hơn bản đang cài. Merge vào `main` thôi thì chưa đủ: Release được tạo tự động khi đẩy tag `vX.Y.Z` khớp với `Version:` trong `opalina-shopee-sync.php`.
-- Plugin nhớ kết quả kiểm tra GitHub tối đa 6 giờ (1 giờ nếu chưa có bản mới), nên bản mới có thể hiện chậm vài giờ sau khi phát hành.
+- Plugin nhớ kết quả kiểm tra GitHub tối đa 6 giờ (1 giờ nếu chưa có bản mới). Muốn thấy bản mới ngay, bấm **Bảng tin → Cập nhật → Kiểm tra lại** (từ 0.10.2). Với bản 0.10.1 trở về trước, nút này không bỏ qua bộ đệm: hoặc chờ, hoặc tải file `opalina-shopee-sync.zip` của Release rồi vào **Plugin → Cài mới → Tải plugin lên → Thay thế bản hiện tại**.
 
 ## 13. Checklist kiểm thử (Sandbox → Live)
 
