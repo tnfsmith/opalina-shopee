@@ -16,20 +16,77 @@ Tài liệu này dành cho người quản trị website opalina.vn. Làm lần 
 
 ## 2. Khai báo trong Shopee Open Platform Console
 
-Đăng nhập [open.shopee.com](https://open.shopee.com), mở App đã được duyệt.
+Đăng nhập [open.shopee.com](https://open.shopee.com) và mở App. App mới tạo ở trạng thái **Developing** và chỉ có Partner ID/Key **Test** (Sandbox). Partner ID/Key **Live** chỉ được cấp sau khi Shopee duyệt Go-Live.
+
+Thứ tự đúng:
+
+1. Thử với Sandbox trên website (mục 3–6, dùng Partner ID/Key Test).
+2. Chụp màn hình plugin đã có dữ liệu Sandbox.
+3. Gửi form Go-Live (mục 2.2).
+4. Khi được duyệt: nhập Partner ID/Key Live và kết nối shop thật (mục 7).
+
+Trang **Shopee Sync → Cài đặt** trong WP Admin hiển thị đúng các URL dưới đây cho site đang dùng. Nên chép từ đó cho chắc.
+
+### 2.1. Thông tin App
 
 | Mục | Giá trị |
 |---|---|
-| Redirect URL Domain (Live) | `https://opalina.vn` |
+| App Category | Seller In House System |
+| Test Redirect URL Domain | `https://opalina.vn` (hoặc domain staging nếu thử Sandbox trên staging) |
 | Quyền API | Shop, Product, Order, Payment, Returns (chỉ cần quyền đọc) |
-| Push Mechanism → Callback URL (tùy chọn) | `https://opalina.vn/wp-json/opalina-shopee/v1/push` |
-| Push cần bật | Order Status Push, Order TrackingNo Push, Shop Deauthorization Push, Open API Authorization Expiry Push |
 
-Trang **Shopee Sync → Cài đặt** trong WP Admin hiển thị đúng các URL này cho site đang dùng, nên chép từ đó cho chắc.
+Redirect URL Domain phải trùng **chính xác** với **Settings → General → WordPress Address (URL)** của site, kể cả `https` và có hay không có `www`. Shopee sẽ chuyển về `https://opalina.vn/wp-admin/admin-post.php?action=opl_shopee_callback`; nếu domain lệch, Shopee báo lỗi redirect khi kết nối shop.
 
-Push chỉ giúp đơn hàng cập nhật nhanh hơn. Không bật push thì plugin vẫn lấy đủ dữ liệu theo chu kỳ.
+### 2.2. Form Go-Live (Console → App → Go Live)
 
-Để thử với **Sandbox**: tạo shop thử trong Console (mục Sandbox / Test Account) và khai báo Redirect URL Domain cho môi trường test (staging hoặc chính opalina.vn).
+| Ô trong form | Điền |
+|---|---|
+| Live version of your business product's URL | `https://opalina.vn/wp-admin/admin.php?page=opl-shopee` |
+| Test Username / Test Password (không bắt buộc) | Để trống. Nếu Shopee yêu cầu thì tạo tài khoản xem báo cáo tạm thời (xem bên dưới), duyệt xong thì xóa. |
+| Brief Introduction (≤ 500 ký tự) | Đoạn tiếng Anh bên dưới (478 ký tự). |
+| Your client user interface screenshot | Ảnh trang **Shopee Sync → Tổng quan** và **Đơn hàng** đã có dữ liệu Sandbox. |
+| Test Redirect URL Domain | Giữ như mục 2.1. |
+| Live Redirect URL Domain | `https://opalina.vn` (cùng quy tắc với mục 2.1). |
+| Does this App require buyer PII access? | Đề xuất **tắt** (xem bên dưới). |
+
+Brief Introduction:
+
+```text
+Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used only by Opalina's own Shopee shop on our website opalina.vn. It is read-only: it syncs our shop info, products and models, orders, escrow/income and returns into our own database for internal sales reporting and for matching SKUs and stock with our website store. It never changes listings, prices, stock, orders or shipping. API keys and tokens are stored encrypted, and only our staff can access it.
+```
+
+**Quyền PII người mua.**
+
+- Tắt: Shopee che bớt tên, SĐT và địa chỉ người nhận. Mọi số liệu doanh số, phí, sản phẩm vẫn đầy đủ. Hồ sơ duyệt đơn giản hơn.
+- Bật: chỉ khi thật sự cần dữ liệu người nhận đầy đủ, ví dụ tự đóng gói và giao hàng bằng hệ thống riêng. Shopee sẽ hỏi thêm lý do và cách bảo vệ dữ liệu. Plugin chỉ đọc nên tự nó không cần quyền này.
+- Plugin lưu đúng những gì Shopee trả về. Bật hay tắt thì quyền `opl_shopee_view_buyer` vẫn quyết định ai được xem.
+
+**Ảnh chụp màn hình.** Không để lộ Partner Key, token, hay thông tin người mua thật trong ảnh. Trang Cài đặt không bao giờ hiện lại Partner Key, nên chụp được.
+
+**Tài khoản cho người duyệt (chỉ khi Shopee yêu cầu).** Chạy WP-CLI trên server:
+
+```bash
+wp role create opl_shopee_reviewer "Shopee Reviewer" --clone=subscriber
+wp cap add opl_shopee_reviewer view_admin_dashboard opl_shopee_view_reports
+wp user create shopee-review review@opalina.vn --role=opl_shopee_reviewer --user_pass="mật-khẩu-mạnh"
+# Duyệt xong:
+wp user delete shopee-review --yes && wp role delete opl_shopee_reviewer
+```
+
+Tài khoản này xem được Tổng quan, Đơn hàng, Sản phẩm, Tài chính, Trả hàng. Nó không thấy thông tin người mua, Cài đặt hay Đồng bộ. Quyền `view_admin_dashboard` là để WooCommerce không chặn vào WP Admin.
+
+### 2.3. Push Mechanism (tùy chọn, làm sau khi lên Live)
+
+| Mục | Giá trị |
+|---|---|
+| Live Callback URL | `https://opalina.vn/wp-json/opalina-shopee/v1/push` |
+| Push cần bật | Shop Deauthorization Push, Order Status Push, Order TrackingNo Push, Open API Authorization Expiry Push |
+
+Push chỉ giúp đơn hàng cập nhật nhanh hơn. Không bật push thì plugin vẫn lấy đủ dữ liệu theo chu kỳ. Nếu Console báo không gọi được Callback URL, kiểm tra tường lửa (Cloudflare, Wordfence, …) có chặn `POST /wp-json/` không.
+
+### 2.4. Tài khoản Sandbox
+
+Tạo shop thử ở **Console → Test Account-Sandbox**. Khi bấm kết nối trong khung Sandbox của plugin, đăng nhập bằng tài khoản shop thử này, không phải shop thật. Đơn thử tạo ở **Console → Test Order**.
 
 ## 3. Cài plugin
 
@@ -93,8 +150,10 @@ wp opalina-shopee refresh-order 240101ABCDEF12
 
 ## 7. Chuyển từ Sandbox sang Live
 
-1. Nhập Partner ID/Key của Live (nếu khác Sandbox) và bấm **Kết nối shop qua Shopee** trong khung Live.
-2. Dữ liệu Sandbox vẫn nằm trong CSDL (theo shop_id riêng); báo cáo tự chuyển sang shop Live. Muốn dọn sạch thì dùng **Xóa dữ liệu đã đồng bộ** ở cuối trang Cài đặt, rồi để plugin tải lại.
+1. Sau khi Go-Live được duyệt, lấy **Live Partner ID** và **Live Partner Key** trong Console. Nhập vào khung **Live** rồi bấm **Lưu thông tin ứng dụng**.
+2. Bấm **Kết nối shop qua Shopee** trong khung Live, đăng nhập bằng tài khoản shop Opalina thật.
+3. Khai báo Push (mục 2.3) nếu muốn.
+4. Dữ liệu Sandbox vẫn nằm trong CSDL (theo shop_id riêng); báo cáo tự chuyển sang shop Live. Muốn dọn sạch thì dùng **Xóa dữ liệu đã đồng bộ** ở cuối trang Cài đặt, rồi để plugin tải lại.
 
 ## 8. Phân quyền
 
