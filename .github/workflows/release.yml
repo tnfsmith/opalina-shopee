@@ -17,9 +17,10 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           HEADER=$(grep -m1 -E '^\s*\*\s*Version:' opalina-shopee-sync.php | awk '{print $NF}')
-          CONST=$(grep -m1 "OPL_SHOPEE_VERSION'" opalina-shopee-sync.php | sed -E "s/.*'([^']+)'\);.*/\1/")
+          # Match the define() line only; the file also has `if ( defined( 'OPL_SHOPEE_VERSION' ) )`.
+          CONST=$(grep -m1 -E "^\s*define\(\s*'OPL_SHOPEE_VERSION'" opalina-shopee-sync.php | sed -E "s/.*'OPL_SHOPEE_VERSION',\s*'([^']+)'.*/\1/")
           echo "tag=$TAG header=$HEADER const=$CONST"
-          test "$TAG" = "$HEADER" && test "$TAG" = "$CONST"
+          test -n "$TAG" && test "$TAG" = "$HEADER" && test "$TAG" = "$CONST"
 
       - name: Build zip (git archive respects export-ignore)
         run: |
