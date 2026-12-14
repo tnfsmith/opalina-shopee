@@ -121,8 +121,8 @@ final class OrderRepository {
 		$exclude = array_values( array_map( 'strval', $exclude ) );
 		$not_in  = $exclude ? ' AND order_sn NOT IN (' . Db::placeholders( $exclude ) . ')' : '';
 		$col     = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT order_sn FROM {$table} WHERE shop_id = %d AND escrow_dirty = 1 AND escrow_attempts < %d{$not_in} ORDER BY escrow_failed_at, update_time DESC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $not_in chỉ chứa placeholder.
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- array_merge: 3 %d và các placeholder của $not_in.
+				"SELECT order_sn FROM {$table} WHERE shop_id = %d AND escrow_dirty = 1 AND escrow_attempts < %d{$not_in} ORDER BY escrow_failed_at, update_time DESC LIMIT %d",
 				array_merge( [ $shop_id, self::MAX_ESCROW_ATTEMPTS ], $exclude, [ $limit ] )
 			)
 		);
@@ -171,7 +171,7 @@ final class OrderRepository {
 		$in     = Db::placeholders( $order_sns );
 		Db::check(
 			$wpdb->query(
-				$wpdb->prepare(
+				$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- array_merge: 3 %d và các placeholder của IN.
 					"UPDATE {$orders} SET escrow_attempts = escrow_attempts + 1, escrow_failed_at = %d WHERE shop_id = %d AND escrow_failed_at <= %d AND order_sn IN ({$in})",
 					array_merge( [ $now, $shop_id, $now - $gap ], array_values( $order_sns ) )
 				)
