@@ -802,6 +802,50 @@ final class LedgerTest extends TestCase {
 	/** Cột hàng hóa chung của các trang gửi kế toán. */
 	const ITEMS = [ 'SKU sản phẩm', 'Tên sản phẩm', 'SKU phân loại hàng', 'Tên phân loại hàng', 'Giá gốc', 'Giá ưu đãi', 'Số lượng', 'Tổng giá bán (sản phẩm)', 'Mã giảm giá của Shop', 'Giảm giá từ Combo của Shop' ];
 
+	public function test_returns_of_cancelled_orders_and_history_shopee_refused(): void {
+		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+
+		// Yêu cầu trả hàng chờ chi tiết giữ ngày lại...
+		$this->order( 'H', '2026-12-01 08:00', 'CANCELLED' );
+		$this->ret( 'R7', 'H', '2026-12-02 10:00', 9500000, 1 );
+		$this->db->update( 'wp_opl_shopee_returns', [ 'detail_dirty' => 1 ], [ 'return_sn' => 'R7' ] );
+		$this->assertStringContainsString( 'chi tiết', $ledger->readiness( '2026-12-02' ) );
+		// ...trừ khi sổ đã có đơn đó bị hủy: yêu cầu trả hàng của đơn hủy không bao giờ vào sổ (như refunds()).
+		$this->db->insert(
+			'wp_opl_shopee_ledger',
+			[
+				'shop_id'      => self::SHOP,
+				'report_date'  => '2026-12-01',
+				'event'        => Rules::CANCEL,
+				'order_sn'     => 'H',
+				'ref_sn'       => '',
+				'event_time'   => self::ts( '2026-12-01 09:00' ),
+				'amount'       => 0,
+				'invoice_date' => '2026-12-01',
+				'detail'       => '{}',
+				'created_at'   => time(),
+			]
+		);
+		$this->assertStringNotContainsString( 'chi tiết', $ledger->readiness( '2026-12-02' ) );
+
+		// Shopee từ chối lịch sử đơn hàng tới hết 30/11: sổ không bắt đầu sớm hơn 01/12 được, và lý do dừng được báo.
+		$GLOBALS['opl_test_options']['opl_shopee_state_live_1_orders_backfill'] = [
+			'done'        => true,
+			'rejected_to' => self::ts( '2026-12-01 00:00' ) - 1,
+			'stop_reason' => 'Shopee không trả dữ liệu trước 30/11/2026.',
+		];
+		$this->assertSame( [ 'Đơn hàng: Shopee không trả dữ liệu trước 30/11/2026.' ], $ledger->history_stops() );
+		$this->assertSame( self::ts( '2026-12-01 00:00' ) - 1, $ledger->history_floor()['to'] ?? null );
+		$this->assert_export_error(
+			'Shopee không trả lịch sử đơn hàng',
+			static function () use ( $ledger ) {
+				$ledger->set_start_date( '2026-11-30' );
+			}
+		);
+		$ledger->set_start_date( '2026-12-01' );
+		$this->assertSame( '2026-12-01', $ledger->start_date() );
+	}
+
 	private function assert_export_error( string $text, callable $call ): void {
 		try {
 			$call();

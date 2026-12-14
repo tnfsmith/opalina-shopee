@@ -174,7 +174,7 @@ final class RulesTest extends TestCase {
 		$this->assertSame( 0, Rules::combo_discount( false, null, 17000000 ) );
 		$this->assertNull( Rules::combo_discount( false, null, null ) );
 
-		$this->assertSame( 'SHOPTEST1, SHOPTEST2', Rules::voucher_codes( [ ' SHOPTEST1 ', 'SHOPTEST2', 'SHOPTEST1', '', 12345, [ 'x' ] ] ) );
+		$this->assertSame( 'SHOPTEST1, SHOPTEST2, 12345', Rules::voucher_codes( [ ' SHOPTEST1 ', 'SHOPTEST2', 'SHOPTEST1', '', 12345, [ 'x' ] ] ) );
 		$this->assertSame( 'SHOPTEST1', Rules::voucher_codes( 'SHOPTEST1' ) );
 		$this->assertSame( '', Rules::voucher_codes( null ) );
 
@@ -313,6 +313,82 @@ final class RulesTest extends TestCase {
 			$invoice
 		);
 		$this->assertSame( [ 5000000, Rules::RETURN_UNMATCHED_NOTE ], [ $other[0]['price'], $other[0]['note'] ] );
+	}
+
+	public function test_return_lines_keep_the_invoice_total_and_take_lines_shopee_merged(): void {
+		// 100.000 đ cho 3 sản phẩm: giá đơn vị làm tròn, nhưng trả cả dòng thì tổng đúng bằng tổng của dòng hóa đơn.
+		$invoice = Rules::escrow_lines(
+			[
+				[
+					'item_id'            => 31,
+					'model_id'           => 41,
+					'item_name'          => 'Son',
+					'quantity_purchased' => 3,
+					'original_price'     => 100000,
+					'selling_price'      => 100000,
+					'discounted_price'   => 100000,
+				],
+			]
+		);
+
+		$returned = static function ( int $qty ): array {
+			return [
+				'item' => [
+					[
+						'item_id'  => 31,
+						'model_id' => 41,
+						'amount'   => $qty,
+					],
+				],
+			];
+		};
+
+		$all = Rules::return_lines( $returned( 3 ), [], $invoice );
+		$one = Rules::return_lines( $returned( 1 ), [], $invoice );
+		$this->assertSame( [ 3333333, 10000000, 3333333, '' ], [ $all[0]['price'], $all[0]['total'], $one[0]['total'], $all[0]['note'] ] );
+
+		// Cùng sản phẩm, cùng phân loại ở hai dòng hóa đơn (dòng combo và dòng thường), Shopee trả về một dòng: gộp hai dòng.
+		$split = Rules::escrow_lines(
+			[
+				[
+					'item_id'            => 31,
+					'model_id'           => 41,
+					'activity_type'      => 'bundle_deal',
+					'quantity_purchased' => 1,
+					'original_price'     => 150000,
+					'selling_price'      => 150000,
+					'discounted_price'   => 120000,
+				],
+				[
+					'item_id'                      => 31,
+					'model_id'                     => 41,
+					'quantity_purchased'           => 1,
+					'original_price'               => 150000,
+					'selling_price'                => 150000,
+					'discounted_price'             => 150000,
+					'discount_from_voucher_seller' => 10000,
+				],
+			]
+		);
+
+		$both = Rules::return_lines( $returned( 2 ), [], $split );
+		$this->assertSame(
+			[ 2, 13500000, 27000000, 1000000, 3000000, '' ],
+			[ $both[0]['qty'], $both[0]['price'], $both[0]['total'], $both[0]['voucher_seller'], $both[0]['combo_seller'], $both[0]['note'] ]
+		);
+		$more = Rules::return_lines( $returned( 3 ), [], $split );
+		$this->assertSame( [ 27000000, Rules::RETURN_OVER_NOTE ], [ $more[0]['total'], $more[0]['note'] ] );
+
+		// Chi tiết trả hàng không có dòng sản phẩm: số liệu vẫn từ get_return_list.
+		$list = Rules::return_lines(
+			$returned( 1 ),
+			[
+				'item'     => [],
+				'activity' => [],
+			],
+			$invoice
+		);
+		$this->assertSame( 'return_list', $list[0]['source'] );
 	}
 
 	public function test_return_scope(): void {

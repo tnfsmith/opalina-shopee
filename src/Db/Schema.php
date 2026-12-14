@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '4';
+	const VERSION = '5';
 
 	const OPTION = 'opl_shopee_db_version';
 

@@ -14,12 +14,14 @@ Issue #10: sổ kế toán lấy được ngày cũ, lần xuất cho kế toán
   - Website tạo file trước, file tạo được thì lần xuất mới được ghi là đã gửi.
   - Chủ shop hủy được lần gần nhất (ghi lý do), hoặc ghi nhận các ngày đã gửi kế toán bằng cách khác. Số thứ tự không dùng lại.
   - File của lần xuất: trang Tổng hợp theo ngày, số lần xuất, từ giờ nào đến giờ nào, tiếp nối lần nào; trang chi tiết có cột Ngày sổ. Tải lại thì file ghi "bản tải lại".
-  - Bảng mới `exports` (CSDL phiên bản 4). Xóa dữ liệu đã đồng bộ không xóa các lần xuất.
+  - Xác nhận và hủy chỉ ghi khi lần xuất chưa bị yêu cầu khác đổi trạng thái cùng lúc (vd. chỗ giữ vừa hết hạn). Xác nhận vẫn được nhận nếu các ngày chưa thuộc lần xuất khác; không thì báo lỗi để xuất lại.
+  - Bảng mới `exports` (CSDL phiên bản 5, tự nâng cấp). Xóa dữ liệu đã đồng bộ không xóa các lần xuất.
 - Cột hàng hóa ở mọi trang gửi kế toán (Xuất hóa đơn, Hủy - Giao thất bại, Trả hàng - Hoàn tiền) và các trang Đơn mới, Hủy, Trả hàng của báo cáo Tổng hợp, mỗi sản phẩm một dòng: SKU sản phẩm, Tên sản phẩm, SKU phân loại hàng, Tên phân loại hàng, Giá gốc, Giá ưu đãi, Số lượng, Tổng giá bán (sản phẩm), Mã giảm giá của Shop, **Giảm giá từ Combo của Shop**.
   - Giảm giá từ Combo của Shop = `selling_price − discounted_price` của dòng combo trong `get_escrow_detail` (`selling_price` là giá sau khuyến mãi sản phẩm, trước combo). Dòng thường là 0. Chưa có escrow thì để trống, có ghi chú.
-  - Trang Xuất hóa đơn và Đơn mới có thêm **Mã voucher của Shop** (`order_income.seller_voucher_code`).
+  - Trang Xuất hóa đơn và Đơn mới có thêm **Mã voucher của Shop** (`order_income.seller_voucher_code`), giữ cả mã chỉ gồm chữ số.
   - Dòng hủy lấy hàng hóa của hóa đơn đã xuất (đơn ngoài sổ: theo escrow hoặc `get_order_detail`).
   - Dòng trả hàng lấy sản phẩm, số lượng và tiền hoàn theo dòng từ `get_return_detail` (PR #11), rồi khớp dòng hóa đơn cùng `item_id` + `model_id` (không có thì cùng SKU) để có Tên phân loại, Giá ưu đãi, phần Mã giảm giá và Combo của Shop theo số lượng trả. Dòng combo lấy tiền hoàn ở `activity[].items[]`.
+  - Trả cả dòng thì Tổng giá bán đúng bằng tổng của dòng hóa đơn (không nhân lại từ giá đơn vị đã làm tròn); trả một phần thì chia theo số lượng. Cùng sản phẩm, cùng phân loại nằm ở hai dòng hóa đơn (dòng combo và dòng thường) mà Shopee trả về một dòng thì hai dòng được gộp; số lượng trả vẫn nhiều hơn thì dòng có ghi chú để đối chiếu Seller Center. Nguồn ghi `return_detail` chỉ khi chi tiết trả hàng có dòng sản phẩm.
   - Trang **Đối chiếu API Shopee** ghi nguồn của từng cột mới.
 - `/bot/status` trả thêm `closed_through` (mọi ngày từ ngày bắt đầu sổ tới ngày này đã chốt) và `exports` (lần xuất gần nhất, ngày chưa xuất).
 
@@ -29,12 +31,13 @@ Issue #10: sổ kế toán lấy được ngày cũ, lần xuất cho kế toán
   - Lần đầu, ngày bắt đầu sổ là ngày 1 của tháng hiện tại.
   - Lùi ngày bắt đầu về trước thì các ngày cũ được chốt lần lượt từ ngày cũ nhất, trước các ngày mới; ngày đã chốt giữ nguyên. Dời về sau chỉ được khi chưa chốt ngày nào.
   - Đơn cũ mà sổ đã ghi hủy "ngoài sổ" (lúc chốt, đơn đặt trước ngày bắt đầu sổ) được xuất HĐ ở ngày đặt, ghi chú nêu ngày đã ghi hủy. File của ngày hủy ghi ngày HĐ đó.
-- Sổ chờ chi tiết trả hàng (`get_return_detail`) của các yêu cầu hoàn tiền trong ngày cần chốt, như chờ escrow: tối đa 5 lượt, sau đó dùng `get_return_list`.
+- Sổ chờ chi tiết trả hàng (`get_return_detail`) của các yêu cầu hoàn tiền trong ngày cần chốt, như chờ escrow: tối đa 5 lượt, sau đó dùng `get_return_list`. Yêu cầu trả hàng của đơn sổ đã ghi hủy hoặc giao thất bại không giữ ngày lại.
+- Ngày bắt đầu sổ không lùi được về trước mốc Shopee đã từ chối trả lịch sử, khi tác vụ tải lịch sử ghi lại mốc đó (`rejected_to`). Lùi ngày bắt đầu khi tải lịch sử đã dừng vì Shopee không trả dữ liệu cũ thì trang báo lý do dừng, vì các ngày cũ hơn sẽ thiếu đơn.
 
 ### Tests
 
-- `LedgerTest`: lùi ngày bắt đầu sổ sau khi đã chốt (ngày cũ chốt trước, đơn hủy ngoài sổ có HĐ ở ngày đặt), chờ chi tiết trả hàng, lần xuất cho kế toán (giữ chỗ, gọi lại, xác nhận, bỏ chỗ, hết hạn, xác nhận muộn, hủy, ghi nhận tay, đợt ngày cũ), file của lần xuất; cột hàng hóa mới ở file mẫu.
-- `RulesTest`: giảm giá combo, mã voucher của shop, dòng trả hàng khớp dòng hóa đơn và tiền hoàn theo dòng. `WorkbooksTest`: cột mới của trang trả hàng.
+- `LedgerTest`: lùi ngày bắt đầu sổ sau khi đã chốt (ngày cũ chốt trước, đơn hủy ngoài sổ có HĐ ở ngày đặt), chờ chi tiết trả hàng, lần xuất cho kế toán (giữ chỗ, gọi lại, xác nhận, bỏ chỗ, hết hạn, xác nhận muộn, hủy, ghi nhận tay, đợt ngày cũ), file của lần xuất; cột hàng hóa mới ở file mẫu; trả hàng của đơn đã hủy không giữ ngày; mốc lịch sử Shopee từ chối.
+- `RulesTest`: giảm giá combo, mã voucher của shop, dòng trả hàng khớp dòng hóa đơn và tiền hoàn theo dòng; tổng của dòng trả hàng, gộp hai dòng hóa đơn cùng phân loại, trả nhiều hơn dòng khớp được, mã voucher chỉ gồm số. `WorkbooksTest`: cột mới của trang trả hàng.
 
 ### Đồng bộ (PR #11)
 

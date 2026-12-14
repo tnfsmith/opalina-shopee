@@ -232,7 +232,8 @@ final class Rules {
 	}
 
 	/**
-	 * Seller voucher codes of an order (order_income.seller_voucher_code of get_escrow_detail).
+	 * Seller voucher codes of an order (order_income.seller_voucher_code of get_escrow_detail). A code is the shop's own
+	 * text and is kept as it comes, an all-digit one too (only empty values and non-scalars are left out).
 	 *
 	 * @param mixed $codes List of codes (or one code).
 	 */
@@ -241,7 +242,7 @@ final class Rules {
 		$out   = [];
 		foreach ( $codes as $code ) {
 			$code = is_scalar( $code ) ? trim( (string) $code ) : '';
-			if ( '' !== $code && ! is_numeric( $code ) ) {
+			if ( '' !== $code ) {
 				$out[] = mb_substr( $code, 0, 64 );
 			}
 		}
@@ -280,7 +281,8 @@ final class Rules {
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function return_lines( array $raw, array $detail = [], array $order_lines = [] ): array {
-		$items    = is_array( $detail['item'] ?? null ) && $detail['item'] ? $detail['item'] : (array) ( $raw['item'] ?? [] );
+		$detailed = is_array( $detail['item'] ?? null ) && $detail['item'];
+		$items    = $detailed ? $detail['item'] : (array) ( $raw['item'] ?? [] );
 		$activity = self::activity_refunds( $detail );
 		$lines    = [];
 		$used     = [];
@@ -297,6 +299,15 @@ final class Rules {
 			$line      = null === $match ? [] : $order_lines[ $match ];
 			if ( null !== $match ) {
 				$used[] = $match;
+				// Shopee gộp vào một dòng trả hàng cùng sản phẩm, cùng phân loại nằm ở hai dòng hóa đơn (dòng combo và dòng thường).
+				if ( $qty > (int) ( $line['qty'] ?? 0 ) && null !== $item_id ) {
+					foreach ( $order_lines as $j => $other ) {
+						if ( $j !== $match && ! in_array( $j, $used, true ) && isset( $other['item_id'] ) && (int) $other['item_id'] === $item_id && (int) ( $other['model_id'] ?? 0 ) === (int) $model_id ) {
+							$line   = self::merge_lines( $line, $other );
+							$used[] = $j;
+						}
+					}
+				}
 			}
 			$line_qty = (int) ( $line['qty'] ?? 0 );
 			$share    = static function ( $value ) use ( $qty, $line_qty ): ?int {
@@ -309,6 +320,15 @@ final class Rules {
 			$refund   = Money::minor_or_null( $item['refund_amount'] ?? null );
 			if ( null === $refund && null !== $item_id ) {
 				$refund = $activity[ $item_id . ':' . (int) $model_id ] ?? null;
+			}
+			// Trả cả dòng thì tổng đúng bằng tổng của dòng hóa đơn: giá đơn vị đã làm tròn nhân lại có thể lệch vài đồng
+			// (100.000 / 3 = 33.333 × 3 = 99.999). Trả một phần thì chia theo số lượng.
+			$total = isset( $line['total'] ) ? $share( $line['total'] ) : ( null === $price ? null : $price * $qty );
+			$notes = [];
+			if ( null === $match && $order_lines ) {
+				$notes[] = self::RETURN_UNMATCHED_NOTE;
+			} elseif ( null !== $match && $qty > $line_qty ) {
+				$notes[] = self::RETURN_OVER_NOTE;
 			}
 			$item_sku  = '' !== $item_sku ? $item_sku : (string) ( $line['item_sku'] ?? '' );
 			$model_sku = '' !== $model_sku ? $model_sku : (string) ( $line['model_sku'] ?? '' );
@@ -323,12 +343,12 @@ final class Rules {
 				'qty'            => $qty,
 				'original_price' => isset( $line['original_price'] ) ? (int) $line['original_price'] : null,
 				'price'          => $price,
-				'total'          => null === $price ? null : $price * $qty,
+				'total'          => $total,
 				'voucher_seller' => $share( $line['voucher_seller'] ?? null ),
 				'combo_seller'   => $share( $line['combo_seller'] ?? null ),
 				'refund'         => $refund,
-				'source'         => [] !== $detail ? 'return_detail' : 'return_list',
-				'note'           => null === $match && $order_lines ? self::RETURN_UNMATCHED_NOTE : '',
+				'source'         => $detailed ? 'return_detail' : 'return_list',
+				'note'           => implode( ' ', $notes ),
 			];
 		}
 		return $lines;
@@ -336,6 +356,32 @@ final class Rules {
 
 	/** Ghi chú khi dòng trả hàng không khớp dòng hóa đơn nào. */
 	const RETURN_UNMATCHED_NOTE = 'Không khớp được dòng hóa đơn: giá theo item_price của yêu cầu trả hàng.';
+
+	/** Ghi chú khi số lượng trả nhiều hơn dòng hóa đơn khớp được. */
+	const RETURN_OVER_NOTE = 'Số lượng trả nhiều hơn dòng hóa đơn khớp được: Mã giảm giá và Giảm giá từ Combo của Shop tính theo cả dòng hóa đơn. Đối chiếu Seller Center.';
+
+	/**
+	 * Two invoice lines of the same product and variation as one, for a return line Shopee merged.
+	 *
+	 * @param array<string,mixed> $a Invoice line.
+	 * @param array<string,mixed> $b Invoice line.
+	 * @return array<string,mixed>
+	 */
+	private static function merge_lines( array $a, array $b ): array {
+		$sum = static function ( $x, $y ): ?int {
+			return null === $x && null === $y ? null : (int) $x + (int) $y;
+		};
+
+		$out                   = $a;
+		$out['qty']            = (int) ( $a['qty'] ?? 0 ) + (int) ( $b['qty'] ?? 0 );
+		$out['total']          = $sum( $a['total'] ?? null, $b['total'] ?? null );
+		$out['voucher_seller'] = $sum( $a['voucher_seller'] ?? null, $b['voucher_seller'] ?? null );
+		$out['combo_seller']   = $sum( $a['combo_seller'] ?? null, $b['combo_seller'] ?? null );
+		if ( null !== $out['total'] && $out['qty'] > 0 ) {
+			$out['price'] = (int) round( $out['total'] / $out['qty'] );
+		}
+		return $out;
+	}
 
 	/**
 	 * Refund per (item_id:model_id) of bundle deal items in get_return_detail activity[].

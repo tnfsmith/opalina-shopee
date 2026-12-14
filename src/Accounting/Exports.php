@@ -321,15 +321,20 @@ final class Exports {
 					$why = self::EXPIRED === $export['void_reason'] ? 'hết hạn giữ chỗ và các ngày này đã thuộc lần xuất khác' : ( '' !== $export['void_reason'] ? $export['void_reason'] : $export['state'] );
 					throw new SyncException( 'Lần xuất #' . $export['no'] . ' đã bị bỏ (' . $why . '). Hãy xuất lại.' );
 				}
-				$this->set(
-					$id,
-					(string) $export['state'],
-					[
-						'state'       => self::STATE_DONE,
-						'exported_at' => time(),
-						'void_reason' => '',
-					]
-				);
+				$done = [
+					'state'       => self::STATE_DONE,
+					'exported_at' => time(),
+					'void_reason' => '',
+				];
+				if ( 1 !== $this->set( $id, (string) $export['state'], $done ) ) {
+					// expire() của một yêu cầu khác (active(), status() chạy ngoài khóa) vừa đổi chỗ giữ sang released:
+					// đọc lại, vẫn nhận nếu chưa lần xuất nào khác giữ các ngày hay số thứ tự này.
+					$again = (array) $this->get( $id );
+					$late  = self::STATE_RELEASED === ( $again['state'] ?? '' ) && self::EXPIRED === ( $again['void_reason'] ?? '' ) && $this->free( $again );
+					if ( ! $late || 1 !== $this->set( $id, self::STATE_RELEASED, $done ) ) {
+						throw new SyncException( 'Lần xuất #' . $export['no'] . ' vừa đổi trạng thái ở yêu cầu khác. Hãy xuất lại.' );
+					}
+				}
 				$this->log->info( 'accounting', sprintf( 'Đã xuất cho kế toán lần #%d: %s → %s (%d ngày), %s.', $export['no'], $export['from_date'], $export['to_date'], count( $export['days'] ), $export['actor_label'] ) );
 			}
 		);
@@ -394,7 +399,7 @@ final class Exports {
 				if ( null === $last ) {
 					throw new SyncException( 'Chưa có lần xuất nào để hủy.' );
 				}
-				$this->set(
+				$changed = $this->set(
 					(int) $last['id'],
 					self::STATE_DONE,
 					[
@@ -404,6 +409,9 @@ final class Exports {
 						'void_reason' => mb_substr( $reason, 0, 250 ),
 					]
 				);
+				if ( 1 !== $changed ) {
+					throw new SyncException( 'Lần xuất #' . $last['no'] . ' vừa đổi trạng thái ở yêu cầu khác. Tải lại trang rồi thử lại.' );
+				}
 				$voided = (int) $last['id'];
 				$this->log->warning( 'accounting', sprintf( 'Người dùng #%d hủy lần xuất cho kế toán #%d (%s → %s): %s', $user_id, $last['no'], $last['from_date'], $last['to_date'], $reason ) );
 			}
@@ -462,9 +470,9 @@ final class Exports {
 	/**
 	 * @param array<string,int|string> $set Columns.
 	 */
-	private function set( int $id, string $state, array $set ): void {
+	private function set( int $id, string $state, array $set ): int {
 		global $wpdb;
-		$wpdb->update(
+		return (int) $wpdb->update(
 			Tables::name( 'exports' ),
 			$set,
 			[

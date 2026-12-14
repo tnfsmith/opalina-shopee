@@ -250,7 +250,7 @@ final class Workbooks {
 		[ 'Tiền hoàn của yêu cầu', 'v2.returns.get_return_list', 'refund_amount' ],
 		[ 'Trả hàng: SKU, Tên sản phẩm, Số lượng', 'v2.returns.get_return_detail / get_return_list', 'item[].item_sku, variation_sku, name, amount' ],
 		[ 'Trả hàng: Tên phân loại, Giá gốc, Giá ưu đãi', 'Dòng hóa đơn của đơn', 'Dòng cùng item_id + model_id (hoặc cùng SKU) của đơn; không khớp thì Giá ưu đãi = item[].item_price' ],
-		[ 'Trả hàng: Mã giảm giá của Shop, Combo của Shop', 'Dòng hóa đơn của đơn', 'Phần của số lượng trả: giá trị trên dòng hóa đơn × SL trả ÷ SL mua' ],
+		[ 'Trả hàng: Tổng giá bán, Mã giảm giá của Shop, Combo của Shop', 'Dòng hóa đơn của đơn', 'Phần của số lượng trả: giá trị trên dòng hóa đơn × SL trả ÷ SL mua (trả cả dòng thì đúng giá trị của dòng). Cùng sản phẩm, cùng phân loại ở hai dòng hóa đơn (combo và thường) thì gộp hai dòng' ],
 		[ 'Trả hàng: Tiền hoàn theo dòng', 'v2.returns.get_return_detail', 'item[].refund_amount (shop trong chương trình trả một phần số lượng), combo: activity[].items[].refund_amount' ],
 		[ 'Tên đăng nhập người mua', 'v2.order.get_order_detail', 'buyer_username' ],
 		[ 'Người nhận, SĐT, Địa chỉ', 'v2.order.get_order_detail', 'recipient_address.name, phone, full_address' ],

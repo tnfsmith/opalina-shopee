@@ -134,6 +134,10 @@ final class Ledger {
 		if ( ! Time::parse_date( $date ) || $date > self::today() ) {
 			throw new SyncException( 'Ngày bắt đầu không hợp lệ (không được sau hôm nay).' );
 		}
+		$floor = $this->history_floor();
+		if ( null !== $floor && self::bounds( $date )[0] <= $floor['to'] ) {
+			throw new SyncException( 'Shopee không trả lịch sử ' . $floor['label'] . ' trước ngày ' . Time::format( $floor['to'] + 1, 'd/m/Y' ) . ', nên sổ chỉ bắt đầu được từ ngày đó (các ngày cũ hơn sẽ thiếu đơn).' );
+		}
 		$first = $this->first_closed();
 		if ( null !== $first && $date > $this->start_date() ) {
 			throw new SyncException( 'Sổ đã chốt từ ngày ' . Time::format( self::bounds( $first )[0], 'd/m/Y' ) . ' nên chỉ lùi được ngày bắt đầu về trước, không dời về sau.' );
@@ -147,6 +151,48 @@ final class Ledger {
 	/* ---------------------------------------------------------------------
 	 * Closings
 	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Where Shopee stopped giving history: the backfill of orders or returns ended because Shopee refused older
+	 * windows. `rejected_to` (Unix time) is the end of the first refused window, so nothing at or before it came; the
+	 * later of the two jobs counts. null when no backfill stopped that way, or it did not record where.
+	 *
+	 * @return array{to:int,label:string}|null
+	 */
+	public function history_floor(): ?array {
+		$floor = null;
+		foreach ( [
+			'orders'  => 'đơn hàng',
+			'returns' => 'trả hàng',
+		] as $job => $label ) {
+			$back = $this->state->get( $this->env, $this->shop_id, $job . '_backfill' );
+			$to   = (int) ( $back['rejected_to'] ?? 0 );
+			if ( ! empty( $back['done'] ) && $to > 0 && ( null === $floor || $to > $floor['to'] ) ) {
+				$floor = [
+					'to'    => $to,
+					'label' => $label,
+				];
+			}
+		}
+		return $floor;
+	}
+
+	/**
+	 * Why the history may be short: the stop reason of a backfill Shopee ended by refusing older windows.
+	 *
+	 * @return string[]
+	 */
+	public function history_stops(): array {
+		$out = [];
+		foreach ( [ 'orders', 'returns' ] as $job ) {
+			$back   = $this->state->get( $this->env, $this->shop_id, $job . '_backfill' );
+			$reason = (string) ( $back['stop_reason'] ?? '' );
+			if ( ! empty( $back['done'] ) && 0 === strpos( $reason, 'Shopee không trả dữ liệu trước' ) ) {
+				$out[] = ( 'orders' === $job ? 'Đơn hàng: ' : 'Trả hàng: ' ) . $reason;
+			}
+		}
+		return $out;
+	}
 
 	public function last_closed(): ?string {
 		global $wpdb;
@@ -771,7 +817,9 @@ final class Ledger {
 
 	/**
 	 * Accepted returns the closing would take whose get_return_detail has not come while Shopee may still give it
-	 * (ReturnRepository::MAX_DETAIL_ATTEMPTS, one attempt an hour at most). After that the return list is used.
+	 * (ReturnRepository::MAX_DETAIL_ATTEMPTS tries; after a passing error the next try waits hours, so a day may wait
+	 * about one day at worst, as for escrow). After that the return list is used. Returns of orders the books already
+	 * have as cancelled or failed never come in (as in refunds()), so they do not hold the day.
 	 */
 	private function return_details_waiting( int $from, int $until ): int {
 		global $wpdb;
@@ -781,9 +829,10 @@ final class Ledger {
 		$sql    = "SELECT COUNT(*) FROM {$r} r
 			LEFT JOIN {$l} x ON x.shop_id = r.shop_id AND x.event = %s AND x.order_sn = r.order_sn AND x.ref_sn = r.return_sn
 			WHERE r.shop_id = %d AND r.status IN ({$status}) AND r.order_sn <> '' AND x.id IS NULL
+				AND NOT EXISTS (SELECT 1 FROM {$l} cx WHERE cx.shop_id = r.shop_id AND cx.order_sn = r.order_sn AND cx.event IN (%s, %s))
 				AND COALESCE(r.update_time, r.create_time) BETWEEN %d AND %d
 				AND r.detail_dirty = 1 AND r.detail_attempts < %d";
-		return (int) $wpdb->get_var( $wpdb->prepare( $sql, Rules::REFUND, $this->shop_id, $from, $until, ReturnRepository::MAX_DETAIL_ATTEMPTS ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql chỉ chứa tên bảng và hằng số.
+		return (int) $wpdb->get_var( $wpdb->prepare( $sql, Rules::REFUND, $this->shop_id, Rules::CANCEL, Rules::FAILED, $from, $until, ReturnRepository::MAX_DETAIL_ATTEMPTS ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql chỉ chứa tên bảng và hằng số.
 	}
 
 	/**

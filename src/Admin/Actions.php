@@ -367,7 +367,8 @@ final class Actions {
 		}
 		$this->plugin->logger()->info( 'accounting', 'Người dùng #' . get_current_user_id() . ' đổi ngày bắt đầu sổ kế toán: ' . $before . ' → ' . $date . '.' );
 		$this->plugin->scheduler()->run_soon( Scheduler::H_ACCOUNTING );
-		$this->back_to( 'success', 'Đã đặt ngày bắt đầu sổ: ' . $date . '. Các ngày đã kết thúc chưa chốt sẽ được chốt lần lượt từ ngày cũ nhất khi dữ liệu đủ, rồi nằm trong lần xuất cho kế toán tới.', $back );
+		$stops = $date < $before ? $ledger->history_stops() : [];
+		$this->back_to( 'success', 'Đã đặt ngày bắt đầu sổ: ' . $date . '. Các ngày đã kết thúc chưa chốt sẽ được chốt lần lượt từ ngày cũ nhất khi dữ liệu đủ, rồi nằm trong lần xuất cho kế toán tới.' . ( $stops ? ' Lưu ý, lịch sử từ Shopee có thể thiếu: ' . implode( ' ', $stops ) . ' Ngày cũ hơn mốc đó sẽ thiếu đơn.' : '' ), $back );
 	}
 
 	/**
