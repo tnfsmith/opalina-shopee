@@ -231,7 +231,7 @@ final class DataController {
 		if ( null === $money ) {
 			$money = array_flip( array_merge( Csv::MONEY_COLUMNS, EscrowMapper::MONEY_FIELDS, self::EXTRA_MONEY ) );
 		}
-		unset( $row['raw'], $row['id'], $row['income_id'], $row['escrow_dirty'], $row['escrow_attempts'], $row['escrow_failed_at'] );
+		unset( $row['raw'], $row['id'], $row['income_id'], $row['escrow_dirty'], $row['escrow_attempts'], $row['escrow_failed_at'], $row['detail_raw'], $row['detail_dirty'], $row['detail_attempts'], $row['detail_failed_at'] );
 		if ( ! Caps::can_view_buyer() ) {
 			foreach ( self::BUYER_FIELDS as $field ) {
 				unset( $row[ $field ] );

@@ -260,6 +260,38 @@ final class ShopApi {
 	}
 
 	/**
+	 * get_return_detail: dòng hàng có refund_amount, activity[] (combo), thương lượng, bồi thường...
+	 *
+	 * @return array<string,mixed> The response object ([] when Shopee returns none).
+	 */
+	public function return_detail( string $return_sn ): array {
+		$data = $this->get( '/api/v2/returns/get_return_detail', [ 'return_sn' => $return_sn ] );
+		return is_array( $data['response'] ?? null ) ? $data['response'] : [];
+	}
+
+	/**
+	 * Combo khuyến mãi (bundle deal) của shop, mọi trạng thái.
+	 *
+	 * @param int $page Page number, from 1.
+	 * @return array{deals:array<int,array<string,mixed>>,more:bool}
+	 */
+	public function bundle_deal_list( int $page ): array {
+		$data = $this->get(
+			'/api/v2/bundle_deal/get_bundle_deal_list',
+			[
+				'time_status' => 1,
+				'page_no'     => max( 1, $page ),
+				'page_size'   => 1000,
+			]
+		);
+		$r    = is_array( $data['response'] ?? null ) ? $data['response'] : [];
+		return [
+			'deals' => self::list_of( $r['bundle_deal_list'] ?? [] ),
+			'more'  => ! empty( $r['more'] ),
+		];
+	}
+
+	/**
 	 * @param mixed $value Value.
 	 * @return array<int,array<string,mixed>>
 	 */

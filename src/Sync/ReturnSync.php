@@ -58,17 +58,15 @@ final class ReturnSync {
 					$this->ctx->save_state( 'returns_backfill', $s );
 					return false;
 				}
-				$s['attempts']     = 0;
-				$s['error_streak'] = (int) $s['error_streak'] + 1;
-				$page              = [
+				// Bỏ qua cửa sổ này.
+				$s    = OrderSync::skip_window( $s, $to );
+				$page = [
 					'returns' => [],
 					'more'    => false,
 				];
-				if ( $s['error_streak'] >= OrderSync::MAX_REJECTED_WINDOWS ) {
-					$s['done']        = true;
-					$s['finished_at'] = time();
-					$s['stop_reason'] = 'Shopee không trả dữ liệu trước ' . Time::format( $to, 'd/m/Y' ) . '.';
+				if ( ! empty( $s['done'] ) ) {
 					$this->ctx->save_state( 'returns_backfill', $s );
+					$this->ctx->log->info( 'returns', 'Backfill trả hàng dừng: ' . $s['stop_reason'] );
 					return true;
 				}
 			}

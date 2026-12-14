@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync\Db;
 
+use Opalina\ShopeeSync\Accounting\Rules;
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
 use Opalina\ShopeeSync\Mapper\OrderMapper;
 use Opalina\ShopeeSync\Support\Logger;
@@ -31,6 +32,12 @@ final class OrderRepository {
 
 	/** Lỗi tạm thời (giới hạn tốc độ, mạng, 5xx, Shopee bảo trì): tối đa một lượt mỗi 6 giờ. */
 	const ESCROW_GAP_TRANSIENT = 21600;
+
+	/** Lấy lại escrow một lần nữa khi yêu cầu trả hàng đã hoàn tiền được 1 ngày (Shopee có thể ghi khoản hoàn muộn). */
+	const REFUND_RECHECK_DELAY = DAY_IN_SECONDS;
+
+	/** Chỉ xét các yêu cầu hoàn tiền thay đổi trong 14 ngày gần nhất. */
+	const REFUND_RECHECK_WINDOW = 14 * DAY_IN_SECONDS;
 
 	/** @var Logger */
 	private $log;
@@ -177,6 +184,85 @@ final class OrderRepository {
 				)
 			)
 		);
+	}
+
+	/**
+	 * Fetch the escrow of these orders again (a return was created or changed status), with fresh attempts.
+	 *
+	 * @param string[] $order_sns Orders.
+	 */
+	public function refresh_escrow( array $order_sns, int $shop_id ): void {
+		global $wpdb;
+		$orders = Tables::name( 'orders' );
+		foreach ( array_chunk( array_values( array_map( 'strval', $order_sns ) ), 200 ) as $chunk ) {
+			$in = Db::placeholders( $chunk );
+			Db::check(
+				$wpdb->query(
+					$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- array_merge: 1 %d và các placeholder của IN.
+						"UPDATE {$orders} SET escrow_dirty = 1, escrow_attempts = 0, escrow_failed_at = 0 WHERE shop_id = %d AND order_sn IN ({$in})",
+						array_merge( [ $shop_id ], $chunk )
+					)
+				)
+			);
+		}
+	}
+
+	/**
+	 * Shopee may write the refund into the escrow some time after the return is accepted. Once a refund is
+	 * REFUND_RECHECK_DELAY old, fetch the order's escrow one more time if it was last fetched before that (looking
+	 * back REFUND_RECHECK_WINDOW). Orders still waiting or out of attempts are left alone.
+	 *
+	 * @param int|null $now Unix time (tests).
+	 * @return int Orders queued.
+	 */
+	public function requeue_after_refunds( int $shop_id, ?int $now = null ): int {
+		global $wpdb;
+		$now      = $now ?? time();
+		$orders   = Tables::name( 'orders' );
+		$returns  = Tables::name( 'returns' );
+		$statuses = Db::placeholders( Rules::REFUND_STATUSES );
+		$result   = $wpdb->query(
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- array_merge: 1 %d, các trạng thái và 3 %d.
+				"UPDATE {$orders} SET escrow_dirty = 1, escrow_attempts = 0, escrow_failed_at = 0
+				WHERE shop_id = %d AND escrow_dirty = 0 AND EXISTS (
+					SELECT 1 FROM {$returns} r WHERE r.shop_id = {$orders}.shop_id AND r.order_sn = {$orders}.order_sn
+						AND r.status IN ({$statuses}) AND r.update_time BETWEEN %d AND %d
+						AND COALESCE({$orders}.escrow_synced_at, 0) < r.update_time + %d
+				)",
+				array_merge( [ $shop_id ], Rules::REFUND_STATUSES, [ $now - self::REFUND_RECHECK_WINDOW, $now - self::REFUND_RECHECK_DELAY, self::REFUND_RECHECK_DELAY ] )
+			)
+		);
+		Db::check( $result );
+		return (int) $result;
+	}
+
+	/**
+	 * Queue the escrow of orders placed or updated in [from, to] again, with fresh attempts, so the books for those
+	 * days close on Shopee's prices. By default only orders without an escrow or out of attempts; $all also takes
+	 * orders that have one. Orders that never have an escrow (unpaid, cancelled before payment) are skipped.
+	 *
+	 * @return int Orders queued.
+	 */
+	public function requeue_escrow( int $shop_id, int $from, int $to, bool $all = false ): int {
+		global $wpdb;
+		$orders = Tables::name( 'orders' );
+		$skip   = Db::placeholders( self::NO_ESCROW_STATUSES );
+		$which  = $all ? '' : ' AND (escrow_synced_at IS NULL OR escrow_dirty = 1)';
+		$where  = "shop_id = %d AND (create_time BETWEEN %d AND %d OR update_time BETWEEN %d AND %d) AND order_status NOT IN ({$skip})
+			AND NOT (order_status IN ('CANCELLED','IN_CANCEL') AND pay_time IS NULL){$which}";
+		$params = array_merge( [ $shop_id, $from, $to, $from, $to ], self::NO_ESCROW_STATUSES );
+		$count  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$orders} WHERE {$where}", $params ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders live in $where.
+		if ( $count > 0 ) {
+			Db::check( $wpdb->query( $wpdb->prepare( "UPDATE {$orders} SET escrow_dirty = 1, escrow_attempts = 0, escrow_failed_at = 0 WHERE {$where}", $params ) ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders live in $where.
+		}
+		return $count;
+	}
+
+	/** Orders whose escrow Shopee kept refusing (the books closed them on get_order_detail). */
+	public function escrow_exhausted( int $shop_id ): int {
+		global $wpdb;
+		$table = Tables::name( 'orders' );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE shop_id = %d AND escrow_dirty = 1 AND escrow_attempts >= %d", $shop_id, self::MAX_ESCROW_ATTEMPTS ) );
 	}
 
 	/**

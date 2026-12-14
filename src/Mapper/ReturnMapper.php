@@ -14,6 +14,25 @@ defined( 'ABSPATH' ) || exit;
 final class ReturnMapper {
 
 	/**
+	 * Trường của get_return_detail không lưu: thông tin liên hệ, địa chỉ lấy hàng, ảnh/video và lời nhắn của người
+	 * mua. Số liệu (dòng hàng, refund_amount, activity, thương lượng, bồi thường) giữ nguyên nên không cần xóa theo
+	 * thời hạn lưu thông tin người mua.
+	 */
+	const DETAIL_PRIVATE = [ 'user', 'return_pickup_address', 'virtual_contact_number', 'image', 'buyer_videos', 'text_reason' ];
+
+	/**
+	 * get_return_detail response -> JSON for returns.detail_raw, without the buyer's personal data.
+	 *
+	 * @param array<string,mixed> $detail Response.
+	 */
+	public static function detail( array $detail ): string {
+		foreach ( self::DETAIL_PRIVATE as $key ) {
+			unset( $detail[ $key ] );
+		}
+		return Field::json( $detail );
+	}
+
+	/**
 	 * @param array<string,mixed> $r Return entry.
 	 * @return array<string,int|string|null>
 	 * @throws SyncException When the return number is invalid.

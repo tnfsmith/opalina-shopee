@@ -1,12 +1,14 @@
 <?php
 /**
- * WP-CLI: wp opalina-shopee <status|sync|backfill|refresh-order>
+ * WP-CLI: wp opalina-shopee <status|sync|backfill|refresh-order|requeue-escrow>
  *
  * @package OpalinaShopeeSync
  */
 
 namespace Opalina\ShopeeSync\Cli;
 
+use Opalina\ShopeeSync\Db\OrderRepository;
+use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -69,7 +71,7 @@ final class Command {
 	 * ## OPTIONS
 	 *
 	 * <job>
-	 * : orders | orders-backfill | escrow | products | products-full | returns | returns-backfill | shop-info | push | maintenance
+	 * : orders | orders-backfill | escrow | products | products-full | returns | returns-backfill | return-details | shop-info | push | maintenance | accounting
 	 *
 	 * [--max-minutes=<minutes>]
 	 * : Thời gian tối đa. Mặc định 30.
@@ -159,5 +161,67 @@ final class Command {
 			\WP_CLI::error( $e->getMessage() );
 		}
 		\WP_CLI::success( 'Đã cập nhật ' . $count . ' đơn.' );
+	}
+
+	/**
+	 * Xếp lại các đơn và yêu cầu trả hàng đặt hoặc có thay đổi trong một khoảng ngày để lấy lại escrow và chi tiết trả hàng.
+	 *
+	 * Mặc định chỉ lấy đơn chưa có escrow hoặc đã hết lượt thử, và yêu cầu trả hàng chưa có chi tiết mới.
+	 * Ngày chưa chốt của sổ kế toán sẽ chờ các đơn này.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --from=<date>
+	 * : Ngày đầu, dạng YYYY-MM-DD.
+	 *
+	 * --to=<date>
+	 * : Ngày cuối, dạng YYYY-MM-DD.
+	 *
+	 * [--all]
+	 * : Cả đơn đã có escrow và yêu cầu đã có chi tiết.
+	 *
+	 * [--run]
+	 * : Chạy các tác vụ ngay trong lệnh này (mỗi tác vụ tối đa 30 phút) thay vì chờ chạy nền.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp opalina-shopee requeue-escrow --from=2026-12-01 --to=2026-12-14
+	 *     wp opalina-shopee requeue-escrow --from=2026-11-01 --to=2026-11-30 --all --run
+	 *
+	 * @subcommand requeue-escrow
+	 *
+	 * @param string[]             $args       Args.
+	 * @param array<string,string> $assoc_args Options.
+	 */
+	public function requeue_escrow( $args, $assoc_args ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- WP-CLI signature.
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			\WP_CLI::error( 'Chưa kết nối shop.' );
+		}
+		try {
+			[ $from, $to ] = Time::day_range( (string) ( $assoc_args['from'] ?? '' ), (string) ( $assoc_args['to'] ?? '' ) );
+		} catch ( SyncException $e ) {
+			\WP_CLI::error( $e->getMessage() );
+		}
+		$all     = ! empty( $assoc_args['all'] );
+		$returns = ( new ReturnRepository( $this->plugin->logger() ) )->requeue_details( (int) $shop['shop_id'], $from, $to, $all );
+		$orders  = ( new OrderRepository( $this->plugin->logger() ) )->requeue_escrow( (int) $shop['shop_id'], $from, $to, $all );
+		\WP_CLI::log( 'Đã xếp lại ' . $returns . ' yêu cầu trả hàng (chi tiết) và ' . $orders . ' đơn (escrow).' );
+		foreach ( [
+			'return-details' => $returns,
+			'escrow'         => $orders,
+		] as $job => $count ) {
+			if ( ! $count ) {
+				continue;
+			}
+			if ( ! empty( $assoc_args['run'] ) ) {
+				$this->sync( [ $job ], [ 'max-minutes' => '30' ] );
+			} else {
+				$this->plugin->scheduler()->run_soon( Scheduler::JOBS[ $job ] );
+			}
+		}
+		if ( empty( $assoc_args['run'] ) && ( $returns || $orders ) ) {
+			\WP_CLI::success( 'Các tác vụ sẽ chạy nền trong ít phút.' );
+		}
 	}
 }

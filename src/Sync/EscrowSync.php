@@ -31,6 +31,8 @@ final class EscrowSync {
 	 * @return bool true when the queue is empty.
 	 */
 	public function run( int $deadline ): bool {
+		// Đơn có hoàn tiền đã được 1 ngày: lấy escrow thêm một lần (khoản hoàn có thể vào escrow muộn).
+		$this->ctx->orders->requeue_after_refunds( $this->ctx->shop_id );
 		$tried = [];
 		while ( time() < $deadline ) {
 			// Mỗi đơn tối đa một lần trong một lượt chạy: đơn lỗi không bị gọi lại ngay trong vài giây.

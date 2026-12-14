@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '3';
+	const VERSION = '4';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -243,11 +243,17 @@ final class Schema {
 	buyer_email varchar(191) NOT NULL DEFAULT '',
 	item_count int(11) NOT NULL DEFAULT 0,
 	raw longtext,
+	detail_raw longtext,
+	detail_dirty tinyint(1) NOT NULL DEFAULT 1,
+	detail_attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
+	detail_failed_at int(10) unsigned NOT NULL DEFAULT 0,
+	detail_synced_at int(10) unsigned NOT NULL DEFAULT 0,
 	synced_at int(10) unsigned NOT NULL DEFAULT 0,
 	PRIMARY KEY  (id),
 	UNIQUE KEY shop_return (shop_id,return_sn),
 	KEY order_sn (order_sn),
-	KEY shop_create (shop_id,create_time)
+	KEY shop_create (shop_id,create_time),
+	KEY detail_dirty (shop_id,detail_dirty)
 ) {$collate};",
 
 			"CREATE TABLE {$ledger} (

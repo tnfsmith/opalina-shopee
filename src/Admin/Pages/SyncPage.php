@@ -9,7 +9,10 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Db\OrderRepository;
+use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Push\PushController;
+use Opalina\ShopeeSync\Support\Time;
 use Opalina\ShopeeSync\Sync\PushQueue;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -49,6 +52,7 @@ final class SyncPage extends BasePage {
 
 		$this->jobs();
 		$this->backfills();
+		$this->escrow_requeue();
 		$this->coverage();
 		$this->log();
 		Html::page_end();
@@ -107,6 +111,31 @@ final class SyncPage extends BasePage {
 			echo '</form></td></tr>';
 		}
 		echo '</tbody></table></div>';
+	}
+
+	private function escrow_requeue(): void {
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			return;
+		}
+		$shop_id   = (int) $shop['shop_id'];
+		$exhausted = ( new OrderRepository( $this->plugin->logger() ) )->escrow_exhausted( $shop_id );
+		$details   = ( new ReturnRepository( $this->plugin->logger() ) )->detail_stats( $shop_id );
+		$today     = new \DateTimeImmutable( 'now', Time::tz() );
+		echo '<div class="opl-card"><h2>Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng</h2>';
+		echo '<p>Dùng khi mở rộng sổ kế toán về những ngày cũ, hoặc khi Shopee từng không trả escrow hay chi tiết trả hàng. Đơn và yêu cầu trả hàng đặt hoặc có thay đổi trong khoảng ngày được xếp lại, với đủ lượt thử mới. Ngày chưa chốt sẽ chờ các đơn này (tối đa vài giờ nếu Shopee vẫn từ chối) rồi mới chốt theo giá escrow. Ngày đã chốt không thay đổi.</p>';
+		Html::kv(
+			[
+				'Đơn hết lượt lấy escrow' => Html::number( $exhausted ) . ( $exhausted ? ' <span class="opl-muted">(sổ đã dùng giá get_order_detail cho các đơn này)</span>' : '' ),
+				'Chi tiết trả hàng'       => Html::number( $details['synced'] ) . ' / ' . Html::number( $details['total'] ) . ' yêu cầu đã lấy' . ( $details['pending'] ? ', ' . Html::number( $details['pending'] ) . ' đang chờ' : '' ) . ( $details['exhausted'] ? ', <span class="opl-bad">' . Html::number( $details['exhausted'] ) . ' hết lượt thử</span>' : '' ),
+			]
+		);
+		Html::form_start( 'opl_shopee_requeue_escrow', 'opl-actions' );
+		echo '<label>Từ <input type="date" name="from" value="' . esc_attr( $today->format( 'Y-m-01' ) ) . '" required></label> ';
+		echo '<label>đến <input type="date" name="to" value="' . esc_attr( $today->format( 'Y-m-d' ) ) . '" required></label> ';
+		echo '<label><input type="checkbox" name="all" value="1"> Lấy lại cả phần đã có</label> ';
+		submit_button( 'Xếp lại và lấy lại', 'secondary', '', false );
+		echo '</form></div>';
 	}
 
 	private function coverage(): void {
