@@ -2,6 +2,25 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [Chưa phát hành] – phần đồng bộ cho issue #10
+
+Phần dữ liệu Shopee cần cho báo cáo kế toán 0.11.0 (sổ lấy ngày cũ, cột theo dòng hàng). Phần báo cáo nằm ở PR riêng của lane báo cáo.
+
+### Added
+
+- Chi tiết trả hàng (`get_return_detail`) cho mỗi yêu cầu trả hàng mới hoặc vừa thay đổi (`update_time` hoặc trạng thái). Tác vụ mới **Trả hàng / hoàn tiền (chi tiết)** (`wp opalina-shopee sync return-details`) chạy ngay sau mỗi lượt trả hàng.
+  - Phản hồi được lưu ở cột `returns.detail_raw`, gồm tiền hoàn theo dòng `item[].refund_amount`, `activity[]` (combo), `is_partial_quantity_return`, `is_refund_amount_adjusted`, `return_refund_request_type`, `reassessed_request_reason`, `return_solution`, `negotiation`, `seller_compensation`.
+  - Không lưu thông tin liên hệ, địa chỉ lấy hàng, ảnh, video và lời nhắn của người mua (`user`, `return_pickup_address`, `virtual_contact_number`, `image`, `buyer_videos`, `text_reason`).
+  - Hàng đợi và số lượt thử như escrow: tối đa 5 lượt, mỗi yêu cầu tối đa 1 lượt mỗi giờ (lỗi tạm thời: mỗi 6 giờ).
+  - Bảng `returns` có thêm `detail_raw`, `detail_dirty`, `detail_attempts`, `detail_failed_at`, `detail_synced_at` (CSDL phiên bản 4, tự nâng cấp). Sau khi nâng cấp, chi tiết của mọi yêu cầu trả hàng đã có được lấy dần trong nền.
+- Escrow của đơn được lấy lại, với đủ lượt thử mới, khi yêu cầu trả hàng của đơn được tạo hoặc đổi trạng thái. Một ngày sau khi hoàn tiền (ACCEPTED), escrow được lấy thêm một lần nếu lần lấy trước sớm hơn, vì Shopee có thể ghi khoản hoàn muộn (`seller_return_refund`, `prorated_*_offset_return_items`, `drc_adjustable_refund`).
+- Trang **Đồng bộ**, mục **Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng**: xếp lại các đơn và yêu cầu trả hàng đặt hoặc có thay đổi trong một khoảng ngày, mặc định chỉ phần chưa có hoặc đã hết lượt thử. Mục này cũng cho biết số đơn hết lượt lấy escrow và tiến độ lấy chi tiết trả hàng. WP-CLI: `wp opalina-shopee requeue-escrow --from=… --to=… [--all] [--run]`.
+- Danh sách combo khuyến mãi của shop (`get_bundle_deal_list`), tải mỗi ngày cùng tác vụ **Thông tin shop**, để báo cáo phân biệt combo của shop với combo khác qua `activity_id` (`Sync\BundleDeals::is_shop_deal()`). App chưa có quyền API combo thì nhật ký ghi một cảnh báo và plugin thử lại sau 7 ngày.
+
+### Tests
+
+- `ReturnDetailTest`: chọn yêu cầu cần lấy chi tiết và đơn cần lấy lại escrow; hàng đợi chi tiết và số lượt thử; chi tiết cũ hơn yêu cầu đã lưu thì vẫn chờ; lấy lại escrow một ngày sau hoàn tiền; xếp lại escrow và chi tiết trả hàng theo khoảng ngày; chi tiết lưu không có thông tin người mua; danh sách combo.
+
 ## [0.10.4] – beta
 
 ### Fixed

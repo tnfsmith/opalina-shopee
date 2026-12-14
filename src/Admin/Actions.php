@@ -15,6 +15,8 @@ use Opalina\ShopeeSync\Api\Environment;
 use Opalina\ShopeeSync\Auth\BotToken;
 use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Db\OrderRepository;
+use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Export\Xlsx;
@@ -47,7 +49,7 @@ final class Actions {
 	}
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'bot_token', 'bot_settings' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'bot_token', 'bot_settings' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -130,6 +132,38 @@ final class Actions {
 			$this->back( 'success', $label . ': đã chạy một lượt, phần còn lại sẽ tiếp tục chạy nền.', 'sync' );
 		}
 		$this->back( 'error', $label . ': ' . ( $status['message'] ?? 'không chạy được.' ), 'sync' );
+	}
+
+	public function requeue_escrow(): void {
+		$this->guard( 'opl_shopee_requeue_escrow' );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$from = isset( $_POST['from'] ) ? sanitize_text_field( wp_unslash( $_POST['from'] ) ) : '';
+		$to   = isset( $_POST['to'] ) ? sanitize_text_field( wp_unslash( $_POST['to'] ) ) : '';
+		$all  = ! empty( $_POST['all'] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			$this->back( 'error', 'Chưa kết nối shop.', 'sync' );
+		}
+		try {
+			[ $from_ts, $to_ts ] = Time::day_range( $from, $to );
+			$orders              = ( new OrderRepository( $this->plugin->logger() ) )->requeue_escrow( (int) $shop['shop_id'], $from_ts, $to_ts, $all );
+			$returns             = ( new ReturnRepository( $this->plugin->logger() ) )->requeue_details( (int) $shop['shop_id'], $from_ts, $to_ts, $all );
+		} catch ( SyncException $e ) {
+			$this->back( 'error', $e->getMessage(), 'sync' );
+		}
+		$range = Time::format( $from_ts, 'd/m/Y' ) . ' – ' . Time::format( $to_ts, 'd/m/Y' );
+		if ( ! $orders && ! $returns ) {
+			$this->back( 'success', 'Không có đơn hay yêu cầu trả hàng nào cần lấy lại (' . $range . ').', 'sync' );
+		}
+		$this->plugin->logger()->info( 'escrow', 'Xếp lại ' . $orders . ' đơn để lấy escrow và ' . $returns . ' yêu cầu trả hàng để lấy chi tiết (' . $range . ( $all ? ', cả phần đã có' : '' ) . ').' );
+		if ( $orders ) {
+			$this->plugin->scheduler()->run_soon( Scheduler::H_ESCROW );
+		}
+		if ( $returns ) {
+			$this->plugin->scheduler()->run_soon( Scheduler::H_RETURN_DETAILS );
+		}
+		$this->back( 'success', 'Đã xếp lại ' . $orders . ' đơn (lấy escrow) và ' . $returns . ' yêu cầu trả hàng (lấy chi tiết), đặt hoặc có thay đổi ' . $range . '. Các tác vụ chạy nền trong ít phút.', 'sync' );
 	}
 
 	public function restart_backfill(): void {

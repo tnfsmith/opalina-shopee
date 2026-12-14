@@ -1,6 +1,6 @@
 <?php
 /**
- * Shop profile + authorization expiry watch.
+ * Shop profile + authorization expiry watch, and the shop's bundle deal list (daily).
  *
  * @package OpalinaShopeeSync
  */
@@ -35,6 +35,7 @@ final class ShopInfoJob {
 		} else {
 			$this->ctx->notifier->clear( 'auth_expiry' );
 		}
+		BundleDeals::refresh( $this->ctx );
 		return true;
 	}
 }

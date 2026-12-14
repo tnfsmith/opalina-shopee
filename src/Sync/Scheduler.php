@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Sync;
 
 use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Support\SyncException;
 
@@ -24,6 +25,7 @@ final class Scheduler {
 	const H_PRODUCTS_FULL    = 'opl_shopee_products_full';
 	const H_RETURNS          = 'opl_shopee_returns_incremental';
 	const H_RETURNS_BACKFILL = 'opl_shopee_returns_backfill';
+	const H_RETURN_DETAILS   = 'opl_shopee_return_details';
 	const H_ESCROW           = 'opl_shopee_escrow';
 	const H_SHOP_INFO        = 'opl_shopee_shop_info';
 	const H_MAINTENANCE      = 'opl_shopee_maintenance';
@@ -43,7 +45,7 @@ final class Scheduler {
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
-	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_PUSH ];
+	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH ];
 
 	const LABELS = [
 		self::H_ORDERS           => 'Đơn hàng (cập nhật mới)',
@@ -53,6 +55,7 @@ final class Scheduler {
 		self::H_PRODUCTS_FULL    => 'Sản phẩm (quét toàn bộ)',
 		self::H_RETURNS          => 'Trả hàng / hoàn tiền (cập nhật mới)',
 		self::H_RETURNS_BACKFILL => 'Trả hàng / hoàn tiền (lịch sử)',
+		self::H_RETURN_DETAILS   => 'Trả hàng / hoàn tiền (chi tiết)',
 		self::H_SHOP_INFO        => 'Thông tin shop',
 		self::H_PUSH             => 'Hàng đợi push',
 		self::H_MAINTENANCE      => 'Dọn dẹp',
@@ -68,6 +71,7 @@ final class Scheduler {
 		'products-full'    => self::H_PRODUCTS_FULL,
 		'returns'          => self::H_RETURNS,
 		'returns-backfill' => self::H_RETURNS_BACKFILL,
+		'return-details'   => self::H_RETURN_DETAILS,
 		'shop-info'        => self::H_SHOP_INFO,
 		'push'             => self::H_PUSH,
 		'maintenance'      => self::H_MAINTENANCE,
@@ -174,6 +178,10 @@ final class Scheduler {
 					$this->enqueue( $hook, 15 );
 				}
 			}
+			// Chi tiết trả hàng còn chờ (vd. sau khi nâng cấp CSDL lên phiên bản 4, mọi yêu cầu cũ đều chờ).
+			if ( ( new ReturnRepository( $this->plugin->logger() ) )->details_due( (int) $shop['shop_id'] ) > 0 ) {
+				$this->enqueue( self::H_RETURN_DETAILS, 15 );
+			}
 		}
 		if ( PushQueue::size() > 0 ) {
 			$this->enqueue( self::H_PUSH, 15 );
@@ -224,6 +232,11 @@ final class Scheduler {
 			if ( $reschedule && $done && in_array( $hook, [ self::H_ORDERS, self::H_ORDERS_BACKFILL ], true ) ) {
 				$this->continue_later( self::H_ESCROW, 30 );
 			}
+			if ( $reschedule && $done && in_array( $hook, [ self::H_RETURNS, self::H_RETURNS_BACKFILL ], true ) ) {
+				// Yêu cầu trả hàng mới / đổi trạng thái: lấy chi tiết, rồi escrow của đơn (đã đánh dấu khi lưu).
+				$this->continue_later( self::H_RETURN_DETAILS, 30 );
+				$this->continue_later( self::H_ESCROW, 60 );
+			}
 			return $done;
 		} catch ( \Throwable $e ) {
 			$this->failed( $hook, $e, $started, $reschedule );
@@ -261,6 +274,8 @@ final class Scheduler {
 				return ( new ReturnSync( $ctx ) )->incremental( $deadline );
 			case self::H_RETURNS_BACKFILL:
 				return ( new ReturnSync( $ctx ) )->backfill( $deadline );
+			case self::H_RETURN_DETAILS:
+				return ( new ReturnDetailSync( $ctx ) )->run( $deadline );
 			case self::H_SHOP_INFO:
 				return ( new ShopInfoJob( $ctx ) )->run();
 			case self::H_PUSH:

@@ -163,7 +163,9 @@ Ngay sau khi kết nối, các tác vụ sau chạy nền:
 | Sản phẩm thay đổi | 60 phút |
 | Quét toàn bộ sản phẩm | 1 ngày |
 | Trả hàng / hoàn tiền | 60 phút |
+| Chi tiết trả hàng (`get_return_detail`) | Ngay sau mỗi lượt trả hàng, cho yêu cầu mới hoặc vừa thay đổi |
 | Thông tin shop, hạn ủy quyền | 12 giờ |
+| Danh sách combo khuyến mãi của shop | 1 ngày (cùng tác vụ Thông tin shop) |
 | Lịch sử đơn hàng và trả hàng | Chạy nối tiếp tới khi xong |
 
 Lịch sử được quét ngược từng khoảng 15 ngày (giới hạn của Shopee) cho tới khi Shopee không trả dữ liệu nữa. Tiến độ xem ở **Shopee Sync → Đồng bộ**. Shop nhiều đơn có thể mất vài giờ.
@@ -176,7 +178,9 @@ wp opalina-shopee backfill orders --max-minutes=120
 wp opalina-shopee backfill returns
 wp opalina-shopee sync products-full
 wp opalina-shopee sync escrow
+wp opalina-shopee sync return-details
 wp opalina-shopee refresh-order 240101ABCDEF12
+wp opalina-shopee requeue-escrow --from=2026-12-01 --to=2026-12-14
 ```
 
 ## 7. Chuyển từ Sandbox sang Live
@@ -238,6 +242,14 @@ Menu **Shopee Sync → Báo cáo** có hai thẻ.
 **Chốt sổ.** Sau 0 giờ, khi đơn hàng và trả hàng đã đồng bộ qua hết ngày hôm trước, tác vụ **Chốt sổ kế toán** (30 phút một lần) tự chốt ngày đó. Ngày đã chốt được lưu lại và không thay đổi nữa, nên file Excel tải lại bao nhiêu lần cũng giống nhau. Một đơn chỉ được đưa vào danh sách xuất HĐ một lần. Ngày chưa chốt vẫn xem được, nhưng số liệu và tên file ghi **tạm tính**. Nếu đồng bộ bị dừng, sổ đứng ở ngày cuối cùng đủ dữ liệu; khi đồng bộ chạy lại, plugin chốt bù lần lượt từng ngày. Người có quyền `manage_options` cũng có thể bấm **Chốt sổ đến ngày này**.
 
 **Chờ giá escrow.** Giá trên hóa đơn lấy từ `get_escrow_detail`, giống báo cáo đơn hàng trên Seller Center. Đơn đã mua mà escrow chưa về thì sổ chờ, lý do ghi "Còn N đơn chờ dữ liệu escrow". Plugin thử lại liên tục, nhưng mỗi đơn chỉ tính tối đa 1 lượt mỗi giờ khi lỗi bền (thiếu quyền API, Shopee báo lỗi riêng cho đơn), và 1 lượt mỗi 6 giờ khi lỗi tạm thời (giới hạn tốc độ, mạng, Shopee bảo trì). Hết 5 lượt, tức khoảng 4 giờ lỗi bền hoặc khoảng 24 giờ lỗi tạm thời, sổ thôi chờ và chốt theo giá của `get_order_detail`, dòng combo có ghi chú. Lỗi token không tính lượt, vì khi đó đồng bộ đơn cũng dừng và sổ tự chờ.
+
+**Trả hàng và escrow.** Yêu cầu trả hàng mới hoặc vừa thay đổi được lấy thêm `get_return_detail`: tiền hoàn theo từng dòng, combo (`activity`), trả một phần số lượng, tiền hoàn đã điều chỉnh, thương lượng, bồi thường. Plugin lưu chi tiết này không kèm thông tin liên hệ, địa chỉ lấy hàng, ảnh, video và lời nhắn của người mua. Khi yêu cầu trả hàng mới hoặc đổi trạng thái, escrow của đơn được lấy lại để có khoản hoàn (`seller_return_refund`, `prorated_*_offset_return_items`, `drc_adjustable_refund`). Một ngày sau khi hoàn tiền, plugin lấy escrow của đơn thêm một lần, vì Shopee có thể ghi khoản hoàn muộn.
+
+**Lấy lại escrow cho những ngày cũ.** Lịch sử đơn hàng và trả hàng được tải ngược tới khi Shopee không trả nữa (mục 6), và mỗi đơn tải về đều được lấy escrow. Đơn mà Shopee từng không trả escrow (hết lượt thử) thì sổ dùng giá `get_order_detail`. Trước khi mở rộng sổ về những ngày cũ, vào **Đồng bộ → Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng**, chọn khoảng ngày rồi bấm **Xếp lại và lấy lại**:
+
+- Mặc định chỉ lấy đơn chưa có escrow hoặc đã hết lượt thử, và yêu cầu trả hàng chưa có chi tiết mới. Tích **Lấy lại cả phần đã có** để lấy lại mọi đơn và yêu cầu đặt hoặc có thay đổi trong khoảng ngày.
+- Mỗi đơn, mỗi yêu cầu được đủ 5 lượt thử mới. Ngày chưa chốt sẽ chờ các đơn này rồi mới chốt theo giá escrow. Ngày đã chốt không thay đổi.
+- WP-CLI: `wp opalina-shopee requeue-escrow --from=YYYY-MM-DD --to=YYYY-MM-DD [--all] [--run]`.
 
 **Ngày bắt đầu sổ.** Mặc định là ngày đầu tiên plugin mở sổ cho shop (với shop Live là ngày kết nối Live). Muốn sổ bắt đầu từ một ngày trước đó thì đổi trong mục **Cách tính và ngày bắt đầu sổ** ở cuối thẻ Kế toán, trước lần chốt đầu tiên (sau 0 giờ hôm sau). Đơn đặt trước ngày bắt đầu sổ mà sau đó bị hủy hoặc trả hàng vẫn được liệt kê, kèm ghi chú để kế toán kiểm tra HĐ cũ.
 
@@ -305,6 +317,7 @@ Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bì
 | Doanh thu thiếu ở đơn mới | Escrow chỉ có sau khi đơn được thanh toán; plugin tự lấy lại. Có thể chạy **Doanh thu & phí → Chạy ngay**. |
 | Sổ kế toán không tự chốt | Thẻ **Báo cáo → Kế toán** ghi lý do (thường là đơn hàng hoặc trả hàng chưa đồng bộ qua hết ngày). Cho đồng bộ chạy lại; sổ chốt bù trong vòng 30 phút. |
 | Sổ báo "Còn N đơn chờ dữ liệu escrow" lâu | Xem **Đồng bộ → Doanh thu & phí** và **Nhật ký**. Lỗi `error_permission` thì bổ sung quyền Payment API trong Console. Lỗi giới hạn tốc độ hoặc mạng thì chờ: plugin thử lại liên tục, sổ chờ tối đa khoảng 24 giờ rồi chốt theo giá `get_order_detail` (mục 10). |
+| Trang Đồng bộ báo chi tiết trả hàng "hết lượt thử" | Xem **Nhật ký**, nhóm `returns`. Lỗi `error_permission` thì bổ sung quyền Returns API trong Console. Sau khi sửa, dùng mục **Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng** ở trang Đồng bộ (mục 10). |
 | Bot báo lỗi 401 hoặc "không trả JSON" | Xem mục Xử lý sự cố trong [`TELEGRAM-BOT.md`](TELEGRAM-BOT.md). |
 
 Chi tiết lỗi nằm ở **Shopee Sync → Đồng bộ → Nhật ký**. Nhật ký không bao giờ chứa token hay Partner Key.
