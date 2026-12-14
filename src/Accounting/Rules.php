@@ -112,6 +112,9 @@ final class Rules {
 	/** Ghi chú cho dòng combo khi chưa có escrow. */
 	const BUNDLE_NOTE = 'Combo khuyến mãi: get_order_detail không chia giá theo sản phẩm (trả 0), tạm lấy giá gốc. Đối chiếu Seller Center.';
 
+	/** Ghi chú cho dòng combo có giá khi chưa có escrow. */
+	const BUNDLE_ORDER_NOTE = 'Combo khuyến mãi: chưa có escrow nên chưa tách được "Giảm giá từ Combo của Shop" và Mã giảm giá của Shop. Đối chiếu Seller Center.';
+
 	/**
 	 * Invoice lines from order_items rows (get_order_detail item_list, money in minor units), used while the order's
 	 * escrow has not come. Shopee gives model_discounted_price 0 for a bundle deal item: its price is not split per
@@ -126,10 +129,13 @@ final class Rules {
 			$qty      = (int) ( $item['quantity'] ?? 0 );
 			$original = self::int_or_null( $item['original_price'] ?? null );
 			$price    = self::int_or_null( $item['discounted_price'] ?? null );
-			$bundle   = 0 === $price && null !== $original && $original > 0;
+			$zero     = 0 === $price && null !== $original && $original > 0;
+			$bundle   = $zero || self::BUNDLE_DEAL === strtolower( trim( (string) ( $item['promotion_type'] ?? '' ) ) );
 			$price    = null !== $price && $price > 0 ? $price : $original;
 			$lines[]  = [
 				'sku'            => (string) ( $item['sku'] ?? '' ),
+				'item_id'        => self::id_or_null( $item['item_id'] ?? null ),
+				'model_id'       => self::id_or_null( $item['model_id'] ?? null ),
 				'item_sku'       => (string) ( $item['item_sku'] ?? '' ),
 				'model_sku'      => (string) ( $item['model_sku'] ?? '' ),
 				'name'           => (string) ( $item['item_name'] ?? '' ),
@@ -141,8 +147,11 @@ final class Rules {
 				'voucher_seller' => null,
 				'voucher_shopee' => null,
 				'coins'          => null,
+				// Không có escrow thì không biết phần giảm của combo; sản phẩm thường thì không có combo.
+				'combo_seller'   => $bundle ? null : 0,
+				'activity'       => $bundle ? self::BUNDLE_DEAL : '',
 				'source'         => 'order',
-				'note'           => $bundle ? self::BUNDLE_NOTE : '',
+				'note'           => $zero ? self::BUNDLE_NOTE : ( $bundle ? self::BUNDLE_ORDER_NOTE : '' ),
 			];
 		}
 		return $lines;
@@ -168,28 +177,76 @@ final class Rules {
 			}
 			$qty       = max( 0, (int) ( $item['quantity_purchased'] ?? 0 ) );
 			$original  = Money::minor_or_null( $item['original_price'] ?? null );
+			$selling   = Money::minor_or_null( $item['selling_price'] ?? null );
 			$total     = Money::minor_or_null( $item['discounted_price'] ?? null );
 			$item_sku  = (string) ( $item['item_sku'] ?? '' );
 			$model_sku = (string) ( $item['model_sku'] ?? '' );
-			$bundle    = is_string( $item['activity_type'] ?? null ) && self::BUNDLE_DEAL === strtolower( trim( $item['activity_type'] ) );
-			$lines[]   = [
+			$activity  = is_string( $item['activity_type'] ?? null ) ? strtolower( trim( $item['activity_type'] ) ) : '';
+			$bundle    = self::BUNDLE_DEAL === $activity;
+			$combo     = self::combo_discount( $bundle, $selling, $total );
+			$note      = $bundle ? self::bundle_coins_note( $order_coins ) : '';
+			if ( $bundle && null === $combo ) {
+				$note .= ' ' . self::COMBO_UNKNOWN_NOTE;
+			}
+			$lines[] = [
 				'sku'            => '' !== $model_sku ? $model_sku : $item_sku,
+				'item_id'        => self::id_or_null( $item['item_id'] ?? null ),
+				'model_id'       => self::id_or_null( $item['model_id'] ?? null ),
 				'item_sku'       => $item_sku,
 				'model_sku'      => $model_sku,
 				'name'           => (string) ( $item['item_name'] ?? '' ),
 				'model'          => (string) ( $item['model_name'] ?? '' ),
 				'qty'            => $qty,
 				'original_price' => self::unit( $original, $qty ),
+				'selling_price'  => self::unit( $selling, $qty ),
 				'price'          => self::unit( $total, $qty ),
 				'total'          => $total,
 				'voucher_seller' => Money::minor_or_null( $item['discount_from_voucher_seller'] ?? null ),
 				'voucher_shopee' => Money::minor_or_null( $item['discount_from_voucher_shopee'] ?? null ),
 				'coins'          => $bundle ? null : Money::minor_or_null( $item['discount_from_coin'] ?? null ),
+				'combo_seller'   => $combo,
+				'activity'       => $activity,
 				'source'         => 'escrow',
-				'note'           => $bundle ? self::bundle_coins_note( $order_coins ) : '',
+				'note'           => $note,
 			];
 		}
 		return $lines;
+	}
+
+	/** Ghi chú khi Shopee không trả selling_price cho dòng combo. */
+	const COMBO_UNKNOWN_NOTE = 'Shopee không trả selling_price nên chưa tách được "Giảm giá từ Combo của Shop" (đối chiếu Seller Center).';
+
+	/**
+	 * "Giảm giá từ Combo của Shop" of an escrow line (subtotal, minor units). Shopee gives selling_price as the price
+	 * after the item's own promotion but before the bundle deal, and discounted_price after it, so the bundle took
+	 * selling_price − discounted_price. A line outside a bundle has no combo discount (0); null when it cannot be told.
+	 */
+	public static function combo_discount( bool $bundle, ?int $selling, ?int $discounted ): ?int {
+		if ( ! $bundle ) {
+			return null === $discounted ? null : 0;
+		}
+		if ( null === $selling || null === $discounted ) {
+			return null;
+		}
+		return max( 0, $selling - $discounted );
+	}
+
+	/**
+	 * Seller voucher codes of an order (order_income.seller_voucher_code of get_escrow_detail). A code is the shop's own
+	 * text and is kept as it comes, an all-digit one too (only empty values and non-scalars are left out).
+	 *
+	 * @param mixed $codes List of codes (or one code).
+	 */
+	public static function voucher_codes( $codes ): string {
+		$codes = is_array( $codes ) ? $codes : ( is_string( $codes ) ? [ $codes ] : [] );
+		$out   = [];
+		foreach ( $codes as $code ) {
+			$code = is_scalar( $code ) ? trim( (string) $code ) : '';
+			if ( '' !== $code ) {
+				$out[] = mb_substr( $code, 0, 64 );
+			}
+		}
+		return implode( ', ', array_unique( $out ) );
 	}
 
 	/** Ghi chú Shopee Xu cho dòng combo (escrow). */
@@ -210,28 +267,182 @@ final class Rules {
 	}
 
 	/**
-	 * Lines of a return, from the raw get_return_list entry.
+	 * Lines of a return, with what the accountant needs to cancel or adjust the invoice: the return's own items
+	 * (get_return_detail when it has been fetched, else the get_return_list entry) matched with the order's invoice
+	 * lines by item_id + model_id (else by SKU), so each line carries the variation name, the deal price, and the
+	 * returned share of the shop voucher and of the shop's combo discount.
 	 *
-	 * @param array<string,mixed> $raw Return entry.
-	 * @return array<int,array{sku:string,name:string,qty:int,price:int|null,refund:int|null}>
+	 * Refund per line: get_return_detail item[].refund_amount (shops in Shopee's partial-quantity programme) or the
+	 * bundle deal's activity[].items[].refund_amount; otherwise empty (the request's refund_amount is the total).
+	 *
+	 * @param array<string,mixed>            $raw         get_return_list entry.
+	 * @param array<string,mixed>            $detail      get_return_detail response ([] when not fetched).
+	 * @param array<int,array<string,mixed>> $order_lines Invoice lines of the order (escrow_lines / invoice_lines).
+	 * @return array<int,array<string,mixed>>
 	 */
-	public static function return_lines( array $raw ): array {
-		$lines = [];
-		foreach ( (array) ( $raw['item'] ?? [] ) as $item ) {
+	public static function return_lines( array $raw, array $detail = [], array $order_lines = [] ): array {
+		$detailed = is_array( $detail['item'] ?? null ) && $detail['item'];
+		$items    = $detailed ? $detail['item'] : (array) ( $raw['item'] ?? [] );
+		$activity = self::activity_refunds( $detail );
+		$lines    = [];
+		$used     = [];
+		foreach ( $items as $item ) {
 			if ( ! is_array( $item ) ) {
 				continue;
 			}
-			$sku     = (string) ( $item['variation_sku'] ?? '' );
-			$sku     = '' !== $sku ? $sku : (string) ( $item['item_sku'] ?? '' );
-			$lines[] = [
-				'sku'    => $sku,
-				'name'   => (string) ( $item['name'] ?? ( $item['item_name'] ?? '' ) ),
-				'qty'    => (int) ( $item['amount'] ?? ( $item['quantity'] ?? 0 ) ),
-				'price'  => Money::minor_or_null( $item['item_price'] ?? null ),
-				'refund' => Money::minor_or_null( $item['refund_amount'] ?? null ),
+			$item_id   = self::id_or_null( $item['item_id'] ?? null );
+			$model_id  = self::id_or_null( $item['model_id'] ?? ( $item['variation_id'] ?? null ) );
+			$item_sku  = (string) ( $item['item_sku'] ?? '' );
+			$model_sku = (string) ( $item['variation_sku'] ?? '' );
+			$qty       = (int) ( $item['amount'] ?? ( $item['quantity'] ?? 0 ) );
+			$match     = self::match_line( $order_lines, $item_id, $model_id, $item_sku, $model_sku, $used );
+			$line      = null === $match ? [] : $order_lines[ $match ];
+			if ( null !== $match ) {
+				$used[] = $match;
+				// Shopee gộp vào một dòng trả hàng cùng sản phẩm, cùng phân loại nằm ở hai dòng hóa đơn (dòng combo và dòng thường).
+				if ( $qty > (int) ( $line['qty'] ?? 0 ) && null !== $item_id ) {
+					foreach ( $order_lines as $j => $other ) {
+						if ( $j !== $match && ! in_array( $j, $used, true ) && isset( $other['item_id'] ) && (int) $other['item_id'] === $item_id && (int) ( $other['model_id'] ?? 0 ) === (int) $model_id ) {
+							$line   = self::merge_lines( $line, $other );
+							$used[] = $j;
+						}
+					}
+				}
+			}
+			$line_qty = (int) ( $line['qty'] ?? 0 );
+			$share    = static function ( $value ) use ( $qty, $line_qty ): ?int {
+				if ( null === $value || $line_qty <= 0 ) {
+					return null;
+				}
+				return (int) round( (int) $value * min( $qty, $line_qty ) / $line_qty );
+			};
+			$price    = isset( $line['price'] ) ? (int) $line['price'] : Money::minor_or_null( $item['item_price'] ?? null );
+			$refund   = Money::minor_or_null( $item['refund_amount'] ?? null );
+			if ( null === $refund && null !== $item_id ) {
+				$refund = $activity[ $item_id . ':' . (int) $model_id ] ?? null;
+			}
+			// Trả cả dòng thì tổng đúng bằng tổng của dòng hóa đơn: giá đơn vị đã làm tròn nhân lại có thể lệch vài đồng
+			// (100.000 / 3 = 33.333 × 3 = 99.999). Trả một phần thì chia theo số lượng.
+			$total = isset( $line['total'] ) ? $share( $line['total'] ) : ( null === $price ? null : $price * $qty );
+			$notes = [];
+			if ( null === $match && $order_lines ) {
+				$notes[] = self::RETURN_UNMATCHED_NOTE;
+			} elseif ( null !== $match && $qty > $line_qty ) {
+				$notes[] = self::RETURN_OVER_NOTE;
+			}
+			$item_sku  = '' !== $item_sku ? $item_sku : (string) ( $line['item_sku'] ?? '' );
+			$model_sku = '' !== $model_sku ? $model_sku : (string) ( $line['model_sku'] ?? '' );
+			$lines[]   = [
+				'sku'            => '' !== $model_sku ? $model_sku : $item_sku,
+				'item_id'        => $item_id,
+				'model_id'       => $model_id,
+				'item_sku'       => $item_sku,
+				'model_sku'      => $model_sku,
+				'name'           => (string) ( $item['name'] ?? ( $item['item_name'] ?? ( $line['name'] ?? '' ) ) ),
+				'model'          => (string) ( $line['model'] ?? '' ),
+				'qty'            => $qty,
+				'original_price' => isset( $line['original_price'] ) ? (int) $line['original_price'] : null,
+				'price'          => $price,
+				'total'          => $total,
+				'voucher_seller' => $share( $line['voucher_seller'] ?? null ),
+				'combo_seller'   => $share( $line['combo_seller'] ?? null ),
+				'refund'         => $refund,
+				'source'         => $detailed ? 'return_detail' : 'return_list',
+				'note'           => implode( ' ', $notes ),
 			];
 		}
 		return $lines;
+	}
+
+	/** Ghi chú khi dòng trả hàng không khớp dòng hóa đơn nào. */
+	const RETURN_UNMATCHED_NOTE = 'Không khớp được dòng hóa đơn: giá theo item_price của yêu cầu trả hàng.';
+
+	/** Ghi chú khi số lượng trả nhiều hơn dòng hóa đơn khớp được. */
+	const RETURN_OVER_NOTE = 'Số lượng trả nhiều hơn dòng hóa đơn khớp được: Mã giảm giá và Giảm giá từ Combo của Shop tính theo cả dòng hóa đơn. Đối chiếu Seller Center.';
+
+	/**
+	 * Two invoice lines of the same product and variation as one, for a return line Shopee merged.
+	 *
+	 * @param array<string,mixed> $a Invoice line.
+	 * @param array<string,mixed> $b Invoice line.
+	 * @return array<string,mixed>
+	 */
+	private static function merge_lines( array $a, array $b ): array {
+		$sum = static function ( $x, $y ): ?int {
+			return null === $x && null === $y ? null : (int) $x + (int) $y;
+		};
+
+		$out                   = $a;
+		$out['qty']            = (int) ( $a['qty'] ?? 0 ) + (int) ( $b['qty'] ?? 0 );
+		$out['total']          = $sum( $a['total'] ?? null, $b['total'] ?? null );
+		$out['voucher_seller'] = $sum( $a['voucher_seller'] ?? null, $b['voucher_seller'] ?? null );
+		$out['combo_seller']   = $sum( $a['combo_seller'] ?? null, $b['combo_seller'] ?? null );
+		if ( null !== $out['total'] && $out['qty'] > 0 ) {
+			$out['price'] = (int) round( $out['total'] / $out['qty'] );
+		}
+		return $out;
+	}
+
+	/**
+	 * Refund per (item_id:model_id) of bundle deal items in get_return_detail activity[].
+	 *
+	 * @param array<string,mixed> $detail get_return_detail response.
+	 * @return array<string,int>
+	 */
+	private static function activity_refunds( array $detail ): array {
+		$out = [];
+		foreach ( (array) ( $detail['activity'] ?? [] ) as $act ) {
+			foreach ( is_array( $act ) ? (array) ( $act['items'] ?? [] ) : [] as $item ) {
+				$item_id = is_array( $item ) ? self::id_or_null( $item['item_id'] ?? null ) : null;
+				$refund  = is_array( $item ) ? Money::minor_or_null( $item['refund_amount'] ?? null ) : null;
+				if ( null !== $item_id && null !== $refund ) {
+					$out[ $item_id . ':' . (int) self::id_or_null( $item['variation_id'] ?? ( $item['model_id'] ?? null ) ) ] = $refund;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Index of the invoice line a returned item belongs to: same item_id and model_id, else same variation SKU, else
+	 * same product SKU. Lines already matched are tried last.
+	 *
+	 * @param array<int,array<string,mixed>> $lines Invoice lines.
+	 * @param int[]                          $used  Indexes already matched.
+	 */
+	private static function match_line( array $lines, ?int $item_id, ?int $model_id, string $item_sku, string $model_sku, array $used ): ?int {
+		$tests = [];
+		if ( null !== $item_id ) {
+			$tests[] = static function ( array $l ) use ( $item_id, $model_id ): bool {
+				return isset( $l['item_id'] ) && (int) $l['item_id'] === $item_id && (int) ( $l['model_id'] ?? 0 ) === (int) $model_id;
+			};
+		}
+		if ( '' !== $model_sku ) {
+			$tests[] = static function ( array $l ) use ( $model_sku ): bool {
+				return $model_sku === (string) ( $l['model_sku'] ?? '' ) || $model_sku === (string) ( $l['sku'] ?? '' );
+			};
+		}
+		if ( '' !== $item_sku ) {
+			$tests[] = static function ( array $l ) use ( $item_sku, $model_sku ): bool {
+				return $item_sku === (string) ( $l['item_sku'] ?? '' ) && ( '' === $model_sku || '' === (string) ( $l['model_sku'] ?? '' ) );
+			};
+		}
+		foreach ( $tests as $test ) {
+			$later = null;
+			foreach ( $lines as $i => $line ) {
+				if ( ! is_array( $line ) || ! $test( $line ) ) {
+					continue;
+				}
+				if ( ! in_array( $i, $used, true ) ) {
+					return $i;
+				}
+				$later = $later ?? $i;
+			}
+			if ( null !== $later ) {
+				return $later;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -289,5 +500,20 @@ final class Rules {
 	 */
 	private static function int_or_null( $value ): ?int {
 		return null === $value || '' === $value ? null : (int) $value;
+	}
+
+	/**
+	 * Positive integer id, or null.
+	 *
+	 * @param mixed $value Value.
+	 */
+	private static function id_or_null( $value ): ?int {
+		if ( is_string( $value ) && ctype_digit( $value ) ) {
+			$value = (int) $value;
+		}
+		if ( is_float( $value ) ) {
+			$value = (int) $value;
+		}
+		return is_int( $value ) && $value > 0 ? $value : null;
 	}
 }

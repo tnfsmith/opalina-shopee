@@ -175,10 +175,13 @@ final class WorkbooksTest extends TestCase {
 		// Hủy / giao thất bại: có ngày đã xuất HĐ và ghi chú đơn ngoài sổ.
 		$this->assertStringContainsString( 'Giao thất bại', $with[2] );
 		$this->assertStringContainsString( 'trước ngày bắt đầu sổ', $with[2] );
-		// Trả hàng một phần: hai dòng, tiền hoàn chỉ ở dòng đầu.
+		// Trả hàng một phần: hai dòng, tiền hoàn của yêu cầu chỉ ở dòng đầu.
 		$this->assertSame( 3, substr_count( $with[3], '<row ' ) );
-		// 199.000 xuất hiện 2 lần: đơn giá dòng 1 và tiền hoàn (chỉ dòng 1).
-		$this->assertSame( 2, substr_count( $with[3], '<v>199000</v>' ) );
+		// 199.000 xuất hiện 3 lần ở dòng 1: giá ưu đãi, tổng giá bán (1 sản phẩm) và tiền hoàn của yêu cầu.
+		$this->assertSame( 3, substr_count( $with[3], '<v>199000</v>' ) );
+		foreach ( [ 'Tên phân loại hàng', 'Giảm giá từ Combo của Shop', 'Tiền hoàn theo dòng' ] as $title ) {
+			$this->assertStringContainsString( $title, $with[3] );
+		}
 		$this->assertStringContainsString( 'điều chỉnh giảm', $with[3] );
 	}
 

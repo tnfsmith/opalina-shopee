@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Accounting\Activity;
+use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Rules;
 use Opalina\ShopeeSync\Accounting\Workbooks;
@@ -144,6 +145,7 @@ final class ReportsPage extends BasePage {
 			return;
 		}
 
+		$this->exports_card();
 		$this->day_nav( $date );
 
 		if ( Ledger::STATUS_CLOSED === $report['status'] ) {
@@ -183,6 +185,75 @@ final class ReportsPage extends BasePage {
 		$this->return_table( $report['events'] );
 		$this->recent_days( $ledger );
 		$this->ledger_settings( $ledger );
+	}
+
+	/**
+	 * Exports for the accountant: what was handed over last, what is still to send, the history.
+	 */
+	private function exports_card(): void {
+		$exports = $this->plugin->exports();
+		if ( ! $exports ) {
+			return;
+		}
+		$status  = $exports->status();
+		$last    = $status['last'];
+		$pending = $status['pending'];
+		$manage  = Caps::can_manage();
+		echo '<div class="opl-card"><h2>Xuất cho kế toán</h2>';
+		if ( null !== $last ) {
+			echo '<p>' . Html::badge( 'Đã xuất đến ' . self::vn_date( (string) $last['to_date'] ), 'ok' ) . ' Lần #' . (int) $last['no'] . ': ' . esc_html( self::vn_date( (string) $last['from_date'] ) . ' – ' . self::vn_date( (string) $last['to_date'] ) ) . ', xuất lúc ' . esc_html( Exports::stamp( (int) $last['exported_at'] ) ) . ' (' . esc_html( $last['actor_label'] . ' · ' . $last['channel_label'] ) . ').</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::badge đã escape.
+		} else {
+			echo '<p>' . Html::badge( 'Chưa xuất lần nào', 'muted' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::badge đã escape.
+		}
+		if ( $pending['count'] > 0 ) {
+			$runs = [];
+			foreach ( $pending['runs'] as $run ) {
+				$runs[] = self::vn_date( $run['from'] ) . ( $run['from'] !== $run['to'] ? ' – ' . self::vn_date( $run['to'] ) : '' ) . ' (' . $run['days'] . ' ngày)';
+			}
+			echo '<p>Chưa xuất: <strong>' . (int) $pending['count'] . ' ngày đã chốt sổ</strong>: ' . esc_html( implode( '; ', $runs ) ) . '.</p>';
+		} else {
+			echo '<p class="opl-muted">Không còn ngày đã chốt sổ nào chưa xuất. Ngày chưa chốt (tạm tính) không bao giờ được tính là đã xuất.</p>';
+		}
+		if ( null !== $status['active'] ) {
+			echo '<p class="opl-muted">Lần xuất #' . (int) $status['active']['no'] . ' (' . esc_html( $status['active']['actor_label'] ) . ') đang chờ bot gửi file, giữ chỗ tối đa ' . (int) ( Exports::RESERVE_TTL / 60 ) . ' phút.</p>';
+		}
+		if ( $manage && null !== $pending['next'] ) {
+			$next = $pending['next'];
+			Html::form_start( 'opl_shopee_export_create', 'opl-inline' );
+			submit_button( 'Xuất từ lần trước đến nay: ' . self::vn_date( $next['from'] ) . ' – ' . self::vn_date( $next['to'] ) . ' (' . $next['days'] . ' ngày)', 'primary', 'submit', false );
+			if ( Caps::can_view_buyer() ) {
+				echo ' <label><input type="checkbox" name="buyer" value="1"> Kèm thông tin người mua</label>';
+			}
+			echo '</form>';
+			echo '<p class="description">Mỗi lần xuất gồm các ngày đã chốt liền nhau chưa xuất, cũ nhất trước, tối đa ' . (int) Exports::MAX_DAYS . ' ngày. Bot Telegram dùng chung mốc này.</p>';
+		}
+		$history = $exports->history( 10 );
+		if ( $history ) {
+			echo '<table class="widefat striped opl-table"><thead><tr><th>Lần</th><th>Từ</th><th>Đến</th><th class="num">Số ngày</th><th>Xuất lúc</th><th>Người xuất</th><th>Trạng thái</th><th></th></tr></thead><tbody>';
+			foreach ( $history as $row ) {
+				$done = Exports::STATE_DONE === $row['state'];
+				echo '<tr><td>#' . (int) $row['no'] . '</td><td>' . esc_html( Exports::stamp( (int) $row['from_ts'] ) ) . '</td><td>' . esc_html( Exports::stamp( (int) $row['to_ts'] ) ) . '</td><td class="num">' . (int) count( $row['days'] ) . '</td>';
+				echo '<td>' . esc_html( Exports::stamp( (int) $row['exported_at'] ) ) . '</td><td>' . esc_html( $row['actor_label'] . ' · ' . $row['channel_label'] ) . '</td>';
+				echo '<td>' . ( $done ? Html::badge( 'Đã gửi', 'ok' ) : Html::badge( 'Đã hủy', 'muted' ) . ' ' . esc_html( $row['void_reason'] ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::badge đã escape.
+				echo '<td>' . ( $done && 'manual' !== $row['channel'] ? '<a href="' . esc_url( Actions::export_file_url( (int) $row['id'] ) ) . '">Tải lại</a>' : '' ) . '</td></tr>';
+			}
+			echo '</tbody></table>';
+		}
+		if ( $manage ) {
+			echo '<details><summary>Hủy lần xuất gần nhất, hoặc ghi nhận các ngày đã gửi kế toán bằng cách khác</summary>';
+			if ( null !== $last ) {
+				Html::form_start( 'opl_shopee_export_void' );
+				echo '<p><label>Lý do hủy lần #' . (int) $last['no'] . ' <input type="text" name="reason" class="regular-text" required></label> ';
+				submit_button( 'Hủy lần xuất #' . (int) $last['no'], 'secondary', 'submit', false );
+				echo '</p><p class="description">Các ngày của lần này sẽ được xuất lại ở lần tới. Số thứ tự lần xuất không dùng lại.</p></form>';
+			}
+			Html::form_start( 'opl_shopee_export_mark' );
+			echo '<p><label>Đã gửi kế toán đến hết ngày <input type="date" name="until" max="' . esc_attr( Ledger::shift( Ledger::today(), -1 ) ) . '" required></label> ';
+			submit_button( 'Ghi nhận (không tạo file)', 'secondary', 'submit', false );
+			echo '</p><p class="description">Dùng khi các ngày cũ nhất chưa xuất đã được gửi kế toán bằng cách khác. Chỉ ghi nhận các ngày đã chốt liền nhau từ ngày chưa xuất cũ nhất.</p></form>';
+			echo '</details>';
+		}
+		echo '</div>';
 	}
 
 	private function day_nav( string $date ): void {
@@ -328,13 +399,15 @@ final class ReportsPage extends BasePage {
 		echo '<li><strong>Hủy đơn / giao thất bại:</strong> đơn đã xuất HĐ rồi chuyển sang Đã hủy. Giao thất bại là đơn đã giao cho đơn vị vận chuyển hoặc Shopee ghi lý do Failed Delivery / Parcel is Lost.</li>';
 		echo '<li><strong>Trả hàng / hoàn tiền:</strong> yêu cầu trả hàng được Shopee chấp nhận (ACCEPTED). Trả đủ số lượng thì hủy HĐ, trả một phần thì lập HĐ điều chỉnh giảm.</li>';
 		echo '<li>Đơn đặt trước ngày bắt đầu sổ mà bị hủy hoặc trả hàng sau đó vẫn được liệt kê, ghi "Ngoài sổ – kiểm tra".</li>';
+		echo '<li><strong>Lùi ngày bắt đầu sổ</strong> (để lấy số liệu các ngày cũ đã có trên Shopee) được bất cứ lúc nào: các ngày cũ được chốt lần lượt từ ngày cũ nhất, trước các ngày mới, rồi nằm trong lần xuất cho kế toán tới. Đơn cũ đã ghi "Ngoài sổ" khi hủy sẽ có HĐ ở ngày đặt, ghi chú nêu ngày hủy.</li>';
 		echo '</ul>';
-		echo '<p>Ngày bắt đầu sổ: <strong>' . esc_html( self::vn_date( $ledger->start_date() ) ) . '</strong>. Ngày đã chốt gần nhất: <strong>' . esc_html( $last ? self::vn_date( $last ) : 'chưa có' ) . '</strong>.</p>';
-		if ( Caps::can_manage() && null === $last ) {
+		$through = $ledger->closed_through();
+		echo '<p>Ngày bắt đầu sổ: <strong>' . esc_html( self::vn_date( $ledger->start_date() ) ) . '</strong>. Đã chốt liền mạch đến: <strong>' . esc_html( $through ? self::vn_date( $through ) : 'chưa có' ) . '</strong>. Ngày đã chốt gần nhất: <strong>' . esc_html( $last ? self::vn_date( $last ) : 'chưa có' ) . '</strong>.</p>';
+		if ( Caps::can_manage() ) {
 			Html::form_start( 'opl_shopee_accounting_start' );
-			echo '<label>Đổi ngày bắt đầu sổ <input type="date" name="start_date" value="' . esc_attr( $ledger->start_date() ) . '" max="' . esc_attr( Ledger::today() ) . '"></label> ';
+			echo '<label>Đổi ngày bắt đầu sổ <input type="date" name="start_date" value="' . esc_attr( $ledger->start_date() ) . '" max="' . esc_attr( null === $last ? Ledger::today() : $ledger->start_date() ) . '"></label> ';
 			submit_button( 'Lưu', 'secondary', 'submit', false );
-			echo '<p class="description">Chỉ đổi được khi chưa chốt ngày nào. Chọn ngày trong quá khứ thì plugin sẽ chốt lần lượt từng ngày từ đó (cần lịch sử đơn đã tải xong).</p></form>';
+			echo '<p class="description">' . esc_html( null === $last ? 'Chọn ngày trong quá khứ thì plugin chốt lần lượt từng ngày từ đó (cần lịch sử đơn và trả hàng đã tải tới ngày đó).' : 'Đã có ngày chốt sổ nên chỉ lùi được về trước. Các ngày cũ được chốt lần lượt, không đổi các ngày đã chốt.' ) . '</p></form>';
 		}
 		echo '</details>';
 	}

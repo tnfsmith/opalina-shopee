@@ -26,6 +26,22 @@ final class Activity {
 		$this->shop_id = $shop_id;
 	}
 
+	public function shop_id(): int {
+		return $this->shop_id;
+	}
+
+	/**
+	 * Item lines (SKU, variation, deal price, quantity, shop voucher, combo)
+	 * of the given orders, from the escrow detail when synced, else from the
+	 * order items.
+	 *
+	 * @param array<int,string> $order_sns Order numbers.
+	 * @return array<string,array{lines:array<int,array<string,mixed>>,source:string,buyer_total:?int,coins:?int,voucher_codes:string}>
+	 */
+	public function lines( array $order_sns ): array {
+		return OrderLines::for_orders( $this->shop_id, $order_sns );
+	}
+
 	/**
 	 * Zero-filled rows per local day.
 	 *
@@ -159,7 +175,7 @@ final class Activity {
 		global $wpdb;
 		$r       = Tables::name( 'returns' );
 		$refunds = "'" . implode( "','", Rules::REFUND_STATUSES ) . "'";
-		$sql     = "SELECT r.return_sn, r.order_sn, r.status, r.reason, r.text_reason, r.create_time, COALESCE(r.update_time, r.create_time) AS changed, r.item_count, r.refund_amount, r.buyer_username
+		$sql     = "SELECT r.return_sn, r.order_sn, r.status, r.reason, r.text_reason, r.create_time, COALESCE(r.update_time, r.create_time) AS changed, r.item_count, r.refund_amount, r.buyer_username, r.raw, r.detail_raw
 			FROM {$r} r WHERE r.shop_id = %d AND r.status IN ({$refunds}) AND COALESCE(r.update_time, r.create_time) BETWEEN %d AND %d
 			ORDER BY changed, r.id LIMIT %d";
 		return (array) $wpdb->get_results( $wpdb->prepare( $sql, $this->shop_id, $from, $to, self::LIST_LIMIT ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql chỉ chứa tên bảng và hằng số.

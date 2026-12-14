@@ -1,11 +1,15 @@
 <?php
 /**
- * Read-only report API for a bot (Telegram on Cloudflare Workers, …):
+ * Report API for a bot (Telegram on Cloudflare Workers, …):
  * /wp-json/opalina-shopee/v1/bot/…
  *
  * Auth: header "X-Opl-Token: <key>" (or "Authorization: Bearer <key>") with
  * the key created in Shopee Sync → Cài đặt. Money is in VND (major units),
  * times are Unix timestamps, dates are Y-m-d in the site time zone.
+ *
+ * Every route only reads, except the exports for the accountant (POST /bot/exports…): they record which closed days
+ * were handed over, so the next export starts where the last one ended. A WordPress login needs the right to manage
+ * the plugin for those.
  *
  * The answers are private: no page cache may keep them. LiteSpeed Cache caches
  * REST answers by URL for visitors who are not logged in, which the bot is, so
@@ -17,6 +21,7 @@
 namespace Opalina\ShopeeSync\Rest;
 
 use Opalina\ShopeeSync\Accounting\Activity;
+use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Rules;
 use Opalina\ShopeeSync\Accounting\Workbooks;
@@ -49,6 +54,9 @@ final class BotController {
 
 	/** Số sự kiện tối đa trả về trong JSON (file Excel luôn đủ). */
 	const MAX_EVENTS = 500;
+
+	/** Số lần xuất trả về trong lịch sử. */
+	const HISTORY = 10;
 
 	/** @var Plugin */
 	private $plugin;
@@ -152,6 +160,68 @@ final class BotController {
 				]
 			);
 		}
+
+		// Xuất cho kế toán: đọc trạng thái / tải file (GET) và ghi nhận lần xuất (POST).
+		$id     = [
+			'type'     => 'integer',
+			'minimum'  => 1,
+			'required' => true,
+		];
+		$req_id = [
+			'type'     => 'string',
+			'pattern'  => '^[A-Za-z0-9_-]{8,64}$',
+			'required' => true,
+		];
+		register_rest_route(
+			self::NS,
+			'/bot/exports',
+			[
+				[
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => [ $this, 'exports_status' ],
+					'permission_callback' => [ $this, 'authorize' ],
+				],
+				[
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => [ $this, 'exports_reserve' ],
+					'permission_callback' => [ $this, 'authorize_write' ],
+					'args'                => [
+						'request_id' => $req_id,
+						'label'      => [ 'type' => 'string' ],
+						'until'      => $date,
+					],
+				],
+			]
+		);
+		register_rest_route(
+			self::NS,
+			'/bot/exports/file',
+			[
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'exports_file' ],
+				'permission_callback' => [ $this, 'authorize' ],
+				'args'                => [ 'id' => $id ],
+			]
+		);
+		foreach ( [
+			'/bot/exports/commit'  => 'exports_commit',
+			'/bot/exports/release' => 'exports_release',
+		] as $route => $callback ) {
+			register_rest_route(
+				self::NS,
+				$route,
+				[
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => [ $this, $callback ],
+					'permission_callback' => [ $this, 'authorize_write' ],
+					'args'                => [
+						'id'         => $id,
+						'request_id' => $req_id,
+						'reason'     => [ 'type' => 'string' ],
+					],
+				]
+			);
+		}
 	}
 
 	/**
@@ -161,6 +231,28 @@ final class BotController {
 		if ( Caps::can_view() ) {
 			return true;
 		}
+		return $this->by_token( $request );
+	}
+
+	/**
+	 * Routes that record exports: the bot's key, or a WordPress login that may manage the plugin.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public function authorize_write( \WP_REST_Request $request ) {
+		if ( Caps::can_manage() ) {
+			return true;
+		}
+		if ( Caps::can_view() ) {
+			return new \WP_Error( 'opl_bot_forbidden', 'Cần quyền quản lý plugin để ghi nhận lần xuất cho kế toán.', [ 'status' => 403 ] );
+		}
+		return $this->by_token( $request );
+	}
+
+	/**
+	 * @return true|\WP_Error
+	 */
+	private function by_token( \WP_REST_Request $request ) {
 		$token = trim( (string) $request->get_header( 'x-opl-token' ) );
 		if ( '' === $token ) {
 			$auth = (string) $request->get_header( 'authorization' );
@@ -202,11 +294,13 @@ final class BotController {
 				'today'            => Ledger::today(),
 				'start_date'       => $ledger->start_date(),
 				'last_closed'      => $ledger->last_closed(),
+				'closed_through'   => $ledger->closed_through(),
 				'next_to_close'    => $ledger->next_to_close(),
 				'yesterday_ready'  => '' === $reason,
 				'yesterday_reason' => $reason,
 				'include_buyer'    => $this->with_buyer(),
 				'synced_to'        => $ledger->synced_to(),
+				'exports'          => $this->exports_brief( $this->exports( $ledger ) ),
 			]
 		);
 	}
@@ -382,6 +476,177 @@ final class BotController {
 		$xlsx = Workbooks::summary( new Activity( $shop_id ), $range[0], $range[1], $this->shop_label( $shop_id ), $this->with_buyer() );
 		$this->plugin->logger()->info( 'export', 'Bot tải báo cáo tổng hợp ' . $range[0] . ' → ' . $range[1] . '.' );
 		return new FileResponse( Workbooks::summary_filename( $range[0], $range[1] ), $xlsx->build(), Xlsx::MIME );
+	}
+
+	/**
+	 * Where the exports for the accountant stand, with the latest exports.
+	 *
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function exports_status() {
+		$ledger = $this->plugin->ledger();
+		if ( ! $ledger ) {
+			return $this->no_shop();
+		}
+		$exports = $this->exports( $ledger );
+		$out     = $this->exports_brief( $exports );
+		return rest_ensure_response(
+			array_merge(
+				[
+					'shop'           => $this->shop( $ledger->shop_id() ),
+					'today'          => Ledger::today(),
+					'start_date'     => $ledger->start_date(),
+					'closed_through' => $ledger->closed_through(),
+					'next_to_close'  => $ledger->next_to_close(),
+				],
+				$out,
+				[ 'history' => array_map( [ $this, 'export_out' ], $exports->history( self::HISTORY ) ) ]
+			)
+		);
+	}
+
+	/**
+	 * Reserve the next export: the earliest closed days not exported yet. The same request_id always answers with
+	 * the same export, so the bot may retry. Then GET the file, send it and commit; release when sending failed.
+	 *
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function exports_reserve( \WP_REST_Request $request ) {
+		$ledger = $this->plugin->ledger();
+		if ( ! $ledger ) {
+			return $this->no_shop();
+		}
+		$label   = sanitize_text_field( (string) $request->get_param( 'label' ) );
+		$channel = $this->by_key ? 'bot' : 'web';
+		$actor   = $this->by_key ? 0 : get_current_user_id();
+		if ( '' === $label ) {
+			$user  = wp_get_current_user();
+			$label = $this->by_key ? 'Bot Telegram' : (string) $user->display_name;
+		}
+		$until = (string) $request->get_param( 'until' );
+		if ( '' !== $until && ! Time::parse_date( $until ) ) {
+			return self::bad_date( $until );
+		}
+		try {
+			$export = $this->exports( $ledger )->reserve( $channel, $actor, $label, (string) $request->get_param( 'request_id' ), $until );
+		} catch ( SyncException $e ) {
+			return new \WP_Error( 'opl_bot_export', $e->getMessage(), [ 'status' => 409 ] );
+		}
+		return rest_ensure_response( $this->export_out( $export ) );
+	}
+
+	/**
+	 * Workbook of a reserved or done export. A done export downloaded again says it is a copy.
+	 *
+	 * @return FileResponse|\WP_Error
+	 */
+	public function exports_file( \WP_REST_Request $request ) {
+		$ledger = $this->plugin->ledger();
+		if ( ! $ledger ) {
+			return $this->no_shop();
+		}
+		$exports = $this->exports( $ledger );
+		$export  = $exports->get( (int) $request->get_param( 'id' ) );
+		if ( null === $export || ! in_array( $export['state'], [ Exports::STATE_RESERVED, Exports::STATE_DONE ], true ) ) {
+			return new \WP_Error( 'opl_bot_export', 'Không có lần xuất này (hoặc đã hủy).', [ 'status' => 404 ] );
+		}
+		try {
+			$reports = $exports->reports( $export );
+		} catch ( SyncException $e ) {
+			return new \WP_Error( 'opl_bot_export', $e->getMessage(), [ 'status' => 400 ] );
+		}
+		$copy = Exports::STATE_DONE === $export['state'];
+		$xlsx = Workbooks::export( $export, $reports, $exports->previous( $export ), $this->shop_label( $ledger->shop_id() ), $this->with_buyer(), $copy );
+		$this->plugin->logger()->info( 'export', sprintf( 'Bot tải file xuất cho kế toán lần #%d (%s → %s)%s.', $export['no'], $export['from_date'], $export['to_date'], $copy ? ', bản tải lại' : '' ) );
+		return new FileResponse( Exports::filename( $export ), $xlsx->build(), Xlsx::MIME );
+	}
+
+	/**
+	 * The file was sent: the export's days count as exported.
+	 *
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function exports_commit( \WP_REST_Request $request ) {
+		return $this->export_step( $request, 'commit' );
+	}
+
+	/**
+	 * Sending failed: give the reservation up, the days stay pending.
+	 *
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function exports_release( \WP_REST_Request $request ) {
+		return $this->export_step( $request, 'release' );
+	}
+
+	/**
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private function export_step( \WP_REST_Request $request, string $step ) {
+		$ledger = $this->plugin->ledger();
+		if ( ! $ledger ) {
+			return $this->no_shop();
+		}
+		$exports = $this->exports( $ledger );
+		$id      = (int) $request->get_param( 'id' );
+		$req     = (string) $request->get_param( 'request_id' );
+		try {
+			$export = 'commit' === $step
+				? $exports->commit( $id, $req )
+				: $exports->release( $id, $req, sanitize_text_field( (string) $request->get_param( 'reason' ) ) );
+		} catch ( SyncException $e ) {
+			return new \WP_Error( 'opl_bot_export', $e->getMessage(), [ 'status' => 409 ] );
+		}
+		return rest_ensure_response( $this->export_out( $export ) );
+	}
+
+	private function exports( Ledger $ledger ): Exports {
+		return new Exports( $ledger, $this->plugin->lock(), $this->plugin->logger() );
+	}
+
+	/**
+	 * @return array{last:array<string,mixed>|null,pending:array<string,mixed>,active:array<string,mixed>|null}
+	 */
+	private function exports_brief( Exports $exports ): array {
+		$status = $exports->status();
+		return [
+			'last'    => null !== $status['last'] ? $this->export_out( $status['last'] ) : null,
+			'pending' => $status['pending'],
+			'active'  => null !== $status['active'] ? $this->export_out( $status['active'] ) : null,
+		];
+	}
+
+	/**
+	 * An export as the bot sees it (money in VND, no request id).
+	 *
+	 * @param array<string,mixed> $export Exports row.
+	 * @return array<string,mixed>
+	 */
+	public function export_out( array $export ): array {
+		$file = Exports::STATE_RESERVED === $export['state'] || Exports::STATE_DONE === $export['state'];
+		return [
+			'id'            => (int) $export['id'],
+			'no'            => (int) $export['no'],
+			'state'         => (string) $export['state'],
+			'channel'       => (string) $export['channel'],
+			'channel_label' => (string) $export['channel_label'],
+			'actor'         => (string) $export['actor_label'],
+			'from'          => (string) $export['from_date'],
+			'to'            => (string) $export['to_date'],
+			'days'          => count( (array) $export['days'] ),
+			'dates'         => array_values( (array) $export['days'] ),
+			'from_time'     => (int) $export['from_ts'],
+			'to_time'       => (int) $export['to_ts'],
+			'created_at'    => (int) $export['created_at'],
+			'exported_at'   => (int) $export['exported_at'] > 0 ? (int) $export['exported_at'] : null,
+			'voided_at'     => (int) $export['voided_at'] > 0 ? (int) $export['voided_at'] : null,
+			'reason'        => '' !== (string) $export['void_reason'] ? (string) $export['void_reason'] : null,
+			'summary'       => self::summary_major( (array) $export['summary'] ),
+			'file'          => $file ? [
+				'name' => Exports::filename( $export ),
+				'url'  => add_query_arg( 'id', (int) $export['id'], rest_url( self::NS . '/bot/exports/file' ) ),
+			] : null,
+		];
 	}
 
 	/* ------------------------------------------------------------------ */

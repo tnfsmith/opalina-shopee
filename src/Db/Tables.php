@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Tables {
 
-	const ALL = [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns', 'log', 'ledger', 'closings' ];
+	const ALL = [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns', 'log', 'ledger', 'closings', 'exports' ];
 
 	/**
 	 * @throws SyncException For unknown tables.

@@ -13,7 +13,10 @@
  *   "outside the ledger");
  * - return: ACCEPTED returns of invoiced orders (and of older orders, marked).
  *
- * Days are closed in order, one after another.
+ * Days are closed in order, one after another, from the start date. The start
+ * date can be moved earlier at any time (the books then reach back to older
+ * days, which are closed in order before newer ones are left open); it cannot
+ * be moved later once a day is closed.
  *
  * @package OpalinaShopeeSync
  */
@@ -21,10 +24,10 @@
 namespace Opalina\ShopeeSync\Accounting;
 
 use Opalina\ShopeeSync\Db\OrderRepository;
+use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
-use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Support\Time;
 use Opalina\ShopeeSync\Sync\StateStore;
@@ -99,7 +102,10 @@ final class Ledger {
 		return Time::day_range( $date, $date );
 	}
 
-	/** First day of the ledger (set to today the first time it is needed). */
+	/**
+	 * First day of the ledger. The first time it is needed it is set to the first day of the current month, so the
+	 * books hold the month's older days too; it can be moved earlier at any time (set_start_date()).
+	 */
 	public function start_date(): string {
 		$all  = get_option( self::START_OPTION, [] );
 		$all  = is_array( $all ) ? $all : [];
@@ -107,21 +113,36 @@ final class Ledger {
 		if ( Time::parse_date( $date ) ) {
 			return $date;
 		}
-		$date                  = self::today();
+		$date                  = self::month_start();
 		$all[ $this->shop_id ] = $date;
 		update_option( self::START_OPTION, $all, false );
 		return $date;
 	}
 
+	/** First day of the current month (site time zone). */
+	public static function month_start(): string {
+		return ( new \DateTimeImmutable( 'now', Time::tz() ) )->format( 'Y-m-01' );
+	}
+
 	/**
+	 * Move the start date. Earlier is always allowed: the older days are closed in order, before the next open day.
+	 * Later is only allowed while no day is closed.
+	 *
 	 * @throws SyncException When the start date cannot be changed.
 	 */
 	public function set_start_date( string $date ): void {
 		if ( ! Time::parse_date( $date ) || $date > self::today() ) {
 			throw new SyncException( 'Ngày bắt đầu không hợp lệ (không được sau hôm nay).' );
 		}
-		if ( null !== $this->last_closed() ) {
-			throw new SyncException( 'Sổ đã chốt ít nhất một ngày nên không đổi được ngày bắt đầu.' );
+		$floor = $this->history_floor();
+		if ( null !== $floor && self::bounds( $date )[0] <= $floor['to'] ) {
+			// Khoảng bị bỏ có thể kết thúc giữa ngày: ngày đó cũng thiếu đơn, nên sổ bắt đầu từ ngày hôm sau.
+			$from = self::shift( Time::format( $floor['to'], 'Y-m-d' ), 1 );
+			throw new SyncException( 'Shopee không trả đủ lịch sử ' . $floor['label'] . ' đến ngày ' . Time::format( $floor['to'], 'd/m/Y' ) . ', nên sổ chỉ bắt đầu được từ ngày ' . Time::format( self::bounds( $from )[0], 'd/m/Y' ) . ' (các ngày cũ hơn sẽ thiếu đơn).' );
+		}
+		$first = $this->first_closed();
+		if ( null !== $first && $date > $this->start_date() ) {
+			throw new SyncException( 'Sổ đã chốt từ ngày ' . Time::format( self::bounds( $first )[0], 'd/m/Y' ) . ' nên chỉ lùi được ngày bắt đầu về trước, không dời về sau.' );
 		}
 		$all                   = get_option( self::START_OPTION, [] );
 		$all                   = is_array( $all ) ? $all : [];
@@ -133,6 +154,48 @@ final class Ledger {
 	 * Closings
 	 * ------------------------------------------------------------------ */
 
+	/**
+	 * Where Shopee stopped giving history: the backfill of orders or returns ended because Shopee refused older
+	 * windows. `rejected_to` (Unix time) is the end of the first refused window, so nothing at or before it came; the
+	 * later of the two jobs counts. null when no backfill stopped that way, or it did not record where.
+	 *
+	 * @return array{to:int,label:string}|null
+	 */
+	public function history_floor(): ?array {
+		$floor = null;
+		foreach ( [
+			'orders'  => 'đơn hàng',
+			'returns' => 'trả hàng',
+		] as $job => $label ) {
+			$back = $this->state->get( $this->env, $this->shop_id, $job . '_backfill' );
+			$to   = (int) ( $back['rejected_to'] ?? 0 );
+			if ( ! empty( $back['done'] ) && $to > 0 && ( null === $floor || $to > $floor['to'] ) ) {
+				$floor = [
+					'to'    => $to,
+					'label' => $label,
+				];
+			}
+		}
+		return $floor;
+	}
+
+	/**
+	 * Why the history may be short: the stop reason of a backfill Shopee ended by refusing older windows.
+	 *
+	 * @return string[]
+	 */
+	public function history_stops(): array {
+		$out = [];
+		foreach ( [ 'orders', 'returns' ] as $job ) {
+			$back   = $this->state->get( $this->env, $this->shop_id, $job . '_backfill' );
+			$reason = (string) ( $back['stop_reason'] ?? '' );
+			if ( ! empty( $back['done'] ) && 0 === strpos( $reason, 'Shopee không trả dữ liệu trước' ) ) {
+				$out[] = ( 'orders' === $job ? 'Đơn hàng: ' : 'Trả hàng: ' ) . $reason;
+			}
+		}
+		return $out;
+	}
+
 	public function last_closed(): ?string {
 		global $wpdb;
 		$c    = Tables::name( 'closings' );
@@ -140,12 +203,36 @@ final class Ledger {
 		return is_string( $date ) && '' !== $date ? $date : null;
 	}
 
-	/** The first day that is not closed yet. */
+	public function first_closed(): ?string {
+		global $wpdb;
+		$c    = Tables::name( 'closings' );
+		$date = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(report_date) FROM {$c} WHERE shop_id = %d", $this->shop_id ) );
+		return is_string( $date ) && '' !== $date ? $date : null;
+	}
+
+	/**
+	 * The first day from the start date that is not closed yet. After the start date has been moved earlier this is
+	 * an older day, before the days already closed.
+	 */
 	public function next_to_close(): string {
-		$last  = $this->last_closed();
+		global $wpdb;
+		$c     = Tables::name( 'closings' );
 		$start = $this->start_date();
-		$next  = null === $last ? $start : self::shift( $last, 1 );
-		return $next > $start ? $next : $start;
+		$dates = (array) $wpdb->get_col( $wpdb->prepare( "SELECT report_date FROM {$c} WHERE shop_id = %d AND report_date >= %s ORDER BY report_date", $this->shop_id, $start ) );
+		$day   = $start;
+		foreach ( $dates as $date ) {
+			if ( (string) $date !== $day ) {
+				break;
+			}
+			$day = self::shift( $day, 1 );
+		}
+		return $day;
+	}
+
+	/** Every day from the start date up to this one is closed (null when the start date is not closed). */
+	public function closed_through(): ?string {
+		$next = $this->next_to_close();
+		return $next > $this->start_date() ? self::shift( $next, -1 ) : null;
 	}
 
 	/**
@@ -213,6 +300,10 @@ final class Ledger {
 		if ( $waiting > 0 ) {
 			return 'Còn ' . $waiting . ' đơn chờ dữ liệu escrow từ Shopee (giá theo báo cáo đơn hàng của Shopee).';
 		}
+		$details = $this->return_details_waiting( $start_ts, $end );
+		if ( $details > 0 ) {
+			return 'Còn ' . $details . ' yêu cầu trả hàng chờ chi tiết từ Shopee (sản phẩm và tiền hoàn của từng dòng).';
+		}
 		return '';
 	}
 
@@ -267,9 +358,13 @@ final class Ledger {
 		}
 		try {
 			$closed = [];
-			$day    = $this->next_to_close();
 			$left   = $max_days;
-			while ( $day <= $date && $left > 0 ) {
+			while ( $left > 0 ) {
+				// Ngày chưa chốt đầu tiên: sau khi lùi ngày bắt đầu sổ, các ngày cũ được chốt trước.
+				$day = $this->next_to_close();
+				if ( $day > $date ) {
+					break;
+				}
 				$why = $this->readiness( $day );
 				if ( '' !== $why ) {
 					return [
@@ -280,7 +375,6 @@ final class Ledger {
 				}
 				$this->close_day( $day, $user_id );
 				$closed[] = $day;
-				$day      = self::shift( $day, 1 );
 				--$left;
 			}
 			return [
@@ -549,29 +643,32 @@ final class Ledger {
 	 */
 	private function invoices( int $from, int $until ): array {
 		global $wpdb;
-		$o    = Tables::name( 'orders' );
-		$l    = Tables::name( 'ledger' );
-		$ex   = "'" . implode( "','", Rules::NOT_PURCHASED ) . "'";
-		$sql  = "SELECT o.order_sn, o.order_status, o.create_time, o.pay_time, o.payment_method, o.cod, o.total_amount, o.currency, o.item_count
+		$o  = Tables::name( 'orders' );
+		$l  = Tables::name( 'ledger' );
+		$ex = "'" . implode( "','", Rules::NOT_PURCHASED ) . "'";
+		// Đơn đã hủy cũng vào sổ khi sổ đã ghi hủy cho đơn đó "ngoài sổ" (đơn đặt trước ngày bắt đầu sổ lúc chốt, rồi
+		// ngày bắt đầu sổ được lùi lại): hóa đơn nằm ở ngày đặt, phần hủy đã có ở ngày hủy, kế toán thấy đủ cặp.
+		$sql  = "SELECT o.order_sn, o.order_status, o.create_time, o.pay_time, o.payment_method, o.cod, o.total_amount, o.currency, o.item_count,
+				(SELECT MIN(c.report_date) FROM {$l} c WHERE c.shop_id = o.shop_id AND c.order_sn = o.order_sn AND c.event IN (%s, %s) AND c.invoice_date IS NULL) AS cancelled_on
 			FROM {$o} o LEFT JOIN {$l} l ON l.shop_id = o.shop_id AND l.event = %s AND l.order_sn = o.order_sn AND l.ref_sn = ''
-			WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status NOT IN ({$ex}) AND o.order_status <> '' AND l.id IS NULL
+			WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND l.id IS NULL
+				AND ( ( o.order_status NOT IN ({$ex}) AND o.order_status <> '' )
+					OR EXISTS (SELECT 1 FROM {$l} x WHERE x.shop_id = o.shop_id AND x.order_sn = o.order_sn AND x.event IN (%s, %s) AND x.invoice_date IS NULL) )
 			ORDER BY o.create_time, o.id";
-		$rows = $wpdb->get_results( $wpdb->prepare( $sql, Rules::INVOICE, $this->shop_id, $from, $until ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql chỉ chứa tên bảng và hằng số.
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, Rules::CANCEL, Rules::FAILED, Rules::INVOICE, $this->shop_id, $from, $until, Rules::CANCEL, Rules::FAILED ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql chỉ chứa tên bảng và hằng số.
 		$rows = (array) $rows;
 		if ( ! $rows ) {
 			return [];
 		}
-		$sns    = array_column( $rows, 'order_sn' );
-		$items  = $this->items_for( $sns );
-		$income = $this->income_for( $sns );
-		$out    = [];
+		$all = OrderLines::for_orders( $this->shop_id, array_column( $rows, 'order_sn' ) );
+		$out = [];
 		foreach ( $rows as $row ) {
 			// Giá theo get_escrow_detail (nguồn của báo cáo đơn hàng trên Seller Center, chia đúng giá combo); chưa có
 			// escrow thì theo get_order_detail.
 			$sn     = (string) $row['order_sn'];
-			$paid   = $income[ $sn ] ?? null;
-			$escrow = null !== $paid && [] !== $paid['items'];
-			$lines  = $escrow ? Rules::escrow_lines( $paid['items'], $paid['coins'] ) : Rules::invoice_lines( $items[ $sn ] ?? [] );
+			$found  = $all[ $sn ] ?? null;
+			$escrow = null !== $found && 'escrow' === $found['source'];
+			$lines  = null !== $found ? $found['lines'] : [];
 			$amount = Rules::lines_total( $lines );
 			$amount = null !== $amount ? $amount : ( null === $row['total_amount'] ? null : (int) $row['total_amount'] );
 			$out[]  = [
@@ -588,9 +685,11 @@ final class Ledger {
 					'payment_method' => (string) $row['payment_method'],
 					'cod'            => (int) $row['cod'],
 					'total_amount'   => null === $row['total_amount'] ? null : (int) $row['total_amount'],
-					'buyer_total'    => null !== $paid && null !== $paid['buyer_total'] ? $paid['buyer_total'] : ( null === $row['total_amount'] ? null : (int) $row['total_amount'] ),
+					'buyer_total'    => null !== $found && null !== $found['buyer_total'] ? $found['buyer_total'] : ( null === $row['total_amount'] ? null : (int) $row['total_amount'] ),
 					'currency'       => (string) $row['currency'],
 					'source'         => $escrow ? 'escrow' : 'order',
+					'voucher_codes'  => null !== $found ? $found['voucher_codes'] : '',
+					'note'           => null !== $row['cancelled_on'] ? 'Đơn đã hủy; phần hủy HĐ có trong sổ ngày ' . Time::format( self::bounds( (string) $row['cancelled_on'] )[0], 'd/m/Y' ) . '.' : '',
 					'lines'          => $lines,
 				],
 			];
@@ -622,9 +721,12 @@ final class Ledger {
 			WHERE o.shop_id = %d AND o.create_time < %d AND o.order_status = 'CANCELLED' AND o.update_time BETWEEN %d AND %d AND {$bought} AND c.id IS NULL AND {$no_ret}";
 		$outside = (array) $wpdb->get_results( $wpdb->prepare( $sql_out, Rules::INVOICE, Rules::CANCEL, Rules::FAILED, $this->shop_id, $start_ts, max( $start_ts, $after ), $until ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql_out chỉ chứa tên bảng và hằng số.
 
-		$out = [];
+		// Đơn ngoài sổ chưa có dòng hóa đơn: lấy dòng hàng từ escrow / get_order_detail để kế toán đối chiếu.
+		$extra = $outside ? OrderLines::for_orders( $this->shop_id, array_column( $outside, 'order_sn' ) ) : [];
+		$out   = [];
 		foreach ( array_merge( $invoice, $outside ) as $row ) {
 			$detail = json_decode( (string) $row['invoice_detail'], true );
+			$lines  = is_array( $detail ) && isset( $detail['lines'] ) ? $detail['lines'] : ( $extra[ (string) $row['order_sn'] ]['lines'] ?? [] );
 			$amount = null !== $row['invoice_amount'] ? (int) $row['invoice_amount'] : ( null === $row['total_amount'] ? null : (int) $row['total_amount'] );
 			$out[]  = [
 				'event'        => Rules::cancel_event( $row ),
@@ -640,7 +742,7 @@ final class Ledger {
 					'pickup_done_time'    => (int) $row['pickup_done_time'],
 					'create_time'         => (int) $row['create_time'],
 					'outside_ledger'      => null === $row['invoice_date'],
-					'lines'               => is_array( $detail ) && isset( $detail['lines'] ) ? $detail['lines'] : [],
+					'lines'               => $lines,
 				],
 			];
 		}
@@ -658,7 +760,7 @@ final class Ledger {
 		$o      = Tables::name( 'orders' );
 		$l      = Tables::name( 'ledger' );
 		$status = "'" . implode( "','", Rules::REFUND_STATUSES ) . "'";
-		$sql    = "SELECT r.return_sn, r.order_sn, r.status, r.reason, r.text_reason, r.refund_amount, r.create_time, COALESCE(r.update_time, r.create_time) AS changed, r.item_count, r.raw,
+		$sql    = "SELECT r.return_sn, r.order_sn, r.status, r.reason, r.text_reason, r.refund_amount, r.create_time, COALESCE(r.update_time, r.create_time) AS changed, r.item_count, r.raw, r.detail_raw,
 				l.report_date AS invoice_date, l.amount AS invoice_amount, l.detail AS invoice_detail, o.item_count AS order_qty, o.create_time AS order_time
 			FROM {$r} r
 			LEFT JOIN {$l} l ON l.shop_id = r.shop_id AND l.event = %s AND l.order_sn = r.order_sn AND l.ref_sn = ''
@@ -671,10 +773,20 @@ final class Ledger {
 			ORDER BY changed, r.id";
 		$rows   = (array) $wpdb->get_results( $wpdb->prepare( $sql, Rules::INVOICE, Rules::REFUND, Rules::CANCEL, Rules::FAILED, $this->shop_id, $after, $until, $start_ts ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql chỉ chứa tên bảng và hằng số.
 		$out    = [];
+		// Đơn ngoài sổ: dòng hàng từ escrow / get_order_detail để biết phân loại, giá ưu đãi, voucher, combo.
+		$loose = [];
+		foreach ( $rows as $row ) {
+			if ( null === $row['invoice_detail'] ) {
+				$loose[] = (string) $row['order_sn'];
+			}
+		}
+		$extra = $loose ? OrderLines::for_orders( $this->shop_id, $loose ) : [];
 		foreach ( $rows as $row ) {
 			$raw     = json_decode( (string) $row['raw'], true );
-			$lines   = Rules::return_lines( is_array( $raw ) ? $raw : [] );
+			$full    = json_decode( (string) $row['detail_raw'], true );
 			$invoice = json_decode( (string) $row['invoice_detail'], true );
+			$bought  = is_array( $invoice ) && isset( $invoice['lines'] ) ? (array) $invoice['lines'] : ( $extra[ (string) $row['order_sn'] ]['lines'] ?? [] );
+			$lines   = Rules::return_lines( is_array( $raw ) ? $raw : [], is_array( $full ) ? $full : [], $bought );
 			$inv_qty = is_array( $invoice ) && isset( $invoice['lines'] ) ? Rules::lines_qty( (array) $invoice['lines'] ) : (int) $row['order_qty'];
 			$ret_qty = $lines ? Rules::lines_qty( $lines ) : (int) $row['item_count'];
 			$refund  = null === $row['refund_amount'] ? null : (int) $row['refund_amount'];
@@ -706,51 +818,23 @@ final class Ledger {
 	}
 
 	/**
-	 * @param string[] $order_sns Order numbers.
-	 * @return array<string,array<int,array<string,mixed>>>
+	 * Accepted returns the closing would take whose get_return_detail has not come while Shopee may still give it
+	 * (ReturnRepository::MAX_DETAIL_ATTEMPTS tries; after a passing error the next try waits hours, so a day may wait
+	 * about one day at worst, as for escrow). After that the return list is used. Returns of orders the books already
+	 * have as cancelled or failed never come in (as in refunds()), so they do not hold the day.
 	 */
-	private function items_for( array $order_sns ): array {
+	private function return_details_waiting( int $from, int $until ): int {
 		global $wpdb;
-		$oi  = Tables::name( 'order_items' );
-		$out = [];
-		foreach ( array_chunk( array_values( array_unique( $order_sns ) ), 500 ) as $chunk ) {
-			$in   = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
-			$sql  = "SELECT order_sn, sku, item_sku, model_sku, item_name, model_name, quantity, original_price, discounted_price FROM {$oi} WHERE shop_id = %d AND order_sn IN ({$in}) ORDER BY order_sn, line_no";
-			$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( [ $this->shop_id ], $chunk ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- danh sách %s sinh theo số phần tử.
-			foreach ( (array) $rows as $row ) {
-				$out[ (string) $row['order_sn'] ][] = $row;
-			}
-		}
-		return $out;
-	}
-
-	/**
-	 * Escrow of these orders: order_income.items[] of get_escrow_detail, what the buyer paid and the order's
-	 * Shopee Xu (order_income.coins).
-	 *
-	 * @param string[] $order_sns Order numbers.
-	 * @return array<string,array{items:array<int,mixed>,buyer_total:int|null,coins:int|null}>
-	 */
-	private function income_for( array $order_sns ): array {
-		global $wpdb;
-		$oi  = Tables::name( 'order_income' );
-		$out = [];
-		foreach ( array_chunk( array_values( array_unique( $order_sns ) ), 500 ) as $chunk ) {
-			$in   = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
-			$sql  = "SELECT order_sn, buyer_total_amount, raw FROM {$oi} WHERE shop_id = %d AND order_sn IN ({$in})";
-			$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( [ $this->shop_id ], $chunk ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- danh sách %s sinh theo số phần tử.
-			foreach ( (array) $rows as $row ) {
-				$sn         = (string) $row['order_sn'];
-				$raw        = json_decode( (string) $row['raw'], true );
-				$items      = is_array( $raw ) && is_array( $raw['order_income']['items'] ?? null ) ? array_values( array_filter( $raw['order_income']['items'], 'is_array' ) ) : [];
-				$out[ $sn ] = [
-					'items'       => $items,
-					'buyer_total' => null === $row['buyer_total_amount'] ? null : (int) $row['buyer_total_amount'],
-					'coins'       => is_array( $raw ) ? Money::minor_or_null( $raw['order_income']['coins'] ?? null ) : null,
-				];
-			}
-		}
-		return $out;
+		$r      = Tables::name( 'returns' );
+		$l      = Tables::name( 'ledger' );
+		$status = "'" . implode( "','", Rules::REFUND_STATUSES ) . "'";
+		$sql    = "SELECT COUNT(*) FROM {$r} r
+			LEFT JOIN {$l} x ON x.shop_id = r.shop_id AND x.event = %s AND x.order_sn = r.order_sn AND x.ref_sn = r.return_sn
+			WHERE r.shop_id = %d AND r.status IN ({$status}) AND r.order_sn <> '' AND x.id IS NULL
+				AND NOT EXISTS (SELECT 1 FROM {$l} cx WHERE cx.shop_id = r.shop_id AND cx.order_sn = r.order_sn AND cx.event IN (%s, %s))
+				AND COALESCE(r.update_time, r.create_time) BETWEEN %d AND %d
+				AND r.detail_dirty = 1 AND r.detail_attempts < %d";
+		return (int) $wpdb->get_var( $wpdb->prepare( $sql, Rules::REFUND, $this->shop_id, Rules::CANCEL, Rules::FAILED, $from, $until, ReturnRepository::MAX_DETAIL_ATTEMPTS ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql chỉ chứa tên bảng và hằng số.
 	}
 
 	/**
@@ -774,8 +858,26 @@ final class Ledger {
 				$info[ (string) $row['order_sn'] ] = $row;
 			}
 		}
+		// Sự kiện "ngoài sổ" chốt trước khi lùi ngày bắt đầu sổ: đơn có thể đã vào sổ sau đó (hóa đơn ngày cũ).
+		$loose = [];
+		foreach ( $events as $e ) {
+			if ( Rules::INVOICE !== $e['event'] && null === $e['invoice_date'] ) {
+				$loose[] = (string) $e['order_sn'];
+			}
+		}
+		$later = [];
+		$l     = Tables::name( 'ledger' );
+		foreach ( array_chunk( array_values( array_unique( $loose ) ), 500 ) as $chunk ) {
+			$in   = implode( ',', array_fill( 0, count( $chunk ), '%s' ) );
+			$sql  = "SELECT order_sn, report_date FROM {$l} WHERE shop_id = %d AND event = %s AND ref_sn = '' AND order_sn IN ({$in})";
+			$rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( [ $this->shop_id, Rules::INVOICE ], $chunk ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- danh sách %s sinh theo số phần tử.
+			foreach ( (array) $rows as $row ) {
+				$later[ (string) $row['order_sn'] ] = (string) $row['report_date'];
+			}
+		}
 		foreach ( $events as &$e ) {
-			$e['order'] = $info[ (string) $e['order_sn'] ] ?? [];
+			$e['order']            = $info[ (string) $e['order_sn'] ] ?? [];
+			$e['invoice_date_now'] = $e['invoice_date'] ?? ( $later[ (string) $e['order_sn'] ] ?? null );
 		}
 		unset( $e );
 		return $events;

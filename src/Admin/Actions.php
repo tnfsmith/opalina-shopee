@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Accounting\Activity;
+use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Workbooks;
 use Opalina\ShopeeSync\Admin\Pages\ReportsPage;
@@ -49,7 +50,7 @@ final class Actions {
 	}
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'bot_token', 'bot_settings' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -287,7 +288,13 @@ final class Actions {
 			wp_die( esc_html( $e->getMessage() ) );
 		}
 		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải Excel ' . $filename . ( $with_buyer ? ' (kèm thông tin người mua)' : '' ) . '.' );
-		$content = $xlsx->build();
+		self::send_xlsx( $filename, $xlsx->build() );
+	}
+
+	/**
+	 * @return never
+	 */
+	private static function send_xlsx( string $filename, string $content ): void {
 		Download::clean_buffers();
 		nocache_headers();
 		header( 'Content-Type: ' . Xlsx::MIME );
@@ -353,13 +360,125 @@ final class Actions {
 			$this->back_to( 'error', 'Chưa có shop.', $back );
 		}
 		try {
+			$before = $ledger->start_date();
 			$ledger->set_start_date( $date );
 		} catch ( SyncException $e ) {
 			$this->back_to( 'error', $e->getMessage(), $back );
 		}
-		$this->plugin->logger()->info( 'accounting', 'Người dùng #' . get_current_user_id() . ' đặt ngày bắt đầu sổ kế toán: ' . $date . '.' );
+		$this->plugin->logger()->info( 'accounting', 'Người dùng #' . get_current_user_id() . ' đổi ngày bắt đầu sổ kế toán: ' . $before . ' → ' . $date . '.' );
 		$this->plugin->scheduler()->run_soon( Scheduler::H_ACCOUNTING );
-		$this->back_to( 'success', 'Đã đặt ngày bắt đầu sổ: ' . $date . '. Các ngày đã kết thúc sẽ được chốt lần lượt khi dữ liệu đủ.', $back );
+		$stops = $date < $before ? $ledger->history_stops() : [];
+		$this->back_to( 'success', 'Đã đặt ngày bắt đầu sổ: ' . $date . '. Các ngày đã kết thúc chưa chốt sẽ được chốt lần lượt từ ngày cũ nhất khi dữ liệu đủ, rồi nằm trong lần xuất cho kế toán tới.' . ( $stops ? ' Lưu ý, lịch sử từ Shopee có thể thiếu: ' . implode( ' ', $stops ) . ' Ngày cũ hơn mốc đó sẽ thiếu đơn.' : '' ), $back );
+	}
+
+	/**
+	 * Export for the accountant from the website: the earliest closed days not exported yet. The file is built
+	 * first; the export only counts as done once the file exists, then it is downloaded.
+	 */
+	public function export_create(): void {
+		$this->guard( 'opl_shopee_export_create' );
+		$with_buyer = ! empty( $_POST['buyer'] ) && Caps::can_view_buyer(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$exports    = $this->plugin->exports();
+		$back       = Html::url( ReportsPage::SLUG, [ 'tab' => 'accounting' ] );
+		if ( ! $exports ) {
+			$this->back_to( 'error', 'Chưa có shop.', $back );
+		}
+		$user    = wp_get_current_user();
+		$request = Exports::new_request_id();
+		try {
+			$export = $exports->reserve( 'web', get_current_user_id(), (string) $user->display_name, $request );
+			try {
+				$xlsx    = Workbooks::export( $export, $exports->reports( $export ), $exports->previous( $export ), $this->shop_label(), $with_buyer );
+				$content = $xlsx->build();
+			} catch ( \Throwable $e ) {
+				$exports->release( (int) $export['id'], $request, 'Không tạo được file' );
+				throw new SyncException( 'Không tạo được file: ' . $e->getMessage() );
+			}
+			$export = $exports->commit( (int) $export['id'], $request );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $back );
+		}
+		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' xuất cho kế toán lần #' . $export['no'] . ' (' . $export['from_date'] . ' → ' . $export['to_date'] . ')' . ( $with_buyer ? ', kèm thông tin người mua' : '' ) . '.' );
+		self::send_xlsx( Exports::filename( $export ), $content );
+	}
+
+	/** Download an export again (same content, marked as a copy). */
+	public function export_file(): void {
+		if ( ! Caps::can_view() ) {
+			wp_die( 'Bạn không có quyền xuất dữ liệu.', 'Opalina Shopee Sync', [ 'response' => 403 ] );
+		}
+		check_admin_referer( 'opl_shopee_export_file' );
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- đã kiểm tra ở trên.
+		$id         = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
+		$with_buyer = ! empty( $_GET['buyer'] ) && Caps::can_view_buyer();
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$exports = $this->plugin->exports();
+		$export  = $exports ? $exports->get( $id ) : null;
+		if ( ! $exports || null === $export || Exports::STATE_DONE !== $export['state'] ) {
+			wp_die( 'Không có lần xuất này (hoặc đã hủy).' );
+		}
+		try {
+			$xlsx = Workbooks::export( $export, $exports->reports( $export ), $exports->previous( $export ), $this->shop_label(), $with_buyer, true );
+		} catch ( SyncException $e ) {
+			wp_die( esc_html( $e->getMessage() ) );
+		}
+		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải lại file xuất cho kế toán lần #' . $export['no'] . ( $with_buyer ? ' (kèm thông tin người mua)' : '' ) . '.' );
+		self::send_xlsx( Exports::filename( $export ), $xlsx->build() );
+	}
+
+	public static function export_file_url( int $id, bool $buyer = false ): string {
+		return wp_nonce_url(
+			add_query_arg(
+				[
+					'action' => 'opl_shopee_export_file',
+					'id'     => $id,
+					'buyer'  => $buyer ? 1 : 0,
+				],
+				admin_url( 'admin-post.php' )
+			),
+			'opl_shopee_export_file'
+		);
+	}
+
+	/** Void the latest export: its days are exported again next time. */
+	public function export_void(): void {
+		$this->guard( 'opl_shopee_export_void' );
+		$reason  = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$exports = $this->plugin->exports();
+		$back    = Html::url( ReportsPage::SLUG, [ 'tab' => 'accounting' ] );
+		if ( ! $exports ) {
+			$this->back_to( 'error', 'Chưa có shop.', $back );
+		}
+		try {
+			$export = $exports->void_last( get_current_user_id(), $reason );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $back );
+		}
+		$this->back_to( 'success', 'Đã hủy lần xuất #' . $export['no'] . ' (' . $export['from_date'] . ' → ' . $export['to_date'] . '). Các ngày này sẽ nằm trong lần xuất tới.', $back );
+	}
+
+	/** Record days already handed over another way (no file), so the next export starts after them. */
+	public function export_mark(): void {
+		$this->guard( 'opl_shopee_export_mark' );
+		$until   = isset( $_POST['until'] ) ? sanitize_text_field( wp_unslash( $_POST['until'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$exports = $this->plugin->exports();
+		$back    = Html::url( ReportsPage::SLUG, [ 'tab' => 'accounting' ] );
+		if ( ! $exports || ! Time::parse_date( $until ) ) {
+			$this->back_to( 'error', 'Ngày không hợp lệ.', $back );
+		}
+		$user = wp_get_current_user();
+		try {
+			$export = $exports->export_now( 'manual', get_current_user_id(), (string) $user->display_name, $until );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $back );
+		}
+		$this->back_to( 'success', 'Đã ghi nhận lần #' . $export['no'] . ': các ngày ' . $export['from_date'] . ' → ' . $export['to_date'] . ' đã gửi kế toán (không tạo file).', $back );
+	}
+
+	private function shop_label(): string {
+		$shop_id = $this->plugin->report_shop_id();
+		$shop    = ( new ShopRepository() )->get( $shop_id );
+		return trim( ( $shop ? (string) $shop['shop_name'] : '' ) . ' (#' . $shop_id . ')' );
 	}
 
 	public function bot_token(): void {
