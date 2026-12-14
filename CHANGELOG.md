@@ -2,11 +2,41 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [Chưa phát hành] – phần đồng bộ cho issue #10
+## [0.11.0] – beta
 
-Phần dữ liệu Shopee cần cho báo cáo kế toán 0.11.0 (sổ lấy ngày cũ, cột theo dòng hàng). Phần báo cáo nằm ở PR riêng của lane báo cáo.
+Issue #10: sổ kế toán lấy được ngày cũ, lần xuất cho kế toán nối tiếp nhau, cột hàng hóa theo từng sản phẩm. Phần đồng bộ (chi tiết trả hàng, lấy lại escrow, combo của shop) ở PR #11; phần báo cáo ở PR của lane báo cáo.
 
 ### Added
+
+- **Lần xuất cho kế toán** (Báo cáo → Kế toán → Xuất cho kế toán, và API bot `/bot/exports`). Mỗi lần xuất ghi lại các ngày đã gửi, khoảng thời gian đến từng giây, lúc gửi, người gửi và kênh (bot, website, ghi nhận tay). Nút **Xuất từ lần trước đến nay** lấy các ngày đã chốt chưa xuất, cũ nhất trước, tối đa 62 ngày.
+  - Chỉ gồm ngày đã chốt sổ. Số tạm tính không bao giờ được tính là đã xuất.
+  - Bot giữ chỗ, gửi file rồi xác nhận. Gọi lại cùng mã yêu cầu không tạo lần xuất thứ hai. Chỗ giữ tự bỏ sau 15 phút; xác nhận muộn vẫn được nhận khi chưa lần xuất nào khác giữ các ngày đó.
+  - Website tạo file trước, file tạo được thì lần xuất mới được ghi là đã gửi.
+  - Chủ shop hủy được lần gần nhất (ghi lý do), hoặc ghi nhận các ngày đã gửi kế toán bằng cách khác. Số thứ tự không dùng lại.
+  - File của lần xuất: trang Tổng hợp theo ngày, số lần xuất, từ giờ nào đến giờ nào, tiếp nối lần nào; trang chi tiết có cột Ngày sổ. Tải lại thì file ghi "bản tải lại".
+  - Bảng mới `exports` (CSDL phiên bản 4). Xóa dữ liệu đã đồng bộ không xóa các lần xuất.
+- Cột hàng hóa ở mọi trang gửi kế toán (Xuất hóa đơn, Hủy - Giao thất bại, Trả hàng - Hoàn tiền) và các trang Đơn mới, Hủy, Trả hàng của báo cáo Tổng hợp, mỗi sản phẩm một dòng: SKU sản phẩm, Tên sản phẩm, SKU phân loại hàng, Tên phân loại hàng, Giá gốc, Giá ưu đãi, Số lượng, Tổng giá bán (sản phẩm), Mã giảm giá của Shop, **Giảm giá từ Combo của Shop**.
+  - Giảm giá từ Combo của Shop = `selling_price − discounted_price` của dòng combo trong `get_escrow_detail` (`selling_price` là giá sau khuyến mãi sản phẩm, trước combo). Dòng thường là 0. Chưa có escrow thì để trống, có ghi chú.
+  - Trang Xuất hóa đơn và Đơn mới có thêm **Mã voucher của Shop** (`order_income.seller_voucher_code`).
+  - Dòng hủy lấy hàng hóa của hóa đơn đã xuất (đơn ngoài sổ: theo escrow hoặc `get_order_detail`).
+  - Dòng trả hàng lấy sản phẩm, số lượng và tiền hoàn theo dòng từ `get_return_detail` (PR #11), rồi khớp dòng hóa đơn cùng `item_id` + `model_id` (không có thì cùng SKU) để có Tên phân loại, Giá ưu đãi, phần Mã giảm giá và Combo của Shop theo số lượng trả. Dòng combo lấy tiền hoàn ở `activity[].items[]`.
+  - Trang **Đối chiếu API Shopee** ghi nguồn của từng cột mới.
+- `/bot/status` trả thêm `closed_through` (mọi ngày từ ngày bắt đầu sổ tới ngày này đã chốt) và `exports` (lần xuất gần nhất, ngày chưa xuất).
+
+### Changed
+
+- **Ngày bắt đầu sổ lùi được bất cứ lúc nào**, kể cả sau khi đã chốt ngày. Trước đây ngày bắt đầu sổ là ngày đầu tiên mở báo cáo và bị khóa khi chốt ngày đầu tiên, nên các ngày cũ đã có trên Shopee không lấy được cho kế toán. Từ bản này:
+  - Lần đầu, ngày bắt đầu sổ là ngày 1 của tháng hiện tại.
+  - Lùi ngày bắt đầu về trước thì các ngày cũ được chốt lần lượt từ ngày cũ nhất, trước các ngày mới; ngày đã chốt giữ nguyên. Dời về sau chỉ được khi chưa chốt ngày nào.
+  - Đơn cũ mà sổ đã ghi hủy "ngoài sổ" (lúc chốt, đơn đặt trước ngày bắt đầu sổ) được xuất HĐ ở ngày đặt, ghi chú nêu ngày đã ghi hủy. File của ngày hủy ghi ngày HĐ đó.
+- Sổ chờ chi tiết trả hàng (`get_return_detail`) của các yêu cầu hoàn tiền trong ngày cần chốt, như chờ escrow: tối đa 5 lượt, sau đó dùng `get_return_list`.
+
+### Tests
+
+- `LedgerTest`: lùi ngày bắt đầu sổ sau khi đã chốt (ngày cũ chốt trước, đơn hủy ngoài sổ có HĐ ở ngày đặt), chờ chi tiết trả hàng, lần xuất cho kế toán (giữ chỗ, gọi lại, xác nhận, bỏ chỗ, hết hạn, xác nhận muộn, hủy, ghi nhận tay, đợt ngày cũ), file của lần xuất; cột hàng hóa mới ở file mẫu.
+- `RulesTest`: giảm giá combo, mã voucher của shop, dòng trả hàng khớp dòng hóa đơn và tiền hoàn theo dòng. `WorkbooksTest`: cột mới của trang trả hàng.
+
+### Đồng bộ (PR #11)
 
 - Chi tiết trả hàng (`get_return_detail`) cho mỗi yêu cầu trả hàng mới hoặc vừa thay đổi (`update_time` hoặc trạng thái). Tác vụ mới **Trả hàng / hoàn tiền (chi tiết)** (`wp opalina-shopee sync return-details`) chạy ngay sau mỗi lượt trả hàng.
   - Phản hồi được lưu ở cột `returns.detail_raw`, gồm tiền hoàn theo dòng `item[].refund_amount`, `activity[]` (combo), `is_partial_quantity_return`, `is_refund_amount_adjusted`, `return_refund_request_type`, `reassessed_request_reason`, `return_solution`, `negotiation`, `seller_compensation`.

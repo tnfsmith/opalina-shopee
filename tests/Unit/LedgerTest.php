@@ -1,7 +1,8 @@
 <?php
 /**
  * Runs the ledger's real SQL on SQLite: closing days, late payments, failed
- * delivery, cancellations of orders from before the ledger, returns.
+ * delivery, cancellations of orders from before the ledger, returns, moving
+ * the start date earlier, and the exports for the accountant.
  *
  * @package OpalinaShopeeSync
  */
@@ -9,6 +10,7 @@
 namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Accounting\Activity;
+use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Rules;
 use Opalina\ShopeeSync\Accounting\Workbooks;
@@ -41,11 +43,12 @@ final class LedgerTest extends TestCase {
 		$GLOBALS['opl_test_options'] = [];
 		$p                        = 'wp_opl_shopee_';
 		$this->db->exec( "CREATE TABLE {$p}orders (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, order_status TEXT, currency TEXT DEFAULT 'VND', total_amount INTEGER, cod INTEGER DEFAULT 0, payment_method TEXT DEFAULT '', create_time INTEGER, update_time INTEGER, pay_time INTEGER, pickup_done_time INTEGER, cancel_by TEXT DEFAULT '', cancel_reason TEXT DEFAULT '', buyer_cancel_reason TEXT DEFAULT '', buyer_username TEXT DEFAULT '', recipient_name TEXT DEFAULT '', recipient_phone TEXT DEFAULT '', recipient_full_address TEXT DEFAULT '', item_count INTEGER DEFAULT 0, escrow_dirty INTEGER DEFAULT 0, escrow_attempts INTEGER DEFAULT 0, escrow_failed_at INTEGER DEFAULT 0)" );
-		$this->db->exec( "CREATE TABLE {$p}order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, line_no INTEGER, item_name TEXT, item_sku TEXT DEFAULT '', model_name TEXT DEFAULT '', model_sku TEXT DEFAULT '', sku TEXT DEFAULT '', quantity INTEGER, original_price INTEGER, discounted_price INTEGER)" );
+		$this->db->exec( "CREATE TABLE {$p}order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, line_no INTEGER, item_id INTEGER DEFAULT 0, model_id INTEGER DEFAULT 0, item_name TEXT, item_sku TEXT DEFAULT '', model_name TEXT DEFAULT '', model_sku TEXT DEFAULT '', sku TEXT DEFAULT '', quantity INTEGER, original_price INTEGER, discounted_price INTEGER, promotion_type TEXT DEFAULT '')" );
 		$this->db->exec( "CREATE TABLE {$p}order_income (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, buyer_total_amount INTEGER, raw TEXT, UNIQUE (shop_id, order_sn))" );
-		$this->db->exec( "CREATE TABLE {$p}returns (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, return_sn TEXT, order_sn TEXT, status TEXT, reason TEXT DEFAULT '', text_reason TEXT DEFAULT '', refund_amount INTEGER, create_time INTEGER, update_time INTEGER, item_count INTEGER DEFAULT 0, buyer_username TEXT DEFAULT '', raw TEXT)" );
+		$this->db->exec( "CREATE TABLE {$p}returns (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, return_sn TEXT, order_sn TEXT, status TEXT, reason TEXT DEFAULT '', text_reason TEXT DEFAULT '', refund_amount INTEGER, create_time INTEGER, update_time INTEGER, item_count INTEGER DEFAULT 0, buyer_username TEXT DEFAULT '', raw TEXT, detail_raw TEXT, detail_dirty INTEGER DEFAULT 0, detail_attempts INTEGER DEFAULT 0, detail_failed_at INTEGER DEFAULT 0, detail_synced_at INTEGER DEFAULT 0)" );
 		$this->db->exec( "CREATE TABLE {$p}ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, report_date TEXT, event TEXT, order_sn TEXT, ref_sn TEXT DEFAULT '', event_time INTEGER, amount INTEGER NULL, invoice_date TEXT NULL, detail TEXT, created_at INTEGER, UNIQUE (shop_id, event, order_sn, ref_sn))" );
 		$this->db->exec( "CREATE TABLE {$p}closings (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, report_date TEXT, closed_at INTEGER, closed_by INTEGER, summary TEXT, UNIQUE (shop_id, report_date))" );
+		$this->db->exec( "CREATE TABLE {$p}exports (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, export_no INTEGER DEFAULT 0, state TEXT DEFAULT 'reserved', channel TEXT DEFAULT '', actor_id INTEGER DEFAULT 0, actor_label TEXT DEFAULT '', request_id TEXT DEFAULT '', from_date TEXT, to_date TEXT, days TEXT, from_ts INTEGER DEFAULT 0, to_ts INTEGER DEFAULT 0, summary TEXT, file_name TEXT DEFAULT '', created_at INTEGER DEFAULT 0, exported_at INTEGER DEFAULT 0, voided_at INTEGER DEFAULT 0, voided_by INTEGER DEFAULT 0, void_reason TEXT DEFAULT '', UNIQUE (shop_id, request_id))" );
 		$this->db->exec( "CREATE TABLE {$p}log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER, level TEXT, channel TEXT, message TEXT, context TEXT)" );
 
 		// Đồng bộ đã chạy qua hiện tại, lịch sử đã tải xong.
@@ -121,17 +124,19 @@ final class LedgerTest extends TestCase {
 		$this->assertSame( 'R1', $day12[1]['ref_sn'] );
 		$this->assertSame( Rules::SCOPE_FULL, $day12[2]['detail']['scope'] );
 
-		// Đóng lại lần nữa không sinh thêm dòng; ngày bắt đầu sổ bị khóa.
+		// Đóng lại lần nữa không sinh thêm dòng; đã chốt thì không dời ngày bắt đầu sổ về sau.
 		$rows = (int) $this->db->get_var( 'SELECT COUNT(*) FROM wp_opl_shopee_ledger' );
 		$this->assertSame( [], $ledger->close_until( '2026-12-12' )['closed'] );
 		$this->assertSame( $rows, (int) $this->db->get_var( 'SELECT COUNT(*) FROM wp_opl_shopee_ledger' ) );
 		$this->assertSame( '2026-12-12', $ledger->last_closed() );
+		$this->assertSame( '2026-12-12', $ledger->closed_through() );
 		try {
-			$ledger->set_start_date( '2026-11-01' );
-			$this->fail( 'Phải khóa ngày bắt đầu sổ sau khi đã chốt.' );
+			$ledger->set_start_date( '2026-12-02' );
+			$this->fail( 'Đã chốt sổ thì không dời ngày bắt đầu về sau.' );
 		} catch ( SyncException $e ) {
-			$this->assertStringContainsString( 'không đổi được', $e->getMessage() );
+			$this->assertStringContainsString( 'chỉ lùi', $e->getMessage() );
 		}
+		$this->assertSame( '2026-12-01', $ledger->start_date() );
 
 		// Báo cáo ngày đã chốt kèm thông tin đơn, dựng được file Excel.
 		$report = $ledger->day_report( '2026-12-11' );
@@ -289,14 +294,30 @@ final class LedgerTest extends TestCase {
 		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
 
 		$this->order( 'A1', '2026-12-10 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-10 09:02' ), 'payment_method' => 'ShopeePay', 'total_amount' => 37800000, 'recipient_name' => 'N***n A', 'recipient_phone' => '******89' ] );
-		$this->item( 'A1', 'SERUM-30', 2, 25000000, 19900000 );
+		$this->item(
+			'A1',
+			'SERUM-30',
+			2,
+			25000000,
+			19900000,
+			[
+				'item_id'    => 101,
+				'model_id'   => 201,
+				'item_sku'   => 'SERUM',
+				'model_sku'  => 'SERUM-30',
+				'model_name' => '30ml',
+			]
+		);
 		$this->escrow(
 			'A1',
 			[
-				'buyer_total_amount' => 378000.0,
-				'coins'              => 5000.0,
-				'items'              => [
+				'buyer_total_amount'  => 378000.0,
+				'coins'               => 5000.0,
+				'seller_voucher_code' => [ 'TESTSHOP10' ],
+				'items'               => [
 					[
+						'item_id'                      => 101,
+						'model_id'                     => 201,
 						'item_name'                    => 'Serum dưỡng ẩm',
 						'item_sku'                     => 'SERUM',
 						'model_name'                   => '30ml',
@@ -304,6 +325,7 @@ final class LedgerTest extends TestCase {
 						'activity_type'                => '',
 						'quantity_purchased'           => 2,
 						'original_price'               => 500000.0,
+						'selling_price'                => 398000.0,
 						'discounted_price'             => 398000.0,
 						'discount_from_voucher_seller' => 20000.0,
 						'discount_from_voucher_shopee' => 10000.0,
@@ -327,6 +349,7 @@ final class LedgerTest extends TestCase {
 						'activity_type'      => 'bundle_deal',
 						'quantity_purchased' => 1,
 						'original_price'     => 200000,
+						'selling_price'      => 200000,
 						'discounted_price'   => 170000,
 						'discount_from_coin' => 0,
 					],
@@ -336,6 +359,7 @@ final class LedgerTest extends TestCase {
 						'activity_type'      => 'bundle_deal',
 						'quantity_purchased' => 1,
 						'original_price'     => 150000,
+						'selling_price'      => 150000,
 						'discounted_price'   => 127500,
 						'discount_from_coin' => 0,
 					],
@@ -346,15 +370,36 @@ final class LedgerTest extends TestCase {
 		$this->item( 'A3', 'MASK', 3, 10000000, 0 );
 
 		$this->assertSame( '', $ledger->close_until( '2026-12-10' )['blocked'] );
-		$this->ret( 'R1', 'A1', '2026-12-11 10:00', 18900000, 1 );
+		$this->ret(
+			'R1',
+			'A1',
+			'2026-12-11 10:00',
+			18900000,
+			1,
+			'ACCEPTED',
+			[
+				[
+					'item_id'       => 101,
+					'model_id'      => 201,
+					'name'          => 'Serum dưỡng ẩm',
+					'item_sku'      => 'SERUM',
+					'variation_sku' => 'SERUM-30',
+					'amount'        => 1,
+					'item_price'    => 199000,
+				],
+			]
+		);
 		$this->update( 'A2', [ 'order_status' => 'CANCELLED', 'update_time' => self::ts( '2026-12-11 15:00' ), 'pickup_done_time' => self::ts( '2026-12-10 16:00' ), 'cancel_reason' => 'Failed Delivery', 'cancel_by' => 'system' ] );
 		$this->assertSame( [ '2026-12-11' ], $ledger->close_until( '2026-12-11' )['closed'] );
 
-		$files = [
+		$exports = new Exports( $ledger, new Lock(), new Logger() );
+		$export  = $exports->export_now( 'web', 1, 'Chủ shop' );
+		$files   = [
 			Workbooks::accounting_filename( '2026-12-10', false ) => Workbooks::accounting( $ledger->day_report( '2026-12-10' ), 'Opalina (#1)', true )->build(),
 			Workbooks::accounting_filename( '2026-12-11', false ) => Workbooks::accounting( $ledger->day_report( '2026-12-11' ), 'Opalina (#1)', false )->build(),
 			Workbooks::accounting_filename( '2026-12-12', true ) => Workbooks::accounting( $ledger->day_report( '2026-12-12' ), 'Opalina (#1)', false )->build(),
 			Workbooks::summary_filename( '2026-12-10', '2026-12-11' ) => Workbooks::summary( new Activity( self::SHOP ), '2026-12-10', '2026-12-11', 'Opalina (#1)', true )->build(),
+			Exports::filename( $export ) => Workbooks::export( $export, $exports->reports( $export ), $exports->previous( $export ), 'Opalina (#1)', true )->build(),
 		];
 		$parts = [];
 		foreach ( $files as $name => $bytes ) {
@@ -364,10 +409,17 @@ final class LedgerTest extends TestCase {
 		// Trang "Xuất hóa đơn" ngày 10/12: tên cột theo báo cáo đơn hàng Seller Center, mỗi sản phẩm một dòng.
 		$invoice = $parts['shopee-ke-toan-2026-12-10.xlsx'][1];
 		$this->assertSame(
-			[ 'STT đơn', 'Mã đơn hàng', 'Ngày đặt hàng', 'Thời gian đơn hàng được thanh toán', 'Phương thức thanh toán', 'SKU sản phẩm', 'SKU phân loại hàng', 'Tên sản phẩm', 'Tên phân loại hàng', 'Số lượng', 'Giá gốc', 'Giá ưu đãi', 'Tổng giá bán (sản phẩm)', 'Mã giảm giá của Shop', 'Mã giảm giá của Shopee', 'Shopee Xu', 'Tiền hàng của đơn', 'Tổng số tiền người mua thanh toán', 'Nguồn số liệu', 'Ghi chú', 'Tên đăng nhập người mua', 'Người nhận', 'SĐT người nhận', 'Địa chỉ người nhận' ],
+			array_merge(
+				[ 'STT đơn', 'Mã đơn hàng', 'Ngày đặt hàng', 'Thời gian đơn hàng được thanh toán', 'Phương thức thanh toán' ],
+				self::ITEMS,
+				[ 'Mã giảm giá của Shopee', 'Shopee Xu', 'Tiền hàng của đơn', 'Tổng số tiền người mua thanh toán', 'Mã voucher của Shop', 'Nguồn số liệu', 'Ghi chú', 'Tên đăng nhập người mua', 'Người nhận', 'SĐT người nhận', 'Địa chỉ người nhận' ]
+			),
 			self::header( $invoice )
 		);
 		$this->assertSame( 4, self::data_rows( $invoice ) );
+		$this->assertStringContainsString( 'TESTSHOP10', $invoice ); // order_income.seller_voucher_code.
+		$this->assertStringContainsString( '<v>30000</v>', $invoice ); // Combo của Shop, Son: 200.000 − 170.000.
+		$this->assertStringContainsString( '<v>22500</v>', $invoice ); // Combo của Shop, Kem: 150.000 − 127.500.
 		$this->assertStringContainsString( '<v>250000</v>', $invoice ); // Giá gốc A1 = 500.000 / 2.
 		$this->assertStringContainsString( '<v>199000</v>', $invoice ); // Giá ưu đãi A1 = 398.000 / 2.
 		$this->assertStringContainsString( '<v>378000</v>', $invoice ); // buyer_total_amount A1.
@@ -378,12 +430,18 @@ final class LedgerTest extends TestCase {
 		$this->assertStringContainsString( '******89', $invoice );
 
 		// Ngày 11/12: A2 giao thất bại (hủy HĐ 297.500), A1 trả 1/2 (HĐ điều chỉnh giảm 189.000).
+		// Mỗi sản phẩm một dòng, kèm cột hàng hóa của hóa đơn đã xuất (SKU, phân loại, giá ưu đãi, voucher, combo).
 		$day11 = $parts['shopee-ke-toan-2026-12-11.xlsx'];
-		$this->assertSame( 1, self::data_rows( $day11[2] ) );
+		$this->assertSame( 2, self::data_rows( $day11[2] ) );
 		$this->assertStringContainsString( '<v>297500</v>', $day11[2] );
+		$this->assertStringContainsString( '<v>30000</v>', $day11[2] );
 		$this->assertStringContainsString( 'Giao thất bại', $day11[2] );
+		$this->assertSame( array_merge( [ 'Mã đơn', 'Loại', 'Ngày đã xuất HĐ', 'Thời gian đặt', 'Thời gian hủy', 'Hủy bởi', 'Lý do' ], self::ITEMS, [ 'Giá trị HĐ', 'Ghi chú' ] ), self::header( $day11[2] ) );
 		$this->assertSame( 1, self::data_rows( $day11[3] ) );
 		$this->assertStringContainsString( 'điều chỉnh giảm', $day11[3] );
+		$this->assertSame( array_merge( [ 'Mã yêu cầu trả hàng', 'Mã đơn', 'Ngày đã xuất HĐ', 'Thời gian chấp nhận', 'Phạm vi', 'Lý do' ], self::ITEMS, [ 'Tiền hoàn theo dòng', 'Tiền hoàn của yêu cầu', 'Ghi chú' ] ), self::header( $day11[3] ) );
+		$this->assertStringContainsString( '30ml', $day11[3] ); // Tên phân loại lấy từ dòng hóa đơn khớp item_id + model_id.
+		$this->assertStringContainsString( '<v>10000</v>', $day11[3] ); // Mã giảm giá của Shop: 20.000 × 1/2.
 		$this->assertStringNotContainsString( '******89', implode( '', $day11 ) );
 
 		// Ngày chưa chốt: file tạm tính.
@@ -393,8 +451,22 @@ final class LedgerTest extends TestCase {
 		$summary = $parts['shopee-tong-hop-2026-12-10_2026-12-11.xlsx'];
 		$this->assertCount( 5, $summary );
 		$this->assertStringContainsString( '<v>972500</v>', $summary[0] );
-		$this->assertSame( [ 'Mã đơn', 'Thời gian đặt', 'Thời gian thanh toán', 'Trạng thái hiện tại', 'Thanh toán', 'Số SP', 'Người mua trả', 'Tên đăng nhập người mua', 'Người nhận' ], self::header( $summary[2] ) );
-		$this->assertSame( 3, self::data_rows( $summary[2] ) );
+		$this->assertSame( array_merge( [ 'Mã đơn', 'Thời gian đặt', 'Thời gian thanh toán', 'Trạng thái hiện tại', 'Thanh toán' ], self::ITEMS, [ 'Người mua trả', 'Mã voucher của Shop', 'Nguồn số liệu', 'Tên đăng nhập người mua', 'Người nhận' ] ), self::header( $summary[2] ) );
+		$this->assertSame( 4, self::data_rows( $summary[2] ) );
+		$this->assertSame( 2, self::data_rows( $summary[3] ) );
+		$this->assertSame( 1, self::data_rows( $summary[4] ) );
+		$this->assertStringContainsString( '<v>22500</v>', $summary[3] );
+
+		// Lần xuất cho kế toán: mọi ngày đã chốt từ ngày bắt đầu sổ, cột "Ngày sổ" ở đầu mỗi trang chi tiết.
+		$this->assertSame( [ 1, '2026-12-01', '2026-12-11', 11 ], [ $export['no'], $export['from_date'], $export['to_date'], count( $export['days'] ) ] );
+		$book = $parts[ Exports::filename( $export ) ];
+		$this->assertCount( 5, $book );
+		$this->assertStringContainsString( 'Lần xuất đầu tiên của sổ.', $book[0] );
+		$this->assertSame( 12, self::data_rows( $book[0] ) ); // 11 ngày + dòng tổng.
+		$this->assertSame( array_merge( [ 'Ngày sổ' ], array_slice( self::header( $invoice ), 0, 22 ) ), array_slice( self::header( $book[1] ), 0, 23 ) );
+		$this->assertSame( 4, self::data_rows( $book[1] ) );
+		$this->assertSame( 2, self::data_rows( $book[2] ) );
+		$this->assertSame( 1, self::data_rows( $book[3] ) );
 
 		$dir = (string) getenv( 'OPL_XLSX_SAMPLES' );
 		if ( '' !== $dir && is_dir( $dir ) ) {
@@ -458,7 +530,286 @@ final class LedgerTest extends TestCase {
 		$this->assertSame( '2026-12-04', $paused->last_closed() );
 	}
 
+	/**
+	 * The start date moved earlier after days were closed: the older days are closed first, in order, the days already
+	 * closed stay as they are, and an order whose cancellation was recorded "outside the ledger" gets its invoice on the
+	 * day it was placed, with a note naming the day of the cancellation.
+	 */
+	public function test_moving_start_earlier_closes_old_days_first(): void {
+		if ( ! class_exists( \ZipArchive::class ) || ! class_exists( \DOMDocument::class ) ) {
+			$this->markTestSkipped( 'Cần ZipArchive và DOM.' );
+		}
+		$GLOBALS['opl_test_options'][ Ledger::START_OPTION ] = [ self::SHOP => '2026-12-05' ];
+
+		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+		$this->order( 'M', '2026-12-02 09:00', 'COMPLETED', [ 'pay_time' => self::ts( '2026-12-02 09:01' ) ] );
+		$this->item( 'M', 'KEM', 1, 15000000, 15000000 );
+		$this->order( 'E', '2026-12-03 10:00', 'CANCELLED', [ 'pay_time' => self::ts( '2026-12-03 10:01' ), 'update_time' => self::ts( '2026-12-06 09:00' ), 'cancel_by' => 'buyer', 'total_amount' => 30000000 ] );
+		$this->item( 'E', 'SON', 2, 15000000, 15000000 );
+		$this->order( 'N', '2026-12-06 11:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-06 11:01' ) ] );
+		$this->item( 'N', 'MASK', 1, 10000000, 10000000 );
+
+		$this->assertSame( [ '2026-12-05', '2026-12-06' ], $ledger->close_until( '2026-12-06' )['closed'] );
+		$this->assertTrue( self::by_order( $ledger->events( '2026-12-06' ) )['E']['detail']['outside_ledger'] );
+		$this->assertSame( '2026-12-06', $ledger->closed_through() );
+		$this->assertSame( Ledger::STATUS_BEFORE_START, $ledger->day_report( '2026-12-02' )['status'] );
+
+		$ledger->set_start_date( '2026-12-01' );
+		$this->assertSame( '2026-12-01', $ledger->next_to_close() );
+		$this->assertNull( $ledger->closed_through() );
+		$this->assertSame( Ledger::STATUS_OPEN, $ledger->day_report( '2026-12-02' )['status'] );
+
+		// Ngày cũ chốt trước, rồi tới ngày mới chưa chốt (07/12); 05/12 và 06/12 giữ nguyên.
+		$this->assertSame( [ '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07' ], $ledger->close_until( '2026-12-07' )['closed'] );
+		$this->assertSame( '2026-12-07', $ledger->closed_through() );
+		$this->assertSame( [ 'M' ], array_column( $ledger->events( '2026-12-02' ), 'order_sn' ) );
+		$day3 = $ledger->events( '2026-12-03' );
+		$this->assertSame(
+			[ [ 'E', Rules::INVOICE, 30000000 ] ],
+			array_map(
+				static function ( array $e ): array {
+					return [ $e['order_sn'], $e['event'], $e['amount'] ];
+				},
+				$day3
+			)
+		);
+		$this->assertStringContainsString( '06/12/2026', $day3[0]['detail']['note'] );
+		$day6 = self::by_order( $ledger->day_report( '2026-12-06' )['events'] );
+		$this->assertNull( $day6['E']['invoice_date'] );
+		$this->assertSame( '2026-12-03', $day6['E']['invoice_date_now'] );
+		$this->assertSame( Rules::INVOICE, $day6['N']['event'] );
+
+		$six   = $this->check_workbook( 'ngày 06/12', Workbooks::accounting( $ledger->day_report( '2026-12-06' ), 'Opalina', false )->build() );
+		$three = $this->check_workbook( 'ngày 03/12', Workbooks::accounting( $ledger->day_report( '2026-12-03' ), 'Opalina', false )->build() );
+		$this->assertStringContainsString( 'HĐ ngày 03/12/2026', $six[2] );
+		$this->assertStringContainsString( 'phần hủy HĐ có trong sổ ngày 06/12/2026', $three[1] );
+	}
+
+	/**
+	 * Issue #10: a day waits for get_return_detail of the returns it would take, then the return lines carry the
+	 * invoice line's variation and the refund per line. After MAX_DETAIL_ATTEMPTS the return list is used.
+	 */
+	public function test_day_waits_for_return_detail(): void {
+		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+		$this->order( 'F', '2026-12-02 08:00', 'COMPLETED', [ 'pay_time' => self::ts( '2026-12-02 08:01' ) ] );
+		$this->item(
+			'F',
+			'MASK-L',
+			3,
+			10000000,
+			10000000,
+			[
+				'item_id'    => 111,
+				'model_id'   => 222,
+				'item_sku'   => 'MASK',
+				'model_sku'  => 'MASK-L',
+				'model_name' => 'Hộp lớn',
+			]
+		);
+		$this->ret( 'R9', 'F', '2026-12-03 10:00', 9500000, 1 );
+		$this->ret( 'R8', 'F', '2026-12-04 10:00', 9500000, 1 );
+		$this->db->update( 'wp_opl_shopee_returns', [ 'detail_dirty' => 1 ], [ 'return_sn' => 'R9' ] );
+		$this->db->update(
+			'wp_opl_shopee_returns',
+			[
+				'detail_dirty'    => 1,
+				'detail_attempts' => 5,
+			],
+			[ 'return_sn' => 'R8' ]
+		);
+
+		$result = $ledger->close_until( '2026-12-04' );
+		$this->assertSame( [ '2026-12-01', '2026-12-02' ], $result['closed'] );
+		$this->assertSame( '2026-12-03', $result['blocked'] );
+		$this->assertStringContainsString( 'chi tiết', $result['reason'] );
+
+		$this->db->update(
+			'wp_opl_shopee_returns',
+			[
+				'detail_dirty' => 0,
+				'detail_raw'   => (string) json_encode(
+					[
+						'item' => [
+							[
+								'item_id'       => 111,
+								'model_id'      => 222,
+								'name'          => 'Mặt nạ',
+								'item_sku'      => 'MASK',
+								'variation_sku' => 'MASK-L',
+								'amount'        => 1,
+								'item_price'    => 100000,
+								'refund_amount' => 95000,
+							],
+						],
+					]
+				),
+			],
+			[ 'return_sn' => 'R9' ]
+		);
+		$this->assertSame( [ '2026-12-03', '2026-12-04' ], $ledger->close_until( '2026-12-04' )['closed'] );
+		$r9 = $ledger->events( '2026-12-03' )[0];
+		$this->assertSame( Rules::SCOPE_PARTIAL, $r9['detail']['scope'] );
+		$line = $r9['detail']['lines'][0];
+		$this->assertSame( [ 'MASK', 'MASK-L', 'Hộp lớn', 1, 10000000, 9500000, 'return_detail' ], [ $line['item_sku'], $line['model_sku'], $line['model'], $line['qty'], $line['price'], $line['refund'], $line['source'] ] );
+		// R8 hết lượt chờ chi tiết: theo get_return_list.
+		$this->assertSame( 'return_list', $ledger->events( '2026-12-04' )[0]['detail']['lines'][0]['source'] );
+	}
+
+	/**
+	 * Exports for the accountant: each export takes the earliest closed days not exported yet; the bot reserves, sends,
+	 * commits (or releases); a retry with the same request id never makes a second export; a late commit is taken while
+	 * nobody else holds the days; voiding the latest export puts its days back; days added by moving the start date
+	 * earlier form their own export.
+	 */
+	public function test_exports_follow_the_closed_days(): void {
+		if ( ! class_exists( \ZipArchive::class ) || ! class_exists( \DOMDocument::class ) ) {
+			$this->markTestSkipped( 'Cần ZipArchive và DOM.' );
+		}
+		$ledger  = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+		$exports = new Exports( $ledger, new Lock(), new Logger() );
+		$this->order( 'A', '2026-12-02 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-02 09:01' ) ] );
+		$this->item( 'A', 'KEM', 1, 15000000, 15000000 );
+		$this->assertSame( [], $exports->pending() );
+		$this->assert_export_error(
+			'Không còn ngày',
+			static function () use ( $exports ) {
+				$exports->reserve( 'bot', 0, 'Bot Telegram', 'req-00000001' );
+			}
+		);
+		$this->assert_export_error(
+			'không hợp lệ',
+			static function () use ( $exports ) {
+				$exports->reserve( 'bot', 0, 'Bot Telegram', 'x' );
+			}
+		);
+
+		$ledger->close_until( '2026-12-05' );
+		$this->assertSame(
+			[
+				[
+					'from' => '2026-12-01',
+					'to'   => '2026-12-05',
+					'days' => 5,
+				],
+			],
+			$exports->runs()
+		);
+
+		// Bot giữ chỗ; gọi lại cùng mã yêu cầu thì nhận đúng lần đó, lần khác phải chờ.
+		$first = $exports->reserve( 'bot', 0, 'Bot Telegram', 'req-00000001' );
+		$this->assertSame( [ 1, Exports::STATE_RESERVED, '2026-12-01', '2026-12-05', 5 ], [ $first['no'], $first['state'], $first['from_date'], $first['to_date'], count( $first['days'] ) ] );
+		$this->assertSame( [ self::ts( '2026-12-01 00:00:00' ), self::ts( '2026-12-05 23:59:59' ) ], [ $first['from_ts'], $first['to_ts'] ] );
+		$this->assertSame( 1, $first['summary'][ Rules::INVOICE ]['count'] );
+		$this->assertSame( 'shopee-ke-toan-lan-001_2026-12-01_2026-12-05.xlsx', $first['file_name'] );
+		$this->assertSame( $first['id'], $exports->reserve( 'bot', 0, 'Bot Telegram', 'req-00000001' )['id'] );
+		$this->assertSame( $first['id'], $exports->active()['id'] );
+		$this->assert_export_error(
+			'chờ xác nhận',
+			static function () use ( $exports ) {
+				$exports->reserve( 'web', 7, 'Chủ shop', 'req-00000002' );
+			}
+		);
+		$this->assert_export_error(
+			'Không tìm thấy',
+			static function () use ( $exports, $first ) {
+				$exports->commit( $first['id'], 'req-00000009' );
+			}
+		);
+
+		// Xác nhận hai lần vẫn là một lần xuất; đã gửi thì không bỏ được.
+		$done = $exports->commit( $first['id'], 'req-00000001' );
+		$this->assertSame( Exports::STATE_DONE, $done['state'] );
+		$this->assertSame( $done['exported_at'], $exports->commit( $first['id'], 'req-00000001' )['exported_at'] );
+		$this->assert_export_error(
+			'không bỏ được',
+			static function () use ( $exports, $first ) {
+				$exports->release( $first['id'], 'req-00000001' );
+			}
+		);
+		$this->assertSame( [], $exports->pending() );
+		$this->assertSame( 1, $exports->last()['no'] );
+		$this->assertNull( $exports->active() );
+
+		// Bot gửi lỗi: bỏ chỗ, các ngày vẫn chờ xuất, số thứ tự dùng lại.
+		$ledger->close_until( '2026-12-07' );
+		$second = $exports->reserve( 'bot', 0, 'Bot Telegram', 'req-00000003' );
+		$this->assertSame( [ 2, '2026-12-06', '2026-12-07' ], [ $second['no'], $second['from_date'], $second['to_date'] ] );
+		$this->assertSame( Exports::STATE_RELEASED, $exports->release( $second['id'], 'req-00000003', 'Telegram lỗi' )['state'] );
+		$this->assert_export_error(
+			'đã bị bỏ',
+			static function () use ( $exports, $second ) {
+				$exports->commit( $second['id'], 'req-00000003' );
+			}
+		);
+		$this->assertSame( [ '2026-12-06', '2026-12-07' ], $exports->pending() );
+		$web = $exports->export_now( 'web', 7, 'Chủ shop' );
+		$this->assertSame( [ 2, Exports::STATE_DONE, 'web', 'Website' ], [ $web['no'], $web['state'], $web['channel'], $web['channel_label'] ] );
+		$this->assertSame( 1, $exports->previous( $web )['no'] );
+
+		// Hủy lần gần nhất (phải có lý do): các ngày chờ xuất lại, số thứ tự không dùng lại.
+		$this->assert_export_error(
+			'lý do',
+			static function () use ( $exports ) {
+				$exports->void_last( 7, ' ' );
+			}
+		);
+		$this->assertSame( Exports::STATE_VOID, $exports->void_last( 7, 'Gửi nhầm' )['state'] );
+		$this->assertSame( [ '2026-12-06', '2026-12-07' ], $exports->pending() );
+		$this->assertSame( 1, $exports->last()['no'] );
+
+		// Chỗ giữ quá 15 phút tự bỏ; bot gửi xong muộn vẫn được nhận khi chưa ai giữ các ngày này.
+		$late = $exports->reserve( 'bot', 0, 'Bot Telegram', 'req-00000004' );
+		$this->assertSame( 3, $late['no'] );
+		$this->db->exec( 'UPDATE wp_opl_shopee_exports SET created_at = created_at - 1000 WHERE id = ' . (int) $late['id'] );
+		$this->assertNull( $exports->active() );
+		$this->assertSame( Exports::STATE_DONE, $exports->commit( $late['id'], 'req-00000004' )['state'] );
+		$this->assertSame( [], $exports->pending() );
+
+		// Quá hạn và đã có lần khác giữ các ngày: không nhận nữa.
+		$ledger->close_until( '2026-12-08' );
+		$stale = $exports->reserve( 'bot', 0, 'Bot Telegram', 'req-00000005' );
+		$this->db->exec( 'UPDATE wp_opl_shopee_exports SET created_at = created_at - 1000 WHERE id = ' . (int) $stale['id'] );
+		$other = $exports->export_now( 'manual', 7, 'Chủ shop' );
+		$this->assertSame( [ 4, '2026-12-08', 'manual' ], [ $other['no'], $other['from_date'], $other['channel'] ] );
+		$this->assert_export_error(
+			'Hãy xuất lại',
+			static function () use ( $exports, $stale ) {
+				$exports->commit( $stale['id'], 'req-00000005' );
+			}
+		);
+
+		// Lùi ngày bắt đầu sổ: các ngày cũ thành một đợt riêng, xuất trước; "until" giới hạn ngày cuối.
+		$ledger->set_start_date( '2026-11-28' );
+		$ledger->close_until( '2026-12-09' );
+		$this->assertSame( [ '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-09' ], $exports->pending() );
+		$this->assertCount( 2, $exports->runs() );
+		$this->assertSame( [ '2026-11-28', '2026-11-29' ], $exports->next_days( '2026-11-29' ) );
+		$old = $exports->export_now( 'web', 7, 'Chủ shop' );
+		$this->assertSame( [ 5, '2026-11-28', '2026-11-30' ], [ $old['no'], $old['from_date'], $old['to_date'] ] );
+		$this->assertSame( [ '2026-12-09' ], $exports->pending() );
+		$this->assertSame( [ 5, 4, 3, 2, 1 ], array_column( $exports->history(), 'no' ) );
+		$status = $exports->status();
+		$this->assertSame( [ 1, '2026-12-09', '2026-12-09' ], [ $status['pending']['count'], $status['pending']['next']['from'], $status['pending']['next']['to'] ] );
+
+		$book = $this->check_workbook( 'lần 5', Workbooks::export( $old, $exports->reports( $old ), $exports->previous( $old ), 'Opalina', false )->build() );
+		$this->assertStringContainsString( 'các ngày cũ hơn', $book[0] );
+		$copy = $this->check_workbook( 'lần 1', Workbooks::export( $done, $exports->reports( $done ), null, 'Opalina', false, true )->build() );
+		$this->assertStringContainsString( 'bản tải lại', $copy[0] );
+	}
+
 	/* ------------------------------------------------------------------ */
+
+	/** Cột hàng hóa chung của các trang gửi kế toán. */
+	const ITEMS = [ 'SKU sản phẩm', 'Tên sản phẩm', 'SKU phân loại hàng', 'Tên phân loại hàng', 'Giá gốc', 'Giá ưu đãi', 'Số lượng', 'Tổng giá bán (sản phẩm)', 'Mã giảm giá của Shop', 'Giảm giá từ Combo của Shop' ];
+
+	private function assert_export_error( string $text, callable $call ): void {
+		try {
+			$call();
+			$this->fail( 'Phải báo lỗi: ' . $text );
+		} catch ( SyncException $e ) {
+			$this->assertStringContainsString( $text, $e->getMessage() );
+		}
+	}
 
 	private static function ts( string $local ): int {
 		return ( new \DateTimeImmutable( $local, new \DateTimeZone( 'Asia/Ho_Chi_Minh' ) ) )->getTimestamp();
@@ -497,25 +848,34 @@ final class LedgerTest extends TestCase {
 		$this->db->update( 'wp_opl_shopee_orders', $set, [ 'order_sn' => $sn ] );
 	}
 
-	private function item( string $sn, string $sku, int $qty, int $original, int $discounted ): void {
+	/**
+	 * @param array<string,mixed> $over Column overrides (item_id, model_id, item_sku, model_sku, model_name…).
+	 */
+	private function item( string $sn, string $sku, int $qty, int $original, int $discounted, array $over = [] ): void {
 		$line = 1 + (int) $this->db->get_var( $this->db->prepare( 'SELECT COUNT(*) FROM wp_opl_shopee_order_items WHERE order_sn = %s', $sn ) );
 		$this->db->insert(
 			'wp_opl_shopee_order_items',
-			[
-				'shop_id'          => self::SHOP,
-				'order_sn'         => $sn,
-				'line_no'          => $line,
-				'item_name'        => $sku,
-				'sku'              => $sku,
-				'quantity'         => $qty,
-				'original_price'   => $original,
-				'discounted_price' => $discounted,
-			]
+			array_merge(
+				[
+					'shop_id'          => self::SHOP,
+					'order_sn'         => $sn,
+					'line_no'          => $line,
+					'item_name'        => $sku,
+					'sku'              => $sku,
+					'quantity'         => $qty,
+					'original_price'   => $original,
+					'discounted_price' => $discounted,
+				],
+				$over
+			)
 		);
 		$this->db->exec( "UPDATE wp_opl_shopee_orders SET item_count = item_count + {$qty} WHERE order_sn = '{$sn}'" );
 	}
 
-	private function ret( string $return_sn, string $sn, string $when, int $refund, int $qty, string $status = 'ACCEPTED' ): void {
+	/**
+	 * @param array<int,array<string,mixed>>|null $items get_return_list item[] (default: one line of the order).
+	 */
+	private function ret( string $return_sn, string $sn, string $when, int $refund, int $qty, string $status = 'ACCEPTED', ?array $items = null ): void {
 		$this->db->insert(
 			'wp_opl_shopee_returns',
 			[
@@ -530,7 +890,7 @@ final class LedgerTest extends TestCase {
 				'item_count'    => $qty,
 				'raw'           => (string) json_encode(
 					[
-						'item' => [
+						'item' => $items ?? [
 							[
 								'item_sku'   => $sn . '-SKU',
 								'name'       => 'Hàng ' . $sn,

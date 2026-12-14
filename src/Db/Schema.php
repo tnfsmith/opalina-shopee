@@ -50,6 +50,7 @@ final class Schema {
 		$log          = Tables::name( 'log' );
 		$ledger       = Tables::name( 'ledger' );
 		$closings     = Tables::name( 'closings' );
+		$exports      = Tables::name( 'exports' );
 
 		$money = '';
 		foreach ( EscrowMapper::MONEY_FIELDS as $field ) {
@@ -284,6 +285,32 @@ final class Schema {
 	UNIQUE KEY shop_date (shop_id,report_date)
 ) {$collate};",
 
+			"CREATE TABLE {$exports} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	export_no int(10) unsigned NOT NULL DEFAULT 0,
+	state varchar(10) NOT NULL DEFAULT 'reserved',
+	channel varchar(10) NOT NULL DEFAULT '',
+	actor_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	actor_label varchar(191) NOT NULL DEFAULT '',
+	request_id varchar(64) NOT NULL DEFAULT '',
+	from_date date NOT NULL,
+	to_date date NOT NULL,
+	days longtext,
+	from_ts int(10) unsigned NOT NULL DEFAULT 0,
+	to_ts int(10) unsigned NOT NULL DEFAULT 0,
+	summary longtext,
+	file_name varchar(191) NOT NULL DEFAULT '',
+	created_at int(10) unsigned NOT NULL DEFAULT 0,
+	exported_at int(10) unsigned NOT NULL DEFAULT 0,
+	voided_at int(10) unsigned NOT NULL DEFAULT 0,
+	voided_by bigint(20) unsigned NOT NULL DEFAULT 0,
+	void_reason varchar(255) NOT NULL DEFAULT '',
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_request (shop_id,request_id),
+	KEY shop_state (shop_id,state)
+) {$collate};",
+
 			"CREATE TABLE {$log} (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 	created_at int(10) unsigned NOT NULL,
@@ -307,7 +334,7 @@ final class Schema {
 		delete_option( self::OPTION );
 	}
 
-	/** Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng, nhật ký và sổ kế toán đã chốt). */
+	/** Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng, nhật ký, sổ kế toán đã chốt và các lần xuất cho kế toán). */
 	public static function truncate_data(): void {
 		global $wpdb;
 		foreach ( [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns' ] as $table ) {

@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync;
 
+use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Admin\Admin;
 use Opalina\ShopeeSync\Api\ShopApi;
@@ -228,6 +229,12 @@ final class Plugin {
 		$shop = $this->connected_shop();
 		$env  = $shop && $shop['shop_id'] === $shop_id && '' === $this->sync_blocker() ? $shop['env'] : '';
 		return new Ledger( $shop_id, $env, $this->state(), $this->lock(), $this->logger() );
+	}
+
+	/** Exports for the accountant of the report shop (null when no shop has data yet). */
+	public function exports(): ?Exports {
+		$ledger = $this->ledger();
+		return $ledger ? new Exports( $ledger, $this->lock(), $this->logger() ) : null;
 	}
 
 	/** Shop whose data the reports show. */

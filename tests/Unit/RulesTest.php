@@ -165,6 +165,156 @@ final class RulesTest extends TestCase {
 		$this->assertSame( [], Rules::return_lines( [] ) );
 	}
 
+	public function test_combo_discount_and_voucher_codes(): void {
+		// Dòng combo: selling_price (sau khuyến mãi sản phẩm, trước combo) − discounted_price (sau combo).
+		$this->assertSame( 3000000, Rules::combo_discount( true, 20000000, 17000000 ) );
+		$this->assertSame( 0, Rules::combo_discount( true, 17000000, 17000000 ) );
+		$this->assertNull( Rules::combo_discount( true, null, 17000000 ) );
+		// Dòng thường: không có combo.
+		$this->assertSame( 0, Rules::combo_discount( false, null, 17000000 ) );
+		$this->assertNull( Rules::combo_discount( false, null, null ) );
+
+		$this->assertSame( 'SHOPTEST1, SHOPTEST2', Rules::voucher_codes( [ ' SHOPTEST1 ', 'SHOPTEST2', 'SHOPTEST1', '', 12345, [ 'x' ] ] ) );
+		$this->assertSame( 'SHOPTEST1', Rules::voucher_codes( 'SHOPTEST1' ) );
+		$this->assertSame( '', Rules::voucher_codes( null ) );
+
+		$item  = [
+			'item_id'            => 5,
+			'model_id'           => 6,
+			'item_name'          => 'Son',
+			'item_sku'           => 'SON',
+			'model_name'         => 'Đỏ',
+			'model_sku'          => 'SON-DO',
+			'activity_type'      => 'bundle_deal',
+			'quantity_purchased' => 2,
+			'original_price'     => 400000,
+			'selling_price'      => 360000,
+			'discounted_price'   => 300000,
+		];
+		$lines = Rules::escrow_lines( [ $item, array_diff_key( $item, [ 'selling_price' => 1 ] ) ] );
+		$this->assertSame( [ 5, 6, 6000000, 'bundle_deal' ], [ $lines[0]['item_id'], $lines[0]['model_id'], $lines[0]['combo_seller'], $lines[0]['activity'] ] );
+		$this->assertSame( 18000000, $lines[0]['selling_price'] );
+		$this->assertNull( $lines[1]['combo_seller'] );
+		$this->assertStringContainsString( Rules::COMBO_UNKNOWN_NOTE, $lines[1]['note'] );
+		// get_order_detail: không biết phần combo của dòng combo, dòng thường là 0.
+		$order = Rules::invoice_lines(
+			[
+				[
+					'item_id'          => '7',
+					'model_id'         => '0',
+					'sku'              => 'KEM',
+					'quantity'         => 1,
+					'original_price'   => 15000000,
+					'discounted_price' => 12000000,
+					'promotion_type'   => 'bundle_deal',
+				],
+				[
+					'sku'              => 'MASK',
+					'quantity'         => 1,
+					'original_price'   => 10000000,
+					'discounted_price' => 9000000,
+				],
+			]
+		);
+		$this->assertSame( [ 7, null, null, Rules::BUNDLE_ORDER_NOTE ], [ $order[0]['item_id'], $order[0]['model_id'], $order[0]['combo_seller'], $order[0]['note'] ] );
+		$this->assertSame( 0, $order[1]['combo_seller'] );
+	}
+
+	public function test_return_lines_take_the_invoice_line(): void {
+		$invoice = Rules::escrow_lines(
+			[
+				[
+					'item_id'                      => 11,
+					'model_id'                     => 21,
+					'item_name'                    => 'Serum',
+					'item_sku'                     => 'SERUM',
+					'model_name'                   => '30ml',
+					'model_sku'                    => 'SERUM-30',
+					'quantity_purchased'           => 2,
+					'original_price'               => 500000,
+					'selling_price'                => 400000,
+					'discounted_price'             => 400000,
+					'discount_from_voucher_seller' => 20000,
+				],
+				[
+					'item_id'            => 12,
+					'model_id'           => 0,
+					'item_name'          => 'Kem',
+					'item_sku'           => 'KEM',
+					'activity_type'      => 'bundle_deal',
+					'quantity_purchased' => 1,
+					'original_price'     => 150000,
+					'selling_price'      => 150000,
+					'discounted_price'   => 120000,
+				],
+			]
+		);
+		$list    = [
+			'item' => [
+				[
+					'item_id'       => 11,
+					'model_id'      => 21,
+					'name'          => 'Serum',
+					'item_sku'      => 'SERUM',
+					'variation_sku' => 'SERUM-30',
+					'amount'        => 1,
+					'item_price'    => 200000,
+				],
+				[
+					'item_id'    => 12,
+					'model_id'   => 0,
+					'name'       => 'Kem',
+					'item_sku'   => 'KEM',
+					'amount'     => 1,
+					'item_price' => 150000,
+				],
+			],
+		];
+		// get_return_list: lấy phân loại, giá ưu đãi, phần voucher và combo của Shop từ dòng hóa đơn.
+		$lines = Rules::return_lines( $list, [], $invoice );
+		$this->assertSame( [ '30ml', 20000000, 20000000, 1000000, 0, null, 'return_list', '' ], [ $lines[0]['model'], $lines[0]['price'], $lines[0]['total'], $lines[0]['voucher_seller'], $lines[0]['combo_seller'], $lines[0]['refund'], $lines[0]['source'], $lines[0]['note'] ] );
+		$this->assertSame( [ 12000000, 3000000 ], [ $lines[1]['price'], $lines[1]['combo_seller'] ] );
+
+		// get_return_detail: tiền hoàn theo dòng; dòng combo lấy ở activity[].
+		$detail = [
+			'item'     => [
+				array_merge( $list['item'][0], [ 'refund_amount' => 190000 ] ),
+				$list['item'][1],
+			],
+			'activity' => [
+				[
+					'activity_id'   => 99,
+					'activity_type' => 'bundle_deal',
+					'items'         => [
+						[
+							'item_id'       => 12,
+							'variation_id'  => 0,
+							'refund_amount' => 115000,
+						],
+					],
+				],
+			],
+		];
+		$lines  = Rules::return_lines( $list, $detail, $invoice );
+		$this->assertSame( [ 19000000, 11500000, 'return_detail' ], [ $lines[0]['refund'], $lines[1]['refund'], $lines[1]['source'] ] );
+
+		// Không khớp dòng hóa đơn nào: giá theo item_price, có ghi chú.
+		$other = Rules::return_lines(
+			[
+				'item' => [
+					[
+						'item_sku'   => 'KHAC',
+						'amount'     => 1,
+						'item_price' => 50000,
+					],
+				],
+			],
+			[],
+			$invoice
+		);
+		$this->assertSame( [ 5000000, Rules::RETURN_UNMATCHED_NOTE ], [ $other[0]['price'], $other[0]['note'] ] );
+	}
+
 	public function test_return_scope(): void {
 		$this->assertSame( Rules::SCOPE_FULL, Rules::return_scope( 3, 3 ) );
 		$this->assertSame( Rules::SCOPE_PARTIAL, Rules::return_scope( 1, 3 ) );

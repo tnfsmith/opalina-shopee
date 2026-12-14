@@ -110,7 +110,7 @@ Bot chỉ trả lời các chat có trong `TG_CHAT_ID` (riêng `/chatid` thì tr
 
 ## 7. API cho bot
 
-Gốc: `https://opalina.vn/wp-json/opalina-shopee/v1/bot`. Mọi yêu cầu là `GET` và gửi khóa trong header:
+Gốc: `https://opalina.vn/wp-json/opalina-shopee/v1/bot`. Các yêu cầu đọc là `GET`; riêng ghi nhận lần xuất cho kế toán là `POST` (từ 0.11.0). Mọi yêu cầu gửi khóa trong header:
 
 ```bash
 curl -H "X-Opl-Token: oplbot_..." "https://opalina.vn/wp-json/opalina-shopee/v1/bot/accounting?date=2026-12-12"
@@ -121,12 +121,16 @@ Header `Authorization: Bearer oplbot_...` cũng được chấp nhận. Không �
 
 | Endpoint | Trả về |
 |---|---|
-| `/status` | Phiên bản plugin (`version`, từ 0.10.1), giờ máy chủ (`now`), shop, ngày bắt đầu sổ, ngày đã chốt gần nhất, ngày sẽ chốt tiếp, hôm qua đã sẵn sàng chốt chưa (kèm lý do), đơn hàng và trả hàng đã đồng bộ tới lúc nào (`synced_to.orders`, `synced_to.returns`, Unix time) |
+| `/status` | Phiên bản plugin (`version`, từ 0.10.1), giờ máy chủ (`now`), shop, ngày bắt đầu sổ, ngày đã chốt gần nhất (`last_closed`), ngày mà mọi ngày từ ngày bắt đầu sổ tới đó đã chốt (`closed_through`, từ 0.11.0), ngày sẽ chốt tiếp, hôm qua đã sẵn sàng chốt chưa (kèm lý do), đơn hàng và trả hàng đã đồng bộ tới lúc nào (`synced_to.orders`, `synced_to.returns`, Unix time), tóm tắt lần xuất cho kế toán (`exports`, từ 0.11.0) |
 | `/accounting?date=YYYY-MM-DD` | Báo cáo kế toán một ngày (mặc định hôm qua): trạng thái, số đơn và số tiền từng nghiệp vụ, danh sách sự kiện (tối đa 500), đường dẫn file |
 | `/accounting/file?date=YYYY-MM-DD` | File Excel kế toán của ngày đó |
 | `/accounting/days?from=…&to=…` | Trạng thái từng ngày (mặc định 7 ngày tới hôm qua, tối đa 62 ngày) |
 | `/summary?from=…&to=…` | Tổng hợp theo ngày: đơn mới, hủy, giao thất bại, hoàn tiền (tối đa 366 ngày) |
 | `/summary/file?from=…&to=…` | File Excel tổng hợp |
+| `GET /exports` | Lần xuất cho kế toán: lần gần nhất, các ngày đã chốt chưa xuất, chỗ đang giữ, 10 lần gần nhất (từ 0.11.0) |
+| `POST /exports` | Giữ chỗ lần xuất tiếp theo (từ 0.11.0) |
+| `GET /exports/file?id=…` | File Excel của một lần xuất |
+| `POST /exports/commit`, `POST /exports/release` | Xác nhận đã gửi file, hoặc bỏ chỗ khi gửi lỗi |
 
 Ví dụ `/accounting`:
 
@@ -163,7 +167,41 @@ Ví dụ `/accounting`:
 - Mọi câu trả lời có `Cache-Control: no-store` và `X-LiteSpeed-Cache-Control: no-cache` (từ 0.10.1). Bộ nhớ đệm trang (LiteSpeed Cache, proxy) không được giữ báo cáo.
 - Thông tin người mua (tên, SĐT, địa chỉ) chỉ vào file khi bật **Kèm thông tin người mua** ở Cài đặt → API cho bot. Người dùng WordPress gọi các đường này bằng phiên đăng nhập thì cần thêm quyền xem người mua (`opl_shopee_view_buyer`), như trong trang quản trị (từ 0.10.3).
 
-File kế toán (`/accounting/file`): trang **Xuất hóa đơn** theo báo cáo đơn hàng của Seller Center. Giá gốc, giá ưu đãi, số lượng, SKU và tên lấy từ `get_escrow_detail` (`order_income.items[]`), như Shopee đối chiếu ở [FAQ 639](https://open.shopee.com/faq/639). Trang **Đối chiếu API Shopee** ghi nguồn của từng cột.
+File kế toán (`/accounting/file`, `/exports/file`): trang **Xuất hóa đơn**, **Hủy - Giao thất bại** và **Trả hàng - Hoàn tiền** ghi mỗi sản phẩm một dòng với cùng nhóm cột hàng hóa: SKU sản phẩm, Tên sản phẩm, SKU phân loại hàng, Tên phân loại hàng, Giá gốc, Giá ưu đãi, Số lượng, Tổng giá bán (sản phẩm), Mã giảm giá của Shop, Giảm giá từ Combo của Shop (từ 0.11.0). Trang **Xuất hóa đơn** có thêm Mã voucher của Shop (`order_income.seller_voucher_code`). Dòng hủy lấy hàng hóa của hóa đơn đã xuất. Dòng trả hàng lấy sản phẩm và tiền hoàn theo dòng từ `get_return_detail`, rồi lấy phân loại, giá ưu đãi và phần voucher, combo của Shop từ dòng hóa đơn cùng `item_id` + `model_id`. Trang **Xuất hóa đơn** theo báo cáo đơn hàng của Seller Center. Giá gốc, giá ưu đãi, số lượng, SKU và tên lấy từ `get_escrow_detail` (`order_income.items[]`), như Shopee đối chiếu ở [FAQ 639](https://open.shopee.com/faq/639). Trang **Đối chiếu API Shopee** ghi nguồn của từng cột.
+
+### Lần xuất cho kế toán (từ 0.11.0)
+
+Mỗi lần xuất ghi lại đã gửi kế toán những ngày nào, khoảng thời gian chính xác đến từng giây, lúc nào, ai gửi và gửi qua đâu (bot, website, ghi nhận tay). Lần sau bắt đầu từ chỗ lần trước dừng, nên không ngày nào bị gửi hai lần hay bị sót. Website (Báo cáo → Kế toán → Xuất cho kế toán) và bot dùng chung mốc này.
+
+- Chỉ gồm ngày **đã chốt sổ**. Số tạm tính không bao giờ được tính là đã xuất.
+- Mỗi lần lấy đợt ngày đã chốt liền nhau chưa xuất, cũ nhất trước, tối đa 62 ngày. Sau khi lùi ngày bắt đầu sổ, các ngày cũ thành một đợt riêng và được xuất trước.
+- Số thứ tự lần xuất không dùng lại. Chủ shop hủy được lần gần nhất trên website (phải ghi lý do), các ngày của lần đó sẽ vào lần xuất tới.
+
+Cách bot xuất:
+
+1. `POST /exports` với JSON `{"request_id": "<8–64 ký tự A-Z a-z 0-9 _ ->", "label": "Bot Telegram"}`. Gọi lại cùng `request_id` luôn nhận lại đúng lần xuất đó, nên bot gửi lại an toàn khi mất kết nối. `until` (YYYY-MM-DD, không bắt buộc) giới hạn ngày cuối. `label` là tên hiện ở cột Người xuất, không ghi số Telegram hay số điện thoại.
+2. `GET` đường `file.url` trong câu trả lời để lấy file, gửi file cho kế toán.
+3. Gửi xong: `POST /exports/commit` với `{"id": …, "request_id": "…"}`. Gửi lỗi: `POST /exports/release` với `{"id": …, "request_id": "…", "reason": "…"}`.
+
+Chỗ giữ tự bỏ sau 15 phút. Xác nhận muộn vẫn được nhận nếu chưa có lần xuất nào khác giữ các ngày đó, nếu không thì trả 409 và bot xuất lại. Trong lúc một chỗ đang giữ, lần giữ chỗ khác nhận 409.
+
+Câu trả lời của `POST /exports`, `/exports/commit`, `/exports/release` và từng phần tử `last`, `active`, `history[]` của `GET /exports`:
+
+```json
+{
+  "id": 7, "no": 3, "state": "reserved", "channel": "bot", "channel_label": "Bot Telegram", "actor": "Bot Telegram",
+  "from": "2026-12-13", "to": "2026-12-14", "days": 2, "dates": ["2026-12-13", "2026-12-14"],
+  "from_time": 1797094800, "to_time": 1797267599, "created_at": 1797300000, "exported_at": null,
+  "voided_at": null, "reason": null,
+  "summary": { "invoice": { "label": "Xuất hóa đơn", "count": 20, "amount": 7460000 }, "...": {} },
+  "file": { "name": "shopee-ke-toan-lan-003_2026-12-13_2026-12-14.xlsx", "url": "https://opalina.vn/wp-json/opalina-shopee/v1/bot/exports/file?id=7" }
+}
+```
+
+- `state`: `reserved` (đang giữ chỗ), `done` (đã gửi), `void` (đã hủy), `released` (đã bỏ chỗ). `file` là `null` khi đã hủy hoặc đã bỏ.
+- `GET /exports` trả thêm `start_date`, `closed_through`, `next_to_close`, `pending` (`count`, `from`, `to`, `runs[]` các đợt ngày liền nhau, `next` là đợt của lần xuất tới) và `history`.
+- File của lần xuất có trang **Tổng hợp** theo ngày (số đơn, số tiền từng nghiệp vụ, giờ chốt sổ), dòng đầu ghi lần xuất số mấy, từ giờ nào đến giờ nào, tiếp nối lần nào. Các trang chi tiết có thêm cột **Ngày sổ**. Tải lại một lần đã gửi thì file ghi "bản tải lại".
+- Ghi nhận lần xuất bằng phiên đăng nhập WordPress cần quyền quản lý plugin (`manage_options`).
 
 Mã lỗi:
 
@@ -171,6 +209,9 @@ Mã lỗi:
 |---|---|
 | 400 | Ngày sai định dạng hoặc khoảng ngày quá dài |
 | 401 | Thiếu khóa, sai khóa hoặc khóa đã bị thu hồi |
+| 403 | Người dùng WordPress chỉ có quyền xem mà gọi đường ghi nhận lần xuất |
+| 404 | Không có lần xuất này (hoặc đã hủy) |
+| 409 | Lần xuất: không còn ngày đã chốt chưa xuất, đang có chỗ giữ khác, hoặc chỗ giữ đã bị bỏ |
 | 429 | Một địa chỉ IP gửi sai khóa quá 20 lần trong 15 phút. Chờ 15 phút. Khóa đúng không bao giờ bị chặn, nên bot nhận 429 nghĩa là khóa của bot sai. Website đi qua Cloudflare: từ 0.10.4 plugin đếm theo IP thật của người gọi (SETUP.md mục 11). |
 | 503 | Website chưa có dữ liệu shop Shopee |
 
