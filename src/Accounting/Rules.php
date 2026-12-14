@@ -305,8 +305,8 @@ final class Rules {
 				}
 				return (int) round( (int) $value * min( $qty, $line_qty ) / $line_qty );
 			};
-			$price  = isset( $line['price'] ) ? (int) $line['price'] : Money::minor_or_null( $item['item_price'] ?? null );
-			$refund = Money::minor_or_null( $item['refund_amount'] ?? null );
+			$price    = isset( $line['price'] ) ? (int) $line['price'] : Money::minor_or_null( $item['item_price'] ?? null );
+			$refund   = Money::minor_or_null( $item['refund_amount'] ?? null );
 			if ( null === $refund && null !== $item_id ) {
 				$refund = $activity[ $item_id . ':' . (int) $model_id ] ?? null;
 			}

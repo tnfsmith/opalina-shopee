@@ -595,9 +595,9 @@ final class Ledger {
 	 */
 	private function invoices( int $from, int $until ): array {
 		global $wpdb;
-		$o    = Tables::name( 'orders' );
-		$l    = Tables::name( 'ledger' );
-		$ex   = "'" . implode( "','", Rules::NOT_PURCHASED ) . "'";
+		$o  = Tables::name( 'orders' );
+		$l  = Tables::name( 'ledger' );
+		$ex = "'" . implode( "','", Rules::NOT_PURCHASED ) . "'";
 		// Đơn đã hủy cũng vào sổ khi sổ đã ghi hủy cho đơn đó "ngoài sổ" (đơn đặt trước ngày bắt đầu sổ lúc chốt, rồi
 		// ngày bắt đầu sổ được lùi lại): hóa đơn nằm ở ngày đặt, phần hủy đã có ở ngày hủy, kế toán thấy đủ cặp.
 		$sql  = "SELECT o.order_sn, o.order_status, o.create_time, o.pay_time, o.payment_method, o.cod, o.total_amount, o.currency, o.item_count,

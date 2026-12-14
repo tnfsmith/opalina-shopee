@@ -127,8 +127,8 @@ final class Workbooks {
 			$s     = (array) $report['summary'];
 			$cells = [ (string) $report['date'] ];
 			foreach ( Rules::EVENTS as $event ) {
-				$cells[]                    = (int) ( $s[ $event ]['count'] ?? 0 );
-				$cells[]                    = (int) ( $s[ $event ]['amount'] ?? 0 );
+				$cells[]                     = (int) ( $s[ $event ]['count'] ?? 0 );
+				$cells[]                     = (int) ( $s[ $event ]['amount'] ?? 0 );
 				$totals[ $event ]['count']  += (int) ( $s[ $event ]['count'] ?? 0 );
 				$totals[ $event ]['amount'] += (int) ( $s[ $event ]['amount'] ?? 0 );
 			}

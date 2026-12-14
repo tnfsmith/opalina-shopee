@@ -162,12 +162,12 @@ final class BotController {
 		}
 
 		// Xuất cho kế toán: đọc trạng thái / tải file (GET) và ghi nhận lần xuất (POST).
-		$id      = [
+		$id     = [
 			'type'     => 'integer',
 			'minimum'  => 1,
 			'required' => true,
 		];
-		$req_id  = [
+		$req_id = [
 			'type'     => 'string',
 			'pattern'  => '^[A-Za-z0-9_-]{8,64}$',
 			'required' => true,
