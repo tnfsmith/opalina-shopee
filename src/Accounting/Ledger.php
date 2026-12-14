@@ -136,7 +136,9 @@ final class Ledger {
 		}
 		$floor = $this->history_floor();
 		if ( null !== $floor && self::bounds( $date )[0] <= $floor['to'] ) {
-			throw new SyncException( 'Shopee không trả lịch sử ' . $floor['label'] . ' trước ngày ' . Time::format( $floor['to'] + 1, 'd/m/Y' ) . ', nên sổ chỉ bắt đầu được từ ngày đó (các ngày cũ hơn sẽ thiếu đơn).' );
+			// Khoảng bị bỏ có thể kết thúc giữa ngày: ngày đó cũng thiếu đơn, nên sổ bắt đầu từ ngày hôm sau.
+			$from = self::shift( Time::format( $floor['to'], 'Y-m-d' ), 1 );
+			throw new SyncException( 'Shopee không trả đủ lịch sử ' . $floor['label'] . ' đến ngày ' . Time::format( $floor['to'], 'd/m/Y' ) . ', nên sổ chỉ bắt đầu được từ ngày ' . Time::format( self::bounds( $from )[0], 'd/m/Y' ) . ' (các ngày cũ hơn sẽ thiếu đơn).' );
 		}
 		$first = $this->first_closed();
 		if ( null !== $first && $date > $this->start_date() ) {

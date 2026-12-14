@@ -837,13 +837,24 @@ final class LedgerTest extends TestCase {
 		$this->assertSame( [ 'Đơn hàng: Shopee không trả dữ liệu trước 30/11/2026.' ], $ledger->history_stops() );
 		$this->assertSame( self::ts( '2026-12-01 00:00' ) - 1, $ledger->history_floor()['to'] ?? null );
 		$this->assert_export_error(
-			'Shopee không trả lịch sử đơn hàng',
+			'Shopee không trả đủ lịch sử đơn hàng đến ngày 30/11/2026, nên sổ chỉ bắt đầu được từ ngày 01/12/2026',
 			static function () use ( $ledger ) {
 				$ledger->set_start_date( '2026-11-30' );
 			}
 		);
 		$ledger->set_start_date( '2026-12-01' );
 		$this->assertSame( '2026-12-01', $ledger->start_date() );
+
+		// Khoảng bị bỏ kết thúc giữa ngày: chính ngày đó cũng thiếu đơn.
+		$GLOBALS['opl_test_options']['opl_shopee_state_live_1_orders_backfill']['rejected_to'] = self::ts( '2026-12-01 14:00' );
+		$this->assert_export_error(
+			'nên sổ chỉ bắt đầu được từ ngày 02/12/2026',
+			static function () use ( $ledger ) {
+				$ledger->set_start_date( '2026-12-01' );
+			}
+		);
+		$ledger->set_start_date( '2026-12-02' );
+		$this->assertSame( '2026-12-02', $ledger->start_date() );
 	}
 
 	private function assert_export_error( string $text, callable $call ): void {

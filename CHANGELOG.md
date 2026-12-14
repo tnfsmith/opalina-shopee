@@ -32,7 +32,7 @@ Issue #10: sổ kế toán lấy được ngày cũ, lần xuất cho kế toán
   - Lùi ngày bắt đầu về trước thì các ngày cũ được chốt lần lượt từ ngày cũ nhất, trước các ngày mới; ngày đã chốt giữ nguyên. Dời về sau chỉ được khi chưa chốt ngày nào.
   - Đơn cũ mà sổ đã ghi hủy "ngoài sổ" (lúc chốt, đơn đặt trước ngày bắt đầu sổ) được xuất HĐ ở ngày đặt, ghi chú nêu ngày đã ghi hủy. File của ngày hủy ghi ngày HĐ đó.
 - Sổ chờ chi tiết trả hàng (`get_return_detail`) của các yêu cầu hoàn tiền trong ngày cần chốt, như chờ escrow: tối đa 5 lượt, sau đó dùng `get_return_list`. Yêu cầu trả hàng của đơn sổ đã ghi hủy hoặc giao thất bại không giữ ngày lại.
-- Ngày bắt đầu sổ không lùi được về trước mốc Shopee đã từ chối trả lịch sử, khi tác vụ tải lịch sử ghi lại mốc đó (`rejected_to`). Lùi ngày bắt đầu khi tải lịch sử đã dừng vì Shopee không trả dữ liệu cũ thì trang báo lý do dừng, vì các ngày cũ hơn sẽ thiếu đơn.
+- Ngày bắt đầu sổ không lùi được tới ngày có mốc Shopee đã từ chối trả lịch sử (`rejected_to`, PR #11) hoặc trước đó; sổ bắt đầu sớm nhất từ ngày hôm sau. Lùi ngày bắt đầu khi tải lịch sử đã dừng vì Shopee không trả dữ liệu cũ thì trang báo lý do dừng, vì các ngày cũ hơn sẽ thiếu đơn.
 
 ### Tests
 
@@ -49,9 +49,12 @@ Issue #10: sổ kế toán lấy được ngày cũ, lần xuất cho kế toán
 - Escrow của đơn được lấy lại, với đủ lượt thử mới, khi yêu cầu trả hàng của đơn được tạo hoặc đổi trạng thái. Một ngày sau khi hoàn tiền (ACCEPTED), escrow được lấy thêm một lần nếu lần lấy trước sớm hơn, vì Shopee có thể ghi khoản hoàn muộn (`seller_return_refund`, `prorated_*_offset_return_items`, `drc_adjustable_refund`).
 - Trang **Đồng bộ**, mục **Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng**: xếp lại các đơn và yêu cầu trả hàng đặt hoặc có thay đổi trong một khoảng ngày, mặc định chỉ phần chưa có hoặc đã hết lượt thử. Mục này cũng cho biết số đơn hết lượt lấy escrow và tiến độ lấy chi tiết trả hàng. WP-CLI: `wp opalina-shopee requeue-escrow --from=… --to=… [--all] [--run]`.
 - Danh sách combo khuyến mãi của shop (`get_bundle_deal_list`), tải mỗi ngày cùng tác vụ **Thông tin shop**, để báo cáo phân biệt combo của shop với combo khác qua `activity_id` (`Sync\BundleDeals::is_shop_deal()`). App chưa có quyền API combo thì nhật ký ghi một cảnh báo và plugin thử lại sau 7 ngày.
+- Tải lịch sử đơn hàng hoặc trả hàng bỏ qua một khoảng Shopee từ chối 3 lần thì ghi mốc `rejected_to` (cuối khoảng mới nhất bị bỏ, Unix time) vào trạng thái tải lịch sử; lý do dừng nêu ngày của mốc này. Sổ kế toán dùng mốc để không cho lùi ngày bắt đầu sổ về trước. Tải lịch sử trả hàng dừng thì nhật ký ghi lý do. **Quét lại từ đầu** xóa cả mốc.
+- Hàng đợi chi tiết trả hàng lấy trước các yêu cầu đã chấp nhận hoàn tiền (ACCEPTED), là những yêu cầu sổ kế toán đang chờ.
 
 ### Tests
 
+- `BackfillTest`: mốc `rejected_to` khi bỏ khoảng Shopee từ chối, dừng sau một chuỗi khoảng bị từ chối.
 - `ReturnDetailTest`: chọn yêu cầu cần lấy chi tiết và đơn cần lấy lại escrow; hàng đợi chi tiết và số lượt thử; chi tiết cũ hơn yêu cầu đã lưu thì vẫn chờ; lấy lại escrow một ngày sau hoàn tiền; xếp lại escrow và chi tiết trả hàng theo khoảng ngày; chi tiết lưu không có thông tin người mua; danh sách combo.
 
 ## [0.10.4] – beta
