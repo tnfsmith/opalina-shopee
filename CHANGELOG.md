@@ -2,6 +2,19 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.10.3] – beta
+
+### Fixed
+
+- Báo cáo kế toán, ngày chưa chốt (**Hôm nay · tạm tính** của bot, trang **Báo cáo → Kế toán**): ngày kế tiếp cần chốt được tính đúng theo quy tắc chốt sổ đến lúc hỏi. Trước đây file tạm tính chỉ gồm đơn đặt trong chính ngày đó, nên đơn đặt hôm trước nhưng thanh toán sau giờ chốt không có trong file tạm tính mà lại có trong file đã chốt. Ngày sau một ngày còn chưa chốt vẫn chỉ gồm việc phát sinh trong ngày.
+- File Excel kế toán: thời điểm ghi đến từng giây theo kiểu giờ phút giây ngày tháng năm, như bot Telegram. File tạm tính ghi **TẠM TÍNH lúc 08:30:05 12/12/2026**; file đã chốt ghi **Đã chốt sổ lúc …** có giây; ô **Xuất lúc** (cả file Tổng hợp) dạng `hh:mm:ss dd/mm/yyyy`. Tên file tạm tính có thêm giờ phút giây (`shopee-ke-toan-2026-12-12-tam-tinh-083005.xlsx`), nên các lần tải trong ngày không trùng tên.
+- Trang **Báo cáo → Kế toán**, bảng Xuất hóa đơn: cột **Người mua trả** lấy `buyer_total_amount` của escrow như cột **Tổng số tiền người mua thanh toán** trong file Excel (trước đây lấy `total_amount` của `get_order_detail`, nên màn hình và file có thể lệch). Nhãn **Tạm tính** ghi lúc tính.
+- API cho bot: thông tin người mua chỉ vào file khi người gọi dùng khóa của bot, hoặc là người dùng WordPress có quyền xem người mua. Trước đây một người dùng chỉ có quyền xem báo cáo, gọi `/bot/accounting/file` bằng phiên đăng nhập, tải được tên, SĐT, địa chỉ người nhận khi cài đặt **Kèm thông tin người mua** đang bật.
+
+### Added
+
+- `/bot/accounting` trả thêm `counted_at`: lúc tính số liệu của ngày chưa chốt.
+
 ## [0.10.2] – beta
 
 ### Fixed

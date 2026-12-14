@@ -136,6 +136,7 @@ Ví dụ `/accounting`:
   "date": "2026-12-12",
   "status": "closed",
   "provisional": false,
+  "counted_at": null,
   "reason": "",
   "closed_at": 1797094800,
   "has_activity": true,
@@ -157,8 +158,10 @@ Ví dụ `/accounting`:
 - `status`: `closed` (đã chốt sổ, số liệu cố định), `open` (chưa chốt, số liệu tạm tính), `before_start` (trước ngày bắt đầu sổ), `future`.
 - Tiền tính bằng đồng (VND), không nhân 100. Thời gian là Unix timestamp. Ngày theo giờ Việt Nam.
 - `invoice_date` của dòng hủy/trả hàng là ngày báo cáo đã đưa đơn đó vào mục xuất hóa đơn.
-- Ngày chưa chốt (`open`, kể cả hôm nay) được tính lúc nhận yêu cầu, từ dữ liệu đã đồng bộ (xem `synced_to` ở `/status`).
+- Ngày chưa chốt (`open`, kể cả hôm nay) được tính lúc nhận yêu cầu, từ dữ liệu đã đồng bộ (xem `synced_to` ở `/status`). `counted_at` (từ 0.10.3) là lúc tính, Unix timestamp; ngày đã chốt thì `null`. File tạm tính ghi lúc tính đến từng giây (**TẠM TÍNH lúc 08:30:05 12/12/2026**, ô **Xuất lúc** dạng `hh:mm:ss dd/mm/yyyy`). Tên file có thêm giờ phút giây: `shopee-ke-toan-2026-12-12-tam-tinh-083005.xlsx`.
+- Ngày kế tiếp cần chốt (thường là hôm nay khi hôm qua đã chốt) được tính đúng như khi chốt sổ lúc đó (từ 0.10.3): đơn đặt hôm trước nhưng thanh toán sau giờ chốt cũng có trong file tạm tính. Ngày sau một ngày còn chưa chốt chỉ gồm việc phát sinh trong chính ngày đó.
 - Mọi câu trả lời có `Cache-Control: no-store` và `X-LiteSpeed-Cache-Control: no-cache` (từ 0.10.1). Bộ nhớ đệm trang (LiteSpeed Cache, proxy) không được giữ báo cáo.
+- Thông tin người mua (tên, SĐT, địa chỉ) chỉ vào file khi bật **Kèm thông tin người mua** ở Cài đặt → API cho bot. Người dùng WordPress gọi các đường này bằng phiên đăng nhập thì cần thêm quyền xem người mua (`opl_shopee_view_buyer`), như trong trang quản trị (từ 0.10.3).
 
 File kế toán (`/accounting/file`): trang **Xuất hóa đơn** theo báo cáo đơn hàng của Seller Center. Giá gốc, giá ưu đãi, số lượng, SKU và tên lấy từ `get_escrow_detail` (`order_income.items[]`), như Shopee đối chiếu ở [FAQ 639](https://open.shopee.com/faq/639). Trang **Đối chiếu API Shopee** ghi nguồn của từng cột.
 

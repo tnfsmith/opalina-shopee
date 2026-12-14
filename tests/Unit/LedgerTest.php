@@ -343,6 +343,34 @@ final class LedgerTest extends TestCase {
 		}
 	}
 
+	/**
+	 * "Hôm nay · tạm tính" and an open day: the next day to close is counted as closing it now would freeze it, so an
+	 * older order paid late is in its provisional file. A later day, while an earlier one is open, shows its own day.
+	 */
+	public function test_provisional_next_day_counts_like_closing(): void {
+		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+		$this->order( 'P', '2026-12-10 23:50', 'UNPAID', [ 'total_amount' => 9900000 ] );
+		$this->item( 'P', 'SON', 1, 9900000, 9900000 );
+		$this->assertSame( '', $ledger->close_until( '2026-12-10' )['blocked'] );
+		$this->assertSame( [], $ledger->events( '2026-12-10' ) );
+
+		$this->update( 'P', [ 'order_status' => 'READY_TO_SHIP', 'pay_time' => self::ts( '2026-12-11 00:10' ), 'update_time' => self::ts( '2026-12-11 00:10' ) ] );
+		$this->order( 'Q', '2026-12-11 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-11 09:01' ) ] );
+		$this->item( 'Q', 'KEM', 1, 15000000, 15000000 );
+		$this->order( 'S', '2026-12-12 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-12 09:01' ) ] );
+		$this->item( 'S', 'MASK', 1, 10000000, 10000000 );
+
+		$next = $ledger->day_report( '2026-12-11' );
+		$this->assertTrue( $next['provisional'] );
+		$this->assertSame( [ 'P', 'Q' ], array_column( $next['events'], 'order_sn' ) );
+		$this->assertSame( 24900000, $next['summary'][ Rules::INVOICE ]['amount'] );
+		$this->assertSame( [ 'S' ], array_column( $ledger->day_report( '2026-12-12' )['events'], 'order_sn' ) );
+
+		$this->assertSame( [ '2026-12-11' ], $ledger->close_until( '2026-12-11' )['closed'] );
+		$this->assertSame( array_column( $next['events'], 'order_sn' ), array_column( $ledger->events( '2026-12-11' ), 'order_sn' ) );
+		$this->assertSame( [ 'S' ], array_column( $ledger->day_report( '2026-12-12' )['events'], 'order_sn' ) );
+	}
+
 	public function test_synced_to(): void {
 		$GLOBALS['opl_test_options']['opl_shopee_state_live_1_returns_incremental'] = [ 'last_to' => 1797140000 ];
 		unset( $GLOBALS['opl_test_options']['opl_shopee_state_live_1_orders_incremental'] );

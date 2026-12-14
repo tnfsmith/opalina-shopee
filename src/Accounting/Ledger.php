@@ -380,6 +380,10 @@ final class Ledger {
 	/**
 	 * Everything needed to show / export one day.
 	 *
+	 * A day not closed yet is counted when asked (provisional). The next day to close is counted by the closing rules
+	 * up to now, so its provisional report is what closing it now would freeze, late payments of older orders
+	 * included. A later day, while an earlier one is still open, only shows what happened during the day itself.
+	 *
 	 * @return array{date:string,status:string,provisional:bool,reason:string,closed_at:int,closed_by:int,start_date:string,events:array<int,array<string,mixed>>,summary:array<string,array{count:int,amount:int}>}
 	 * @throws SyncException When the date is invalid.
 	 */
@@ -421,7 +425,8 @@ final class Ledger {
 		if ( '' === $report['reason'] ) {
 			$report['reason'] = 'Chưa chốt sổ: số liệu tạm tính.';
 		}
-		$events            = $this->collect( min( $end, time() ), true, $from );
+		$until             = min( $end, time() );
+		$events            = $date === $this->next_to_close() ? $this->collect( $until, false ) : $this->collect( $until, true, $from );
 		$report['events']  = $this->with_orders( $events );
 		$report['summary'] = self::summarize( $report['events'] );
 		return $report;
@@ -520,8 +525,8 @@ final class Ledger {
 	 * ------------------------------------------------------------------ */
 
 	/**
-	 * Events for a day. Closing ($preview false) uses the ledger rules; a
-	 * preview only looks at what happened during the day itself.
+	 * Events for a day. Closing ($preview false) uses the ledger rules (also for the provisional report of the next
+	 * day to close); a preview only looks at what happened during the day itself.
 	 *
 	 * @return array<int,array{event:string,order_sn:string,ref_sn:string,event_time:int,amount:int|null,invoice_date:string|null,detail:array<string,mixed>}>
 	 * @throws SyncException On invalid dates.

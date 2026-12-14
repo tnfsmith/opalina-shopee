@@ -132,6 +132,9 @@ final class WorkbooksTest extends TestCase {
 	public function test_filenames(): void {
 		$this->assertSame( 'shopee-ke-toan-2026-12-12.xlsx', Workbooks::accounting_filename( '2026-12-12', false ) );
 		$this->assertSame( 'shopee-ke-toan-2026-12-12-tam-tinh.xlsx', Workbooks::accounting_filename( '2026-12-12', true ) );
+		// Tạm tính: tên file mang giờ phút giây lúc đếm (giờ Việt Nam); file đã chốt thì không.
+		$this->assertSame( 'shopee-ke-toan-2026-12-12-tam-tinh-083005.xlsx', Workbooks::accounting_filename( '2026-12-12', true, 1797039005 ) );
+		$this->assertSame( 'shopee-ke-toan-2026-12-12.xlsx', Workbooks::accounting_filename( '2026-12-12', false, 1797039005 ) );
 		$this->assertSame( 'shopee-tong-hop-2026-12-01_2026-12-12.xlsx', Workbooks::summary_filename( '2026-12-01', '2026-12-12' ) );
 	}
 
@@ -154,7 +157,7 @@ final class WorkbooksTest extends TestCase {
 		$without = self::sheets( Workbooks::accounting( self::sample_report(), 'Opalina (123)', false )->build() );
 
 		$this->assertCount( 5, $with );
-		$this->assertStringContainsString( 'Đã chốt sổ lúc', $with[0] );
+		$this->assertStringContainsString( 'Đã chốt sổ lúc 00:00:00 13/12/2026', $with[0] );
 		$this->assertStringContainsString( 'get_escrow_detail', $with[0] );
 		// Tên cột theo báo cáo đơn hàng của Seller Center; trang cuối đối chiếu từng cột với API Shopee.
 		foreach ( [ 'Mã đơn hàng', 'SKU phân loại hàng', 'Giá ưu đãi', 'Tổng giá bán (sản phẩm)', 'Mã giảm giá của Shop', 'Tổng số tiền người mua thanh toán', 'get_order_detail (chưa có escrow)' ] as $title ) {
@@ -177,6 +180,22 @@ final class WorkbooksTest extends TestCase {
 		// 199.000 xuất hiện 2 lần: đơn giá dòng 1 và tiền hoàn (chỉ dòng 1).
 		$this->assertSame( 2, substr_count( $with[3], '<v>199000</v>' ) );
 		$this->assertStringContainsString( 'điều chỉnh giảm', $with[3] );
+	}
+
+	public function test_provisional_workbook_gives_the_moment_to_the_second(): void {
+		if ( ! class_exists( \ZipArchive::class ) ) {
+			$this->markTestSkipped( 'ZipArchive không có.' );
+		}
+		$report                = self::sample_report();
+		$report['status']      = Ledger::STATUS_OPEN;
+		$report['provisional'] = true;
+		$report['reason']      = 'Ngày chưa kết thúc: số liệu tạm tính đến hiện tại.';
+		$report['closed_at']   = 0;
+		$xlsx                  = Workbooks::accounting( $report, 'Opalina (123)', false, 1797039005 );
+		$first                 = self::sheets( $xlsx->build() )[0];
+		$this->assertStringContainsString( 'TẠM TÍNH lúc 08:30:05 12/12/2026, chưa chốt sổ. Ngày chưa kết thúc', $first );
+		// "Xuất lúc" là ô ngày giờ thật, hiện "hh:mm:ss dd/mm/yyyy" (kiểu 11).
+		$this->assertMatchesRegularExpression( '/<c r="B\d+" s="11"><v>46368\.354224537/', $first );
 	}
 
 	/**
