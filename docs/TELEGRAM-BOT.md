@@ -171,7 +171,7 @@ Mã lỗi:
 |---|---|
 | 400 | Ngày sai định dạng hoặc khoảng ngày quá dài |
 | 401 | Thiếu khóa, sai khóa hoặc khóa đã bị thu hồi |
-| 429 | Một địa chỉ IP gửi sai khóa quá 20 lần trong 15 phút. Chờ 15 phút. |
+| 429 | Một địa chỉ IP gửi sai khóa quá 20 lần trong 15 phút. Chờ 15 phút. Khóa đúng không bao giờ bị chặn, nên bot nhận 429 nghĩa là khóa của bot sai. Website đi qua Cloudflare: từ 0.10.4 plugin đếm theo IP thật của người gọi (SETUP.md mục 11). |
 | 503 | Website chưa có dữ liệu shop Shopee |
 
 ## 8. Xử lý sự cố

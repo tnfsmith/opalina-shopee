@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.10.4] – beta
+
+### Fixed
+
+- Sổ kế toán chờ escrow theo thời gian, không theo số lần gọi (issue #7). Ở 0.10.2, mọi lỗi của cả lô `get_escrow_detail_batch` đều tính là một lượt. Plugin thử lại sau 2–5 phút, nên một đợt Shopee giới hạn tốc độ hoặc mạng chập chờn 10–25 phút đủ dùng hết 5 lượt. Khi đó ngày được chốt cố định theo giá `get_order_detail`: dòng combo theo giá gốc, không có voucher và Shopee Xu. Từ bản này:
+  - Mỗi đơn chỉ tính tối đa 1 lượt mỗi giờ khi lỗi bền (thiếu quyền API, Shopee báo lỗi riêng cho đơn), tức khoảng 4 giờ mới hết 5 lượt.
+  - Lỗi tạm thời (giới hạn tốc độ, mạng, 5xx, Shopee bảo trì) chỉ tính 1 lượt mỗi 6 giờ. Lỗi kéo dài thì sau khoảng 24 giờ sổ vẫn chốt, không kẹt mãi như 0.10.1.
+  - Lỗi token không tính lượt: khi đó đồng bộ đơn cũng dừng nên sổ vẫn chờ.
+  - Trong một lượt chạy, mỗi đơn chỉ được gọi một lần. Hàng đợi ưu tiên đơn chưa lỗi lần nào, nên vài đơn Shopee liên tục từ chối không chặn các đơn khác.
+  - Bảng đơn hàng có thêm cột `escrow_failed_at` (CSDL phiên bản 3, tự nâng cấp khi cập nhật plugin).
+- Bộ đếm sai khóa của API bot và nhật ký push dùng IP thật của người gọi khi website đi qua Cloudflare (issue #8). Header `CF-Connecting-IP` chỉ được tin khi yêu cầu đến từ một dải IP của Cloudflare, nên gọi thẳng vào máy chủ với header giả không có tác dụng. Danh sách dải IP đổi được qua filter `opl_shopee_trusted_proxies`. Hướng dẫn cấu hình OpenLiteSpeed để cả website thấy IP thật ở SETUP.md mục 11.
+- Bot mẫu `docs/telegram-worker.js`: gọi website với `cache: 'no-store'` và `redirect: 'manual'`, không gửi khóa theo chuyển hướng sang địa chỉ khác, và báo rõ khi WP_BASE bị chuyển hướng.
+
+### Tests
+
+- `LedgerTest::test_escrow_attempts_count_by_time`: 10 lỗi tạm thời trong 30 phút chỉ tính 1 lượt, ngày vẫn chờ escrow; lỗi bền mỗi giờ đủ 5 lượt thì ngày chốt theo `get_order_detail`; lỗi tạm thời chỉ tính lại sau 6 giờ.
+- `LedgerTest::test_escrow_queue_order`, `EscrowSyncTest` (phân loại lỗi), `ClientIpTest` (dải IPv4/IPv6, header giả bị bỏ qua).
+
 ## [0.10.3] – beta
 
 ### Fixed

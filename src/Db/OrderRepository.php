@@ -19,7 +19,18 @@ final class OrderRepository {
 	/** Đơn chưa thanh toán/đã hủy trước thanh toán không có escrow. */
 	const NO_ESCROW_STATUSES = [ 'UNPAID', 'PENDING' ];
 
+	/**
+	 * Lượt thử escrow tối đa của một đơn; hết lượt thì sổ kế toán thôi chờ và chốt theo get_order_detail.
+	 * Mỗi đơn chỉ tính tối đa một lượt trong mỗi khoảng ESCROW_GAP (lỗi bền) hoặc ESCROW_GAP_TRANSIENT (lỗi tạm thời),
+	 * nên giới hạn này là thời gian chứ không phải số lần gọi: khoảng 4 giờ lỗi bền, khoảng 24 giờ lỗi tạm thời.
+	 */
 	const MAX_ESCROW_ATTEMPTS = 5;
+
+	/** Lỗi bền (thiếu quyền API, Shopee báo lỗi riêng cho đơn): tối đa một lượt mỗi giờ. */
+	const ESCROW_GAP = 3600;
+
+	/** Lỗi tạm thời (giới hạn tốc độ, mạng, 5xx, Shopee bảo trì): tối đa một lượt mỗi 6 giờ. */
+	const ESCROW_GAP_TRANSIENT = 21600;
 
 	/** @var Logger */
 	private $log;
@@ -74,8 +85,9 @@ final class OrderRepository {
 				|| (int) $prev['update_time'] !== (int) $order['update_time']
 				|| $prev['order_status'] !== $order['order_status'];
 			if ( $changed ) {
-				$order['escrow_dirty']    = 1;
-				$order['escrow_attempts'] = 0;
+				$order['escrow_dirty']     = 1;
+				$order['escrow_attempts']  = 0;
+				$order['escrow_failed_at'] = 0;
 			}
 			Db::upsert( $table, $order, [ 'shop_id', 'order_sn' ] );
 
@@ -87,11 +99,13 @@ final class OrderRepository {
 	}
 
 	/**
-	 * Orders whose escrow should be (re)fetched.
+	 * Orders whose escrow should be (re)fetched: those never failed first (newest first), then the ones that failed
+	 * longest ago, so a few orders Shopee keeps refusing cannot hold up the rest.
 	 *
+	 * @param string[] $exclude Orders already tried in this run.
 	 * @return string[]
 	 */
-	public function escrow_queue( int $shop_id, int $limit ): array {
+	public function escrow_queue( int $shop_id, int $limit, array $exclude = [] ): array {
 		global $wpdb;
 		$table = Tables::name( 'orders' );
 		$skip  = Db::placeholders( self::NO_ESCROW_STATUSES );
@@ -104,12 +118,12 @@ final class OrderRepository {
 				)
 			)
 		);
-		$col = $wpdb->get_col(
+		$exclude = array_values( array_map( 'strval', $exclude ) );
+		$not_in  = $exclude ? ' AND order_sn NOT IN (' . Db::placeholders( $exclude ) . ')' : '';
+		$col     = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT order_sn FROM {$table} WHERE shop_id = %d AND escrow_dirty = 1 AND escrow_attempts < %d ORDER BY update_time DESC LIMIT %d",
-				$shop_id,
-				self::MAX_ESCROW_ATTEMPTS,
-				$limit
+				"SELECT order_sn FROM {$table} WHERE shop_id = %d AND escrow_dirty = 1 AND escrow_attempts < %d{$not_in} ORDER BY escrow_failed_at, update_time DESC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $not_in chỉ chứa placeholder.
+				array_merge( [ $shop_id, self::MAX_ESCROW_ATTEMPTS ], $exclude, [ $limit ] )
 			)
 		);
 		return array_map( 'strval', (array) $col );
@@ -127,7 +141,7 @@ final class OrderRepository {
 		Db::check(
 			$wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$orders} SET escrow_dirty = 0, escrow_attempts = 0, escrow_synced_at = %d WHERE shop_id = %d AND order_sn = %s",
+					"UPDATE {$orders} SET escrow_dirty = 0, escrow_attempts = 0, escrow_failed_at = 0, escrow_synced_at = %d WHERE shop_id = %d AND order_sn = %s",
 					time(),
 					$shop_id,
 					$row['order_sn']
@@ -138,20 +152,28 @@ final class OrderRepository {
 	}
 
 	/**
+	 * Count a failed escrow fetch, at most once per order in each gap: ESCROW_GAP for a lasting error, the longer
+	 * ESCROW_GAP_TRANSIENT for a passing one. A burst of retries in a few minutes is one attempt, so the books keep
+	 * waiting for Shopee's prices instead of closing on get_order_detail.
+	 *
 	 * @param string[] $order_sns Orders whose escrow could not be fetched.
+	 * @param bool     $lasting   false for a passing error (rate limit, network, 5xx, maintenance).
+	 * @param int|null $now       Unix time (tests).
 	 */
-	public function escrow_failed( array $order_sns, int $shop_id ): void {
+	public function escrow_failed( array $order_sns, int $shop_id, bool $lasting = true, ?int $now = null ): void {
 		global $wpdb;
 		if ( ! $order_sns ) {
 			return;
 		}
+		$now    = $now ?? time();
+		$gap    = $lasting ? self::ESCROW_GAP : self::ESCROW_GAP_TRANSIENT;
 		$orders = Tables::name( 'orders' );
 		$in     = Db::placeholders( $order_sns );
 		Db::check(
 			$wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$orders} SET escrow_attempts = escrow_attempts + 1 WHERE shop_id = %d AND order_sn IN ({$in})",
-					array_merge( [ $shop_id ], array_values( $order_sns ) )
+					"UPDATE {$orders} SET escrow_attempts = escrow_attempts + 1, escrow_failed_at = %d WHERE shop_id = %d AND escrow_failed_at <= %d AND order_sn IN ({$in})",
+					array_merge( [ $now, $shop_id, $now - $gap ], array_values( $order_sns ) )
 				)
 			)
 		);

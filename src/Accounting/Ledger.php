@@ -237,7 +237,9 @@ final class Ledger {
 	/**
 	 * Bought orders, not yet invoiced, whose escrow (Shopee's item prices, the source of the Seller Center order
 	 * report) has not come while Shopee may still give it. A day waits for them so its invoice lines carry Shopee's
-	 * prices; after OrderRepository::MAX_ESCROW_ATTEMPTS failures the order's own prices are used.
+	 * prices; after OrderRepository::MAX_ESCROW_ATTEMPTS failures the order's own prices are used. Attempts are counted
+	 * at most once an hour (once every 6 hours for passing errors such as rate limits), so that is about 4 hours of
+	 * lasting errors, or about a day of passing ones, never a few minutes of retries.
 	 */
 	private function escrow_waiting( int $from, int $until ): int {
 		global $wpdb;

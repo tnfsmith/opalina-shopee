@@ -25,6 +25,7 @@ use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Export\Xlsx;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Support\ClientIp;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Support\Time;
@@ -174,8 +175,7 @@ final class BotController {
 			$this->by_key = true;
 			return true;
 		}
-		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$key   = 'opl_shopee_bot_fail_' . md5( $ip );
+		$key   = 'opl_shopee_bot_fail_' . md5( ClientIp::get() );
 		$fails = (int) get_transient( $key );
 		if ( $fails >= self::MAX_FAILS ) {
 			return new \WP_Error( 'opl_bot_throttled', 'Sai khóa API quá nhiều lần. Thử lại sau 15 phút.', [ 'status' => 429 ] );
