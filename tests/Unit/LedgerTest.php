@@ -215,6 +215,134 @@ final class LedgerTest extends TestCase {
 		$this->assertSame( [ 'order', 20000000, Rules::BUNDLE_NOTE ], [ $line['source'], $line['price'], $line['note'] ] );
 	}
 
+	/**
+	 * The Excel files of a realistic book: escrow prices with vouchers and Shopee Xu, a bundle deal, a COD order
+	 * whose escrow never came, a failed delivery and a partial return. Every part of each file must be well-formed
+	 * and no cell may fall outside its table. With OPL_XLSX_SAMPLES set (CI), the files are written there so they
+	 * can be opened in Excel.
+	 */
+	public function test_sample_workbooks(): void {
+		if ( ! class_exists( \ZipArchive::class ) || ! class_exists( \DOMDocument::class ) ) {
+			$this->markTestSkipped( 'Cần ZipArchive và DOM.' );
+		}
+		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+
+		$this->order( 'A1', '2026-12-10 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-10 09:02' ), 'payment_method' => 'ShopeePay', 'total_amount' => 37800000, 'recipient_name' => 'N***n A', 'recipient_phone' => '******89' ] );
+		$this->item( 'A1', 'SERUM-30', 2, 25000000, 19900000 );
+		$this->escrow(
+			'A1',
+			[
+				'buyer_total_amount' => 378000.0,
+				'coins'              => 5000.0,
+				'items'              => [
+					[
+						'item_name'                    => 'Serum dưỡng ẩm',
+						'item_sku'                     => 'SERUM',
+						'model_name'                   => '30ml',
+						'model_sku'                    => 'SERUM-30',
+						'activity_type'                => '',
+						'quantity_purchased'           => 2,
+						'original_price'               => 500000.0,
+						'discounted_price'             => 398000.0,
+						'discount_from_voucher_seller' => 20000.0,
+						'discount_from_voucher_shopee' => 10000.0,
+						'discount_from_coin'           => 5000.0,
+					],
+				],
+			]
+		);
+		$this->order( 'A2', '2026-12-10 10:00', 'SHIPPED', [ 'pay_time' => self::ts( '2026-12-10 10:01' ), 'payment_method' => 'Thẻ tín dụng', 'total_amount' => 29450000 ] );
+		$this->item( 'A2', 'SON', 1, 20000000, 0 );
+		$this->item( 'A2', 'KEM', 1, 15000000, 0 );
+		$this->escrow(
+			'A2',
+			[
+				'buyer_total_amount' => 294500,
+				'coins'              => 3000,
+				'items'              => [
+					[
+						'item_name'          => 'Son lì',
+						'item_sku'           => 'SON',
+						'activity_type'      => 'bundle_deal',
+						'quantity_purchased' => 1,
+						'original_price'     => 200000,
+						'discounted_price'   => 170000,
+						'discount_from_coin' => 0,
+					],
+					[
+						'item_name'          => 'Kem "chống nắng" <SPF50>',
+						'item_sku'           => 'KEM',
+						'activity_type'      => 'bundle_deal',
+						'quantity_purchased' => 1,
+						'original_price'     => 150000,
+						'discounted_price'   => 127500,
+						'discount_from_coin' => 0,
+					],
+				],
+			]
+		);
+		$this->order( 'A3', '2026-12-10 11:00', 'READY_TO_SHIP', [ 'cod' => 1, 'payment_method' => 'Thanh toán khi nhận hàng', 'total_amount' => 30000000, 'escrow_dirty' => 1, 'escrow_attempts' => 5 ] );
+		$this->item( 'A3', 'MASK', 3, 10000000, 0 );
+
+		$this->assertSame( '', $ledger->close_until( '2026-12-10' )['blocked'] );
+		$this->ret( 'R1', 'A1', '2026-12-11 10:00', 18900000, 1 );
+		$this->update( 'A2', [ 'order_status' => 'CANCELLED', 'update_time' => self::ts( '2026-12-11 15:00' ), 'pickup_done_time' => self::ts( '2026-12-10 16:00' ), 'cancel_reason' => 'Failed Delivery', 'cancel_by' => 'system' ] );
+		$this->assertSame( [ '2026-12-11' ], $ledger->close_until( '2026-12-11' )['closed'] );
+
+		$files = [
+			Workbooks::accounting_filename( '2026-12-10', false ) => Workbooks::accounting( $ledger->day_report( '2026-12-10' ), 'Opalina (#1)', true )->build(),
+			Workbooks::accounting_filename( '2026-12-11', false ) => Workbooks::accounting( $ledger->day_report( '2026-12-11' ), 'Opalina (#1)', false )->build(),
+			Workbooks::accounting_filename( '2026-12-12', true ) => Workbooks::accounting( $ledger->day_report( '2026-12-12' ), 'Opalina (#1)', false )->build(),
+			Workbooks::summary_filename( '2026-12-10', '2026-12-11' ) => Workbooks::summary( new Activity( self::SHOP ), '2026-12-10', '2026-12-11', 'Opalina (#1)', true )->build(),
+		];
+		$parts = [];
+		foreach ( $files as $name => $bytes ) {
+			$parts[ $name ] = self::check_workbook( $name, $bytes );
+		}
+
+		// Trang "Xuất hóa đơn" ngày 10/12: tên cột theo báo cáo đơn hàng Seller Center, mỗi sản phẩm một dòng.
+		$invoice = $parts['shopee-ke-toan-2026-12-10.xlsx'][1];
+		$this->assertSame(
+			[ 'STT đơn', 'Mã đơn hàng', 'Ngày đặt hàng', 'Thời gian đơn hàng được thanh toán', 'Phương thức thanh toán', 'SKU sản phẩm', 'SKU phân loại hàng', 'Tên sản phẩm', 'Tên phân loại hàng', 'Số lượng', 'Giá gốc', 'Giá ưu đãi', 'Tổng giá bán (sản phẩm)', 'Mã giảm giá của Shop', 'Mã giảm giá của Shopee', 'Shopee Xu', 'Tiền hàng của đơn', 'Tổng số tiền người mua thanh toán', 'Nguồn số liệu', 'Ghi chú', 'Tên đăng nhập người mua', 'Người nhận', 'SĐT người nhận', 'Địa chỉ người nhận' ],
+			self::header( $invoice )
+		);
+		$this->assertSame( 4, self::data_rows( $invoice ) );
+		$this->assertStringContainsString( '<v>250000</v>', $invoice ); // Giá gốc A1 = 500.000 / 2.
+		$this->assertStringContainsString( '<v>199000</v>', $invoice ); // Giá ưu đãi A1 = 398.000 / 2.
+		$this->assertStringContainsString( '<v>378000</v>', $invoice ); // buyer_total_amount A1.
+		$this->assertStringContainsString( 'Shopee Xu cả đơn: 3.000 ₫', $invoice );
+		$this->assertStringContainsString( 'get_order_detail (chưa có escrow)', $invoice );
+		$this->assertStringContainsString( Rules::BUNDLE_NOTE, $invoice );
+		$this->assertStringContainsString( 'Kem &quot;chống nắng&quot; &lt;SPF50&gt;', $invoice );
+		$this->assertStringContainsString( '******89', $invoice );
+
+		// Ngày 11/12: A2 giao thất bại (hủy HĐ 297.500), A1 trả 1/2 (HĐ điều chỉnh giảm 189.000).
+		$day11 = $parts['shopee-ke-toan-2026-12-11.xlsx'];
+		$this->assertSame( 1, self::data_rows( $day11[2] ) );
+		$this->assertStringContainsString( '<v>297500</v>', $day11[2] );
+		$this->assertStringContainsString( 'Giao thất bại', $day11[2] );
+		$this->assertSame( 1, self::data_rows( $day11[3] ) );
+		$this->assertStringContainsString( 'điều chỉnh giảm', $day11[3] );
+		$this->assertStringNotContainsString( '******89', implode( '', $day11 ) );
+
+		// Ngày chưa chốt: file tạm tính.
+		$this->assertStringContainsString( 'TẠM TÍNH', $parts['shopee-ke-toan-2026-12-12-tam-tinh.xlsx'][0] );
+
+		// Tổng hợp: đơn mới tính theo tiền người mua trả (total_amount): 378.000 + 294.500 + 300.000.
+		$summary = $parts['shopee-tong-hop-2026-12-10_2026-12-11.xlsx'];
+		$this->assertCount( 5, $summary );
+		$this->assertStringContainsString( '<v>972500</v>', $summary[0] );
+		$this->assertSame( [ 'Mã đơn', 'Thời gian đặt', 'Thời gian thanh toán', 'Trạng thái hiện tại', 'Thanh toán', 'Số SP', 'Người mua trả', 'Tên đăng nhập người mua', 'Người nhận' ], self::header( $summary[2] ) );
+		$this->assertSame( 3, self::data_rows( $summary[2] ) );
+
+		$dir = (string) getenv( 'OPL_XLSX_SAMPLES' );
+		if ( '' !== $dir && is_dir( $dir ) ) {
+			foreach ( $files as $name => $bytes ) {
+				file_put_contents( $dir . '/' . $name, $bytes );
+			}
+		}
+	}
+
 	public function test_synced_to(): void {
 		$GLOBALS['opl_test_options']['opl_shopee_state_live_1_returns_incremental'] = [ 'last_to' => 1797140000 ];
 		unset( $GLOBALS['opl_test_options']['opl_shopee_state_live_1_orders_incremental'] );
@@ -333,5 +461,120 @@ final class LedgerTest extends TestCase {
 			$out[ $e['order_sn'] ] = $e;
 		}
 		return $out;
+	}
+
+	/**
+	 * Store an order's get_escrow_detail as EscrowMapper does (raw JSON, buyer total in minor units).
+	 *
+	 * @param array<string,mixed> $income order_income.
+	 */
+	private function escrow( string $sn, array $income ): void {
+		$this->db->insert(
+			'wp_opl_shopee_order_income',
+			[
+				'shop_id'            => self::SHOP,
+				'order_sn'           => $sn,
+				'buyer_total_amount' => (int) round( (float) $income['buyer_total_amount'] * 100 ),
+				'raw'                => (string) json_encode(
+					[
+						'order_sn'     => $sn,
+						'order_income' => $income,
+					]
+				),
+			]
+		);
+	}
+
+	/**
+	 * Open an .xlsx, check that every part is well-formed XML and that no cell lies right of its sheet's header.
+	 *
+	 * @return array<int,string> Sheet XML in order.
+	 */
+	private function check_workbook( string $name, string $bytes ): array {
+		$file = (string) tempnam( sys_get_temp_dir(), 'xlsx' );
+		file_put_contents( $file, $bytes );
+		$zip = new \ZipArchive();
+		$this->assertTrue( true === $zip->open( $file ), $name );
+		for ( $i = 0; $i < $zip->numFiles; $i++ ) {
+			$dom = new \DOMDocument();
+			$this->assertTrue( $dom->loadXML( (string) $zip->getFromIndex( $i ) ), $name . ': ' . $zip->getNameIndex( $i ) );
+		}
+		$sheets = [];
+		for ( $n = 1; false !== $zip->locateName( 'xl/worksheets/sheet' . $n . '.xml' ); $n++ ) {
+			$sheets[] = (string) $zip->getFromName( 'xl/worksheets/sheet' . $n . '.xml' );
+		}
+		$this->assertSame( count( $sheets ), substr_count( (string) $zip->getFromName( 'xl/workbook.xml' ), '<sheet ' ), $name );
+		$zip->close();
+		unlink( $file );
+		foreach ( $sheets as $k => $xml ) {
+			$rows  = self::rows( $xml );
+			$head  = self::header_index( $rows );
+			$width = $head < 0 ? 2 : count( $rows[ $head ] );
+			foreach ( $rows as $cells ) {
+				foreach ( $cells as $cell ) {
+					$this->assertLessThanOrEqual( $width, self::col_index( $cell['r'] ), $name . ', trang ' . ( $k + 1 ) . ', ô ' . $cell['r'] );
+				}
+			}
+		}
+		return $sheets;
+	}
+
+	/**
+	 * @return array<int,array<int,array{r:string,s:string,text:string}>>
+	 */
+	private static function rows( string $xml ): array {
+		$dom = new \DOMDocument();
+		$dom->loadXML( $xml );
+		$out = [];
+		foreach ( $dom->getElementsByTagName( 'row' ) as $row ) {
+			$cells = [];
+			foreach ( $row->getElementsByTagName( 'c' ) as $c ) {
+				$cells[] = [
+					'r'    => $c->getAttribute( 'r' ),
+					's'    => $c->getAttribute( 's' ),
+					'text' => $c->textContent,
+				];
+			}
+			$out[] = $cells;
+		}
+		return $out;
+	}
+
+	/**
+	 * The table's header row: the first row in the header style.
+	 *
+	 * @param array<int,array<int,array{r:string,s:string,text:string}>> $rows Rows.
+	 */
+	private static function header_index( array $rows ): int {
+		foreach ( $rows as $i => $cells ) {
+			if ( $cells && '1' === $cells[0]['s'] ) {
+				return $i;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * @return string[]
+	 */
+	private static function header( string $xml ): array {
+		$rows = self::rows( $xml );
+		$i    = self::header_index( $rows );
+		return $i < 0 ? [] : array_column( $rows[ $i ], 'text' );
+	}
+
+	private static function data_rows( string $xml ): int {
+		$rows = self::rows( $xml );
+		$i    = self::header_index( $rows );
+		return $i < 0 ? 0 : count( $rows ) - $i - 1;
+	}
+
+	/** 1-based column of a cell reference ("A1" → 1, "AA7" → 27). */
+	private static function col_index( string $ref ): int {
+		$n = 0;
+		foreach ( str_split( (string) preg_replace( '/\d+/', '', $ref ) ) as $ch ) {
+			$n = $n * 26 + ord( $ch ) - 64;
+		}
+		return $n;
 	}
 }

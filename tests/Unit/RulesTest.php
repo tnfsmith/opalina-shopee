@@ -113,6 +113,27 @@ final class RulesTest extends TestCase {
 		$this->assertSame( 79800000, Rules::lines_total( $lines ) );
 	}
 
+	public function test_bundle_deal_line_leaves_coins_to_the_order(): void {
+		// Shopee: discount_from_coin của sản phẩm combo luôn là 0; Xu của cả đơn ở order_income.coins.
+		$item  = [
+			'item_name'          => 'Son',
+			'item_sku'           => 'SON',
+			'activity_type'      => ' bundle_deal',
+			'quantity_purchased' => 1,
+			'original_price'     => 200000,
+			'discounted_price'   => 170000,
+			'discount_from_coin' => 0,
+		];
+		$lines = Rules::escrow_lines( [ $item, array_merge( $item, [ 'activity_type' => 'add_on_deal' ] ) ], 1500000 );
+		$this->assertNull( $lines[0]['coins'] );
+		$this->assertStringContainsString( '15.000 ₫', $lines[0]['note'] );
+		$this->assertStringContainsString( 'order_income.coins', $lines[0]['note'] );
+		$this->assertSame( [ 0, '' ], [ $lines[1]['coins'], $lines[1]['note'] ] );
+		$this->assertSame( 17000000, $lines[0]['total'] );
+		// Đơn không dùng Xu: ghi chú không nêu số tiền.
+		$this->assertStringNotContainsString( '₫', Rules::escrow_lines( [ $item ], 0 )[0]['note'] );
+	}
+
 	public function test_return_lines_from_api_entry(): void {
 		$lines = Rules::return_lines(
 			[

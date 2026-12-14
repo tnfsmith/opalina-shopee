@@ -24,6 +24,7 @@ use Opalina\ShopeeSync\Db\OrderRepository;
 use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Support\Time;
 use Opalina\ShopeeSync\Sync\StateStore;
@@ -563,7 +564,7 @@ final class Ledger {
 			$sn     = (string) $row['order_sn'];
 			$paid   = $income[ $sn ] ?? null;
 			$escrow = null !== $paid && [] !== $paid['items'];
-			$lines  = $escrow ? Rules::escrow_lines( $paid['items'] ) : Rules::invoice_lines( $items[ $sn ] ?? [] );
+			$lines  = $escrow ? Rules::escrow_lines( $paid['items'], $paid['coins'] ) : Rules::invoice_lines( $items[ $sn ] ?? [] );
 			$amount = Rules::lines_total( $lines );
 			$amount = null !== $amount ? $amount : ( null === $row['total_amount'] ? null : (int) $row['total_amount'] );
 			$out[]  = [
@@ -717,10 +718,11 @@ final class Ledger {
 	}
 
 	/**
-	 * Escrow of these orders: order_income.items[] of get_escrow_detail and what the buyer paid.
+	 * Escrow of these orders: order_income.items[] of get_escrow_detail, what the buyer paid and the order's
+	 * Shopee Xu (order_income.coins).
 	 *
 	 * @param string[] $order_sns Order numbers.
-	 * @return array<string,array{items:array<int,mixed>,buyer_total:int|null}>
+	 * @return array<string,array{items:array<int,mixed>,buyer_total:int|null,coins:int|null}>
 	 */
 	private function income_for( array $order_sns ): array {
 		global $wpdb;
@@ -737,6 +739,7 @@ final class Ledger {
 				$out[ $sn ] = [
 					'items'       => $items,
 					'buyer_total' => null === $row['buyer_total_amount'] ? null : (int) $row['buyer_total_amount'],
+					'coins'       => is_array( $raw ) ? Money::minor_or_null( $raw['order_income']['coins'] ?? null ) : null,
 				];
 			}
 		}

@@ -24,6 +24,18 @@ final class GitHubUpdater {
 		add_filter( 'plugins_api', [ $this, 'details' ], 20, 3 );
 		add_filter( 'upgrader_pre_download', [ $this, 'download' ], 10, 3 );
 		add_action( 'upgrader_process_complete', [ $this, 'flush' ], 10, 0 );
+		// Trước wp_update_plugins (cùng hook, ưu tiên 10) để "Kiểm tra lại" hỏi GitHub ngay.
+		add_action( 'load-update-core.php', [ $this, 'force_check' ], 1, 0 );
+	}
+
+	/**
+	 * Dashboard → Updates → "Check again" (update-core.php?force-check=1): forget the cached release so the check
+	 * asks GitHub now instead of waiting up to 6 hours.
+	 */
+	public function force_check(): void {
+		if ( isset( $_GET['force-check'] ) && current_user_can( 'update_plugins' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ xóa bộ đệm kiểm tra cập nhật, như nút của WordPress.
+			$this->flush();
+		}
 	}
 
 	public static function slug(): string {

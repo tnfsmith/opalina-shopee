@@ -189,6 +189,7 @@ final class BotController {
 			return $this->no_shop();
 		}
 		$yesterday = Ledger::shift( Ledger::today(), -1 );
+		$reason    = $ledger->readiness( $yesterday );
 		return rest_ensure_response(
 			[
 				'version'          => OPL_SHOPEE_VERSION,
@@ -198,8 +199,8 @@ final class BotController {
 				'start_date'       => $ledger->start_date(),
 				'last_closed'      => $ledger->last_closed(),
 				'next_to_close'    => $ledger->next_to_close(),
-				'yesterday_ready'  => '' === $ledger->readiness( $yesterday ),
-				'yesterday_reason' => $ledger->readiness( $yesterday ),
+				'yesterday_ready'  => '' === $reason,
+				'yesterday_reason' => $reason,
 				'include_buyer'    => $this->with_buyer(),
 				'synced_to'        => $ledger->synced_to(),
 			]

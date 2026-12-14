@@ -7,6 +7,8 @@
 
 namespace Opalina\ShopeeSync\Rest;
 
+use Opalina\ShopeeSync\Support\Download;
+
 defined( 'ABSPATH' ) || exit;
 
 final class FileResponse extends \WP_REST_Response {
@@ -38,6 +40,7 @@ final class FileResponse extends \WP_REST_Response {
 			return (bool) $served;
 		}
 		$name = preg_replace( '/[^A-Za-z0-9._-]/', '-', $result->filename );
+		Download::clean_buffers();
 		header( 'Content-Type: ' . $result->mime );
 		header( 'Content-Disposition: attachment; filename="' . $name . '"' );
 		header( 'Content-Length: ' . strlen( $result->content ) );

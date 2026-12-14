@@ -139,7 +139,7 @@ final class Workbooks {
 		[ 'Tổng giá bán (sản phẩm)', 'v2.payment.get_escrow_detail', 'order_income.items[].discounted_price' ],
 		[ 'Mã giảm giá của Shop', 'v2.payment.get_escrow_detail', 'order_income.items[].discount_from_voucher_seller' ],
 		[ 'Mã giảm giá của Shopee', 'v2.payment.get_escrow_detail', 'order_income.items[].discount_from_voucher_shopee' ],
-		[ 'Shopee Xu', 'v2.payment.get_escrow_detail', 'order_income.items[].discount_from_coin' ],
+		[ 'Shopee Xu', 'v2.payment.get_escrow_detail', 'order_income.items[].discount_from_coin; dòng combo (activity_type = bundle_deal) Shopee trả 0 nên để trống, Ghi chú nêu order_income.coins của cả đơn' ],
 		[ 'Tiền hàng của đơn', 'Tính từ get_escrow_detail', 'Tổng các dòng "Tổng giá bán (sản phẩm)" của đơn' ],
 		[ 'Tổng số tiền người mua thanh toán', 'v2.payment.get_escrow_detail', 'order_income.buyer_total_amount' ],
 		[ 'Khi chưa có escrow', 'v2.order.get_order_detail', 'item_list[].item_sku, model_sku, item_name, model_name, model_quantity_purchased, model_original_price, model_discounted_price; total_amount' ],
