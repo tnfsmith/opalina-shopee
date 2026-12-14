@@ -12,6 +12,7 @@ use Opalina\ShopeeSync\Accounting\Activity;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Rules;
 use Opalina\ShopeeSync\Accounting\Workbooks;
+use Opalina\ShopeeSync\Db\OrderRepository;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -39,7 +40,7 @@ final class LedgerTest extends TestCase {
 		$GLOBALS['wpdb']          = $this->db;
 		$GLOBALS['opl_test_options'] = [];
 		$p                        = 'wp_opl_shopee_';
-		$this->db->exec( "CREATE TABLE {$p}orders (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, order_status TEXT, currency TEXT DEFAULT 'VND', total_amount INTEGER, cod INTEGER DEFAULT 0, payment_method TEXT DEFAULT '', create_time INTEGER, update_time INTEGER, pay_time INTEGER, pickup_done_time INTEGER, cancel_by TEXT DEFAULT '', cancel_reason TEXT DEFAULT '', buyer_cancel_reason TEXT DEFAULT '', buyer_username TEXT DEFAULT '', recipient_name TEXT DEFAULT '', recipient_phone TEXT DEFAULT '', recipient_full_address TEXT DEFAULT '', item_count INTEGER DEFAULT 0, escrow_dirty INTEGER DEFAULT 0, escrow_attempts INTEGER DEFAULT 0)" );
+		$this->db->exec( "CREATE TABLE {$p}orders (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, order_status TEXT, currency TEXT DEFAULT 'VND', total_amount INTEGER, cod INTEGER DEFAULT 0, payment_method TEXT DEFAULT '', create_time INTEGER, update_time INTEGER, pay_time INTEGER, pickup_done_time INTEGER, cancel_by TEXT DEFAULT '', cancel_reason TEXT DEFAULT '', buyer_cancel_reason TEXT DEFAULT '', buyer_username TEXT DEFAULT '', recipient_name TEXT DEFAULT '', recipient_phone TEXT DEFAULT '', recipient_full_address TEXT DEFAULT '', item_count INTEGER DEFAULT 0, escrow_dirty INTEGER DEFAULT 0, escrow_attempts INTEGER DEFAULT 0, escrow_failed_at INTEGER DEFAULT 0)" );
 		$this->db->exec( "CREATE TABLE {$p}order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, line_no INTEGER, item_name TEXT, item_sku TEXT DEFAULT '', model_name TEXT DEFAULT '', model_sku TEXT DEFAULT '', sku TEXT DEFAULT '', quantity INTEGER, original_price INTEGER, discounted_price INTEGER)" );
 		$this->db->exec( "CREATE TABLE {$p}order_income (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_sn TEXT, buyer_total_amount INTEGER, raw TEXT, UNIQUE (shop_id, order_sn))" );
 		$this->db->exec( "CREATE TABLE {$p}returns (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, return_sn TEXT, order_sn TEXT, status TEXT, reason TEXT DEFAULT '', text_reason TEXT DEFAULT '', refund_amount INTEGER, create_time INTEGER, update_time INTEGER, item_count INTEGER DEFAULT 0, buyer_username TEXT DEFAULT '', raw TEXT)" );
@@ -213,6 +214,66 @@ final class LedgerTest extends TestCase {
 		$this->assertSame( [ '2026-12-06' ], $ledger->close_until( '2026-12-06' )['closed'] );
 		$line = $ledger->day_report( '2026-12-06' )['events'][0]['detail']['lines'][0];
 		$this->assertSame( [ 'order', 20000000, Rules::BUNDLE_NOTE ], [ $line['source'], $line['price'], $line['note'] ] );
+	}
+
+	/**
+	 * Issue #7: escrow attempts count by time, not by calls. Ten passing errors in half an hour (rate limit, 5xx) are
+	 * one attempt, so the day keeps waiting for Shopee's prices; a lasting error (missing permission) still lets the
+	 * day close on get_order_detail after about four hours.
+	 */
+	public function test_escrow_attempts_count_by_time(): void {
+		$ledger = new Ledger( self::SHOP, 'live', new StateStore(), new Lock(), new Logger() );
+		$repo   = new OrderRepository( new Logger() );
+		$this->order( 'W', '2026-12-03 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-03 09:01' ), 'escrow_dirty' => 1 ] );
+		$this->item( 'W', 'KEM', 1, 20000000, 0 );
+		$t0 = self::ts( '2026-12-04 00:05' );
+
+		for ( $i = 0; $i < 10; $i++ ) {
+			$repo->escrow_failed( [ 'W' ], self::SHOP, false, $t0 + $i * 180 );
+		}
+		$repo->escrow_failed( [ 'W' ], self::SHOP, true, $t0 + 1800 );
+		$this->assertSame( 1, $this->attempts( 'W' ) );
+		$result = $ledger->close_until( '2026-12-03' );
+		$this->assertSame( '2026-12-03', $result['blocked'] );
+		$this->assertStringContainsString( 'escrow', $result['reason'] );
+
+		// Lỗi bền: một lượt mỗi giờ. Đủ 5 lượt (khoảng 4 giờ) thì ngày chốt theo get_order_detail.
+		foreach ( [ 3600, 3600 + 1800, 7200, 10800 ] as $after ) {
+			$repo->escrow_failed( [ 'W' ], self::SHOP, true, $t0 + $after );
+		}
+		$this->assertSame( 4, $this->attempts( 'W' ) );
+		$this->assertSame( '2026-12-03', $ledger->close_until( '2026-12-03' )['blocked'] );
+		$repo->escrow_failed( [ 'W' ], self::SHOP, true, $t0 + 14400 );
+		$this->assertSame( 5, $this->attempts( 'W' ) );
+		$this->assertSame( [ '2026-12-03' ], $ledger->close_until( '2026-12-03' )['closed'] );
+		$this->assertSame( 'order', $ledger->day_report( '2026-12-03' )['events'][0]['detail']['source'] );
+
+		// Lỗi tạm thời: một lượt mỗi 6 giờ.
+		$this->order( 'V', '2026-12-04 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-04 09:01' ), 'escrow_dirty' => 1 ] );
+		$t1 = self::ts( '2026-12-05 00:05' );
+		$repo->escrow_failed( [ 'V' ], self::SHOP, false, $t1 );
+		$repo->escrow_failed( [ 'V' ], self::SHOP, false, $t1 + 3 * 3600 );
+		$this->assertSame( 1, $this->attempts( 'V' ) );
+		$repo->escrow_failed( [ 'V' ], self::SHOP, false, $t1 + 6 * 3600 );
+		$this->assertSame( 2, $this->attempts( 'V' ) );
+	}
+
+	/**
+	 * The escrow queue takes orders never failed first (newest first), then those that failed longest ago, and skips
+	 * the orders already tried in the same run.
+	 */
+	public function test_escrow_queue_order(): void {
+		$repo = new OrderRepository( new Logger() );
+		$this->order( 'X1', '2026-12-05 08:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-05 08:01' ), 'escrow_dirty' => 1, 'escrow_attempts' => 2, 'escrow_failed_at' => self::ts( '2026-12-05 12:00' ) ] );
+		$this->order( 'X2', '2026-12-05 09:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-05 09:01' ), 'escrow_dirty' => 1, 'escrow_attempts' => 1, 'escrow_failed_at' => self::ts( '2026-12-05 10:00' ) ] );
+		$this->order( 'X3', '2026-12-05 07:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-05 07:01' ), 'escrow_dirty' => 1 ] );
+		$this->order( 'X4', '2026-12-05 11:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-05 11:01' ), 'escrow_dirty' => 1 ] );
+		$this->order( 'X5', '2026-12-05 06:00', 'READY_TO_SHIP', [ 'pay_time' => self::ts( '2026-12-05 06:01' ), 'escrow_dirty' => 1, 'escrow_attempts' => 5, 'escrow_failed_at' => self::ts( '2026-12-05 09:00' ) ] );
+		$this->order( 'X6', '2026-12-05 12:00', 'UNPAID', [ 'escrow_dirty' => 1 ] );
+
+		$this->assertSame( [ 'X4', 'X3', 'X2', 'X1' ], $repo->escrow_queue( self::SHOP, 20 ) );
+		$this->assertSame( [ 'X4', 'X3' ], $repo->escrow_queue( self::SHOP, 2 ) );
+		$this->assertSame( [ 'X2', 'X1' ], $repo->escrow_queue( self::SHOP, 20, [ 'X4', 'X3' ] ) );
 	}
 
 	/**
@@ -423,6 +484,10 @@ final class LedgerTest extends TestCase {
 				$over
 			)
 		);
+	}
+
+	private function attempts( string $sn ): int {
+		return (int) $this->db->get_var( $this->db->prepare( 'SELECT escrow_attempts FROM wp_opl_shopee_orders WHERE order_sn = %s', $sn ) );
 	}
 
 	/**

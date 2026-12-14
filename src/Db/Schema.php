@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '2';
+	const VERSION = '3';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -163,6 +163,7 @@ final class Schema {
 	raw longtext,
 	escrow_dirty tinyint(1) NOT NULL DEFAULT 1,
 	escrow_attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
+	escrow_failed_at int(10) unsigned NOT NULL DEFAULT 0,
 	escrow_synced_at int(10) unsigned DEFAULT NULL,
 	buyer_purged tinyint(1) NOT NULL DEFAULT 0,
 	synced_at int(10) unsigned NOT NULL DEFAULT 0,

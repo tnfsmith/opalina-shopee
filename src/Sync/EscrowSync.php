@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync\Sync;
 
+use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -15,6 +16,9 @@ final class EscrowSync {
 
 	/** Shopee khuyến nghị 1–20 đơn mỗi lần gọi batch. */
 	const BATCH = 20;
+
+	const LASTING   = 'lasting';
+	const TRANSIENT = 'transient';
 
 	/** @var Context */
 	private $ctx;
@@ -27,17 +31,24 @@ final class EscrowSync {
 	 * @return bool true when the queue is empty.
 	 */
 	public function run( int $deadline ): bool {
+		$tried = [];
 		while ( time() < $deadline ) {
-			$sns = $this->ctx->orders->escrow_queue( $this->ctx->shop_id, self::BATCH );
+			// Mỗi đơn tối đa một lần trong một lượt chạy: đơn lỗi không bị gọi lại ngay trong vài giây.
+			$sns = $this->ctx->orders->escrow_queue( $this->ctx->shop_id, self::BATCH, $tried );
 			if ( ! $sns ) {
 				return true;
 			}
+			$tried = array_merge( $tried, $sns );
 			try {
 				$entries = $this->ctx->api->escrow_detail_batch( $sns );
 			} catch ( \Throwable $e ) {
-				// Cả lô lỗi (quyền API, mạng, Shopee bảo trì...) vẫn tính là một lần thử: sổ kế toán chỉ chờ escrow
-				// tối đa OrderRepository::MAX_ESCROW_ATTEMPTS lần, sau đó chốt ngày theo get_order_detail.
-				$this->ctx->orders->escrow_failed( $sns, $this->ctx->shop_id );
+				// Cả lô lỗi: tính là một lượt thử của mỗi đơn, nhưng mỗi đơn tối đa một lượt mỗi giờ (lỗi bền như thiếu
+				// quyền API) hoặc mỗi 6 giờ (lỗi tạm thời: giới hạn tốc độ, mạng, Shopee bảo trì). Lỗi token không tính:
+				// khi đó đồng bộ đơn cũng dừng nên sổ kế toán vẫn chờ.
+				$kind = self::failure_kind( $e );
+				if ( '' !== $kind ) {
+					$this->ctx->orders->escrow_failed( $sns, $this->ctx->shop_id, self::LASTING === $kind );
+				}
 				throw $e;
 			}
 			$ok     = [];
@@ -70,5 +81,16 @@ final class EscrowSync {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * How a failure of a whole batch counts toward the escrow attempts: LASTING (wrong permission, bad request...),
+	 * TRANSIENT (rate limit, network, 5xx, maintenance) or '' for a token error, which stops the orders sync too.
+	 */
+	public static function failure_kind( \Throwable $e ): string {
+		if ( $e instanceof ApiException && $e->is_auth_error() ) {
+			return '';
+		}
+		return $e instanceof SyncException && $e->is_retryable() ? self::TRANSIENT : self::LASTING;
 	}
 }

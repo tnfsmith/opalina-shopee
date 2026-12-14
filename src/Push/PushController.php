@@ -13,6 +13,7 @@ namespace Opalina\ShopeeSync\Push;
 use Opalina\ShopeeSync\Api\Signer;
 use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Support\ClientIp;
 use Opalina\ShopeeSync\Sync\PushQueue;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -82,7 +83,7 @@ final class PushController {
 		if ( '' === $key || '' === $auth || strlen( $body ) > 65536 || ! $this->verified( $body, $key, $auth ) ) {
 			if ( ! get_transient( self::INVALID_LOG_THROTTLE ) ) {
 				set_transient( self::INVALID_LOG_THROTTLE, 1, 10 * MINUTE_IN_SECONDS );
-				$this->plugin->logger()->warning( 'push', 'Bỏ qua push không có chữ ký hợp lệ.', [ 'ip' => self::client_ip() ] );
+				$this->plugin->logger()->warning( 'push', 'Bỏ qua push không có chữ ký hợp lệ.', [ 'ip' => ClientIp::get() ] );
 			}
 			return $ok;
 		}
@@ -162,9 +163,5 @@ final class PushController {
 			return true;
 		}
 		return (bool) $served;
-	}
-
-	private static function client_ip(): string {
-		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 	}
 }

@@ -237,6 +237,8 @@ Menu **Shopee Sync → Báo cáo** có hai thẻ.
 
 **Chốt sổ.** Sau 0 giờ, khi đơn hàng và trả hàng đã đồng bộ qua hết ngày hôm trước, tác vụ **Chốt sổ kế toán** (30 phút một lần) tự chốt ngày đó. Ngày đã chốt được lưu lại và không thay đổi nữa, nên file Excel tải lại bao nhiêu lần cũng giống nhau. Một đơn chỉ được đưa vào danh sách xuất HĐ một lần. Ngày chưa chốt vẫn xem được, nhưng số liệu và tên file ghi **tạm tính**. Nếu đồng bộ bị dừng, sổ đứng ở ngày cuối cùng đủ dữ liệu; khi đồng bộ chạy lại, plugin chốt bù lần lượt từng ngày. Người có quyền `manage_options` cũng có thể bấm **Chốt sổ đến ngày này**.
 
+**Chờ giá escrow.** Giá trên hóa đơn lấy từ `get_escrow_detail`, giống báo cáo đơn hàng trên Seller Center. Đơn đã mua mà escrow chưa về thì sổ chờ, lý do ghi "Còn N đơn chờ dữ liệu escrow". Plugin thử lại liên tục, nhưng mỗi đơn chỉ tính tối đa 1 lượt mỗi giờ khi lỗi bền (thiếu quyền API, Shopee báo lỗi riêng cho đơn), và 1 lượt mỗi 6 giờ khi lỗi tạm thời (giới hạn tốc độ, mạng, Shopee bảo trì). Hết 5 lượt, tức khoảng 4 giờ lỗi bền hoặc khoảng 24 giờ lỗi tạm thời, sổ thôi chờ và chốt theo giá của `get_order_detail`, dòng combo có ghi chú. Lỗi token không tính lượt, vì khi đó đồng bộ đơn cũng dừng và sổ tự chờ.
+
 **Ngày bắt đầu sổ.** Mặc định là ngày đầu tiên plugin mở sổ cho shop (với shop Live là ngày kết nối Live). Muốn sổ bắt đầu từ một ngày trước đó thì đổi trong mục **Cách tính và ngày bắt đầu sổ** ở cuối thẻ Kế toán, trước lần chốt đầu tiên (sau 0 giờ hôm sau). Đơn đặt trước ngày bắt đầu sổ mà sau đó bị hủy hoặc trả hàng vẫn được liệt kê, kèm ghi chú để kế toán kiểm tra HĐ cũ.
 
 Sổ kế toán không bị xóa khi dùng **Xóa dữ liệu đã đồng bộ**. Sổ chỉ bị xóa khi gỡ plugin có bật xóa toàn bộ dữ liệu.
@@ -246,6 +248,14 @@ Sổ kế toán không bị xóa khi dùng **Xóa dữ liệu đã đồng bộ*
 Bot (chạy trên Cloudflare Workers) tự gửi file Excel kế toán mỗi sáng vào nhóm Telegram khi có phát sinh, và trả file theo lệnh `/baocao`, `/tonghop`. Bot dùng khóa API riêng tạo ở **Cài đặt → API cho bot**, chỉ đọc được các endpoint `/opalina-shopee/v1/bot/*`.
 
 Hướng dẫn từng bước và mã Worker mẫu: [`TELEGRAM-BOT.md`](TELEGRAM-BOT.md), [`telegram-worker.js`](telegram-worker.js).
+
+**Website đi qua Cloudflare.** Khi đó máy chủ thấy IP của Cloudflare thay vì IP của người gọi, nên bộ đếm sai khóa của API bot (20 lần trong 15 phút) bị dùng chung cho nhiều người. Từ 0.10.4, plugin lấy IP thật từ header `CF-Connecting-IP`, nhưng chỉ khi yêu cầu đến từ một dải IP của Cloudflare (header gửi từ nơi khác bị bỏ qua). Bot dùng khóa đúng không bao giờ bị chặn. Để cả website (Wordfence, WooCommerce, nhật ký máy chủ) thấy IP thật, nên cấu hình thêm ở máy chủ OpenLiteSpeed (CyberPanel):
+
+1. Mở OpenLiteSpeed WebAdmin (cổng 7080) → **Server Configuration → General → Use Client IP in Header**: chọn **Trusted IP Only**. Không chọn **Yes**, vì khi đó ai cũng giả được IP bằng header.
+2. **Server Configuration → Security → Access Control → Allowed List**: giữ `ALL`, thêm các dải IP ở https://www.cloudflare.com/ips/, mỗi dải có chữ `T` ở cuối, cách nhau bằng dấu phẩy, ví dụ `ALL, 173.245.48.0/20T, 103.21.244.0/22T, …`.
+3. **Graceful Restart**.
+
+Nếu Access Control đang có `deny ALL` thì hỏi người quản trị máy chủ trước: bật **Trusted IP Only** khi đó có thể làm khách bị lỗi 403.
 
 ## 12. Cập nhật plugin
 
@@ -294,6 +304,7 @@ Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bì
 | Báo lỗi `error_permission` / `error_auth` cho một nhóm API | App chưa được cấp quyền API đó trong Console. Bổ sung quyền rồi kết nối lại shop. |
 | Doanh thu thiếu ở đơn mới | Escrow chỉ có sau khi đơn được thanh toán; plugin tự lấy lại. Có thể chạy **Doanh thu & phí → Chạy ngay**. |
 | Sổ kế toán không tự chốt | Thẻ **Báo cáo → Kế toán** ghi lý do (thường là đơn hàng hoặc trả hàng chưa đồng bộ qua hết ngày). Cho đồng bộ chạy lại; sổ chốt bù trong vòng 30 phút. |
+| Sổ báo "Còn N đơn chờ dữ liệu escrow" lâu | Xem **Đồng bộ → Doanh thu & phí** và **Nhật ký**. Lỗi `error_permission` thì bổ sung quyền Payment API trong Console. Lỗi giới hạn tốc độ hoặc mạng thì chờ: plugin thử lại liên tục, sổ chờ tối đa khoảng 24 giờ rồi chốt theo giá `get_order_detail` (mục 10). |
 | Bot báo lỗi 401 hoặc "không trả JSON" | Xem mục Xử lý sự cố trong [`TELEGRAM-BOT.md`](TELEGRAM-BOT.md). |
 
 Chi tiết lỗi nằm ở **Shopee Sync → Đồng bộ → Nhật ký**. Nhật ký không bao giờ chứa token hay Partner Key.

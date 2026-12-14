@@ -231,10 +231,25 @@ function apiUrl(env, path) {
   return base + API_PATH + path;
 }
 
+// Khóa chỉ gửi tới đúng địa chỉ https:// của website: không đi theo chuyển hướng (khóa có thể bị gửi sang nơi khác),
+// không dùng bộ nhớ đệm (luôn lấy số liệu mới).
+const WP_FETCH = { cache: 'no-store', redirect: 'manual' };
+
+function redirected(res) {
+  return res.status >= 300 && res.status < 400
+    ? new Error(`Website chuyển hướng (HTTP ${res.status}): kiểm tra WP_BASE, đúng https:// và có/không www như website.`)
+    : null;
+}
+
 async function wp(env, path) {
   const res = await fetch(apiUrl(env, path), {
+    ...WP_FETCH,
     headers: { 'X-Opl-Token': env.OPL_TOKEN, Accept: 'application/json' },
   });
+  const moved = redirected(res);
+  if (moved) {
+    throw moved;
+  }
   const text = await res.text();
   let data = null;
   try {
@@ -252,7 +267,11 @@ async function wp(env, path) {
 }
 
 async function wpFile(env, path) {
-  const res = await fetch(apiUrl(env, path), { headers: { 'X-Opl-Token': env.OPL_TOKEN } });
+  const res = await fetch(apiUrl(env, path), { ...WP_FETCH, headers: { 'X-Opl-Token': env.OPL_TOKEN } });
+  const moved = redirected(res);
+  if (moved) {
+    throw moved;
+  }
   const type = res.headers.get('Content-Type') || '';
   if (!res.ok || !type.includes('spreadsheetml')) {
     let message = `HTTP ${res.status}`;
