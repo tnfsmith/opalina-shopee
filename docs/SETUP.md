@@ -170,6 +170,8 @@ Ngay sau khi kết nối, các tác vụ sau chạy nền:
 
 Lịch sử được quét ngược từng khoảng 15 ngày (giới hạn của Shopee) cho tới khi Shopee không trả dữ liệu nữa. Tiến độ xem ở **Shopee Sync → Đồng bộ**. Shop nhiều đơn có thể mất vài giờ.
 
+Khoảng nào Shopee từ chối 3 lần thì được bỏ qua. Plugin ghi lại mốc cuối của khoảng mới nhất bị bỏ, vì từ mốc đó trở về trước có thể thiếu đơn. Sổ kế toán không cho lùi ngày bắt đầu sổ về trước mốc này. Khi 6 khoảng liền nhau bị từ chối, plugin dừng quét và ghi "Shopee không trả dữ liệu trước …". Muốn thử lại thì bấm **Quét lại từ đầu**; mốc cũ được xóa theo.
+
 Có WP-CLI thì có thể chạy nhanh hơn:
 
 ```bash

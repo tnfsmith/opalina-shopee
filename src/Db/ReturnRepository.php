@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync\Db;
 
+use Opalina\ShopeeSync\Accounting\Rules;
 use Opalina\ShopeeSync\Mapper\Field;
 use Opalina\ShopeeSync\Mapper\ReturnMapper;
 use Opalina\ShopeeSync\Support\Logger;
@@ -132,22 +133,26 @@ final class ReturnRepository {
 	}
 
 	/**
-	 * Returns whose detail should be fetched: never failed first (most recently updated first), then those that
-	 * failed longest ago. A return that failed less than DETAIL_RETRY_AFTER ago waits.
+	 * Returns whose detail should be fetched: never failed first, then those that failed longest ago. Within that,
+	 * returns accepted for a refund come first, since the accounting ledger waits for their detail before closing a
+	 * day (Ledger::readiness), then the most recently updated. A return that failed less than DETAIL_RETRY_AFTER ago
+	 * waits.
 	 *
 	 * @param string[] $exclude Returns already tried in this run.
 	 * @return string[]
 	 */
 	public function detail_queue( int $shop_id, int $limit, array $exclude = [], ?int $now = null ): array {
 		global $wpdb;
-		$table   = Tables::name( 'returns' );
-		$now     = $now ?? time();
-		$exclude = array_values( array_map( 'strval', $exclude ) );
-		$not_in  = $exclude ? ' AND return_sn NOT IN (' . Db::placeholders( $exclude ) . ')' : '';
-		$col     = $wpdb->get_col(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- array_merge: 3 %d, các placeholder của $not_in và LIMIT.
-				"SELECT return_sn FROM {$table} WHERE shop_id = %d AND detail_dirty = 1 AND detail_attempts < %d AND detail_failed_at <= %d{$not_in} ORDER BY detail_failed_at, update_time DESC LIMIT %d",
-				array_merge( [ $shop_id, self::MAX_DETAIL_ATTEMPTS, $now - self::DETAIL_RETRY_AFTER ], $exclude, [ $limit ] )
+		$table    = Tables::name( 'returns' );
+		$now      = $now ?? time();
+		$exclude  = array_values( array_map( 'strval', $exclude ) );
+		$not_in   = $exclude ? ' AND return_sn NOT IN (' . Db::placeholders( $exclude ) . ')' : '';
+		$statuses = Db::placeholders( Rules::REFUND_STATUSES );
+		$col      = $wpdb->get_col(
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- array_merge: 3 %d, các placeholder của $not_in, của trạng thái hoàn tiền và LIMIT.
+				"SELECT return_sn FROM {$table} WHERE shop_id = %d AND detail_dirty = 1 AND detail_attempts < %d AND detail_failed_at <= %d{$not_in}
+				ORDER BY detail_failed_at, CASE WHEN status IN ({$statuses}) THEN 0 ELSE 1 END, update_time DESC LIMIT %d",
+				array_merge( [ $shop_id, self::MAX_DETAIL_ATTEMPTS, $now - self::DETAIL_RETRY_AFTER ], $exclude, Rules::REFUND_STATUSES, [ $limit ] )
 			)
 		);
 		return array_map( 'strval', (array) $col );

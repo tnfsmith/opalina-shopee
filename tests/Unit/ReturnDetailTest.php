@@ -85,9 +85,9 @@ final class ReturnDetailTest extends TestCase {
 		$this->ret( 'R4', 'O4', 'ACCEPTED', 4000, [ 'detail_attempts' => ReturnRepository::MAX_DETAIL_ATTEMPTS ] );
 		$this->ret( 'R9', 'O9', 'ACCEPTED', 9000, [ 'shop_id' => 2 ] );
 
-		$this->assertSame( [ 'R2', 'R1' ], $repo->detail_queue( self::SHOP, 10, [], $now ), 'Mới cập nhật trước; bỏ yêu cầu đã có chi tiết, hết lượt, shop khác.' );
-		$this->assertSame( [ 'R1' ], $repo->detail_queue( self::SHOP, 10, [ 'R2' ], $now ) );
-		$this->assertSame( [ 'R2' ], $repo->detail_queue( self::SHOP, 1, [], $now ) );
+		$this->assertSame( [ 'R1', 'R2' ], $repo->detail_queue( self::SHOP, 10, [], $now ), 'Yêu cầu đã chấp nhận hoàn tiền trước (sổ kế toán chờ), dù cập nhật cũ hơn; bỏ yêu cầu đã có chi tiết, hết lượt, shop khác.' );
+		$this->assertSame( [ 'R2' ], $repo->detail_queue( self::SHOP, 10, [ 'R1' ], $now ) );
+		$this->assertSame( [ 'R1' ], $repo->detail_queue( self::SHOP, 1, [], $now ) );
 		$this->assertSame( 2, $repo->details_due( self::SHOP, $now ) );
 
 		// Lỗi bền: tính một lượt, chờ 1 giờ mới gọi lại, trong giờ đó lỗi nữa cũng không tính.

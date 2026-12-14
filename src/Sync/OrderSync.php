@@ -58,18 +58,14 @@ final class OrderSync {
 					return false;
 				}
 				// Bỏ qua cửa sổ này.
-				$s['error_streak'] = (int) $s['error_streak'] + 1;
-				$s['attempts']     = 0;
-				$page              = [
+				$s    = self::skip_window( $s, $to );
+				$page = [
 					'sns'         => [],
 					'more'        => false,
 					'next_cursor' => '',
 					'warning'     => '',
 				];
-				if ( $s['error_streak'] >= self::MAX_REJECTED_WINDOWS ) {
-					$s['done']        = true;
-					$s['finished_at'] = time();
-					$s['stop_reason'] = 'Shopee không trả dữ liệu trước ' . Time::format( $to, 'd/m/Y' ) . '.';
+				if ( ! empty( $s['done'] ) ) {
 					$this->ctx->save_state( 'orders_backfill', $s );
 					$this->ctx->log->info( 'orders', 'Backfill đơn hàng dừng: ' . $s['stop_reason'] );
 					return true;
@@ -162,6 +158,29 @@ final class OrderSync {
 			$stored += $this->ctx->orders->save_orders( $orders, $this->ctx->shop_id );
 		}
 		return $stored;
+	}
+
+	/**
+	 * Backfill state after Shopee refused a window WINDOW_ATTEMPTS times: the window is skipped and `rejected_to`
+	 * keeps the end of the newest window skipped (the backfill walks back in time, so it is the first one). Data at or
+	 * before `rejected_to` may be missing, so the accounting ledger does not let its start date go back that far
+	 * (Ledger::history_floor). After MAX_REJECTED_WINDOWS refused windows in a row the backfill stops; its
+	 * stop_reason starts with "Shopee không trả dữ liệu trước", which Ledger::history_stops looks for.
+	 *
+	 * @param array<string,mixed> $s  Backfill state.
+	 * @param int                 $to End of the refused window (Unix time).
+	 * @return array<string,mixed>
+	 */
+	public static function skip_window( array $s, int $to, ?int $now = null ): array {
+		$s['attempts']     = 0;
+		$s['error_streak'] = (int) ( $s['error_streak'] ?? 0 ) + 1;
+		$s['rejected_to']  = max( (int) ( $s['rejected_to'] ?? 0 ), $to );
+		if ( $s['error_streak'] >= self::MAX_REJECTED_WINDOWS ) {
+			$s['done']        = true;
+			$s['finished_at'] = $now ?? time();
+			$s['stop_reason'] = 'Shopee không trả dữ liệu trước ' . Time::format( (int) $s['rejected_to'], 'd/m/Y' ) . '.';
+		}
+		return $s;
 	}
 
 	/**
