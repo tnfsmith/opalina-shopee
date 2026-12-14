@@ -5,8 +5,8 @@
  * written as inline strings, so values such as "=..." stay plain text.
  *
  * Column types: text (default), int, number, money (minor units, shown in
- * major units), datetime (Unix time, shown in the site time zone), date
- * ("Y-m-d").
+ * major units), datetime (Unix time, shown in the site time zone), stamp (Unix
+ * time to the second: "hh:mm:ss dd/mm/yyyy"), date ("Y-m-d").
  *
  * @package OpalinaShopeeSync
  */
@@ -32,6 +32,7 @@ final class Xlsx {
 	const S_BOLD_MONEY = 8;
 	const S_BOLD_INT   = 9;
 	const S_NUMBER     = 10;
+	const S_STAMP      = 11;
 
 	const MAX_TEXT = 32767;
 
@@ -248,10 +249,11 @@ final class Xlsx {
 				$default = 'int' === $type ? self::S_INT : self::S_NUMBER;
 				return '<c r="' . $ref . '" s="' . ( $style ?? ( $bold ? self::S_BOLD_INT : $default ) ) . '"><v>' . self::num( (float) $value ) . '</v></c>';
 			case 'datetime':
+			case 'stamp':
 				if ( ! is_numeric( $value ) || (int) $value <= 0 ) {
 					break;
 				}
-				return '<c r="' . $ref . '" s="' . ( $style ?? self::S_DATETIME ) . '"><v>' . self::num( self::serial( (int) $value ) ) . '</v></c>';
+				return '<c r="' . $ref . '" s="' . ( $style ?? ( 'stamp' === $type ? self::S_STAMP : self::S_DATETIME ) ) . '"><v>' . self::num( self::serial( (int) $value ) ) . '</v></c>';
 			case 'date':
 				$date = is_string( $value ) ? \DateTimeImmutable::createFromFormat( '!Y-m-d', $value, new \DateTimeZone( 'UTC' ) ) : false;
 				if ( ! $date ) {
@@ -308,6 +310,8 @@ final class Xlsx {
 				return 16;
 			case 'datetime':
 				return 17;
+			case 'stamp':
+				return 19;
 			case 'date':
 				return 12;
 			case 'int':
@@ -335,10 +339,11 @@ final class Xlsx {
 			self::S_BOLD_MONEY => $xf( 164, 1 ),
 			self::S_BOLD_INT   => $xf( 3, 1 ),
 			self::S_NUMBER     => $xf( 167 ),
+			self::S_STAMP      => $xf( 168 ),
 		];
 		ksort( $xfs );
 		return '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-			. '<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="dd\/mm\/yyyy\ hh:mm"/><numFmt numFmtId="166" formatCode="dd\/mm\/yyyy"/><numFmt numFmtId="167" formatCode="#,##0.##"/></numFmts>'
+			. '<numFmts count="5"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="dd\/mm\/yyyy\ hh:mm"/><numFmt numFmtId="166" formatCode="dd\/mm\/yyyy"/><numFmt numFmtId="167" formatCode="#,##0.##"/><numFmt numFmtId="168" formatCode="hh:mm:ss\ dd\/mm\/yyyy"/></numFmts>'
 			. '<fonts count="3"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="14"/><name val="Calibri"/><family val="2"/></font></fonts>'
 			. '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8F1FC"/><bgColor indexed="64"/></patternFill></fill></fills>'
 			. '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFB0B7C3"/></bottom><diagonal/></border></borders>'

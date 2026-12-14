@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 use Opalina\ShopeeSync\Accounting\Activity;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Rules;
+use Opalina\ShopeeSync\Accounting\Workbooks;
 use Opalina\ShopeeSync\Admin\Actions;
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Caps;
@@ -151,7 +152,7 @@ final class ReportsPage extends BasePage {
 		} elseif ( in_array( $report['status'], [ Ledger::STATUS_BEFORE_START, Ledger::STATUS_FUTURE ], true ) ) {
 			echo '<p>' . Html::badge( 'Không có sổ', 'muted' ) . ' ' . esc_html( $report['reason'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::badge đã escape.
 		} else {
-			echo '<p>' . Html::badge( 'Tạm tính', 'warn' ) . ' ' . esc_html( $report['reason'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::badge đã escape.
+			echo '<p>' . Html::badge( 'Tạm tính lúc ' . Time::format( time(), Workbooks::STAMP ), 'warn' ) . ' ' . esc_html( $report['reason'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::badge đã escape.
 		}
 
 		$s = $report['summary'];
@@ -222,7 +223,8 @@ final class ReportsPage extends BasePage {
 			$d = (array) $e['detail'];
 			echo '<tr><td>' . ( $i + 1 ) . '</td><td>' . $this->order_link( (string) $e['order_sn'] ) . '</td><td>' . Html::date( $d['create_time'] ?? 0 ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã escape.
 			echo '<td>' . Html::text( Rules::payment_label( $d ) ) . '</td><td class="num">' . Html::number( Rules::lines_qty( (array) ( $d['lines'] ?? [] ) ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã escape.
-			echo '<td class="num">' . Html::money( $e['amount'] ) . '</td><td class="num">' . Html::money( $d['total_amount'] ?? null ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã escape.
+			// Như cột "Tổng số tiền người mua thanh toán" của file Excel: buyer_total_amount của escrow, chưa có thì total_amount.
+			echo '<td class="num">' . Html::money( $e['amount'] ) . '</td><td class="num">' . Html::money( $d['buyer_total'] ?? ( $d['total_amount'] ?? null ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã escape.
 		}
 		$this->table_end( count( $rows ), 7 );
 	}

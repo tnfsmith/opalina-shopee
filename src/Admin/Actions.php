@@ -238,9 +238,10 @@ final class Actions {
 				if ( ! $ledger || ! Time::parse_date( $date ) ) {
 					throw new SyncException( 'Ngày không hợp lệ hoặc chưa có shop.' );
 				}
+				$at       = time();
 				$report   = $ledger->day_report( $date );
-				$xlsx     = Workbooks::accounting( $report, $label, $with_buyer );
-				$filename = Workbooks::accounting_filename( $date, $report['provisional'] );
+				$xlsx     = Workbooks::accounting( $report, $label, $with_buyer, $at );
+				$filename = Workbooks::accounting_filename( $date, $report['provisional'], $at );
 			} elseif ( 'summary' === $type ) {
 				Time::day_range( $from, $to );
 				$xlsx     = Workbooks::summary( new Activity( $shop_id ), $from, $to, $label, $with_buyer );

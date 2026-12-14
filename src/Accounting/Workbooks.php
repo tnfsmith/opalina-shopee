@@ -34,8 +34,15 @@ final class Workbooks {
 		],
 	];
 
-	public static function accounting_filename( string $date, bool $provisional ): string {
-		return 'shopee-ke-toan-' . $date . ( $provisional ? '-tam-tinh' : '' ) . '.xlsx';
+	/** Thời điểm trong báo cáo: giờ phút giây ngày tháng năm, giờ Việt Nam (như bot Telegram). */
+	const STAMP = 'H:i:s d/m/Y';
+
+	/**
+	 * A provisional file is the book at the moment it was counted ($at), so its name carries that time (HHMMSS).
+	 */
+	public static function accounting_filename( string $date, bool $provisional, int $at = 0 ): string {
+		$time = $provisional && $at > 0 ? '-' . Time::format( $at, 'His' ) : '';
+		return 'shopee-ke-toan-' . $date . ( $provisional ? '-tam-tinh' . $time : '' ) . '.xlsx';
 	}
 
 	public static function summary_filename( string $from, string $to ): string {
@@ -43,18 +50,21 @@ final class Workbooks {
 	}
 
 	/**
-	 * Daily accounting workbook.
+	 * Daily accounting workbook. A provisional day is the book as it stood when it was counted ($at, default now): the
+	 * status line and "Xuất lúc" give that moment to the second.
 	 *
 	 * @param array<string,mixed> $report Ledger::day_report().
+	 * @param int|null            $at     When the report was counted (Unix time).
 	 */
-	public static function accounting( array $report, string $shop_label, bool $with_buyer ): Xlsx {
+	public static function accounting( array $report, string $shop_label, bool $with_buyer, ?int $at = null ): Xlsx {
+		$at     = $at ?? time();
 		$date   = (string) $report['date'];
 		$events = (array) $report['events'];
 		$xlsx   = new Xlsx( 'Báo cáo kế toán Shopee ngày ' . self::vn_date( $date ) );
 
 		$state = 'closed' === $report['status']
-			? 'Đã chốt sổ lúc ' . Time::format( (int) $report['closed_at'] )
-			: 'TẠM TÍNH, chưa chốt sổ. ' . (string) $report['reason'];
+			? 'Đã chốt sổ lúc ' . Time::format( (int) $report['closed_at'], self::STAMP )
+			: 'TẠM TÍNH lúc ' . Time::format( $at, self::STAMP ) . ', chưa chốt sổ. ' . (string) $report['reason'];
 		$rows  = [];
 		foreach ( Rules::EVENTS as $event ) {
 			$sum    = $report['summary'][ $event ] ?? [
@@ -90,7 +100,7 @@ final class Workbooks {
 				[ 'Ngày báo cáo', $date, 'date' ],
 				[ 'Trạng thái', $state ],
 				[ 'Sổ bắt đầu từ ngày', (string) $report['start_date'], 'date' ],
-				[ 'Xuất lúc', time(), 'datetime' ],
+				[ 'Xuất lúc', $at, 'stamp' ],
 				[ 'Nguồn số liệu', 'Shopee Open API: giá, số lượng, SKU theo get_escrow_detail như báo cáo đơn hàng trên Seller Center; đơn theo get_order_detail; trả hàng theo get_return_list. Xem trang "Đối chiếu API Shopee".' ],
 				[ 'Mã giảm giá', 'Mã giảm giá của Shop do shop chịu. Mã giảm giá của Shopee và Shopee Xu do Shopee chịu (get_escrow_detail).' ],
 			]
@@ -193,7 +203,7 @@ final class Workbooks {
 				[ 'Từ ngày', $from, 'date' ],
 				[ 'Đến ngày', $to, 'date' ],
 				[ 'Cách tính', 'Mỗi nghiệp vụ tính vào ngày phát sinh: đơn mới theo ngày đặt, hủy/giao thất bại theo ngày hủy, hoàn tiền theo ngày Shopee chấp nhận.' ],
-				[ 'Xuất lúc', time(), 'datetime' ],
+				[ 'Xuất lúc', time(), 'stamp' ],
 			]
 		);
 

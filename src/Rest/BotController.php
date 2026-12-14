@@ -52,6 +52,9 @@ final class BotController {
 	/** @var Plugin */
 	private $plugin;
 
+	/** @var bool Whether this request came with the bot's key (not a WordPress login). */
+	private $by_key = false;
+
 	public function __construct( Plugin $plugin ) {
 		$this->plugin = $plugin;
 	}
@@ -168,6 +171,7 @@ final class BotController {
 		// không làm bot bị chặn theo. Chỉ các lần sai khóa bị đếm và chặn.
 		if ( '' !== $token && BotToken::verify( $token ) ) {
 			BotToken::touch();
+			$this->by_key = true;
 			return true;
 		}
 		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
@@ -221,6 +225,7 @@ final class BotController {
 		if ( $date instanceof \WP_Error ) {
 			return $date;
 		}
+		$at = time();
 		try {
 			$report = $ledger->day_report( $date );
 		} catch ( SyncException $e ) {
@@ -244,6 +249,7 @@ final class BotController {
 				'date'         => $report['date'],
 				'status'       => $report['status'],
 				'provisional'  => $report['provisional'],
+				'counted_at'   => $report['provisional'] ? $at : null,
 				'reason'       => $report['reason'],
 				'closed_at'    => $report['closed_at'] ? $report['closed_at'] : null,
 				'has_activity' => Ledger::has_activity( $report['summary'] ),
@@ -251,7 +257,7 @@ final class BotController {
 				'events'       => $events,
 				'events_total' => count( $report['events'] ),
 				'file'         => [
-					'name' => Workbooks::accounting_filename( $report['date'], $report['provisional'] ),
+					'name' => Workbooks::accounting_filename( $report['date'], $report['provisional'], $at ),
 					'url'  => add_query_arg( 'date', $report['date'], rest_url( self::NS . '/bot/accounting/file' ) ),
 				],
 			]
@@ -270,14 +276,15 @@ final class BotController {
 		if ( $date instanceof \WP_Error ) {
 			return $date;
 		}
+		$at = time();
 		try {
 			$report = $ledger->day_report( $date );
 		} catch ( SyncException $e ) {
 			return new \WP_Error( 'opl_bot_date', $e->getMessage(), [ 'status' => 400 ] );
 		}
-		$xlsx = Workbooks::accounting( $report, $this->shop_label( $ledger->shop_id() ), $this->with_buyer() );
+		$xlsx = Workbooks::accounting( $report, $this->shop_label( $ledger->shop_id() ), $this->with_buyer(), $at );
 		$this->plugin->logger()->info( 'export', 'Bot tải báo cáo kế toán ngày ' . $report['date'] . '.' );
-		return new FileResponse( Workbooks::accounting_filename( $report['date'], $report['provisional'] ), $xlsx->build(), Xlsx::MIME );
+		return new FileResponse( Workbooks::accounting_filename( $report['date'], $report['provisional'], $at ), $xlsx->build(), Xlsx::MIME );
 	}
 
 	/**
@@ -395,8 +402,12 @@ final class BotController {
 		return $out;
 	}
 
+	/**
+	 * Buyer details go in the bot's files when the owner turned them on. A WordPress user calling these routes with
+	 * their login also needs the right to see buyers, as in the admin screens.
+	 */
 	private function with_buyer(): bool {
-		return (bool) $this->plugin->settings()->get( 'bot_include_buyer' );
+		return (bool) $this->plugin->settings()->get( 'bot_include_buyer' ) && ( $this->by_key || Caps::can_view_buyer() );
 	}
 
 	/**
