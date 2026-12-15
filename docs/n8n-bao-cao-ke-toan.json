@@ -1,5 +1,5 @@
 {
-  "name": "Opalina: gửi báo cáo Shopee cho Kế toán (Zalo cá nhân 708 + email)",
+  "name": "Opalina: gửi báo cáo Shopee cho Kế toán (Zalo cá nhân + email)",
   "nodes": [
     {
       "parameters": {
@@ -24,7 +24,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "opl-ke-toan-f3369d4f50404fef",
+        "path": "opl-ke-toan-DOI-THANH-CHUOI-NGAU-NHIEN",
         "responseMode": "onReceived",
         "options": {}
       },
@@ -40,7 +40,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// ====== CẤU HÌNH: sửa các giá trị dưới đây rồi Lưu ======\n// Khóa API bot của website (oplbot_…) KHÔNG để ở đây: đặt trong credential \"Opalina bot API (X-Opl-Token)\".\nconst cfg = {\n  wpBase: 'https://opalina.vn/wp-json/opalina-shopee/v1/bot',\n\n  // true = CHẠY THỬ: lấy báo cáo kế toán của hôm qua, chỉ gửi tới chỗ nhận thử bên dưới,\n  // không ghi nhận lần xuất nào. false = gửi THẬT vào nhóm Kế toán và ghi nhận đã gửi trên website.\n  testMode: false,\n\n  // Zalo cá nhân (node n8n-nodes-ultimate), đăng nhập bằng phiên đã lưu của tài khoản 708.\n  zaloAccount: '621117772167120431',   // ID phiên Zalo 708 (94xx708 - Opalina Agent)\n  // Nhóm Kế toán: luồng tự đọc danh sách nhóm của tài khoản 708 và chọn nhóm có tên chứa chuỗi này.\n  zaloGroupName: 'KIM BẢO 0319501681',\n  zaloGroupThreadId: '',             // để trống thì tự tìm theo tên; điền khi muốn ép đúng một ID nhóm\n  // Nơi nhận khi chạy thử (threadType: 1 = nhóm, 0 = chat 1-1).\n  // Lấy ID từ danh sách bạn bè/nhóm của CHÍNH tài khoản 708 (node getAllFriends / getAllGroups),\n  // không dùng ID phiên của tài khoản nhận: cùng một người, mỗi tài khoản Zalo thấy một ID khác nhau.\n  zaloTestThreadId: '',\n  zaloTestThreadType: 0,\n\n  // ===== EMAIL: TÙY CHỌN, ĐANG TẮT =====\n  // Bật email: (1) đổi emailEnabled thành true, (2) điền emailTo (và ownerEmail nếu muốn nhận bản thử, cảnh báo),\n  // (3) chọn credential SMTP ở 2 node \"Gửi email\" và \"Email cho chủ shop\", (4) bật lại 2 node đó\n  // (đang Deactivate, chuột phải node → Activate). Để false thì luồng không gửi email nào.\n  emailEnabled: false,\n  emailFrom: 'baocao@opalina.vn',\n  emailTo: '',               // email kế toán, nhiều địa chỉ cách nhau dấu phẩy\n  ownerEmail: '',            // email của anh: nhận bản chạy thử và cảnh báo khi gửi lỗi\n\n  exportLabel: 'n8n (Zalo cá nhân + email)',   // tên hiện ở cột Người xuất trên website\n};\n\nconst emailTo = cfg.testMode ? cfg.ownerEmail : cfg.emailTo;\ncfg.zaloAccount = String(cfg.zaloAccount).trim();\ncfg.sendZalo = Boolean(cfg.zaloAccount) && (cfg.testMode ? Boolean(String(cfg.zaloTestThreadId).trim()) : Boolean(String(cfg.zaloGroupName || cfg.zaloGroupThreadId).trim()));\ncfg.sendEmail = cfg.emailEnabled === true && Boolean(String(emailTo).trim());\ncfg.emailTarget = emailTo;\ncfg.alertEmail = cfg.emailEnabled === true && Boolean(String(cfg.ownerEmail).trim());\nif (!cfg.zaloAccount) {\n  throw new Error('Chưa chọn tài khoản Zalo 708 (zaloAccount).');\n}\nconst trigger = $input.first().json || {};\ncfg.trigger = trigger.body && trigger.body.event ? 'webhook:' + trigger.body.event : 'lịch';\nreturn [{ json: cfg }];\n"
+        "jsCode": "// ====== CẤU HÌNH: sửa các giá trị dưới đây rồi Lưu ======\n// Khóa API bot của website (oplbot_…) KHÔNG để ở đây: đặt trong credential \"Opalina bot API (X-Opl-Token)\".\nconst cfg = {\n  wpBase: 'https://opalina.vn/wp-json/opalina-shopee/v1/bot',\n\n  // true = CHẠY THỬ: lấy báo cáo kế toán của hôm qua, chỉ gửi tới chỗ nhận thử bên dưới,\n  // không ghi nhận lần xuất nào. false = gửi THẬT vào nhóm Kế toán và ghi nhận đã gửi trên website.\n  testMode: false,\n\n  // Zalo cá nhân (node n8n-nodes-ultimate), đăng nhập bằng phiên đã lưu của tài khoản gửi.\n  zaloAccount: '',                   // ID phiên Zalo của tài khoản gửi\n  // Nhóm Kế toán. CHẠY THẬT chỉ gửi tới zaloGroupThreadId (bắt buộc): lấy ID bằng nhánh \"Tìm ID nhóm Zalo\".\n  // zaloGroupName chỉ dùng khi chạy thử, để hiện tên nhóm sẽ nhận.\n  zaloGroupName: '',                 // một phần tên nhóm Kế toán\n  zaloGroupThreadId: '',             // ID nhóm Kế toán (bắt buộc khi testMode: false)\n  // Nơi nhận khi chạy thử (threadType: 1 = nhóm, 0 = chat 1-1).\n  // Lấy ID từ danh sách bạn bè/nhóm của CHÍNH tài khoản gửi (node getAllFriends / getAllGroups),\n  // không dùng ID phiên của tài khoản nhận: cùng một người, mỗi tài khoản Zalo thấy một ID khác nhau.\n  zaloTestThreadId: '',\n  zaloTestThreadType: 0,\n\n  // ===== EMAIL: TÙY CHỌN, ĐANG TẮT =====\n  // Bật email: (1) đổi emailEnabled thành true, (2) điền emailTo (và ownerEmail nếu muốn nhận bản thử, cảnh báo),\n  // (3) chọn credential SMTP ở 2 node \"Gửi email\" và \"Email cho chủ shop\", (4) bật lại 2 node đó\n  // (đang Deactivate, chuột phải node → Activate). Để false thì luồng không gửi email nào.\n  emailEnabled: false,\n  emailFrom: 'baocao@opalina.vn',\n  emailTo: '',               // email kế toán, nhiều địa chỉ cách nhau dấu phẩy\n  ownerEmail: '',            // email của anh: nhận bản chạy thử và cảnh báo khi gửi lỗi\n\n  exportLabel: 'n8n (Zalo cá nhân + email)',   // tên hiện ở cột Người xuất trên website\n\n  // Mỗi lượt gửi tối đa chừng này ngày (tránh nhắn dồn dập làm Zalo khóa tài khoản gửi).\n  // Còn nhiều ngày hơn thì lượt sau (8:15, 11:15, hoặc khi website báo chốt sổ) gửi tiếp.\n  maxDaysPerRun: 7,\n};\n\nconst emailTo = cfg.testMode ? cfg.ownerEmail : cfg.emailTo;\ncfg.zaloAccount = String(cfg.zaloAccount).trim();\ncfg.zaloGroupThreadId = String(cfg.zaloGroupThreadId || '').trim();\ncfg.maxDaysPerRun = Math.max(1, Math.min(31, Math.floor(Number(cfg.maxDaysPerRun) || 7)));\ncfg.sendZalo = Boolean(cfg.zaloAccount) && (cfg.testMode ? Boolean(String(cfg.zaloTestThreadId).trim()) : Boolean(cfg.zaloGroupThreadId));\ncfg.sendEmail = cfg.emailEnabled === true && Boolean(String(emailTo).trim());\ncfg.emailTarget = emailTo;\ncfg.alertEmail = cfg.emailEnabled === true && Boolean(String(cfg.ownerEmail).trim());\nif (!cfg.zaloAccount) {\n  throw new Error('Chưa chọn tài khoản Zalo gửi (zaloAccount).');\n}\nif (!cfg.testMode && !cfg.zaloGroupThreadId) {\n  // Không đoán nhóm theo tên khi gửi thật: nhóm đổi tên, hoặc nhóm khác trùng tên, sẽ làm file đi nhầm chỗ.\n  throw new Error('Chạy thật cần điền zaloGroupThreadId (ID nhóm Kế toán) trong Cấu hình.');\n}\nconst trigger = $input.first().json || {};\ncfg.trigger = trigger.body && trigger.body.event ? 'webhook:' + trigger.body.event : 'lịch';\nreturn [{ json: cfg }];\n"
       },
       "id": "1e0a5ea9-f2d6-4e7d-948b-bc18e3785621",
       "name": "Cấu hình",
@@ -57,7 +57,12 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 30000
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
         }
       },
       "id": "3536b348-1e20-42ae-962d-bca3fa30cf4a",
@@ -80,7 +85,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Cấu hình').first().json;\nconst ex = $input.first().json;\nconst yesterday = $now.minus({ days: 1 }).toFormat('yyyy-MM-dd');\nif (cfg.testMode) {\n  return [{ json: { mode: 'test', date: yesterday } }];\n}\nconst pending = (ex && ex.pending) || {};\nif (!pending.count) {\n  return []; // không có ngày đã chốt nào chưa gửi kế toán\n}\nif (ex.active) {\n  return []; // một lần xuất khác đang giữ chỗ (tự bỏ sau 15 phút)\n}\nreturn [{ json: { mode: 'live', request_id: 'n8n-exec-' + $execution.id } }];\n"
+        "jsCode": "const cfg = $('Cấu hình').first().json;\nconst ex = $input.first().json;\nconst yesterday = $now.minus({ days: 1 }).toFormat('yyyy-MM-dd');\nif (cfg.testMode) {\n  // Chạy thử chỉ khi bấm Execute trong editor. Lịch và webhook (kể cả tin báo giả) không gửi bản thử.\n  if ($execution.mode !== 'test') return [];\n  return [{ json: { mode: 'test', date: yesterday } }];\n}\nconst pending = (ex && ex.pending) || {};\nif (!pending.count) {\n  return []; // không có ngày đã chốt nào chưa gửi kế toán\n}\nif (ex.active) {\n  return []; // một lần xuất khác đang giữ chỗ (tự bỏ sau 15 phút)\n}\n// Giữ chỗ tối đa maxDaysPerRun ngày: until = min(ngày cuối của đợt kế tiếp, ngày đầu + maxDaysPerRun - 1).\nconst next = pending.next || {};\nlet until = '';\nif (next.from) {\n  const cap = DateTime.fromISO(String(next.from)).plus({ days: cfg.maxDaysPerRun - 1 }).toFormat('yyyy-MM-dd');\n  until = next.to && String(next.to) < cap ? String(next.to) : cap;\n}\nreturn [{ json: { mode: 'live', request_id: 'n8n-exec-' + $execution.id, until } }];\n"
       },
       "id": "abb3070d-641c-4bdb-b533-f5bc4d436407",
       "name": "Có cần gửi không",
@@ -145,13 +150,18 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ request_id: $json.request_id, label: $('Cấu hình').first().json.exportLabel }) }}",
+        "jsonBody": "={{ JSON.stringify(Object.assign({ request_id: $json.request_id, label: $('Cấu hình').first().json.exportLabel }, $json.until ? { until: $json.until } : {})) }}",
         "options": {
           "timeout": 60000,
           "response": {
             "response": {
               "fullResponse": true,
               "neverError": true
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
             }
           }
         }
@@ -214,7 +224,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Tìm nhóm Kế toán trong danh sách nhóm của tài khoản Zalo 708, rồi gắn nơi gửi cho từng ngày.\nconst cfg = $('Cấu hình').first().json;\nconst src = $('Kiểm tra chỗ giữ').isExecuted ? $('Kiểm tra chỗ giữ') : $('Chuẩn bị chạy thử');\nconst days = src.all().map((i) => i.json);\nconst norm = (s) => String(s || '').normalize('NFC').replace(/\\s+/g, ' ').trim().toLowerCase();\nconst nameKeys = ['name', 'groupName', 'gName'];\nconst idKeys = ['groupId', 'grid', 'gridId', 'id', 'threadId'];\nconst found = new Map();\nfunction walk(v, key, depth) {\n  if (depth > 6 || v === null || typeof v !== 'object') return;\n  if (Array.isArray(v)) { v.forEach((x) => walk(x, null, depth + 1)); return; }\n  const nm = nameKeys.map((k) => v[k]).find((x) => typeof x === 'string' && x.trim());\n  if (nm) {\n    let id = idKeys.map((k) => v[k]).find((x) => (typeof x === 'string' || typeof x === 'number') && String(x).trim());\n    if (!id && key && /^\\d+$/.test(key)) id = key;\n    if (id && !found.has(String(id))) found.set(String(id), nm);\n  }\n  for (const [k, x] of Object.entries(v)) walk(x, k, depth + 1);\n}\nfor (const it of $input.all()) walk(it.json, null, 0);\nconst groups = [...found.entries()].map(([id, name]) => ({ id, name }));\nconst forced = String(cfg.zaloGroupThreadId || '').trim();\nlet group = null;\nlet note = '';\nif (forced) {\n  group = groups.find((g) => g.id === forced) || { id: forced, name: '(ID điền tay)' };\n  if (groups.length && !groups.some((g) => g.id === forced)) {\n    note = 'ID nhóm điền tay ' + forced + ' không có trong ' + groups.length + ' nhóm của tài khoản Zalo.';\n  }\n} else {\n  const hits = groups.filter((g) => norm(g.name).includes(norm(cfg.zaloGroupName)));\n  if (hits.length === 1) group = hits[0];\n  else if (hits.length > 1) note = 'Có ' + hits.length + ' nhóm cùng chứa \"' + cfg.zaloGroupName + '\": ' + hits.map((g) => g.name + ' (' + g.id + ')').join('; ');\n  else note = 'Không thấy nhóm nào có tên chứa \"' + cfg.zaloGroupName + '\" trong ' + groups.length + ' nhóm của tài khoản Zalo.';\n}\nreturn days.map((d) => {\n  const o = { ...d, zaloGroup: group, zaloGroupNote: note, zaloGroupCount: groups.length };\n  if (cfg.testMode) {\n    o.zaloThreadId = String(cfg.zaloTestThreadId).trim();\n    o.zaloThreadType = Number(cfg.zaloTestThreadType);\n  } else {\n    o.zaloThreadId = group ? String(group.id) : '';\n    o.zaloThreadType = 1;\n  }\n  return { json: o };\n});\n"
+        "jsCode": "// Tìm nhóm Kế toán trong danh sách nhóm của tài khoản Zalo gửi, rồi gắn nơi gửi cho từng ngày.\n// Chạy thật chỉ gửi tới zaloGroupThreadId (Cấu hình đã bắt buộc); tên nhóm chỉ để hiện khi chạy thử.\nconst cfg = $('Cấu hình').first().json;\nconst src = $('Kiểm tra chỗ giữ').isExecuted ? $('Kiểm tra chỗ giữ') : $('Chuẩn bị chạy thử');\nconst days = src.all().map((i) => i.json);\nconst norm = (s) => String(s || '').normalize('NFC').replace(/\\s+/g, ' ').trim().toLowerCase();\nconst nameKeys = ['name', 'groupName', 'gName'];\nconst idKeys = ['groupId', 'grid', 'gridId', 'id', 'threadId'];\nconst found = new Map();\nfunction walk(v, key, depth) {\n  if (depth > 6 || v === null || typeof v !== 'object') return;\n  if (Array.isArray(v)) { v.forEach((x) => walk(x, null, depth + 1)); return; }\n  const nm = nameKeys.map((k) => v[k]).find((x) => typeof x === 'string' && x.trim());\n  if (nm) {\n    let id = idKeys.map((k) => v[k]).find((x) => (typeof x === 'string' || typeof x === 'number') && String(x).trim());\n    if (!id && key && /^\\d+$/.test(key)) id = key;\n    if (id && !found.has(String(id))) found.set(String(id), nm);\n  }\n  for (const [k, x] of Object.entries(v)) walk(x, k, depth + 1);\n}\nfor (const it of $input.all()) walk(it.json, null, 0);\nconst groups = [...found.entries()].map(([id, name]) => ({ id, name }));\nconst forced = String(cfg.zaloGroupThreadId || '').trim();\nlet group = null;\nlet note = '';\nif (forced) {\n  group = groups.find((g) => g.id === forced) || { id: forced, name: '(ID điền tay)' };\n  if (groups.length && !groups.some((g) => g.id === forced)) {\n    note = 'ID nhóm điền tay ' + forced + ' không có trong ' + groups.length + ' nhóm của tài khoản Zalo.';\n  }\n} else if (!cfg.testMode) {\n  note = 'Chạy thật cần zaloGroupThreadId (ID nhóm Kế toán).';\n} else {\n  const hits = groups.filter((g) => norm(g.name).includes(norm(cfg.zaloGroupName)));\n  if (hits.length === 1) group = hits[0];\n  else if (hits.length > 1) note = 'Có ' + hits.length + ' nhóm cùng chứa \"' + cfg.zaloGroupName + '\": ' + hits.map((g) => g.name + ' (' + g.id + ')').join('; ');\n  else note = 'Không thấy nhóm nào có tên chứa \"' + cfg.zaloGroupName + '\" trong ' + groups.length + ' nhóm của tài khoản Zalo.';\n}\nreturn days.map((d) => {\n  const o = { ...d, zaloGroup: group, zaloGroupNote: note, zaloGroupCount: groups.length };\n  if (cfg.testMode) {\n    o.zaloThreadId = String(cfg.zaloTestThreadId).trim();\n    o.zaloThreadType = Number(cfg.zaloTestThreadType);\n  } else {\n    o.zaloThreadId = group ? String(group.id) : '';\n    o.zaloThreadType = 1;\n  }\n  return { json: o };\n});\n"
       },
       "id": "42d09852-4dab-4bd7-85b1-ee590d0ce3fe",
       "name": "Chọn nhóm Kế toán",
@@ -257,7 +267,12 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 60000
+          "timeout": 60000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
         }
       },
       "id": "177da658-43d7-4360-b67b-59dc3b1d9157",
@@ -339,6 +354,11 @@
               "responseFormat": "file",
               "outputPropertyName": "data"
             }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
           }
         }
       },
@@ -363,7 +383,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Gắn file Excel vừa tải vào tin của ngày này.\nconst state = $('Soạn tin').first().json;\nconst file = $input.first();\nif (!file.binary || !file.binary.data) {\n  return [{ json: { ...state, fileError: 'không tải được file Excel từ website' } }];\n}\nfile.binary.data.fileName = state.fileName;\nreturn [{ json: state, binary: file.binary }];\n"
+        "jsCode": "// Gắn file Excel vừa tải vào tin của ngày này.\nconst state = $('Soạn tin').first().json;\nconst file = $input.first();\nif (!file.binary || !file.binary.data) {\n  return [{ json: { ...state, fileError: 'không tải được file Excel từ website' } }];\n}\nif (!/spreadsheetml/.test(String(file.binary.data.mimeType || ''))) {\n  return [{ json: { ...state, fileError: 'website không trả file Excel (' + String(file.binary.data.mimeType || 'không rõ kiểu') + ')' } }];\n}\nfile.binary.data.fileName = state.fileName;\nreturn [{ json: state, binary: file.binary }];\n"
       },
       "id": "6af05a8e-970f-4f3f-b387-580a8f70b867",
       "name": "Gắn file",
@@ -446,6 +466,22 @@
         }
       },
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 4,
+        "unit": "seconds"
+      },
+      "id": "7d3f4b8e-2c61-4f0a-9e57-1b8a6c2d9f40",
+      "name": "Nghỉ giữa các tin",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3960,
+        420
+      ],
+      "webhookId": "c1e5a7d2-8b34-4f69-a0de-5f27b9c3e816"
     },
     {
       "parameters": {
@@ -585,7 +621,12 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.body) }}",
         "options": {
-          "timeout": 30000
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
         }
       },
       "id": "87d292b3-d3e1-4a97-8703-241ec76b25e2",
@@ -648,7 +689,7 @@
         "resource": "zaloGroup",
         "operation": "getAllGroups",
         "useSession": true,
-        "connectToId": "621117772167120431"
+        "connectToId": ""
       },
       "id": "31fc2047-0b9d-4b31-ad06-a28fc467fa1a",
       "name": "Danh sách nhóm Zalo",
@@ -669,7 +710,7 @@
       "parameters": {
         "width": 900,
         "height": 330,
-        "content": "## Gửi báo cáo Shopee cho kế toán (Zalo cá nhân 708, email tùy chọn)\n1. Credential **Header Auth** `Opalina bot API (X-Opl-Token)`: Name `X-Opl-Token`, Value = khóa `oplbot_…`.\n2. Mọi node Zalo đăng nhập bằng phiên 708 (zaloAccount trong **Cấu hình**).\n3. Mỗi ngày đã chốt sổ một tin, cùng mẫu bot Telegram: 📊 Báo cáo kế toán Shopee dd/mm/yyyy, Shop, ✅ Đã chốt sổ, 4 dòng • (hóa đơn, hủy, giao thất bại, trả hàng) + file `shopee-ke-toan-YYYY-MM-DD.xlsx`. Ngày không phát sinh thì không nhắn.\n4. `testMode: false` (mặc định) = gửi THẬT vào nhóm Kế toán. `true` = chỉ gửi bản thử của hôm qua tới zaloTestThreadId (ID lấy từ danh sách bạn bè của 708), không ghi nhận.\n5. **Email đang TẮT**: bật bằng `emailEnabled: true` + emailTo trong **Cấu hình**, chọn SMTP ở 2 node email rồi Activate 2 node đó.\n6. Dán Production URL của node **Website báo đã chốt sổ** vào Shopee Sync → Cài đặt (sau khi gộp PR #13).\nHướng dẫn đủ: docs/N8N-ZALO-EMAIL.md"
+        "content": "## Gửi báo cáo Shopee cho kế toán (Zalo cá nhân, email tùy chọn)\n1. Credential **Header Auth** `Opalina bot API (X-Opl-Token)`: Name `X-Opl-Token`, Value = khóa `oplbot_…`.\n2. Mọi node Zalo đăng nhập bằng phiên của tài khoản gửi (zaloAccount trong **Cấu hình**). Chạy thật bắt buộc `zaloGroupThreadId`.\n3. Mỗi ngày đã chốt sổ một tin, cùng mẫu bot Telegram: 📊 Báo cáo kế toán Shopee dd/mm/yyyy, Shop, ✅ Đã chốt sổ, 4 dòng • (hóa đơn, hủy, giao thất bại, trả hàng) + file `shopee-ke-toan-YYYY-MM-DD.xlsx`. Ngày không phát sinh thì không nhắn.\n4. `testMode: false` (mặc định) = gửi THẬT vào nhóm Kế toán. `true` = bấm Execute thì gửi bản thử của hôm qua tới zaloTestThreadId (ID lấy từ danh sách bạn bè của tài khoản gửi), không ghi nhận; lịch và webhook không làm gì.\n5. **Email đang TẮT**: bật bằng `emailEnabled: true` + emailTo trong **Cấu hình**, chọn SMTP ở 2 node email rồi Activate 2 node đó.\n6. Đổi Path của node **Website báo đã chốt sổ** thành chuỗi ngẫu nhiên, rồi dán Production URL vào Shopee Sync → Cài đặt.\n7. Mỗi lượt gửi tối đa `maxDaysPerRun` ngày (mặc định 7), nghỉ 4 giây sau mỗi tin.\nHướng dẫn đủ: docs/N8N-ZALO-EMAIL.md"
       },
       "id": "dcbbd369-12d6-47af-a5b1-2b735926047f",
       "name": "Ghi chú",
@@ -923,7 +964,7 @@
       "main": [
         [
           {
-            "node": "Sau Zalo",
+            "node": "Nghỉ giữa các tin",
             "type": "main",
             "index": 0
           }
@@ -1029,13 +1070,26 @@
           }
         ]
       ]
+    },
+    "Nghỉ giữa các tin": {
+      "main": [
+        [
+          {
+            "node": "Sau Zalo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1",
     "timezone": "Asia/Ho_Chi_Minh",
-    "saveManualExecutions": true
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
   },
   "pinData": {},
   "meta": {
