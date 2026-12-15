@@ -9,7 +9,7 @@ Email là **tùy chọn và đang tắt** (mục 6).
 Mỗi ngày đã chốt sổ và có phát sinh là một tin, kèm file `shopee-ke-toan-YYYY-MM-DD.xlsx` (đúng file của `/accounting/file?date=`). Nội dung tin dựng giống `accountingCaption()` trong `telegram-worker.js`:
 
 ```
-📊 Báo cáo kế toán Shopee 12/12/2026      (dòng đầu in đậm)
+📊 Báo cáo kế toán Shopee 12/12/2026
 Shop: <tên shop>
 ✅ Đã chốt sổ
 • Hóa đơn: 3 – 12.500.000 ₫
@@ -20,7 +20,7 @@ Shop: <tên shop>
 
 - Nhãn và số liệu lấy từ `/accounting?date=` (`summary.*.label/count/amount`). Số tiền chỉ hiện khi số lượng lớn hơn 0, định dạng `12.500.000 ₫`.
 - Ngày không có phát sinh thì **không nhắn**, như bot Telegram (`NOTIFY_EMPTY` mặc định tắt). Ngày đó vẫn được tính là đã xuất.
-- Node **Gửi Zalo** để **Message: Format = HTML** để dòng đầu in đậm; xuống dòng là `<br>`.
+- Node **Gửi Zalo** gửi **tin chữ thường** (`captionText`, **Message Format = Plain Text**) và file trong **cùng một node**: **Attachment Type = Binary Data**, field `data`, File Name `{{ $json.fileName }}`. Không tách tin và file ra hai node.
 
 ## 2. Chuẩn bị
 
@@ -42,7 +42,7 @@ Shop: <tên shop>
 | `zaloAccount` | ID phiên Zalo của tài khoản gửi. |
 | `zaloGroupName` | Một phần tên nhóm Kế toán. Luồng đọc danh sách nhóm của tài khoản gửi và chọn nhóm có tên chứa chuỗi này. |
 | `zaloGroupThreadId` | Điền để ép đúng một ID nhóm (nên điền khi chạy thật). Để trống thì tự tìm theo tên. |
-| `zaloTestThreadId`, `zaloTestThreadType` | Nơi nhận bản chạy thử (`0` = chat 1-1, `1` = nhóm). |
+| `zaloTestThreadId`, `zaloTestThreadType` | Nơi nhận bản chạy thử (`0` = chat 1-1, `1` = nhóm). ID này phải lấy từ **danh sách bạn bè/nhóm của chính tài khoản gửi** (node User → `getAllFriends`, hoặc Group → `getAllGroups`), không phải ID phiên của tài khoản nhận. |
 | `emailEnabled` … `ownerEmail` | Email tùy chọn (mục 6). |
 | `exportLabel` | Tên hiện ở cột **Người xuất** trên website. |
 
@@ -51,7 +51,7 @@ Shop: <tên shop>
 ## 4. Chạy thử và bật chạy thật
 
 1. Đặt `testMode: true`, bấm **Execute workflow**. Luồng lấy báo cáo kế toán của **hôm qua**, gửi một tin (kể cả khi ngày đó không phát sinh) tới `zaloTestThreadId`, thêm dòng `🧪 Bản chạy thử, chưa gửi vào nhóm Kế toán. Nhóm sẽ nhận: <tên nhóm> (ID …)` để soát nhóm đích. **Không** giữ chỗ, **không** ghi nhận lần xuất.
-2. Kiểm tra trong Zalo: dòng đầu in đậm, các dòng xuống hàng đúng, file mở được.
+2. Kiểm tra trong Zalo: tin đủ các dòng, xuống hàng đúng, file `.xlsx` đi kèm mở được.
 3. Đổi `testMode: false`, lưu, bấm **Publish**. Từ đó luồng chạy lúc 8:15 và 11:15 (giờ Việt Nam) và mỗi khi website báo chốt sổ (mục 5).
 
 Khi `testMode: false`, bấm **Execute workflow** cũng là **gửi thật** vào nhóm Kế toán và ghi nhận lần xuất.
@@ -104,6 +104,21 @@ Email dùng cùng tiêu đề và nội dung với tin Zalo (dạng chữ thư�
 | Không có gì được gửi | Bình thường khi không có ngày đã chốt chưa xuất, hoặc các ngày đó không có phát sinh. Xem **Báo cáo → Kế toán → Xuất cho kế toán** trên website. |
 | Lần xuất bị bỏ chỗ, lý do "Không thấy nhóm nào có tên chứa …" | Tài khoản gửi chưa ở trong nhóm, `zaloGroupName` không khớp, hoặc chưa bật **Lấy Thông Tin Nhóm**. Điền `zaloGroupThreadId` để ép ID nhóm. |
 | Lỗi đăng nhập Zalo | Phiên hết hạn hoặc bị đăng xuất: đăng nhập lại phiên của tài khoản gửi bằng QR. |
-| Tin Zalo hiện cả thẻ `<b>`, `<br>` | Node **Gửi Zalo** chưa để **Message: Format = HTML**. |
+| Tin Zalo hiện cả thẻ `<b>`, `<br>` | Node **Gửi Zalo** đang gửi `captionHtml`: đổi Message thành `{{ $json.captionText }}`, Format = Plain Text. |
+| Gửi Zalo báo lỗi mã **114** (tham số không hợp lệ), không tới người nhận | Sai ID nơi nhận hoặc sai Type. ID phải lấy từ danh sách bạn bè/nhóm **của tài khoản 708** (`getAllFriends` / `getAllGroups`); Type `0` = chat 1-1, `1` = nhóm. |
+| `Header name must be a valid HTTP token ["Opalina bot API (X-Opl-Token)"]` | Credential Header Auth điền nhầm tên credential vào ô **Name**. Ô Name phải đúng `X-Opl-Token`. |
 | Email không đi | Chưa bật (mục 6), hoặc credential SMTP sai; xem hộp thư rác của kế toán. |
 | Gửi thử webhook báo lỗi 404 | Luồng chưa Publish, hoặc dán nhầm Test URL. |
+
+## 9. Lỗi đã gặp khi triển khai (12/2026) và cách tránh
+
+Ghi lại các lỗi Claude đã làm khi dựng luồng này, để lần sau không lặp lại:
+
+1. **Sai ô Name của credential**: điền tên credential `Opalina bot API (X-Opl-Token)` vào ô **Name** của Header Auth, n8n báo `Header name must be a valid HTTP token`. Ô Name phải là `X-Opl-Token`; tên credential là chỗ khác.
+2. **Đoán sai "chưa kết bạn"**: khi tin không tới tài khoản nhận thử, Claude kết luận hai tài khoản chưa kết bạn mà không kiểm tra. Thực tế đã kết bạn và nhắn bình thường. Phải đọc lỗi thật (mã 114) và kiểm tra dữ liệu trước khi kết luận.
+3. **Sai ID người nhận thử**: dùng ID phiên của chính tài khoản nhận, trong khi Zalo cấp **ID khác nhau theo từng tài khoản nhìn**. Lấy ID từ danh sách bạn bè/nhóm của tài khoản gửi (708) thì gửi được ngay.
+4. **Tự đổi cách gửi khi chưa được đồng ý**: chuyển tin sang HTML rồi Plain Text, tách tin và file ra hai node. Đúng cách là một node `sendMessage` có **Attachment Binary Data**, tin chữ thường. Đổi công cụ hoặc cách làm phải hỏi chủ shop trước.
+5. **Mở URL `/rest/` của n8n trong trình duyệt** làm phiên đăng nhập n8n bị thoát. Chỉ thao tác qua giao diện editor.
+6. **Chạy thử từ trình duyệt của Claude** bị "Lost connection to the server", nên chủ shop tự bấm Execute khi test.
+
+Kiểm tra số liệu khi chuyển production (15/12/2026): ngày 14/12 luồng đọc ra 0 hóa đơn, 0 hủy, 0 giao thất bại, 0 trả hàng, khớp **Báo cáo → Kế toán – hóa đơn hằng ngày** trên website (đã chốt sổ tự động lúc 00:48 15/12). Ngày đó có 1 đơn mới nhưng bị hủy ngay trong ngày trước khi xuất hóa đơn, nên đúng quy tắc không phát sinh chứng từ.
