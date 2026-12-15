@@ -1,5 +1,5 @@
 {
-  "name": "Opalina: gửi báo cáo Shopee cho kế toán (Zalo Bot + email)",
+  "name": "Opalina: gửi báo cáo Shopee cho Kế toán (Zalo cá nhân 708 + email)",
   "nodes": [
     {
       "parameters": {
@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "90d40552-47c9-44a3-a4aa-c251049d9274",
+      "id": "f42fc986-a02a-4803-8f0d-2a7f51d6ce41",
       "name": "Mỗi sáng 8:15 và 11:15",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -24,11 +24,11 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "opl-ke-toan-2c1390367402489a",
+        "path": "opl-ke-toan-f3369d4f50404fef",
         "responseMode": "onReceived",
         "options": {}
       },
-      "id": "8143d035-4268-4e63-9232-ffa0ad9c9da9",
+      "id": "296bd8fd-a676-4ec2-93a8-af1d6463c0d6",
       "name": "Website báo đã chốt sổ",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -36,18 +36,18 @@
         0,
         400
       ],
-      "webhookId": "8213a116-d79d-4a10-8986-b07c31a90b10"
+      "webhookId": "db6866ab-c888-40ab-911b-0468a5a3e895"
     },
     {
       "parameters": {
-        "jsCode": "// ====== CẤU HÌNH: sửa các giá trị dưới đây rồi Lưu ======\n// Khóa API bot của website (oplbot_…) KHÔNG để ở đây: đặt trong credential \"Opalina bot API (X-Opl-Token)\".\nconst cfg = {\n  wpBase: 'https://opalina.vn/wp-json/opalina-shopee/v1/bot',\n\n  // true = CHẠY THỬ: lấy file kế toán của hôm qua, chỉ gửi tới chỗ nhận thử bên dưới,\n  // không ghi nhận lần xuất nào. Đổi thành false khi đã thử xong và muốn gửi kế toán thật.\n  testMode: true,\n\n  // Zalo Bot chính thức (Zalo Bot Creator). Để trống token thì không gửi Zalo.\n  zaloBotToken: '',          // token bot, dạng 1234567890:xxxx…; không gửi workflow này cho ai sau khi dán token\n  zaloGroupChatId: '',       // chat.id của nhóm Zalo kế toán (xem docs/N8N-ZALO-EMAIL.md mục 3)\n  zaloTestChatId: '',        // chat.id riêng giữa anh và bot, dùng khi testMode = true\n\n  // Email (credential SMTP trong n8n). Để trống emailTo thì không gửi email.\n  emailFrom: 'baocao@opalina.vn',\n  emailTo: '',               // email kế toán, nhiều địa chỉ cách nhau dấu phẩy\n  ownerEmail: '',            // email của anh: nhận bản chạy thử và cảnh báo khi gửi lỗi\n\n  exportLabel: 'n8n (Zalo + email)',   // tên hiện ở cột Người xuất trên website\n};\n\nconst zaloChat = cfg.testMode ? cfg.zaloTestChatId : cfg.zaloGroupChatId;\nconst emailTo = cfg.testMode ? cfg.ownerEmail : cfg.emailTo;\ncfg.zaloChat = zaloChat;\ncfg.sendZalo = Boolean(cfg.zaloBotToken && zaloChat);\ncfg.sendEmail = Boolean(emailTo);\ncfg.emailTarget = emailTo;\nif (!cfg.sendZalo && !cfg.sendEmail) {\n  throw new Error('Chưa cấu hình nơi nhận: cần token + chat id Zalo, hoặc email' + (cfg.testMode ? ' (chế độ chạy thử dùng zaloTestChatId / ownerEmail).' : '.'));\n}\nconst trigger = $input.first().json || {};\ncfg.trigger = trigger.body && trigger.body.event ? 'webhook:' + trigger.body.event : 'lịch';\nreturn [{ json: cfg }];\n"
+        "jsCode": "// ====== CẤU HÌNH: sửa các giá trị dưới đây rồi Lưu ======\n// Khóa API bot của website (oplbot_…) KHÔNG để ở đây: đặt trong credential \"Opalina bot API (X-Opl-Token)\".\nconst cfg = {\n  wpBase: 'https://opalina.vn/wp-json/opalina-shopee/v1/bot',\n\n  // true = CHẠY THỬ: lấy báo cáo kế toán của hôm qua, chỉ gửi tới chỗ nhận thử bên dưới,\n  // không ghi nhận lần xuất nào. false = gửi THẬT vào nhóm Kế toán và ghi nhận đã gửi trên website.\n  testMode: true,\n\n  // Zalo cá nhân (node n8n-nodes-ultimate), đăng nhập bằng phiên đã lưu của tài khoản 708.\n  zaloAccount: '621117772167120431',   // ID phiên Zalo 708 (94xx708 - Opalina Agent)\n  // Nhóm Kế toán: luồng tự đọc danh sách nhóm của tài khoản 708 và chọn nhóm có tên chứa chuỗi này.\n  zaloGroupName: 'KIM BẢO 0319501681',\n  zaloGroupThreadId: '',             // để trống thì tự tìm theo tên; điền khi muốn ép đúng một ID nhóm\n  // Nơi nhận khi chạy thử (threadType: 1 = nhóm, 0 = chat 1-1).\n  zaloTestThreadId: '53942657000985511',\n  zaloTestThreadType: 0,\n\n  // ===== EMAIL: TÙY CHỌN, ĐANG TẮT =====\n  // Bật email: (1) đổi emailEnabled thành true, (2) điền emailTo (và ownerEmail nếu muốn nhận bản thử, cảnh báo),\n  // (3) chọn credential SMTP ở 2 node \"Gửi email\" và \"Email cho chủ shop\", (4) bật lại 2 node đó\n  // (đang Deactivate, chuột phải node → Activate). Để false thì luồng không gửi email nào.\n  emailEnabled: false,\n  emailFrom: 'baocao@opalina.vn',\n  emailTo: '',               // email kế toán, nhiều địa chỉ cách nhau dấu phẩy\n  ownerEmail: '',            // email của anh: nhận bản chạy thử và cảnh báo khi gửi lỗi\n\n  exportLabel: 'n8n (Zalo cá nhân + email)',   // tên hiện ở cột Người xuất trên website\n};\n\nconst emailTo = cfg.testMode ? cfg.ownerEmail : cfg.emailTo;\ncfg.zaloAccount = String(cfg.zaloAccount).trim();\ncfg.sendZalo = Boolean(cfg.zaloAccount) && (cfg.testMode ? Boolean(String(cfg.zaloTestThreadId).trim()) : Boolean(String(cfg.zaloGroupName || cfg.zaloGroupThreadId).trim()));\ncfg.sendEmail = cfg.emailEnabled === true && Boolean(String(emailTo).trim());\ncfg.emailTarget = emailTo;\ncfg.alertEmail = cfg.emailEnabled === true && Boolean(String(cfg.ownerEmail).trim());\nif (!cfg.zaloAccount) {\n  throw new Error('Chưa chọn tài khoản Zalo 708 (zaloAccount).');\n}\nconst trigger = $input.first().json || {};\ncfg.trigger = trigger.body && trigger.body.event ? 'webhook:' + trigger.body.event : 'lịch';\nreturn [{ json: cfg }];\n"
       },
-      "id": "e802de2b-968d-4727-97dd-f1dc5f15ee2e",
+      "id": "1e0a5ea9-f2d6-4e7d-948b-bc18e3785621",
       "name": "Cấu hình",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
+        220,
         300
       ]
     },
@@ -60,12 +60,12 @@
           "timeout": 30000
         }
       },
-      "id": "1b45f4f9-269f-43dd-82cf-f26a4b246661",
+      "id": "3536b348-1e20-42ae-962d-bca3fa30cf4a",
       "name": "Xem lần xuất",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        480,
+        440,
         300
       ],
       "credentials": {
@@ -82,12 +82,12 @@
       "parameters": {
         "jsCode": "const cfg = $('Cấu hình').first().json;\nconst ex = $input.first().json;\nconst yesterday = $now.minus({ days: 1 }).toFormat('yyyy-MM-dd');\nif (cfg.testMode) {\n  return [{ json: { mode: 'test', date: yesterday } }];\n}\nconst pending = (ex && ex.pending) || {};\nif (!pending.count) {\n  return []; // không có ngày đã chốt nào chưa gửi kế toán\n}\nif (ex.active) {\n  return []; // một lần xuất khác đang giữ chỗ (tự bỏ sau 15 phút)\n}\nreturn [{ json: { mode: 'live', request_id: 'n8n-exec-' + $execution.id } }];\n"
       },
-      "id": "2b4a11b2-d0ee-45eb-885e-a2445b882c12",
+      "id": "abb3070d-641c-4bdb-b533-f5bc4d436407",
       "name": "Có cần gửi không",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        720,
+        660,
         300
       ]
     },
@@ -102,7 +102,7 @@
           },
           "conditions": [
             {
-              "id": "816e8ee1-20f6-4541-9dce-a6457804cdaa",
+              "id": "4c9e8581-e0c9-4cf7-b507-681e83623a58",
               "leftValue": "={{ $json.mode }}",
               "rightValue": "test",
               "operator": {
@@ -115,25 +115,25 @@
         },
         "options": {}
       },
-      "id": "295dd065-6414-4ee8-af20-4245be2e83c2",
+      "id": "be4084cf-6920-4279-9a7a-0ae84318c553",
       "name": "Chạy thử?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        960,
+        880,
         300
       ]
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Cấu hình').first().json;\nconst d = $input.first().json.date;\nconst label = d.split('-').reverse().join('/');\nreturn [{ json: {\n  mode: 'test',\n  fileUrl: cfg.wpBase + '/accounting/file?date=' + d,\n  fileName: 'shopee-ke-toan-' + d + '-chay-thu.xlsx',\n  subject: '[CHẠY THỬ] Báo cáo Shopee cho kế toán ngày ' + label,\n  caption: '[CHẠY THỬ] Báo cáo Shopee cho kế toán ngày ' + label + '. Đây là bản thử, chưa ghi nhận đã gửi kế toán.',\n} }];\n"
+        "jsCode": "// Chạy thử: một ngày (hôm qua), gửi tới chỗ nhận thử. Không giữ chỗ lần xuất.\nreturn [{ json: { mode: 'test', date: $input.first().json.date } }];\n"
       },
-      "id": "fa8b2ec6-076c-45d2-a771-2a7de2116ae8",
+      "id": "d8d21f78-6ddb-4744-9079-70aabd66a5a3",
       "name": "Chuẩn bị chạy thử",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1200,
+        1100,
         180
       ]
     },
@@ -156,12 +156,12 @@
           }
         }
       },
-      "id": "1814011e-172d-49f9-9b9f-bafd3d39faac",
+      "id": "03c54e11-5883-4d3d-9453-e68e81f31fb7",
       "name": "Giữ chỗ lần xuất",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1200,
+        1100,
         420
       ],
       "credentials": {
@@ -173,15 +173,158 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Cấu hình').first().json;\nconst res = $input.first().json;\nconst req = $('Có cần gửi không').first().json.request_id;\nconst ex = res.body || {};\nif (res.statusCode === 409) {\n  return []; // hết ngày cần gửi hoặc đang có chỗ giữ khác\n}\nif (res.statusCode !== 200 || ex.state !== 'reserved' || !ex.file) {\n  throw new Error('Giữ chỗ lần xuất không được: HTTP ' + res.statusCode + ' ' + JSON.stringify(ex).slice(0, 300));\n}\nconst money = (n) => String(Math.round(Number(n) || 0)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.') + 'đ';\nconst dmy = (s) => s.split('-').reverse().join('/');\nconst range = ex.from === ex.to ? 'ngày ' + dmy(ex.from) : 'từ ' + dmy(ex.from) + ' đến ' + dmy(ex.to);\nconst lines = ['invoice', 'cancel', 'failed_delivery', 'return']\n  .map((k) => ex.summary && ex.summary[k])\n  .filter((s) => s && s.count)\n  .map((s) => '- ' + s.label + ': ' + s.count + ' đơn, ' + money(s.amount));\nconst caption = 'Báo cáo Shopee cho kế toán, lần xuất số ' + ex.no + ', ' + range + '.\\n' +\n  (lines.length ? lines.join('\\n') : 'Không có phát sinh.') + '\\nFile Excel đính kèm.';\nreturn [{ json: {\n  mode: 'live',\n  id: ex.id,\n  no: ex.no,\n  request_id: req,\n  fileUrl: ex.file.url,\n  fileName: ex.file.name,\n  subject: 'Báo cáo Shopee cho kế toán, lần xuất số ' + ex.no + ' (' + range + ')',\n  caption: caption.slice(0, 1900),\n} }];\n"
+        "jsCode": "// Lần xuất đã giữ chỗ: tách thành từng ngày, mỗi ngày một tin như bot Telegram.\nconst res = $input.first().json;\nconst req = $('Có cần gửi không').first().json.request_id;\nconst ex = res.body || {};\nif (res.statusCode === 409) {\n  return []; // hết ngày cần gửi hoặc đang có chỗ giữ khác\n}\nif (res.statusCode !== 200 || ex.state !== 'reserved' || !Array.isArray(ex.dates) || !ex.dates.length) {\n  throw new Error('Giữ chỗ lần xuất không được: HTTP ' + res.statusCode + ' ' + JSON.stringify(ex).slice(0, 300));\n}\nreturn ex.dates.map((d) => ({ json: { mode: 'live', id: ex.id, no: ex.no, request_id: req, date: String(d) } }));\n"
       },
-      "id": "f7346479-cd69-4143-91d7-f2eeabb9e830",
+      "id": "d5752ebf-a838-43fc-92c9-cbdc22283ec9",
       "name": "Kiểm tra chỗ giữ",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1440,
+        1320,
         420
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "zaloGroup",
+        "operation": "getAllGroups",
+        "useSession": true,
+        "connectToId": "={{ $('Cấu hình').first().json.zaloAccount }}"
+      },
+      "id": "f1aa9f4f-b17e-41ba-91d1-423117824854",
+      "name": "Lấy nhóm Zalo",
+      "type": "n8n-nodes-ultimate.zalo",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        300
+      ],
+      "credentials": {
+        "zaloApi": {
+          "id": "",
+          "name": "Zalo (n8n-nodes-ultimate)"
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tìm nhóm Kế toán trong danh sách nhóm của tài khoản Zalo 708, rồi gắn nơi gửi cho từng ngày.\nconst cfg = $('Cấu hình').first().json;\nconst src = $('Kiểm tra chỗ giữ').isExecuted ? $('Kiểm tra chỗ giữ') : $('Chuẩn bị chạy thử');\nconst days = src.all().map((i) => i.json);\nconst norm = (s) => String(s || '').normalize('NFC').replace(/\\s+/g, ' ').trim().toLowerCase();\nconst nameKeys = ['name', 'groupName', 'gName'];\nconst idKeys = ['groupId', 'grid', 'gridId', 'id', 'threadId'];\nconst found = new Map();\nfunction walk(v, key, depth) {\n  if (depth > 6 || v === null || typeof v !== 'object') return;\n  if (Array.isArray(v)) { v.forEach((x) => walk(x, null, depth + 1)); return; }\n  const nm = nameKeys.map((k) => v[k]).find((x) => typeof x === 'string' && x.trim());\n  if (nm) {\n    let id = idKeys.map((k) => v[k]).find((x) => (typeof x === 'string' || typeof x === 'number') && String(x).trim());\n    if (!id && key && /^\\d+$/.test(key)) id = key;\n    if (id && !found.has(String(id))) found.set(String(id), nm);\n  }\n  for (const [k, x] of Object.entries(v)) walk(x, k, depth + 1);\n}\nfor (const it of $input.all()) walk(it.json, null, 0);\nconst groups = [...found.entries()].map(([id, name]) => ({ id, name }));\nconst forced = String(cfg.zaloGroupThreadId || '').trim();\nlet group = null;\nlet note = '';\nif (forced) {\n  group = groups.find((g) => g.id === forced) || { id: forced, name: '(ID điền tay)' };\n  if (groups.length && !groups.some((g) => g.id === forced)) {\n    note = 'ID nhóm điền tay ' + forced + ' không có trong ' + groups.length + ' nhóm của tài khoản Zalo.';\n  }\n} else {\n  const hits = groups.filter((g) => norm(g.name).includes(norm(cfg.zaloGroupName)));\n  if (hits.length === 1) group = hits[0];\n  else if (hits.length > 1) note = 'Có ' + hits.length + ' nhóm cùng chứa \"' + cfg.zaloGroupName + '\": ' + hits.map((g) => g.name + ' (' + g.id + ')').join('; ');\n  else note = 'Không thấy nhóm nào có tên chứa \"' + cfg.zaloGroupName + '\" trong ' + groups.length + ' nhóm của tài khoản Zalo.';\n}\nreturn days.map((d) => {\n  const o = { ...d, zaloGroup: group, zaloGroupNote: note, zaloGroupCount: groups.length };\n  if (cfg.testMode) {\n    o.zaloThreadId = String(cfg.zaloTestThreadId).trim();\n    o.zaloThreadType = Number(cfg.zaloTestThreadType);\n  } else {\n    o.zaloThreadId = group ? String(group.id) : '';\n    o.zaloThreadType = 1;\n  }\n  return { json: o };\n});\n"
+      },
+      "id": "42d09852-4dab-4bd7-85b1-ee590d0ce3fe",
+      "name": "Chọn nhóm Kế toán",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "c9c53eb5-50bc-4785-b9b4-cee71008848b",
+      "name": "Từng ngày",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ngày đang xử lý trong vòng lặp (giữ lại để các bước sau đọc).\nreturn [{ json: $input.first().json }];\n"
+      },
+      "id": "b4a87efa-c813-4a2f-809f-da83cc20b315",
+      "name": "Ngày đang gửi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Cấu hình').first().json.wpBase }}/accounting?date={{ $json.date }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "177da658-43d7-4360-b67b-59dc3b1d9157",
+      "name": "Đọc báo cáo ngày",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        680
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Opalina bot API (X-Opl-Token)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Soạn tin theo đúng mẫu của bot Telegram (docs/telegram-worker.js → accountingCaption).\nconst cfg = $('Cấu hình').first().json;\nconst day = $('Ngày đang gửi').first().json;\nconst rep = $input.first().json || {};\nconst EVENTS = ['invoice', 'cancel', 'failed_delivery', 'return'];\nconst vnLabel = (d) => { const [y, m, dd] = String(d).split('-'); return dd && m && y ? dd + '/' + m + '/' + y : String(d); };\nconst money = (v) => { const n = Math.round(Number(v) || 0); return (n < 0 ? '-' : '') + String(Math.abs(n)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.') + ' ₫'; };\nconst esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst state = { __day: true, ...day, sendDay: false, skip: '', caption: '', fileName: '', fileUrl: '', subject: '' };\n\nif (rep.error || !rep.date) {\n  state.skip = 'lỗi đọc báo cáo ngày ' + vnLabel(day.date) + ': ' + JSON.stringify(rep.error || rep).slice(0, 200);\n  state.failed = true;\n  return [{ json: state }];\n}\nif (rep.status === 'before_start' || rep.status === 'future') {\n  state.skip = 'ℹ️ ' + (rep.reason || rep.status);\n  return [{ json: state }];\n}\nconst lines = ['📊 <b>Báo cáo kế toán Shopee ' + vnLabel(rep.date) + '</b>'];\nif (rep.shop && rep.shop.name) lines.push('Shop: ' + esc(rep.shop.name));\nlines.push(rep.status === 'closed' ? '✅ Đã chốt sổ' : '⏳ TẠM TÍNH – ' + esc(rep.reason || ''));\nfor (const ev of EVENTS) {\n  const s = rep.summary && rep.summary[ev];\n  if (s) lines.push('• ' + esc(s.label) + ': ' + s.count + (s.count ? ' – ' + money(s.amount) : ''));\n}\nlet caption = lines.join('\\n');\nif (caption.length > 1000) caption = caption.slice(0, 1000);\nif (day.mode === 'test') {\n  const g = day.zaloGroup ? day.zaloGroup.name + ' (ID ' + day.zaloGroup.id + ')' : 'chưa tìm được: ' + day.zaloGroupNote;\n  caption += '\\n🧪 Bản chạy thử, chưa gửi vào nhóm Kế toán. Nhóm sẽ nhận: ' + esc(g);\n}\n// Như bot Telegram: lịch hằng ngày bỏ qua ngày không có phát sinh; chạy thử thì vẫn gửi để xem mẫu.\nstate.sendDay = day.mode === 'test' || Boolean(rep.has_activity);\nif (!state.sendDay) state.skip = 'ngày ' + vnLabel(rep.date) + ' không có phát sinh, không nhắn (như bot Telegram)';\nstate.caption = caption;\nstate.captionHtml = caption.replace(/\\n/g, '<br>');\nstate.captionText = caption.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');\nstate.fileName = (rep.file && rep.file.name) || ('shopee-ke-toan-' + rep.date + '.xlsx');\nstate.fileUrl = cfg.wpBase + '/accounting/file?date=' + rep.date;\nstate.subject = (day.mode === 'test' ? '[CHẠY THỬ] ' : '') + 'Báo cáo kế toán Shopee ' + vnLabel(rep.date);\nstate.wantZalo = Boolean(cfg.sendZalo && day.zaloThreadId);\nstate.zaloMissing = cfg.sendZalo && !day.zaloThreadId ? 'không gửi được Zalo: ' + day.zaloGroupNote : '';\nstate.wantEmail = Boolean(cfg.sendEmail);\nreturn [{ json: state }];\n"
+      },
+      "id": "d85958e3-79ab-408e-ae19-ef55e7045d8f",
+      "name": "Soạn tin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "40ccf9da-ae4b-4c49-b15e-ed920aec4fe2",
+              "leftValue": "={{ $json.sendDay }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "8cffe37d-98a7-4317-a792-4d9fc1d9b94e",
+      "name": "Có cần nhắn?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        680
       ]
     },
     {
@@ -199,13 +342,13 @@
           }
         }
       },
-      "id": "d9cc29e2-67a1-415b-a7ae-e2b201ad13bb",
+      "id": "8b35eeb9-9bf7-4677-b842-7b490e84d914",
       "name": "Tải file Excel",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1680,
-        300
+        3080,
+        560
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -215,113 +358,20 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
-    },
-    {
-      "parameters": {
-        "jsCode": "// Ghép thông tin lần gửi với file Excel vừa tải.\nconst src = $('Kiểm tra chỗ giữ').isExecuted ? $('Kiểm tra chỗ giữ') : $('Chuẩn bị chạy thử');\nconst file = $input.first();\nif (!file.binary || !file.binary.data) {\n  throw new Error('Không tải được file Excel từ website.');\n}\nreturn [{ json: src.first().json, binary: file.binary }];\n"
-      },
-      "id": "cdc4e745-f1f0-4a05-bd7e-f9588cb4c220",
-      "name": "Việc gửi",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1800,
-        460
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "1375f04a-633b-4ca7-b5da-acb02f80fb7d",
-              "leftValue": "={{ $('Cấu hình').first().json.sendZalo }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "9e94c465-df85-4a60-abe0-658997a88e34",
-      "name": "Gửi Zalo?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1920,
-        300
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://bot-api.zaloplatforms.com/bot{{ $('Cấu hình').first().json.zaloBotToken }}/sendFile",
-        "sendBody": true,
-        "contentType": "multipart-form-data",
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "chat_id",
-              "value": "={{ $('Cấu hình').first().json.zaloChat }}"
-            },
-            {
-              "name": "file_name",
-              "value": "={{ $json.fileName }}"
-            },
-            {
-              "name": "caption",
-              "value": "={{ $json.caption }}"
-            },
-            {
-              "parameterType": "formBinaryData",
-              "name": "file",
-              "inputDataFieldName": "data"
-            }
-          ]
-        },
-        "options": {
-          "timeout": 120000,
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          }
-        }
-      },
-      "id": "01771986-c1e8-46ba-9a76-7b25ba922af6",
-      "name": "Gửi Zalo",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2160,
-        180
-      ],
+      "waitBetweenTries": 5000,
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Giữ thông tin gửi và gắn lại file Excel cho bước sau.\nconst job = $('Việc gửi').first();\nconst zaloRan = $('Gửi Zalo').isExecuted;\nlet zalo = { ran: false, ok: false, detail: 'bỏ qua' };\nif (zaloRan) {\n  const r = $('Gửi Zalo').first().json;\n  const body = r.body || r;\n  const ok = r.statusCode === 200 && body && body.ok === true;\n  zalo = { ran: true, ok, detail: ok ? 'đã gửi' : ('lỗi: ' + JSON.stringify(r.error || body).slice(0, 300)) };\n}\nreturn [{ json: { ...job.json, zalo }, binary: job.binary }];\n"
+        "jsCode": "// Gắn file Excel vừa tải vào tin của ngày này.\nconst state = $('Soạn tin').first().json;\nconst file = $input.first();\nif (!file.binary || !file.binary.data) {\n  return [{ json: { ...state, fileError: 'không tải được file Excel từ website' } }];\n}\nfile.binary.data.fileName = state.fileName;\nreturn [{ json: state, binary: file.binary }];\n"
       },
-      "id": "8e904cde-4249-47c4-906a-b95c92fdcb85",
-      "name": "Gắn lại file",
+      "id": "6af05a8e-970f-4f3f-b387-580a8f70b867",
+      "name": "Gắn file",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2400,
-        300
+        3300,
+        560
       ]
     },
     {
@@ -330,13 +380,13 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict",
+            "typeValidation": "loose",
             "version": 2
           },
           "conditions": [
             {
-              "id": "4a9c80ec-6469-475e-aabd-772f737f2035",
-              "leftValue": "={{ $('Cấu hình').first().json.sendEmail }}",
+              "id": "98836ee2-dc80-4a5f-a6e2-57f9ed3df7b6",
+              "leftValue": "={{ $json.wantZalo && !$json.fileError }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -347,15 +397,102 @@
           ],
           "combinator": "and"
         },
+        "looseTypeValidation": true,
         "options": {}
       },
-      "id": "dc28fde3-d2d2-4738-ad04-9513d2e1850e",
+      "id": "f31ad9ed-2c10-4e44-8edb-93ca6f2fab77",
+      "name": "Gửi Zalo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3520,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "useSession": true,
+        "connectToId": "={{ $('Cấu hình').first().json.zaloAccount }}",
+        "threadType": "={{ $json.zaloThreadType }}",
+        "threadId": "={{ $json.zaloThreadId }}",
+        "message": "={{ $json.captionHtml }}",
+        "messageFormat": "html",
+        "urgency": 0,
+        "sendTypingEvent": false,
+        "attachmentType": "binary",
+        "attachmentMode": "file",
+        "binaryPropertyName": "data",
+        "fileName": "={{ $json.fileName }}",
+        "mentions": {},
+        "reaction": {},
+        "quote": {},
+        "styles": {},
+        "ttl": 0
+      },
+      "id": "c7f687f1-0343-4660-bd75-a7a4e55b76b0",
+      "name": "Gửi Zalo",
+      "type": "n8n-nodes-ultimate.zalo",
+      "typeVersion": 1,
+      "position": [
+        3740,
+        420
+      ],
+      "credentials": {
+        "zaloApi": {
+          "id": "",
+          "name": "Zalo (n8n-nodes-ultimate)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ghi lại kết quả gửi Zalo của ngày này.\nconst inp = $input.first();\nlet state, binary, zalo;\nif (inp.json && inp.json.__day) {\n  state = inp.json; binary = inp.binary;\n  if (state.fileError) zalo = { ran: true, ok: false, detail: state.fileError };\n  else if (state.zaloMissing) zalo = { ran: true, ok: false, detail: state.zaloMissing };\n  else zalo = { ran: false, ok: false, detail: 'bỏ qua' };\n} else {\n  const prev = $('Gắn file').first();\n  state = prev.json; binary = prev.binary;\n  const r = inp.json || {};\n  const err = r.error || (r.success === false ? (r.message || 'Zalo báo không thành công') : null);\n  zalo = { ran: true, ok: !err, detail: err ? ('lỗi: ' + (typeof err === 'string' ? err : JSON.stringify(err)).slice(0, 300)) : 'đã gửi' };\n}\nreturn [{ json: { ...state, zalo }, binary }];\n"
+      },
+      "id": "32bf7a7d-36d5-42eb-8659-981c5660cc05",
+      "name": "Sau Zalo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1d02d592-0dec-4f51-b51c-0985e4e958de",
+              "leftValue": "={{ $json.wantEmail && !$json.fileError }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "87f3424b-898d-40bb-8b4a-599b3bd9070e",
       "name": "Gửi email?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2640,
-        300
+        4180,
+        560
       ]
     },
     {
@@ -364,18 +501,18 @@
         "toEmail": "={{ $('Cấu hình').first().json.emailTarget }}",
         "subject": "={{ $json.subject }}",
         "emailFormat": "text",
-        "text": "={{ $json.caption }}\n\nEmail tự động từ hệ thống Opalina.",
+        "text": "={{ $json.captionText }}\n\nEmail tự động từ hệ thống Opalina.",
         "options": {
           "attachments": "data"
         }
       },
-      "id": "8cea1231-b5a7-46fe-a1cb-49558777786b",
+      "id": "c305b286-976f-4dbe-b22e-3baee8b76c62",
       "name": "Gửi email",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        2880,
-        180
+        4400,
+        420
       ],
       "credentials": {
         "smtp": {
@@ -383,45 +520,59 @@
           "name": "SMTP email (server T7910)"
         }
       },
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Cấu hình').first().json;\nconst job = $('Gắn lại file').first().json;\nlet email = { ran: false, ok: false, detail: 'bỏ qua' };\nif ($('Gửi email').isExecuted) {\n  const r = $('Gửi email').first().json;\n  email = r.error ? { ran: true, ok: false, detail: 'lỗi: ' + String(r.error.message || r.error).slice(0, 300) } : { ran: true, ok: true, detail: 'đã gửi' };\n}\nconst zalo = job.zalo;\nconst sentSomewhere = (zalo.ran && zalo.ok) || (email.ran && email.ok);\nconst allOk = (!zalo.ran || zalo.ok) && (!email.ran || email.ok);\nreturn [{ json: { ...job, zalo, email, sentSomewhere, allOk, testMode: cfg.testMode } }];\n"
+        "jsCode": "// Kết quả của một ngày, trả về vòng lặp.\nconst inp = $input.first().json || {};\nlet state, email = { ran: false, ok: false, detail: 'tắt' };\nif (inp.__day) {\n  state = inp;\n  if (state.zalo && state.wantEmail && !state.fileError) {\n    // nhánh email chạy nhưng node \"Gửi email\" đang Deactivate nên chỉ chuyển tiếp dữ liệu\n    email = { ran: false, ok: false, detail: 'node Gửi email đang tắt' };\n  }\n} else {\n  state = $('Sau Zalo').first().json;\n  email = inp.error\n    ? { ran: true, ok: false, detail: 'lỗi: ' + String(inp.error.message || inp.error).slice(0, 300) }\n    : { ran: true, ok: true, detail: 'đã gửi' };\n}\nconst zalo = state.zalo || { ran: false, ok: false, detail: state.skip || 'bỏ qua' };\nconst skipped = !state.sendDay && !state.failed;\nconst ok = skipped || (zalo.ran && zalo.ok) || (email.ran && email.ok);\nreturn [{ json: {\n  date: state.date, mode: state.mode, id: state.id, no: state.no, request_id: state.request_id,\n  skipped, ok, failed: Boolean(state.failed) || !ok, zalo, email, note: state.skip || '',\n  zaloGroup: state.zaloGroup, zaloGroupNote: state.zaloGroupNote,\n} }];\n"
       },
-      "id": "967d1b7a-2b17-4f8e-a5f8-b46a2a8bbb5c",
-      "name": "Kết quả",
+      "id": "62b59d23-e1cf-46e0-a892-cfee8606bbed",
+      "name": "Kết quả ngày",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3120,
-        300
+        4620,
+        680
       ]
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Cấu hình').first().json;\nconst r = $input.first().json;\nif (r.mode !== 'live') {\n  return []; // chạy thử: không ghi nhận lần xuất\n}\nconst action = r.sentSomewhere ? 'commit' : 'release';\nconst body = { id: r.id, request_id: r.request_id };\nif (action === 'release') {\n  body.reason = ('n8n gửi lỗi. Zalo: ' + r.zalo.detail + '. Email: ' + r.email.detail).slice(0, 190);\n}\nreturn [{ json: { url: cfg.wpBase + '/exports/' + action, body } }];\n"
+        "jsCode": "// Gộp kết quả mọi ngày của lần chạy.\nconst cfg = $('Cấu hình').first().json;\nconst days = $input.all().map((i) => i.json);\nconst first = days[0] || {};\nconst allOk = days.length > 0 && days.every((d) => d.ok);\nconst sentAny = days.some((d) => (d.zalo && d.zalo.ok) || (d.email && d.email.ok));\nconst lines = days.map((d) => d.date + ': ' + (d.skipped ? d.note : 'Zalo ' + d.zalo.detail + '; email ' + d.email.detail));\nreturn [{ json: {\n  mode: first.mode, id: first.id, no: first.no, request_id: first.request_id,\n  days: days.length, allOk, sentAny, lines, testMode: cfg.testMode,\n  zaloGroup: first.zaloGroup, zaloGroupNote: first.zaloGroupNote,\n} }];\n"
       },
-      "id": "e77318e2-6428-4343-a105-726e5be3a99c",
-      "name": "Xác nhận hoặc bỏ chỗ",
+      "id": "6b142f50-eb3b-47f6-900f-a2f88a1a97ed",
+      "name": "Kết quả",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3360,
+        2200,
         180
       ]
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Cấu hình').first().json;\nconst r = $input.first().json;\nif (!cfg.ownerEmail) return [];\nif (r.mode === 'test') {\n  return [{ json: { to: cfg.ownerEmail, subject: '[n8n] Kết quả chạy thử báo cáo kế toán', text: 'Zalo: ' + r.zalo.detail + '\\nEmail: ' + r.email.detail + '\\nChưa ghi nhận lần xuất nào trên website.' } }];\n}\nif (r.allOk) return [];\nconst what = r.sentSomewhere ? 'Lần xuất số ' + r.no + ' đã được ghi là đã gửi, nhưng một kênh lỗi.' : 'Lần xuất số ' + r.no + ' chưa gửi được, đã bỏ chỗ giữ; lượt sau sẽ thử lại.';\nreturn [{ json: { to: cfg.ownerEmail, subject: '[n8n] Gửi báo cáo kế toán có lỗi', text: what + '\\nZalo: ' + r.zalo.detail + '\\nEmail: ' + r.email.detail } }];\n"
+        "jsCode": "// Chỉ ghi nhận \"đã gửi kế toán\" khi mọi ngày của lần xuất đều xong; lỗi thì bỏ chỗ giữ để lượt sau gửi lại.\nconst cfg = $('Cấu hình').first().json;\nconst r = $input.first().json;\nif (r.mode !== 'live') {\n  return []; // chạy thử: không ghi nhận lần xuất\n}\nconst action = r.allOk ? 'commit' : 'release';\nconst body = { id: r.id, request_id: r.request_id };\nif (action === 'release') {\n  body.reason = ('n8n gửi lỗi: ' + r.lines.filter((l) => !/: (Zalo đã gửi|.*không có phát sinh)/.test(l)).join(' | ')).slice(0, 190);\n}\nreturn [{ json: { url: cfg.wpBase + '/exports/' + action, body } }];\n"
       },
-      "id": "f2762deb-829a-4f3d-9f20-7eefecfc807f",
+      "id": "cfa8f0b8-a597-4a1c-8bd1-00d37fa8c526",
+      "name": "Xác nhận hoặc bỏ chỗ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Cấu hình').first().json;\nconst r = $input.first().json;\nif (!cfg.alertEmail) return [];\nif (r.mode === 'test') {\n  return [{ json: { to: cfg.ownerEmail, subject: '[n8n] Kết quả chạy thử báo cáo kế toán', text: r.lines.join('\\n') + '\\nChưa ghi nhận lần xuất nào trên website.' } }];\n}\nif (r.allOk) return [];\nconst what = 'Lần xuất số ' + r.no + ' chưa gửi đủ, đã bỏ chỗ giữ; lượt sau sẽ gửi lại các ngày này.';\nreturn [{ json: { to: cfg.ownerEmail, subject: '[n8n] Gửi báo cáo kế toán có lỗi', text: what + '\\n' + r.lines.join('\\n') } }];\n"
+      },
+      "id": "03e238da-7d70-44a7-a16d-ce6b53b2e49e",
       "name": "Báo chủ shop?",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3360,
-        420
+        2420,
+        300
       ]
     },
     {
@@ -437,13 +588,13 @@
           "timeout": 30000
         }
       },
-      "id": "c67f3137-b110-42cf-89e4-b35bbc40f1ae",
+      "id": "87d292b3-d3e1-4a97-8703-241ec76b25e2",
       "name": "Ghi nhận trên website",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3600,
-        180
+        2640,
+        60
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -464,13 +615,13 @@
         "text": "={{ $json.text }}",
         "options": {}
       },
-      "id": "969360e1-3062-4c95-bfaa-5d782e42497a",
+      "id": "3780f601-e0ab-47d0-a877-3e779f6446f1",
       "name": "Email cho chủ shop",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        3600,
-        420
+        2640,
+        300
       ],
       "credentials": {
         "smtp": {
@@ -478,21 +629,55 @@
           "name": "SMTP email (server T7910)"
         }
       },
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "438cc127-5d0c-4b48-a2b7-6911acbdec3e",
+      "name": "Tìm ID nhóm Zalo (bấm chạy riêng)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        1060
+      ]
     },
     {
       "parameters": {
-        "width": 760,
-        "height": 260,
-        "content": "## Gửi báo cáo Shopee cho kế toán (Zalo Bot + email)\n1. Tạo credential **Header Auth** tên `Opalina bot API (X-Opl-Token)`: Name `X-Opl-Token`, Value = khóa `oplbot_…`.\n2. Tạo credential **SMTP** cho email, chọn ở 2 node email.\n3. Sửa node **Cấu hình** (token Zalo Bot, chat id, email). Mặc định `testMode: true`.\n4. Chạy thử bằng nút Execute workflow. Đúng rồi mới đổi `testMode: false` và bật Active.\n5. Dán Production URL của node **Website báo đã chốt sổ** vào Shopee Sync → Cài đặt → Báo n8n khi chốt sổ.\nHướng dẫn đủ: docs/N8N-ZALO-EMAIL.md"
+        "resource": "zaloGroup",
+        "operation": "getAllGroups",
+        "useSession": true,
+        "connectToId": "621117772167120431"
       },
-      "id": "1858236a-077e-4d8e-ad02-b62f739a6392",
+      "id": "31fc2047-0b9d-4b31-ad06-a28fc467fa1a",
+      "name": "Danh sách nhóm Zalo",
+      "type": "n8n-nodes-ultimate.zalo",
+      "typeVersion": 1,
+      "position": [
+        220,
+        1060
+      ],
+      "credentials": {
+        "zaloApi": {
+          "id": "",
+          "name": "Zalo (n8n-nodes-ultimate)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "width": 900,
+        "height": 330,
+        "content": "## Gửi báo cáo Shopee cho kế toán (Zalo cá nhân 708, email tùy chọn)\n1. Credential **Header Auth** `Opalina bot API (X-Opl-Token)`: Name `X-Opl-Token`, Value = khóa `oplbot_…`.\n2. Mọi node Zalo đăng nhập bằng phiên 708 (zaloAccount trong **Cấu hình**).\n3. Mỗi ngày đã chốt sổ một tin, cùng mẫu bot Telegram: 📊 Báo cáo kế toán Shopee dd/mm/yyyy, Shop, ✅ Đã chốt sổ, 4 dòng • (hóa đơn, hủy, giao thất bại, trả hàng) + file `shopee-ke-toan-YYYY-MM-DD.xlsx`. Ngày không phát sinh thì không nhắn.\n4. `testMode: true` = chỉ gửi bản thử của hôm qua tới zaloTestThreadId, không ghi nhận. `false` = gửi THẬT vào nhóm Kế toán.\n5. **Email đang TẮT**: bật bằng `emailEnabled: true` + emailTo trong **Cấu hình**, chọn SMTP ở 2 node email rồi Activate 2 node đó.\n6. Dán Production URL của node **Website báo đã chốt sổ** vào Shopee Sync → Cài đặt (sau khi gộp PR #13).\nHướng dẫn đủ: docs/N8N-ZALO-EMAIL.md"
+      },
+      "id": "dcbbd369-12d6-47af-a5b1-2b735926047f",
       "name": "Ghi chú",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         0,
-        -120
+        -220
       ]
     }
   ],
@@ -585,7 +770,7 @@
       "main": [
         [
           {
-            "node": "Tải file Excel",
+            "node": "Lấy nhóm Zalo",
             "type": "main",
             "index": 0
           }
@@ -596,7 +781,98 @@
       "main": [
         [
           {
+            "node": "Lấy nhóm Zalo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy nhóm Zalo": {
+      "main": [
+        [
+          {
+            "node": "Chọn nhóm Kế toán",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chọn nhóm Kế toán": {
+      "main": [
+        [
+          {
+            "node": "Từng ngày",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Từng ngày": {
+      "main": [
+        [
+          {
+            "node": "Kết quả",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ngày đang gửi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ngày đang gửi": {
+      "main": [
+        [
+          {
+            "node": "Đọc báo cáo ngày",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Đọc báo cáo ngày": {
+      "main": [
+        [
+          {
+            "node": "Soạn tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Soạn tin": {
+      "main": [
+        [
+          {
+            "node": "Có cần nhắn?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có cần nhắn?": {
+      "main": [
+        [
+          {
             "node": "Tải file Excel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Kết quả ngày",
             "type": "main",
             "index": 0
           }
@@ -607,14 +883,14 @@
       "main": [
         [
           {
-            "node": "Việc gửi",
+            "node": "Gắn file",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Việc gửi": {
+    "Gắn file": {
       "main": [
         [
           {
@@ -636,7 +912,7 @@
         ],
         [
           {
-            "node": "Gắn lại file",
+            "node": "Sau Zalo",
             "type": "main",
             "index": 0
           }
@@ -647,14 +923,14 @@
       "main": [
         [
           {
-            "node": "Gắn lại file",
+            "node": "Sau Zalo",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Gắn lại file": {
+    "Sau Zalo": {
       "main": [
         [
           {
@@ -676,7 +952,7 @@
         ],
         [
           {
-            "node": "Kết quả",
+            "node": "Kết quả ngày",
             "type": "main",
             "index": 0
           }
@@ -687,7 +963,18 @@
       "main": [
         [
           {
-            "node": "Kết quả",
+            "node": "Kết quả ngày",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kết quả ngày": {
+      "main": [
+        [
+          {
+            "node": "Từng ngày",
             "type": "main",
             "index": 0
           }
@@ -726,6 +1013,17 @@
         [
           {
             "node": "Email cho chủ shop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tìm ID nhóm Zalo (bấm chạy riêng)": {
+      "main": [
+        [
+          {
+            "node": "Danh sách nhóm Zalo",
             "type": "main",
             "index": 0
           }

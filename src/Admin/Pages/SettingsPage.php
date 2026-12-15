@@ -166,7 +166,7 @@ final class SettingsPage extends BasePage {
 		$info = BotToken::info();
 		$base = rest_url( 'opalina-shopee/v1/bot' );
 		echo '<div class="opl-card"><h2>API cho bot (Telegram, n8n)</h2>';
-		echo '<p>Bot dùng một khóa API riêng, chỉ đọc được báo cáo kế toán và báo cáo tổng hợp (không đọc được dữ liệu khác của website). Gửi khóa trong header <code>X-Opl-Token</code>. Hướng dẫn: <code>docs/TELEGRAM-BOT.md</code> (bot Telegram) và <code>docs/N8N-ZALO-EMAIL.md</code> (n8n gửi nhóm Zalo và email) trong repo.</p>';
+		echo '<p>Bot dùng một khóa API riêng, chỉ đọc được báo cáo kế toán và báo cáo tổng hợp (không đọc được dữ liệu khác của website). Gửi khóa trong header <code>X-Opl-Token</code>. Hướng dẫn: <code>docs/TELEGRAM-BOT.md</code> (bot Telegram) và <code>docs/N8N-ZALO-EMAIL.md</code> (n8n gửi nhóm Zalo, email tùy chọn) trong repo.</p>';
 		$used = $info && $info['last_used'] ? Html::date( $info['last_used'] ) : 'chưa dùng';
 		Html::kv(
 			[
