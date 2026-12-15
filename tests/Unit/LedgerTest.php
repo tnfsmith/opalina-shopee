@@ -10,6 +10,7 @@
 namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Accounting\Activity;
+use Opalina\ShopeeSync\Accounting\CloseWebhook;
 use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Rules;
@@ -82,9 +83,12 @@ final class LedgerTest extends TestCase {
 		$this->order( 'G', '2026-12-10 08:30', 'COMPLETED', [ 'pay_time' => self::ts( '2026-12-10 08:31' ) ] );
 		$this->item( 'G', 'TONER', 1, 20000000, 0 );
 
-		$result = $ledger->close_until( '2026-12-10' );
+		$GLOBALS['opl_test_actions'] = [];
+		$result                      = $ledger->close_until( '2026-12-10' );
 		$this->assertSame( '', $result['blocked'], $result['reason'] );
 		$this->assertCount( 10, $result['closed'] ); // 01/12 → 10/12.
+		// Báo n8n một lần cho cả lượt chốt, sau khi nhả khóa.
+		$this->assertSame( [ [ CloseWebhook::HOOK, [ $result['closed'], self::SHOP, '2026-12-10' ] ] ], $GLOBALS['opl_test_actions'] );
 		$day10 = $ledger->events( '2026-12-10' );
 		$this->assertSame( [ 'F', 'G', 'C', 'A' ], array_column( $day10, 'order_sn' ) );
 		$this->assertSame( [ Rules::INVOICE ], array_values( array_unique( array_column( $day10, 'event' ) ) ) );

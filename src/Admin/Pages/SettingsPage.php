@@ -165,8 +165,8 @@ final class SettingsPage extends BasePage {
 	private function bot_section(): void {
 		$info = BotToken::info();
 		$base = rest_url( 'opalina-shopee/v1/bot' );
-		echo '<div class="opl-card"><h2>API cho bot (Telegram trên Cloudflare Worker)</h2>';
-		echo '<p>Bot dùng một khóa API riêng, chỉ đọc được báo cáo kế toán và báo cáo tổng hợp (không đọc được dữ liệu khác của website). Gửi khóa trong header <code>X-Opl-Token</code>. Hướng dẫn và mã Worker mẫu: <code>docs/TELEGRAM-BOT.md</code> trong repo.</p>';
+		echo '<div class="opl-card"><h2>API cho bot (Telegram, n8n)</h2>';
+		echo '<p>Bot dùng một khóa API riêng, chỉ đọc được báo cáo kế toán và báo cáo tổng hợp (không đọc được dữ liệu khác của website). Gửi khóa trong header <code>X-Opl-Token</code>. Hướng dẫn: <code>docs/TELEGRAM-BOT.md</code> (bot Telegram) và <code>docs/N8N-ZALO-EMAIL.md</code> (n8n gửi nhóm Zalo, email tùy chọn) trong repo.</p>';
 		$used = $info && $info['last_used'] ? Html::date( $info['last_used'] ) : 'chưa dùng';
 		Html::kv(
 			[
@@ -194,7 +194,24 @@ final class SettingsPage extends BasePage {
 		echo '<label><input type="checkbox" name="bot_include_buyer" value="1"' . checked( (bool) $this->plugin->settings()->get( 'bot_include_buyer' ), true, false ) . '> File Excel gửi qua bot kèm tên đăng nhập, tên, SĐT, địa chỉ người nhận</label> ';
 		submit_button( 'Lưu', 'secondary', 'submit', false );
 		echo '<p class="description">Chỉ bật nếu nhóm Telegram nhận file là nhóm nội bộ của kế toán. Shopee thường đã che bớt các thông tin này.</p></form>';
+		$this->close_webhook_form( null !== $info );
 		echo '</div>';
+	}
+
+	private function close_webhook_form( bool $has_token ): void {
+		$url = (string) $this->plugin->settings()->get( 'close_webhook_url' );
+		echo '<h3>Báo n8n khi chốt sổ</h3>';
+		echo '<p>Mỗi lần sổ kế toán chốt xong ngày mới, website gửi một tin báo (chỉ gồm các ngày vừa chốt, không có số liệu đơn hàng) tới địa chỉ Webhook của n8n. n8n dùng khóa API bot ở trên để lấy file của lần xuất và gửi cho kế toán. Tin báo ký bằng header <code>X-Opl-Signature</code> (HMAC-SHA256, khóa ký là SHA-256 của khóa API bot). Để trống thì không gửi; n8n vẫn tự kiểm tra theo lịch.</p>';
+		Html::form_start( 'opl_shopee_bot_settings', 'opl-actions' );
+		echo '<input type="hidden" name="op" value="webhook">';
+		echo '<label>Địa chỉ Webhook (https): <input type="url" name="close_webhook_url" class="regular-text code" placeholder="https://n8n.example.com/webhook/…" value="' . esc_attr( $url ) . '"></label> ';
+		submit_button( 'Lưu', 'secondary', 'submit', false );
+		echo ' ';
+		submit_button( 'Lưu và gửi thử', 'secondary', 'send_test', false );
+		if ( ! $has_token ) {
+			echo '<p class="description">Cần tạo khóa API bot trước thì tin báo mới được gửi.</p>';
+		}
+		echo '</form>';
 	}
 
 	private function danger_zone(): void {
