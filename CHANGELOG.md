@@ -2,7 +2,9 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [Unreleased]
+## [0.12.0] – beta
+
+PR #13: website báo n8n ngay khi chốt sổ, kèm luồng n8n mẫu gửi báo cáo kế toán vào nhóm Zalo.
 
 ### Added
 
@@ -13,6 +15,21 @@
 ### Tests
 
 - `CloseWebhookTest`: chữ ký kiểm được bằng khóa bot, nội dung tin báo chỉ có ngày, địa chỉ chỉ nhận https. `LedgerTest`: lượt chốt sổ phát hook một lần với các ngày đã chốt.
+
+### Luồng n8n mẫu (PR #15)
+
+Sửa theo kiểm tra PR #13. Chỉ đổi `docs/`, không nằm trong file plugin; luồng đang chạy phải sửa tay theo mục 10 của `docs/N8N-ZALO-EMAIL.md` hoặc nhập lại mẫu.
+
+- Chạy thật bắt buộc `zaloGroupThreadId`: thiếu thì luồng dừng trước khi giữ chỗ, không chọn nhóm theo tên nữa.
+- Mỗi lượt giữ chỗ tối đa `maxDaysPerRun` ngày (mặc định 7, gửi `until` khi giữ chỗ), nghỉ 4 giây sau mỗi tin Zalo.
+- Chạy thử chỉ gửi khi bấm Execute trong editor; lịch và webhook không gửi bản thử.
+- 5 node gọi website không đi theo chuyển hướng; chỉ đính kèm file khi website trả về file Excel.
+- Múi giờ `Asia/Ho_Chi_Minh`; không lưu lần chạy thành công và lần chạy tay, vẫn lưu lần chạy lỗi.
+- Mẫu không còn ID tài khoản Zalo, tên nhóm kế toán và đường dẫn webhook thật: Path để giá trị mẫu, hướng dẫn đổi sang chuỗi ngẫu nhiên.
+
+### Lưu ý khi dùng cùng bot Telegram
+
+- Bot Telegram của shop (chế độ **Tự gửi buổi sáng**, dùng lần xuất từ 0.11.0) và luồng n8n dùng **chung một lần xuất cho kế toán**. Mỗi ngày đã chốt chỉ đi qua bên giữ chỗ trước: n8n khi website báo chốt sổ hoặc lúc 8:15, bot từ 8:00. Kế toán nhận qua Zalo thì tắt **Tự gửi buổi sáng** trong `/ketoan` của bot; bot vẫn tra cứu và tải file được. Chưa hỗ trợ gửi mỗi ngày qua cả hai kênh.
 
 ## [0.11.0] – beta
 

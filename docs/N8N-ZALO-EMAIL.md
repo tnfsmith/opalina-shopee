@@ -96,7 +96,7 @@ Email dùng cùng tiêu đề và nội dung với tin Zalo (dạng chữ thư�
 - Có ngày lỗi thì cả lần xuất được bỏ chỗ để lượt sau gửi lại. Ngày đã gửi được trong lượt lỗi có thể bị **gửi lại** ở lượt sau; chấp nhận như vậy để không bao giờ sót ngày.
 - Lịch 8:15/11:15 và tin báo chốt sổ có thể chạy gần nhau: lượt sau thấy đang có chỗ giữ (hoặc hết ngày chưa gửi) thì dừng.
 - n8n dừng giữa chừng thì chỗ giữ tự bỏ sau 15 phút.
-- Bot Telegram vẫn gửi file theo từng ngày như cũ, độc lập với lần xuất.
+- Bot Telegram của shop (chế độ **Tự gửi buổi sáng**) cũng dùng lần xuất này từ Shopee Sync 0.11.0. Hai bên dùng chung một lần xuất: mỗi ngày đã chốt chỉ đi qua bên giữ chỗ trước (n8n khi website báo chốt sổ hoặc lúc 8:15, bot từ 8:00). Kế toán nhận qua Zalo thì tắt **Tự gửi buổi sáng** trong `/ketoan` của bot. Bot mẫu `telegram-worker.js` không dùng lần xuất: nó gửi file từng ngày, độc lập với luồng này.
 
 ## 8. Xử lý sự cố
 
