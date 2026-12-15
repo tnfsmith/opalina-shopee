@@ -498,10 +498,12 @@ final class Actions {
 	public function bot_settings(): void {
 		$this->guard( 'opl_shopee_bot_settings' );
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
-		if ( isset( $_POST['op'] ) && 'webhook' === $_POST['op'] ) {
-			$raw  = isset( $_POST['close_webhook_url'] ) ? trim( esc_url_raw( wp_unslash( (string) $_POST['close_webhook_url'] ) ) ) : '';
-			$test = isset( $_POST['send_test'] );
-			// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$is_webhook = isset( $_POST['op'] ) && 'webhook' === $_POST['op'];
+		$raw        = isset( $_POST['close_webhook_url'] ) ? trim( esc_url_raw( wp_unslash( (string) $_POST['close_webhook_url'] ) ) ) : '';
+		$test       = isset( $_POST['send_test'] );
+		$buyer      = ! empty( $_POST['bot_include_buyer'] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		if ( $is_webhook ) {
 			$url = CloseWebhook::sanitize_url( $raw );
 			if ( '' !== $raw && '' === $url ) {
 				$this->back( 'error', 'Địa chỉ Webhook phải bắt đầu bằng https:// và không kèm tên đăng nhập, mật khẩu.', 'settings' );
@@ -516,8 +518,7 @@ final class Actions {
 			}
 			$this->back( 'error', 'Đã lưu, nhưng gửi thử không được: ' . $result['message'], 'settings' );
 		}
-		$this->plugin->settings()->update( [ 'bot_include_buyer' => ! empty( $_POST['bot_include_buyer'] ) ] );
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$this->plugin->settings()->update( [ 'bot_include_buyer' => $buyer ] );
 		$this->back( 'success', 'Đã lưu cài đặt bot.', 'settings' );
 	}
 

@@ -115,11 +115,19 @@ final class CloseWebhook {
 		$url  = (string) $this->settings->get( 'close_webhook_url' );
 		$info = BotToken::info();
 		if ( '' === $url ) {
-			return [ 'ok' => false, 'code' => 0, 'message' => 'Chưa nhập địa chỉ webhook.' ];
+			return [
+				'ok'      => false,
+				'code'    => 0,
+				'message' => 'Chưa nhập địa chỉ webhook.',
+			];
 		}
 		if ( ! $info ) {
 			$this->log->warning( 'accounting', 'Chưa có khóa API bot nên không báo được cho n8n khi chốt sổ. Tạo khóa ở Cài đặt → API cho bot.' );
-			return [ 'ok' => false, 'code' => 0, 'message' => 'Chưa có khóa API bot. Tạo khóa trước: n8n cần khóa này để lấy file và kiểm tra chữ ký.' ];
+			return [
+				'ok'      => false,
+				'code'    => 0,
+				'message' => 'Chưa có khóa API bot. Tạo khóa trước: n8n cần khóa này để lấy file và kiểm tra chữ ký.',
+			];
 		}
 		$body     = (string) wp_json_encode( $payload );
 		$response = wp_remote_post(
@@ -136,18 +144,31 @@ final class CloseWebhook {
 				'body'        => $body,
 			]
 		);
+
 		$label = self::EVENT_TEST === $payload['event'] ? 'gửi thử' : 'ngày ' . implode( ', ', (array) $payload['dates'] );
 		if ( is_wp_error( $response ) ) {
 			$this->log->warning( 'accounting', 'Không báo được cho n8n (' . $label . '): ' . $response->get_error_message() );
-			return [ 'ok' => false, 'code' => 0, 'message' => $response->get_error_message() ];
+			return [
+				'ok'      => false,
+				'code'    => 0,
+				'message' => $response->get_error_message(),
+			];
 		}
 		if ( ! $wait ) {
 			$this->log->info( 'accounting', 'Đã báo n8n chốt sổ ' . $label . '.' );
-			return [ 'ok' => true, 'code' => 0, 'message' => '' ];
+			return [
+				'ok'      => true,
+				'code'    => 0,
+				'message' => '',
+			];
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$ok   = $code >= 200 && $code < 300;
 		$this->log->log( $ok ? 'info' : 'warning', 'accounting', 'Báo n8n (' . $label . '): HTTP ' . $code . '.' );
-		return [ 'ok' => $ok, 'code' => $code, 'message' => $ok ? '' : 'n8n trả HTTP ' . $code . '.' ];
+		return [
+			'ok'      => $ok,
+			'code'    => $code,
+			'message' => $ok ? '' : 'n8n trả HTTP ' . $code . '.',
+		];
 	}
 }

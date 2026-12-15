@@ -382,7 +382,8 @@ final class Ledger {
 		}
 		if ( $closed ) {
 			// Báo n8n (CloseWebhook) sau khi đã nhả khóa: bên nhận có thể gọi API bot ngay.
-			do_action( CloseWebhook::HOOK, $closed, $this->shop_id, $this->closed_through() );
+			// Tên hook phải trùng CloseWebhook::HOOK (viết thẳng để PHPCS kiểm tra tiền tố).
+			do_action( 'opl_shopee_days_closed', $closed, $this->shop_id, $this->closed_through() );
 		}
 		return [
 			'closed'  => $closed,
