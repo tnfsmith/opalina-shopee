@@ -2,6 +2,18 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [Unreleased]
+
+### Added
+
+- **Báo n8n khi chốt sổ** (Cài đặt → API cho bot). Mỗi lượt chốt sổ có ngày mới, website gửi một tin báo `accounting.days_closed` (chỉ gồm các ngày vừa chốt, không có số liệu đơn hàng) tới địa chỉ Webhook https đã nhập, ký bằng header `X-Opl-Signature` (HMAC-SHA256, khóa ký là SHA-256 của khóa API bot). Gửi không chờ trả lời, không làm chậm lượt chốt sổ. Nút **Lưu và gửi thử** gửi tin `accounting.test` và báo mã HTTP n8n trả về. Chưa có khóa API bot thì không gửi.
+- Hook `opl_shopee_days_closed` ( `$dates`, `$shop_id`, `$closed_through` ) phát sau mỗi lượt chốt sổ có ngày mới, sau khi nhả khóa.
+- Luồng n8n mẫu `docs/n8n-bao-cao-ke-toan.json` và hướng dẫn `docs/N8N-ZALO-EMAIL.md`: lấy file của lần xuất cho kế toán, gửi vào nhóm Zalo qua Zalo Bot chính thức (`sendFile`) và email, rồi xác nhận lần xuất (hoặc bỏ chỗ khi cả hai kênh lỗi). Có chế độ chạy thử không ghi nhận lần xuất.
+
+### Tests
+
+- `CloseWebhookTest`: chữ ký kiểm được bằng khóa bot, nội dung tin báo chỉ có ngày, địa chỉ chỉ nhận https. `LedgerTest`: lượt chốt sổ phát hook một lần với các ngày đã chốt.
+
 ## [0.11.0] – beta
 
 Issue #10: sổ kế toán lấy được ngày cũ, lần xuất cho kế toán nối tiếp nhau, cột hàng hóa theo từng sản phẩm. Phần đồng bộ (chi tiết trả hàng, lấy lại escrow, combo của shop) ở PR #11; phần báo cáo ở PR của lane báo cáo.

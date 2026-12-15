@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync;
 
+use Opalina\ShopeeSync\Accounting\CloseWebhook;
 use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Admin\Admin;
@@ -83,6 +84,7 @@ final class Plugin {
 		( new PushController( $plugin ) )->register();
 		( new DataController( $plugin ) )->register();
 		( new BotController( $plugin ) )->register();
+		( new CloseWebhook( $plugin->settings(), $plugin->logger() ) )->register();
 		( new GitHubUpdater() )->register();
 		if ( is_admin() ) {
 			( new Admin( $plugin ) )->register();

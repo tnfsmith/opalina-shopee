@@ -64,3 +64,18 @@ if ( ! function_exists( 'sanitize_key' ) ) {
 if ( ! defined( 'ARRAY_A' ) ) {
 	define( 'ARRAY_A', 'ARRAY_A' );
 }
+if ( ! function_exists( 'do_action' ) ) {
+	/**
+	 * Ghi lại hook được phát để test kiểm tra.
+	 *
+	 * @param mixed ...$args Tham số của hook.
+	 */
+	function do_action( $hook_name, ...$args ) {
+		$GLOBALS['opl_test_actions'][] = [ $hook_name, $args ];
+	}
+}
+if ( ! function_exists( 'wp_parse_url' ) ) {
+	function wp_parse_url( $url, $component = -1 ) {
+		return parse_url( $url, $component ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- stub của test.
+	}
+}

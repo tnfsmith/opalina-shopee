@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Accounting\Activity;
+use Opalina\ShopeeSync\Accounting\CloseWebhook;
 use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Workbooks;
@@ -496,7 +497,27 @@ final class Actions {
 
 	public function bot_settings(): void {
 		$this->guard( 'opl_shopee_bot_settings' );
-		$this->plugin->settings()->update( [ 'bot_include_buyer' => ! empty( $_POST['bot_include_buyer'] ) ] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		if ( isset( $_POST['op'] ) && 'webhook' === $_POST['op'] ) {
+			$raw  = isset( $_POST['close_webhook_url'] ) ? trim( esc_url_raw( wp_unslash( (string) $_POST['close_webhook_url'] ) ) ) : '';
+			$test = isset( $_POST['send_test'] );
+			// phpcs:enable WordPress.Security.NonceVerification.Missing
+			$url = CloseWebhook::sanitize_url( $raw );
+			if ( '' !== $raw && '' === $url ) {
+				$this->back( 'error', 'Địa chỉ Webhook phải bắt đầu bằng https:// và không kèm tên đăng nhập, mật khẩu.', 'settings' );
+			}
+			$this->plugin->settings()->update( [ 'close_webhook_url' => $url ] );
+			if ( ! $test ) {
+				$this->back( 'success', '' === $url ? 'Đã tắt báo n8n khi chốt sổ.' : 'Đã lưu địa chỉ Webhook.', 'settings' );
+			}
+			$result = ( new CloseWebhook( $this->plugin->settings(), $this->plugin->logger() ) )->test( $this->plugin->report_shop_id() );
+			if ( $result['ok'] ) {
+				$this->back( 'success', 'Đã lưu và gửi thử: n8n trả HTTP ' . $result['code'] . '.', 'settings' );
+			}
+			$this->back( 'error', 'Đã lưu, nhưng gửi thử không được: ' . $result['message'], 'settings' );
+		}
+		$this->plugin->settings()->update( [ 'bot_include_buyer' => ! empty( $_POST['bot_include_buyer'] ) ] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		$this->back( 'success', 'Đã lưu cài đặt bot.', 'settings' );
 	}
 

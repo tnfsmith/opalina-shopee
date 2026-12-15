@@ -356,9 +356,11 @@ final class Ledger {
 		if ( ! $this->lock->acquire( 'accounting_' . $this->shop_id, 600 ) ) {
 			throw new SyncException( 'Đang có một lượt chốt sổ khác chạy. Thử lại sau ít phút.' );
 		}
+		$closed  = [];
+		$blocked = '';
+		$reason  = '';
 		try {
-			$closed = [];
-			$left   = $max_days;
+			$left = $max_days;
 			while ( $left > 0 ) {
 				// Ngày chưa chốt đầu tiên: sau khi lùi ngày bắt đầu sổ, các ngày cũ được chốt trước.
 				$day = $this->next_to_close();
@@ -367,24 +369,26 @@ final class Ledger {
 				}
 				$why = $this->readiness( $day );
 				if ( '' !== $why ) {
-					return [
-						'closed'  => $closed,
-						'blocked' => $day,
-						'reason'  => $why,
-					];
+					$blocked = $day;
+					$reason  = $why;
+					break;
 				}
 				$this->close_day( $day, $user_id );
 				$closed[] = $day;
 				--$left;
 			}
-			return [
-				'closed'  => $closed,
-				'blocked' => '',
-				'reason'  => '',
-			];
 		} finally {
 			$this->lock->release( 'accounting_' . $this->shop_id );
 		}
+		if ( $closed ) {
+			// Báo n8n (CloseWebhook) sau khi đã nhả khóa: bên nhận có thể gọi API bot ngay.
+			do_action( CloseWebhook::HOOK, $closed, $this->shop_id, $this->closed_through() );
+		}
+		return [
+			'closed'  => $closed,
+			'blocked' => $blocked,
+			'reason'  => $reason,
+		];
 	}
 
 	/** Background job: close every finished day that is ready. */

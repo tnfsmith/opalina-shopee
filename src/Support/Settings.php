@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync\Support;
 
+use Opalina\ShopeeSync\Accounting\CloseWebhook;
 use Opalina\ShopeeSync\Api\Environment;
 
 defined( 'ABSPATH' ) || exit;
@@ -27,6 +28,7 @@ final class Settings {
 		'log_retention_days'       => 30,
 		'delete_data_on_uninstall' => false,
 		'bot_include_buyer'        => false,
+		'close_webhook_url'        => '',
 	];
 
 	/** Chu kỳ cho phép (phút). */
@@ -84,6 +86,7 @@ final class Settings {
 		$out['log_retention_days']       = max( 1, min( 365, (int) ( $v['log_retention_days'] ?? 30 ) ) );
 		$out['delete_data_on_uninstall'] = ! empty( $v['delete_data_on_uninstall'] );
 		$out['bot_include_buyer']        = ! empty( $v['bot_include_buyer'] );
+		$out['close_webhook_url']        = CloseWebhook::sanitize_url( $v['close_webhook_url'] ?? '' );
 		return $out;
 	}
 
