@@ -61,6 +61,21 @@ if ( ! function_exists( 'sanitize_key' ) ) {
 		return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
 	}
 }
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	function sanitize_text_field( $text ) {
+		return trim( (string) preg_replace( '/\s+/u', ' ', strip_tags( (string) $text ) ) );
+	}
+	function sanitize_textarea_field( $text ) {
+		return trim( strip_tags( (string) $text ) );
+	}
+	function wp_kses_post( $text ) {
+		return (string) $text;
+	}
+	function update_post_meta( $post_id, $key, $value ) {
+		$GLOBALS['opl_test_meta'][ $post_id ][ $key ] = $value;
+		return true;
+	}
+}
 if ( ! defined( 'ARRAY_A' ) ) {
 	define( 'ARRAY_A', 'ARRAY_A' );
 }
