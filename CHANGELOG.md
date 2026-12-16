@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.14.0] – chờ phát hành
+## [0.14.0] – beta
 
 Giai đoạn 2 của kế hoạch: đưa tồn kho WooCommerce lên Shopee. **Mặc định tắt**; cập nhật xong không có gì thay đổi cho tới khi chủ shop chọn SKU và bật. Đọc `docs/SETUP.md` mục 16 trước khi bật.
 
@@ -74,7 +74,7 @@ Sửa theo kiểm tra PR #13. Chỉ đổi `docs/`, không nằm trong file plug
 
 ### Lưu ý khi dùng cùng bot Telegram
 
-- Bot Telegram của shop (chế độ **Tự gửi buổi sáng**, dùng lần xuất từ 0.11.0) và luồng n8n dùng **chung một lần xuất cho kế toán**. Mỗi ngày đã chốt chỉ đi qua bên giữ chỗ trước: n8n khi website báo chốt sổ hoặc lúc 8:15, bot từ 8:00. Kế toán nhận qua Zalo thì tắt **Tự gửi buổi sáng** trong `/ketoan` của bot; bot vẫn tra cứu và tải file được. Chưa hỗ trợ gửi mỗi ngày qua cả hai kênh.
+- Đã đổi từ 16/12/2026: **Tự gửi buổi sáng** của bot Telegram chỉ gửi bản sao file từng ngày, không ghi vào lần xuất, nên bot và n8n/Zalo gửi song song được, **không cần tắt bên nào**. Chỉ khi đổi **Cách tự gửi** trong `/ketoan` sang ghi vào sổ website, hoặc bấm **Xuất từ lần trước**, thì các ngày đó không đi qua Zalo nữa (`docs/N8N-ZALO-EMAIL.md` mục 7).
 
 ## [0.11.0] – beta
 
