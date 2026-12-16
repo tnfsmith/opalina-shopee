@@ -68,6 +68,7 @@ final class WooStandard {
 		$out['tags']        = self::names( $product_id, 'product_tag' );
 		$brands             = taxonomy_exists( 'product_brand' ) ? get_the_terms( $product_id, 'product_brand' ) : false;
 		$out['brands']      = is_array( $brands ) ? array_map( 'intval', wp_list_pluck( $brands, 'term_id' ) ) : [];
+		$out['fengshui']    = false !== strpos( $out['description'], 'opl-fengshui' );
 		foreach ( Text::sections( $out['description'] ) as $section ) {
 			foreach ( self::FIXED_SECTIONS as $title ) {
 				if ( 0 === strpos( Text::fold( $section['title'] ), $title ) ) {
@@ -97,7 +98,7 @@ final class WooStandard {
 	}
 
 	/**
-	 * @return array{product_id:int,name:string,short:string,description:string,categories:int[],tags:string[],brands:int[],sections:array<int,array{title:string,html:string}>,seo:array<string,string>,variation_name:string,attributes:array<string,array{label:string,term:int}>}
+	 * @return array{product_id:int,name:string,short:string,description:string,categories:int[],tags:string[],brands:int[],sections:array<int,array{title:string,html:string}>,fengshui:bool,endings:array<string,string>,seo:array<string,string>,variation_name:string,attributes:array<string,array{label:string,term:int}>}
 	 */
 	public static function blank(): array {
 		return [
@@ -109,10 +110,36 @@ final class WooStandard {
 			'tags'           => [],
 			'brands'         => [],
 			'sections'       => [],
+			'fengshui'       => false,
+			'endings'        => [],
 			'seo'            => array_fill_keys( array_keys( self::SEO ), '' ),
 			'variation_name' => self::DEFAULT_VARIATION,
 			'attributes'     => [],
 		];
+	}
+
+	/**
+	 * The last lines of every product post of this website: a link to the category, then hashtags.
+	 *
+	 * @param int[]    $category_ids Categories of the product.
+	 * @param string[] $tags         Its tags.
+	 */
+	public static function closing( string $html, array $category_ids, array $tags ): string {
+		$out  = '';
+		$term = $category_ids ? get_term( (int) reset( $category_ids ), 'product_cat' ) : null;
+		$link = $term instanceof \WP_Term ? get_term_link( $term ) : '';
+		if ( is_string( $link ) && '' !== $link && false === strpos( $html, $link ) ) {
+			$name = mb_strtolower( html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' ) );
+			$out .= "\n<p>Xem thêm các mẫu <a href=\"" . esc_url( $link ) . '">' . esc_html( $name ) . '</a> khác của Opalina.</p>';
+		}
+		if ( false === stripos( $html, '#opalina' ) ) {
+			$hashtags = [ '#Opalina', '#TinhHoaNgocTrai', '#TrangSucBacS925' ];
+			foreach ( $tags as $tag ) {
+				$hashtags[] = '#' . str_replace( ' ', '', ucwords( Text::fold( $tag ) ) );
+			}
+			$out .= "\n<p><em>" . esc_html( implode( ' ', array_slice( array_unique( $hashtags ), 0, 12 ) ) ) . '</em></p>';
+		}
+		return $out;
 	}
 
 	/**

@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
 use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\Drafter;
 use Opalina\ShopeeSync\Catalog\DraftInput;
@@ -30,7 +31,7 @@ final class CatalogActions extends FormHandler {
 	const MAX_ROWS = 50;
 
 	public function register(): void {
-		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_settings', 'ai_settings' ] as $action ) {
+		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -378,6 +379,30 @@ final class CatalogActions extends FormHandler {
 		}
 		$this->plugin->settings()->update( $values );
 		$this->back_to( 'success', 'Đã lưu tiêu chuẩn. Áp dụng cho các bản nháp soạn từ bây giờ.', Html::url( CatalogPage::SLUG, [ 'view' => 'standard' ] ) );
+	}
+
+	/** Save the owner's instructions for the AI, or go back to the plugin's own. */
+	public function ai_prompt(): void {
+		$this->guard( 'opl_shopee_ai_prompt' );
+		$post  = self::post();
+		$key   = sanitize_key( (string) ( $post['key'] ?? '' ) );
+		$title = AiPrompts::info()[ $key ]['title'] ?? '';
+		$url   = Html::url( AiPage::SLUG, [ 'prompt' => $key ] ) . '#opl-prompt-' . $key;
+		if ( '' === $title ) {
+			$this->back( 'error', 'Không có lời dặn này.', 'ai' );
+		}
+		if ( 'reset' === ( $post['go'] ?? '' ) ) {
+			AiPrompts::reset( $key );
+			$this->plugin->logger()->info( 'ai', self::user() . ' đưa lời dặn "' . $title . '" về mặc định.' );
+			$this->back_to( 'success', 'Lời dặn "' . $title . '" đã về bản gốc của plugin.', $url );
+		}
+		try {
+			AiPrompts::save( $key, (string) ( $post['text'] ?? '' ) ); // Không lọc thẻ: lời dặn có thể nhắc tới <h3>. Khi in ra luôn được escape.
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $url );
+		}
+		$this->plugin->logger()->info( 'ai', self::user() . ' đã sửa lời dặn "' . $title . '".' );
+		$this->back_to( 'success', 'Đã lưu lời dặn "' . $title . '". Áp dụng từ lần hỏi AI tiếp theo.', $url );
 	}
 
 	/** Connection to the AI gateway. The key is never written to the log or shown again. */

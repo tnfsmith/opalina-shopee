@@ -27,11 +27,6 @@ final class CatalogPage extends BasePage {
 
 	const SLUG = 'opl-shopee-catalog';
 
-	/** Số sản phẩm mỗi trang, người dùng chọn. */
-	const PER_PAGE         = [ 10, 20, 30 ];
-	const PER_PAGE_DEFAULT = 20;
-	const PER_PAGE_META    = 'opl_shopee_catalog_per_page';
-
 	/** Trang ghép SKU: số sản phẩm Woo khác được đưa vào danh sách chọn, tên giống nhất trước. */
 	const MAX_OTHERS = 40;
 
@@ -132,7 +127,7 @@ final class CatalogPage extends BasePage {
 		$search = self::param( 's' );
 		$rows   = self::filter( $all, $group, $search );
 		$total  = count( $rows );
-		$size   = self::per_page();
+		$size   = Html::per_page( 'catalog' );
 		$pages  = max( 1, (int) ceil( $total / $size ) );
 		$page   = min( max( 1, (int) self::param( 'paged' ) ), $pages );
 		$hints  = [
@@ -153,11 +148,8 @@ final class CatalogPage extends BasePage {
 			echo '<option value="' . esc_attr( $slug ) . '"' . selected( $group, $slug, false ) . '>' . esc_html( $label . ' (' . $counts[ $slug ] . ')' ) . '</option>';
 		}
 		echo '<option value="issues"' . selected( $group, 'issues', false ) . '>Cần sửa (' . count( self::filter( $all, 'issues', '' ) ) . ')</option>';
-		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID"> <label>Hiện <select name="per" data-opl-submit="1">';
-		foreach ( self::PER_PAGE as $number ) {
-			echo '<option value="' . (int) $number . '"' . selected( $size, $number, false ) . '>' . (int) $number . '</option>';
-		}
-		echo '</select> sản phẩm mỗi trang</label> ';
+		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID"> ';
+		Html::per_page_select( $size, 'sản phẩm' );
 		submit_button( 'Lọc', 'secondary', '', false );
 		echo '</form>';
 
@@ -196,23 +188,12 @@ final class CatalogPage extends BasePage {
 		echo '</form></div>';
 	}
 
-	/** The choice of this user, remembered. */
-	private static function per_page(): int {
-		$asked = (int) self::param( 'per' );
-		if ( in_array( $asked, self::PER_PAGE, true ) ) {
-			update_user_meta( get_current_user_id(), self::PER_PAGE_META, $asked );
-			return $asked;
-		}
-		$saved = (int) get_user_meta( get_current_user_id(), self::PER_PAGE_META, true );
-		return in_array( $saved, self::PER_PAGE, true ) ? $saved : self::PER_PAGE_DEFAULT;
-	}
-
 	/** Says whether the buttons below use the AI, and lets the owner switch it off. */
 	private static function ai_bar( bool $ready ): void {
 		echo '<div class="opl-ai-bar">';
 		if ( $ready ) {
 			echo '<label class="opl-ai"><input type="checkbox" name="ai" value="1" checked> <strong>Nhờ AI viết bài</strong> khi bấm "Kéo về Woo" hoặc "Đưa lên Shopee"</label>';
-			echo '<p class="description">Đánh dấu: plugin đọc dữ liệu thật, rồi AI viết lại tên, mô tả, thẻ, SEO theo bài mẫu. Bỏ dấu: bài ghép theo mẫu cố định, không gọi AI. SKU, giá, tồn kho, ảnh luôn lấy từ dữ liệu thật. <a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '#opl-prompts">Xem AI được dặn gì</a></p>';
+			echo '<p class="description">Đánh dấu: plugin đọc dữ liệu thật, rồi AI viết lại tên, mô tả, thẻ, SEO và đề xuất SKU theo cách đặt của website. Bỏ dấu: bài ghép theo mẫu cố định, không gọi AI. Giá, tồn kho, ảnh luôn lấy từ dữ liệu thật. <a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '#opl-prompts">Xem và sửa lời dặn cho AI</a></p>';
 		} else {
 			echo '<span class="opl-ai">AI chưa bật: bài được ghép theo mẫu cố định.</span> <a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '">Cấu hình AI</a>';
 		}

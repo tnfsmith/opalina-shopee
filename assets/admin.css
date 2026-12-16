@@ -40,6 +40,29 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-steps { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--opl-warn); background: #fffaf0; }
 .opl-steps ol { margin: 8px 0 0 20px; }
 .opl-wide { max-width: 100%; width: 420px; }
+.opl-per { white-space: nowrap; }
+
+/* Tổng hợp theo khoản: các nhóm xếp cột, cột nào cũng vừa mắt */
+.opl-breakdown { columns: 3 280px; column-gap: 32px; margin-top: 12px; }
+.opl-breakdown__group { width: 100%; margin: 0 0 18px; border-collapse: collapse; break-inside: avoid; }
+.opl-breakdown__group caption { padding: 0 0 6px; text-align: left; font-weight: 600; border-bottom: 2px solid #dcdcde; }
+.opl-breakdown__group th, .opl-breakdown__group td { padding: 7px 0; border-bottom: 1px solid #f0f0f1; font-size: 13px; }
+.opl-breakdown__group th { text-align: left; font-weight: 400; }
+.opl-breakdown__group td { padding-left: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.opl-breakdown__group .is-total th, .opl-breakdown__group .is-total td { font-weight: 600; border-bottom: 0; }
+
+/* Bảng đơn hàng, tài chính: mã đơn nằm trọn một dòng, số lượng chỉ cần hẹp */
+.opl-shopee .wp-list-table .column-order_sn { width: 150px; }
+.opl-shopee .wp-list-table .column-order_sn a { white-space: nowrap; }
+.opl-shopee .wp-list-table .column-create_time { width: 116px; }
+.opl-shopee .wp-list-table .column-item_count { width: 36px; text-align: right; }
+.opl-shopee .wp-list-table .column-order_status .opl-badge { white-space: normal; }
+
+/* Sửa lời dặn cho AI */
+.opl-prompt { margin: 10px 0 0; padding: 10px 14px; border: 1px solid #dcdcde; border-radius: 8px; }
+.opl-prompt > summary { cursor: pointer; }
+.opl-prompt textarea { font: 13px/1.6 Consolas, Monaco, monospace; }
+.opl-prompt pre { padding: 10px 12px; border-radius: 6px; background: #f6f7f7; }
 .opl-catalog td { vertical-align: top; }
 
 /* AI: một biểu tượng và một màu riêng cho mọi thứ có AI tham gia */

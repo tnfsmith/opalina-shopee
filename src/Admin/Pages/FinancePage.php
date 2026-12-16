@@ -17,31 +17,16 @@ final class FinancePage extends BasePage {
 
 	const SLUG = 'opl-shopee-finance';
 
-	/** Các dòng hiển thị trong bảng tổng hợp (theo thứ tự). */
-	const SUMMARY_FIELDS = [
-		'buyer_total_amount',
-		'order_selling_price',
-		'seller_discount',
-		'voucher_from_seller',
-		'shopee_discount',
-		'voucher_from_shopee',
-		'coins',
-		'buyer_paid_shipping_fee',
-		'final_shipping_fee',
-		'shopee_shipping_rebate',
-		'reverse_shipping_fee',
-		'commission_fee',
-		'service_fee',
-		'seller_transaction_fee',
-		'campaign_fee',
-		'order_ams_commission_fee',
-		'withholding_tax',
-		'withholding_vat_tax',
-		'withholding_pit_tax',
-		'seller_return_refund',
-		'escrow_amount',
-		'escrow_amount_after_adjustment',
+	/** Các khoản trong phần tổng hợp, xếp theo nhóm. */
+	const SUMMARY_GROUPS = [
+		'Giá bán và giảm giá' => [ 'buyer_total_amount', 'order_selling_price', 'seller_discount', 'voucher_from_seller', 'shopee_discount', 'voucher_from_shopee', 'coins' ],
+		'Phí sàn và thuế'     => [ 'commission_fee', 'service_fee', 'seller_transaction_fee', 'campaign_fee', 'order_ams_commission_fee', 'withholding_tax', 'withholding_vat_tax', 'withholding_pit_tax' ],
+		'Vận chuyển'          => [ 'buyer_paid_shipping_fee', 'final_shipping_fee', 'shopee_shipping_rebate', 'reverse_shipping_fee' ],
+		'Shop nhận'           => [ 'seller_return_refund', 'escrow_amount', 'escrow_amount_after_adjustment' ],
 	];
+
+	/** Dòng quan trọng nhất, in đậm. */
+	const SUMMARY_RESULT = 'escrow_amount';
 
 	public function render(): void {
 		$this->guard();
@@ -62,14 +47,7 @@ final class FinancePage extends BasePage {
 		Html::kpi( 'Thực nhận', Html::money( $totals['escrow_amount'] ?? 0 ) );
 		echo '</div>';
 
-		echo '<details class="opl-card" open><summary><strong>Tổng hợp theo khoản</strong></summary><table class="widefat striped opl-kv"><tbody>';
-		foreach ( self::SUMMARY_FIELDS as $field ) {
-			if ( empty( $totals[ $field ] ) ) {
-				continue;
-			}
-			echo '<tr><th scope="row">' . esc_html( EscrowMapper::LABELS[ $field ] ) . '</th><td class="num">' . Html::money( $totals[ $field ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
-		echo '</tbody></table><p class="opl-muted">Số liệu theo ngày đặt hàng, lấy từ báo cáo thanh toán (escrow) của Shopee. Đơn chưa hoàn tất có thể còn thay đổi.</p></details>';
+		$this->summary( $totals );
 
 		$table = new FinanceTable( $q, $range, self::SLUG, 'income', 'incomes' );
 		$table->prepare_items();
@@ -80,5 +58,29 @@ final class FinancePage extends BasePage {
 		echo '</form>';
 		$this->export_links( $range, [ 'finance' ] );
 		Html::page_end();
+	}
+
+	/**
+	 * @param array<string,mixed> $totals Queries::finance_totals().
+	 */
+	private function summary( array $totals ): void {
+		echo '<details class="opl-card" open><summary><strong>Tổng hợp theo khoản</strong></summary><div class="opl-breakdown">';
+		foreach ( self::SUMMARY_GROUPS as $title => $fields ) {
+			$fields = array_filter(
+				$fields,
+				static function ( string $field ) use ( $totals ): bool {
+					return ! empty( $totals[ $field ] );
+				}
+			);
+			if ( ! $fields ) {
+				continue;
+			}
+			echo '<table class="opl-breakdown__group"><caption>' . esc_html( $title ) . '</caption><tbody>';
+			foreach ( $fields as $field ) {
+				echo '<tr' . ( self::SUMMARY_RESULT === $field ? ' class="is-total"' : '' ) . '><th scope="row">' . esc_html( EscrowMapper::LABELS[ $field ] ) . '</th><td>' . Html::money( $totals[ $field ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
+			echo '</tbody></table>';
+		}
+		echo '</div><p class="opl-muted">Số liệu theo ngày đặt hàng, lấy từ báo cáo thanh toán (escrow) của Shopee. Đơn chưa hoàn tất có thể còn thay đổi.</p></details>';
 	}
 }

@@ -9,7 +9,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Ai\AiConfig;
-use Opalina\ShopeeSync\Ai\AiWriter;
+use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\ShopeeStandard;
 
@@ -37,7 +37,7 @@ final class AiPage extends BasePage {
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th scope="row">Dùng AI</th><td><label><input type="checkbox" name="ai_enabled" value="1"' . checked( $config->enabled(), true, false ) . '> Bật các nút AI ở trang Ghép 2 sàn</label></td></tr>';
 		echo '<tr><th scope="row"><label for="opl-ai-url">Địa chỉ</label></th><td><input type="url" class="regular-text code" id="opl-ai-url" name="ai_url" value="' . esc_attr( $config->url() ) . '"><p class="description">Cổng kiểu OpenAI, kết thúc bằng <code>/v1</code>. Mặc định là 9Router của shop. Địa chỉ ngoài Internet phải là https.</p></td></tr>';
-		echo '<tr><th scope="row">Mạng LAN</th><td><label><input type="checkbox" name="ai_lan" value="1"' . checked( $config->lan_allowed(), true, false ) . '> Cho phép gọi trong mạng LAN bằng http hoặc https</label><p class="description">Dùng khi website và cổng AI cùng máy chủ hoặc cùng mạng, ví dụ <code>http://192.168.1.10:20128/v1</code>: nhanh hơn và không đi ra Internet. Chỉ nhận IP nội bộ (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 127.x.x.x) và tên máy nội bộ. Với https trong LAN, plugin chấp nhận chứng chỉ tự ký.</p></td></tr>';
+		echo '<tr><th scope="row">Mạng LAN</th><td><label><input type="checkbox" name="ai_lan" value="1"' . checked( $config->lan_allowed(), true, false ) . '> Cho phép gọi trong mạng LAN bằng http hoặc https</label><p class="description">Dùng khi website và cổng AI cùng máy chủ hoặc cùng mạng, ví dụ <code>http://192.168.1.201:20128/v1</code>: nhanh hơn và không đi ra Internet. Chỉ nhận IP nội bộ (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 127.x.x.x) và tên máy nội bộ. Với https trong LAN, plugin chấp nhận chứng chỉ tự ký.</p></td></tr>';
 		echo '<tr><th scope="row"><label for="opl-ai-key">Khóa API</label></th><td>';
 		if ( $in_cfg ) {
 			echo '<p>Đang dùng khóa khai báo trong <code>wp-config.php</code> (<code>OPL_SHOPEE_AI_KEY</code>).</p>';
@@ -61,12 +61,12 @@ final class AiPage extends BasePage {
 
 		self::prompts();
 		echo '<div class="opl-card"><h2>An toàn dữ liệu</h2>';
-		echo '<p>AI chỉ viết chữ. SKU, giá, tồn kho và ảnh luôn lấy từ dữ liệu thật. Bài AI viết luôn dừng ở bản nháp để người duyệt. Plugin chỉ gửi nội dung sản phẩm, <strong>không gửi đơn hàng hay thông tin người mua</strong>.</p>';
+		echo '<p>AI viết chữ và đề xuất SKU. Giá, tồn kho và ảnh luôn lấy từ dữ liệu thật. SKU đề xuất được kiểm tra trùng, và mọi bài AI viết đều dừng ở bản nháp để người duyệt. Plugin chỉ gửi nội dung sản phẩm, <strong>không gửi đơn hàng hay thông tin người mua</strong>.</p>';
 		echo '<p class="opl-muted">Hermes agent cũng dùng được nếu mở API server: điền địa chỉ, khóa và model <code>hermes-agent</code> vào ô trên. Với việc viết bài, 9Router phù hợp hơn vì gọi thẳng model, nhanh và không kèm công cụ điều khiển máy.</p></div>';
 		Html::page_end();
 	}
 
-	/** When the AI is asked, what it gets, what may change, and the very words it is told. */
+	/** When the AI is asked, what it gets, what may change; and the instructions, editable. */
 	private static function prompts(): void {
 		$rules = ShopeeStandard::shape(
 			0,
@@ -82,16 +82,37 @@ final class AiPage extends BasePage {
 			],
 			[]
 		);
+		$open  = isset( $_GET['prompt'] ) ? sanitize_key( wp_unslash( $_GET['prompt'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ mở sẵn một mục.
 		echo '<div class="opl-card" id="opl-prompts"><h2 class="opl-ai">Nút nào dùng AI, AI được dặn gì</h2><table class="widefat striped"><thead><tr><th>Chức năng</th><th>Khi nào chạy</th><th>Gửi cho AI</th><th>AI được đổi gì</th></tr></thead><tbody>';
-		$list = AiWriter::prompts( $rules );
-		foreach ( $list as $prompt ) {
-			echo '<tr><td><strong>' . esc_html( $prompt['title'] ) . '</strong></td><td>' . esc_html( $prompt['when'] ) . '</td><td>' . esc_html( $prompt['sends'] ) . '</td><td>' . esc_html( $prompt['changes'] ) . '</td></tr>';
+		foreach ( AiPrompts::info() as $key => $info ) {
+			if ( AiPrompts::RULES !== $key ) {
+				echo '<tr><td><strong>' . esc_html( $info['title'] ) . '</strong></td><td>' . esc_html( $info['when'] ) . '</td><td>' . esc_html( $info['sends'] ) . '</td><td>' . esc_html( $info['changes'] ) . '</td></tr>';
+			}
 		}
 		echo '</tbody></table><p class="opl-muted">Các nút "Thêm phân loại vào Woo", "Xem và sửa SKU", "Ghép với sản phẩm có sẵn" và "Tạo sản phẩm" không dùng AI.</p>';
-		echo '<details><summary>Quy tắc chung, gửi kèm mọi lần hỏi</summary><pre class="opl-raw">' . esc_html( AiWriter::RULES ) . '</pre></details>';
-		foreach ( $list as $prompt ) {
-			echo '<details><summary>Lời dặn: ' . esc_html( $prompt['title'] ) . '</summary><pre class="opl-raw">' . esc_html( trim( $prompt['prompt'] ) ) . '</pre></details>';
+		echo '<h3>Sửa lời dặn</h3><p>Mỗi lần hỏi, AI nhận <strong>Quy tắc chung</strong> cùng lời dặn của chức năng đó. Sửa xong bấm Lưu là dùng ngay cho lần hỏi sau. Bản gốc của plugin luôn được giữ, bấm "Về mặc định" để lấy lại.</p>';
+		foreach ( AiPrompts::info() as $key => $info ) {
+			self::prompt( $key, $info['title'], AiPrompts::locked( $key, $rules ), $key === $open );
 		}
-		echo '<p class="opl-muted">Đây là nguyên văn plugin gửi đi, phía sau là dữ liệu của từng sản phẩm. Giới hạn độ dài của Shopee thay đổi theo ngành hàng.</p></div>';
+		echo '</div>';
+	}
+
+	private static function prompt( string $key, string $title, string $locked, bool $open ): void {
+		$edited = AiPrompts::is_edited( $key );
+		echo '<details class="opl-prompt" id="opl-prompt-' . esc_attr( $key ) . '"' . ( $open ? ' open' : '' ) . '><summary><strong>' . esc_html( $title ) . '</strong> ' . wp_kses_post( Html::badge( $edited ? 'Đã sửa' : 'Bản gốc', $edited ? 'info' : 'muted' ) ) . '</summary>';
+		if ( AiPrompts::is_outdated( $key ) ) {
+			echo '<div class="notice notice-info inline"><p>Bản gốc của plugin đã được cải tiến sau khi bạn sửa. Xem bản gốc bên dưới để chép phần mới, hoặc bấm "Về mặc định".</p></div>';
+		}
+		Html::form_start( 'opl_shopee_ai_prompt' );
+		echo '<input type="hidden" name="key" value="' . esc_attr( $key ) . '"><p><textarea class="large-text" rows="22" name="text" data-opl-count="' . (int) AiPrompts::MAX_LENGTH . '" aria-label="' . esc_attr( 'Lời dặn: ' . $title ) . '">' . esc_textarea( AiPrompts::text( $key ) ) . '</textarea></p>';
+		echo '<p><button type="submit" class="button button-primary" name="go" value="save">Lưu lời dặn</button> ';
+		if ( $edited ) {
+			echo '<button type="submit" class="button" name="go" value="reset" onclick="return confirm(\'Bỏ bản đã sửa và dùng lại bản gốc của plugin?\');">Về mặc định</button>';
+		}
+		echo '</p></form>';
+		if ( $edited ) {
+			echo '<details><summary>Xem bản gốc của plugin</summary><pre class="opl-raw">' . esc_html( AiPrompts::default_text( $key ) ) . '</pre></details>';
+		}
+		echo '<details><summary>Phần plugin luôn gửi kèm, không sửa được</summary><pre class="opl-raw">' . esc_html( $locked ) . '</pre><p class="opl-muted">Phần này để plugin đọc được câu trả lời và giữ đúng giới hạn của Shopee (thay đổi theo ngành hàng).</p></details></details>';
 	}
 }

@@ -141,7 +141,7 @@ final class WooWriter {
 		$product->set_name( $data['name'] );
 		$product->set_sku( $data['sku'] );
 		$product->set_short_description( wp_kses_post( wpautop( $data['short'] ) ) );
-		$product->set_description( wp_kses_post( $data['description'] ) );
+		$product->set_description( wp_kses_post( $data['description'] . WooStandard::closing( $data['description'], $data['categories'], $data['tags'] ) ) );
 		$product->set_category_ids( array_map( 'intval', $data['categories'] ) );
 		$product->set_tag_ids( self::tag_ids( $data['tags'] ) );
 		$ids = [];

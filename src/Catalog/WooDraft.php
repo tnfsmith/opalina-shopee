@@ -49,7 +49,7 @@ final class WooDraft {
 		if ( $tiers && '' !== $sku ) {
 			foreach ( $units as &$unit ) {
 				if ( '' === $unit['sku'] ) {
-					$unit['sku'] = self::unit_sku( $sku, $unit['options'] );
+					$unit['sku'] = self::unit_sku( $sku, $unit['options'], $standard['endings'] );
 				}
 			}
 			unset( $unit );
@@ -63,7 +63,7 @@ final class WooDraft {
 			'name'        => $name,
 			'sku'         => $sku,
 			'short'       => $short,
-			'description' => self::compose( $text, $facts, $standard['sections'] ),
+			'description' => self::compose( $text, $facts, $standard['sections'], $standard['fengshui'] ),
 			'source_text' => $text,
 			'facts'       => $facts,
 			'categories'  => $standard['categories'],
@@ -206,29 +206,53 @@ final class WooDraft {
 	 *
 	 * @param array<int,array{name:string,value:string}> $facts    Facts.
 	 * @param array<int,array{title:string,html:string}> $sections Fixed sections of the model product.
+	 * @param bool                                       $fengshui See layout().
 	 */
-	public static function compose( string $text, array $facts, array $sections ): string {
-		$html   = Text::to_html( Text::clean_for_shopee( $text ) );
-		$titles = array_map(
-			static function ( array $section ): string {
-				return Text::fold( $section['title'] );
-			},
-			Text::sections( $html )
-		);
-		if ( $facts && ! preg_grep( '/^thong so/', $titles ) ) {
+	public static function compose( string $text, array $facts, array $sections, bool $fengshui = false ): string {
+		$html = Text::to_html( Text::clean_for_shopee( $text ) );
+		if ( $facts && ! self::has_section( $html, 'thong so' ) ) {
 			$html .= "\n<h3>Thông số sản phẩm</h3>\n<ul>\n";
 			foreach ( $facts as $fact ) {
 				$html .= '<li><strong>' . Text::escape( $fact['name'] ) . ':</strong> ' . Text::escape( $fact['value'] ) . "</li>\n";
 			}
 			$html .= "</ul>\n";
 		}
+		return self::layout( $html, $sections, $fengshui );
+	}
+
+	/**
+	 * Put the website's fixed sections where the website has them: before the questions, else at the end.
+	 *
+	 * @param array<int,array{title:string,html:string}> $sections Fixed sections of the model product.
+	 * @param bool                                       $fengshui The website puts the feng shui section in a box of its own.
+	 */
+	public static function layout( string $html, array $sections, bool $fengshui = false ): string {
+		$fixed = '';
 		foreach ( $sections as $section ) {
-			$words = implode( ' ', array_slice( explode( ' ', Text::fold( $section['title'] ) ), 0, 2 ) );
-			if ( ! preg_grep( '/^' . preg_quote( $words, '/' ) . '/', $titles ) ) {
-				$html .= "\n" . $section['html'] . "\n";
+			if ( ! self::has_section( $html, implode( ' ', array_slice( explode( ' ', Text::fold( $section['title'] ) ), 0, 2 ) ) ) ) {
+				$fixed .= $section['html'] . "\n";
 			}
 		}
-		return trim( $html );
+		$out = '';
+		foreach ( Text::sections( $html ) as $part ) {
+			$title = Text::fold( $part['title'] );
+			if ( '' !== $fixed && 0 === strpos( $title, 'cau hoi thuong gap' ) ) {
+				$out  .= $fixed;
+				$fixed = '';
+			}
+			$box  = $fengshui && 0 === strpos( $title, 'phong thuy' ) && false === strpos( $part['html'], '<div' );
+			$out .= ( $box ? "<div class=\"opl-fengshui\">\n" . $part['html'] . "\n</div>" : $part['html'] ) . "\n";
+		}
+		return trim( $out . $fixed );
+	}
+
+	private static function has_section( string $html, string $start ): bool {
+		foreach ( Text::sections( $html ) as $part ) {
+			if ( '' !== $start && 0 === strpos( Text::fold( $part['title'] ), $start ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static function first_paragraph( string $text ): string {
@@ -273,12 +297,14 @@ final class WooDraft {
 	}
 
 	/**
-	 * A SKU for a variation that has none, in the website's style.
+	 * A SKU for a variation that has none, in the website's style: "Size 8" is S8, "Mặt dây" is M.
 	 *
-	 * @param string[] $options Option names.
+	 * @param string[]             $options Option names.
+	 * @param array<string,string> $endings SkuGuide::endings().
 	 */
-	public static function unit_sku( string $parent, array $options ): string {
-		$tail = strtoupper( str_replace( ' ', '-', Text::fold( implode( ' ', $options ) ) ) );
+	public static function unit_sku( string $parent, array $options, array $endings = [] ): string {
+		$option = Text::fold( implode( ' ', $options ) );
+		$tail   = $endings[ $option ] ?? strtoupper( str_replace( ' ', '-', (string) preg_replace( '/^size (\d+)$/', 's$1', $option ) ) );
 		return substr( $parent . ( '' !== $tail ? '-' . $tail : '' ), 0, 100 );
 	}
 
