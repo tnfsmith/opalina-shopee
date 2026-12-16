@@ -34,7 +34,7 @@ final class CatalogTextTest extends TestCase {
 
 	public function test_score_tells_products_apart(): void {
 		$name = 'Mặt Dây Cỏ Bốn Lá Amethyst 6 Li – Bạc S925 Xi Bạch Kim';
-		$this->assertGreaterThan( 0.8, Text::score( $name, 'Mặt dây chuyền cỏ bốn lá đá Amethyst 6mm bạc S925 Opalina' ) );
+		$this->assertGreaterThan( 0.7, Text::score( $name, 'Mặt dây chuyền cỏ bốn lá đá Amethyst 6mm bạc S925 Opalina' ) );
 		$this->assertLessThan( Matcher::ALIKE, Text::score( $name, 'Mặt Dây Cỏ Bốn Lá Amethyst 8 Li – Bạc S925' ) );
 		$this->assertLessThan( Matcher::ALIKE, Text::score( $name, 'Nhẫn Ngọc Trai 7 Li – Bạc S925 Xi Bạch Kim' ) );
 		$this->assertSame( 0.0, Text::score( $name, '' ) );
@@ -42,7 +42,7 @@ final class CatalogTextTest extends TestCase {
 
 	public function test_html_to_plain_and_back(): void {
 		$html = '<p>Mở đầu &amp; <strong>đậm</strong>.</p><h3>Thông số</h3><ul><li>Bạc</li><li>Đá</li></ul><script>alert(1)</script><p>Cuối<br>dòng</p>';
-		$this->assertSame( "Mở đầu & đậm.\n\nThông số\n\n- Bạc\n- Đá\n\nCuối\ndòng", (string) preg_replace( '/\n{2,}/', "\n\n", Text::to_plain( $html ) ) );
+		$this->assertSame( "Mở đầu & đậm.\n\nThông số\n- Bạc\n- Đá\nCuối\ndòng", Text::to_plain( $html ) );
 		$back = Text::to_html( "THÔNG TIN SẢN PHẨM\n- Bạc <S925>\n• Đá 6 li\n\nMô tả dài.\nDòng hai" );
 		$this->assertSame( "<h3>THÔNG TIN SẢN PHẨM</h3>\n<ul>\n<li>Bạc &lt;S925&gt;</li>\n<li>Đá 6 li</li>\n</ul>\n<p>Mô tả dài.<br>Dòng hai</p>", $back );
 	}

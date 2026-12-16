@@ -144,10 +144,11 @@ final class Text {
 	public static function to_plain( string $html ): string {
 		$html = (string) preg_replace( '#<(script|style)\b.*?</\1>#is', '', $html );
 		$html = (string) preg_replace( '/\s+/u', ' ', $html );
-		$html = (string) preg_replace( '#<h[1-6][^>]*>\s*#i', "\n\n", $html );
-		$html = (string) preg_replace( '#<li[^>]*>\s*#i', "\n- ", $html );
 		$html = (string) preg_replace( '#\s*<br\s*/?>\s*#i', "\n", $html );
 		$html = (string) preg_replace( '#\s*</(p|div|h[1-6]|ul|ol|table|tr)>\s*#i', "\n", $html );
+		$html = (string) preg_replace( '#\s*<(ul|ol)\b[^>]*>\s*#i', "\n", $html );
+		$html = (string) preg_replace( '#\s*<li\b[^>]*>\s*#i', "\n- ", $html );
+		$html = (string) preg_replace( '#\s*<h[1-6]\b[^>]*>\s*#i', "\n\n", $html );
 		$text = html_entity_decode( strip_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- pure function, script and style are gone already.
 		$text = str_replace( "\u{00A0}", ' ', $text );
 		$text = (string) preg_replace( '/[ \t]+/u', ' ', $text );

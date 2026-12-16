@@ -215,7 +215,7 @@ final class WooDraft {
 			},
 			Text::sections( $html )
 		);
-		if ( $facts && ! preg_grep( '/^thong (so|tin)/', $titles ) ) {
+		if ( $facts && ! preg_grep( '/^thong so/', $titles ) ) {
 			$html .= "\n<h3>Thông số sản phẩm</h3>\n<ul>\n";
 			foreach ( $facts as $fact ) {
 				$html .= '<li><strong>' . Text::escape( $fact['name'] ) . ':</strong> ' . Text::escape( $fact['value'] ) . "</li>\n";

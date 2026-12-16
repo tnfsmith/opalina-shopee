@@ -98,7 +98,8 @@ final class ShopeeDraft {
 		$data['category_id'] = $rules['category_id'];
 		$data['attributes']  = $filled;
 		$data['rules']       = $rules;
-		if ( $rules['brands'] && ! isset( $rules['brands'][ $data['brand']['id'] ] ) ) {
+		// Mã 0 có tên là shop hoặc người dùng đã chọn No Brand; mã 0 không tên là chưa biết.
+		if ( $rules['brands'] && ( '' === $data['brand']['name'] || ! isset( $rules['brands'][ $data['brand']['id'] ] ) ) ) {
 			$data['brand'] = self::brand( $rules['brands'], $data['brand']['name'] );
 		}
 		return $data;
