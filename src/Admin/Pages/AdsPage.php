@@ -498,7 +498,7 @@ final class AdsPage extends BasePage {
 			echo '</tbody></table><p class="opl-muted">Kiểm tra lúc ' . Html::date( (int) $last['at'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		if ( in_array( AdsProbe::NO_PERMISSION, array_column( $rows, 'tone' ), true ) ) {
-			echo '<ol><li>Mở Shopee Open Platform Console → App của shop, kiểm tra app có nhóm quyền <strong>Ads</strong>.</li><li>Cập nhật đoạn giới thiệu app theo hướng dẫn cài đặt, mục 2.2.</li><li>Vào <a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '">Cài đặt</a>, bấm <strong>Kết nối lại</strong> để shop cấp quyền mới.</li><li>Bấm kiểm tra lại ở đây.</li></ol>';
+			echo '<ol><li>Mở Shopee Open Platform Console → App của shop, kiểm tra app có nhóm quyền <strong>Ads</strong>.</li><li>Vào <a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '">Cài đặt</a>, bấm <strong>Kết nối lại</strong> để shop cấp quyền mới.</li><li>Bấm kiểm tra lại ở đây.</li></ol>';
 		}
 		Html::form_start( 'opl_shopee_ads_probe' );
 		submit_button( $rows ? 'Kiểm tra lại' : 'Kiểm tra quyền quảng cáo', 'secondary', '', false );

@@ -37,7 +37,7 @@ Loại app của shop (Seller In House System) được gọi 22 trên 25 API qu
 - Quảng cáo kiểu "tự chọn sản phẩm" (`…_auto_product_ads`) Shopee sắp bỏ, không làm.
 - Tiếp thị liên kết, livestream và video không mở cho loại app này.
 
-**Còn phải kiểm chứng trên shop thật:** app đã được cấp quyền quảng cáo chưa. Nút **Kiểm tra quyền quảng cáo** ở trang Quảng cáo → Thiết lập (0.17.0: ở trang Đồng bộ) chỉ đọc. Nếu chưa có quyền: vào Console bật quyền Ads cho app, cập nhật đoạn giới thiệu (mục 9), rồi kết nối lại shop.
+**Còn phải kiểm chứng trên shop thật:** app đã được cấp quyền quảng cáo chưa. Nút **Kiểm tra quyền quảng cáo** ở trang Quảng cáo → Thiết lập (0.17.0: ở trang Đồng bộ) chỉ đọc. Nếu chưa có quyền: vào Console bật quyền Ads cho app, rồi kết nối lại shop.
 
 ## 3. Con số quyết định: ROAS hòa vốn
 
@@ -139,8 +139,6 @@ Cảnh báo qua email quản trị (sau này thêm Telegram): số dư còn dư�
 Giai đoạn 4 trở đi có thêm khóa an toàn ở mục 10. Tạo chiến dịch mới luôn cần người duyệt, kể cả ở chế độ tự động.
 
 Làm giai đoạn 1 trước tháng 1/2027 thì kịp có số liệu nền cho Valentine và 8/3.
-
-**Đoạn giới thiệu app** trong Console cần cập nhật trước giai đoạn 1: dùng đoạn mới ở `SETUP.md` mục 2.2.
 
 ## 10. Hai chế độ điều chỉnh (chủ shop quyết 2026-12-16)
 

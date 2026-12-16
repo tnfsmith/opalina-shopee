@@ -56,7 +56,7 @@ Brief Introduction:
 Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used only by Opalina's own Shopee shop on our website opalina.vn. It reads our shop info, products, orders, income, returns and ads performance into our own database for reports, updates the stock of selected SKUs, and lists our own products after staff approval. It never changes orders, shipping, ads, or prices of existing listings. Keys and tokens are stored encrypted, and only our staff can access it.
 ```
 
-Các đoạn giới thiệu cũ ghi plugin chỉ đọc (trước 0.14.0) hoặc không bao giờ sửa sản phẩm (0.14.0). App đã duyệt với đoạn cũ thì cập nhật lại đoạn này trong Console **trước khi** bật đồng bộ tồn kho (mục 16) hoặc đưa sản phẩm lên Shopee (mục 17). Từ 0.17.0 đoạn này có thêm phần đọc số liệu quảng cáo.
+App của shop là loại Seller In House System, do Shopee tự điền và chủ shop toàn quyền quản lý. App đã duyệt thì **không cần sửa lại đoạn này** khi bật thêm tính năng (chủ shop xác nhận 2026-12-16).
 
 **Quyền PII người mua.**
 
@@ -369,10 +369,9 @@ Plugin không sửa giá, đơn hàng hay giao hàng.
 
 ### 16.1. Trước khi bật
 
-1. Cập nhật đoạn giới thiệu app trong Console (mục 2.2), vì đoạn cũ ghi plugin không sửa tồn kho.
-2. **Không bật nếu đã có phần mềm khác** (quản lý kho, đa kênh, plugin khác) trừ tồn Woo theo đơn Shopee hoặc ghi tồn lên Shopee. Hai bên cùng trừ thì tồn sai gấp đôi.
-3. Sửa tồn Woo của các SKU định chọn cho đúng **số hàng còn bán được**: đếm hàng trong kho rồi trừ các đơn Shopee và đơn web chưa giao. Đơn đặt trước lúc bật không được plugin trừ, và nếu đơn đó hủy thì cũng không được cộng lại.
-4. Nên đặt **Cài đặt → Chu kỳ đơn hàng** thành 5 phút, và bật push (mục 2.3) để đơn về nhanh.
+1. **Không bật nếu đã có phần mềm khác** (quản lý kho, đa kênh, plugin khác) trừ tồn Woo theo đơn Shopee hoặc ghi tồn lên Shopee. Hai bên cùng trừ thì tồn sai gấp đôi.
+2. Sửa tồn Woo của các SKU định chọn cho đúng **số hàng còn bán được**: đếm hàng trong kho rồi trừ các đơn Shopee và đơn web chưa giao. Đơn đặt trước lúc bật không được plugin trừ, và nếu đơn đó hủy thì cũng không được cộng lại.
+3. Nên đặt **Cài đặt → Chu kỳ đơn hàng** thành 5 phút, và bật push (mục 2.3) để đơn về nhanh.
 
 ### 16.2. Chạy thử với 1–2 SKU
 
@@ -441,7 +440,7 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 
 ### 17.2. Chạy thử
 
-1. Cập nhật đoạn giới thiệu app trong Console (mục 2.2) và kiểm tra app có quyền Product, Media Space, Logistics.
+1. Kiểm tra app có quyền Product, Media Space, Logistics.
 2. Tab **Tiêu chuẩn và kiểm tra**: sửa các mục **Phải sửa**. Chọn **Sản phẩm mẫu trên website** là bài viết đẹp nhất. Đặt giá đưa lên Shopee (giá đang bán hay giá gốc, cộng thêm bao nhiêu %) và gói hàng mặc định.
 3. Tab **So sánh 2 sàn**: bấm **Cập nhật danh sách từ Shopee**.
 4. Chọn **một** sản phẩm chỉ có trên Shopee, bấm **Kéo về Woo**. Ở tab **Bản nháp**, mở ra, sửa, bấm **Tạo sản phẩm Woo (nháp)**. Đọc lại trong WooCommerce.
@@ -525,10 +524,9 @@ Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển th�
 
 **Bật lần đầu**
 
-1. Cập nhật đoạn giới thiệu app trong Console (mục 2.2).
-2. Mở **Quảng cáo → Thiết lập**, bấm **Bật đồng bộ quảng cáo**. Plugin kiểm tra quyền trước; thiếu quyền thì không bật và chỉ cách xử lý.
-3. Số liệu hiện sau ít phút. Lịch sử 6 tháng được lấy dần ở nền; Shopee không giữ lâu hơn, nên bật càng sớm càng có nhiều lịch sử.
-4. So số của 7 ngày đã qua (bỏ 7 ngày gần nhất) với Kênh Marketing. Lệch thì báo lại kèm ảnh hai bên.
+1. Mở **Quảng cáo → Thiết lập**, bấm **Bật đồng bộ quảng cáo**. Plugin kiểm tra quyền trước; thiếu quyền thì không bật và chỉ cách xử lý.
+2. Số liệu hiện sau ít phút. Lịch sử 6 tháng được lấy dần ở nền; Shopee không giữ lâu hơn, nên bật càng sớm càng có nhiều lịch sử.
+3. So số của 7 ngày đã qua (bỏ 7 ngày gần nhất) với Kênh Marketing. Lệch thì báo lại kèm ảnh hai bên.
 
 **Xem gì ở đâu**
 
