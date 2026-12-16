@@ -215,10 +215,17 @@ final class AiConfig {
 			delete_option( self::KEY_OPTION );
 			return;
 		}
-		if ( strlen( $key ) > 500 || ! preg_match( '/^[\x21-\x7E]+$/', $key ) ) {
+		self::check_key( $key );
+		update_option( self::KEY_OPTION, $this->vault->seal( [ 'key' => $key ] ), false );
+	}
+
+	/**
+	 * @throws SyncException When the key is not usable: it ends up in an HTTP header.
+	 */
+	private static function check_key( string $key ): void {
+		if ( strlen( $key ) > 500 || ! preg_match( '/^[\x21-\x7E]+$/D', $key ) ) {
 			throw new SyncException( 'Khóa AI không hợp lệ (chỉ gồm ký tự in được, không có khoảng trắng).' );
 		}
-		update_option( self::KEY_OPTION, $this->vault->seal( [ 'key' => $key ] ), false );
 	}
 
 	/**
@@ -248,7 +255,9 @@ final class AiConfig {
 		$lan  = $typed['lan'] && self::is_lan( $url );
 		$key  = trim( $typed['key'] );
 		$same = wp_parse_url( $url, PHP_URL_HOST ) === wp_parse_url( $this->url(), PHP_URL_HOST );
-		if ( '' === $key && $same ) {
+		if ( '' !== $key ) {
+			self::check_key( $key );
+		} elseif ( $same ) {
 			$key = $this->key();
 		}
 		if ( '' === $key && ! $lan ) {

@@ -41,7 +41,7 @@ Cập nhật: 2026-12-16, theo tài liệu chính thức của Shopee Open Platf
 | Bảng size | ✅ từ 0.17.0 | Dùng lại bảng size của sản phẩm cùng ngành. Shop chưa có bảng size nào thì tạo một lần trong Kênh Người Bán |
 | Video | ❌ | API có (10–60 giây, ≤ 30 MB). Làm khi website có video sản phẩm |
 | Mã vạch GTIN | Một phần | Ngành cho phép "không có mã" thì được; ngành bắt buộc mã thật thì đăng tay |
-| Ảnh trong mô tả | ❌ | Shopee chỉ mở cho shop được chọn |
+| Ảnh trong mô tả | ❌ | Shopee chỉ mở cho shop được chọn; plugin đăng mô tả bằng chữ |
 
 **Sản phẩm đang bán: chỉ tồn kho và SKU.** API cho phép sửa cả tên, giá, mô tả, ảnh, nhưng plugin chặn ở lớp gọi API, vì một lần ghi đè nhầm có thể làm sai giá hàng loạt, mất lượt hiển thị đã có, hoặc bị từ chối khi sản phẩm đang trong khuyến mãi.
 

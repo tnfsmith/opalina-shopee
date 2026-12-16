@@ -159,9 +159,9 @@ final class AiBudgetTest extends TestCase {
 		$this->assertSame( 'sk-bi-mat', $key( $config->typed_client( $typed ) ) );
 		$this->assertSame( 'moi', $key( $config->typed_client( array_merge( $typed, [ 'url' => 'https://khac.test/v1', 'key' => 'moi' ] ) ) ) );
 		$this->assertSame( '', $key( $config->typed_client( array_merge( $typed, [ 'url' => 'http://192.168.1.201:20128/v1', 'lan' => true ] ) ) ) );
-		foreach ( [ [ 'https://khac.test/v1', 'khác máy chủ đã lưu' ], [ 'http://khac.test/v1', 'Chưa thử được: ' ] ] as [ $url, $text ] ) {
+		foreach ( [ [ 'https://khac.test/v1', '', 'khác máy chủ đã lưu' ], [ 'http://khac.test/v1', '', 'Chưa thử được: ' ], [ 'https://ai.test/v1', "a\r\nX-La: 1", 'không hợp lệ' ] ] as [ $url, $new, $text ] ) {
 			try {
-				$config->typed_client( array_merge( $typed, [ 'url' => $url ] ) );
+				$config->typed_client( array_merge( $typed, [ 'url' => $url, 'key' => $new ] ) );
 				$this->fail( $url );
 			} catch ( SyncException $e ) {
 				$this->assertStringContainsString( $text, $e->getMessage() );
@@ -182,6 +182,10 @@ final class AiBudgetTest extends TestCase {
 		$client->chat( '', 'hỏi' );
 		$rows = array_column( AiCheck::rows( $client->report(), $client->budget(), 'm', 'xong', null ), null, 'label' );
 		$this->assertSame( [ 'warn', 'warn', 'warn' ], [ $rows['Model']['tone'], $rows['Suy luận']['tone'], $rows['Bài sản phẩm']['tone'] ] );
-		$this->assertStringContainsString( 'Dễ bị cắt', $rows['Bài sản phẩm']['text'] );
+		$this->assertStringContainsString( 'chỉ xin được 8K token', $rows['Bài sản phẩm']['text'] );
+		$client = $this->client( new AiBudget( 'high', 0, 32000 ), [ [ 200, self::answer() ] ] );
+		$client->chat( '', 'hỏi' );
+		$rows = array_column( AiCheck::rows( $client->report(), $client->budget(), 'm', 'xong', [ 'context' => 32000, 'output' => 0 ] ), null, 'label' );
+		$this->assertSame( [ 'ok', 'warn' ], [ $rows['Suy luận']['tone'], $rows['Bài sản phẩm']['tone'] ] );
 	}
 }

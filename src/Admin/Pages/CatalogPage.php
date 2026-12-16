@@ -640,7 +640,7 @@ final class CatalogPage extends BasePage {
 		);
 		if ( $rows ) {
 			echo '<div class="opl-kpis">';
-			Html::kpi( 'Xuất sắc', Html::number( $levels[3] ?? 0 ), 'Được ưu tiên hiển thị' );
+			Html::kpi( 'Xuất sắc', Html::number( $levels[3] ?? 0 ), 'Không còn gì phải bổ sung' );
 			Html::kpi( 'Đạt', Html::number( $levels[2] ?? 0 ), 'Còn việc nên làm thêm' );
 			Html::kpi( 'Cần cải thiện', Html::number( $levels[1] ?? 0 ), 'Nên sửa trước khi chạy quảng cáo' );
 			Html::kpi( 'Vi phạm, bị hạ hiển thị', Html::number( $bad ), 'Phải sửa ngay' );

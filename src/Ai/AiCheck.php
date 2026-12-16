@@ -67,9 +67,13 @@ final class AiCheck {
 			$out[] = self::row( 'Suy luận', self::LEVEL_NAMES[ $effort ] . ( AiBudget::AUTO === $effort ? '.' : ': cổng đã nhận.' ) . ( $report['thought'] > 0 ? ' Câu này suy luận ' . number_format_i18n( $report['thought'] ) . ' token.' : '' ), self::OK );
 		}
 
-		$out[] = $budget->fits_post()
-			? self::row( 'Bài sản phẩm', 'Đủ dài cho một bài chuẩn. Mỗi lần model được trả tối đa ' . AiBudget::short( $budget->post_tokens() ) . ' token gồm cả suy luận; một bài đầy đủ cần khoảng 4–6K.', self::OK )
-			: self::row( 'Bài sản phẩm', 'Dễ bị cắt giữa chừng: model chỉ được trả tối đa ' . AiBudget::short( $budget->post_tokens() ) . ' token, mà riêng suy luận ở mức này đã cần khoảng ' . AiBudget::short( $budget->thinking() ) . '. Hãy hạ mức suy luận, chọn context lớn hơn hoặc đổi model.', self::WARN );
+		if ( '' !== $report['refused'] ) {
+			$out[] = self::row( 'Bài sản phẩm', 'Dễ bị cắt giữa chừng: mỗi khi cổng từ chối, plugin chỉ xin được ' . AiBudget::short( AiBudget::SAFE_OUTPUT ) . ' token cho cả suy luận và bài viết.', self::WARN );
+		} else {
+			$out[] = $budget->fits_post()
+				? self::row( 'Bài sản phẩm', 'Đủ dài cho một bài chuẩn. Mỗi lần model được trả tối đa ' . AiBudget::short( $budget->post_tokens() ) . ' token gồm cả suy luận; một bài đầy đủ cần khoảng 4–6K.', self::OK )
+				: self::row( 'Bài sản phẩm', 'Dễ bị cắt giữa chừng: model chỉ được trả tối đa ' . AiBudget::short( $budget->post_tokens() ) . ' token, mà riêng suy luận ở mức này đã cần khoảng ' . AiBudget::short( $budget->thinking() ) . '. Hãy hạ mức suy luận, chọn context lớn hơn hoặc đổi model.', self::WARN );
+		}
 		if ( $report['sent'] + $report['received'] > 0 ) {
 			$out[] = self::row( 'Token câu thử', 'gửi ' . number_format_i18n( $report['sent'] ) . ', nhận ' . number_format_i18n( $report['received'] ) . '.', self::OK );
 		}
