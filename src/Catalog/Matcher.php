@@ -1,0 +1,337 @@
+<?php
+/**
+ * Puts the two catalogues side by side (pure functions). The SKU is the only key that links a Shopee unit to a Woo unit,
+ * the same as in the stock sync and the reports; names are only used to suggest what may be the same product.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog;
+
+use Opalina\ShopeeSync\Stock\WooStock;
+use Opalina\ShopeeSync\Support\Money;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Matcher {
+
+	const LINKED  = 'linked';
+	const PARTIAL = 'partial';
+	const SHOPEE  = 'shopee';
+	const WOO     = 'woo';
+
+	const GROUPS = [
+		self::SHOPEE  => 'Chỉ có trên Shopee',
+		self::WOO     => 'Chỉ có trên Woo',
+		self::PARTIAL => 'Thiếu phân loại',
+		self::LINKED  => 'Đã khớp',
+	];
+
+	/** Tên giống nhau từ mức này thì gợi ý là cùng một sản phẩm. */
+	const ALIKE = 0.55;
+
+	const BAD  = 'bad';
+	const WARN = 'warn';
+	const INFO = 'info';
+
+	/**
+	 * @param array<int,array<string,mixed>> $items    ShopeeCatalog::items().
+	 * @param array<int,array<string,mixed>> $products WooCatalog::products().
+	 * @return array<int,array<string,mixed>> Rows: group (self::GROUPS), item (?Shopee item), product (?Woo product),
+	 *         others (how many more Woo products share this item), missing_woo (Shopee units Woo does not have),
+	 *         missing_shopee (Woo units Shopee does not have), guess (?array{id:int,name:string,score:float}: the product
+	 *         on the other side that looks the same), issues (array of array{level:string,text:string}).
+	 */
+	public static function rows( array $items, array $products ): array {
+		$woo     = self::index( $products );
+		$shopee  = self::index( $items );
+		$parents = [];
+		foreach ( $products as $product ) {
+			if ( $product['variable'] && '' !== $product['sku'] ) {
+				$parents[ WooStock::key( $product['sku'] ) ] = $product['id'];
+			}
+		}
+		$rows   = [];
+		$linked = []; // product_id => SKU key có trên Shopee.
+		foreach ( $items as $item ) {
+			$counts  = [];
+			$missing = [];
+			$issues  = self::item_issues( $item, $shopee );
+			foreach ( $item['units'] as $unit ) {
+				$key   = WooStock::key( $unit['sku'] );
+				$found = '' === $key ? [] : ( $woo[ $key ] ?? [] );
+				if ( count( $found ) > 1 ) {
+					$issues[] = self::issue( self::BAD, 'SKU ' . $unit['sku'] . ' có ở ' . count( $found ) . ' sản phẩm Woo.' );
+				}
+				if ( ! $found ) {
+					$missing[] = $unit;
+					if ( '' !== $key && isset( $parents[ $key ] ) ) {
+						$counts[ $parents[ $key ] ] = ( $counts[ $parents[ $key ] ] ?? 0 ) + 1;
+						$linked[ $parents[ $key ] ] = $linked[ $parents[ $key ] ] ?? [];
+						$issues[]                   = self::issue( self::BAD, 'SKU ' . $unit['sku'] . ' là SKU chung của sản phẩm Woo, chưa phải SKU của phân loại.' );
+					}
+					continue;
+				}
+				$product_id                    = $found[0][0];
+				$counts[ $product_id ]         = ( $counts[ $product_id ] ?? 0 ) + 1;
+				$linked[ $product_id ][ $key ] = true;
+				$issues                        = array_merge( $issues, self::unit_issues( $unit, $found[0][1] ) );
+			}
+			arsort( $counts );
+			$product_id = (int) key( $counts );
+			$product    = $products[ $product_id ] ?? null;
+			if ( $product && Text::sizes_differ( $item['name'], $product['name'] ) ) {
+				$issues[] = self::issue( self::BAD, 'Kích thước trong tên khác nhau: Shopee ' . implode( ', ', Text::sizes( $item['name'] ) ) . ', Woo ' . implode( ', ', Text::sizes( $product['name'] ) ) . '.' );
+			}
+			$rows[] = [
+				'group'          => $product ? ( $missing ? self::PARTIAL : self::LINKED ) : self::SHOPEE,
+				'item'           => $item,
+				'product'        => $product,
+				'others'         => max( 0, count( $counts ) - 1 ),
+				'missing_woo'    => $missing,
+				'missing_shopee' => [],
+				'guess'          => null,
+				'issues'         => $issues,
+			];
+		}
+		foreach ( $rows as &$row ) {
+			if ( ! $row['product'] ) {
+				$row['guess'] = self::guess( $row['item']['name'], $products, $linked );
+				continue;
+			}
+			foreach ( $row['product']['units'] as $unit ) {
+				$key = WooStock::key( $unit['sku'] );
+				if ( '' === $key || ! isset( $linked[ $row['product']['id'] ][ $key ] ) ) {
+					$row['missing_shopee'][] = $unit;
+					$row['group']            = self::PARTIAL;
+				}
+			}
+		}
+		unset( $row );
+		$used = [];
+		foreach ( $rows as $row ) {
+			if ( $row['product'] ) {
+				$used[ $row['item']['id'] ] = true;
+			}
+		}
+		foreach ( $products as $product ) {
+			if ( isset( $linked[ $product['id'] ] ) ) {
+				continue;
+			}
+			$rows[] = [
+				'group'          => self::WOO,
+				'item'           => null,
+				'product'        => $product,
+				'others'         => 0,
+				'missing_woo'    => [],
+				'missing_shopee' => $product['units'],
+				'guess'          => self::guess( $product['name'], $items, $used ),
+				'issues'         => self::product_issues( $product, $woo ),
+			];
+		}
+		return $rows;
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows rows().
+	 * @return array<string,int> Group => count.
+	 */
+	public static function counts( array $rows ): array {
+		$out = array_fill_keys( array_keys( self::GROUPS ), 0 );
+		foreach ( $rows as $row ) {
+			++$out[ $row['group'] ];
+		}
+		return $out;
+	}
+
+	/**
+	 * Which Woo unit each Shopee unit stands for: by SKU first, then by the name of the option, then by the order when
+	 * both sides have the same number of units left.
+	 *
+	 * @param array<int,array<string,mixed>> $shopee Units of one item.
+	 * @param array<int,array<string,mixed>> $woo    Units of one product.
+	 * @return array<int,int> model_id => Woo unit id (0 = no partner found).
+	 */
+	public static function pair_units( array $shopee, array $woo ): array {
+		$out  = [];
+		$left = array_column( $woo, null, 'id' );
+		if ( 1 === count( $shopee ) && 1 === count( $woo ) ) {
+			return [ (int) $shopee[0]['id'] => (int) $woo[0]['id'] ];
+		}
+		foreach ( $shopee as $unit ) {
+			$out[ (int) $unit['id'] ] = 0;
+			foreach ( $left as $id => $other ) {
+				if ( '' !== $unit['sku'] && WooStock::key( $unit['sku'] ) === WooStock::key( $other['sku'] ) ) {
+					$out[ (int) $unit['id'] ] = (int) $id;
+					unset( $left[ $id ] );
+					break;
+				}
+			}
+		}
+		foreach ( [ 1.0, 0.6 ] as $least ) {
+			foreach ( $shopee as $unit ) {
+				if ( $out[ (int) $unit['id'] ] ) {
+					continue;
+				}
+				$best  = 0;
+				$score = 0.0;
+				foreach ( $left as $id => $other ) {
+					$now = self::option_score( $unit['name'], $other['name'] );
+					if ( $now >= $least && $now > $score ) {
+						$best  = (int) $id;
+						$score = $now;
+					}
+				}
+				if ( $best ) {
+					$out[ (int) $unit['id'] ] = $best;
+					unset( $left[ $best ] );
+				}
+			}
+		}
+		return $out;
+	}
+
+	private static function option_score( string $a, string $b ): float {
+		$wa = array_filter( explode( ' ', Text::fold( $a ) ), 'strlen' );
+		$wb = array_filter( explode( ' ', Text::fold( $b ) ), 'strlen' );
+		if ( ! $wa || ! $wb ) {
+			return 0.0;
+		}
+		// "Size 8" và "Size 9" chỉ khác con số: khác số là khác phân loại.
+		if ( array_diff( array_filter( $wa, 'is_numeric' ), $wb ) || array_diff( array_filter( $wb, 'is_numeric' ), $wa ) ) {
+			return 0.0;
+		}
+		return 2 * count( array_intersect( $wa, $wb ) ) / ( count( $wa ) + count( $wb ) );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $list Items or products.
+	 * @return array<string,array<int,array{0:int,1:array<string,mixed>}>> SKU key => [ owner id, unit ].
+	 */
+	private static function index( array $list ): array {
+		$out = [];
+		foreach ( $list as $owner ) {
+			foreach ( $owner['units'] as $unit ) {
+				$key = WooStock::key( $unit['sku'] );
+				if ( '' !== $key ) {
+					$out[ $key ][] = [ (int) $owner['id'], $unit ];
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $list  Items or products of the other side.
+	 * @param array<int,mixed>               $taken Ids that already have a partner.
+	 * @return array{id:int,name:string,score:float}|null
+	 */
+	private static function guess( string $name, array $list, array $taken ): ?array {
+		$best = null;
+		foreach ( $list as $other ) {
+			if ( isset( $taken[ $other['id'] ] ) ) {
+				continue;
+			}
+			$score = Text::score( $name, $other['name'] );
+			if ( $score >= self::ALIKE && ( null === $best || $score > $best['score'] ) ) {
+				$best = [
+					'id'    => (int) $other['id'],
+					'name'  => (string) $other['name'],
+					'score' => $score,
+				];
+			}
+		}
+		return $best;
+	}
+
+	/**
+	 * @param array<string,mixed>                                                     $item   Shopee item.
+	 * @param array<string,array<int,array{0:int,1:array<string,mixed>}>> $shopee index() of the Shopee side.
+	 * @return array<int,array{level:string,text:string}>
+	 */
+	private static function item_issues( array $item, array $shopee ): array {
+		$out   = [];
+		$empty = 0;
+		$seen  = [];
+		foreach ( $item['units'] as $unit ) {
+			$key = WooStock::key( $unit['sku'] );
+			if ( '' === $key ) {
+				++$empty;
+			} elseif ( isset( $seen[ $key ] ) ) {
+				$out[] = self::issue( self::BAD, 'Nhiều phân loại Shopee dùng chung SKU ' . $unit['sku'] . '.' );
+			} elseif ( count( array_unique( array_column( $shopee[ $key ], 0 ) ) ) > 1 ) {
+				$out[] = self::issue( self::WARN, 'SKU ' . $unit['sku'] . ' có ở nhiều sản phẩm Shopee: mỗi nơi đều hiện đủ tồn Woo.' );
+			}
+			$seen[ $key ] = true;
+		}
+		if ( $empty ) {
+			$out[] = self::issue( self::BAD, $empty . ' phân loại chưa có SKU trên Shopee.' );
+		}
+		if ( 'BANNED' === $item['status'] ) {
+			$out[] = self::issue( self::BAD, 'Shopee đang khóa sản phẩm này.' );
+		} elseif ( 'UNLIST' === $item['status'] ) {
+			$out[] = self::issue( self::INFO, 'Đang ẩn trên Shopee.' );
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<string,mixed>                                                     $product Woo product.
+	 * @param array<string,array<int,array{0:int,1:array<string,mixed>}>> $woo     index() of the Woo side.
+	 * @return array<int,array{level:string,text:string}>
+	 */
+	private static function product_issues( array $product, array $woo ): array {
+		$out       = [];
+		$empty     = 0;
+		$unmanaged = 0;
+		foreach ( $product['units'] as $unit ) {
+			$key = WooStock::key( $unit['sku'] );
+			if ( '' === $key ) {
+				++$empty;
+			} elseif ( count( $woo[ $key ] ) > 1 ) {
+				$out[] = self::issue( self::BAD, 'SKU ' . $unit['sku'] . ' bị trùng trên Woo.' );
+			}
+			if ( null === $unit['stock'] ) {
+				++$unmanaged;
+			}
+		}
+		if ( $empty ) {
+			$out[] = self::issue( self::BAD, $empty . ' phân loại chưa có SKU trên Woo.' );
+		}
+		if ( $unmanaged ) {
+			$out[] = self::issue( self::WARN, 'Woo chưa quản lý số lượng tồn (' . $unmanaged . ' phân loại).' );
+		}
+		if ( 'publish' !== $product['status'] ) {
+			$out[] = self::issue( self::INFO, 'Chưa đăng trên website (' . $product['status'] . ').' );
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<string,mixed> $shopee Shopee unit.
+	 * @param array<string,mixed> $woo    Woo unit with the same SKU.
+	 * @return array<int,array{level:string,text:string}>
+	 */
+	private static function unit_issues( array $shopee, array $woo ): array {
+		$out = [];
+		if ( null === $woo['stock'] ) {
+			$out[] = self::issue( self::WARN, $shopee['sku'] . ': Woo chưa quản lý số lượng tồn.' );
+		} elseif ( null !== $shopee['stock'] && $shopee['stock'] !== $woo['stock'] ) {
+			$out[] = self::issue( self::INFO, $shopee['sku'] . ': tồn Shopee ' . $shopee['stock'] . ', Woo ' . $woo['stock'] . '.' );
+		}
+		if ( null !== $shopee['price'] && null !== $woo['price'] && $shopee['price'] !== $woo['price'] ) {
+			$out[] = self::issue( self::INFO, $shopee['sku'] . ': giá gốc Shopee ' . Money::format( $shopee['price'] ) . ', giá bán Woo ' . Money::format( $woo['price'] ) . '.' );
+		}
+		return $out;
+	}
+
+	/**
+	 * @return array{level:string,text:string}
+	 */
+	public static function issue( string $level, string $text ): array {
+		return [
+			'level' => $level,
+			'text'  => $text,
+		];
+	}
+}

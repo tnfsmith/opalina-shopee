@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Support;
 
 use Opalina\ShopeeSync\Accounting\CloseWebhook;
+use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Api\Environment;
 
 defined( 'ABSPATH' ) || exit;
@@ -32,6 +33,16 @@ final class Settings {
 		'close_webhook_on_close'   => false,
 		'stock_sync'               => false,
 		'stock_buffer'             => 0,
+		'catalog_template'         => 0,
+		'shopee_price'             => 'sale',
+		'shopee_price_percent'     => 0,
+		'shopee_weight'            => 100,
+		'shopee_length'            => 12,
+		'shopee_width'             => 10,
+		'shopee_height'            => 5,
+		'ai_enabled'               => false,
+		'ai_url'                   => AiConfig::DEFAULT_URL,
+		'ai_model'                 => '',
 	];
 
 	/** Chu kỳ cho phép (phút). */
@@ -93,6 +104,16 @@ final class Settings {
 		$out['close_webhook_on_close']   = ! empty( $v['close_webhook_on_close'] );
 		$out['stock_sync']               = ! empty( $v['stock_sync'] );
 		$out['stock_buffer']             = max( 0, min( 999, (int) ( $v['stock_buffer'] ?? 0 ) ) );
+		$out['catalog_template']         = max( 0, (int) ( $v['catalog_template'] ?? 0 ) );
+		$out['shopee_price']             = 'regular' === ( $v['shopee_price'] ?? '' ) ? 'regular' : 'sale';
+		$out['shopee_price_percent']     = max( 0, min( 100, (int) ( $v['shopee_price_percent'] ?? 0 ) ) );
+		$out['shopee_weight']            = max( 1, min( 50000, (int) ( $v['shopee_weight'] ?? self::DEFAULTS['shopee_weight'] ) ) );
+		foreach ( [ 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
+			$out[ $key ] = max( 1, min( 200, (int) ( $v[ $key ] ?? self::DEFAULTS[ $key ] ) ) );
+		}
+		$out['ai_enabled'] = ! empty( $v['ai_enabled'] );
+		$out['ai_url']     = AiConfig::sanitize_url( $v['ai_url'] ?? '' );
+		$out['ai_model']   = substr( (string) preg_replace( '/[^A-Za-z0-9._:\/@+-]/', '', (string) ( $v['ai_model'] ?? '' ) ), 0, 150 );
 		return $out;
 	}
 
