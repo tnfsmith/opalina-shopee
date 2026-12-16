@@ -181,6 +181,16 @@ final class CatalogTextTest extends TestCase {
 		$this->assertSame( [ 0 => 7 ], Matcher::pair_units( [ self::unit( 0, '' ) ], [ self::unit( 7, 'Z' ) ] ) );
 	}
 
+	/** Phân loại trống SKU thì đơn hàng mang SKU của sản phẩm: khớp nhầm cả sản phẩm, phải báo. */
+	public function test_models_without_their_own_sku_are_reported(): void {
+		$unit            = self::unit( 11, 'CHUNG', 'Mặt' );
+		$unit['own_sku'] = '';
+		$item            = self::item( 1, 'A', [ $unit, self::unit( 12, 'RIENG', 'Dây' ) ] );
+		$item['sku']     = 'CHUNG';
+		$rows            = Matcher::rows( [ 1 => $item ], [] );
+		$this->assertSame( [ '1 phân loại chưa có SKU riêng, đang dùng SKU chung của sản phẩm (CHUNG).' ], array_column( $rows[0]['issues'], 'text' ) );
+	}
+
 	public function test_health(): void {
 		$rows  = Matcher::rows(
 			[ 1 => self::item( 1, 'A', [ self::unit( 0, 'A' ) ] ), 2 => self::item( 2, 'B', [ self::unit( 0, '' ) ] ) ],
@@ -209,5 +219,6 @@ final class CatalogTextTest extends TestCase {
 		$state['currency']     = 'USD';
 		$by                    = array_column( Health::check( [], $state, 1000100 ), null, 'label' );
 		$this->assertSame( [ Health::BAD, Health::BAD ], [ $by['Woo quản lý kho']['level'], $by['Tiền tệ']['level'] ] );
+		$this->assertArrayNotHasKey( $by['Tiền tệ']['fix'], Matcher::GROUPS, 'Phải mở cài đặt WooCommerce, không phải nhóm "Chỉ có trên Woo".' );
 	}
 }

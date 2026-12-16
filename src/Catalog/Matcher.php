@@ -252,11 +252,13 @@ final class Matcher {
 	 * @return array<int,array{level:string,text:string}>
 	 */
 	private static function item_issues( array $item, array $shopee ): array {
-		$out   = [];
-		$empty = 0;
-		$seen  = [];
+		$out    = [];
+		$empty  = 0;
+		$shared = 0;
+		$seen   = [];
 		foreach ( $item['units'] as $unit ) {
-			$key = WooStock::key( $unit['sku'] );
+			$key     = WooStock::key( $unit['sku'] );
+			$shared += '' !== $key && '' === $unit['own_sku'] ? 1 : 0;
 			if ( '' === $key ) {
 				++$empty;
 			} elseif ( isset( $seen[ $key ] ) ) {
@@ -268,6 +270,9 @@ final class Matcher {
 		}
 		if ( $empty ) {
 			$out[] = self::issue( self::BAD, $empty . ' phân loại chưa có SKU trên Shopee.' );
+		}
+		if ( $shared ) {
+			$out[] = self::issue( self::BAD, $shared . ' phân loại chưa có SKU riêng, đang dùng SKU chung của sản phẩm (' . $item['sku'] . ').' );
 		}
 		if ( 'BANNED' === $item['status'] ) {
 			$out[] = self::issue( self::BAD, 'Shopee đang khóa sản phẩm này.' );

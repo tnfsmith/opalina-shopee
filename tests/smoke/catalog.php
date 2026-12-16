@@ -260,6 +260,7 @@ opl_smoke_is( true, in_array( CatalogPage::SLUG, $slugs, true ) && in_array( AiP
 foreach ( [ 'chat-lieu' => 'Chất liệu', 'da-chu' => 'Đá chủ' ] as $slug => $name ) {
 	wc_create_attribute( [ 'name' => $name, 'slug' => $slug ] );
 	register_taxonomy( 'pa_' . $slug, 'product' );
+	$GLOBALS['wc_product_attributes'][ 'pa_' . $slug ] = (object) [ 'attribute_name' => $slug ]; // WooCommerce làm việc này ở lần tải trang sau.
 }
 $silver = wp_insert_term( 'Bạc S925', 'pa_chat-lieu' )['term_id'];
 $purple = wp_insert_term( 'Amethyst', 'pa_da-chu' )['term_id'];
@@ -349,6 +350,7 @@ $html = opl_smoke_page( $page );
 opl_smoke_has( 'Kéo về Woo', $html, 'Bảng so sánh có nút kéo về Woo' );
 opl_smoke_has( 'Đưa lên Shopee', $html, 'Bảng so sánh có nút đưa lên Shopee' );
 opl_smoke_has( '1 phân loại chưa có SKU trên Shopee', $html, 'Báo phân loại thiếu SKU' );
+opl_smoke_has( '1 phân loại chưa có SKU riêng', $html, 'Báo phân loại dùng SKU chung' );
 foreach ( [ [ 'group' => 'shopee' ], [ 'group' => 'issues' ], [ 's' => 'GAR' ], [ 'view' => 'drafts' ], [ 'view' => 'link' ], [ 'view' => 'draft', 'id' => '99' ] ] as $get ) {
 	opl_smoke_has( 'nav-tab-active', opl_smoke_page( $page, $get ), 'Trang Ghép 2 sàn ' . wp_json_encode( $get ) );
 }
@@ -389,6 +391,7 @@ opl_smoke_is( null, wc_get_product( wc_get_product_id_by_sku( 'OPL-PT-GAR-6' ) )
 $html = opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] );
 opl_smoke_has( 'Tạo sản phẩm Woo (nháp)', $html, 'Trang bản nháp Woo' );
 opl_smoke_has( 'OPL-PT-GAR-6-COMBO', $html, 'Trang bản nháp có SKU' );
+opl_smoke_has( '<th scope="row">Đá chủ</th>', $html, 'Thuộc tính hiện tên tiếng Việt' );
 
 $form = [
 	'id'          => $draft['id'],

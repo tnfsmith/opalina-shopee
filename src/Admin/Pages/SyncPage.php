@@ -87,7 +87,7 @@ final class SyncPage extends BasePage {
 		$link     = static function ( string $group, int $count ): string {
 			return '<a href="' . esc_url( Html::url( CatalogPage::SLUG, [ 'group' => $group ] ) ) . '">' . Html::number( $count ) . '</a>';
 		};
-		echo '<div class="opl-kpis">';
+		echo '<div class="opl-kpis opl-kpis--six">';
 		Html::kpi( 'Sản phẩm trên Shopee', Html::number( count( $items ) ), self::sku_count( $items ) );
 		Html::kpi( 'Sản phẩm trên Woo', Html::number( count( $products ) ), self::sku_count( $products ) );
 		Html::kpi( 'Khớp cả hai sàn', $link( Matcher::LINKED, $groups[ Matcher::LINKED ] ), 'Cùng SKU ở cả hai bên' );
@@ -105,7 +105,9 @@ final class SyncPage extends BasePage {
 		$empty = 0;
 		foreach ( $list as $row ) {
 			$units += count( $row['units'] );
-			$empty += count( array_keys( array_column( $row['units'], 'sku' ), '', true ) );
+			foreach ( $row['units'] as $unit ) {
+				$empty += '' === ( $unit['own_sku'] ?? $unit['sku'] ) ? 1 : 0;
+			}
 		}
 		return number_format_i18n( $units ) . ' phân loại' . ( $empty ? ', ' . number_format_i18n( $empty ) . ' chưa có SKU' : '' );
 	}
@@ -116,8 +118,8 @@ final class SyncPage extends BasePage {
 	private function flows( bool $can_run ): void {
 		$scheduler = $this->plugin->scheduler();
 		$stock_on  = (bool) $this->plugin->settings()->get( 'stock_sync' );
-		echo '<div class="opl-card"><h2>Dữ liệu hai sàn</h2><p>Mọi thứ tự cập nhật ở nền. Cần số mới nhất ngay thì bấm nút:</p>';
-		Html::form_start( 'opl_shopee_sync_all' );
+		echo '<div class="opl-card"><h2>Dữ liệu hai sàn</h2><p>Dữ liệu tự cập nhật ở nền. Muốn có số mới nhất ngay thì bấm nút này.</p>';
+		Html::form_start( 'opl_shopee_sync_all', 'opl-flows__all' );
 		submit_button( 'Cập nhật tất cả ngay', 'primary', '', false, $can_run ? [] : [ 'disabled' => 'disabled' ] );
 		echo '</form><table class="widefat striped opl-flows"><thead><tr><th>Dữ liệu</th><th>Hướng</th><th>Cập nhật xong lúc</th><th>Tình trạng</th><th></th></tr></thead><tbody>';
 		foreach ( self::FLOWS as $hook => $flow ) {
@@ -125,7 +127,9 @@ final class SyncPage extends BasePage {
 			$off    = Scheduler::H_STOCK === $hook && ! $stock_on;
 			echo '<tr><td><a href="' . esc_url( Html::url( $flow[2] ) ) . '"><strong>' . esc_html( $flow[0] ) . '</strong></a></td><td>' . esc_html( $flow[1] ) . '</td>';
 			echo '<td>' . ( empty( $status['last_ok'] ) ? '—' : Html::date( $status['last_ok'], 'd/m H:i' ) ) . '</td><td>' . wp_kses_post( self::flow_state( $hook, $status, $off ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			if ( $can_run && ! $off ) {
+			if ( Scheduler::H_CATALOG === $hook ) {
+				echo '<a class="button button-small" href="' . esc_url( Html::url( $flow[2] ) ) . '">Mở trang</a>';
+			} elseif ( $can_run && ! $off ) {
 				Html::form_start( 'opl_shopee_run_job', 'opl-inline' );
 				echo '<input type="hidden" name="job" value="' . esc_attr( (string) array_search( $hook, Scheduler::JOBS, true ) ) . '">';
 				submit_button( 'Cập nhật ngay', 'small', '', false );

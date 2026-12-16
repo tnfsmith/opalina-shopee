@@ -235,11 +235,12 @@ final class CatalogPage extends BasePage {
 		$item    = $row['item'];
 		$product = $row['product'];
 		$key     = $item ? 'item:' . $item['id'] : 'product:' . $product['id'];
+		$partial = Matcher::PARTIAL === $row['group']; // Cả sản phẩm đều thiếu thì không cần tô đỏ từng SKU.
 		echo '<tr><th class="check-column"><input type="checkbox" name="rows[]" value="' . esc_attr( $key ) . '"></th><td>';
 		if ( $item ) {
 			echo '' !== $item['image'] ? '<img class="opl-thumb" loading="lazy" alt="" src="' . esc_url( $item['image'] ) . '">' : '';
 			echo '<strong>' . esc_html( $item['name'] ) . '</strong><br><small class="opl-muted">ID ' . esc_html( (string) $item['id'] ) . '</small>';
-			self::units( $item['units'], $row['missing_woo'], 'Woo chưa có SKU này' );
+			self::units( $item['units'], $partial ? $row['missing_woo'] : [], 'Woo chưa có SKU này' );
 		} elseif ( $row['guess'] ) {
 			echo '<span class="opl-muted">Chưa có. Có thể là:</span><br>' . esc_html( $row['guess']['name'] );
 		} else {
@@ -249,7 +250,7 @@ final class CatalogPage extends BasePage {
 		if ( $product ) {
 			echo '<a href="' . esc_url( (string) get_edit_post_link( $product['id'] ) ) . '"><strong>' . esc_html( $product['name'] ) . '</strong></a>';
 			echo '<br><small class="opl-muted">#' . esc_html( (string) $product['id'] ) . ( $row['others'] ? ' và ' . (int) $row['others'] . ' sản phẩm khác' : '' ) . '</small>';
-			self::units( $product['units'], $row['missing_shopee'], 'Shopee chưa có SKU này' );
+			self::units( $product['units'], $partial ? $row['missing_shopee'] : [], 'Shopee chưa có SKU này' );
 		} elseif ( $row['guess'] ) {
 			echo '<span class="opl-muted">Chưa có. Có thể là:</span><br>' . esc_html( $row['guess']['name'] );
 		} else {
@@ -277,7 +278,8 @@ final class CatalogPage extends BasePage {
 					null === $unit['stock'] ? 'không quản lý tồn' : 'tồn ' . $unit['stock'],
 				]
 			);
-			echo '<li' . ( in_array( $unit['id'], $gone, true ) ? ' class="opl-bad" title="' . esc_attr( $hint ) . '"' : '' ) . '><code>' . esc_html( '' !== $unit['sku'] ? $unit['sku'] : 'chưa có SKU' ) . '</code> <small>' . esc_html( implode( ' · ', $facts ) ) . '</small></li>';
+			$own = $unit['own_sku'] ?? $unit['sku'];
+			echo '<li' . ( in_array( $unit['id'], $gone, true ) ? ' class="opl-bad" title="' . esc_attr( $hint ) . '"' : ( '' === $own ? ' class="opl-bad"' : '' ) ) . '><code>' . esc_html( '' !== $own ? $own : 'chưa có SKU' ) . '</code> <small>' . esc_html( implode( ' · ', $facts ) ) . '</small></li>';
 		}
 		if ( count( $units ) > 12 ) {
 			echo '<li><small>và ' . (int) ( count( $units ) - 12 ) . ' phân loại khác</small></li>';
@@ -303,7 +305,7 @@ final class CatalogPage extends BasePage {
 		$labels = [
 			Matcher::BAD  => 'Phải sửa',
 			Matcher::WARN => 'Kiểm tra',
-			Matcher::INFO => 'Khác nhau',
+			Matcher::INFO => 'Lưu ý',
 		];
 		foreach ( [ array_slice( $issues, 0, $open ), array_slice( $issues, $open ) ] as $i => $part ) {
 			if ( ! $part ) {
@@ -448,7 +450,7 @@ final class CatalogPage extends BasePage {
 		}
 		Html::form_start( 'opl_shopee_catalog_draft', 'opl-inline' );
 		echo '<input type="hidden" name="id" value="' . (int) $draft['id'] . '">';
-		echo '<button type="submit" class="button button-small" name="go" value="delete" onclick="return confirm(\'Xóa bản nháp này? Sản phẩm đã tạo trên Woo hoặc Shopee vẫn còn.\');">Xóa</button></form>';
+		echo '<button type="submit" class="button button-small" name="go" value="delete" onclick="return confirm(\'Xóa bản nháp này? Sản phẩm đã tạo trên Woo hoặc Shopee vẫn còn.\');">Xóa bản nháp</button></form>';
 	}
 
 	/* ---------- Ghép SKU ---------- */
@@ -535,7 +537,7 @@ final class CatalogPage extends BasePage {
 		);
 		$links    = [
 			'settings' => [ Html::url( SettingsPage::SLUG ), 'Mở Cài đặt' ],
-			'woo'      => [ admin_url( 'admin.php?page=wc-settings&tab=products&section=inventory' ), 'Mở cài đặt WooCommerce' ],
+			'wc'       => [ admin_url( 'admin.php?page=wc-settings&tab=products&section=inventory' ), 'Mở cài đặt WooCommerce' ],
 			'products' => [ Html::url( self::SLUG ), 'Cập nhật danh sách' ],
 			'stock'    => [ Html::url( StockPage::SLUG ), 'Mở Tồn kho' ],
 			'ai'       => [ Html::url( AiPage::SLUG ), 'Mở Cấu hình AI' ],

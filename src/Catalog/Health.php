@@ -18,7 +18,7 @@ final class Health {
 	/**
 	 * @param array<int,array<string,mixed>>                                                                                                          $rows  Matcher::rows().
 	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool} $state How the website is set up.
-	 * @return array<int,array{level:string,label:string,text:string,fix:string}> fix names what to open: settings, woo,
+	 * @return array<int,array{level:string,label:string,text:string,fix:string}> fix names what to open: settings, wc,
 	 *         products, stock, ai, standard, a group of Matcher::GROUPS, or ''.
 	 */
 	public static function check( array $rows, array $state, int $now ): array {
@@ -40,12 +40,12 @@ final class Health {
 		} else {
 			$add( self::OK, 'Danh sách sản phẩm Shopee', 'Mới quét toàn bộ trong 2 ngày qua.' );
 		}
-		$add( $state['manage_stock'] ? self::OK : self::BAD, 'Woo quản lý kho', $state['manage_stock'] ? 'Đang bật.' : 'WooCommerce đang tắt quản lý kho, không đồng bộ tồn được. Bật ở WooCommerce → Cài đặt → Sản phẩm → Tồn kho.', $state['manage_stock'] ? '' : 'woo' );
+		$add( $state['manage_stock'] ? self::OK : self::BAD, 'Woo quản lý kho', $state['manage_stock'] ? 'Đang bật.' : 'WooCommerce đang tắt quản lý kho, không đồng bộ tồn được. Bật ở WooCommerce → Cài đặt → Sản phẩm → Tồn kho.', $state['manage_stock'] ? '' : 'wc' );
 		if ( 'VND' !== $state['currency'] ) {
-			$add( self::BAD, 'Tiền tệ', 'Website dùng ' . $state['currency'] . ', giá đưa lên Shopee sẽ sai.', 'woo' );
+			$add( self::BAD, 'Tiền tệ', 'Website dùng ' . $state['currency'] . ', giá đưa lên Shopee sẽ sai.', 'wc' );
 		}
 
-		$add( $n['shopee_no_sku'] ? self::BAD : self::OK, 'SKU trên Shopee', $n['shopee_no_sku'] ? $n['shopee_no_sku'] . ' phân loại chưa có SKU.' : 'Mọi phân loại đều có SKU.', $n['shopee_no_sku'] ? 'issues' : '' );
+		$add( $n['shopee_no_sku'] ? self::BAD : self::OK, 'SKU trên Shopee', $n['shopee_no_sku'] ? $n['shopee_no_sku'] . ' phân loại chưa có SKU riêng.' : 'Mọi phân loại đều có SKU riêng.', $n['shopee_no_sku'] ? 'issues' : '' );
 		$add( $n['woo_no_sku'] ? self::BAD : self::OK, 'SKU trên Woo', $n['woo_no_sku'] ? $n['woo_no_sku'] . ' sản phẩm hoặc biến thể chưa có SKU.' : 'Mọi sản phẩm và biến thể đều có SKU.', $n['woo_no_sku'] ? 'issues' : '' );
 		$add( $n['duplicates'] ? self::BAD : self::OK, 'SKU trùng', $n['duplicates'] ? $n['duplicates'] . ' dòng có SKU dùng cho nhiều sản phẩm.' : 'Không có SKU trùng.', $n['duplicates'] ? 'issues' : '' );
 		$add( $n['unmanaged'] ? self::WARN : self::OK, 'Tồn kho Woo', $n['unmanaged'] ? $n['unmanaged'] . ' sản phẩm hoặc biến thể chưa bật quản lý số lượng, không đồng bộ được tồn.' : 'Mọi sản phẩm và biến thể đều quản lý số lượng.', $n['unmanaged'] ? 'issues' : '' );
@@ -93,7 +93,7 @@ final class Health {
 		$seen = [];
 		foreach ( $rows as $row ) {
 			foreach ( $row['item']['units'] ?? [] as $unit ) {
-				if ( '' === $unit['sku'] ) {
+				if ( '' === $unit['own_sku'] ) {
 					++$out['shopee_no_sku'];
 				}
 			}
