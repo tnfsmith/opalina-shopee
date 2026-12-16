@@ -33,6 +33,30 @@ function opl_smoke_post( string $action, array $post ): void {
 	$_POST = [];
 }
 
+/** Press a button that answers with JSON (admin-ajax.php). */
+function opl_smoke_ajax( string $action, string $nonce, array $post ): array {
+	$_POST                = $post;
+	$_REQUEST['_wpnonce'] = wp_create_nonce( 'opl_shopee_' . $nonce );
+	$die                  = static function () {
+		return static function () {
+			throw new Opl_Smoke_Redirect( 'json' );
+		};
+	};
+	add_filter( 'wp_doing_ajax', '__return_true' );
+	add_filter( 'wp_die_ajax_handler', $die );
+	ob_start();
+	try {
+		do_action( 'wp_ajax_opl_shopee_' . $action );
+	} catch ( Opl_Smoke_Redirect $e ) {
+		unset( $e );
+	}
+	$json = (string) ob_get_clean();
+	remove_filter( 'wp_doing_ajax', '__return_true' );
+	remove_filter( 'wp_die_ajax_handler', $die );
+	$_POST = [];
+	return (array) json_decode( $json, true );
+}
+
 function opl_smoke_page( $page, array $get = [] ): string {
 	$_GET = $get;
 	ob_start();

@@ -16,6 +16,7 @@ use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\Drafter;
 use Opalina\ShopeeSync\Catalog\DraftInput;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
+use Opalina\ShopeeSync\Catalog\ListingCheck;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\SkuMerge;
@@ -32,7 +33,7 @@ final class CatalogActions extends FormHandler {
 	const MAX_ROWS = 50;
 
 	public function register(): void {
-		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
+		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_check', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 		add_action( 'wp_ajax_opl_shopee_ai_test', [ $this, 'ai_test' ] );
@@ -370,6 +371,24 @@ final class CatalogActions extends FormHandler {
 			}
 		}
 		return $out;
+	}
+
+	/** Ask Shopee what it thinks of every listing. */
+	public function catalog_check(): void {
+		$this->guard( 'opl_shopee_catalog_check' );
+		$url     = Html::url( CatalogPage::SLUG, [ 'view' => 'quality' ] );
+		$shop_id = $this->shop_id();
+		$blocker = $this->plugin->sync_blocker();
+		try {
+			if ( '' !== $blocker ) {
+				throw new SyncException( $blocker );
+			}
+			$rows = ListingCheck::ask( $this->plugin->context()->api, array_keys( ( new ShopeeCatalog() )->items( $shop_id ) ) );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', 'Chưa lấy được kết quả chấm bài. ' . $e->getMessage(), $url );
+		}
+		ListingCheck::save( $shop_id, $rows );
+		$this->back_to( 'success', 'Đã lấy kết quả chấm ' . count( $rows ) . ' sản phẩm từ Shopee.', $url );
 	}
 
 	public function catalog_settings(): void {

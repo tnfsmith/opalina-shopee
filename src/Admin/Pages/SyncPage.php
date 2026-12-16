@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
@@ -42,6 +43,13 @@ final class SyncPage extends BasePage {
 		'busy'    => 'Đang bận',
 	];
 
+	const ADS_TONES = [
+		'ok'    => 'Đọc được',
+		'muted' => 'Không có',
+		'warn'  => 'Lỗi tạm thời',
+		'bad'   => 'Chưa có quyền',
+	];
+
 	/** Dữ liệu chủ shop quan tâm => tên, dữ liệu đi đâu, trang xem. */
 	const FLOWS = [
 		Scheduler::H_ORDERS   => [ 'Đơn hàng', 'Shopee → website', 'opl-shopee-orders' ],
@@ -66,6 +74,7 @@ final class SyncPage extends BasePage {
 
 		$this->overview();
 		$this->flows( '' === $blocker );
+		$this->ads( '' === $blocker );
 		echo '<h2>Phần kỹ thuật</h2><p class="opl-muted">Chỉ cần mở khi có lỗi hoặc cần tải lại dữ liệu cũ.</p>';
 		$this->jobs();
 		$this->backfills();
@@ -137,6 +146,31 @@ final class SyncPage extends BasePage {
 		}
 		$errors = $this->plugin->logger()->count_since( time() - DAY_IN_SECONDS );
 		echo '</tbody></table><p>' . ( $errors ? '<a class="opl-bad" href="' . esc_url( Html::url( self::SLUG, [ 'level' => 'error' ] ) ) . '#opl-log">' . (int) $errors . ' lỗi trong 24 giờ qua</a>' : '<span class="opl-muted">Không có lỗi trong 24 giờ qua.</span>' ) . '</p></div>';
+	}
+
+	/**
+	 * Which ads data this app may read. The ads pages themselves come later.
+	 *
+	 * @param bool $can_run Sync is not blocked.
+	 */
+	private function ads( bool $can_run ): void {
+		$last = get_option( AdsProbe::OPTION, [] );
+		$rows = is_array( $last ) && is_array( $last['rows'] ?? null ) ? $last['rows'] : [];
+		echo '<div class="opl-card" id="opl-ads"><h2>Quảng cáo Shopee ' . wp_kses_post( Html::badge( 'Đang chuẩn bị', 'muted' ) ) . '</h2><p>Bước đầu của phần quản lý quảng cáo: kiểm tra app có được đọc số liệu Dịch vụ Hiển thị hay không. <strong>Chỉ đọc</strong>, không sửa chiến dịch và không tiêu tiền.</p>';
+		if ( $rows ) {
+			echo '<table class="widefat striped"><tbody>';
+			foreach ( $rows as $row ) {
+				echo '<tr><td>' . wp_kses_post( Html::badge( self::ADS_TONES[ $row['tone'] ] ?? '', (string) $row['tone'] ) ) . '</td><th scope="row">' . esc_html( $row['label'] ) . '</th><td>' . esc_html( $row['text'] ) . '</td></tr>';
+			}
+			echo '</tbody></table>';
+		}
+		Html::form_start( 'opl_shopee_ads_probe', 'opl-inline' );
+		submit_button( $rows ? 'Kiểm tra lại' : 'Kiểm tra quyền quảng cáo', 'secondary', '', false, $can_run ? [] : [ 'disabled' => 'disabled' ] );
+		echo '</form>';
+		if ( $rows ) {
+			echo ' <span class="opl-muted">Kiểm tra lúc ' . Html::date( (int) $last['at'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		echo '</div>';
 	}
 
 	/**

@@ -380,9 +380,10 @@ final class CatalogDraftForm {
 		$multi = in_array( $attribute['type'], [ ShopeeStandard::MULTI, ShopeeStandard::MULTI_COMBO ], true );
 		$free  = in_array( $attribute['type'], ShopeeStandard::FREE, true );
 		$from  = [
-			'woo'    => 'theo website',
-			'shopee' => 'theo sản phẩm Shopee tương tự',
-			'ai'     => 'AI chọn',
+			'woo'     => 'theo website',
+			'shopee'  => 'theo sản phẩm Shopee tương tự',
+			'suggest' => 'Shopee gợi ý',
+			'ai'      => 'AI chọn',
 		][ $value['from'] ?? '' ] ?? '';
 		echo '<tr><th scope="row">' . esc_html( $attribute['name'] ) . ( $attribute['required'] ? ' <span class="opl-bad">*</span>' : '' ) . '</th><td>';
 		// Trường ẩn để phân biệt "bỏ chọn hết" với "biểu mẫu không có trường này".

@@ -4,7 +4,7 @@
  * category, brand, parcel and shipping, and the checks before it may be created.
  *
  * Draft data: template, name, sku, description, category_id, brand, attributes, learned, images, weight, size, guessed,
- * channels, days, location, tiers, units, rules, tags, facts, link_stock.
+ * channels, days, location, tiers, units, rules, tags, facts, link_stock, suggested, size_chart.
  *
  * @package OpalinaShopeeSync
  */
@@ -32,9 +32,10 @@ final class ShopeeDraft {
 	 * @param array<string,mixed>                                                       $standard ShopeeStandard::learn().
 	 * @param array<string,mixed>                                                       $rules    ShopeeStandard::shape().
 	 * @param array{price:string,percent:int,weight:int,size:array<int,int>,buffer:int} $settings Price source (sale|regular), percent added, grams, cm, units kept back.
+	 * @param array<int,int[]>                                                          $suggested Attribute values Shopee suggests, attribute_id => value ids.
 	 * @return array<string,mixed>
 	 */
-	public static function build( array $product, array $standard, array $rules, array $settings ): array {
+	public static function build( array $product, array $standard, array $rules, array $settings, array $suggested = [] ): array {
 		$tiers  = self::tiers( $product, $rules );
 		$weight = $standard['weight'] ? $standard['weight'] : $settings['weight'] / 1000;
 		$size   = min( $standard['size'] ) > 0 ? $standard['size'] : $settings['size'];
@@ -68,13 +69,18 @@ final class ShopeeDraft {
 			'facts'       => $product['attributes'],
 			'tags'        => $product['tags'],
 			'link_stock'  => true,
+			'suggested'   => $suggested,
+			'size_chart'  => [
+				'id'          => $standard['size_chart'],
+				'category_id' => $standard['category_id'],
+			],
 		];
 		return self::for_category( $data, $rules );
 	}
 
 	/**
 	 * Fit a draft to a category: its rules, and the attributes filled from what the website says, then from the shop's
-	 * similar listing. Attributes that are filled already are kept.
+	 * similar listing, then with what Shopee suggests. Attributes that are filled already are kept.
 	 *
 	 * @param array<string,mixed> $data  Draft data.
 	 * @param array<string,mixed> $rules ShopeeStandard::shape().
@@ -94,6 +100,15 @@ final class ShopeeDraft {
 			}
 			if ( $value && $attribute['values'] ) {
 				$value['values'] = array_values( array_intersect( $value['values'], array_keys( $attribute['values'] ) ) );
+			}
+			if ( self::is_empty( $value ) && ! empty( $data['suggested'][ $id ] ) ) {
+				$known = array_intersect( $data['suggested'][ $id ], array_keys( $attribute['values'] ) );
+				$value = [
+					'values' => array_slice( array_values( $known ), 0, $attribute['max'] ),
+					'text'   => '',
+					'unit'   => '',
+					'from'   => 'suggest',
+				];
 			}
 			if ( ! self::is_empty( $value ) ) {
 				$filled[ $id ] = $value;
@@ -391,7 +406,12 @@ final class ShopeeDraft {
 				}
 			} elseif ( 'shopee' === ( $value['from'] ?? '' ) ) {
 				$warn[] = 'Thuộc tính "' . $attribute['name'] . '" chép từ sản phẩm Shopee tương tự, hãy kiểm tra.';
+			} elseif ( 'suggest' === ( $value['from'] ?? '' ) ) {
+				$warn[] = 'Thuộc tính "' . $attribute['name'] . '" theo gợi ý của Shopee cho tên sản phẩm này, hãy kiểm tra.';
 			}
+		}
+		if ( ! empty( $rules['size_chart'] ) && ! self::size_chart( $data ) ) {
+			$bad[] = 'Ngành này bắt buộc có bảng size, mà shop chưa có sản phẩm cùng ngành kèm bảng size để dùng lại. Hãy đăng trong Kênh Người Bán.';
 		}
 		if ( 'mandatory' === strtolower( $rules['gtin'] ) ) {
 			$bad[] = 'Ngành này bắt buộc mã vạch GTIN, plugin chưa hỗ trợ. Hãy đăng trong Kênh Người Bán.';
@@ -524,10 +544,24 @@ final class ShopeeDraft {
 				'days_to_ship' => (int) $data['days'],
 			];
 		}
+		if ( self::size_chart( $data ) ) {
+			$body['size_chart_info'] = [ 'size_chart_id' => self::size_chart( $data ) ];
+		}
 		if ( 'flexible' === strtolower( $rules['gtin'] ) ) {
 			$body['gtin_code'] = '00'; // Mã Shopee quy định cho sản phẩm không có mã vạch.
 		}
 		return $body;
+	}
+
+	/**
+	 * The size chart of the shop's similar listing, which only fits its own category.
+	 *
+	 * @param array<string,mixed> $data Draft data.
+	 * @return int 0 = none.
+	 */
+	private static function size_chart( array $data ): int {
+		$chart = $data['size_chart'] ?? []; // Bản nháp soạn trước 0.17.0 không có.
+		return $chart && (int) $chart['category_id'] === (int) $data['category_id'] ? (int) $chart['id'] : 0;
 	}
 
 	/**

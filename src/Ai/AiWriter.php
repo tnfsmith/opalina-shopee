@@ -290,7 +290,7 @@ final class AiWriter {
 		foreach ( is_array( $answer['attributes'] ?? null ) ? $answer['attributes'] : [] as $row ) {
 			$id   = is_array( $row ) ? (int) ( $row['id'] ?? 0 ) : 0;
 			$rule = $rules[ $id ] ?? null;
-			if ( ! $rule || ( isset( $known[ $id ] ) && 'shopee' !== ( $known[ $id ]['from'] ?? '' ) ) ) {
+			if ( ! $rule || ( isset( $known[ $id ] ) && ! in_array( $known[ $id ]['from'] ?? '', [ 'shopee', 'suggest' ], true ) ) ) {
 				continue;
 			}
 			$values = array_map( 'intval', array_filter( is_array( $row['values'] ?? null ) ? $row['values'] : [], 'is_numeric' ) );

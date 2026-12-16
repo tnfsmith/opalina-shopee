@@ -55,7 +55,7 @@ final class ShopeeStandard {
 
 	/**
 	 * @param array<string,mixed>|null $base pick().
-	 * @return array{item_id:int,name:string,description:string,category_id:int,brand:array{id:int,name:string},weight:float,size:array<int,int>,channels:int[],days:int,location:string,attributes:array<int,array{values:int[],text:string,unit:string}>}
+	 * @return array{item_id:int,name:string,description:string,category_id:int,brand:array{id:int,name:string},weight:float,size:array<int,int>,channels:int[],days:int,location:string,size_chart:int,attributes:array<int,array{values:int[],text:string,unit:string}>}
 	 *         Zeros and empty lists for what the listing does not say.
 	 */
 	public static function learn( ?array $base ): array {
@@ -87,6 +87,7 @@ final class ShopeeStandard {
 		}
 		$size = is_array( $base['dimension'] ?? null ) ? $base['dimension'] : [];
 		return [
+			'size_chart'  => (int) ( $base['size_chart_id'] ?? 0 ),
 			'item_id'     => (int) ( $base['item_id'] ?? 0 ),
 			'name'        => Field::str( $base['item_name'] ?? '', 255 ),
 			'description' => WooDraft::description( $base ),
@@ -150,7 +151,7 @@ final class ShopeeStandard {
 	 * @param array<int,array<string,mixed>>                 $tree     get_attribute_tree.
 	 * @param array{brands:array<int,string>,mandatory:bool} $brands   brand_list().
 	 * @param array<int,array<string,mixed>>                 $channels get_channel_list.
-	 * @return array{category_id:int,category:string,leaf:bool,name:int[],description:int[],price:int[],stock:int[],images:int[],tier:int,option:int,days:int[],size:bool,gtin:string,brand_required:bool,brands:array<int,string>,attributes:array<int,array{id:int,name:string,required:bool,type:int,units:string[],max:int,values:array<int,string>}>,channels:array<int,array{id:int,name:string,min:float,max:float,forced:bool}>}
+	 * @return array{category_id:int,category:string,leaf:bool,name:int[],description:int[],price:int[],stock:int[],images:int[],tier:int,option:int,days:int[],size:bool,size_chart:bool,gtin:string,brand_required:bool,brands:array<int,string>,attributes:array<int,array{id:int,name:string,required:bool,type:int,units:string[],max:int,values:array<int,string>}>,channels:array<int,array{id:int,name:string,min:float,max:float,forced:bool}>}
 	 *         Pairs are [ min, max ]; 0 = Shopee gave no limit.
 	 */
 	public static function shape( int $category_id, array $path, array $limit, array $tree, array $brands, array $channels ): array {
@@ -206,6 +207,7 @@ final class ShopeeStandard {
 			'option'         => $pair( 'tier_variation_option_length_limit', 1, 20 )[1],
 			'days'           => [ (int) ( $days['min_limit'] ?? 0 ), (int) ( $days['max_limit'] ?? 0 ) ],
 			'size'           => ! empty( $limit['dimension_limit']['dimension_mandatory'] ),
+			'size_chart'     => ! empty( $limit['size_chart_limit']['size_chart_mandatory'] ),
 			'gtin'           => Field::str( $limit['gtin_limit']['gtin_validation_rule'] ?? '', 20 ),
 			'brand_required' => $brands['mandatory'],
 			'brands'         => $brands['brands'],

@@ -36,11 +36,19 @@ final class Client {
 		'/api/v2/product/get_brand_list',
 		'/api/v2/product/get_item_limit',
 		'/api/v2/logistics/get_channel_list',
+		'/api/v2/product/get_recommend_attribute',
+		'/api/v2/product/get_item_violation_info',
+		'/api/v2/ads/get_total_balance',
+		'/api/v2/ads/get_product_level_campaign_id_list',
+		'/api/v2/ads/get_product_level_campaign_setting_info',
+		'/api/v2/ads/get_all_cpc_ads_daily_performance',
 	];
 
 	/** API đọc nhưng Shopee yêu cầu POST. */
 	const READ_POST_PATHS = [
 		'/api/v2/payment/get_escrow_detail_batch',
+		'/api/v2/product/get_item_content_diagnosis_result',
+		'/api/v2/ads/get_gms_campaign_performance',
 	];
 
 	/** Ghi tồn kho (Stock\StockSync, chỉ khi bật trong trang Tồn kho): số tuyệt đối nên gửi lại không sao. */

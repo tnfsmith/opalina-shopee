@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Catalog;
 
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiWriter;
+use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Stock\WooStock;
 use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -120,7 +121,7 @@ final class Drafter {
 		if ( ! $category ) {
 			throw new SyncException( 'Shopee không gợi ý được ngành hàng cho sản phẩm này. Hãy đăng một sản phẩm cùng loại trong Kênh Người Bán trước, plugin sẽ học theo.' );
 		}
-		$data           = ShopeeDraft::build( $product, $standard, ShopeeStandard::rules( $this->ctx->api, $category ), $this->shopee_settings() );
+		$data           = ShopeeDraft::build( $product, $standard, ShopeeStandard::rules( $this->ctx->api, $category ), $this->shopee_settings(), $this->suggested( $product['name'], $category ) );
 		$data['buffer'] = (int) $this->settings->get( 'stock_buffer' );
 		return $data;
 	}
@@ -161,7 +162,23 @@ final class Drafter {
 	 * @return array<string,mixed>
 	 */
 	public function change_category( array $data, int $category_id ): array {
+		$data['suggested'] = $this->suggested( $data['name'], $category_id );
 		return ShopeeDraft::for_category( $data, ShopeeStandard::rules( $this->ctx->api, $category_id ) );
+	}
+
+	/**
+	 * @return array<int,int[]> Attribute values Shopee suggests, [] when it does not answer: a draft can do without.
+	 * @throws ApiException When the shop has to be connected again.
+	 */
+	private function suggested( string $name, int $category_id ): array {
+		try {
+			return $this->ctx->api->recommend_attributes( Text::clip( $name, 120 ), $category_id );
+		} catch ( ApiException $e ) {
+			if ( $e->is_token_error() ) {
+				throw $e;
+			}
+			return [];
+		}
 	}
 
 	/**

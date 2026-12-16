@@ -157,7 +157,7 @@ final class AiTest extends TestCase {
 		$stream = "data: {\"choices\":[{\"delta\":{\"content\":\"xo\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"ng\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n";
 		$this->assertSame( 'xong', AiClient::decode( $stream )['choices'][0]['message']['content'] );
 		$this->assertSame( 'ab', $this->client( (string) json_encode( [ 'choices' => [ [ 'message' => [ 'content' => [ [ 'text' => 'a' ], [ 'text' => 'b' ] ] ] ] ] ] ) )->chat( '', '' ) );
-		$this->assertSame( [ 'a', 'b' ], $this->client( '{"data":[{"id":"b"},{"id":"a"},{}]}' )->models() );
+		$this->assertSame( [ 'a', 'b' ], array_keys( $this->client( '{"data":[{"id":"b"},{"id":"a"},{}]}' )->models() ) );
 	}
 
 	/** nginx trước cổng AI ngắt sau 60 giây: xin trả lời từng mảnh rồi ghép lại. */
