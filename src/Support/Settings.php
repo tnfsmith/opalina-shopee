@@ -41,6 +41,7 @@ final class Settings {
 		'shopee_width'             => 10,
 		'shopee_height'            => 5,
 		'ai_enabled'               => false,
+		'ai_lan'                   => false,
 		'ai_url'                   => AiConfig::DEFAULT_URL,
 		'ai_model'                 => '',
 	];
@@ -112,7 +113,8 @@ final class Settings {
 			$out[ $key ] = max( 1, min( 200, (int) ( $v[ $key ] ?? self::DEFAULTS[ $key ] ) ) );
 		}
 		$out['ai_enabled'] = ! empty( $v['ai_enabled'] );
-		$out['ai_url']     = AiConfig::sanitize_url( $v['ai_url'] ?? '' );
+		$out['ai_lan']     = ! empty( $v['ai_lan'] );
+		$out['ai_url']     = AiConfig::sanitize_url( $v['ai_url'] ?? '', $out['ai_lan'] );
 		$out['ai_model']   = substr( (string) preg_replace( '/[^A-Za-z0-9._:\/@+-]/', '', (string) ( $v['ai_model'] ?? '' ) ), 0, 150 );
 		return $out;
 	}

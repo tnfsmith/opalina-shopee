@@ -384,14 +384,19 @@ final class CatalogActions extends FormHandler {
 				$this->plugin->logger()->warning( 'ai', self::user() . ' đã xóa khóa AI.' );
 				$this->back( 'success', 'Đã xóa khóa AI và tắt AI.', 'ai' );
 			}
-			$old   = $config->url();
-			$typed = trim( (string) ( $post['ai_url'] ?? '' ) );
-			if ( '' !== $typed && strtolower( (string) wp_parse_url( $typed, PHP_URL_HOST ) ) !== strtolower( (string) wp_parse_url( AiConfig::sanitize_url( $typed ), PHP_URL_HOST ) ) ) {
-				throw new SyncException( 'Chưa lưu: địa chỉ AI không hợp lệ, phải bắt đầu bằng https://.' );
+			$typed   = trim( (string) ( $post['ai_url'] ?? '' ) );
+			$lan     = ! empty( $post['ai_lan'] );
+			$problem = AiConfig::problem( $typed, $lan );
+			if ( '' !== $problem ) {
+				throw new SyncException( $problem );
+			}
+			if ( wp_parse_url( $config->url(), PHP_URL_HOST ) !== wp_parse_url( AiConfig::sanitize_url( $typed, $lan ), PHP_URL_HOST ) ) {
+				$config->save_key( '' ); // Khóa của máy chủ cũ không được gửi sang máy chủ mới. Xóa trước khi đổi địa chỉ.
 			}
 			$this->plugin->settings()->update(
 				[
 					'ai_enabled' => ! empty( $post['ai_enabled'] ),
+					'ai_lan'     => $lan,
 					'ai_url'     => $typed,
 					'ai_model'   => trim( (string) ( $post['ai_model'] ?? '' ) ),
 				]
@@ -399,9 +404,6 @@ final class CatalogActions extends FormHandler {
 			$key = trim( (string) ( $post['ai_key'] ?? '' ) ); // Không làm sạch: save_key() chỉ nhận ký tự in được.
 			if ( '' !== $key ) {
 				$config->save_key( $key );
-			} elseif ( wp_parse_url( $old, PHP_URL_HOST ) !== wp_parse_url( $config->url(), PHP_URL_HOST ) ) {
-				// Khóa của máy chủ cũ không được gửi sang máy chủ mới.
-				$config->save_key( '' );
 			}
 			$this->plugin->logger()->info( 'ai', self::user() . ' đã lưu cấu hình AI (' . $config->url() . ').' );
 			if ( isset( $post['test'] ) ) {

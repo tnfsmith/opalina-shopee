@@ -42,6 +42,9 @@ final class Opl_Smoke_Catalog {
 	/** @var string[] Authorization headers the AI got. */
 	public $keys = [];
 
+	/** @var bool[] Was the certificate of the AI gateway checked? */
+	public $verify = [];
+
 	/** @var int */
 	public $uploads = 0;
 
@@ -74,8 +77,9 @@ final class Opl_Smoke_Catalog {
 			file_put_contents( $args['filename'], base64_decode( OPL_SMOKE_PNG ) );
 			return self::answer( '', 200 );
 		}
-		if ( '9router.aivnd.com' === $host ) {
-			$this->keys[] = $args['headers']['Authorization'];
+		if ( '9router.aivnd.com' === $host || '192.168.1.10' === $host ) {
+			$this->keys[]   = $args['headers']['Authorization'] ?? '';
+			$this->verify[] = $args['sslverify'];
 			return self::answer( $this->ai( $path, (string) ( $args['body'] ?? '' ) ), 200 );
 		}
 		if ( false === strpos( $host, 'shopee' ) ) {
@@ -372,6 +376,16 @@ $html = opl_smoke_page( $ai_page );
 opl_smoke_is( false, strpos( $html, 'sk-smoke-bi-mat' ), 'Khóa không hiện lại trên trang' );
 opl_smoke_has( 'gc/gemini', $html, 'Có danh sách model' );
 opl_smoke_is( '0', $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_value LIKE '%sk-smoke-bi-mat%'" ), 'Khóa không nằm trong CSDL dạng chữ thường' );
+
+opl_smoke_is( true, end( $fake->verify ), 'Ngoài Internet thì kiểm tra chứng chỉ' );
+$form = [ 'ai_enabled' => '1', 'ai_url' => 'http://192.168.1.10:20128/v1', 'ai_model' => 'cc/claude-opus-5-5', 'test' => '1' ];
+opl_smoke_post( 'ai_settings', $form );
+opl_smoke_is( 'https://9router.aivnd.com/v1', $plugin->ai()->url(), 'Chưa cho phép LAN thì không lưu địa chỉ LAN' );
+opl_smoke_post( 'ai_settings', $form + [ 'ai_lan' => '1' ] );
+opl_smoke_is( [ 'http://192.168.1.10:20128/v1', '', '', false ], [ $plugin->ai()->url(), $plugin->ai()->key(), end( $fake->keys ), end( $fake->verify ) ], 'Gọi được cổng trong LAN; khóa của máy chủ cũ không bị gửi sang' );
+opl_smoke_post( 'ai_settings', $form + [ 'ai_lan' => '1', 'ai_key' => 'sk-smoke-bi-mat' ] );
+opl_smoke_is( 'Bearer sk-smoke-bi-mat', end( $fake->keys ), 'Khóa được gửi cho cổng trong LAN' );
+opl_smoke_has( 'name="ai_lan" value="1" checked', opl_smoke_page( $ai_page ), 'Trang AI nhớ tùy chọn LAN' );
 
 /* ---------- Shopee → Woo ---------- */
 

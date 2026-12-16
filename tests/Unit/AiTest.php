@@ -88,6 +88,55 @@ final class AiTest extends TestCase {
 		$config->client();
 	}
 
+	/** http chỉ được dùng trong mạng LAN, và chỉ khi chủ shop cho phép. */
+	public function test_the_local_network(): void {
+		$lan = [ 'http://192.168.1.201:20128/v1', 'http://10.0.0.5', 'http://172.16.0.1:8080', 'http://172.31.255.1', 'http://[fd00::1]:20128/v1', 'http://dell-t7910:20128/v1', 'http://may-chu.local/v1', 'https://192.168.1.201/v1' ];
+		foreach ( $lan as $url ) {
+			$this->assertTrue( AiConfig::is_lan( $url ), $url );
+			$this->assertStringStartsWith( $url, AiConfig::sanitize_url( $url, true ), $url );
+			$this->assertSame( '', AiConfig::problem( $url, true ), $url );
+		}
+		$this->assertSame( AiConfig::DEFAULT_URL, AiConfig::sanitize_url( $lan[0] ) );
+		$this->assertStringContainsString( 'Đánh dấu ô', AiConfig::problem( $lan[0], false ) );
+		// Địa chỉ ngoài Internet, kể cả viết kiểu lạ, và địa chỉ siêu dữ liệu của máy chủ đám mây: không bao giờ qua http.
+		foreach ( [ 'http://9router.aivnd.com/v1', 'http://8.8.8.8/v1', 'http://172.32.0.1', 'http://192.169.1.1', 'http://134744072/v1', 'http://0x08080808/v1', 'http://169.254.169.254/v1', 'http://192.168.1.201.evil.test/v1', 'http://local.evil.test', 'http://[2001:db8::1]/v1', 'http://10.evil.test/v1' ] as $url ) {
+			$this->assertFalse( AiConfig::is_lan( $url ), $url );
+			$this->assertSame( AiConfig::DEFAULT_URL, AiConfig::sanitize_url( $url, true ), $url );
+			$this->assertStringContainsString( 'phải dùng https', AiConfig::problem( $url, true ), $url );
+		}
+		$this->assertStringContainsString( 'không hợp lệ', AiConfig::problem( 'ftp://192.168.1.1', true ) );
+
+		$settings = new Settings();
+		$config   = new AiConfig( $settings );
+		$settings->update( [ 'ai_enabled' => true, 'ai_lan' => true, 'ai_url' => $lan[0], 'ai_model' => 'm' ] );
+		$this->assertSame( $lan[0], $config->url() );
+		$this->assertTrue( $config->ready(), 'Cổng trong LAN có thể không cần khóa.' );
+		$this->assertInstanceOf( AiClient::class, $config->client() );
+		$settings->update( [ 'ai_lan' => false ] );
+		$this->assertSame( AiConfig::DEFAULT_URL, $config->url(), 'Tắt LAN thì không còn gọi địa chỉ LAN.' );
+		$this->assertFalse( $config->ready() );
+	}
+
+	public function test_a_gateway_that_wants_a_key_says_so(): void {
+		$client = new AiClient(
+			'http://192.168.1.201:20128/v1',
+			'',
+			'm',
+			function ( ...$args ) {
+				$this->sent[] = $args;
+				return [ 401, '{"error":"API key required for remote API access"}' ];
+			},
+			true
+		);
+		try {
+			$client->models();
+			$this->fail( 'Expected exception' );
+		} catch ( SyncException $e ) {
+			$this->assertStringContainsString( 'đòi khóa API', $e->getMessage() );
+			$this->assertSame( [ '', true ], [ $this->sent[0][3], $this->sent[0][5] ] );
+		}
+	}
+
 	public function test_chat_asks_for_one_whole_answer(): void {
 		$this->assertSame( 'Chào', $this->client( self::answer( "<think>nghĩ</think>\nChào" ) )->chat( 'hệ thống', 'câu hỏi' ) );
 		[ $method, $url, $body, $key ] = $this->sent[0];
