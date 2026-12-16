@@ -193,7 +193,7 @@ do_action( 'admin_menu' );
 
 /* ---------- Nâng cấp CSDL ---------- */
 
-opl_smoke_is( '7', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 7' );
+opl_smoke_is( '8', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 8' );
 $prefix = $wpdb->prefix . 'opl_shopee_';
 foreach ( [ 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts' ] as $table ) {
 	opl_smoke_is( $prefix . $table, $wpdb->get_var( "SHOW TABLES LIKE '{$prefix}{$table}'" ), 'Có bảng ' . $table );

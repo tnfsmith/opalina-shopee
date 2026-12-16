@@ -118,7 +118,7 @@ final class Settings {
 		foreach ( [ 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
 			$out[ $key ] = max( 1, min( 200, (int) ( $v[ $key ] ?? self::DEFAULTS[ $key ] ) ) );
 		}
-		$out['ads_sync']     = ! empty( $v['ads_sync'] );
+		$out['ads_sync'] = ! empty( $v['ads_sync'] );
 		foreach ( [ 'ads_cap_day', 'ads_cap_month' ] as $key ) {
 			$out[ $key ] = max( 0, min( 1000000000, (int) ( $v[ $key ] ?? 0 ) ) );
 		}
