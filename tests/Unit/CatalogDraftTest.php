@@ -434,6 +434,16 @@ final class CatalogDraftTest extends TestCase {
 		$this->assertStringContainsString( 'chưa quản lý số lượng tồn', self::texts( $issues ) );
 	}
 
+	/** Thương hiệu shop đang dùng có thể nằm ngoài phần danh sách đã tải. */
+	public function test_the_brand_of_the_shop_is_kept(): void {
+		$rules           = self::rules();
+		$rules['brands'] = [ 5 => 'Hãng khác' ];
+		$data            = ShopeeDraft::build( self::product(), ShopeeStandard::learn( self::base() ), $rules, self::settings() );
+		$this->assertSame( [ 'id' => 77, 'name' => 'Opalina' ], $data['brand'] );
+		$rules['category_id'] = 101;
+		$this->assertSame( 0, ShopeeDraft::for_category( $data, $rules )['brand']['id'], 'Đổi ngành mà ngành mới không có thương hiệu này.' );
+	}
+
 	public function test_prices_for_shopee(): void {
 		$this->assertSame( 450000, ShopeeDraft::price( 450000, 0 ) );
 		$this->assertSame( 495000, ShopeeDraft::price( 450000, 10 ) );

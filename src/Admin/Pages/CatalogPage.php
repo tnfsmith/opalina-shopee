@@ -356,6 +356,9 @@ final class CatalogPage extends BasePage {
 				if ( $row['missing_woo'] ) {
 					self::button( 'one', 'add:item:' . $item['id'], 'Thêm ' . count( $row['missing_woo'] ) . ' phân loại vào Woo' );
 				}
+				if ( $row['missing_shopee'] ) {
+					echo '<p class="description">' . count( $row['missing_shopee'] ) . ' phân loại Woo (màu đỏ) chưa có trên Shopee. Nếu chỉ khác SKU thì sửa SKU; nếu thiếu thật thì thêm trong Kênh Người Bán với đúng SKU đó.</p>';
+				}
 				return;
 		}
 		self::link_to( $item['id'], $product['id'], 'Xem SKU' );

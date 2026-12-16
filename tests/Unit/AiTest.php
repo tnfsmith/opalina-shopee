@@ -109,6 +109,21 @@ final class AiTest extends TestCase {
 		$this->assertSame( [ 'a', 'b' ], $this->client( '{"data":[{"id":"b"},{"id":"a"},{}]}' )->models() );
 	}
 
+	/** nginx trước cổng AI ngắt sau 60 giây: xin trả lời từng mảnh rồi ghép lại. */
+	public function test_a_slow_answer_is_asked_again_in_pieces(): void {
+		$client = new AiClient(
+			'https://ai.test/v1',
+			'k',
+			'm',
+			function ( $method, $url, $body ) {
+				$this->sent[] = json_decode( $body, true )['stream'];
+				return end( $this->sent ) ? [ 200, "data: {\"choices\":[{\"delta\":{\"content\":\"bài\"}}]}\ndata: {\"choices\":[{\"delta\":{\"content\":\" dài\"}}]}\ndata: [DONE]" ] : [ 504, '<html>' ];
+			}
+		);
+		$this->assertSame( 'bài dài', $client->chat( '', '' ) );
+		$this->assertSame( [ false, true ], $this->sent );
+	}
+
 	public function test_errors_are_explained_and_never_show_the_key(): void {
 		$cases = [
 			[ 401, '{"error":"API key sk-bi-mat is wrong"}', 'không nhận khóa', false ],

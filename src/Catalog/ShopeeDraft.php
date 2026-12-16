@@ -41,6 +41,10 @@ final class ShopeeDraft {
 		if ( min( $product['size'] ) > 0 ) {
 			$size = array_map( 'intval', array_map( 'ceil', $product['size'] ) );
 		}
+		if ( $standard['brand']['id'] > 0 && $standard['category_id'] === $rules['category_id'] ) {
+			// Danh sách thương hiệu của Shopee rất dài, plugin chỉ tải phần đầu: thương hiệu shop đang dùng luôn hợp lệ.
+			$rules['brands'][ $standard['brand']['id'] ] = $standard['brand']['name'];
+		}
 		$ids   = array_column( $rules['channels'], 'id' );
 		$usual = array_values( array_intersect( $standard['channels'], $ids ) );
 		$data  = [

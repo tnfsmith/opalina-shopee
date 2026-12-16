@@ -18,6 +18,9 @@ final class AiClient {
 
 	const MAX_BODY = 2097152;
 
+	/** nginx, Cloudflare ngắt một câu trả lời đến quá chậm. */
+	const PROXY_TIMEOUTS = [ 408, 504, 524 ];
+
 	/** @var string */
 	private $url;
 
@@ -29,6 +32,9 @@ final class AiClient {
 
 	/** @var callable fn( method, url, ?body, key, timeout ): array{0:int,1:string} */
 	private $transport;
+
+	/** @var int HTTP status of the last answer. */
+	private $status = 0;
 
 	/**
 	 * @param callable|null $transport Replaces the WordPress HTTP API in tests.
@@ -64,31 +70,31 @@ final class AiClient {
 		if ( '' === $this->model ) {
 			throw new SyncException( 'Chưa chọn model AI. Vào Shopee Sync → Cấu hình AI để chọn.' );
 		}
-		$data   = self::decode(
-			$this->send(
-				'POST',
-				'/chat/completions',
-				(string) wp_json_encode(
-					[
-						'model'      => $this->model,
-						'stream'     => false, // 9Router mặc định trả từng mảnh nếu không nói rõ.
-						'max_tokens' => $max_tokens,
-						'messages'   => [
-							[
-								'role'    => 'system',
-								'content' => $system,
-							],
-							[
-								'role'    => 'user',
-								'content' => $user,
-							],
-						],
-					],
-					JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
-				),
-				$timeout
-			)
-		);
+		$ask = [
+			'model'      => $this->model,
+			'stream'     => false, // 9Router mặc định trả từng mảnh nếu không nói rõ.
+			'max_tokens' => $max_tokens,
+			'messages'   => [
+				[
+					'role'    => 'system',
+					'content' => $system,
+				],
+				[
+					'role'    => 'user',
+					'content' => $user,
+				],
+			],
+		];
+		try {
+			$raw = $this->send( 'POST', '/chat/completions', self::json( $ask ), $timeout );
+		} catch ( SyncException $e ) {
+			if ( ! in_array( $this->status, self::PROXY_TIMEOUTS, true ) ) {
+				throw $e;
+			}
+			$ask['stream'] = true; // Trả từng mảnh thì máy chủ trung gian không ngắt vì chờ lâu.
+			$raw           = $this->send( 'POST', '/chat/completions', self::json( $ask ), $timeout );
+		}
+		$data   = self::decode( $raw );
 		$choice = is_array( $data['choices'][0] ?? null ) ? $data['choices'][0] : [];
 		$text   = trim( (string) preg_replace( '#<think>.*?</think>#s', '', self::text( $choice['message']['content'] ?? '' ) ) );
 		if ( 'length' === ( $choice['finish_reason'] ?? '' ) ) {
@@ -98,6 +104,13 @@ final class AiClient {
 			throw new SyncException( 'AI không trả nội dung.', true );
 		}
 		return $text;
+	}
+
+	/**
+	 * @param array<string,mixed> $body Body.
+	 */
+	private static function json( array $body ): string {
+		return (string) wp_json_encode( $body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE );
 	}
 
 	/**
@@ -176,7 +189,9 @@ final class AiClient {
 	 * @throws SyncException On errors. Never contains the key.
 	 */
 	private function send( string $method, string $path, ?string $body, int $timeout ): string {
+		$this->status     = 0;
 		[ $status, $raw ] = call_user_func( $this->transport, $method, $this->url . $path, $body, $this->key, $timeout );
+		$this->status     = (int) $status;
 		if ( $status >= 200 && $status < 300 ) {
 			return (string) $raw;
 		}
