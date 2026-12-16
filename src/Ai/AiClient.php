@@ -13,13 +13,20 @@ defined( 'ABSPATH' ) || exit;
 
 final class AiClient {
 
-	/** Viết một bài đầy đủ mất từ nửa phút đến hơn một phút. */
-	const CHAT_TIMEOUT = 150;
+	/** Câu trả lời từng mảnh nặng gấp hàng chục lần phần chữ, nhất là khi model gửi cả phần suy luận. */
+	const MAX_BODY = 16777216;
 
-	const MAX_BODY = 2097152;
+	/** nginx, Cloudflare ngắt một câu trả lời đến quá chậm; 9Router báo 502 khi model im lặng quá 60 giây. */
+	const PROXY_TIMEOUTS = [ 408, 502, 504, 524 ];
 
-	/** nginx, Cloudflare ngắt một câu trả lời đến quá chậm. */
-	const PROXY_TIMEOUTS = [ 408, 504, 524 ];
+	/** Cổng hoặc model không nhận một thông số (mức suy luận, độ dài). */
+	const REFUSED = [ 400, 422 ];
+
+	/** Suy luận từ mức này trở lên thường lâu hơn 60 giây: nhận từng mảnh ngay từ đầu. */
+	const STREAMED = [ 'medium', 'high', 'xhigh', 'max' ];
+
+	/** Độ dài của một bài sản phẩm đầy đủ, còn dư nhiều. */
+	const POST_TOKENS = 16000;
 
 	/** @var string */
 	private $url;
@@ -36,22 +43,52 @@ final class AiClient {
 	/** @var bool The gateway is in the local network. */
 	private $lan;
 
+	/** @var AiBudget */
+	private $budget;
+
 	/** @var int HTTP status of the last answer. */
 	private $status = 0;
+
+	/** @var array{model:string,seconds:float,max_tokens:int,sent:int,received:int,thought:int,refused:string} */
+	private $report = [
+		'model'      => '',
+		'seconds'    => 0.0,
+		'max_tokens' => 0,
+		'sent'       => 0,
+		'received'   => 0,
+		'thought'    => 0,
+		'refused'    => '',
+	];
 
 	/**
 	 * @param callable|null $transport Replaces the WordPress HTTP API in tests.
 	 */
-	public function __construct( string $url, string $key, string $model, ?callable $transport = null, bool $lan = false ) {
+	public function __construct( string $url, string $key, string $model, ?callable $transport = null, bool $lan = false, ?AiBudget $budget = null ) {
 		$this->url       = $url;
 		$this->key       = $key;
 		$this->model     = $model;
 		$this->transport = $transport ?? [ self::class, 'wp_transport' ];
 		$this->lan       = $lan;
+		$this->budget    = $budget ?? new AiBudget();
+	}
+
+	public function budget(): AiBudget {
+		return $this->budget;
 	}
 
 	/**
-	 * @return string[] Names of the models the key may use.
+	 * How the last chat() went: the model that answered, seconds, tokens sent, received and spent on thinking (0 = the
+	 * gateway did not say), and why the gateway refused the chosen parameters ('' = it took them).
+	 *
+	 * @return array{model:string,seconds:float,max_tokens:int,sent:int,received:int,thought:int,refused:string}
+	 */
+	public function report(): array {
+		return $this->report;
+	}
+
+	/**
+	 * @return array<string,array{context:int,output:int}> The models the key may use: how much they read and how much
+	 *                                                     they write in tokens, 0 = the gateway does not say.
 	 * @throws SyncException When the gateway does not answer.
 	 */
 	public function models(): array {
@@ -59,25 +96,44 @@ final class AiClient {
 		$out  = [];
 		foreach ( is_array( $data['data'] ?? null ) ? $data['data'] : [] as $row ) {
 			if ( is_array( $row ) && is_string( $row['id'] ?? null ) ) {
-				$out[] = $row['id'];
+				$out[ $row['id'] ] = [
+					'context' => self::number( $row, [ 'context_length', 'context_window', 'max_model_len' ] ),
+					'output'  => self::number( $row, [ 'max_completion_tokens', 'max_output_tokens' ] ),
+				];
 			}
 		}
-		sort( $out );
+		ksort( $out );
 		return $out;
 	}
 
 	/**
+	 * @param array<string,mixed> $row  Row.
+	 * @param string[]            $keys Names this number has in different gateways.
+	 */
+	private static function number( array $row, array $keys ): int {
+		foreach ( $keys as $key ) {
+			if ( is_numeric( $row[ $key ] ?? null ) && $row[ $key ] > 0 ) {
+				return (int) $row[ $key ];
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * @param int $answer  Tokens the answer may need; thinking is added.
+	 * @param int $timeout Seconds to wait, 0 = as long as the reasoning level needs.
 	 * @return string The answer.
 	 * @throws SyncException When there is no complete answer.
 	 */
-	public function chat( string $system, string $user, int $max_tokens = 12000, int $timeout = self::CHAT_TIMEOUT ): string {
+	public function chat( string $system, string $user, int $answer = self::POST_TOKENS, int $timeout = 0 ): string {
 		if ( '' === $this->model ) {
 			throw new SyncException( 'Chưa chọn model AI. Vào Shopee Sync → Cấu hình AI để chọn.' );
 		}
-		$ask = [
+		$effort = $this->budget->effort();
+		$ask    = [
 			'model'      => $this->model,
-			'stream'     => false, // 9Router mặc định trả từng mảnh nếu không nói rõ.
-			'max_tokens' => $max_tokens,
+			'stream'     => in_array( $effort, self::STREAMED, true ), // 9Router mặc định trả từng mảnh nếu không nói rõ.
+			'max_tokens' => $this->budget->max_tokens( $answer, AiBudget::tokens( $system . $user ) ),
 			'messages'   => [
 				[
 					'role'    => 'system',
@@ -89,25 +145,79 @@ final class AiClient {
 				],
 			],
 		];
-		try {
-			$raw = $this->send( 'POST', '/chat/completions', self::json( $ask ), $timeout );
-		} catch ( SyncException $e ) {
-			if ( ! in_array( $this->status, self::PROXY_TIMEOUTS, true ) ) {
-				throw $e;
-			}
-			$ask['stream'] = true; // Trả từng mảnh thì máy chủ trung gian không ngắt vì chờ lâu.
-			$raw           = $this->send( 'POST', '/chat/completions', self::json( $ask ), $timeout );
+		if ( '' !== $effort ) {
+			$ask['reasoning_effort'] = $effort;
 		}
-		$data   = self::decode( $raw );
+		$this->report['refused']    = '';
+		$this->report['max_tokens'] = $ask['max_tokens'];
+
+		$started = microtime( true );
+		$data    = self::decode( $this->ask( $ask, $timeout > 0 ? $timeout : $this->budget->timeout() ) );
+		$this->note( $data, microtime( true ) - $started );
 		$choice = is_array( $data['choices'][0] ?? null ) ? $data['choices'][0] : [];
 		$text   = trim( (string) preg_replace( '#<think>.*?</think>#s', '', self::text( $choice['message']['content'] ?? '' ) ) );
 		if ( 'length' === ( $choice['finish_reason'] ?? '' ) ) {
-			throw new SyncException( 'AI trả lời bị cắt giữa chừng (quá dài). Hãy chọn model khác hoặc thử lại.' );
+			throw new SyncException( 'AI trả lời bị cắt giữa chừng vì hết độ dài cho phép (' . AiBudget::short( $this->report['max_tokens'] ) . ' token, gồm cả phần suy luận). Vào Cấu hình AI: hạ mức suy luận, chọn context lớn hơn, hoặc đổi model.' );
 		}
 		if ( '' === $text ) {
 			throw new SyncException( 'AI không trả nội dung.', true );
 		}
 		return $text;
+	}
+
+	/**
+	 * Ask once more without the reasoning level and with a short limit when the gateway does not take them: a post
+	 * written with less thinking is better than no post.
+	 *
+	 * @param array<string,mixed> $ask Question.
+	 * @return string Body.
+	 * @throws SyncException When there is no answer.
+	 */
+	private function ask( array $ask, int $timeout ): string {
+		try {
+			return $this->post( $ask, $timeout );
+		} catch ( SyncException $e ) {
+			$simple = min( $ask['max_tokens'], AiBudget::SAFE_OUTPUT );
+			if ( ! in_array( $this->status, self::REFUSED, true ) || ( ! isset( $ask['reasoning_effort'] ) && $simple === $ask['max_tokens'] ) ) {
+				throw $e;
+			}
+			$this->report['refused']    = $e->getMessage();
+			$this->report['max_tokens'] = $simple;
+			$ask['max_tokens']          = $simple;
+			unset( $ask['reasoning_effort'] );
+			return $this->post( $ask, $timeout );
+		}
+	}
+
+	/**
+	 * @param array<string,mixed> $ask Question.
+	 * @return string Body.
+	 * @throws SyncException When there is no answer.
+	 */
+	private function post( array $ask, int $timeout ): string {
+		try {
+			return $this->send( 'POST', '/chat/completions', self::json( $ask ), $timeout );
+		} catch ( SyncException $e ) {
+			if ( $ask['stream'] || ! in_array( $this->status, self::PROXY_TIMEOUTS, true ) ) {
+				throw $e;
+			}
+			$ask['stream'] = true; // Trả từng mảnh thì máy chủ trung gian không ngắt vì chờ lâu.
+			return $this->send( 'POST', '/chat/completions', self::json( $ask ), $timeout );
+		}
+	}
+
+	/**
+	 * @param array<string,mixed> $data decode().
+	 */
+	private function note( array $data, float $seconds ): void {
+		$usage   = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
+		$details = is_array( $usage['completion_tokens_details'] ?? null ) ? $usage['completion_tokens_details'] : [];
+
+		$this->report['model']    = is_string( $data['model'] ?? null ) ? mb_substr( $data['model'], 0, 150 ) : '';
+		$this->report['seconds']  = $seconds;
+		$this->report['sent']     = self::number( $usage, [ 'prompt_tokens' ] );
+		$this->report['received'] = self::number( $usage, [ 'completion_tokens' ] );
+		$this->report['thought']  = self::number( $details, [ 'reasoning_tokens' ] );
 	}
 
 	/**
@@ -152,13 +262,19 @@ final class AiClient {
 
 	/**
 	 * @return array<string,mixed> [] when the text is not a stream.
+	 * @throws SyncException When the stream stops before its end.
 	 */
 	private static function from_stream( string $raw ): array {
 		$text   = '';
 		$finish = '';
+		$model  = '';
+		$usage  = [];
 		$seen   = false;
-		foreach ( (array) preg_split( '/\r\n|\r|\n/', $raw ) as $line ) {
-			$chunk = 0 === strpos( (string) $line, 'data:' ) ? json_decode( trim( substr( (string) $line, 5 ) ), true ) : null;
+		$whole  = false;
+		foreach ( explode( "\n", $raw ) as $line ) {
+			$line  = 0 === strpos( $line, 'data:' ) ? trim( substr( $line, 5 ) ) : '';
+			$whole = $whole || '[DONE]' === $line;
+			$chunk = '' !== $line ? json_decode( $line, true ) : null;
 			if ( ! is_array( $chunk ) ) {
 				continue;
 			}
@@ -169,8 +285,15 @@ final class AiClient {
 			$choice = is_array( $chunk['choices'][0] ?? null ) ? $chunk['choices'][0] : [];
 			$text  .= self::text( $choice['delta']['content'] ?? $choice['message']['content'] ?? '' );
 			$finish = (string) ( $choice['finish_reason'] ?? $finish );
+			$model  = is_string( $chunk['model'] ?? null ) ? $chunk['model'] : $model;
+			$usage  = is_array( $chunk['usage'] ?? null ) ? $chunk['usage'] : $usage;
+		}
+		if ( $seen && ! $whole && '' === $finish ) {
+			throw new SyncException( 'Câu trả lời của AI bị đứt giữa chừng.', true );
 		}
 		return $seen ? [
+			'model'   => $model,
+			'usage'   => $usage,
 			'choices' => [
 				[
 					'message'       => [ 'content' => $text ],

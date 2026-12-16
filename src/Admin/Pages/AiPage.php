@@ -8,6 +8,8 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Ai\AiBudget;
+use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Caps;
@@ -19,16 +21,12 @@ final class AiPage extends BasePage {
 
 	const SLUG = 'opl-shopee-ai';
 
-	/** Danh sách model của lần kiểm tra gần nhất. */
-	const MODELS_OPTION = 'opl_shopee_ai_models';
-
 	public function render(): void {
 		$this->guard( Caps::MANAGE );
 		Html::page_start( 'Shopee – Cấu hình AI' );
 		$config = $this->plugin->ai();
 		$ready  = $config->ready();
-		$models = get_option( self::MODELS_OPTION, [] );
-		$models = is_array( $models ) ? array_map( 'strval', $models ) : [];
+		$models = AiConfig::models();
 		$in_cfg = AiConfig::key_in_config();
 		$stored = '' !== $config->key();
 
@@ -46,10 +44,13 @@ final class AiPage extends BasePage {
 			echo '<p class="description">9Router: mở trang quản lý 9Router → API keys → tạo khóa, dán vào đây. Khóa được mã hóa khi lưu và không hiện lại. Đổi địa chỉ (kể cả giữa tên miền và IP LAN) thì phải nhập lại khóa. Cổng trong LAN không đòi khóa thì để trống.</p>';
 		}
 		echo '</td></tr><tr><th scope="row"><label for="opl-ai-model">Model</label></th><td><input type="text" class="regular-text code" id="opl-ai-model" name="ai_model" list="opl-ai-models" value="' . esc_attr( $config->model() ) . '"><datalist id="opl-ai-models">';
-		foreach ( $models as $model ) {
-			echo '<option value="' . esc_attr( $model ) . '"></option>';
+		foreach ( $models as $model => $limits ) {
+			echo '<option value="' . esc_attr( (string) $model ) . '">' . esc_html( $limits['context'] > 0 ? 'context ' . AiBudget::short( $limits['context'] ) : '' ) . '</option>';
 		}
-		echo '</datalist><p class="description">' . ( $models ? 'Bấm vào ô để chọn trong ' . count( $models ) . ' model của cổng. Nên chọn model viết tiếng Việt tốt.' : 'Nhập khóa rồi bấm "Lưu và kiểm tra" để tải danh sách model.' ) . '</p></td></tr></tbody></table><p>';
+		echo '</datalist> <button type="button" class="button opl-ai" data-opl-ai-test="opl-ai-result">Test model</button>';
+		echo '<p class="description">' . ( $models ? 'Bấm vào ô để chọn trong ' . count( $models ) . ' model của cổng. Nên chọn model viết tiếng Việt tốt.' : 'Nhập khóa rồi bấm "Test model" để tải danh sách model.' ) . ' "Test model" thử đúng các giá trị đang điền trên trang này, chưa cần lưu.</p><div id="opl-ai-result" class="opl-ai-result" role="status" hidden></div></td></tr>';
+		self::limits( $config, $models[ $config->model() ] ?? null );
+		echo '</tbody></table><p>';
 		submit_button( 'Lưu và kiểm tra', 'primary', 'test', false );
 		echo ' ';
 		submit_button( 'Chỉ lưu', 'secondary', 'save', false );
@@ -64,6 +65,28 @@ final class AiPage extends BasePage {
 		echo '<p>AI viết chữ và đề xuất SKU. Giá, tồn kho và ảnh luôn lấy từ dữ liệu thật. SKU đề xuất được kiểm tra trùng, và mọi bài AI viết đều dừng ở bản nháp để người duyệt. Plugin chỉ gửi nội dung sản phẩm, <strong>không gửi đơn hàng hay thông tin người mua</strong>.</p>';
 		echo '<p class="opl-muted">Hermes agent cũng dùng được nếu mở API server: điền địa chỉ, khóa và model <code>hermes-agent</code> vào ô trên. Với việc viết bài, 9Router phù hợp hơn vì gọi thẳng model, nhanh và không kèm công cụ điều khiển máy.</p></div>';
 		Html::page_end();
+	}
+
+	/**
+	 * Context and reasoning level.
+	 *
+	 * @param array{context:int,output:int}|null $limits Limits of the saved model, null = not known.
+	 */
+	private static function limits( AiConfig $config, ?array $limits ): void {
+		$own = $limits && $limits['context'] > 0 ? ' – đang là ' . AiBudget::short( $limits['context'] ) : '';
+		echo '<tr><th scope="row"><label for="opl-ai-context">Context</label></th><td><select id="opl-ai-context" name="ai_context">';
+		foreach ( AiBudget::CONTEXTS as $tokens ) {
+			$label = 0 === $tokens ? 'Tự động theo model' . $own . ' (nên dùng)' : AiBudget::short( $tokens ) . ' token' . ( 32000 === $tokens ? ' – model nhỏ, chạy tại chỗ' : '' );
+			echo '<option value="' . (int) $tokens . '"' . selected( $config->context(), $tokens, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select><p class="description">Tổng độ dài của một lần hỏi: dữ liệu sản phẩm và bài mẫu gửi đi, phần suy luận, và bài viết trả về. Từ 64K trở lên là đủ cho một bài sản phẩm đầy đủ; context lớn hơn thì AI được đọc bài mẫu dài hơn. Chọn cao hơn khả năng của model thì plugin tự lấy mức của model.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="opl-ai-reasoning">Mức suy luận</label></th><td><select id="opl-ai-reasoning" name="ai_reasoning">';
+		foreach ( AiCheck::LEVEL_NAMES as $level => $name ) {
+			$seconds = AiBudget::LEVELS[ $level ][ AiBudget::SECONDS ];
+			$label   = $name . ( AiBudget::AUTO === $level ? ' – mặc định' : ' (' . $level . ')' ) . ' – chờ tối đa ' . round( $seconds / 60 ) . ' phút';
+			echo '<option value="' . esc_attr( $level ) . '"' . selected( $config->reasoning(), $level, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select><p class="description">Model nghĩ kỹ đến đâu trước khi viết. "Tự động" để model tự quyết và hợp với đa số bài. Mức cao viết chậm hơn, tốn token hơn, có ích khi bài khó hoặc khi rà soát. Model không có mức đã chọn thì 9Router tự lấy mức gần nhất; cổng từ chối thì plugin hỏi lại không kèm mức suy luận.</p></td></tr>';
 	}
 
 	/** When the AI is asked, what it gets, what may change; and the instructions, editable. */

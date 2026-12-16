@@ -135,7 +135,7 @@ final class DraftRepository {
 	 *
 	 * @return array<string,mixed>|null
 	 */
-	public function take( int $shop_id, int $now, int $retry_after ): ?array {
+	public function take( int $shop_id, int $now, int $retry_after, int $ai_retry_after = 0 ): ?array {
 		global $wpdb;
 		$table = Tables::name( 'catalog_drafts' );
 		$row   = self::decode( $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE shop_id = %d AND task <> '' AND next_at <= %d ORDER BY next_at, id LIMIT 1", $shop_id, $now ), ARRAY_A ) );
@@ -143,7 +143,8 @@ final class DraftRepository {
 			return null;
 		}
 		$row['data']['tries'] = (int) ( $row['data']['tries'] ?? 0 ) + 1;
-		$this->save( (int) $row['id'], [ 'next_at' => $now + $retry_after ], $row['data'] );
+		$wait                 = self::WRITE === $row['task'] ? max( $retry_after, $ai_retry_after ) : $retry_after;
+		$this->save( (int) $row['id'], [ 'next_at' => $now + $wait ], $row['data'] );
 		return $row;
 	}
 

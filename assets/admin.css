@@ -77,6 +77,12 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-shopee .button.opl-ai { color: var(--opl-ai); border-color: var(--opl-ai); background: #f6f2ff; }
 .opl-shopee .button.opl-ai:hover, .opl-shopee .button.opl-ai:focus { color: #fff; background: var(--opl-ai); border-color: var(--opl-ai); }
 .opl-shopee .button.opl-ai:disabled { color: #8c8f94 !important; border-color: #dcdcde !important; background: #f6f7f7 !important; }
+.opl-ai-result { max-width: 760px; margin-top: 10px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
+.opl-ai-result__row { position: relative; padding: 4px 0 4px 130px; line-height: 1.5; overflow-wrap: anywhere; }
+.opl-ai-result__row strong { position: absolute; left: 0; width: 122px; }
+.opl-ai-result__row.is-ok strong::before { content: "✓ "; color: #1a7f37; }
+.opl-ai-result__row.is-warn strong::before { content: "! "; color: #9a6700; }
+.opl-ai-result__row.is-bad strong::before { content: "✕ "; color: var(--opl-bad); }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
 .opl-catalog .opl-todo { width: 190px; }
