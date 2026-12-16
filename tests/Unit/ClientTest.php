@@ -87,8 +87,13 @@ final class ClientTest extends TestCase {
 		$client->shop_request( 'POST', '/api/v2/product/update_price', [], 1, 'tok' );
 	}
 
-	public function test_stock_is_the_only_thing_that_can_be_written(): void {
+	/** Ghi được: tồn kho, sản phẩm mới, SKU. Không bao giờ: giá của sản phẩm đang bán, đơn hàng, giao hàng, xóa. */
+	public function test_what_can_be_written(): void {
 		$this->assertSame( [ '/api/v2/product/update_stock' ], Client::WRITE_PATHS );
+		$this->assertSame(
+			[ '/api/v2/product/add_item', '/api/v2/product/init_tier_variation', '/api/v2/product/update_item', '/api/v2/product/update_model', '/api/v2/product/unlist_item' ],
+			array_keys( Client::CATALOG_PATHS )
+		);
 		$sent   = [];
 		$client = new Client(
 			'live',
@@ -101,7 +106,7 @@ final class ClientTest extends TestCase {
 		);
 		$client->shop_write( '/api/v2/product/update_stock', [ 'item_id' => 5 ], 1, 'tok' );
 		$this->assertSame( [ [ 'POST', '/api/v2/product/update_stock', '{"item_id":5}' ] ], $sent );
-		foreach ( [ '/api/v2/product/update_price', '/api/v2/order/cancel_order', '/api/v2/logistics/ship_order', '/api/v2/product/delete_item' ] as $path ) {
+		foreach ( [ '/api/v2/product/update_price', '/api/v2/order/cancel_order', '/api/v2/logistics/ship_order', '/api/v2/product/delete_item', '/api/v2/product/delete_model' ] as $path ) {
 			try {
 				$client->shop_write( $path, [], 1, 'tok' );
 				$this->fail( $path );
@@ -109,9 +114,68 @@ final class ClientTest extends TestCase {
 				$this->assertStringContainsString( 'không nằm trong danh sách', $e->getMessage() );
 			}
 		}
+		// Sản phẩm đang bán chỉ được sửa SKU.
+		$client->shop_write( '/api/v2/product/update_item', [ 'item_id' => 5, 'item_sku' => 'A' ], 1, 'tok' );
+		$client->shop_write( '/api/v2/product/update_model', [ 'item_id' => 5, 'model' => [ [ 'model_id' => 1, 'model_sku' => 'A' ] ] ], 1, 'tok' );
+		$this->assertCount( 3, $sent );
+		foreach ( [
+			'/api/v2/product/update_item'  => [ 'item_id' => 5, 'original_price' => 1 ],
+			'/api/v2/product/update_model' => [ 'item_id' => 5, 'model' => [ [ 'model_id' => 1, 'original_price' => 1 ] ] ],
+		] as $path => $body ) {
+			try {
+				$client->shop_write( $path, $body, 1, 'tok' );
+				$this->fail( $path );
+			} catch ( SyncException $e ) {
+				$this->assertStringContainsString( 'original_price', $e->getMessage() );
+			}
+		}
+		$this->assertCount( 3, $sent );
 		// Đường đọc không ghi được tồn.
 		$this->expectException( SyncException::class );
 		$client->shop_request( 'POST', '/api/v2/product/update_stock', [], 1, 'tok' );
+	}
+
+	/** Mạng đứt giữa chừng khi tạo sản phẩm: gửi lại ngay là có hai sản phẩm giống nhau. */
+	public function test_creating_a_product_is_never_sent_twice(): void {
+		$calls  = 0;
+		$client = new Client(
+			'live',
+			1,
+			'key',
+			static function () use ( &$calls ) {
+				++$calls;
+				throw new ApiException( 'transport', 'timeout' );
+			},
+			2
+		);
+		try {
+			$client->shop_write( '/api/v2/product/add_item', [ 'item_name' => 'A' ], 1, 'tok' );
+			$this->fail( 'Expected exception' );
+		} catch ( ApiException $e ) {
+			$this->assertTrue( $e->is_retryable() );
+		}
+		$this->assertSame( 1, $calls );
+	}
+
+	public function test_upload_image_is_multipart_and_signed_without_the_token(): void {
+		$seen   = [];
+		$client = new Client(
+			'live',
+			7,
+			'key',
+			static function ( $method, $url, $body, $type ) use ( &$seen ) {
+				$seen = [ $method, $url, $body, $type ];
+				return [ 200, '{"error":"","response":{"image_info":{"image_id":"img1"}}}' ];
+			}
+		);
+		$data = $client->upload_image( "\xFF\xD8\xFFbytes", 'image/jpeg', 'OPL PC"1.jpg' );
+		$this->assertSame( 'img1', $data['response']['image_info']['image_id'] );
+		parse_str( (string) parse_url( $seen[1], PHP_URL_QUERY ), $query );
+		$this->assertSame( [ 'partner_id', 'timestamp', 'sign' ], array_keys( $query ) );
+		$this->assertSame( Signer::sign( 7, Client::UPLOAD_PATH, (int) $query['timestamp'], 'key' ), $query['sign'] );
+		$this->assertSame( 1, preg_match( '#^multipart/form-data; boundary=(\w+)$#', $seen[3], $m ) );
+		$this->assertStringContainsString( "--{$m[1]}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"OPL-PC-1.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n\xFF\xD8\xFFbytes\r\n", $seen[2] );
+		$this->assertStringEndsWith( "--{$m[1]}--\r\n", $seen[2] );
 	}
 
 	public function test_retries_transient_errors_only(): void {

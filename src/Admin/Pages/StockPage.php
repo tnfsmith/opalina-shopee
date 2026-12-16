@@ -175,7 +175,7 @@ final class StockPage extends BasePage {
 			echo '<br><a href="' . esc_url( (string) get_edit_post_link( $parent ? $parent : (int) $row['woo_id'] ) ) . '">Woo #' . esc_html( (string) $row['woo_id'] ) . '</a>';
 		}
 		if ( StockRule::SHARED !== $row['rule']['mode'] ) {
-			echo '<br><span title="' . esc_attr( (string) $row['rule_note'] ) . '">' . Html::badge( StockRule::describe( $row['rule'] ), 'info' ) . '</span>';
+			echo '<br><span title="' . esc_attr( (string) $row['rule_note'] ) . '">' . wp_kses_post( Html::badge( StockRule::describe( $row['rule'] ), 'info' ) ) . '</span>';
 			if ( '' !== (string) $row['rule_note'] ) {
 				echo '<br><small class="opl-muted">' . esc_html( (string) $row['rule_note'] ) . '</small>';
 			}

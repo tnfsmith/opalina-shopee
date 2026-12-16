@@ -1,7 +1,9 @@
 <?php
 /**
  * Low-level Shopee v2 HTTP client. Only paths in the whitelists below can be
- * called: read APIs, and the one write API of the stock sync (shop_write()).
+ * called: read APIs, the stock (shop_write()), and what is needed to list a new
+ * product that the owner asked for (shop_write(), upload_image()). Never orders,
+ * shipping, or the prices of a product that is already on Shopee.
  *
  * @package OpalinaShopeeSync
  */
@@ -28,6 +30,12 @@ final class Client {
 		'/api/v2/returns/get_return_detail',
 		'/api/v2/payment/get_escrow_detail',
 		'/api/v2/bundle_deal/get_bundle_deal_list',
+		'/api/v2/product/get_category',
+		'/api/v2/product/category_recommend',
+		'/api/v2/product/get_attribute_tree',
+		'/api/v2/product/get_brand_list',
+		'/api/v2/product/get_item_limit',
+		'/api/v2/logistics/get_channel_list',
 	];
 
 	/** API đọc nhưng Shopee yêu cầu POST. */
@@ -35,10 +43,29 @@ final class Client {
 		'/api/v2/payment/get_escrow_detail_batch',
 	];
 
-	/** API ghi duy nhất được phép: tồn kho (Stock\StockSync, chỉ khi bật trong trang Tồn kho). Không có giá, đơn hàng, giao hàng. */
+	/** Ghi tồn kho (Stock\StockSync, chỉ khi bật trong trang Tồn kho): số tuyệt đối nên gửi lại không sao. */
 	const WRITE_PATHS = [
 		'/api/v2/product/update_stock',
 	];
+
+	/**
+	 * Ghi sản phẩm (Catalog\*, chỉ khi người dùng bấm nút). Không bao giờ tự gửi lại: gửi lại là tạo trùng sản phẩm.
+	 * Giá trị là các trường được phép ở lớp ngoài cùng, null = không giới hạn (sản phẩm mới). update_item và
+	 * update_model chỉ được sửa SKU của sản phẩm đang bán, không sửa được giá, tên hay mô tả.
+	 */
+	const CATALOG_PATHS = [
+		'/api/v2/product/add_item'            => null,
+		'/api/v2/product/init_tier_variation' => null,
+		'/api/v2/product/update_item'         => [ 'item_id', 'item_sku' ],
+		'/api/v2/product/update_model'        => [ 'item_id', 'model' ],
+		'/api/v2/product/unlist_item'         => [ 'item_list' ],
+	];
+
+	/** Các trường được phép của mỗi phân loại trong update_model. */
+	const MODEL_FIELDS = [ 'model_id', 'model_sku' ];
+
+	/** Tải ảnh lên (public, multipart). */
+	const UPLOAD_PATH = '/api/v2/media_space/upload_image';
 
 	/** API lấy/làm mới token (public, POST). */
 	const AUTH_PATHS = [
@@ -57,14 +84,14 @@ final class Client {
 	/** @var string */
 	private $partner_key;
 
-	/** @var callable(string,string,?string):array{0:int,1:string} */
+	/** @var callable(string,string,?string,string):array{0:int,1:string} */
 	private $transport;
 
 	/** @var int */
 	private $max_retries;
 
 	/**
-	 * @param callable|null $transport fn(method, url, body|null): [status, body].
+	 * @param callable|null $transport fn(method, url, body|null, content type): [status, body].
 	 * @throws SyncException When the partner credentials are missing.
 	 */
 	public function __construct( string $env, int $partner_id, string $partner_key, ?callable $transport = null, int $max_retries = 2 ) {
@@ -95,7 +122,7 @@ final class Client {
 			'timestamp'  => $ts,
 			'sign'       => Signer::sign( $this->partner_id, $path, $ts, $this->partner_key ),
 		];
-		return $this->send( 'POST', $path, $query, $body );
+		return $this->send( 'POST', $path, $query, self::json( $body ) );
 	}
 
 	/**
@@ -119,21 +146,58 @@ final class Client {
 	 *
 	 * @param array<string,mixed> $body JSON body.
 	 * @return array<string,mixed>
-	 * @throws SyncException When the path is not allowed.
+	 * @throws SyncException When the path or a field is not allowed.
 	 */
 	public function shop_write( string $path, array $body, int $shop_id, string $access_token ): array {
-		if ( ! in_array( $path, self::WRITE_PATHS, true ) ) {
+		if ( in_array( $path, self::WRITE_PATHS, true ) ) {
+			return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token );
+		}
+		if ( ! array_key_exists( $path, self::CATALOG_PATHS ) ) {
 			throw new SyncException( 'API không nằm trong danh sách ghi được phép.' );
 		}
-		return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token );
+		$fields = self::CATALOG_PATHS[ $path ];
+		$extra  = null === $fields ? [] : array_diff( array_keys( $body ), $fields );
+		if ( '/api/v2/product/update_model' === $path ) {
+			foreach ( (array) ( $body['model'] ?? [] ) as $model ) {
+				$extra = array_merge( $extra, array_diff( array_keys( (array) $model ), self::MODEL_FIELDS ) );
+			}
+		}
+		if ( $extra ) {
+			throw new SyncException( 'Không được phép ghi trường này lên Shopee: ' . implode( ', ', $extra ) . '.' );
+		}
+		return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token, 0 );
 	}
 
 	/**
-	 * @param array<string,mixed> $params Query (GET) or JSON body (POST).
+	 * Upload a picture to Shopee's media space. It belongs to no product until add_item uses its id.
+	 *
+	 * @param string $bytes File content (JPG or PNG).
+	 * @param string $scene normal|desc.
+	 * @return array<string,mixed>
+	 * @throws ApiException On API errors.
+	 */
+	public function upload_image( string $bytes, string $mime, string $filename, string $scene = 'normal' ): array {
+		$ts       = time();
+		$query    = [
+			'partner_id' => $this->partner_id,
+			'timestamp'  => $ts,
+			'sign'       => Signer::sign( $this->partner_id, self::UPLOAD_PATH, $ts, $this->partner_key ),
+		];
+		$boundary = 'opl' . bin2hex( random_bytes( 16 ) );
+		$filename = (string) preg_replace( '/[^A-Za-z0-9._-]/', '-', $filename );
+		$payload  = "--{$boundary}\r\nContent-Disposition: form-data; name=\"scene\"\r\n\r\n{$scene}\r\n"
+			. "--{$boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{$filename}\"\r\nContent-Type: {$mime}\r\n\r\n{$bytes}\r\n"
+			. "--{$boundary}--\r\n";
+		return $this->send( 'POST', self::UPLOAD_PATH, $query, $payload, 'multipart/form-data; boundary=' . $boundary );
+	}
+
+	/**
+	 * @param array<string,mixed> $params  Query (GET) or JSON body (POST).
+	 * @param int|null            $retries See send().
 	 * @return array<string,mixed>
 	 * @throws SyncException When the shop is not connected.
 	 */
-	private function shop_call( string $method, string $path, array $params, int $shop_id, string $access_token ): array {
+	private function shop_call( string $method, string $path, array $params, int $shop_id, string $access_token, ?int $retries = null ): array {
 		if ( $shop_id < 1 || '' === $access_token ) {
 			throw new SyncException( 'Shop chưa được kết nối.' );
 		}
@@ -148,25 +212,32 @@ final class Client {
 		if ( 'GET' === $method ) {
 			return $this->send( 'GET', $path, $query + $params, null );
 		}
-		return $this->send( 'POST', $path, $query, $params );
+		return $this->send( 'POST', $path, $query, self::json( $params ), 'application/json', $retries );
 	}
 
 	/**
-	 * @param array<string,mixed>      $query Query parameters.
-	 * @param array<string,mixed>|null $body  JSON body.
+	 * @param array<string,mixed> $body Body.
+	 */
+	private static function json( array $body ): string {
+		return (string) wp_json_encode( (object) $body );
+	}
+
+	/**
+	 * @param array<string,mixed> $query   Query parameters.
+	 * @param int|null            $retries Attempts after a transient error (null = the client's default).
 	 * @return array<string,mixed>
 	 * @throws ApiException On API or transport errors.
 	 */
-	private function send( string $method, string $path, array $query, ?array $body ): array {
+	private function send( string $method, string $path, array $query, ?string $payload, string $type = 'application/json', ?int $retries = null ): array {
 		$url     = Environment::api_host( $this->env ) . $path . '?' . self::build_query( $query );
-		$payload = null === $body ? null : (string) wp_json_encode( (object) $body );
+		$retries = $retries ?? $this->max_retries;
 		$attempt = 0;
 		while ( true ) {
 			try {
-				$result = call_user_func( $this->transport, $method, $url, $payload );
+				$result = call_user_func( $this->transport, $method, $url, $payload, $type );
 				return self::decode( (int) $result[0], (string) $result[1] );
 			} catch ( ApiException $e ) {
-				if ( ! $e->is_retryable() || $e->is_rate_limited() || $attempt >= $this->max_retries ) {
+				if ( ! $e->is_retryable() || $e->is_rate_limited() || $attempt >= $retries ) {
 					throw $e;
 				}
 				++$attempt;
@@ -225,10 +296,10 @@ final class Client {
 	 * @return array{0:int,1:string}
 	 * @throws ApiException On transport errors.
 	 */
-	public static function wp_transport( string $method, string $url, ?string $body ): array {
+	public static function wp_transport( string $method, string $url, ?string $body, string $type = 'application/json' ): array {
 		$args = [
 			'method'              => $method,
-			'timeout'             => 25,
+			'timeout'             => 'application/json' === $type ? 25 : 60,
 			'redirection'         => 0,
 			'sslverify'           => true,
 			'limit_response_size' => self::MAX_BODY,
@@ -236,7 +307,7 @@ final class Client {
 			'headers'             => [ 'Accept' => 'application/json' ],
 		];
 		if ( null !== $body ) {
-			$args['headers']['Content-Type'] = 'application/json';
+			$args['headers']['Content-Type'] = $type;
 			$args['body']                    = $body;
 		}
 		$response = wp_remote_request( $url, $args );
