@@ -180,7 +180,7 @@ final class CostParts {
 			return 4 === $petals ? 'E4' : 'E3';
 		}
 		if ( preg_match( '/\bmat day\b/', $name ) ) {
-			return [ 3 => 'PF', 4 => 'PC' ][ $petals ] ?? 'PP';
+			return 3 === $petals ? 'PF' : ( 4 === $petals ? 'PC' : 'PP' );
 		}
 		return preg_match( '/\bnhan\b/', $name ) ? 'RG' : '';
 	}

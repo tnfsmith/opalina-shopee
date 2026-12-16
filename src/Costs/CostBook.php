@@ -45,7 +45,8 @@ final class CostBook {
 	public function __construct( array $products, array $saved ) {
 		$this->products = $products;
 		$this->parts    = new CostParts( $products );
-		$this->saved    = [
+
+		$this->saved = [
 			'parts'   => array_map( 'strval', is_array( $saved['parts'] ?? null ) ? $saved['parts'] : [] ),
 			'groups'  => array_map( 'strval', is_array( $saved['groups'] ?? null ) ? $saved['groups'] : [] ),
 			'packing' => (int) ( $saved['packing'] ?? 0 ),
@@ -150,21 +151,23 @@ final class CostBook {
 		}
 		$out = [];
 		foreach ( array_keys( $keys + $this->saved['parts'] ) as $key ) {
-			$key                              = (string) $key;
+			$key = (string) $key;
+
 			[ $group, $design, $size, $stone ] = CostParts::split( $key );
 			if ( ! isset( CostParts::GROUPS[ $group ] ) ) {
 				continue;
 			}
 			$listed = in_array( $group, [ CostParts::NECKLACE, CostParts::OTHER ], true );
 			$row    = $design . '|' . str_pad( $size, 2, '0', STR_PAD_LEFT );
-
-			$out[ $group ]['rows'][ $row ]             = $listed ? ( $names[ $key ] ?? $design ) : CostParts::row_name( $key );
-			$out[ $group ]['stones'][ $stone ]         = $this->parts->stone_name( $stone );
-			$out[ $group ]['cells'][ $row ][ $stone ] = [
+			$cell   = [
 				'key'   => $key,
 				'value' => $this->saved['parts'][ $key ] ?? '',
 				'price' => $this->prices[ $key ] ?? 0,
 			];
+
+			$out[ $group ]['rows'][ $row ]            = $listed ? ( $names[ $key ] ?? $design ) : CostParts::row_name( $key );
+			$out[ $group ]['stones'][ $stone ]        = $this->parts->stone_name( $stone );
+			$out[ $group ]['cells'][ $row ][ $stone ] = $cell;
 		}
 		$sorted = [];
 		foreach ( array_keys( CostParts::GROUPS ) as $group ) {

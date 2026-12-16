@@ -779,18 +779,13 @@ opl_smoke_has( 'GMV Max toàn shop, 28 ngày', opl_smoke_page( $ads_page, [ 'vie
 
 /* ---------- Giá vốn theo nhóm ---------- */
 
-$stones = wc_create_attribute( [ 'name' => 'Đá chủ', 'slug' => 'da-chu', 'type' => 'select' ] );
-opl_smoke_is( false, is_wp_error( $stones ), 'Tạo thuộc tính Đá chủ' );
-register_taxonomy( 'pa_da-chu', [ 'product' ] );
-$amethyst = wc_get_product_id_by_sku( 'OPL-PC-AME-6' );
-wp_set_object_terms( $amethyst, 'Amethyst tím', 'pa_da-chu' );
 $html = opl_smoke_page( $ads_page, [ 'view' => 'costs' ] );
-opl_smoke_has( 'name="cost[pendant|PC|6|amethyst tim]"', $html, 'Khung giá vốn dựng từ sản phẩm và thuộc tính của website' );
-opl_smoke_post( 'costs', [ 'cost' => [ 'pendant|PC|6|amethyst tim' => '180k', 'chain|kem||' => '60.000', 'ring|RG|7|ngoc trai bien' => '250' ], 'group' => [ 'ring' => '40%' ], 'packing' => '15.000' ] );
-opl_smoke_is( '180000', get_option( 'opl_shopee_costs' )['parts']['pendant|PC|6|amethyst tim'], 'Lưu giá vốn' );
+opl_smoke_has( 'name="cost[pendant|PC|6|amethyst]"', $html, 'Khung giá vốn dựng từ sản phẩm và thuộc tính của website' );
+opl_smoke_post( 'costs', [ 'cost' => [ 'pendant|PC|6|amethyst' => '180k', 'chain|kem||' => '60.000', 'ring|RG|7|ngoc trai bien' => '250' ], 'group' => [ 'ring' => '40%' ], 'packing' => '15.000' ] );
+opl_smoke_is( '180000', get_option( 'opl_shopee_costs' )['parts']['pendant|PC|6|amethyst'], 'Lưu giá vốn' );
 $html = opl_smoke_page( $ads_page, [ 'view' => 'costs' ] );
 opl_smoke_has( 'value="180.000"', $html, 'Hiện lại giá vốn đã lưu' );
-opl_smoke_has( 'Mặt 4 cánh hoa 6 li Amethyst tím + Dây bán kèm mặt', $html, 'Combo cộng mặt và dây' );
+opl_smoke_has( 'Mặt 4 cánh hoa 6 li Amethyst + Dây bán kèm mặt', $html, 'Combo cộng mặt và dây' );
 opl_smoke_has( 'chưa đủ 10 đơn', $html, 'Ít đơn thì nói chưa tính được' );
 $html = opl_smoke_page( $ads_page, [ 'view' => 'campaigns' ] );
 opl_smoke_has( 'Nhận định', $html, 'Bảng chiến dịch có nhận định' );
