@@ -240,6 +240,10 @@
 	function submitOnChange() {
 		Array.prototype.forEach.call( document.querySelectorAll( '[data-opl-submit]' ), function ( field ) {
 			field.addEventListener( 'change', function () {
+				// Đổi số dòng thì về trang đầu: trang đang xem có thể không còn.
+				Array.prototype.forEach.call( field.form.querySelectorAll( '[name="paged"]' ), function ( input ) {
+					input.disabled = true;
+				} );
 				field.form.submit();
 			} );
 		} );

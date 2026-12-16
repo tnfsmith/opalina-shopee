@@ -102,7 +102,7 @@ final class AiConfig {
 		if ( 'http' === strtolower( (string) wp_parse_url( trim( $url ), PHP_URL_SCHEME ) ) ) {
 			return 'Chưa lưu: địa chỉ ngoài Internet phải dùng https://, vì http:// làm lộ khóa API. http:// chỉ dùng cho địa chỉ trong mạng LAN.';
 		}
-		return 'Chưa lưu: địa chỉ AI không hợp lệ. Ví dụ đúng: https://ten-mien/v1 hoặc http://192.168.1.10:20128/v1.';
+		return 'Chưa lưu: địa chỉ AI không hợp lệ. Ví dụ đúng: https://ten-mien/v1 hoặc http://192.168.1.201:20128/v1.';
 	}
 
 	public function enabled(): bool {

@@ -20,8 +20,6 @@ final class StockPage extends BasePage {
 
 	const SLUG = 'opl-shopee-stock';
 
-	const PER_PAGE = 50;
-
 	const LOG_LABELS = [
 		StockRepository::LOG_PUSH    => [ 'Ghi lên Shopee', 'info' ],
 		StockRepository::LOG_ORDER   => [ 'Đơn Shopee trừ tồn Woo', 'ok' ],
@@ -97,6 +95,21 @@ final class StockPage extends BasePage {
 		echo '</form></div>';
 	}
 
+	private static function pager( int $page, int $pages, int $total ): void {
+		if ( $pages < 2 ) {
+			return;
+		}
+		$links = paginate_links(
+			[
+				'base'    => add_query_arg( 'paged', '%#%' ),
+				'format'  => '',
+				'current' => $page,
+				'total'   => $pages,
+			]
+		);
+		echo '<div class="tablenav-pages"><span class="displaying-num">' . esc_html( number_format_i18n( $total ) ) . ' SKU</span> ' . wp_kses_post( (string) $links ) . '</div>';
+	}
+
 	/**
 	 * @param array<int,array<string,mixed>> $all StockList::rows().
 	 */
@@ -109,7 +122,8 @@ final class StockPage extends BasePage {
 		$filter = isset( StockList::FILTERS[ $filter ] ) ? $filter : '';
 		$rows   = StockList::filter( $all, $filter, $search );
 		$total  = count( $rows );
-		$pages  = max( 1, (int) ceil( $total / self::PER_PAGE ) );
+		$size   = Html::per_page( 'stock' );
+		$pages  = max( 1, (int) ceil( $total / $size ) );
 		$page   = min( $page, $pages );
 		$off    = count( StockList::filter( $all, 'off' ) );
 
@@ -119,12 +133,18 @@ final class StockPage extends BasePage {
 			echo '<option value="' . esc_attr( $value ) . '"' . selected( $filter, $value, false ) . '>' . esc_html( $label . ' (' . count( StockList::filter( $all, $value ) ) . ')' ) . '</option>';
 		}
 		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID"> ';
+		Html::per_page_select( $size, 'SKU' );
 		submit_button( 'Lọc', 'secondary', '', false );
 		echo '</form>';
 
 		Html::form_start( 'opl_shopee_stock_select' );
+		if ( $pages > 1 ) {
+			echo '<div class="tablenav top">';
+			self::pager( $page, $pages, $total );
+			echo '</div>';
+		}
 		echo '<table class="widefat striped"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Sản phẩm Shopee</th><th>SKU</th><th class="num">Tồn Woo</th><th class="num">Tồn Shopee</th><th class="num">Shopee sẽ thành</th><th>Trạng thái</th></tr></thead><tbody>';
-		foreach ( array_slice( $rows, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE ) as $row ) {
+		foreach ( array_slice( $rows, ( $page - 1 ) * $size, $size ) as $row ) {
 			$this->row( $row, $on );
 		}
 		if ( ! $rows ) {
@@ -141,17 +161,7 @@ final class StockPage extends BasePage {
 			self::button( 'push_all', 'Kiểm tra và ghi lại tất cả', '' );
 		}
 		echo '</div>';
-		if ( $pages > 1 ) {
-			$links = paginate_links(
-				[
-					'base'    => add_query_arg( 'paged', '%#%' ),
-					'format'  => '',
-					'current' => $page,
-					'total'   => $pages,
-				]
-			);
-			echo '<div class="tablenav-pages"><span class="displaying-num">' . esc_html( number_format_i18n( $total ) ) . ' SKU</span> ' . wp_kses_post( (string) $links ) . '</div>';
-		}
+		self::pager( $page, $pages, $total );
 		echo '</div><div class="opl-actions"><strong>Quy tắc tồn riêng</strong> cho các SKU đã đánh dấu: <select name="rule_mode">';
 		foreach ( StockRule::LABELS as $mode => $label ) {
 			echo '<option value="' . esc_attr( $mode ) . '">' . esc_html( $label ) . '</option>';

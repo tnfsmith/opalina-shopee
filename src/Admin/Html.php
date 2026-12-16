@@ -45,6 +45,35 @@ final class Html {
 		return esc_html( Time::format( $timestamp ? (int) $timestamp : null, $format ) );
 	}
 
+	/** Số dòng mỗi trang người dùng chọn được. */
+	const PER_PAGE         = [ 10, 20, 30 ];
+	const PER_PAGE_DEFAULT = 20;
+
+	/**
+	 * Rows per page of one list, chosen with ?per= and remembered for this user.
+	 *
+	 * @param string $list Name of the list: catalog, stock, products.
+	 */
+	public static function per_page( string $list ): int {
+		$meta  = 'opl_shopee_' . $list . '_per_page';
+		$asked = isset( $_GET['per'] ) ? absint( $_GET['per'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ nhớ cách hiển thị của chính người dùng.
+		if ( in_array( $asked, self::PER_PAGE, true ) ) {
+			update_user_meta( get_current_user_id(), $meta, $asked );
+			return $asked;
+		}
+		$saved = (int) get_user_meta( get_current_user_id(), $meta, true );
+		return in_array( $saved, self::PER_PAGE, true ) ? $saved : self::PER_PAGE_DEFAULT;
+	}
+
+	/** The choice of rows per page, inside a filter form. */
+	public static function per_page_select( int $current, string $what ): void {
+		echo '<label class="opl-per">Hiện <select name="per" data-opl-submit="1">';
+		foreach ( self::PER_PAGE as $number ) {
+			echo '<option value="' . (int) $number . '"' . selected( $current, $number, false ) . '>' . (int) $number . '</option>';
+		}
+		echo '</select> ' . esc_html( $what ) . ' mỗi trang</label> ';
+	}
+
 	public static function badge( string $text, string $tone = '' ): string {
 		return '<span class="opl-badge' . ( '' !== $tone ? ' opl-badge--' . esc_attr( $tone ) : '' ) . '">' . esc_html( $text ) . '</span>';
 	}

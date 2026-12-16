@@ -149,7 +149,7 @@ final class CatalogDraftForm {
 			self::open( 'Bài sản phẩm' );
 			self::text( 'name', 'Tên sản phẩm', $data['name'], 80, 'Kiểu của website: Loại + Đá/kiểu + kích thước – Bạc S925…' );
 			if ( $data['tiers'] ) {
-				self::text( 'sku', 'SKU chung', $data['sku'], 0, 'SKU của sản phẩm cha, khác với SKU của từng phân loại.' );
+				self::text( 'sku', 'SKU chung', $data['sku'], 0, 'SKU của sản phẩm cha, khác với SKU của từng phân loại.' . ( ! empty( $data['ai_sku'] ) && $data['ai_sku'] !== $data['sku'] ? ' AI đề xuất: ' . $data['ai_sku'] : '' ) );
 			}
 			echo '<tr><th scope="row"><label for="opl-short">Mô tả ngắn</label></th><td><textarea class="large-text" rows="3" id="opl-short" name="short" data-opl-count="' . (int) WooDraft::SHORT_MAX . '">' . esc_textarea( $data['short'] ) . '</textarea></td></tr>';
 			echo '<tr><th scope="row">Mô tả dài</th><td>';
@@ -173,7 +173,7 @@ final class CatalogDraftForm {
 		echo '<div class="opl-card"><h2>Khi tạo</h2>';
 		self::check( 'write_skus', ! empty( $data['write_skus'] ), 'Ghi SKU ở trên lên Shopee nếu Shopee đang khác hoặc trống (chỉ sửa SKU)' );
 		self::check( 'link_stock', ! empty( $data['link_stock'] ), 'Chọn các SKU này vào đồng bộ tồn kho' );
-		echo '<p class="opl-muted">Tồn Woo lấy đúng số đang có trên Shopee lúc tạo.</p></div>';
+		echo '<p class="opl-muted">Tồn Woo lấy đúng số đang có trên Shopee lúc tạo.' . ( $new ? ' Cuối bài, plugin tự thêm liên kết tới danh mục và hashtag như các bài khác của website.' : '' ) . '</p></div>';
 		$this->form_end( $draft, $new ? 'Tạo sản phẩm Woo (nháp)' : 'Thêm các phân loại vào Woo', $new ? 'Tạo sản phẩm trên website ở trạng thái nháp?' : 'Thêm các phân loại này vào sản phẩm Woo? Phân loại mới hiện ngay trên website nếu sản phẩm đang đăng.' );
 	}
 
@@ -187,12 +187,20 @@ final class CatalogDraftForm {
 		foreach ( $data['units'] as $unit ) {
 			$name = 'units[' . (int) $unit['id'] . ']';
 			echo '<tr><td>' . esc_html( $unit['options'] ? implode( ' / ', $unit['options'] ) : '—' ) . '</td>';
-			echo '<td><input type="text" name="' . esc_attr( $name ) . '[sku]" value="' . esc_attr( $unit['sku'] ) . '"></td>';
+			echo '<td><input type="text" name="' . esc_attr( $name ) . '[sku]" value="' . esc_attr( $unit['sku'] ) . '">' . wp_kses_post( self::proposed( $unit['sku'], (string) ( $unit['ai_sku'] ?? '' ) ) ) . '</td>';
 			echo '<td><input type="text" inputmode="numeric" class="small-text opl-price" name="' . esc_attr( $name ) . '[regular]" value="' . esc_attr( (string) $unit['regular'] ) . '"></td>';
 			echo '<td><input type="text" inputmode="numeric" class="small-text opl-price" name="' . esc_attr( $name ) . '[sale]" value="' . esc_attr( (string) $unit['sale'] ) . '"></td>';
 			echo '<td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</tbody></table></div>';
+	}
+
+	/** Beside a SKU: where it comes from, when the AI had a say. */
+	private static function proposed( string $sku, string $proposed ): string {
+		if ( '' === $proposed ) {
+			return '';
+		}
+		return '<br><small class="opl-ai">' . ( $proposed === $sku ? 'AI đề xuất' : 'AI đề xuất ' . esc_html( $proposed ) ) . '</small>';
 	}
 
 	/**

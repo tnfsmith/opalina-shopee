@@ -2,6 +2,28 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.16.0] – beta
+
+### Added
+
+- **Sửa lời dặn cho AI ngay trên trang Cấu hình AI**: bốn lời dặn (Quy tắc chung, Kéo về Woo, Đưa lên Shopee, AI rà soát), lưu là dùng ngay. Bản gốc của plugin luôn được giữ, bấm **Về mặc định** để lấy lại; bản gốc có cải tiến ở phiên bản sau thì trang báo cho biết. Phần bắt buộc (cấu trúc câu trả lời, giới hạn Shopee) hiện riêng và không sửa được, nên sửa lời dặn không làm hỏng chức năng.
+- **AI đề xuất SKU** khi kéo sản phẩm về Woo, theo cách đặt SKU của website (`OPL-loại-đá-cỡ-phân loại`). AI nhận bảng SKU đang có để không đặt trùng. SKU Shopee đang đúng kiểu thì giữ; chỗ trống, trùng hoặc sai kiểu thì điền đề xuất. Mọi SKU đều chờ duyệt trong bản nháp.
+- Bài AI viết được soát câu sáo ("không chỉ… mà còn…", "món quà ý nghĩa", "nguồn năng lượng"…) và nhắc trong bản nháp.
+- Sản phẩm mới trên Woo tự có liên kết tới danh mục và hashtag ở cuối bài, như các bài khác của website.
+- Trang **Tồn kho** và **Sản phẩm** chọn được 10, 20 hoặc 30 dòng mỗi trang, mặc định 20.
+
+### Changed
+
+- Viết lại toàn bộ lời dặn gốc theo nội dung opalina.vn: đủ ba dòng hàng (ngọc trai biển, đá quý thiên nhiên, Moissanite) trên nền bạc S925; giọng người bán am hiểu; danh sách câu không được dùng; kiến thức chất liệu đã kiểm chứng; chuẩn SEO; bố cục bài của website.
+- Đoạn Cam kết và Hướng dẫn bảo quản đứng trước phần Câu hỏi thường gặp; phần Phong thủy nằm trong khung riêng như các bài khác.
+- Không có AI thì SKU phân loại còn trống cũng theo cách đặt của website: "Size 8" là `S8`, "Mặt dây" là `M`.
+- Trang **Đơn hàng**: cột Mã đơn rộng hơn và nằm trọn một dòng, cột SL hẹp lại, nhãn trạng thái dài không đè sang cột bên.
+- Trang **Tài chính**: "Tổng hợp theo khoản" chia bốn nhóm xếp cột thay vì một bảng giãn hết màn hình.
+
+### Tests
+
+- `CatalogSkuTest` với sản phẩm thật của website, `AiTest` (lời dặn đã sửa đúng là lời dặn được gửi), `tests/smoke/catalog.php` (lưu, về mặc định, bố cục bài, các trang danh sách).
+
 ## [0.15.2] – beta
 
 Sửa theo dữ liệu thật của gian hàng: một bài Shopee thường gồm nhiều sản phẩm Woo, và nhiều phân loại đang trùng SKU.

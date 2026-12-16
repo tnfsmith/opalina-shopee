@@ -99,7 +99,10 @@ final class Drafter {
 	private function woo_standard( array $base, int $template ): array {
 		$name     = is_scalar( $base['item_name'] ?? null ) ? (string) $base['item_name'] : '';
 		$template = $template ? $template : (int) $this->settings->get( 'catalog_template' );
-		return WooStandard::learn( WooStandard::pick( $name, $template ), $name, WooDraft::description( $base ) . ' ' . AiWriter::pairs( WooDraft::facts( $base ) ) );
+		$out      = WooStandard::learn( WooStandard::pick( $name, $template ), $name, WooDraft::description( $base ) . ' ' . AiWriter::pairs( WooDraft::facts( $base ) ) );
+
+		$out['endings'] = ( new SkuGuide( $this->woo->products() ) )->endings();
+		return $out;
 	}
 
 	/**
@@ -173,7 +176,7 @@ final class Drafter {
 		$ai     = new AiWriter( $config->client() );
 		$data   = $draft['data'];
 		if ( DraftRepository::TO_WOO === $draft['direction'] ) {
-			$data = $ai->woo( $data, WooStandard::learn( (int) $data['template'], $data['name'], (string) $data['source_text'] ) );
+			$data = $ai->woo( $data, WooStandard::learn( (int) $data['template'], $data['name'], (string) $data['source_text'] ), new SkuGuide( $this->woo->products() ) );
 		} else {
 			$bases = $this->shopee->bases( $this->ctx->shop_id );
 			$data  = $ai->shopee( $data, $this->product( $draft ), ShopeeStandard::learn( $bases[ (int) $data['template'] ] ?? null ) );

@@ -12,8 +12,12 @@
 use Opalina\ShopeeSync\Admin\Admin;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Admin\Pages\FinancePage;
+use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
+use Opalina\ShopeeSync\Admin\Pages\ProductsPage;
 use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
+use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ShopeeWriter;
 use Opalina\ShopeeSync\Plugin;
@@ -200,11 +204,13 @@ final class Opl_Smoke_Catalog {
 				[
 					'name'            => 'Mặt Dây Garnet Tròn 6 Li – Bạc S925 Xi Bạch Kim',
 					'short'           => 'Mặt dây Garnet tròn 6 li trên nền bạc S925 xi bạch kim, sắc đỏ rượu vang ấm và sang, hợp đeo hằng ngày hoặc làm quà tặng.',
-					'html'            => '<p>' . str_repeat( 'Mặt dây Garnet 6 li bạc S925. ', 60 ) . '</p><h3>Thông số sản phẩm</h3><ul><li>Đá chủ: Garnet</li></ul>',
+					'html'            => '<p>' . str_repeat( 'Mặt dây Garnet 6 li bạc S925. ', 60 ) . '</p><h3>Thông số sản phẩm</h3><ul><li>Đá chủ: Garnet</li></ul><h3>Câu hỏi thường gặp về mặt dây Garnet</h3><h4>Có kèm dây không?</h4><p>Không.</p>',
 					'tags'            => [ 'mặt dây garnet', 'bạc S925' ],
 					'seo_title'       => 'Mặt Dây Garnet 6 Li Bạc S925',
 					'seo_description' => 'Mặt dây Garnet tròn 6 li bạc S925 xi bạch kim của Opalina.',
 					'keyword'         => 'mặt dây garnet',
+					'sku'             => 'OPL-PT-GAR-6',
+					'unit_skus'       => [ [ 'no' => 1, 'sku' => 'OPL-PT-GAR-6-M' ], [ 'no' => 2, 'sku' => 'opl-pt-gar-6-c' ] ],
 					'warnings'        => [],
 				]
 			);
@@ -361,7 +367,7 @@ opl_smoke_has( '<option value="20" selected', preg_replace( "/='selected'/", '',
 opl_smoke_page( $page, [ 'per' => '10' ] );
 opl_smoke_has( "value=\"10\" selected='selected'", opl_smoke_page( $page ), 'Nhớ số sản phẩm mỗi trang' );
 opl_smoke_page( $page, [ 'per' => '9999' ] );
-opl_smoke_is( '10', get_user_meta( 1, CatalogPage::PER_PAGE_META, true ), 'Số lạ thì bỏ qua' );
+opl_smoke_is( '10', get_user_meta( 1, 'opl_shopee_catalog_per_page', true ), 'Số lạ thì bỏ qua' );
 foreach ( [ [ 'group' => 'shopee' ], [ 'group' => 'issues' ], [ 's' => 'GAR' ], [ 'view' => 'drafts' ], [ 'view' => 'link' ], [ 'view' => 'draft', 'id' => '99' ] ] as $get ) {
 	opl_smoke_has( 'nav-tab-active', opl_smoke_page( $page, $get ), 'Trang Ghép 2 sàn ' . wp_json_encode( $get ) );
 }
@@ -382,7 +388,20 @@ opl_smoke_is( 'Bearer sk-smoke-bi-mat', end( $fake->keys ), 'Khóa gửi đúng 
 $html = opl_smoke_page( $ai_page );
 opl_smoke_is( false, strpos( $html, 'sk-smoke-bi-mat' ), 'Khóa không hiện lại trên trang' );
 opl_smoke_has( 'gc/gemini', $html, 'Có danh sách model' );
-opl_smoke_has( 'Lời dặn: AI rà soát', $html, 'Trang AI cho xem lời dặn' );
+opl_smoke_has( 'opl-prompt-audit', $html, 'Trang AI cho sửa lời dặn' );
+opl_smoke_has( 'http://192.168.1.201:20128/v1', $html, 'Ví dụ LAN là địa chỉ thật của shop' );
+$mine = 'Lời dặn riêng của shop: viết gọn cho website opalina.vn từ thông tin Shopee, dùng thẻ <h3>. </textarea><script>alert(1)</script>';
+opl_smoke_post( 'ai_prompt', [ 'key' => 'woo', 'go' => 'save', 'text' => wp_slash( $mine ) ] );
+$html = opl_smoke_page( $ai_page, [ 'prompt' => 'woo' ] );
+opl_smoke_has( esc_textarea( $mine ), $html, 'Lưu nguyên văn lời dặn đã sửa' );
+opl_smoke_is( false, strpos( $html, '<script>alert(1)' ), 'Lời dặn được in an toàn' );
+opl_smoke_has( 'Về mặc định', $html, 'Có nút về mặc định khi đã sửa' );
+opl_smoke_post( 'ai_prompt', [ 'key' => 'woo', 'go' => 'save', 'text' => 'ngắn' ] );
+opl_smoke_is( $mine, AiPrompts::text( 'woo' ), 'Lời dặn quá ngắn thì không lưu' );
+opl_smoke_post( 'ai_prompt', [ 'key' => 'woo', 'go' => 'reset' ] );
+opl_smoke_is( AiPrompts::default_text( 'woo' ), AiPrompts::text( 'woo' ), 'Về mặc định được' );
+$mine = 'RIENG. ' . AiPrompts::default_text( 'woo' );
+opl_smoke_post( 'ai_prompt', [ 'key' => 'woo', 'go' => 'save', 'text' => wp_slash( $mine ) ] );
 $html = opl_smoke_page( $page );
 opl_smoke_has( 'name="ai" value="1" checked', $html, 'Ô nhờ AI viết bài nằm trên bảng, đánh dấu sẵn' );
 opl_smoke_has( 'class="button opl-ai" name="op" value="audit"', $html, 'Nút AI có dấu riêng' );
@@ -409,7 +428,10 @@ opl_smoke_is( 'Mặt Dây Garnet Tròn 6 Li – Bạc S925 Xi Bạch Kim', $data
 opl_smoke_is( $model, $data['template'], 'Chọn đúng sản phẩm mẫu' );
 opl_smoke_is( [ $necks ], $data['categories'], 'Danh mục theo tên sản phẩm' );
 opl_smoke_is( [ $silver, $garnet ], array_column( $data['attributes'], 'term' ), 'Nhận ra chất liệu và đá chủ' );
-opl_smoke_is( 'OPL-PT-GAR-6-COMBO', $data['units'][1]['sku'], 'Đặt SKU cho phân loại còn thiếu' );
+opl_smoke_is( [ 'OPL-PT-GAR-6-MAT', 'OPL-PT-GAR-6-C' ], array_column( $data['units'], 'sku' ), 'SKU đề xuất chỉ điền vào phân loại còn thiếu' );
+opl_smoke_has( 'RIENG. Viết bài sản phẩm', end( $fake->asked ), 'AI nhận lời dặn đã sửa' );
+opl_smoke_has( 'OPL-PC-AME-6 = Mặt Dây Cỏ Bốn Lá', end( $fake->asked ), 'AI nhận bảng SKU của website' );
+opl_smoke_is( true, strpos( $data['description'], 'Hướng dẫn bảo quản' ) < strpos( $data['description'], 'Câu hỏi thường gặp' ), 'Đoạn cố định đứng trước phần hỏi đáp' );
 opl_smoke_has( 'Hướng dẫn bảo quản', $data['description'], 'Có đoạn cố định của website' );
 opl_smoke_is( 'cc/claude-opus-5-5', $data['ai_model'], 'Ghi lại model đã viết bài' );
 opl_smoke_has( 'Mặt dây Garnet tròn 6 li bằng bạc S925', end( $fake->asked ), 'AI nhận mô tả Shopee' );
@@ -417,7 +439,7 @@ opl_smoke_is( null, wc_get_product( wc_get_product_id_by_sku( 'OPL-PT-GAR-6' ) )
 $html = opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] );
 opl_smoke_has( 'Tạo sản phẩm Woo (nháp)', $html, 'Trang bản nháp Woo' );
 opl_smoke_has( 'Bài do AI viết, model cc/claude-opus-5-5', $html, 'Trang bản nháp nói rõ bài do AI viết' );
-opl_smoke_has( 'OPL-PT-GAR-6-COMBO', $html, 'Trang bản nháp có SKU' );
+opl_smoke_has( 'AI đề xuất OPL-PT-GAR-6-M<', $html, 'Trang bản nháp hiện SKU đề xuất' );
 opl_smoke_has( '<th scope="row">Đá chủ</th>', $html, 'Thuộc tính hiện tên tiếng Việt' );
 
 $form = [
@@ -450,6 +472,8 @@ opl_smoke_is( [ DraftRepository::DONE, '' ], [ $draft['state'], $draft['error'] 
 $new = wc_get_product( (int) $draft['target_id'] );
 opl_smoke_is( [ 'draft', 'variable', 'OPL-PT-GAR-6', $form['name'] ], [ $new->get_status(), $new->get_type(), $new->get_sku(), $new->get_name() ], 'Sản phẩm Woo là bản nháp có biến thể' );
 opl_smoke_is( [ $necks ], $new->get_category_ids(), 'Đúng danh mục' );
+opl_smoke_has( 'href="' . get_term_link( $necks, 'product_cat' ) . '"', str_replace( '&#038;', '&', $new->get_description() ), 'Cuối bài có liên kết danh mục' );
+opl_smoke_has( '#Opalina #TinhHoaNgocTrai #TrangSucBacS925 #MatDayGarnet #BacS925', $new->get_description(), 'Cuối bài có hashtag kiểu website' );
 opl_smoke_is( 'Garnet', $new->get_attribute( 'pa_da-chu' ), 'Đúng đá chủ' );
 opl_smoke_is( 1, count( $new->get_gallery_image_ids() ), 'Có ảnh phụ' );
 opl_smoke_has( 'OPL-PT-GAR-6', (string) get_attached_file( $new->get_image_id() ), 'Tên tệp ảnh theo SKU' );
@@ -611,6 +635,25 @@ opl_smoke_is( true, $plugin->scheduler()->has_pending( Scheduler::H_ORDERS, [ 'c
 opl_smoke_has( 'OPL-RG-PRL-7', opl_smoke_page( new StockPage( $plugin ) ), 'SKU vừa ghép có ở trang Tồn kho' );
 opl_smoke_post( 'catalog_draft', [ 'id' => $draft['id'], 'go' => 'delete' ] );
 opl_smoke_is( null, ( new DraftRepository() )->get( 1, (int) $draft['id'] ), 'Xóa được bản nháp' );
+/* ---------- Đơn hàng, Sản phẩm, Tài chính ---------- */
+
+$income = [
+	'shop_id' => 1, 'order_sn' => 'SMOKE0002', 'buyer_total_amount' => 35437500, 'order_selling_price' => 49690000, 'seller_discount' => 4316801, 'voucher_from_seller' => 1200000,
+	'voucher_from_shopee' => 4474143, 'coins' => 34900, 'buyer_paid_shipping_fee' => 1600000, 'final_shipping_fee' => -1600000, 'shopee_shipping_rebate' => 1313100,
+	'commission_fee' => 3460624, 'service_fee' => 1108713, 'seller_transaction_fee' => 1166682, 'order_ams_commission_fee' => 363656, 'withholding_vat_tax' => 120000, 'escrow_amount' => 32741200,
+];
+$wpdb->insert( $wpdb->prefix . 'opl_shopee_order_income', $income );
+foreach ( [ 'products' => new ProductsPage( $plugin ), 'orders' => new OrdersPage( $plugin ), 'finance' => new FinancePage( $plugin ) ] as $name => $list ) {
+	set_current_screen( 'shopee-sync_page_opl-shopee-' . $name );
+	$pages[ $name ] = opl_smoke_page( $list );
+}
+opl_smoke_has( 'phân loại mỗi trang', $pages['products'], 'Trang Sản phẩm chọn được số dòng mỗi trang' );
+opl_smoke_page( new ProductsPage( $plugin ), [ 'per' => '30' ] );
+opl_smoke_is( '30', get_user_meta( 1, 'opl_shopee_products_per_page', true ), 'Trang Sản phẩm nhớ số dòng' );
+opl_smoke_has( 'SMOKE0002', $pages['orders'], 'Trang Đơn hàng' );
+opl_smoke_has( 'opl-breakdown__group', $pages['finance'], 'Trang Tài chính chia nhóm' );
+opl_smoke_has( 'Phí sàn và thuế', $pages['finance'], 'Trang Tài chính có nhóm phí' );
+opl_smoke_has( 'SKU mỗi trang', opl_smoke_page( new StockPage( $plugin ) ), 'Trang Tồn kho chọn được số dòng mỗi trang' );
 opl_smoke_post( 'ai_settings', [ 'forget' => '1' ] );
 opl_smoke_is( false, $plugin->ai()->ready(), 'Xóa được khóa AI' );
 

@@ -18,7 +18,7 @@ Plugin phát triển từ snippet `Opalina Shopee Reports` 0.1.0. Snippet đó c
 | 4 | Backfill | Lấy **tối đa** những gì API Shopee còn trả: quét lùi từng cửa sổ 15 ngày, xuống tới mốc 2015-01-01 (Shopee ra đời 2015), dừng sớm khi Shopee từ chối liên tiếp các cửa sổ cũ. |
 | 5 | Tên plugin | **Opalina Shopee Sync**, slug `opalina-shopee-sync`. |
 | 6 | Mã nguồn | Repo private `tnfsmith/opalina-shopee`. |
-| 7 | AI | Cổng kiểu OpenAI của chủ shop (9Router). AI chỉ viết chữ và chỉ ra chỗ lệch; SKU, giá, tồn, ảnh không bao giờ lấy từ AI; không gửi dữ liệu người mua. Không có AI thì plugin vẫn chạy đủ. |
+| 7 | AI | Cổng kiểu OpenAI của chủ shop (9Router). AI viết chữ, đề xuất SKU theo cách đặt của website và chỉ ra chỗ lệch; mọi thứ chờ duyệt ở bản nháp. Giá, tồn, ảnh không bao giờ lấy từ AI; không gửi dữ liệu người mua. Không có AI thì plugin vẫn chạy đủ. |
 
 ## 3. Giới hạn API Shopee (đã đối chiếu tài liệu Open Platform 07–11/2026)
 
@@ -54,8 +54,8 @@ src/  (namespace Opalina\ShopeeSync, autoload PSR-4)
   Push/      PushController (REST nhận webhook)
   Stock/     StockSync, StockPlan (luật), StockRepository, WooStock, StockHooks, StockList (đồng bộ tồn Woo → Shopee)
   Catalog/   WooCatalog, ShopeeCatalog, Matcher (so khớp), WooStandard, ShopeeStandard (học theo mẫu),
-             WooDraft, ShopeeDraft (soạn và kiểm bản nháp), WooWriter, ShopeeWriter (tạo), SkuMerge, CatalogJob, Health
-  Ai/        AiConfig, AiClient, AiWriter (cổng AI kiểu OpenAI)
+             SkuGuide (cách đặt SKU), WooDraft, ShopeeDraft (soạn và kiểm bản nháp), WooWriter, ShopeeWriter (tạo), SkuMerge, CatalogJob, Health
+  Ai/        AiConfig, AiClient, AiPrompts (lời dặn sửa được), AiWriter (cổng AI kiểu OpenAI)
   Reports/   Queries (truy vấn tổng hợp, dùng chung cho Admin, REST và CSV)
   Admin/     Admin, Pages (Tổng quan, Đơn hàng, Sản phẩm, Ghép 2 sàn, Tồn kho, Tài chính, Trả hàng, Đồng bộ, Cấu hình AI, Cài đặt), ListTables, Csv
   Rest/      DataController (API chỉ đọc cho BI)
@@ -117,7 +117,7 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 - **Trả hàng**: danh sách yêu cầu trả hàng/hoàn tiền.
 - **Ghép 2 sàn**: so sánh danh mục hai sàn, bản nháp, ghép SKU, kiểm tra cấu hình (mục 4.7).
 - **Đồng bộ**: số sản phẩm và tình trạng dữ liệu của hai sàn, nút cập nhật tất cả; phần kỹ thuật (tác vụ, backfill, nhật ký) gập lại.
-- **Cấu hình AI**: địa chỉ, khóa, model, nút kiểm tra.
+- **Cấu hình AI**: địa chỉ, khóa, model, nút kiểm tra, sửa lời dặn.
 - **Cài đặt**: Partner ID/Key cho Sandbox và Live, kết nối/ngắt, môi trường đang dùng, chu kỳ, email cảnh báo, hạn lưu dữ liệu, tạm dừng, xóa dữ liệu.
 - Mọi danh sách xuất được CSV (UTF-8 có BOM, mở thẳng bằng Excel).
 - Quyền: `opl_shopee_view_reports` (Admin, Shop Manager), `opl_shopee_view_buyer` (Admin, Shop Manager). Cấu hình chỉ dành cho `manage_options`.

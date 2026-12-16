@@ -59,8 +59,9 @@ final class ProductsTable extends BaseTable {
 	}
 
 	public function prepare_items(): void {
-		$args          = $this->request_args();
-		$args['match'] = isset( $_GET['match'] ) ? sanitize_key( wp_unslash( $_GET['match'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$args             = $this->request_args();
+		$args['per_page'] = Html::per_page( 'products' );
+		$args['match']    = isset( $_GET['match'] ) ? sanitize_key( wp_unslash( $_GET['match'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$this->set_result( $this->queries->products( $args ), (int) $args['per_page'] );
 	}
 
@@ -71,6 +72,7 @@ final class ProductsTable extends BaseTable {
 		echo '<div class="alignleft actions">';
 		$this->select( 'status', self::ITEM_STATUSES, 'Đang có trên Shopee' );
 		$this->select( 'match', self::MATCH, 'Mọi trạng thái khớp' );
+		Html::per_page_select( Html::per_page( 'products' ), 'phân loại' );
 		submit_button( 'Lọc', '', 'filter_action', false );
 		echo '</div>';
 	}
