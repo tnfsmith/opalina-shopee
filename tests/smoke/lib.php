@@ -38,7 +38,24 @@ function opl_smoke_page( $page, array $get = [] ): string {
 	ob_start();
 	$page->render();
 	$_GET = [];
-	return (string) ob_get_clean();
+	$html = (string) ob_get_clean();
+	opl_smoke_keep( $page, $get, $html );
+	return $html;
+}
+
+/** Keep the page as a file, to look at it in a browser (CI uploads them as "trang-quan-tri"). */
+function opl_smoke_keep( $page, array $get, string $html ): void {
+	static $number = 0;
+	$folder = (string) getenv( 'OPL_SMOKE_PAGES' );
+	if ( '' === $folder ) {
+		return;
+	}
+	$name = sprintf( '%s-%03d-%s.html', basename( $_SERVER['argv'][2] ?? 'trang', '.php' ), ++$number, sanitize_title( substr( strrchr( get_class( $page ), '\\' ), 1 ) . '-' . implode( '-', array_map( 'strval', $get ) ) ) );
+	$head = '';
+	foreach ( [ 'wp-includes/css/dashicons.css', 'wp-includes/css/buttons.css', 'wp-admin/css/common.css', 'wp-admin/css/forms.css', 'wp-admin/css/list-tables.css', 'wp-admin/css/edit.css', 'plugin/admin.css' ] as $css ) {
+		$head .= '<link rel="stylesheet" href="' . $css . '">';
+	}
+	file_put_contents( $folder . '/' . $name, '<!DOCTYPE html><html><head><meta charset="utf-8">' . $head . '</head><body class="wp-admin wp-core-ui"><div id="wpbody-content" style="padding:10px 20px">' . $html . '</div><script src="plugin/admin.js"></script></body></html>' );
 }
 
 /** Nothing may be left in the plugin's log, and no query may have failed. */

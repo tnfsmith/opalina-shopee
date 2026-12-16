@@ -33,7 +33,7 @@ Trang **Shopee Sync → Cài đặt** trong WP Admin hiển thị đúng các UR
 |---|---|
 | App Category | Seller In House System |
 | Test Redirect URL Domain | `https://opalina.vn` (hoặc domain staging nếu thử Sandbox trên staging) |
-| Quyền API | Shop, Product, Order, Payment, Returns (chỉ cần quyền đọc) |
+| Quyền API | Shop, Product, Order, Payment, Returns. Đưa sản phẩm lên Shopee (mục 17) cần thêm Media Space (tải ảnh) và Logistics (đọc danh sách đơn vị vận chuyển). |
 
 Redirect URL Domain phải trùng **chính xác** với **Settings → General → WordPress Address (URL)** của site, kể cả `https` và có hay không có `www`. Shopee sẽ chuyển về `https://opalina.vn/wp-admin/admin-post.php?action=opl_shopee_callback`; nếu domain lệch, Shopee báo lỗi redirect khi kết nối shop.
 
@@ -43,7 +43,7 @@ Redirect URL Domain phải trùng **chính xác** với **Settings → General �
 |---|---|
 | Live version of your business product's URL | `https://opalina.vn/wp-admin/admin.php?page=opl-shopee` |
 | Test Username / Test Password (không bắt buộc) | Để trống. Nếu Shopee yêu cầu thì tạo tài khoản xem báo cáo tạm thời (xem bên dưới), duyệt xong thì xóa. |
-| Brief Introduction (≤ 500 ký tự) | Đoạn tiếng Anh bên dưới (474 ký tự). |
+| Brief Introduction (≤ 500 ký tự) | Đoạn tiếng Anh bên dưới (484 ký tự). |
 | Your client user interface screenshot | Ảnh trang **Shopee Sync → Tổng quan** và **Đơn hàng** đã có dữ liệu Sandbox. |
 | Test Redirect URL Domain | Giữ như mục 2.1. |
 | Live Redirect URL Domain | `https://opalina.vn` (cùng quy tắc với mục 2.1). |
@@ -53,10 +53,10 @@ Redirect URL Domain phải trùng **chính xác** với **Settings → General �
 Brief Introduction:
 
 ```text
-Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used only by Opalina's own Shopee shop on our website opalina.vn. It syncs our shop info, products, orders, escrow/income and returns into our own database for sales reporting and SKU/stock matching, and updates the stock of products we select from our WooCommerce stock. It never changes listings, prices, orders or shipping. API keys and tokens are stored encrypted, and only our staff can access it.
+Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used only by Opalina's own Shopee shop on our website opalina.vn. It syncs our shop info, products, orders, income and returns into our own database for reports, updates the stock of selected SKUs from WooCommerce, and lists our own products on Shopee after staff approval. It never changes orders, shipping, or prices of existing listings. Keys and tokens are stored encrypted, and only our staff can access it.
 ```
 
-Bản giới thiệu trước 0.14.0 ghi plugin chỉ đọc ("It is read-only… never changes… stock"). App đã duyệt với đoạn cũ thì cập nhật lại đoạn này trong Console **trước khi** bật đồng bộ tồn kho (mục 16).
+Các đoạn giới thiệu cũ ghi plugin chỉ đọc (trước 0.14.0) hoặc không bao giờ sửa sản phẩm (0.14.0). App đã duyệt với đoạn cũ thì cập nhật lại đoạn này trong Console **trước khi** bật đồng bộ tồn kho (mục 16) hoặc đưa sản phẩm lên Shopee (mục 17).
 
 **Quyền PII người mua.**
 
@@ -170,9 +170,11 @@ Ngay sau khi kết nối, các tác vụ sau chạy nền:
 | Danh sách combo khuyến mãi của shop | 1 ngày (cùng tác vụ Thông tin shop) |
 | Lịch sử đơn hàng và trả hàng | Chạy nối tiếp tới khi xong |
 
-Lịch sử được quét ngược từng khoảng 15 ngày (giới hạn của Shopee) cho tới khi Shopee không trả dữ liệu nữa. Tiến độ xem ở **Shopee Sync → Đồng bộ**. Shop nhiều đơn có thể mất vài giờ.
+Lịch sử được quét ngược từng khoảng 15 ngày (giới hạn của Shopee) cho tới khi Shopee không trả dữ liệu nữa. Tiến độ xem ở **Shopee Sync → Đồng bộ → Tải dữ liệu lịch sử**. Shop nhiều đơn có thể mất vài giờ.
 
 Khoảng nào Shopee từ chối 3 lần thì được bỏ qua. Plugin ghi lại mốc cuối của khoảng mới nhất bị bỏ, vì từ mốc đó trở về trước có thể thiếu đơn. Sổ kế toán không cho lùi ngày bắt đầu sổ về trước mốc này. Khi 6 khoảng liền nhau bị từ chối, plugin dừng quét và ghi "Shopee không trả dữ liệu trước …". Muốn thử lại thì bấm **Quét lại từ đầu**; mốc cũ được xóa theo.
+
+Trang **Đồng bộ** có hai phần. Phần trên là số sản phẩm của từng sàn, số đã khớp, và tình trạng từng loại dữ liệu, kèm nút **Cập nhật tất cả ngay**. Phần kỹ thuật bên dưới được gập lại: từng tác vụ nền (nút **Chạy ngay**), lịch sử, lấy lại số liệu thanh toán, dữ liệu đã có, nhật ký.
 
 Có WP-CLI thì có thể chạy nhanh hơn:
 
@@ -283,7 +285,15 @@ define( 'OPL_SHOPEE_GITHUB_TOKEN', 'github_pat_...' );
 
 Tạo khóa ở GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**; **Repository access**: Only select repositories → `opalina-shopee`; **Permissions → Contents**: Read-only. Khóa có hạn dùng (GitHub cho chọn lúc tạo), hết hạn thì phải tạo khóa mới và thay trong `wp-config.php`.
 
-**Kiểm tra khóa**: **Shopee Sync → Cài đặt → Cập nhật plugin → Kiểm tra bản mới** (từ 0.14.0). Khóa sai, hết hạn hoặc thiếu quyền thì thẻ này ghi rõ lý do, và plugin gửi email cảnh báo.
+**Kiểm tra khóa**: **Shopee Sync → Cài đặt → Cập nhật plugin → Kiểm tra bản mới** (từ 0.14.0). Khóa sai, hết hạn hoặc thiếu quyền thì thẻ này ghi rõ lý do, và plugin gửi email cảnh báo. Từ 0.15.0, thẻ này chỉ đúng chỗ sai và ghi từng bước sửa.
+
+**Báo "không đọc được kho mã"** nghĩa là khóa có thật nhưng không được phép xem kho riêng tư. Nguyên nhân thường gặp là **Repository access** còn để mặc định *Public repositories*. Cách sửa, không cần tạo khóa mới:
+
+1. Đăng nhập GitHub bằng tài khoản `tnfsmith` (khóa của tài khoản khác không đọc được kho này), vào **Settings → Developer settings → Personal access tokens → Fine-grained tokens**, bấm vào tên khóa, bấm **Edit**.
+2. **Repository access**: chọn **Only select repositories**, chọn `opalina-shopee`.
+3. **Permissions → Repository permissions → Contents**: **Read-only**.
+4. Bấm **Update**. Giá trị khóa không đổi nên không phải sửa `wp-config.php`.
+5. Trong WP Admin bấm **Kiểm tra bản mới**.
 
 **Cập nhật**: khi có bản mới, WordPress báo ở **Bảng tin → Cập nhật** và trang **Plugin** như plugin bình thường. Bấm **Cập nhật** một lần là WordPress tự tải và cài, không phải tải file về. Dữ liệu và cài đặt được giữ nguyên.
 
@@ -295,7 +305,7 @@ Tạo khóa ở GitHub: **Settings → Developer settings → Personal access to
 - [ ] Snippet cũ đã tắt, không còn cảnh báo đỏ.
 - [ ] Lưu Partner ID/Key Sandbox thành công; ô Partner Key trống sau khi lưu.
 - [ ] Kết nối shop Sandbox thành công; trang Cài đặt hiện Shop ID, tên shop, hạn ủy quyền.
-- [ ] **Đồng bộ → Thông tin shop → Chạy ngay** báo "đã chạy xong".
+- [ ] **Đồng bộ → Từng tác vụ nền → Thông tin shop → Chạy ngay** báo "đã chạy xong".
 - [ ] **Quét toàn bộ sản phẩm** xong; trang Sản phẩm hiện đúng số sản phẩm/biến thể, giá, tồn kho so với Seller Centre.
 - [ ] Tạo đơn thử trên shop Sandbox; trong ≤ 15 phút (hoặc sau **Đơn hàng → Chạy ngay**) đơn xuất hiện với đúng trạng thái và dòng hàng.
 - [ ] Sau khi đơn được thanh toán, trang chi tiết đơn có mục "Doanh thu & phí".
@@ -311,6 +321,7 @@ Tạo khóa ở GitHub: **Settings → Developer settings → Personal access to
 - [ ] Live, nếu bật quyền PII: IP Whitelist đã bật; **Đồng bộ → Thông tin shop → Chạy ngay** không báo lỗi `Request Source IP`; đơn mới có đủ tên, SĐT, địa chỉ.
 - [ ] Lặp lại với **Live**, đối chiếu doanh số 1 tháng với báo cáo của Seller Centre.
 - [ ] Đồng bộ tồn kho (nếu dùng): làm đủ các bước chạy thử ở mục 16 với 1–2 SKU trước khi chọn thêm.
+- [ ] Ghép 2 sàn (nếu dùng): làm đủ các bước chạy thử ở mục 17.2 với 1 sản phẩm mỗi chiều trước khi làm hàng loạt.
 
 ## 14. Xử lý sự cố
 
@@ -329,6 +340,9 @@ Tạo khóa ở GitHub: **Settings → Developer settings → Personal access to
 | Trang Đồng bộ báo chi tiết trả hàng "hết lượt thử" | Xem **Nhật ký**, nhóm `returns`. Lỗi `error_permission` thì bổ sung quyền Returns API trong Console. Sau khi sửa, dùng mục **Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng** ở trang Đồng bộ (mục 10). |
 | Trang Tồn kho báo SKU lỗi nhiều lần | Đọc lý do ở cột **Trạng thái**. Thường gặp: app chưa có quyền sửa sản phẩm (Product API), shop đang bật chế độ nghỉ, sản phẩm đang trong chương trình khuyến mãi. Sửa xong bấm **Kiểm tra và ghi lại tất cả** (mục 16). |
 | Tồn Shopee không đổi theo Woo | Trang **Tồn kho**: đồng bộ đã bật chưa, SKU đã được chọn chưa, cột Trạng thái ghi gì. Plugin không ghi tồn khi chưa đồng bộ được đơn hàng mới nhất, nên xem cả tác vụ **Đơn hàng** ở trang Đồng bộ. |
+| Bản nháp Ghép 2 sàn đứng ở "Đang soạn" hoặc "Đang tạo" quá 10 phút | Tác vụ nền không chạy (WP-Cron, mục 1). Bấm **Chạy ngay** ở **Đồng bộ → Từng tác vụ nền → Ghép 2 sàn**. Lượt bị ngắt giữa chừng tự làm tiếp sau khoảng 5–15 phút, không tạo trùng sản phẩm. |
+| Shopee từ chối tạo sản phẩm | Bản nháp hiện nguyên văn lý do của Shopee. Sửa rồi bấm tạo lại. Lỗi `error_permission`: bổ sung quyền Product, Media Space, Logistics trong Console rồi kết nối lại shop. |
+| AI báo "không nhận khóa" hoặc HTTP 5xx | Trang **Cấu hình AI → Lưu và kiểm tra**. Khóa tạo trong trang quản lý 9Router. HTTP 5xx là cổng AI hoặc nhà cung cấp model đang lỗi; bản nháp vẫn dùng được, chỉ là bài theo mẫu. |
 | Bot báo lỗi 401 hoặc "không trả JSON" | Xem mục Xử lý sự cố trong [`TELEGRAM-BOT.md`](TELEGRAM-BOT.md). |
 
 Chi tiết lỗi nằm ở **Shopee Sync → Đồng bộ → Nhật ký**. Nhật ký không bao giờ chứa token hay Partner Key.
@@ -372,7 +386,22 @@ Plugin không sửa giá, đơn hàng hay giao hàng.
 
 Muốn dừng thì bấm **Tắt đồng bộ tồn kho**. Shopee giữ số hiện tại. Trong lúc tắt, đơn Shopee không trừ tồn Woo, nên trước khi bật lại phải làm lại bước 3 của mục 16.1.
 
-### 16.3. Giới hạn cần biết
+### 16.3. Quy tắc tồn riêng cho SKU đặc thù (từ 0.15.0)
+
+Ở bảng của trang **Tồn kho**, đánh dấu các SKU, chọn quy tắc, nhập N và lý do, bấm **Áp dụng quy tắc**. Quy tắc riêng thay cho số **Giữ lại** chung. Ví dụ Woo còn 10:
+
+| Quy tắc | Shopee hiện | Dùng khi |
+|---|---|---|
+| Theo số giữ lại chung | 10 trừ số giữ lại chung | Đa số SKU |
+| Giữ lại riêng 3 | 7 | Cần để dành nhiều hơn cho web hoặc cửa hàng |
+| Hiện nhiều hơn Woo 5 | 15 | Nhập thêm được nhanh |
+| Chỉ hiện 50% | 5 | Chia tồn cho hai kênh |
+| Luôn hiện đúng 20 | 20, kể cả khi Woo hết | Hàng đặt làm |
+| Cho lệch | Plugin không sửa | Tự quản lý tồn trên Shopee |
+
+Với **Cho lệch**, plugin không ghi tồn lên Shopee và không báo lệch, nhưng đơn Shopee vẫn trừ tồn Woo nếu SKU đang chọn đồng bộ. Lọc **Có quy tắc riêng** để xem các SKU này. Chọn lại **Theo số giữ lại chung** để bỏ quy tắc.
+
+### 16.4. Giới hạn cần biết
 
 - **Vẫn có thể bán trùng sản phẩm cuối** khi khách web và khách Shopee mua cách nhau vài phút, vì hai bên cập nhật theo lượt. Số **Giữ lại** là để tránh việc này. Đơn Shopee đặt đúng vài giây plugin đang ghi có thể làm tồn Shopee cao hơn 1 cho tới lượt sau.
 - **Một SKU nằm ở nhiều sản phẩm Shopee**: mỗi chỗ đều hiện đủ tồn Woo. Hãy chọn đồng bộ tất cả các dòng cùng SKU, vì dòng không chọn thì đơn của nó không trừ tồn Woo.
@@ -382,3 +411,63 @@ Muốn dừng thì bấm **Tắt đồng bộ tồn kho**. Shopee giữ số hi�
 - **Xóa dữ liệu đã đồng bộ** không xóa danh sách SKU đã chọn và lịch sử tồn kho, để đơn tải lại không bị trừ lần hai.
 
 WP-CLI: `wp opalina-shopee sync stock` chạy ngay một lượt.
+
+## 17. Ghép 2 sàn: tạo sản phẩm còn thiếu (từ 0.15.0)
+
+Trang **Shopee Sync → Ghép 2 sàn** (chỉ Administrator) đặt sản phẩm của Shopee cạnh sản phẩm của Woo. Hai sản phẩm được coi là một khi **SKU giống nhau**; tên chỉ dùng để gợi ý.
+
+| Nhóm | Nghĩa là | Làm gì |
+|---|---|---|
+| Chỉ có trên Shopee | Woo chưa có SKU nào của sản phẩm này | **Kéo về Woo** |
+| Chỉ có trên Woo | Shopee chưa có SKU nào của sản phẩm này | **Đưa lên Shopee** |
+| Thiếu phân loại | Khớp một phần, hoặc SKU phân loại bị lệch | **Xem và sửa SKU**, hoặc **Thêm phân loại vào Woo** |
+| Đã khớp | Mọi SKU có ở cả hai sàn | Không cần làm gì; có thể nhờ **AI rà soát** |
+
+Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép với sản phẩm có sẵn**, đừng tạo mới.
+
+### 17.1. Plugin làm gì
+
+- **Kéo về Woo**: lấy tên, mô tả, ảnh, phân loại, giá, tồn từ Shopee. Danh mục, thuộc tính, thương hiệu, thẻ, đoạn Cam kết và Hướng dẫn bảo quản, kiểu SEO lấy theo sản phẩm mẫu của website. Ảnh được tải về thư viện, đặt tên theo SKU. Sản phẩm tạo ở trạng thái **nháp**: đọc lại rồi bấm Đăng trong WooCommerce.
+- **Đưa lên Shopee**: lấy nội dung từ Woo, bỏ HTML, liên kết, số điện thoại, câu nói về website và phí vận chuyển. Ngành hàng, thương hiệu, cân nặng, kích thước gói, đơn vị vận chuyển, thuộc tính học từ sản phẩm giống nhất đang có trên shop. Sản phẩm tạo ở trạng thái **ẩn**: xem lại trong Kênh Người Bán rồi bấm **Cho hiện trên Shopee**.
+- Trước khi tạo, bản nháp được kiểm theo quy định của từng sàn. Mục **Phải sửa** chặn việc tạo; mục **Kiểm tra** chỉ nhắc.
+- Tạo xong, SKU hai bên giống nhau và được chọn vào đồng bộ tồn kho (bỏ được ở ô đánh dấu). Đồng bộ tồn kho vẫn chỉ chạy khi đã bật ở trang Tồn kho.
+- Với sản phẩm **đang bán** trên Shopee, plugin chỉ sửa SKU (khi ghép) và tồn kho (khi bật). Giá, tên, ảnh, mô tả không bao giờ bị sửa.
+
+### 17.2. Chạy thử
+
+1. Cập nhật đoạn giới thiệu app trong Console (mục 2.2) và kiểm tra app có quyền Product, Media Space, Logistics.
+2. Tab **Tiêu chuẩn và kiểm tra**: sửa các mục **Phải sửa**. Chọn **Sản phẩm mẫu trên website** là bài viết đẹp nhất. Đặt giá đưa lên Shopee (giá đang bán hay giá gốc, cộng thêm bao nhiêu %) và gói hàng mặc định.
+3. Tab **So sánh 2 sàn**: bấm **Cập nhật danh sách từ Shopee**.
+4. Chọn **một** sản phẩm chỉ có trên Shopee, bấm **Kéo về Woo**. Ở tab **Bản nháp**, mở ra, sửa, bấm **Tạo sản phẩm Woo (nháp)**. Đọc lại trong WooCommerce.
+5. Chọn **một** sản phẩm chỉ có trên Woo, bấm **Đưa lên Shopee**, sửa, bấm **Tạo sản phẩm Shopee (ẩn)**. Mở Kênh Người Bán, kiểm tra ngành hàng, thuộc tính, phân loại, giá, vận chuyển rồi mới cho hiện.
+6. Ổn cả hai chiều rồi mới làm nhiều sản phẩm một lúc.
+
+### 17.3. Giới hạn cần biết
+
+- **Thêm phân loại vào sản phẩm đang bán trên Shopee** phải làm trong Kênh Người Bán, đặt đúng SKU của Woo. Plugin không sửa phân loại của sản phẩm đang có đơn.
+- Thêm phân loại vào Woo chỉ làm được khi sản phẩm Woo có biến thể và hai bên có đúng một nhóm phân loại.
+- Shopee cần đủ mọi tổ hợp phân loại, tối đa 2 nhóm và 50 phân loại. Tên phân loại bị giới hạn độ dài (thường 20 ký tự) nên plugin rút gọn và báo lại.
+- Ngành hàng bắt buộc mã vạch GTIN chưa hỗ trợ.
+- Video, bảng size và ảnh trong mô tả Shopee không được mang sang.
+- Sau khi tạo, nội dung hai bên độc lập: sửa bài ở sàn này không đổi bài ở sàn kia. Plugin giữ giống nhau SKU và tồn kho.
+- Đổi SKU trên Shopee thì sổ kế toán dùng SKU mới cho các đơn đặt từ lúc đó.
+
+WP-CLI: `wp opalina-shopee sync catalog` chạy ngay các bản nháp đang chờ.
+
+## 18. Cấu hình AI (từ 0.15.0)
+
+Trang **Shopee Sync → Cấu hình AI**. Không có AI thì mọi thứ ở mục 17 vẫn chạy, chỉ là bài viết theo mẫu cố định.
+
+1. Mở trang quản lý 9Router, mục API keys, tạo một khóa cho plugin.
+2. Dán khóa vào ô **Khóa API**. Địa chỉ điền sẵn là `https://9router.aivnd.com/v1`. Không gửi khóa qua chat hay email.
+3. Bấm **Lưu và kiểm tra** để tải danh sách model, chọn model, đánh dấu **Dùng AI**, bấm **Lưu và kiểm tra** lần nữa. Thấy "AI trả lời sau … giây" là xong.
+
+Có thể để khóa trong `wp-config.php` thay vì CSDL:
+
+```php
+define( 'OPL_SHOPEE_AI_KEY', '...' );
+```
+
+AI viết lại bài khi kéo về Woo và khi đưa lên Shopee, gợi ý thuộc tính ngành hàng, và so hai bài của cùng một sản phẩm để chỉ ra chỗ lệch. AI chỉ viết chữ: SKU, giá, tồn, ảnh luôn lấy từ dữ liệu thật. Số đo AI viết mà dữ liệu gốc không có thì bản nháp báo lại. Plugin chỉ gửi nội dung sản phẩm cho AI, không gửi đơn hàng hay thông tin người mua.
+
+**Hermes agent** dùng được nếu bật API server và có địa chỉ https: điền địa chỉ, khóa, model `hermes-agent`. Hermes là agent có công cụ chạy lệnh trên máy, nên để viết bài thì 9Router hợp hơn.

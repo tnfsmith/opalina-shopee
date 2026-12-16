@@ -10,9 +10,11 @@ Plugin WordPress/WooCommerce đồng bộ toàn bộ dữ liệu của một gia
 - Menu **Báo cáo**: báo cáo tổng hợp theo ngày và sổ kế toán hằng ngày (xuất hóa đơn, hủy đơn, giao thất bại, trả hàng) xuất Excel
 - API chỉ đọc cho bot Telegram trên Cloudflare Workers: tự gửi file Excel kế toán mỗi sáng ([`docs/TELEGRAM-BOT.md`](docs/TELEGRAM-BOT.md))
 - Khớp SKU với WooCommerce: so sánh tồn kho và doanh số giữa hai kênh
-- **Đồng bộ tồn kho Woo → Shopee**, mặc định tắt, chọn từng SKU: đơn Shopee trừ tồn Woo, tồn Woo được ghi lên Shopee ([`docs/SETUP.md`](docs/SETUP.md), mục 16)
+- **Đồng bộ tồn kho Woo → Shopee**, mặc định tắt, chọn từng SKU: đơn Shopee trừ tồn Woo, tồn Woo được ghi lên Shopee ([`docs/SETUP.md`](docs/SETUP.md), mục 16). SKU đặc thù có quy tắc tồn riêng, kể cả cho phép lệch
+- **Ghép 2 sàn**: so sánh danh mục Shopee và Woo, tạo sản phẩm còn thiếu ở cả hai chiều từ bản nháp đã duyệt, làm SKU hai bên giống nhau (mục 17)
+- **AI** (tùy chọn): viết bài theo mẫu của website, theo quy định của Shopee, và chỉ ra chỗ lệch giữa hai bài. Dùng cổng kiểu OpenAI như 9Router (mục 18)
 
-Thứ duy nhất plugin có thể sửa trên Shopee là **số lượng tồn** của các SKU đã chọn, và chỉ khi bật đồng bộ tồn kho. Plugin không sửa giá, đơn hàng hay giao hàng. Dữ liệu Shopee nằm trong bảng riêng, không tạo đơn hay sản phẩm WooCommerce.
+Với sản phẩm **đang bán** trên Shopee, plugin chỉ có thể sửa **số lượng tồn** (khi bật đồng bộ tồn kho) và **SKU** (khi người dùng bấm ghép). Plugin không sửa giá, nội dung, đơn hàng hay giao hàng. Sản phẩm mới chỉ được tạo sau khi người dùng duyệt bản nháp, và luôn ở trạng thái ẩn (Shopee) hoặc nháp (Woo). Dữ liệu Shopee nằm trong bảng riêng, không tạo đơn WooCommerce.
 
 ## Yêu cầu
 
@@ -22,7 +24,7 @@ Thứ duy nhất plugin có thể sửa trên Shopee là **số lượng tồn**
 | WooCommerce | ≥ 8.0 (cung cấp Action Scheduler) |
 | PHP | ≥ 7.4 (khuyến nghị 8.1+), có OpenSSL |
 | MySQL / MariaDB | ≥ 5.7 / ≥ 10.3 |
-| Shopee Open Platform | App đã được duyệt, có quyền API Shop, Product, Order, Payment, Returns |
+| Shopee Open Platform | App đã được duyệt, có quyền API Shop, Product, Order, Payment, Returns; tạo sản phẩm cần thêm Media Space, Logistics |
 
 ## Cài đặt nhanh
 
