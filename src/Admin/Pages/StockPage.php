@@ -11,6 +11,7 @@ use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
+use Opalina\ShopeeSync\Stock\StockRule;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
@@ -64,7 +65,8 @@ final class StockPage extends BasePage {
 		echo '<p>Khi bật, <strong>tồn kho WooCommerce là số chuẩn</strong> cho các SKU đã chọn ở bảng bên dưới:</p><ul class="ul-disc">';
 		echo '<li>Đơn Shopee mới trừ tồn Woo một lần. Đơn hủy trước khi giao cho đơn vị vận chuyển thì cộng lại. Giao thất bại và trả hàng <strong>không tự cộng</strong>: nhận và kiểm hàng xong thì sửa tồn trong Woo.</li>';
 		echo '<li>Tồn Woo đổi (đơn web, sửa tay, nhập file) thì plugin ghi số mới lên Shopee trong vài phút. Số sửa ở Seller Center sẽ bị ghi đè.</li>';
-		echo '<li>Plugin chỉ ghi <strong>số lượng tồn</strong>, không sửa giá, đơn hàng hay giao hàng trên Shopee.</li></ul>';
+		echo '<li>Phần đồng bộ này chỉ ghi <strong>số lượng tồn</strong>, không sửa giá, đơn hàng hay giao hàng trên Shopee.</li>';
+		echo '<li>SKU đặc thù được phép lệch: đánh dấu ở bảng bên dưới rồi chọn <strong>Quy tắc tồn riêng</strong>.</li></ul>';
 
 		$last = empty( $status['last_run'] ) ? 'chưa chạy' : Html::date( $status['last_run'], 'd/m/Y H:i:s' );
 		if ( 'error' === ( $status['status'] ?? '' ) ) {
@@ -150,7 +152,14 @@ final class StockPage extends BasePage {
 			);
 			echo '<div class="tablenav-pages"><span class="displaying-num">' . esc_html( number_format_i18n( $total ) ) . ' SKU</span> ' . wp_kses_post( (string) $links ) . '</div>';
 		}
-		echo '</div></form>';
+		echo '</div><div class="opl-actions"><strong>Quy tắc tồn riêng</strong> cho các SKU đã đánh dấu: <select name="rule_mode">';
+		foreach ( StockRule::LABELS as $mode => $label ) {
+			echo '<option value="' . esc_attr( $mode ) . '">' . esc_html( $label ) . '</option>';
+		}
+		echo '</select> <label>N = <input type="number" min="0" max="' . (int) StockRule::MAX_VALUE . '" class="small-text" name="rule_value" value="0"></label> ';
+		echo '<label>Lý do <input type="text" name="rule_note" maxlength="200" placeholder="vd. hàng đặt làm, giữ cho cửa hàng"></label> ';
+		self::button( 'rule', 'Áp dụng quy tắc', '' );
+		echo '<p class="description">Ví dụ: Woo còn 10. "Giữ lại riêng 3" → Shopee 7. "Hiện nhiều hơn 5" → 15. "Chỉ hiện 50%" → 5. "Luôn hiện đúng 20" → 20 (hàng đặt làm). "Cho lệch" → plugin không sửa tồn Shopee và không báo lệch, đơn Shopee vẫn trừ tồn Woo nếu SKU đang chọn đồng bộ. Quy tắc riêng thay cho số giữ lại chung.</p></div></form>';
 		echo '<p class="opl-muted">Khớp theo SKU (SKU phân loại trên Shopee, nếu trống thì dùng SKU sản phẩm). Tồn Shopee là số của lần đồng bộ sản phẩm gần nhất; trước khi ghi, plugin luôn đọc lại số thật. Một SKU nằm ở nhiều sản phẩm Shopee thì mỗi chỗ đều hiện đủ tồn Woo.</p></div>';
 	}
 
@@ -164,6 +173,12 @@ final class StockPage extends BasePage {
 		if ( $row['woo_id'] ) {
 			$parent = wp_get_post_parent_id( (int) $row['woo_id'] );
 			echo '<br><a href="' . esc_url( (string) get_edit_post_link( $parent ? $parent : (int) $row['woo_id'] ) ) . '">Woo #' . esc_html( (string) $row['woo_id'] ) . '</a>';
+		}
+		if ( StockRule::SHARED !== $row['rule']['mode'] ) {
+			echo '<br><span title="' . esc_attr( (string) $row['rule_note'] ) . '">' . Html::badge( StockRule::describe( $row['rule'] ), 'info' ) . '</span>';
+			if ( '' !== (string) $row['rule_note'] ) {
+				echo '<br><small class="opl-muted">' . esc_html( (string) $row['rule_note'] ) . '</small>';
+			}
 		}
 		echo '</td><td class="num">' . Html::number( $row['woo_qty'] ) . '</td><td class="num">' . Html::number( $row['shopee'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<td class="num">' . ( $row['differs'] ? '<strong>' . Html::number( $row['target'] ) . '</strong>' : Html::number( $row['target'] ) ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

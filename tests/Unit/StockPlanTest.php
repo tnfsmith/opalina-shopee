@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Mapper\ItemMapper;
 use Opalina\ShopeeSync\Stock\StockPlan;
+use Opalina\ShopeeSync\Stock\StockRule;
 use PHPUnit\Framework\TestCase;
 
 final class StockPlanTest extends TestCase {
@@ -31,6 +32,25 @@ final class StockPlanTest extends TestCase {
 		$this->assertSame( [ StockPlan::WRITE, 0 ], self::short( StockPlan::decide( -3, 0, self::live( 1 ) ) ) );
 		$this->assertSame( [ StockPlan::SAME, 0 ], self::short( StockPlan::decide( 1, 2, self::live( 0 ) ) ) );
 		$this->assertSame( [ StockPlan::WRITE, StockPlan::MAX_STOCK ], self::short( StockPlan::decide( 5000000, 0, self::live( 1 ) ) ) );
+	}
+
+	public function test_a_model_can_have_its_own_rule(): void {
+		$want = static function ( string $mode, int $value, int $woo = 10 ): array {
+			return self::short( StockPlan::decide( $woo, 2, self::live( 1 ), StockRule::sanitize( $mode, $value ) ) );
+		};
+		$this->assertSame( [ StockPlan::WRITE, 8 ], $want( '', 5 ) );
+		$this->assertSame( [ StockPlan::WRITE, 7 ], $want( 'keep', 3 ) );
+		$this->assertSame( [ StockPlan::WRITE, 0 ], $want( 'keep', 30 ) );
+		$this->assertSame( [ StockPlan::WRITE, 15 ], $want( 'more', 5 ) );
+		$this->assertSame( [ StockPlan::WRITE, 5 ], $want( 'more', 5, -2 ) );
+		$this->assertSame( [ StockPlan::WRITE, 3 ], $want( 'percent', 35 ) );
+		$this->assertSame( [ StockPlan::WRITE, 10 ], $want( 'percent', 500 ) );
+		$this->assertSame( [ StockPlan::WRITE, 20 ], $want( 'fixed', 20, 0 ) );
+		$this->assertSame( [ StockPlan::SKIP, 1 ], $want( 'free', 0 ) );
+		$this->assertSame( [ StockPlan::WRITE, 8 ], $want( 'la-lam', 5 ) );
+		foreach ( array_keys( StockRule::LABELS ) as $mode ) {
+			$this->assertSame( '' === $mode, '' === StockRule::describe( StockRule::sanitize( $mode, 3 ) ) );
+		}
 	}
 
 	public function test_never_goes_below_what_a_promotion_holds(): void {

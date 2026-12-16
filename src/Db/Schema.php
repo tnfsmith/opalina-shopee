@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '6';
+	const VERSION = '7';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -54,6 +54,8 @@ final class Schema {
 		$stock_sync   = Tables::name( 'stock_sync' );
 		$stock_moves  = Tables::name( 'stock_moves' );
 		$stock_log    = Tables::name( 'stock_log' );
+		$stock_rules  = Tables::name( 'stock_rules' );
+		$drafts       = Tables::name( 'catalog_drafts' );
 
 		$money = '';
 		foreach ( EscrowMapper::MONEY_FIELDS as $field ) {
@@ -374,6 +376,40 @@ final class Schema {
 	KEY order_sn (order_sn)
 ) {$collate};",
 
+			"CREATE TABLE {$stock_rules} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	item_id bigint(20) unsigned NOT NULL,
+	model_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	rule_mode varchar(10) NOT NULL DEFAULT '',
+	rule_value int(11) NOT NULL DEFAULT 0,
+	rule_note varchar(255) NOT NULL DEFAULT '',
+	updated_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_item_model (shop_id,item_id,model_id)
+) {$collate};",
+
+			"CREATE TABLE {$drafts} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	direction varchar(10) NOT NULL,
+	source_id bigint(20) unsigned NOT NULL,
+	target_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	state varchar(10) NOT NULL DEFAULT '',
+	task varchar(10) NOT NULL DEFAULT '',
+	next_at int(10) unsigned NOT NULL DEFAULT 0,
+	title text,
+	data longtext,
+	issues longtext,
+	error text,
+	user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	created_at int(10) unsigned NOT NULL DEFAULT 0,
+	updated_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_source (shop_id,direction,source_id),
+	KEY shop_task (shop_id,task)
+) {$collate};",
+
 			"CREATE TABLE {$log} (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 	created_at int(10) unsigned NOT NULL,
@@ -399,7 +435,8 @@ final class Schema {
 
 	/**
 	 * Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng, nhật ký, sổ kế toán đã chốt và các lần xuất cho kế toán).
-	 * Giữ cả các bảng stock_*: xóa stock_moves thì đơn tải lại sẽ bị trừ tồn Woo lần thứ hai.
+	 * Giữ cả các bảng stock_*: xóa stock_moves thì đơn tải lại sẽ bị trừ tồn Woo lần thứ hai. Giữ catalog_drafts: mất
+	 * bản nháp đang tạo dở thì lần sau sẽ tạo trùng sản phẩm.
 	 */
 	public static function truncate_data(): void {
 		global $wpdb;

@@ -242,9 +242,9 @@ do_action( 'admin_menu' );
 
 /* ---------- Nâng cấp CSDL ---------- */
 
-opl_smoke_is( '6', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 6' );
+opl_smoke_is( '7', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 7' );
 $prefix = $wpdb->prefix . 'opl_shopee_';
-foreach ( [ 'stock_sync', 'stock_moves', 'stock_log' ] as $table ) {
+foreach ( [ 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts' ] as $table ) {
 	opl_smoke_is( $prefix . $table, $wpdb->get_var( "SHOW TABLES LIKE '{$prefix}{$table}'" ), 'Có bảng ' . $table );
 }
 opl_smoke_is( 'stock_seller', $wpdb->get_var( "SHOW COLUMNS FROM {$prefix}models LIKE 'stock_seller'" ), 'Có cột models.stock_seller' );
@@ -344,6 +344,17 @@ opl_smoke_orders( $plugin );
 opl_smoke_run( $plugin );
 opl_smoke_is( 9, opl_smoke_stock( $serum ), 'Hủy đơn Shopee chưa gửi thì cộng lại Woo' );
 opl_smoke_is( 8, $shop->stock['500:0'], 'Tồn Shopee đúng sau khi hủy' );
+
+/* ---------- Quy tắc tồn riêng ---------- */
+
+opl_smoke_post( 'stock_select', [ 'op' => 'rule', 'models' => [ '600:11' ], 'rule_mode' => 'fixed', 'rule_value' => '20', 'rule_note' => 'Hàng đặt làm' ] );
+opl_smoke_run( $plugin );
+opl_smoke_is( [ '500:0' => 8, '600:11' => 20 ], $shop->stock, 'SKU có quy tắc riêng ghi đúng số riêng' );
+$html = opl_smoke_page( $page, [ 'show' => 'rule' ] );
+opl_smoke_is( true, false !== strpos( $html, 'Hàng đặt làm' ) && false !== strpos( $html, 'Luôn 20' ), 'Bảng hiện quy tắc riêng' );
+opl_smoke_post( 'stock_select', [ 'op' => 'rule', 'models' => [ '600:11' ], 'rule_mode' => '' ] );
+opl_smoke_run( $plugin );
+opl_smoke_is( [ '500:0' => 8, '600:11' => 4 ], $shop->stock, 'Bỏ quy tắc riêng thì theo Woo trở lại' );
 
 /* ---------- Trang khi đang bật, tắt ---------- */
 

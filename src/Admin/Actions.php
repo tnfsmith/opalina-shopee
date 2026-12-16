@@ -26,6 +26,7 @@ use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
+use Opalina\ShopeeSync\Stock\StockRule;
 use Opalina\ShopeeSync\Stock\StockSync;
 use Opalina\ShopeeSync\Support\Download;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -616,12 +617,14 @@ final class Actions {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
 		$op   = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
 		$keys = isset( $_POST['models'] ) && is_array( $_POST['models'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['models'] ) ) : [];
+		$rule = StockRule::sanitize( isset( $_POST['rule_mode'] ) ? sanitize_key( wp_unslash( $_POST['rule_mode'] ) ) : '', isset( $_POST['rule_value'] ) ? absint( $_POST['rule_value'] ) : 0 );
+		$note = isset( $_POST['rule_note'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_note'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		$shop = $this->plugin->connected_shop();
 		if ( ! $shop ) {
 			$this->back( 'error', 'Chưa kết nối shop.', 'stock' );
 		}
-		if ( ! $keys && in_array( $op, [ 'add', 'remove' ], true ) ) {
+		if ( ! $keys && in_array( $op, [ 'add', 'remove', 'rule' ], true ) ) {
 			$this->back( 'error', 'Chưa đánh dấu SKU nào.', 'stock' );
 		}
 		$shop_id = (int) $shop['shop_id'];
@@ -648,13 +651,11 @@ final class Actions {
 				}
 				$message .= $on ? ' Tồn Shopee của các SKU này đổi theo Woo trong ít phút.' : ' Đồng bộ đang tắt nên chưa có gì thay đổi trên Shopee.';
 			} elseif ( 'remove' === $op ) {
-				$pairs = [];
-				foreach ( $keys as $key ) {
-					if ( preg_match( '/^(\d{1,19}):(\d{1,19})$/D', $key, $m ) ) {
-						$pairs[] = [ (int) $m[1], (int) $m[2] ];
-					}
-				}
-				$message = 'Đã bỏ ' . $repo->disable( $shop_id, $pairs ) . ' SKU khỏi đồng bộ.';
+				$message = 'Đã bỏ ' . $repo->disable( $shop_id, self::model_pairs( $keys ) ) . ' SKU khỏi đồng bộ.';
+			} elseif ( 'rule' === $op ) {
+				$pairs = self::model_pairs( $keys );
+				$repo->set_rule( $shop_id, $pairs, $rule, $note, time() );
+				$message = 'Đã đặt quy tắc tồn "' . ( StockRule::SHARED === $rule['mode'] ? StockRule::LABELS[''] : StockRule::describe( $rule ) ) . '" cho ' . count( $pairs ) . ' SKU.';
 			} elseif ( 'push_all' === $op ) {
 				$repo->mark_all( $shop_id );
 				$message = 'Đã xếp kiểm tra lại mọi SKU đang chọn. Plugin chỉ ghi những SKU đang lệch.';
@@ -670,6 +671,20 @@ final class Actions {
 			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
 		}
 		$this->back( 'success', $message, 'stock' );
+	}
+
+	/**
+	 * @param string[] $keys "item:model" from the form.
+	 * @return array<int,array{0:int,1:int}> item_id, model_id.
+	 */
+	private static function model_pairs( array $keys ): array {
+		$pairs = [];
+		foreach ( $keys as $key ) {
+			if ( preg_match( '/^(\d{1,19}):(\d{1,19})$/D', $key, $m ) ) {
+				$pairs[] = [ (int) $m[1], (int) $m[2] ];
+			}
+		}
+		return $pairs;
 	}
 
 	private function guard( string $action ): void {

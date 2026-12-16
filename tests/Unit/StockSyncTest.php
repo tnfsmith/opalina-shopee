@@ -12,6 +12,7 @@ use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Mapper\ItemMapper;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
+use Opalina\ShopeeSync\Stock\StockRule;
 use Opalina\ShopeeSync\Stock\StockSync;
 use Opalina\ShopeeSync\Stock\WooStock;
 use Opalina\ShopeeSync\Support\Settings;
@@ -62,7 +63,7 @@ final class StockSyncTest extends TestCase {
 		$GLOBALS['wpdb']             = $this->db;
 		$GLOBALS['opl_test_options'] = [ 'woocommerce_manage_stock' => 'yes' ];
 		$GLOBALS['opl_test_mail']    = [];
-		$this->db->create_tables( [ 'items', 'models', 'orders', 'order_items', 'stock_sync', 'stock_moves', 'stock_log', 'log' ] );
+		$this->db->create_tables( [ 'items', 'models', 'orders', 'order_items', 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'log' ] );
 		$this->db->exec( 'CREATE TABLE wp_posts (ID INTEGER PRIMARY KEY, post_type TEXT, post_parent INTEGER DEFAULT 0, post_status TEXT DEFAULT \'publish\')' );
 		$this->db->exec( 'CREATE TABLE wp_wc_product_meta_lookup (product_id INTEGER PRIMARY KEY, sku TEXT COLLATE NOCASE DEFAULT \'\', stock_quantity REAL NULL)' );
 
@@ -352,6 +353,48 @@ final class StockSyncTest extends TestCase {
 		$this->run_job();
 		$this->assertSame( 5, $this->live['600:12']['seller'] );
 		$this->assertSame( 4, $this->live['600:11']['seller'] );
+	}
+
+	/** SKU đặc thù: "luôn hiện 20" cho hàng đặt làm, "cho lệch" thì plugin không ghi gì lên Shopee. */
+	public function test_some_models_have_their_own_rule(): void {
+		$this->woo( 101, 'DAT-LAM', 0 );
+		$this->woo( 102, 'TU-DO', 10 );
+		$this->woo( 103, 'THUONG', 10 );
+		$this->model( 1, 0, 'DAT-LAM', 5 );
+		$this->model( 2, 0, 'TU-DO', 3 );
+		$this->model( 3, 0, 'THUONG', 10 );
+		$this->repo->enable( self::SHOP, [ [ 1, 0 ], [ 2, 0 ], [ 3, 0 ] ], time() - 100 );
+		$this->settings->update( [ 'stock_buffer' => 1 ] );
+		$this->repo->set_rule( self::SHOP, [ [ 1, 0 ] ], StockRule::sanitize( 'fixed', 20 ), 'Hàng đặt làm', time() );
+		$this->repo->set_rule( self::SHOP, [ [ 2, 0 ] ], StockRule::sanitize( 'free', 7 ), '', time() );
+		$this->assertTrue( $this->run_job() );
+		$this->assertSame( 20, $this->live['1:0']['seller'] );
+		$this->assertSame( 3, $this->live['2:0']['seller'] );
+		$this->assertSame( 9, $this->live['3:0']['seller'] );
+		$this->assertFalse( $this->job()->has_work() );
+
+		$list = new StockList( $this->repo );
+		$rows = [];
+		foreach ( $list->rows( self::SHOP, 1 ) as $row ) {
+			$rows[ $row['sku'] ] = $row;
+		}
+		$this->assertSame( [ false, false, false ], [ $rows['DAT-LAM']['differs'], $rows['TU-DO']['differs'], $rows['THUONG']['differs'] ] );
+		$this->assertSame( 20, $rows['DAT-LAM']['target'] );
+		$this->assertNull( $rows['TU-DO']['target'] );
+		$this->assertSame( 'Hàng đặt làm', $rows['DAT-LAM']['rule_note'] );
+
+		// Đơn Shopee của SKU "cho lệch" vẫn trừ tồn Woo, tồn Shopee để nguyên.
+		$this->order( 'A', 'UNPAID', [ [ 2, 0, 'TU-DO', 1 ] ] );
+		$this->run_job();
+		$this->assertSame( 9, $this->woo_qty( 102 ) );
+		$this->assertSame( 2, $this->live['2:0']['seller'] );
+
+		// Bỏ quy tắc riêng: theo Woo trở lại.
+		$this->repo->set_rule( self::SHOP, [ [ 1, 0 ], [ 2, 0 ] ], StockRule::sanitize( '', 0 ), '', time() );
+		$this->assertSame( '0', (string) $this->db->get_var( 'SELECT COUNT(*) FROM wp_opl_shopee_stock_rules' ) );
+		$this->run_job();
+		$this->assertSame( 0, $this->live['1:0']['seller'] );
+		$this->assertSame( 8, $this->live['2:0']['seller'] );
 	}
 
 	public function test_what_cannot_be_synced_is_explained_and_left_alone(): void {
