@@ -412,7 +412,6 @@ opl_smoke_is( [ $silver, $garnet ], array_column( $data['attributes'], 'term' ),
 opl_smoke_is( 'OPL-PT-GAR-6-COMBO', $data['units'][1]['sku'], 'Đặt SKU cho phân loại còn thiếu' );
 opl_smoke_has( 'Hướng dẫn bảo quản', $data['description'], 'Có đoạn cố định của website' );
 opl_smoke_is( 'cc/claude-opus-5-5', $data['ai_model'], 'Ghi lại model đã viết bài' );
-opl_smoke_has( 'tên gần giống', implode( ' ', array_column( $draft['issues'], 'text' ) ), 'Nhắc khi website đã có sản phẩm tên gần giống' );
 opl_smoke_has( 'Mặt dây Garnet tròn 6 li bằng bạc S925', end( $fake->asked ), 'AI nhận mô tả Shopee' );
 opl_smoke_is( null, wc_get_product( wc_get_product_id_by_sku( 'OPL-PT-GAR-6' ) ) ?: null, 'Chưa duyệt thì chưa tạo gì' );
 $html = opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] );
@@ -542,6 +541,14 @@ opl_smoke_post( 'catalog_draft', [ 'id' => $draft['id'], 'go' => 'publish' ] );
 opl_smoke_is( 'NORMAL', $fake->items[1000]['base']['item_status'], 'Đã cho hiện' );
 
 /* ---------- Ghép sản phẩm đã có ở hai bên ---------- */
+
+$asked = count( $fake->asked );
+opl_smoke_post( 'catalog_queue', [ 'one' => 'to_woo:item:910' ] );
+$draft = opl_smoke_draft( $plugin, DraftRepository::TO_WOO, 910 );
+opl_smoke_has( 'tên gần giống: "Nhẫn Ngọc Trai 7 Li"', implode( ' ', array_column( $draft['issues'], 'text' ) ), 'Nhắc khi website đã có sản phẩm tên gần giống' );
+opl_smoke_is( [ $asked, false ], [ count( $fake->asked ), isset( $draft['data']['ai_model'] ) ], 'Bỏ dấu ô AI thì không gọi AI' );
+opl_smoke_has( 'Bài ghép theo mẫu cố định, chưa dùng AI', opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 'Bản nháp nói rõ chưa dùng AI' );
+opl_smoke_post( 'catalog_draft', [ 'id' => $draft['id'], 'go' => 'delete' ] );
 
 $html = opl_smoke_page( $page, [ 'view' => 'link', 'item' => '910', 'product' => $ring ] );
 opl_smoke_has( 'Ghép các phân loại đã chọn', $html, 'Trang ghép SKU' );
