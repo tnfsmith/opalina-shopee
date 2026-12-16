@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.13.0] – beta
+
+### Added
+
+- **Gửi ngay khi chốt sổ** (Cài đặt → API cho bot → Báo n8n khi chốt sổ): công tắc bật/tắt việc báo n8n ngay lúc chốt sổ. **Mặc định tắt, kể cả khi nâng cấp từ 0.12.0**: sổ thường chốt lúc 0–1 giờ sáng nên báo ngay làm kế toán nhận file giữa đêm. Địa chỉ Webhook vẫn được giữ. Khi tắt, n8n gửi các ngày đã chốt theo lịch của nó (luồng mẫu: 8:15 và 11:15). Nút **Lưu và gửi thử** vẫn gửi khi đang tắt.
+
+### Fixed
+
+- Tác vụ **Thông tin shop** báo lỗi mỗi lượt từ 0.11.0: API danh sách combo (`get_bundle_deal_list`) thiếu trong danh sách API được phép gọi, nên danh sách combo của shop chưa bao giờ tải được. Phần thông tin shop và cảnh báo hạn ủy quyền vẫn chạy. Lỗi khi lấy combo giờ không làm hỏng tác vụ.
+- Gỡ plugin kèm xóa dữ liệu giờ xóa cả bảng các lần xuất cho kế toán (`opl_shopee_exports`).
+
+### Tests
+
+- `CloseWebhookTest`: tắt thì không gửi, bật thì gửi, gửi thử không phụ thuộc công tắc. `BundleDealsTest`: lấy combo qua đúng lớp gọi API thật, và mọi API mà `ShopApi` dùng phải nằm trong danh sách được phép.
+
 ## [0.12.0] – beta
 
 PR #13: website báo n8n ngay khi chốt sổ, kèm luồng n8n mẫu gửi báo cáo kế toán vào nhóm Zalo.

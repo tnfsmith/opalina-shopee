@@ -199,15 +199,19 @@ final class SettingsPage extends BasePage {
 	}
 
 	private function close_webhook_form( bool $has_token ): void {
-		$url = (string) $this->plugin->settings()->get( 'close_webhook_url' );
+		$url      = (string) $this->plugin->settings()->get( 'close_webhook_url' );
+		$on_close = (bool) $this->plugin->settings()->get( 'close_webhook_on_close' );
 		echo '<h3>Báo n8n khi chốt sổ</h3>';
-		echo '<p>Mỗi lần sổ kế toán chốt xong ngày mới, website gửi một tin báo (chỉ gồm các ngày vừa chốt, không có số liệu đơn hàng) tới địa chỉ Webhook của n8n. n8n dùng khóa API bot ở trên để lấy file của lần xuất và gửi cho kế toán. Tin báo ký bằng header <code>X-Opl-Signature</code> (HMAC-SHA256, khóa ký là SHA-256 của khóa API bot). Để trống thì không gửi; n8n vẫn tự kiểm tra theo lịch.</p>';
+		echo '<p>Khi bật, mỗi lần sổ kế toán chốt xong ngày mới, website gửi một tin báo (chỉ gồm các ngày vừa chốt, không có số liệu đơn hàng) tới địa chỉ Webhook của n8n. n8n dùng khóa API bot ở trên để lấy file của lần xuất và gửi cho kế toán. Tin báo ký bằng header <code>X-Opl-Signature</code> (HMAC-SHA256, khóa ký là SHA-256 của khóa API bot).</p>';
 		Html::form_start( 'opl_shopee_bot_settings', 'opl-actions' );
 		echo '<input type="hidden" name="op" value="webhook">';
-		echo '<label>Địa chỉ Webhook (https): <input type="url" name="close_webhook_url" class="regular-text code" placeholder="https://n8n.example.com/webhook/…" value="' . esc_attr( $url ) . '"></label> ';
+		echo '<label>Địa chỉ Webhook (https): <input type="url" name="close_webhook_url" class="regular-text code" placeholder="https://n8n.example.com/webhook/…" value="' . esc_attr( $url ) . '"></label>';
+		echo '<p><label><input type="checkbox" name="close_webhook_on_close" value="1"' . checked( $on_close, true, false ) . '> Gửi ngay khi chốt sổ</label></p>';
+		echo '<p class="description">Sổ thường chốt sau nửa đêm (ví dụ 1 giờ sáng). Bật thì n8n nhận tin và gửi file cho kế toán ngay lúc đó. Tắt thì địa chỉ vẫn được giữ, website không báo gì, và n8n gửi các ngày đã chốt theo lịch của nó (luồng mẫu: 8:15 và 11:15).</p>';
 		submit_button( 'Lưu', 'secondary', 'submit', false );
 		echo ' ';
 		submit_button( 'Lưu và gửi thử', 'secondary', 'send_test', false );
+		echo '<p class="description">Gửi thử luôn gọi n8n, kể cả khi tắt. n8n chạy thật thì sẽ gửi luôn các ngày đã chốt chưa gửi.</p>';
 		if ( ! $has_token ) {
 			echo '<p class="description">Cần tạo khóa API bot trước thì tin báo mới được gửi.</p>';
 		}

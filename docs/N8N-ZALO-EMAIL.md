@@ -53,16 +53,20 @@ Shop: <tên shop>
 
 1. Đặt `testMode: true`, bấm **Execute workflow**. Luồng lấy báo cáo kế toán của **hôm qua**, gửi một tin (kể cả khi ngày đó không phát sinh) tới `zaloTestThreadId`, thêm dòng `🧪 Bản chạy thử, chưa gửi vào nhóm Kế toán. Nhóm sẽ nhận: <tên nhóm> (ID …)` để soát nhóm đích. **Không** giữ chỗ, **không** ghi nhận lần xuất. Bản thử chỉ chạy khi bấm **Execute workflow**: lúc `testMode: true`, lịch 8:15/11:15 và tin báo chốt sổ không gửi gì.
 2. Kiểm tra trong Zalo: tin đủ các dòng, xuống hàng đúng, file `.xlsx` đi kèm mở được.
-3. Đổi `testMode: false`, lưu, bấm **Publish**. Từ đó luồng chạy lúc 8:15 và 11:15 (giờ Việt Nam) và mỗi khi website báo chốt sổ (mục 5).
+3. Đổi `testMode: false`, lưu, bấm **Publish**. Từ đó luồng chạy lúc 8:15 và 11:15 (giờ Việt Nam), và mỗi khi website báo chốt sổ nếu bật **Gửi ngay khi chốt sổ** (mục 5).
 
 Khi `testMode: false`, bấm **Execute workflow** cũng là **gửi thật** vào nhóm Kế toán và ghi nhận lần xuất.
 
 ## 5. Báo n8n ngay khi chốt sổ (không bắt buộc)
 
-Website chốt sổ tự động 30 phút một lần khi đã đồng bộ đủ. Để kế toán nhận file ngay khi chốt:
+Website chốt sổ tự động 30 phút một lần khi đã đồng bộ đủ, nên sổ của hôm trước **thường chốt lúc 0–1 giờ sáng**. Báo ngay thì n8n gửi file cho kế toán vào giờ đó. Vì vậy từ Shopee Sync 0.13.0 ô **Gửi ngay khi chốt sổ** mặc định **tắt**: website giữ địa chỉ Webhook nhưng không báo gì, và n8n gửi các ngày đã chốt theo lịch 8:15 / 11:15 (không sót ngày nào, xem mục 7).
+
+Muốn kế toán nhận file ngay khi chốt:
 
 1. Trong n8n, mở node **Website báo đã chốt sổ**, đổi **Path** (luồng mẫu để `opl-ke-toan-DOI-THANH-CHUOI-NGAU-NHIEN`) thành một chuỗi ngẫu nhiên dài, lưu, rồi chép **Production URL**. Không dán địa chỉ này vào chat, issue hay repo; lỡ để lộ thì đổi Path và dán lại địa chỉ mới vào website.
-2. Website: **Shopee Sync → Cài đặt → API cho bot → Báo n8n khi chốt sổ**, dán địa chỉ, bấm **Lưu và gửi thử**. Kết quả "n8n trả HTTP 200" là được (luồng phải đã Publish). Tin gửi thử cũng làm luồng chạy: nếu còn ngày đã chốt chưa gửi, luồng gửi chúng như bình thường.
+2. Website: **Shopee Sync → Cài đặt → API cho bot → Báo n8n khi chốt sổ**, dán địa chỉ, đánh dấu **Gửi ngay khi chốt sổ**, bấm **Lưu và gửi thử**. Kết quả "n8n trả HTTP 200" là được (luồng phải đã Publish). Tin gửi thử cũng làm luồng chạy: nếu còn ngày đã chốt chưa gửi, luồng gửi chúng như bình thường.
+
+Không muốn gửi giữa đêm nữa thì bỏ dấu **Gửi ngay khi chốt sổ** rồi bấm **Lưu**; không cần xóa địa chỉ.
 
 Tin báo chỉ gồm các ngày vừa chốt, không có số liệu đơn hàng:
 
@@ -74,7 +78,7 @@ Tin báo chỉ gồm các ngày vừa chốt, không có số liệu đơn hàng
 
 Header `X-Opl-Signature: sha256=<hex>` là HMAC-SHA256 của thân yêu cầu (nguyên văn), khóa ký là SHA-256 dạng hex của khóa `oplbot_…`. Luồng mẫu không bắt buộc kiểm chữ ký: tin báo chỉ làm n8n xem có lần xuất mới hay không, còn số liệu và file vẫn phải lấy bằng khóa API. Muốn kiểm thì bật **Raw Body** ở node Webhook và tính HMAC trên đúng các byte nhận được.
 
-Website không gửi tin báo khi chưa có khóa API bot. Mỗi lần gửi được ghi ở **Đồng bộ → Nhật ký** (kênh `accounting`).
+Website không gửi tin báo khi đang tắt **Gửi ngay khi chốt sổ** hoặc chưa có khóa API bot. Nút **Lưu và gửi thử** luôn gửi. Mỗi lần gửi được ghi ở **Đồng bộ → Nhật ký** (kênh `accounting`).
 
 ## 6. Email: tùy chọn, mặc định tắt
 
@@ -96,7 +100,7 @@ Email dùng cùng tiêu đề và nội dung với tin Zalo (dạng chữ thư�
 - Có ngày lỗi thì cả lần xuất được bỏ chỗ để lượt sau gửi lại. Ngày đã gửi được trong lượt lỗi có thể bị **gửi lại** ở lượt sau; chấp nhận như vậy để không bao giờ sót ngày.
 - Lịch 8:15/11:15 và tin báo chốt sổ có thể chạy gần nhau: lượt sau thấy đang có chỗ giữ (hoặc hết ngày chưa gửi) thì dừng.
 - n8n dừng giữa chừng thì chỗ giữ tự bỏ sau 15 phút.
-- Bot Telegram của shop (chế độ **Tự gửi buổi sáng**) cũng dùng lần xuất này từ Shopee Sync 0.11.0. Hai bên dùng chung một lần xuất: mỗi ngày đã chốt chỉ đi qua bên giữ chỗ trước (n8n khi website báo chốt sổ hoặc lúc 8:15, bot từ 8:00). Kế toán nhận qua Zalo thì tắt **Tự gửi buổi sáng** trong `/ketoan` của bot. Bot mẫu `telegram-worker.js` không dùng lần xuất: nó gửi file từng ngày, độc lập với luồng này.
+- Bot Telegram của shop (chế độ **Tự gửi buổi sáng**) cũng dùng lần xuất này từ Shopee Sync 0.11.0. Hai bên dùng chung một lần xuất: mỗi ngày đã chốt chỉ đi qua bên giữ chỗ trước (n8n lúc 8:15 hoặc khi website báo chốt sổ, bot từ 8:00). Kế toán nhận qua Zalo thì tắt **Tự gửi buổi sáng** trong `/ketoan` của bot. Bot mẫu `telegram-worker.js` không dùng lần xuất: nó gửi file từng ngày, độc lập với luồng này.
 
 ## 8. Xử lý sự cố
 
@@ -110,6 +114,8 @@ Email dùng cùng tiêu đề và nội dung với tin Zalo (dạng chữ thư�
 | Gửi Zalo báo lỗi mã **114** (tham số không hợp lệ), không tới người nhận | Sai ID nơi nhận hoặc sai Type. ID phải lấy từ danh sách bạn bè/nhóm **của tài khoản gửi** (`getAllFriends` / `getAllGroups`); Type `0` = chat 1-1, `1` = nhóm. |
 | `Header name must be a valid HTTP token ["Opalina bot API (X-Opl-Token)"]` | Credential Header Auth điền nhầm tên credential vào ô **Name**. Ô Name phải đúng `X-Opl-Token`. |
 | Email không đi | Chưa bật (mục 6), hoặc credential SMTP sai; xem hộp thư rác của kế toán. |
+| Chốt sổ xong nhưng n8n không chạy ngay | **Gửi ngay khi chốt sổ** đang tắt (mặc định). n8n gửi theo lịch 8:15 / 11:15. |
+| Kế toán nhận file lúc nửa đêm | Bỏ dấu **Gửi ngay khi chốt sổ** (mục 5). |
 | Gửi thử webhook báo lỗi 404 | Luồng chưa Publish, hoặc dán nhầm Test URL. |
 
 ## 9. Lỗi đã gặp khi triển khai (12/2026) và cách tránh
