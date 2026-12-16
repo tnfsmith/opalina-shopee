@@ -2,6 +2,9 @@
 /**
  * Báo cho n8n (hoặc hệ thống tự động khác) ngay khi sổ kế toán chốt xong một hoặc nhiều ngày.
  *
+ * Chỉ gửi khi bật "Gửi ngay khi chốt sổ" (mặc định tắt): sổ thường chốt lúc nửa đêm về sáng, gửi ngay
+ * thì kế toán nhận file vào giờ đó. Khi tắt, n8n tự lấy các ngày mới chốt theo lịch của nó.
+ *
  * Tin báo chỉ gồm ngày đã chốt, không có số liệu đơn hàng hay thông tin người mua. Bên nhận tự
  * lấy file qua API bot (giữ chỗ lần xuất, tải file, gửi, xác nhận), nên một tin báo giả hoặc
  * gửi lặp không làm gửi trùng file cho kế toán.
@@ -49,8 +52,10 @@ final class CloseWebhook {
 	 * @param mixed $closed_through Mọi ngày từ ngày bắt đầu sổ tới ngày này đã chốt.
 	 */
 	public function on_closed( $dates, $shop_id = 0, $closed_through = null ): void {
-		$url = (string) $this->settings->get( 'close_webhook_url' );
-		if ( '' === $url || ! is_array( $dates ) || ! $dates ) {
+		if ( ! $this->settings->get( 'close_webhook_on_close' ) || '' === (string) $this->settings->get( 'close_webhook_url' ) ) {
+			return;
+		}
+		if ( ! is_array( $dates ) || ! $dates ) {
 			return;
 		}
 		$dates = array_values( array_filter( array_map( 'strval', $dates ) ) );
@@ -58,7 +63,7 @@ final class CloseWebhook {
 	}
 
 	/**
-	 * Gửi thử (chờ trả lời) để chủ shop kiểm tra địa chỉ n8n.
+	 * Gửi thử (chờ trả lời) để chủ shop kiểm tra địa chỉ n8n. Không phụ thuộc công tắc gửi khi chốt sổ.
 	 *
 	 * @return array{ok:bool,code:int,message:string}
 	 */

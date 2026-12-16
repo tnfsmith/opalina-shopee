@@ -27,6 +27,7 @@ final class Client {
 		'/api/v2/returns/get_return_list',
 		'/api/v2/returns/get_return_detail',
 		'/api/v2/payment/get_escrow_detail',
+		'/api/v2/bundle_deal/get_bundle_deal_list',
 	];
 
 	/** API đọc nhưng Shopee yêu cầu POST. */

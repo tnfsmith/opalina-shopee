@@ -500,6 +500,7 @@ final class Actions {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
 		$is_webhook = isset( $_POST['op'] ) && 'webhook' === $_POST['op'];
 		$raw        = isset( $_POST['close_webhook_url'] ) ? trim( esc_url_raw( wp_unslash( (string) $_POST['close_webhook_url'] ) ) ) : '';
+		$on_close   = ! empty( $_POST['close_webhook_on_close'] );
 		$test       = isset( $_POST['send_test'] );
 		$buyer      = ! empty( $_POST['bot_include_buyer'] );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
@@ -508,9 +509,17 @@ final class Actions {
 			if ( '' !== $raw && '' === $url ) {
 				$this->back( 'error', 'Địa chỉ Webhook phải bắt đầu bằng https:// và không kèm tên đăng nhập, mật khẩu.', 'settings' );
 			}
-			$this->plugin->settings()->update( [ 'close_webhook_url' => $url ] );
+			$this->plugin->settings()->update(
+				[
+					'close_webhook_url'      => $url,
+					'close_webhook_on_close' => $on_close,
+				]
+			);
 			if ( ! $test ) {
-				$this->back( 'success', '' === $url ? 'Đã tắt báo n8n khi chốt sổ.' : 'Đã lưu địa chỉ Webhook.', 'settings' );
+				if ( '' === $url ) {
+					$this->back( $on_close ? 'warning' : 'success', $on_close ? 'Đã lưu, nhưng chưa có địa chỉ Webhook nên website không báo n8n khi chốt sổ.' : 'Đã lưu: không có địa chỉ Webhook, website không báo n8n.', 'settings' );
+				}
+				$this->back( 'success', $on_close ? 'Đã lưu: báo n8n ngay khi chốt sổ.' : 'Đã lưu: không báo n8n khi chốt sổ. n8n gửi báo cáo theo lịch của nó.', 'settings' );
 			}
 			$result = ( new CloseWebhook( $this->plugin->settings(), $this->plugin->logger() ) )->test( $this->plugin->report_shop_id() );
 			if ( $result['ok'] ) {

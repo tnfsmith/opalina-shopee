@@ -12,6 +12,7 @@ namespace Opalina\ShopeeSync\Sync;
 
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Mapper\Field;
+use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -79,9 +80,9 @@ final class BundleDeals {
 					break;
 				}
 			}
-		} catch ( ApiException $e ) {
+		} catch ( SyncException $e ) {
 			if ( '' === $saved['error'] ) {
-				$ctx->log->warning( 'shop', 'Không lấy được danh sách combo khuyến mãi của shop: ' . $e->getMessage(), $e->context() );
+				$ctx->log->warning( 'shop', 'Không lấy được danh sách combo khuyến mãi của shop: ' . $e->getMessage(), $e instanceof ApiException ? $e->context() : [] );
 			}
 			$saved['error']   = $e->getMessage();
 			$saved['next_at'] = $now + ( $e->is_retryable() ? self::RETRY_TRANSIENT : self::RETRY_DENIED );

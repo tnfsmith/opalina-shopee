@@ -29,6 +29,7 @@ final class Settings {
 		'delete_data_on_uninstall' => false,
 		'bot_include_buyer'        => false,
 		'close_webhook_url'        => '',
+		'close_webhook_on_close'   => false,
 	];
 
 	/** Chu kỳ cho phép (phút). */
@@ -87,6 +88,7 @@ final class Settings {
 		$out['delete_data_on_uninstall'] = ! empty( $v['delete_data_on_uninstall'] );
 		$out['bot_include_buyer']        = ! empty( $v['bot_include_buyer'] );
 		$out['close_webhook_url']        = CloseWebhook::sanitize_url( $v['close_webhook_url'] ?? '' );
+		$out['close_webhook_on_close']   = ! empty( $v['close_webhook_on_close'] );
 		return $out;
 	}
 
