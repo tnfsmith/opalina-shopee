@@ -2,7 +2,7 @@
 
 Cập nhật: 2026-12-16, theo tài liệu chính thức của Shopee Open Platform (473 API, 32 nhóm) và quyền ghi ở từng API cho loại app **Seller In House System** của shop.
 
-**Kết luận ngắn:** trong các nhóm liên quan tới một shop bán tại Việt Nam, app được phép gọi 293 API. Plugin dùng 36, đủ cho những việc đang làm. Số còn lại không dùng vì một trong bốn lý do: Shopee không mở cho loại app này, dành cho nước khác hoặc kiểu bán khác, cố ý không dùng để an toàn, hoặc chưa cần. Đáng thêm nhất là **quảng cáo**, sau đó là **sức khỏe shop** và **khuyến mãi (chỉ đọc)**. Dùng hết 473 API không phải là mục tiêu đúng: mỗi API ghi là thêm một chỗ có thể làm hỏng gian hàng.
+**Kết luận ngắn:** trong các nhóm liên quan tới một shop bán tại Việt Nam, app được phép gọi 293 API. Plugin dùng 41, đủ cho những việc đang làm. Số còn lại không dùng vì một trong bốn lý do: Shopee không mở cho loại app này, dành cho nước khác hoặc kiểu bán khác, cố ý không dùng để an toàn, hoặc chưa cần. Đáng thêm tiếp theo là **sức khỏe shop** và **khuyến mãi (chỉ đọc)**. Dùng hết 473 API không phải là mục tiêu đúng: mỗi API ghi là thêm một chỗ có thể làm hỏng gian hàng.
 
 ## 1. Từng nhóm
 
@@ -16,7 +16,7 @@ Cập nhật: 2026-12-16, theo tài liệu chính thức của Shopee Open Platf
 | Logistics | 50 | ✅ | `get_channel_list` | Giao hàng, in vận đơn làm trong Kênh Người Bán: **cố ý không dùng** |
 | Payment | 18 | ✅ | `get_escrow_detail`, `get_escrow_detail_batch` | Đủ cho báo cáo. Nên thêm `get_wallet_transaction_list` để đối chiếu ví và tiền nạp quảng cáo |
 | Returns | 15 | ✅ | `get_return_list`, `get_return_detail` | Đủ để đọc. Đồng ý, khiếu nại trả hàng: **cố ý không dùng** |
-| Ads | 25 | ✅ 22 | 5 API đọc, hiện chỉ để kiểm tra quyền | **Việc lớn tiếp theo**: `PLAN-QUANG-CAO.md` |
+| Ads | 25 | ✅ 22 | 10 API đọc: số dư, công tắc, chiến dịch, cài đặt, hiệu quả ngày và giờ, GMV Max (0.18.0) | Ba API gợi ý (ROAS, ngân sách, sản phẩm) dùng ở giai đoạn 2–3. API ghi: giai đoạn 4, xem `PLAN-QUANG-CAO.md` |
 | AccountHealth | 6 | ✅ | – | Nên thêm: điểm phạt, chỉ số vận hành, bài có vấn đề. Đi cùng phần quảng cáo vì shop bị phạt thì quảng cáo kém |
 | Discount, Voucher, Shop Flash Sale, Add-On Deal, Follow Prize, Top Picks | 53 | ✅ | – | Nên **đọc** để biết doanh số tăng do khuyến mãi hay do quảng cáo. Tạo khuyến mãi là đổi giá bán: chưa làm |
 | Bundle Deal | 10 | ✅ | `get_bundle_deal_list` | Đủ (dùng để tách phần giảm giá combo) |

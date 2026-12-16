@@ -42,6 +42,10 @@ final class Client {
 		'/api/v2/ads/get_product_level_campaign_id_list',
 		'/api/v2/ads/get_product_level_campaign_setting_info',
 		'/api/v2/ads/get_all_cpc_ads_daily_performance',
+		'/api/v2/ads/get_all_cpc_ads_hourly_performance',
+		'/api/v2/ads/get_product_campaign_daily_performance',
+		'/api/v2/ads/get_product_campaign_hourly_performance',
+		'/api/v2/ads/get_shop_toggle_info',
 	];
 
 	/** API đọc nhưng Shopee yêu cầu POST. */
@@ -49,6 +53,7 @@ final class Client {
 		'/api/v2/payment/get_escrow_detail_batch',
 		'/api/v2/product/get_item_content_diagnosis_result',
 		'/api/v2/ads/get_gms_campaign_performance',
+		'/api/v2/ads/get_gms_item_performance',
 	];
 
 	/** Ghi tồn kho (Stock\StockSync, chỉ khi bật trong trang Tồn kho): số tuyệt đối nên gửi lại không sao. */

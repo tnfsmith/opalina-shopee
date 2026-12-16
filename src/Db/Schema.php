@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync\Db;
 
+use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
 
@@ -14,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '7';
+	const VERSION = '8';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -56,10 +57,19 @@ final class Schema {
 		$stock_log    = Tables::name( 'stock_log' );
 		$stock_rules  = Tables::name( 'stock_rules' );
 		$drafts       = Tables::name( 'catalog_drafts' );
+		$ads          = Tables::name( 'ads_campaigns' );
+		$ads_changes  = Tables::name( 'ads_changes' );
+		$ads_daily    = Tables::name( 'ads_daily' );
+		$ads_hourly   = Tables::name( 'ads_hourly' );
+		$ads_items    = Tables::name( 'ads_items' );
 
 		$money = '';
 		foreach ( EscrowMapper::MONEY_FIELDS as $field ) {
 			$money .= "\t{$field} bigint(20) DEFAULT NULL,\n";
+		}
+		$metrics = '';
+		foreach ( AdsMetrics::FIELDS as $field ) {
+			$metrics .= "\t{$field} bigint(20) NOT NULL DEFAULT 0,\n";
 		}
 
 		return [
@@ -410,6 +420,71 @@ final class Schema {
 	KEY shop_task (shop_id,task)
 ) {$collate};",
 
+			"CREATE TABLE {$ads} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	campaign_id bigint(20) unsigned NOT NULL,
+	ad_type varchar(16) NOT NULL DEFAULT '',
+	name varchar(255) NOT NULL DEFAULT '',
+	status varchar(16) NOT NULL DEFAULT '',
+	bidding varchar(16) NOT NULL DEFAULT '',
+	placement varchar(16) NOT NULL DEFAULT '',
+	budget bigint(20) DEFAULT NULL,
+	roas_target decimal(8,2) DEFAULT NULL,
+	start_at int(10) unsigned NOT NULL DEFAULT 0,
+	end_at int(10) unsigned NOT NULL DEFAULT 0,
+	items longtext,
+	keywords longtext,
+	raw longtext,
+	first_at int(10) unsigned NOT NULL DEFAULT 0,
+	synced_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_campaign (shop_id,campaign_id)
+) {$collate};",
+
+			"CREATE TABLE {$ads_changes} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	campaign_id bigint(20) unsigned NOT NULL,
+	changed_at int(10) unsigned NOT NULL DEFAULT 0,
+	field varchar(20) NOT NULL DEFAULT '',
+	old_value longtext,
+	new_value longtext,
+	PRIMARY KEY  (id),
+	KEY shop_campaign (shop_id,campaign_id)
+) {$collate};",
+
+			"CREATE TABLE {$ads_daily} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	campaign_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	day date NOT NULL,
+{$metrics}	synced_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_campaign_day (shop_id,campaign_id,day),
+	KEY shop_day (shop_id,day)
+) {$collate};",
+
+			"CREATE TABLE {$ads_hourly} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	campaign_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	day date NOT NULL,
+	hour tinyint(3) unsigned NOT NULL DEFAULT 0,
+{$metrics}	PRIMARY KEY  (id),
+	UNIQUE KEY shop_campaign_hour (shop_id,campaign_id,day,hour)
+) {$collate};",
+
+			"CREATE TABLE {$ads_items} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	day date NOT NULL,
+	days smallint(5) unsigned NOT NULL DEFAULT 0,
+	item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+{$metrics}	PRIMARY KEY  (id),
+	UNIQUE KEY shop_day_item (shop_id,day,days,item_id)
+) {$collate};",
+
 			"CREATE TABLE {$log} (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 	created_at int(10) unsigned NOT NULL,
@@ -436,7 +511,7 @@ final class Schema {
 	/**
 	 * Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng, nhật ký, sổ kế toán đã chốt và các lần xuất cho kế toán).
 	 * Giữ cả các bảng stock_*: xóa stock_moves thì đơn tải lại sẽ bị trừ tồn Woo lần thứ hai. Giữ catalog_drafts: mất
-	 * bản nháp đang tạo dở thì lần sau sẽ tạo trùng sản phẩm.
+	 * bản nháp đang tạo dở thì lần sau sẽ tạo trùng sản phẩm. Giữ ads_*: Shopee chỉ cho lấy lại 6 tháng gần nhất.
 	 */
 	public static function truncate_data(): void {
 		global $wpdb;

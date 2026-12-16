@@ -84,6 +84,8 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ai-result__row.is-warn strong::before { content: "! "; color: #9a6700; }
 .opl-ai-result__row.is-bad strong::before { content: "✕ "; color: var(--opl-bad); }
 .opl-quality { margin-top: 12px; }
+.opl-ads { clear: both; }
+.opl-ads .num { white-space: nowrap; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
 .opl-catalog .opl-todo { width: 190px; }
@@ -120,6 +122,7 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-chart__base { stroke: #c3c4c7; stroke-width: 1; shape-rendering: crispEdges; }
 .opl-chart__tick { fill: var(--opl-text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .opl-chart__bar { fill: var(--opl-series-1); }
+.opl-chart__bar.is-soft { fill-opacity: .35; stroke: var(--opl-series-1); stroke-width: 1; }
 .opl-chart__hit { fill: transparent; }
 .opl-chart__col { outline: none; cursor: default; }
 .opl-chart__col.is-active .opl-chart__bar,

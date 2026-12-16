@@ -1,12 +1,12 @@
 # Kế hoạch: quản lý quảng cáo Shopee trong plugin
 
-Cập nhật: 2026-12-16 · Trạng thái: **chờ chủ shop duyệt** · Phạm vi: Kênh Marketing → Dịch vụ Hiển thị Shopee
+Cập nhật: 2026-12-16 · Trạng thái: **đã duyệt giai đoạn 1–3, đang làm giai đoạn 1** · Phạm vi: Kênh Marketing → Dịch vụ Hiển thị Shopee
 
 ## 1. Mục tiêu
 
 Biết mỗi ngày: tiền quảng cáo đi đâu, ra bao nhiêu đơn, **lãi hay lỗ thật** sau giá vốn và phí sàn; chiến dịch nào nên tăng, giữ, giảm, dừng; sản phẩm nào nên chạy tiếp theo, dịp nào, ngân sách bao nhiêu, đặt ROAS mấy.
 
-Nguyên tắc: **không đồng nào được tiêu thêm nếu chủ shop chưa bấm duyệt.** AI chỉ đề xuất.
+Nguyên tắc: **tiền chỉ được tiêu trong hạn mức chủ shop đặt.** Giai đoạn 1–3 chỉ đọc. Từ giai đoạn 4, chủ shop chọn một trong hai chế độ (mục 10): tự duyệt từng đề xuất, hoặc để AI tự tăng giảm trong hạn mức.
 
 ## 2. Shopee cho lấy những gì (đã đối chiếu tài liệu)
 
@@ -37,7 +37,7 @@ Loại app của shop (Seller In House System) được gọi 22 trên 25 API qu
 - Quảng cáo kiểu "tự chọn sản phẩm" (`…_auto_product_ads`) Shopee sắp bỏ, không làm.
 - Tiếp thị liên kết, livestream và video không mở cho loại app này.
 
-**Còn phải kiểm chứng trên shop thật:** app đã được cấp quyền quảng cáo chưa. Bản 0.17.0 có nút **Kiểm tra quyền quảng cáo** ở trang Đồng bộ; nút chỉ đọc. Nếu chưa có quyền: vào Console bật quyền Ads cho app, cập nhật đoạn giới thiệu (mục 9), rồi kết nối lại shop.
+**Còn phải kiểm chứng trên shop thật:** app đã được cấp quyền quảng cáo chưa. Nút **Kiểm tra quyền quảng cáo** ở trang Quảng cáo → Thiết lập (0.17.0: ở trang Đồng bộ) chỉ đọc. Nếu chưa có quyền: vào Console bật quyền Ads cho app, cập nhật đoạn giới thiệu (mục 9), rồi kết nối lại shop.
 
 ## 3. Con số quyết định: ROAS hòa vốn
 
@@ -121,8 +121,8 @@ Cảnh báo qua email quản trị (sau này thêm Telegram): số dư còn dư�
 
 ## 8. Kỹ thuật
 
-- Bảng mới: `ads_campaigns` (cài đặt hiện tại), `ads_changes` (lịch sử thay đổi), `ads_daily` (shop và chiến dịch theo ngày), `ads_hourly` (giữ 60 ngày), `ads_items` (từng sản phẩm trong GMV Max, chụp theo cửa sổ 7 và 30 ngày), `ads_advice` (đề xuất và kết quả).
-- Tác vụ nền: lấy lịch sử 6 tháng (một lần); mỗi sáng đọc cài đặt và 8 ngày gần nhất; mỗi giờ đọc số dư và hôm nay; AI chạy sau cùng. Với dưới 100 chiến dịch thì khoảng 7 lần gọi API mỗi sáng.
+- Bảng mới: `ads_campaigns` (cài đặt hiện tại), `ads_changes` (lịch sử thay đổi), `ads_daily` (shop và chiến dịch theo ngày), `ads_hourly` (cả shop giữ mãi, từng chiến dịch giữ 60 ngày), `ads_items` (từng sản phẩm trong GMV Max, chụp mỗi ngày theo kỳ 7 và 28 ngày). Giai đoạn 3 thêm `ads_advice` (đề xuất và kết quả).
+- Tác vụ nền: lấy lịch sử 6 tháng (một lần); mỗi giờ đọc số dư, cài đặt, hôm nay và 8 ngày trước đó, khoảng 8 lần gọi API với dưới 100 chiến dịch; lượt đầu mỗi ngày đọc thêm GMV Max theo sản phẩm và số theo giờ đã chốt. AI chạy sau cùng.
 - Ở giai đoạn 1–3, API ghi quảng cáo **không có trong danh sách cho phép**, nên có lỗi mã cũng không tiêu được tiền.
 
 ## 9. Các giai đoạn
@@ -130,21 +130,47 @@ Cảnh báo qua email quản trị (sau này thêm Telegram): số dư còn dư�
 | GĐ | Nội dung | Ghi lên Shopee? | Xong khi |
 |---|---|---|---|
 | 0 | Kiểm tra quyền (có trong 0.17.0) | Không | Cả bốn dòng "Đọc được" hoặc "Không có" |
-| 1 | Đồng bộ, lưu lịch sử, trang Tổng quan và Chiến dịch | Không | Số khớp Kênh Marketing trong 7 ngày liền |
+| 1 | Đồng bộ, lưu lịch sử, trang Tổng quan, Chiến dịch, Sản phẩm (**có trong 0.18.0**) | Không | Số khớp Kênh Marketing trong 7 ngày liền |
 | 2 | Giá vốn, ROAS hòa vốn, quy tắc mục 4, trang Sản phẩm, cảnh báo | Không | Chủ shop thấy nhãn đúng với hiểu biết của mình |
 | 3 | AI hằng ngày, trang Đề xuất, tự chấm đề xuất cũ | Không | Đủ 4 tuần để biết đề xuất đúng bao nhiêu |
-| 4 | Nút Duyệt áp dụng thật: dừng, chạy lại, đổi ngân sách, đổi ROAS | **Có**, từng lần bấm | Chạy thử một chiến dịch nhỏ |
+| 4 | Áp dụng thật: dừng, chạy lại, đổi ngân sách, đổi ROAS. Hai chế độ: **Tôi duyệt** và **AI tự chỉnh trong hạn mức** | **Có** | Chạy thử chế độ duyệt tay với một chiến dịch nhỏ, rồi mới bật tự động |
 | 5 | Tạo chiến dịch mới từ đề xuất, có xem trước | **Có**, từng lần bấm | – |
 
-Giai đoạn 4 trở đi có thêm khóa an toàn: trần ngày và tháng, mỗi lần không quá 20%, không đụng chiến dịch đang học, ghi nhật ký ai bấm, số cũ và số mới. Tự động hoàn toàn **không nằm trong kế hoạch**.
+Giai đoạn 4 trở đi có thêm khóa an toàn ở mục 10. Tạo chiến dịch mới luôn cần người duyệt, kể cả ở chế độ tự động.
 
 Làm giai đoạn 1 trước tháng 1/2027 thì kịp có số liệu nền cho Valentine và 8/3.
 
 **Đoạn giới thiệu app** trong Console cần cập nhật trước giai đoạn 1: dùng đoạn mới ở `SETUP.md` mục 2.2.
 
-## 10. Cần chủ shop quyết
+## 10. Hai chế độ điều chỉnh (chủ shop quyết 2026-12-16)
 
-1. Duyệt thứ tự giai đoạn 1 → 3 (chỉ đọc) trước, giai đoạn 4–5 bàn sau.
-2. Giá vốn: đã nhập trong WooCommerce chưa, hay nhập theo nhóm hàng.
-3. Trần chi quảng cáo mỗi ngày và mỗi tháng.
-4. Đồng ý cho số liệu quảng cáo, giá vốn, doanh số theo sản phẩm đi qua model AI trong 9Router (không có thông tin người mua).
+**Hạn mức** luôn có hiệu lực, ở cả hai chế độ:
+
+| Hạn mức | Thấp nhất | Cao nhất |
+|---|---|---|
+| Ngân sách mỗi chiến dịch mỗi ngày | ✅ | ✅ |
+| ROAS mục tiêu | ✅, không dưới ROAS hòa vốn | ✅ |
+| Tổng chi mỗi ngày, mỗi tháng của cả shop | – | ✅ |
+
+- **Tôi duyệt** (mặc định): AI đề xuất, bấm Duyệt mới áp dụng.
+- **AI tự chỉnh**: mỗi sáng AI đọc kết quả rồi tự tăng, giảm ngân sách và ROAS, tạm dừng chiến dịch đốt tiền.
+
+Khóa an toàn của chế độ tự động, do mã giữ chứ không do AI:
+
+1. Không ra ngoài hạn mức; mỗi lần không quá 20%; mỗi chiến dịch nhiều nhất một lần trong 7 ngày, vì đổi ROAS là máy học lại từ đầu.
+2. Không đụng chiến dịch đang học hoặc chưa đủ dữ liệu. Không có giá vốn thì không tự tăng.
+3. Chạm trần ngày hoặc trần tháng thì chỉ được giảm hoặc dừng.
+4. Mỗi thay đổi ghi nhật ký (số cũ, số mới, lý do) và báo qua email. Có nút **Dừng tự động** và nút trả về số cũ.
+5. Trước khi bật phải chạy thử trên giấy ít nhất 14 ngày: plugin ghi lại AI *sẽ* làm gì rồi tự chấm đúng sai. Kết quả kém thì không cho bật.
+6. Số liệu không về đủ, hoặc Shopee báo lỗi, thì hôm đó không chỉnh gì.
+
+## 11. Quyết định và việc còn chờ
+
+| Việc | Trạng thái |
+|---|---|
+| Làm giai đoạn 1–3 (chỉ đọc) trước | ✅ đồng ý |
+| Gửi số liệu quảng cáo, giá vốn, doanh số cho model AI | ✅ đồng ý, lấy mọi số liệu quảng cáo lấy được. Thông tin người mua vẫn **không** gửi |
+| Hai chế độ điều chỉnh | ✅ như mục 10 |
+| Cách nhập giá vốn | ⏳ chờ chọn: ô giá vốn của WooCommerce (WooCommerce → Cài đặt → Nâng cao → Tính năng → Cost of Goods Sold), hay phần trăm theo nhóm hàng |
+| Kết quả nút Kiểm tra quyền quảng cáo trên shop thật | ⏳ |
+| Con số hạn mức cụ thể | ⏳ nhập ở trang Thiết lập |

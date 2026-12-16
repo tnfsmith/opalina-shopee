@@ -9,7 +9,6 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
-use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
@@ -43,13 +42,6 @@ final class SyncPage extends BasePage {
 		'busy'    => 'Đang bận',
 	];
 
-	const ADS_TONES = [
-		'ok'    => 'Đọc được',
-		'muted' => 'Không có',
-		'warn'  => 'Lỗi tạm thời',
-		'bad'   => 'Chưa có quyền',
-	];
-
 	/** Dữ liệu chủ shop quan tâm => tên, dữ liệu đi đâu, trang xem. */
 	const FLOWS = [
 		Scheduler::H_ORDERS   => [ 'Đơn hàng', 'Shopee → website', 'opl-shopee-orders' ],
@@ -57,6 +49,7 @@ final class SyncPage extends BasePage {
 		Scheduler::H_RETURNS  => [ 'Trả hàng, hoàn tiền', 'Shopee → website', 'opl-shopee-returns' ],
 		Scheduler::H_ESCROW   => [ 'Tiền Shopee thanh toán', 'Shopee → website', 'opl-shopee-finance' ],
 		Scheduler::H_STOCK    => [ 'Tồn kho', 'Woo ⇄ Shopee', StockPage::SLUG ],
+		Scheduler::H_ADS      => [ 'Quảng cáo', 'Shopee → website', AdsPage::SLUG ],
 		Scheduler::H_CATALOG  => [ 'Tạo sản phẩm còn thiếu', 'Woo ⇄ Shopee', CatalogPage::SLUG ],
 	];
 
@@ -74,7 +67,6 @@ final class SyncPage extends BasePage {
 
 		$this->overview();
 		$this->flows( '' === $blocker );
-		$this->ads( '' === $blocker );
 		echo '<h2>Phần kỹ thuật</h2><p class="opl-muted">Chỉ cần mở khi có lỗi hoặc cần tải lại dữ liệu cũ.</p>';
 		$this->jobs();
 		$this->backfills();
@@ -125,13 +117,14 @@ final class SyncPage extends BasePage {
 	private function flows( bool $can_run ): void {
 		$scheduler = $this->plugin->scheduler();
 		$stock_on  = (bool) $this->plugin->settings()->get( 'stock_sync' );
+		$ads_on    = (bool) $this->plugin->settings()->get( 'ads_sync' );
 		echo '<div class="opl-card"><h2>Dữ liệu hai sàn</h2><p>Dữ liệu tự cập nhật ở nền. Muốn có số mới nhất ngay thì bấm nút này.</p>';
 		Html::form_start( 'opl_shopee_sync_all', 'opl-flows__all' );
 		submit_button( 'Cập nhật tất cả ngay', 'primary', '', false, $can_run ? [] : [ 'disabled' => 'disabled' ] );
 		echo '</form><table class="widefat striped opl-flows"><thead><tr><th>Dữ liệu</th><th>Hướng</th><th>Cập nhật xong lúc</th><th>Tình trạng</th><th></th></tr></thead><tbody>';
 		foreach ( self::FLOWS as $hook => $flow ) {
 			$status = $scheduler->status( $hook );
-			$off    = Scheduler::H_STOCK === $hook && ! $stock_on;
+			$off    = ( Scheduler::H_STOCK === $hook && ! $stock_on ) || ( Scheduler::H_ADS === $hook && ! $ads_on );
 			echo '<tr><td><a href="' . esc_url( Html::url( $flow[2] ) ) . '"><strong>' . esc_html( $flow[0] ) . '</strong></a></td><td>' . esc_html( $flow[1] ) . '</td>';
 			echo '<td>' . ( empty( $status['last_ok'] ) ? '—' : Html::date( $status['last_ok'], 'd/m H:i' ) ) . '</td><td>' . wp_kses_post( self::flow_state( $hook, $status, $off ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			if ( Scheduler::H_CATALOG === $hook ) {
@@ -149,38 +142,13 @@ final class SyncPage extends BasePage {
 	}
 
 	/**
-	 * Which ads data this app may read. The ads pages themselves come later.
-	 *
-	 * @param bool $can_run Sync is not blocked.
-	 */
-	private function ads( bool $can_run ): void {
-		$last = get_option( AdsProbe::OPTION, [] );
-		$rows = is_array( $last ) && is_array( $last['rows'] ?? null ) ? $last['rows'] : [];
-		echo '<div class="opl-card" id="opl-ads"><h2>Quảng cáo Shopee ' . wp_kses_post( Html::badge( 'Đang chuẩn bị', 'muted' ) ) . '</h2><p>Bước đầu của phần quản lý quảng cáo: kiểm tra app có được đọc số liệu Dịch vụ Hiển thị hay không. <strong>Chỉ đọc</strong>, không sửa chiến dịch và không tiêu tiền.</p>';
-		if ( $rows ) {
-			echo '<table class="widefat striped"><tbody>';
-			foreach ( $rows as $row ) {
-				echo '<tr><td>' . wp_kses_post( Html::badge( self::ADS_TONES[ $row['tone'] ] ?? '', (string) $row['tone'] ) ) . '</td><th scope="row">' . esc_html( $row['label'] ) . '</th><td>' . esc_html( $row['text'] ) . '</td></tr>';
-			}
-			echo '</tbody></table>';
-		}
-		Html::form_start( 'opl_shopee_ads_probe', 'opl-inline' );
-		submit_button( $rows ? 'Kiểm tra lại' : 'Kiểm tra quyền quảng cáo', 'secondary', '', false, $can_run ? [] : [ 'disabled' => 'disabled' ] );
-		echo '</form>';
-		if ( $rows ) {
-			echo ' <span class="opl-muted">Kiểm tra lúc ' . Html::date( (int) $last['at'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
-		echo '</div>';
-	}
-
-	/**
 	 * @param array<string,mixed> $status Scheduler::status().
 	 * @param bool                $off    The owner switched it off.
 	 * @return string HTML.
 	 */
 	private static function flow_state( string $hook, array $status, bool $off ): string {
 		if ( $off ) {
-			return Html::badge( 'Đang tắt', 'muted' ) . ' <a href="' . esc_url( Html::url( StockPage::SLUG ) ) . '">Bật ở trang Tồn kho</a>';
+			return Html::badge( 'Đang tắt', 'muted' ) . ' <a href="' . esc_url( Html::url( self::FLOWS[ $hook ][2] ) ) . '">Bật ở trang ' . ( Scheduler::H_ADS === $hook ? 'Quảng cáo' : 'Tồn kho' ) . '</a>';
 		}
 		switch ( $status['status'] ?? '' ) {
 			case '':

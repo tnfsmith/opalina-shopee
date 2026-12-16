@@ -10,6 +10,7 @@
  */
 
 use Opalina\ShopeeSync\Admin\Admin;
+use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
 use Opalina\ShopeeSync\Admin\Pages\FinancePage;
@@ -51,6 +52,9 @@ final class Opl_Smoke_Catalog {
 
 	/** @var bool[] Was the certificate of the AI gateway checked? */
 	public $verify = [];
+
+	/** @var int Daily budget of ad campaign 11. */
+	public $ad_budget = 100000;
 
 	/** @var int */
 	public $uploads = 0;
@@ -98,6 +102,25 @@ final class Opl_Smoke_Catalog {
 			$this->writes[ $path ][] = $data;
 		}
 		return self::answer( (string) wp_json_encode( [ 'error' => '', 'response' => $this->shopee( $path, $data ) ] ), 200 );
+	}
+
+	/** Số quảng cáo mỗi ngày trong khoảng được hỏi. */
+	private static function ad_days( array $data, int $spent ): array {
+		$out = [];
+		$to  = (int) strtotime( $data['end_date'] . ' 12:00:00 UTC' );
+		for ( $at = (int) strtotime( $data['start_date'] . ' 12:00:00 UTC' ), $i = 0; $at <= $to; $at += 86400, $i++ ) {
+			$cost  = $spent + $spent * ( $i % 5 ) / 10;
+			$out[] = [ 'date' => gmdate( 'd-m-Y', $at ), 'impression' => 2400 + 100 * ( $i % 7 ), 'clicks' => 40 + $i % 9, 'expense' => $cost, 'broad_gmv' => $cost * ( 2 + $i % 4 ), 'broad_order' => 1 + $i % 3, 'broad_order_amount' => 2, 'direct_gmv' => $cost * 2, 'direct_order' => 1, 'direct_order_amount' => 1 ];
+		}
+		return $out;
+	}
+
+	private static function ad_hours( string $date ): array {
+		$out = [];
+		foreach ( [ 8 => 3000, 12 => 9000, 13 => 8000, 20 => 21000, 21 => 26000, 22 => 12000 ] as $hour => $cost ) {
+			$out[] = [ 'date' => $date, 'hour' => $hour, 'impression' => 300, 'clicks' => 8, 'expense' => $cost, 'broad_gmv' => $cost * ( $hour > 19 ? 6 : 1 ), 'broad_order' => $hour > 19 ? 1 : 0 ];
+		}
+		return $out;
 	}
 
 	private static function answer( string $body, int $code ): array {
@@ -214,11 +237,34 @@ final class Opl_Smoke_Catalog {
 			case '/api/v2/ads/get_product_level_campaign_id_list':
 				return [ 'campaign_list' => [ [ 'campaign_id' => 11 ], [ 'campaign_id' => 12 ] ], 'has_next_page' => false ];
 			case '/api/v2/ads/get_product_level_campaign_setting_info':
-				return [ 'campaign_list' => [ [ 'campaign_id' => 11, 'common_info' => [ 'campaign_status' => 'ongoing' ] ], [ 'campaign_id' => 12, 'common_info' => [ 'campaign_status' => 'paused' ] ] ] ];
+				return [
+					'campaign_list' => [
+						[
+							'campaign_id'       => 11,
+							'common_info'       => [ 'ad_type' => 'manual', 'ad_name' => 'Mặt dây Garnet <b>6 li</b>', 'campaign_status' => 'ongoing', 'bidding_method' => 'auto', 'campaign_placement' => 'all', 'campaign_budget' => $this->ad_budget, 'campaign_duration' => [ 'start_time' => time() - 40 * 86400, 'end_time' => 0 ], 'item_id_list' => [ 900 ] ],
+							'auto_bidding_info' => [ 'roas_target' => 6.5 ],
+						],
+						[
+							'campaign_id'         => 12,
+							'common_info'         => [ 'ad_type' => 'manual', 'ad_name' => 'Nhẫn ngọc trai', 'campaign_status' => 'paused', 'bidding_method' => 'manual', 'campaign_placement' => 'search', 'campaign_budget' => 0, 'campaign_duration' => [ 'start_time' => time() - 40 * 86400, 'end_time' => 0 ], 'item_id_list' => [ 910 ] ],
+							'manual_bidding_info' => [ 'selected_keywords' => [ [ 'keyword' => 'nhẫn ngọc trai', 'status' => 'normal', 'match_type' => 'broad', 'bid_price_per_click' => 1200 ] ] ],
+						],
+					],
+				];
+			case '/api/v2/ads/get_shop_toggle_info':
+				return [ 'auto_top_up' => false, 'campaign_surge' => true ];
 			case '/api/v2/ads/get_all_cpc_ads_daily_performance':
-				return [ [ 'expense' => 100000, 'broad_gmv' => 450000, 'broad_order' => 1 ] ];
+				return self::ad_days( $data, 90000 );
+			case '/api/v2/ads/get_product_campaign_daily_performance':
+				return [ [ 'campaign_list' => [ [ 'campaign_id' => 11, 'metrics_list' => self::ad_days( $data, 60000 ) ], [ 'campaign_id' => 12, 'metrics_list' => self::ad_days( $data, 30000 ) ] ] ] ];
+			case '/api/v2/ads/get_all_cpc_ads_hourly_performance':
+				return self::ad_hours( $data['performance_date'] );
+			case '/api/v2/ads/get_product_campaign_hourly_performance':
+				return [ [ 'campaign_list' => [ [ 'campaign_id' => 11, 'metrics_list' => self::ad_hours( $data['performance_date'] ) ] ] ] ];
 			case '/api/v2/ads/get_gms_campaign_performance':
-				return [ 'campaign_id' => 99, 'report' => [ 'expense' => 50000 ] ];
+				return [ 'campaign_id' => 99, 'report' => [ 'expense' => 250000, 'broad_gmv' => 900000, 'broad_order' => 3, 'direct_roi' => 2.5 ] ];
+			case '/api/v2/ads/get_gms_item_performance':
+				return [ 'result_list' => [ [ 'item_id' => 900, 'report' => [ 'expense' => 150000, 'broad_gmv' => 900000, 'broad_order' => 3, 'clicks' => 70, 'impression' => 4000 ] ], [ 'item_id' => 910, 'report' => [ 'expense' => 100000, 'broad_gmv' => 0, 'broad_order' => 0, 'clicks' => 45, 'impression' => 5200 ] ] ], 'has_next_page' => false ];
 		}
 		$this->unknown[] = $path;
 		return [];
@@ -708,9 +754,34 @@ opl_smoke_post( 'catalog_check', [] );
 $html = opl_smoke_page( $page, [ 'view' => 'quality' ] );
 opl_smoke_has( 'Thêm ảnh, cần ít nhất 3 ảnh', $html, 'Nói việc cần làm bằng tiếng Việt' );
 opl_smoke_has( 'Bị hạ hiển thị', $html, 'Báo bài bị hạ hiển thị' );
+
+$ads_page = new AdsPage( $plugin );
+opl_smoke_has( 'Bật đồng bộ quảng cáo', opl_smoke_page( $ads_page ), 'Chưa bật thì trang Quảng cáo mở phần Thiết lập' );
 opl_smoke_post( 'ads_probe', [] );
-$html = opl_smoke_page( new SyncPage( $plugin ) );
-opl_smoke_has( '2 chiến dịch: 1 đang chạy, 1 tạm dừng', $html, 'Đọc được chiến dịch quảng cáo' );
+opl_smoke_has( '2 chiến dịch: 1 đang chạy, 1 tạm dừng', opl_smoke_page( $ads_page, [ 'view' => 'setup' ] ), 'Kiểm tra quyền đọc được chiến dịch' );
+opl_smoke_post( 'ads_settings', [ 'go' => 'on' ] );
+opl_smoke_is( [ true, true ], [ $plugin->settings()->get( 'ads_sync' ), as_has_scheduled_action( Scheduler::H_ADS, [], Scheduler::GROUP ) ], 'Bật đồng bộ quảng cáo thì có tác vụ mỗi giờ' );
+opl_smoke_is( true, $plugin->scheduler()->run( Scheduler::H_ADS, 30, false ), 'Đồng bộ quảng cáo: ' . ( $plugin->scheduler()->status( Scheduler::H_ADS )['message'] ?? '' ) );
+for ( $i = 0; $i < 20 && true !== $plugin->scheduler()->run( Scheduler::H_ADS_BACKFILL, 30, false ); $i++ ) {
+	continue;
+}
+$fake->ad_budget = 120000;
+opl_smoke_post( 'ads_refresh', [] );
+$html = opl_smoke_page( $ads_page );
+opl_smoke_has( 'tự tăng ngân sách ngày sale', $html, 'Nhắc công tắc có thể tiêu vượt ngân sách' );
+opl_smoke_has( 'Tiền quảng cáo theo giờ trong ngày', $html, 'Có biểu đồ theo giờ' );
+$html = opl_smoke_page( $ads_page, [ 'view' => 'campaigns' ] );
+opl_smoke_has( 'Mặt dây Garnet &lt;b&gt;6 li&lt;/b&gt;', $html, 'Tên chiến dịch được in an toàn' );
+$html = opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '11' ] );
+opl_smoke_has( '<td>100.000 ₫</td><td>120.000 ₫</td>', $html, 'Ghi lại ngân sách cũ và mới' );
+opl_smoke_has( 'nhẫn ngọc trai (broad, 1.200 ₫)', opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '12' ] ), 'Hiện từ khóa và giá thầu' );
+opl_smoke_has( 'GMV Max toàn shop, 28 ngày', opl_smoke_page( $ads_page, [ 'view' => 'products' ] ), 'Có số từng sản phẩm của GMV Max' );
+opl_smoke_post( 'ads_settings', [ 'go' => 'save', 'ads_cap_day' => '200.000', 'ads_cap_month' => '' ] );
+opl_smoke_is( [ 200000, 0, true ], [ $plugin->settings()->get( 'ads_cap_day' ), $plugin->settings()->get( 'ads_cap_month' ), $plugin->settings()->get( 'ads_sync' ) ], 'Lưu hạn mức, không đụng công tắc' );
+opl_smoke_has( 'Đã lấy xong', opl_smoke_page( $ads_page, [ 'view' => 'setup' ] ), 'Lịch sử 6 tháng đã lấy xong' );
+opl_smoke_has( 'Quảng cáo</strong>', opl_smoke_page( new SyncPage( $plugin ) ), 'Trang Đồng bộ có dòng Quảng cáo' );
+opl_smoke_post( 'ads_settings', [ 'go' => 'off' ] );
+opl_smoke_is( [ false, false ], [ $plugin->settings()->get( 'ads_sync' ), as_has_scheduled_action( Scheduler::H_ADS, [], Scheduler::GROUP ) ], 'Tắt thì gỡ tác vụ' );
 opl_smoke_is( [], preg_grep( '#/ads/(?!get_)#', array_keys( $fake->writes ) ), 'Không gọi API nào sửa quảng cáo' );
 
 opl_smoke_post( 'ai_settings', [ 'forget' => '1' ] );

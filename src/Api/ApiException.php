@@ -15,7 +15,7 @@ class ApiException extends SyncException {
 
 	const AUTH_CODES = [ 'error_auth', 'invalid_access_token', 'invalid_acceess_token', 'error_invalid_token', 'error_token', 'invalid_token' ];
 
-	const RATE_CODES = [ 'error_limit', 'error_too_many_request', 'too_many_request', 'error_rate_limit', 'error_frequency' ];
+	const RATE_CODES = [ 'error_limit', 'error_too_many_request', 'too_many_request', 'error_rate_limit', 'error_frequency', 'exceed_partner_api', 'exceed_shop_api', 'exceed_api', 'campaign_level' ];
 
 	const RETRY_CODES = [ 'error_server', 'error_inner', 'error_network', 'error_busy', 'error_system', 'error_unknown', 'error_timeout', 'transport', 'invalid_json', 'empty_body' ];
 

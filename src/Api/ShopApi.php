@@ -505,6 +505,88 @@ final class ShopApi {
 	}
 
 	/**
+	 * Switches of the ads account that can spend more than the budgets say.
+	 *
+	 * @return array{auto_top_up:bool,campaign_surge:bool}
+	 */
+	public function ads_toggles(): array {
+		$data = $this->get( '/api/v2/ads/get_shop_toggle_info' );
+		return [
+			'auto_top_up'    => ! empty( $data['response']['auto_top_up'] ),
+			'campaign_surge' => ! empty( $data['response']['campaign_surge'] ),
+		];
+	}
+
+	/**
+	 * All ads of the shop on one day, hour by hour.
+	 *
+	 * @param string $day d-m-Y.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function ads_hourly( string $day ): array {
+		$data = $this->get( '/api/v2/ads/get_all_cpc_ads_hourly_performance', [ 'performance_date' => $day ] );
+		return self::list_of( $data['response'] ?? [] );
+	}
+
+	/**
+	 * Numbers per campaign: day by day for a range, hour by hour for one day.
+	 *
+	 * @param int[]  $campaign_ids Up to 100 ids.
+	 * @param string $from         d-m-Y.
+	 * @param string $to           d-m-Y, '' = only $from, per hour.
+	 * @return array<int,array<int,array<string,mixed>>> campaign_id => rows.
+	 */
+	public function ads_campaign_report( array $campaign_ids, string $from, string $to = '' ): array {
+		$query = [ 'campaign_id_list' => implode( ',', array_map( 'intval', $campaign_ids ) ) ];
+		$data  = '' === $to
+			? $this->get( '/api/v2/ads/get_product_campaign_hourly_performance', $query + [ 'performance_date' => $from ] )
+			: $this->get(
+				'/api/v2/ads/get_product_campaign_daily_performance',
+				$query + [
+					'start_date' => $from,
+					'end_date'   => $to,
+				]
+			);
+		$out   = [];
+		// Tài liệu ghi "response" là một danh sách shop; nhận cả khi Shopee trả thẳng một shop.
+		$shops = isset( $data['response']['campaign_list'] ) ? [ $data['response'] ] : self::list_of( $data['response'] ?? [] );
+		foreach ( $shops as $shop ) {
+			foreach ( self::list_of( $shop['campaign_list'] ?? [] ) as $campaign ) {
+				$out[ (int) ( $campaign['campaign_id'] ?? 0 ) ] = self::list_of( $campaign['metrics_list'] ?? [] );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The products of the shop-wide GMV Max campaign over a period.
+	 *
+	 * @return array<int,array<string,mixed>> item_id => report.
+	 */
+	public function ads_shop_campaign_items( string $from, string $to ): array {
+		$out = [];
+		for ( $page = 0; $page < 50; $page++ ) {
+			$data = $this->post(
+				'/api/v2/ads/get_gms_item_performance',
+				[
+					'start_date' => $from,
+					'end_date'   => $to,
+					'offset'     => $page * 100,
+					'limit'      => 100,
+				]
+			);
+			$rows = self::list_of( $data['response']['result_list'] ?? [] );
+			foreach ( $rows as $row ) {
+				$out[ (int) ( $row['item_id'] ?? 0 ) ] = is_array( $row['report'] ?? null ) ? $row['report'] : [];
+			}
+			if ( ! $rows || empty( $data['response']['has_next_page'] ) ) {
+				break;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * @return int[] Ids of the product campaigns, up to 5.000.
 	 */
 	public function ads_campaigns(): array {

@@ -1,0 +1,575 @@
+<?php
+/**
+ * "Quảng cáo": what the shop's ads cost and bring in. Reads the plugin's own tables; changes nothing on Shopee.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Admin\Pages;
+
+use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Ads\AdsProbe;
+use Opalina\ShopeeSync\Ads\AdsRepository;
+use Opalina\ShopeeSync\Ads\AdsSync;
+use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Support\Money;
+use Opalina\ShopeeSync\Support\Time;
+use Opalina\ShopeeSync\Sync\Scheduler;
+
+defined( 'ABSPATH' ) || exit;
+
+final class AdsPage extends BasePage {
+
+	const SLUG = 'opl-shopee-ads';
+
+	const VIEWS = [
+		''          => 'Tổng quan',
+		'campaigns' => 'Chiến dịch',
+		'products'  => 'Sản phẩm',
+		'setup'     => 'Thiết lập',
+	];
+
+	const STATUSES = [
+		'ongoing'   => [ 'Đang chạy', 'ok' ],
+		'scheduled' => [ 'Chờ chạy', 'info' ],
+		'paused'    => [ 'Tạm dừng', 'warn' ],
+		'ended'     => [ 'Đã kết thúc', 'muted' ],
+		'closed'    => [ 'Đã đóng', 'muted' ],
+		'deleted'   => [ 'Đã xóa', 'muted' ],
+	];
+
+	const WORDS = [
+		'auto'      => 'Tự động',
+		'manual'    => 'Thủ công',
+		'search'    => 'Tìm kiếm',
+		'discovery' => 'Khám phá',
+		'all'       => 'Tìm kiếm và khám phá',
+	];
+
+	const PROBE_TONES = [
+		'ok'    => 'Đọc được',
+		'muted' => 'Không có',
+		'warn'  => 'Lỗi tạm thời',
+		'bad'   => 'Chưa có quyền',
+	];
+
+	/** @var int */
+	private $shop_id = 0;
+
+	/** @var AdsRepository */
+	private $ads;
+
+	/** @var array<string,mixed> AdsSync::STATE. */
+	private $state = [];
+
+	public function render(): void {
+		$this->guard();
+		$this->shop_id = $this->plugin->report_shop_id();
+		$this->ads     = new AdsRepository();
+		Html::page_start( 'Shopee – Quảng cáo', 'Dịch vụ Hiển thị Shopee' );
+		if ( $this->empty_state() ) {
+			Html::page_end();
+			return;
+		}
+		$this->state = $this->job_state( AdsSync::STATE );
+		$view        = self::param( 'view' );
+		$on          = (bool) $this->plugin->settings()->get( 'ads_sync' );
+		if ( ! $on && '' === $this->ads->coverage( $this->shop_id )['from'] && Caps::can_manage() ) {
+			$view = 'setup'; // Chưa có gì để xem.
+		}
+		$this->tabs( 'campaign' === $view ? 'campaigns' : $view );
+		if ( 'setup' !== $view ) {
+			$this->freshness( $on );
+		}
+		switch ( $view ) {
+			case 'campaigns':
+				$this->campaigns();
+				break;
+			case 'campaign':
+				$this->campaign( (int) self::param( 'id' ) );
+				break;
+			case 'products':
+				$this->products();
+				break;
+			case 'setup':
+				$this->setup( $on );
+				break;
+			default:
+				$this->overview();
+		}
+		Html::page_end();
+	}
+
+	private static function param( string $name ): string {
+		return isset( $_GET[ $name ] ) && is_scalar( $_GET[ $name ] ) ? sanitize_text_field( wp_unslash( $_GET[ $name ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
+	}
+
+	/**
+	 * @return array<string,mixed>
+	 */
+	private function job_state( string $job ): array {
+		$shop = $this->plugin->connected_shop();
+		return $shop ? $this->plugin->state()->get( $shop['env'], (int) $shop['shop_id'], $job ) : [];
+	}
+
+	private function tabs( string $current ): void {
+		echo '<nav class="nav-tab-wrapper opl-tabs">';
+		foreach ( self::VIEWS as $slug => $label ) {
+			if ( 'setup' !== $slug || Caps::can_manage() ) {
+				echo '<a class="nav-tab' . ( $slug === $current ? ' nav-tab-active' : '' ) . '" href="' . esc_url( Html::url( self::SLUG, '' === $slug ? [] : [ 'view' => $slug ] ) ) . '">' . esc_html( $label ) . '</a>';
+			}
+		}
+		echo '</nav>';
+	}
+
+	private function freshness( bool $on ): void {
+		if ( ! $on ) {
+			echo '<div class="notice notice-info inline"><p>Đồng bộ quảng cáo đang tắt, đây là số liệu đã lấy trước đó.</p></div>';
+			return;
+		}
+		$at = (int) ( $this->state['synced_at'] ?? 0 );
+		echo '<p class="opl-muted">' . ( $at ? 'Số liệu lấy lúc ' . Html::date( $at ) . '.' : 'Đang lấy số liệu lần đầu, tải lại trang sau ít phút.' ) . ' Shopee tính đơn cho quảng cáo trong 7 ngày sau khi bấm, nên số của 7 ngày gần nhất còn tăng.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	/* ---------- Tổng quan ---------- */
+
+	private function overview(): void {
+		$range = Html::range();
+		Html::date_filter( self::SLUG, $range );
+		$sum     = $this->ads->totals( $this->shop_id, $range['from'], $range['to'] )[ AdsRepository::SHOP ] ?? [];
+		$rates   = AdsMetrics::rates( $sum );
+		$gross   = (int) $this->queries()->summary( $range['from_ts'], $range['to_ts'] )['gross'];
+		$spent   = (int) ( $sum['expense'] ?? 0 );
+		$today   = Time::format( time(), 'Y-m-d' );
+		$week    = ( $this->ads->totals( $this->shop_id, AdsMetrics::shift( $today, -7 ), AdsMetrics::shift( $today, -1 ) )[ AdsRepository::SHOP ]['expense'] ?? 0 ) / 7;
+		$balance = isset( $this->state['balance'] ) ? (int) $this->state['balance'] : null;
+
+		echo '<div class="opl-kpis">';
+		Html::kpi( 'Đã tiêu', Html::money( $spent ), $gross ? self::decimal( $spent * 100 / $gross, 1 ) . '% doanh số cả shop' : '' );
+		Html::kpi( 'Doanh số từ quảng cáo', Html::money( $sum['gmv'] ?? 0 ), 'Riêng sản phẩm quảng cáo: ' . Money::format( (int) ( $sum['direct_gmv'] ?? 0 ) ) );
+		Html::kpi( 'ROAS', self::decimal( $rates['roas'] ), 'Chưa trừ giá vốn, phí sàn, đơn hủy' );
+		Html::kpi( 'Đơn từ quảng cáo', Html::number( $sum['orders'] ?? 0 ), null === $rates['cpa'] ? '' : 'Mỗi đơn tốn ' . Money::format( $rates['cpa'] ) );
+		Html::kpi( 'Lượt bấm', Html::number( $sum['clicks'] ?? 0 ), null === $rates['ctr'] ? '' : 'CTR ' . self::decimal( $rates['ctr'] ) . '% · mỗi lượt ' . Money::format( $rates['cpc'] ) );
+		Html::kpi( 'Số dư', Html::money( $balance ), $week > 0 && null !== $balance ? 'Đủ khoảng ' . number_format_i18n( floor( $balance / $week ) ) . ' ngày theo mức chi tuần qua' : '' );
+		echo '</div>';
+
+		$switches = array_filter(
+			[
+				empty( $this->state['auto_top_up'] ) ? '' : 'tự nạp tiền khi gần hết',
+				empty( $this->state['campaign_surge'] ) ? '' : 'tự tăng ngân sách ngày sale',
+			]
+		);
+		if ( $switches ) {
+			echo '<div class="notice notice-warning inline"><p>Shop đang bật <strong>' . esc_html( implode( ' và ', $switches ) ) . '</strong> trong Kênh Marketing: có thể tiêu nhiều hơn ngân sách đã đặt.</p></div>';
+		}
+
+		$this->charts( AdsRepository::SHOP, $range );
+		$this->hour_charts( AdsRepository::SHOP, $range );
+		echo '<p class="opl-muted">ROAS = doanh số từ quảng cáo ÷ tiền quảng cáo. Shopee tính cả đơn bị hủy sau đó, nên ROAS thật thấp hơn. Số của từng sản phẩm trong GMV Max toàn shop xem ở tab Sản phẩm.</p>';
+	}
+
+	/**
+	 * Two charts side by side, never two scales in one.
+	 *
+	 * @param array{from:string,to:string} $range Range.
+	 */
+	private function charts( int $campaign_id, array $range ): void {
+		$open  = AdsMetrics::shift( Time::format( time(), 'Y-m-d' ), -AdsMetrics::OPEN_DAYS );
+		$spent = [];
+		$sales = [];
+		foreach ( $this->ads->days( $this->shop_id, $campaign_id, $range['from'], $range['to'] ) as $day => $row ) {
+			$point   = [
+				'label'  => $day,
+				'orders' => $row['orders'],
+			];
+			$spent[] = $point + [ 'value' => Money::major( $row['expense'] ) ];
+			$sales[] = $point + [
+				'value' => Money::major( $row['gmv'] ),
+				'soft'  => $day > $open,
+			];
+		}
+		echo '<div class="opl-grid">';
+		self::chart( 'Tiền quảng cáo theo ngày', 'Tiền quảng cáo', 'Ngày', $spent );
+		self::chart( 'Doanh số từ quảng cáo theo ngày', 'Doanh số', 'Ngày', $sales, 'Cột nhạt: 7 ngày gần nhất, còn tăng.' );
+		echo '</div>';
+	}
+
+	/**
+	 * @param array{from:string,to:string} $range Range.
+	 */
+	private function hour_charts( int $campaign_id, array $range ): void {
+		$spent = [];
+		$sales = [];
+		foreach ( $this->ads->hours( $this->shop_id, $campaign_id, $range['from'], $range['to'] ) as $hour => $row ) {
+			$point   = [
+				'label'  => $hour . 'h',
+				'orders' => $row['orders'],
+			];
+			$spent[] = $point + [ 'value' => Money::major( $row['expense'] ) ];
+			$sales[] = $point + [ 'value' => Money::major( $row['gmv'] ) ];
+		}
+		if ( ! array_sum( array_column( $spent, 'value' ) ) ) {
+			return;
+		}
+		echo '<div class="opl-grid">';
+		self::chart( 'Tiền quảng cáo theo giờ trong ngày', 'Tiền quảng cáo', 'Giờ', $spent, AdsRepository::SHOP === $campaign_id ? '' : 'Số theo giờ của từng chiến dịch có từ ngày bật đồng bộ và giữ ' . AdsRepository::KEEP_HOURS_DAYS . ' ngày.' );
+		self::chart( 'Doanh số theo giờ khách bấm quảng cáo', 'Doanh số', 'Giờ', $sales );
+		echo '</div>';
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $points Points.
+	 */
+	private static function chart( string $title, string $value, string $first, array $points, string $note = '' ): void {
+		echo '<div class="opl-card"><h2>' . esc_html( $title ) . '</h2><div class="opl-chart" data-title="' . esc_attr( $title ) . '" data-value="' . esc_attr( $value ) . '" data-first="' . esc_attr( $first ) . '" data-chart="' . esc_attr( (string) wp_json_encode( $points ) ) . '" data-unit="₫"></div>' . ( '' !== $note ? '<p class="opl-muted">' . esc_html( $note ) . '</p>' : '' ) . '</div>';
+	}
+
+	/* ---------- Chiến dịch ---------- */
+
+	private function campaigns(): void {
+		$range = Html::range();
+		$all   = $this->ads->campaigns( $this->shop_id );
+		$sums  = $this->ads->totals( $this->shop_id, $range['from'], $range['to'] );
+		$only  = self::param( 'status' );
+		$rows  = '' === $only ? $all : array_filter(
+			$all,
+			static function ( array $row ) use ( $only ): bool {
+				return $row['status'] === $only;
+			}
+		);
+		uksort(
+			$rows,
+			static function ( int $a, int $b ) use ( $sums ): int {
+				return [ $sums[ $b ]['expense'] ?? 0, $b ] <=> [ $sums[ $a ]['expense'] ?? 0, $a ];
+			}
+		);
+		Html::date_filter(
+			self::SLUG,
+			$range,
+			array_filter(
+				[
+					'view'   => 'campaigns',
+					'status' => $only,
+				]
+			)
+		);
+		echo '<ul class="subsubsub"><li><a' . ( '' === $only ? ' class="current"' : '' ) . ' href="' . esc_url( self::link( $range, 'campaigns' ) ) . '">Tất cả <span class="count">(' . count( $all ) . ')</span></a></li>';
+		foreach ( array_count_values( array_column( $all, 'status' ) ) as $status => $number ) {
+			echo '<li> | <a' . ( $status === $only ? ' class="current"' : '' ) . ' href="' . esc_url( self::link( $range, 'campaigns', [ 'status' => $status ] ) ) . '">' . esc_html( self::STATUSES[ $status ][0] ?? $status ) . ' <span class="count">(' . (int) $number . ')</span></a></li>';
+		}
+		echo '</ul><table class="widefat striped opl-ads"><thead><tr><th>Chiến dịch</th><th>Trạng thái</th><th class="num">Ngân sách/ngày</th><th class="num">ROAS mục tiêu</th><th class="num">ROAS đạt được</th><th class="num">Đã tiêu</th><th class="num">Doanh số</th><th class="num">Đơn</th><th class="num">Tiền mỗi đơn</th><th class="num">Bấm (CTR)</th></tr></thead><tbody>';
+		foreach ( $rows as $id => $row ) {
+			$sum   = $sums[ $id ] ?? [];
+			$rates = AdsMetrics::rates( $sum );
+			echo '<tr><td><a href="' . esc_url( self::link( $range, 'campaign', [ 'id' => $id ] ) ) . '"><strong>' . esc_html( self::name( $row, $id ) ) . '</strong></a><br><span class="opl-muted">' . esc_html( self::kind( $row ) ) . '</span></td>';
+			echo '<td>' . wp_kses_post( self::status( $row['status'] ) ) . '</td><td class="num">' . esc_html( self::budget( $row['budget'] ) ) . '</td><td class="num">' . esc_html( self::target( $row ) ) . '</td><td class="num">' . esc_html( self::decimal( $rates['roas'] ) ) . '</td>';
+			echo '<td class="num">' . Html::money( $sum['expense'] ?? 0 ) . '</td><td class="num">' . Html::money( $sum['gmv'] ?? 0 ) . '</td><td class="num">' . Html::number( $sum['orders'] ?? 0 ) . '</td><td class="num">' . Html::money( $rates['cpa'] ) . '</td><td class="num">' . esc_html( self::clicks( $sum, $rates ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
+		}
+		if ( ! $rows ) {
+			echo '<tr><td colspan="10">Không có chiến dịch nào.</td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	private function campaign( int $id ): void {
+		$row = $this->ads->campaign( $this->shop_id, $id );
+		if ( ! $row ) {
+			echo '<div class="opl-empty"><h2>Không có chiến dịch này</h2></div>';
+			return;
+		}
+		$range = Html::range();
+		$sum   = $this->ads->totals( $this->shop_id, $range['from'], $range['to'] )[ $id ] ?? [];
+		$rates = AdsMetrics::rates( $sum );
+		echo '<p><a href="' . esc_url( self::link( $range, 'campaigns' ) ) . '">← Mọi chiến dịch</a></p><h2>' . esc_html( self::name( $row, $id ) ) . ' ' . wp_kses_post( self::status( $row['status'] ) ) . '</h2>';
+		Html::date_filter(
+			self::SLUG,
+			$range,
+			[
+				'view' => 'campaign',
+				'id'   => (string) $id,
+			]
+		);
+		echo '<div class="opl-kpis">';
+		Html::kpi( 'Đã tiêu', Html::money( $sum['expense'] ?? 0 ), 'Ngân sách/ngày: ' . self::budget( $row['budget'] ) );
+		Html::kpi( 'Doanh số', Html::money( $sum['gmv'] ?? 0 ), 'Riêng sản phẩm này: ' . Money::format( (int) ( $sum['direct_gmv'] ?? 0 ) ) );
+		Html::kpi( 'ROAS', self::decimal( $rates['roas'] ), null === $row['roas_target'] ? 'Không đặt mục tiêu' : 'Mục tiêu ' . self::target( $row ) );
+		Html::kpi( 'Đơn', Html::number( $sum['orders'] ?? 0 ), null === $rates['cpa'] ? '' : 'Mỗi đơn tốn ' . Money::format( $rates['cpa'] ) );
+		Html::kpi( 'Lượt xem', Html::number( $sum['views'] ?? 0 ), null === $rates['ctr'] ? '' : 'CTR ' . self::decimal( $rates['ctr'] ) . '%' );
+		Html::kpi( 'Lượt bấm', Html::number( $sum['clicks'] ?? 0 ), null === $rates['cr'] ? '' : 'Tỷ lệ mua ' . self::decimal( $rates['cr'] ) . '% · mỗi lượt ' . Money::format( $rates['cpc'] ) );
+		echo '</div>';
+		$this->charts( $id, $range );
+		$this->hour_charts( $id, $range );
+		echo '<div class="opl-grid">';
+		$this->campaign_settings( $id, $row );
+		$this->campaign_changes( $id, (int) $row['first_at'] );
+		echo '</div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $row Campaign.
+	 */
+	private function campaign_settings( int $id, array $row ): void {
+		$items = self::ids( $row['items'] );
+		$names = $this->ads->products( $this->shop_id, $items );
+		$list  = [];
+		foreach ( $items as $item_id ) {
+			$list[] = esc_html( $names[ $item_id ]['item_name'] ?? 'Sản phẩm ' . $item_id );
+		}
+		echo '<div class="opl-card"><h2>Cài đặt hiện tại</h2>';
+		Html::kv(
+			[
+				'Loại'          => esc_html( self::kind( $row ) ),
+				'Ngân sách'     => esc_html( self::budget( $row['budget'] ) ),
+				'ROAS mục tiêu' => esc_html( self::target( $row ) ),
+				'Thời gian'     => Html::date( $row['start_at'], 'd/m/Y' ) . ' – ' . ( (int) $row['end_at'] ? Html::date( $row['end_at'], 'd/m/Y' ) : 'không hạn' ),
+				'Sản phẩm'      => $list ? implode( '<br>', $list ) : '—',
+				'Từ khóa'       => '' !== (string) $row['keywords'] ? str_replace( '; ', '<br>', esc_html( $row['keywords'] ) ) : '—',
+				'Mã chiến dịch' => esc_html( (string) $id ),
+			]
+		);
+		echo '</div>';
+	}
+
+	private function campaign_changes( int $id, int $since ): void {
+		$changes = $this->ads->changes( $this->shop_id, $id );
+		echo '<div class="opl-card"><h2>Lịch sử thay đổi</h2>';
+		if ( ! $changes ) {
+			echo '<p class="opl-muted">Chưa thấy thay đổi nào từ ' . Html::date( $since, 'd/m/Y' ) . ', ngày plugin bắt đầu theo dõi chiến dịch này.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			return;
+		}
+		echo '<table class="widefat striped"><thead><tr><th>Lúc</th><th>Mục</th><th>Cũ</th><th>Mới</th></tr></thead><tbody>';
+		foreach ( $changes as $change ) {
+			echo '<tr><td>' . Html::date( $change['changed_at'] ) . '</td><td>' . esc_html( AdsRepository::WATCHED[ $change['field'] ] ?? $change['field'] ) . '</td><td>' . esc_html( self::value( $change['field'], (string) $change['old_value'] ) ) . '</td><td>' . esc_html( self::value( $change['field'], (string) $change['new_value'] ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		echo '</tbody></table></div>';
+	}
+
+	/* ---------- Sản phẩm ---------- */
+
+	private function products(): void {
+		$range = Html::range();
+		Html::date_filter( self::SLUG, $range, [ 'view' => 'products' ] );
+		$sums = $this->ads->totals( $this->shop_id, $range['from'], $range['to'] );
+		$rows = [];
+		foreach ( $this->ads->campaigns( $this->shop_id ) as $id => $campaign ) {
+			$items = self::ids( $campaign['items'] );
+			if ( 1 !== count( $items ) || empty( $sums[ $id ] ) ) {
+				continue; // Chiến dịch nhiều sản phẩm: Shopee không chia số theo sản phẩm.
+			}
+			foreach ( AdsMetrics::FIELDS as $field ) {
+				$rows[ $items[0] ][ $field ] = ( $rows[ $items[0] ][ $field ] ?? 0 ) + $sums[ $id ][ $field ];
+			}
+		}
+		echo '<div class="opl-card"><h2>Sản phẩm có chiến dịch riêng</h2><p>Cộng mọi chiến dịch của cùng một sản phẩm trong khoảng ngày đã chọn. "Đơn cả shop" là đơn thật của sản phẩm đó, gồm cả đơn không từ quảng cáo.</p>';
+		$this->product_table( $rows, $this->queries()->sales_by_item( $range['from_ts'], $range['to_ts'] ) );
+		echo '</div>';
+
+		$items = $this->ads->items( $this->shop_id, AdsSync::ITEM_WINDOWS[1] );
+		if ( '' === $items['day'] ) {
+			return;
+		}
+		$total = $items['rows'][0] ?? [];
+		unset( $items['rows'][0] );
+		[ $from_ts, $to_ts ] = Time::day_range( AdsMetrics::shift( $items['day'], 1 - AdsSync::ITEM_WINDOWS[1] ), $items['day'] );
+		echo '<div class="opl-card"><h2>GMV Max toàn shop, ' . (int) AdsSync::ITEM_WINDOWS[1] . ' ngày tới ' . Html::date( $to_ts, 'd/m/Y' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<p>Cả chiến dịch: tiêu <strong>' . Html::money( $total['expense'] ?? 0 ) . '</strong>, doanh số <strong>' . Html::money( $total['gmv'] ?? 0 ) . '</strong>, ROAS <strong>' . esc_html( self::decimal( AdsMetrics::rates( $total )['roas'] ) ) . '</strong>. Sản phẩm ăn nhiều tiền xếp trước. Shopee chỉ cho số theo kỳ, không theo từng ngày.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$this->product_table( $items['rows'], $this->queries()->sales_by_item( $from_ts, $to_ts ) );
+		echo '</div>';
+	}
+
+	/**
+	 * @param array<int,array<string,int>>                             $rows  item_id => AdsMetrics::FIELDS.
+	 * @param array<int,array{orders:int,units:int,revenue:int}> $sales Queries::sales_by_item().
+	 */
+	private function product_table( array $rows, array $sales ): void {
+		uasort(
+			$rows,
+			static function ( array $a, array $b ): int {
+				return $b['expense'] <=> $a['expense'];
+			}
+		);
+		$products = $this->ads->products( $this->shop_id, array_keys( $rows ) );
+		echo '<table class="widefat striped opl-ads"><thead><tr><th>Sản phẩm</th><th class="num">Đã tiêu</th><th class="num">Doanh số QC</th><th class="num">ROAS</th><th class="num">Đơn QC</th><th class="num">Tiền mỗi đơn</th><th class="num">Bấm (CTR)</th><th class="num">Tỷ lệ mua</th><th class="num">Đơn cả shop</th><th class="num">Tồn</th></tr></thead><tbody>';
+		foreach ( $rows as $item_id => $row ) {
+			$rates = AdsMetrics::rates( $row );
+			echo '<tr><td><strong>' . esc_html( $products[ $item_id ]['item_name'] ?? 'Sản phẩm ' . $item_id ) . '</strong><br><span class="opl-muted">' . (int) $item_id . '</span></td><td class="num">' . Html::money( $row['expense'] ) . '</td><td class="num">' . Html::money( $row['gmv'] ) . '</td><td class="num">' . esc_html( self::decimal( $rates['roas'] ) ) . '</td><td class="num">' . Html::number( $row['orders'] ) . '</td><td class="num">' . Html::money( $rates['cpa'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
+			echo '<td class="num">' . esc_html( self::clicks( $row, $rates ) ) . '</td><td class="num">' . esc_html( null === $rates['cr'] ? '—' : self::decimal( $rates['cr'] ) . '%' ) . '</td><td class="num">' . Html::number( $sales[ $item_id ]['orders'] ?? 0 ) . '</td><td class="num">' . Html::number( $products[ $item_id ]['stock_total'] ?? null ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
+		}
+		if ( ! $rows ) {
+			echo '<tr><td colspan="10">Không có số liệu trong khoảng này.</td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/* ---------- Thiết lập ---------- */
+
+	private function setup( bool $on ): void {
+		$this->guard( Caps::MANAGE );
+		echo '<div class="opl-card' . ( $on ? ' opl-card--active' : '' ) . '"><h2>Đồng bộ quảng cáo ' . wp_kses_post( Html::badge( $on ? 'Đang bật' : 'Đang tắt', $on ? 'ok' : 'muted' ) ) . '</h2>';
+		echo '<p>Mỗi giờ lấy số dư, chiến dịch và hiệu quả từ Dịch vụ Hiển thị Shopee. <strong>Chỉ đọc</strong>: plugin không sửa chiến dịch và không tiêu tiền.</p>';
+		if ( $on ) {
+			$this->progress();
+			Html::form_start( 'opl_shopee_ads_refresh', 'opl-inline' );
+			submit_button( 'Lấy số mới ngay', 'primary', '', false );
+			echo '</form>';
+			Html::form_start( 'opl_shopee_ads_settings', 'opl-inline' );
+			echo '<button type="submit" class="button" name="go" value="off">Tắt đồng bộ</button></form>';
+		} else {
+			Html::form_start( 'opl_shopee_ads_settings' );
+			echo '<p><button type="submit" class="button button-primary" name="go" value="on">Bật đồng bộ quảng cáo</button> <span class="opl-muted">Plugin kiểm tra quyền trước khi bật.</span></p></form>';
+		}
+		echo '</div>';
+		$this->limits();
+		$this->permission();
+	}
+
+	private function progress(): void {
+		$cover = $this->ads->coverage( $this->shop_id );
+		$last  = $this->plugin->scheduler()->status( Scheduler::H_ADS );
+		$gmv   = $this->state['gmv_max'] ?? null;
+		Html::kv(
+			[
+				'Lấy xong lúc'      => Html::date( $this->state['synced_at'] ?? 0 ),
+				'Số liệu đã có'     => '' === $cover['from'] ? '—' : 'Từ ' . esc_html( self::day( $cover['from'] ) . ' tới ' . self::day( $cover['to'] ) ),
+				'Lịch sử 6 tháng'   => empty( $this->job_state( AdsSync::BACKFILL )['done'] ) ? 'Đang lấy dần ở nền' : 'Đã lấy xong',
+				'GMV Max toàn shop' => null === $gmv ? '—' : ( $gmv ? 'Có' : 'Shop không dùng' ),
+				'Lỗi gần nhất'      => 'error' === ( $last['status'] ?? '' ) ? esc_html( (string) $last['message'] ) : 'Không có',
+			]
+		);
+		echo '<p></p>';
+	}
+
+	private function limits(): void {
+		echo '<div class="opl-card"><h2>Hạn mức chi</h2><p>Vượt hạn mức thì plugin báo trên trang quản trị và qua email. Để trống nếu không cần. Ở giai đoạn này plugin <strong>chỉ nhắc, không tự dừng</strong> chiến dịch.</p>';
+		Html::form_start( 'opl_shopee_ads_settings' );
+		echo '<table class="form-table"><tbody>';
+		foreach ( [
+			'ads_cap_day'   => 'Cao nhất mỗi ngày',
+			'ads_cap_month' => 'Cao nhất mỗi tháng',
+		] as $key => $label ) {
+			$value = (int) $this->plugin->settings()->get( $key );
+			echo '<tr><th scope="row"><label for="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td><input type="text" inputmode="numeric" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ? number_format( $value, 0, ',', '.' ) : '' ) . '" placeholder="Không giới hạn"> ₫</td></tr>';
+		}
+		echo '</tbody></table><p><button type="submit" class="button" name="go" value="save">Lưu hạn mức</button></p></form></div>';
+	}
+
+	private function permission(): void {
+		$last = get_option( AdsProbe::OPTION, [] );
+		$rows = is_array( $last ) && is_array( $last['rows'] ?? null ) ? $last['rows'] : [];
+		echo '<div class="opl-card"><h2>Quyền của app</h2>';
+		if ( $rows ) {
+			echo '<table class="widefat striped"><tbody>';
+			foreach ( $rows as $row ) {
+				echo '<tr><td>' . wp_kses_post( Html::badge( self::PROBE_TONES[ $row['tone'] ] ?? '', (string) $row['tone'] ) ) . '</td><th scope="row">' . esc_html( $row['label'] ) . '</th><td>' . esc_html( $row['text'] ) . '</td></tr>';
+			}
+			echo '</tbody></table><p class="opl-muted">Kiểm tra lúc ' . Html::date( (int) $last['at'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		if ( in_array( AdsProbe::NO_PERMISSION, array_column( $rows, 'tone' ), true ) ) {
+			echo '<ol><li>Mở Shopee Open Platform Console → App của shop, kiểm tra app có nhóm quyền <strong>Ads</strong>.</li><li>Cập nhật đoạn giới thiệu app theo hướng dẫn cài đặt, mục 2.2.</li><li>Vào <a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '">Cài đặt</a>, bấm <strong>Kết nối lại</strong> để shop cấp quyền mới.</li><li>Bấm kiểm tra lại ở đây.</li></ol>';
+		}
+		Html::form_start( 'opl_shopee_ads_probe' );
+		submit_button( $rows ? 'Kiểm tra lại' : 'Kiểm tra quyền quảng cáo', 'secondary', '', false );
+		echo '</form></div>';
+	}
+
+	/* ---------- Cách viết ---------- */
+
+	/**
+	 * @param array{from:string,to:string} $range Range to keep.
+	 * @param array<string,scalar>         $args  More query args.
+	 */
+	private static function link( array $range, string $view, array $args = [] ): string {
+		$keep = [
+			'view' => $view,
+			'from' => $range['from'],
+			'to'   => $range['to'],
+		];
+		return Html::url( self::SLUG, $keep + $args );
+	}
+
+	/** "2026-12-16" → "16/12/2026". */
+	private static function day( string $day ): string {
+		return str_replace( '-', '/', AdsMetrics::api_day( $day ) );
+	}
+
+	private static function decimal( ?float $value, int $decimals = 2 ): string {
+		return null === $value ? '—' : number_format_i18n( $value, $decimals );
+	}
+
+	/**
+	 * @param array<string,mixed> $row Campaign.
+	 */
+	private static function target( array $row ): string {
+		return self::decimal( null === $row['roas_target'] ? null : (float) $row['roas_target'] );
+	}
+
+	/**
+	 * @param array<string,int>                $sum   Sums.
+	 * @param array<string,float|int|null> $rates AdsMetrics::rates().
+	 */
+	private static function clicks( array $sum, array $rates ): string {
+		return number_format_i18n( $sum['clicks'] ?? 0 ) . ( null === $rates['ctr'] ? '' : ' (' . self::decimal( (float) $rates['ctr'] ) . '%)' );
+	}
+
+	/**
+	 * @param array<string,mixed> $row Campaign.
+	 */
+	private static function name( array $row, int $id ): string {
+		return '' !== $row['name'] ? $row['name'] : 'Chiến dịch ' . $id;
+	}
+
+	private static function status( string $status ): string {
+		$known = self::STATUSES[ $status ] ?? [ '' !== $status ? $status : 'Chưa rõ', 'muted' ];
+		return Html::badge( $known[0], $known[1] );
+	}
+
+	/**
+	 * @param mixed $minor Minor units; 0 = no limit, null = Shopee does not say.
+	 */
+	private static function budget( $minor ): string {
+		return null === $minor ? '—' : ( 0 === (int) $minor ? 'Không giới hạn' : Money::format( (int) $minor ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $row Campaign.
+	 */
+	private static function kind( array $row ): string {
+		return implode(
+			' · ',
+			array_filter(
+				[
+					'' !== $row['bidding'] ? 'Đặt giá ' . mb_strtolower( self::WORDS[ $row['bidding'] ] ?? $row['bidding'] ) : '',
+					self::WORDS[ $row['placement'] ] ?? $row['placement'],
+					'auto' === $row['ad_type'] ? 'Shopee chọn sản phẩm' : '',
+				]
+			)
+		);
+	}
+
+	/** A value of the change history, as the owner would write it. */
+	private static function value( string $field, string $value ): string {
+		switch ( $field ) {
+			case 'budget':
+				return self::budget( '' === $value ? null : $value );
+			case 'roas_target':
+				return self::decimal( '' === $value ? null : (float) $value );
+			case 'status':
+				return self::STATUSES[ $value ][0] ?? $value;
+			case 'bidding':
+			case 'placement':
+				return self::WORDS[ $value ] ?? $value;
+			case 'end_at':
+				return (int) $value ? Time::format( (int) $value, 'd/m/Y' ) : 'không hạn';
+		}
+		return '' === $value ? '—' : $value;
+	}
+
+	/**
+	 * @param mixed $list "1,2,3".
+	 * @return int[]
+	 */
+	private static function ids( $list ): array {
+		return array_values( array_filter( array_map( 'intval', explode( ',', (string) $list ) ) ) );
+	}
+}

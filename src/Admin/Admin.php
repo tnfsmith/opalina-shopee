@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync\Admin;
 
+use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
 use Opalina\ShopeeSync\Admin\Pages\DashboardPage;
@@ -44,6 +45,7 @@ final class Admin {
 		add_filter( 'plugin_action_links_' . plugin_basename( OPL_SHOPEE_FILE ), [ $this, 'action_links' ] );
 		( new Actions( $this->plugin ) )->register();
 		( new CatalogActions( $this->plugin ) )->register();
+		( new AdsActions( $this->plugin ) )->register();
 	}
 
 	public function menu(): void {
@@ -54,6 +56,7 @@ final class Admin {
 			self::SLUG . '-products' => [ 'Sản phẩm', Caps::VIEW_REPORTS, [ new ProductsPage( $this->plugin ), 'render' ] ],
 			CatalogPage::SLUG        => [ 'Ghép 2 sàn', Caps::MANAGE, [ new CatalogPage( $this->plugin ), 'render' ] ],
 			StockPage::SLUG          => [ 'Tồn kho', Caps::MANAGE, [ new StockPage( $this->plugin ), 'render' ] ],
+			AdsPage::SLUG            => [ 'Quảng cáo', Caps::VIEW_REPORTS, [ new AdsPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-finance'  => [ 'Tài chính', Caps::VIEW_REPORTS, [ new FinancePage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-returns'  => [ 'Trả hàng', Caps::VIEW_REPORTS, [ new ReturnsPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-sync'     => [ 'Đồng bộ', Caps::MANAGE, [ new SyncPage( $this->plugin ), 'render' ] ],
