@@ -43,7 +43,7 @@ Redirect URL Domain phải trùng **chính xác** với **Settings → General �
 |---|---|
 | Live version of your business product's URL | `https://opalina.vn/wp-admin/admin.php?page=opl-shopee` |
 | Test Username / Test Password (không bắt buộc) | Để trống. Nếu Shopee yêu cầu thì tạo tài khoản xem báo cáo tạm thời (xem bên dưới), duyệt xong thì xóa. |
-| Brief Introduction (≤ 500 ký tự) | Đoạn tiếng Anh bên dưới (484 ký tự). |
+| Brief Introduction (≤ 500 ký tự) | Đoạn tiếng Anh bên dưới (479 ký tự). |
 | Your client user interface screenshot | Ảnh trang **Shopee Sync → Tổng quan** và **Đơn hàng** đã có dữ liệu Sandbox. |
 | Test Redirect URL Domain | Giữ như mục 2.1. |
 | Live Redirect URL Domain | `https://opalina.vn` (cùng quy tắc với mục 2.1). |
@@ -53,10 +53,10 @@ Redirect URL Domain phải trùng **chính xác** với **Settings → General �
 Brief Introduction:
 
 ```text
-Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used only by Opalina's own Shopee shop on our website opalina.vn. It syncs our shop info, products, orders, income and returns into our own database for reports, updates the stock of selected SKUs from WooCommerce, and lists our own products on Shopee after staff approval. It never changes orders, shipping, or prices of existing listings. Keys and tokens are stored encrypted, and only our staff can access it.
+Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used only by Opalina's own Shopee shop on our website opalina.vn. It reads our shop info, products, orders, income, returns and ads performance into our own database for reports, updates the stock of selected SKUs, and lists our own products after staff approval. It never changes orders, shipping, ads, or prices of existing listings. Keys and tokens are stored encrypted, and only our staff can access it.
 ```
 
-Các đoạn giới thiệu cũ ghi plugin chỉ đọc (trước 0.14.0) hoặc không bao giờ sửa sản phẩm (0.14.0). App đã duyệt với đoạn cũ thì cập nhật lại đoạn này trong Console **trước khi** bật đồng bộ tồn kho (mục 16) hoặc đưa sản phẩm lên Shopee (mục 17).
+Các đoạn giới thiệu cũ ghi plugin chỉ đọc (trước 0.14.0) hoặc không bao giờ sửa sản phẩm (0.14.0). App đã duyệt với đoạn cũ thì cập nhật lại đoạn này trong Console **trước khi** bật đồng bộ tồn kho (mục 16) hoặc đưa sản phẩm lên Shopee (mục 17). Từ 0.17.0 đoạn này có thêm phần đọc số liệu quảng cáo.
 
 **Quyền PII người mua.**
 
@@ -454,11 +454,17 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 - Thêm phân loại vào Woo chỉ làm được khi sản phẩm Woo có biến thể và hai bên có đúng một nhóm phân loại.
 - Shopee cần đủ mọi tổ hợp phân loại, tối đa 2 nhóm và 50 phân loại. Tên phân loại bị giới hạn độ dài (thường 20 ký tự) nên plugin rút gọn và báo lại.
 - Ngành hàng bắt buộc mã vạch GTIN chưa hỗ trợ.
-- Video, bảng size và ảnh trong mô tả Shopee không được mang sang.
+- Video và ảnh trong mô tả Shopee không được mang sang. Bảng size (từ 0.17.0) dùng lại của sản phẩm cùng ngành đang có trên shop; shop chưa có bảng size nào thì tạo một lần trong Kênh Người Bán.
 - Sau khi tạo, nội dung hai bên độc lập: sửa bài ở sàn này không đổi bài ở sàn kia. Plugin giữ giống nhau SKU và tồn kho.
 - Đổi SKU trên Shopee thì sổ kế toán dùng SKU mới cho các đơn đặt từ lúc đó.
 
 WP-CLI: `wp opalina-shopee sync catalog` chạy ngay các bản nháp đang chờ.
+
+### 17.4. Shopee chấm bài (từ 0.17.0)
+
+Tab **Shopee chấm bài** hỏi Shopee chất lượng từng bài đăng: Xuất sắc, Đạt hay Cần cải thiện, còn thiếu gì (ảnh, thuộc tính, bảng size, video…), bài nào vi phạm hoặc bị hạ hiển thị và hạn sửa. Bấm **Chấm lại ngay** để lấy kết quả mới; plugin chỉ đọc, sửa bài trong Kênh Người Bán. Nên xem tab này sau khi đăng sản phẩm mới và trước khi chạy quảng cáo.
+
+Plugin đưa được gì lên Shopee, còn thiếu gì và vì sao: `docs/API-SHOPEE.md`.
 
 ## 18. Cấu hình AI (từ 0.15.0)
 
@@ -466,13 +472,25 @@ Trang **Shopee Sync → Cấu hình AI**. Không có AI thì mọi thứ ở m�
 
 1. Mở trang quản lý 9Router, mục API keys, tạo một khóa cho plugin.
 2. Dán khóa vào ô **Khóa API**. Địa chỉ điền sẵn là `https://9router.aivnd.com/v1`. Không gửi khóa qua chat hay email.
-3. Bấm **Lưu và kiểm tra** để tải danh sách model, chọn model, đánh dấu **Dùng AI**, bấm **Lưu và kiểm tra** lần nữa. Thấy "AI trả lời sau … giây" là xong.
+3. Bấm **Test model** (ngay sau ô Model) để tải danh sách model, chọn model rồi bấm **Test model** lần nữa. Mọi dòng có dấu ✓ là được.
+4. Đánh dấu **Dùng AI**, bấm **Lưu và kiểm tra**.
+
+**Test model (từ 0.17.0)** thử đúng các giá trị đang điền trên trang, chưa cần lưu: kết nối, model nào thật sự trả lời (combo của 9Router có thể chuyển sang model khác), context, mức suy luận có được cổng nhận không, và độ dài có đủ cho một bài sản phẩm không. Khóa đã lưu chỉ được gửi tới máy chủ đã lưu; đổi địa chỉ thì phải dán khóa mới.
+
+**Context và mức suy luận (từ 0.17.0).**
+
+| Ô | Nên để | Khi nào đổi |
+|---|---|---|
+| Context | **Tự động theo model** | Model nhỏ chạy tại chỗ thì chọn 32K hoặc 64K. Một bài đầy đủ cần khoảng 4–6K token để viết, cộng phần dữ liệu gửi đi và phần suy luận |
+| Mức suy luận | **Tự động** | Bài khó hoặc muốn rà soát kỹ thì Vừa hoặc Cao. Rất cao và Tối đa chậm, tốn token, hiếm khi làm bài hay hơn |
+
+Suy luận tính chung vào độ dài trả lời, nên plugin tự chừa thêm chỗ theo mức đã chọn. Mức càng cao thì chờ càng lâu (tối đa 14 phút); máy chủ có giới hạn thời gian chạy PHP ngắn thì lượt viết có thể bị ngắt, khi đó hạ mức suy luận.
 
 **Gọi 9Router qua mạng LAN (từ 0.15.1).** Khi website và 9Router cùng máy chủ hoặc cùng mạng, có thể gọi thẳng bằng IP nội bộ, nhanh hơn và không đi ra Internet:
 
 1. Điền địa chỉ, ví dụ `http://192.168.1.201:20128/v1`.
 2. Đánh dấu **Cho phép gọi trong mạng LAN bằng http hoặc https**.
-3. Dán khóa API (9Router vẫn đòi khóa khi gọi từ máy khác trong LAN), bấm **Lưu và kiểm tra**.
+3. Dán khóa API (9Router vẫn đòi khóa khi gọi từ máy khác trong LAN), bấm **Test model**, rồi **Lưu và kiểm tra**.
 
 `http` chỉ dùng được cho IP nội bộ (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 127.x.x.x) và tên máy nội bộ, để khóa không đi qua Internet dạng chữ thường. Báo "Không kết nối được" thì kiểm tra từ chính máy chủ website: `curl http://192.168.1.201:20128/api/health` phải trả `{"ok":true}`; không được thì xem lại IP, cổng và tường lửa. Nên đặt IP tĩnh cho máy chạy 9Router.
 

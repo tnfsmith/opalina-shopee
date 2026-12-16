@@ -9,12 +9,14 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\Drafter;
 use Opalina\ShopeeSync\Catalog\DraftInput;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
+use Opalina\ShopeeSync\Catalog\ListingCheck;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\SkuMerge;
@@ -31,9 +33,10 @@ final class CatalogActions extends FormHandler {
 	const MAX_ROWS = 50;
 
 	public function register(): void {
-		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
+		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_check', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
+		add_action( 'wp_ajax_opl_shopee_ai_test', [ $this, 'ai_test' ] );
 	}
 
 	/**
@@ -370,6 +373,24 @@ final class CatalogActions extends FormHandler {
 		return $out;
 	}
 
+	/** Ask Shopee what it thinks of every listing. */
+	public function catalog_check(): void {
+		$this->guard( 'opl_shopee_catalog_check' );
+		$url     = Html::url( CatalogPage::SLUG, [ 'view' => 'quality' ] );
+		$shop_id = $this->shop_id();
+		$blocker = $this->plugin->sync_blocker();
+		try {
+			if ( '' !== $blocker ) {
+				throw new SyncException( $blocker );
+			}
+			$rows = ListingCheck::ask( $this->plugin->context()->api, array_keys( ( new ShopeeCatalog() )->items( $shop_id ) ) );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', 'Chưa lấy được kết quả chấm bài. ' . $e->getMessage(), $url );
+		}
+		ListingCheck::save( $shop_id, $rows );
+		$this->back_to( 'success', 'Đã lấy kết quả chấm ' . count( $rows ) . ' sản phẩm từ Shopee.', $url );
+	}
+
 	public function catalog_settings(): void {
 		$this->guard( 'opl_shopee_catalog_settings' );
 		$post   = self::post();
@@ -417,30 +438,34 @@ final class CatalogActions extends FormHandler {
 				$this->plugin->logger()->warning( 'ai', self::user() . ' đã xóa khóa AI.' );
 				$this->back( 'success', 'Đã xóa khóa AI và tắt AI.', 'ai' );
 			}
-			$typed   = trim( (string) ( $post['ai_url'] ?? '' ) );
-			$lan     = ! empty( $post['ai_lan'] );
-			$problem = AiConfig::problem( $typed, $lan );
+			$typed   = self::typed_ai( $post );
+			$problem = AiConfig::problem( $typed['url'], $typed['lan'] );
 			if ( '' !== $problem ) {
 				throw new SyncException( $problem );
 			}
-			if ( wp_parse_url( $config->url(), PHP_URL_HOST ) !== wp_parse_url( AiConfig::sanitize_url( $typed, $lan ), PHP_URL_HOST ) ) {
+			if ( wp_parse_url( $config->url(), PHP_URL_HOST ) !== wp_parse_url( AiConfig::sanitize_url( $typed['url'], $typed['lan'] ), PHP_URL_HOST ) ) {
 				$config->save_key( '' ); // Khóa của máy chủ cũ không được gửi sang máy chủ mới. Xóa trước khi đổi địa chỉ.
 			}
 			$this->plugin->settings()->update(
 				[
-					'ai_enabled' => ! empty( $post['ai_enabled'] ),
-					'ai_lan'     => $lan,
-					'ai_url'     => $typed,
-					'ai_model'   => trim( (string) ( $post['ai_model'] ?? '' ) ),
+					'ai_enabled'   => ! empty( $post['ai_enabled'] ),
+					'ai_lan'       => $typed['lan'],
+					'ai_url'       => $typed['url'],
+					'ai_model'     => $typed['model'],
+					'ai_context'   => $typed['context'],
+					'ai_reasoning' => $typed['reasoning'],
 				]
 			);
-			$key = trim( (string) ( $post['ai_key'] ?? '' ) ); // Không làm sạch: save_key() chỉ nhận ký tự in được.
-			if ( '' !== $key ) {
-				$config->save_key( $key );
+			if ( '' !== $typed['key'] ) {
+				$config->save_key( $typed['key'] );
 			}
 			$this->plugin->logger()->info( 'ai', self::user() . ' đã lưu cấu hình AI (' . $config->url() . ').' );
 			if ( isset( $post['test'] ) ) {
-				$this->back( 'success', $this->test_ai(), 'ai' );
+				$result = [];
+				foreach ( AiCheck::run( $config, array_merge( $typed, [ 'key' => '' ] ) ) as $row ) {
+					$result[] = $row['label'] . ': ' . $row['text'];
+				}
+				$this->back( 'success', 'Đã lưu. ' . implode( ' ', $result ), 'ai' );
 			}
 		} catch ( SyncException $e ) {
 			$this->back( 'error', $e->getMessage(), 'ai' );
@@ -449,19 +474,42 @@ final class CatalogActions extends FormHandler {
 	}
 
 	/**
-	 * @return string Result for the owner.
-	 * @throws SyncException When the gateway or the model does not answer.
+	 * @param array<string,mixed> $post Settings form.
+	 * @return array{url:string,lan:bool,key:string,model:string,context:int,reasoning:string}
 	 */
-	private function test_ai(): string {
-		$config = $this->plugin->ai();
-		$client = $config->client();
-		$models = $client->models();
-		update_option( AiPage::MODELS_OPTION, $models, false );
-		if ( '' === $config->model() ) {
-			return 'Kết nối được, có ' . count( $models ) . ' model. Chọn một model rồi bấm Lưu và kiểm tra lần nữa.';
+	private static function typed_ai( array $post ): array {
+		$text = static function ( string $key ) use ( $post ): string {
+			return is_scalar( $post[ $key ] ?? null ) ? trim( (string) $post[ $key ] ) : '';
+		};
+		return [
+			'url'       => $text( 'ai_url' ),
+			'lan'       => ! empty( $post['ai_lan'] ),
+			'key'       => $text( 'ai_key' ), // Không làm sạch: khóa chỉ được gửi trong tiêu đề Authorization.
+			'model'     => $text( 'ai_model' ),
+			'context'   => absint( $text( 'ai_context' ) ),
+			'reasoning' => sanitize_key( $text( 'ai_reasoning' ) ),
+		];
+	}
+
+	/** "Test model" next to the model field: tries the values on the page without saving them. */
+	public function ai_test(): void {
+		$this->guard( 'opl_shopee_ai_settings' );
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( 2 * AiCheck::TIMEOUT + 60 );
 		}
-		$started = microtime( true );
-		$answer  = $client->chat( 'Bạn trả lời bằng tiếng Việt, ngắn gọn.', 'Trả lời đúng một câu: "Kết nối thành công".', 500, 60 );
-		return 'AI trả lời sau ' . number_format_i18n( microtime( true ) - $started, 1 ) . ' giây: "' . mb_substr( $answer, 0, 120 ) . '"';
+		try {
+			$rows = AiCheck::run( $this->plugin->ai(), self::typed_ai( self::post() ) );
+			$ok   = true;
+		} catch ( SyncException $e ) {
+			$rows = [ AiCheck::row( 'Chưa được', $e->getMessage(), AiCheck::BAD ) ];
+			$ok   = false;
+		}
+		wp_send_json(
+			[
+				'ok'     => $ok,
+				'rows'   => $rows,
+				'models' => array_map( 'strval', array_keys( AiConfig::models() ) ),
+			]
+		);
 	}
 }

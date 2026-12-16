@@ -11,6 +11,7 @@ use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Health;
+use Opalina\ShopeeSync\Catalog\ListingCheck;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\Text;
@@ -33,6 +34,7 @@ final class CatalogPage extends BasePage {
 	const VIEWS = [
 		''         => 'So sánh 2 sàn',
 		'drafts'   => 'Bản nháp',
+		'quality'  => 'Shopee chấm bài',
 		'standard' => 'Tiêu chuẩn và kiểm tra',
 	];
 
@@ -71,6 +73,9 @@ final class CatalogPage extends BasePage {
 				break;
 			case 'link':
 				$this->link();
+				break;
+			case 'quality':
+				$this->quality();
 				break;
 			case 'standard':
 				$this->health();
@@ -612,6 +617,74 @@ final class CatalogPage extends BasePage {
 	}
 
 	/* ---------- Tiêu chuẩn ---------- */
+
+	/** Shopee's own opinion of the listings. */
+	private function quality(): void {
+		$items = ( new ShopeeCatalog() )->items( $this->shop_id );
+		$last  = ListingCheck::last( $this->shop_id );
+		$rows  = array_intersect_key( $last['rows'], $items );
+		uasort(
+			$rows,
+			static function ( array $a, array $b ): int {
+				return ListingCheck::rank( $a ) <=> ListingCheck::rank( $b );
+			}
+		);
+		$levels = array_count_values( array_column( $rows, 'level' ) );
+		$bad    = count(
+			array_filter(
+				$rows,
+				static function ( array $row ): bool {
+					return $row['problems'] || $row['deboost'];
+				}
+			)
+		);
+		if ( $rows ) {
+			echo '<div class="opl-kpis">';
+			Html::kpi( 'Xuất sắc', Html::number( $levels[3] ?? 0 ), 'Không còn gì phải bổ sung' );
+			Html::kpi( 'Đạt', Html::number( $levels[2] ?? 0 ), 'Còn việc nên làm thêm' );
+			Html::kpi( 'Cần cải thiện', Html::number( $levels[1] ?? 0 ), 'Nên sửa trước khi chạy quảng cáo' );
+			Html::kpi( 'Vi phạm, bị hạ hiển thị', Html::number( $bad ), 'Phải sửa ngay' );
+			echo '</div>';
+		}
+		echo '<div class="opl-card"><h2>Shopee chấm chất lượng bài đăng</h2><p>Kết quả do chính Shopee chấm. Sau khi đăng sản phẩm mới, đợi một lúc rồi bấm chấm lại để biết bài đã đạt chưa. Sửa bài đang bán trong Kênh Người Bán.</p>';
+		Html::form_start( 'opl_shopee_catalog_check', 'opl-inline' );
+		submit_button( $rows ? 'Chấm lại ngay' : 'Lấy kết quả chấm từ Shopee', $rows ? 'secondary' : 'primary', '', false );
+		echo '</form> <span class="opl-muted">' . ( $last['at'] ? 'Lần gần nhất: ' . Html::date( $last['at'] ) : '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		if ( $rows ) {
+			$size  = Html::per_page( 'catalog' );
+			$pages = max( 1, (int) ceil( count( $rows ) / $size ) );
+			$page  = min( max( 1, (int) self::param( 'paged' ) ), $pages );
+			echo '<table class="widefat striped opl-quality"><thead><tr><th>Sản phẩm</th><th>Shopee chấm</th><th>Việc nên làm</th></tr></thead><tbody>';
+			foreach ( array_slice( $rows, ( $page - 1 ) * $size, $size, true ) as $id => $row ) {
+				self::quality_row( $items[ $id ], $row );
+			}
+			echo '</tbody></table><div class="tablenav"><form method="get" class="alignleft"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '"><input type="hidden" name="view" value="quality">';
+			Html::per_page_select( $size, 'sản phẩm' );
+			echo '</form>';
+			self::pager( $page, $pages, count( $rows ) );
+			echo '</div>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $item Shopee item.
+	 * @param array<string,mixed> $row  ListingCheck row.
+	 */
+	private static function quality_row( array $item, array $row ): void {
+		$level = ListingCheck::LEVELS[ $row['level'] ];
+		echo '<tr><td><strong>' . esc_html( $item['name'] ) . '</strong><br><span class="opl-muted">' . esc_html( (string) $item['id'] ) . '</span></td><td>' . wp_kses_post( Html::badge( $level[0], $level[1] ) ) . ( $row['deboost'] ? ' ' . wp_kses_post( Html::badge( 'Bị hạ hiển thị', 'bad' ) ) : '' ) . '</td><td><ul class="opl-issues">';
+		foreach ( $row['problems'] as $problem ) {
+			echo '<li class="opl-bad"><strong>' . esc_html( $problem['type'] ) . '</strong>: ' . esc_html( trim( $problem['reason'] . '. ' . $problem['advice'], '. ' ) ) . ( $problem['until'] ? ' (hạn sửa ' . Html::date( $problem['until'], 'd/m/Y' ) . ')' : '' ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+		foreach ( $row['tasks'] as $task ) {
+			echo '<li>' . esc_html( ListingCheck::TASKS[ $task ] ?? 'Việc số ' . $task . ' (xem trong Kênh Người Bán)' ) . '</li>';
+		}
+		if ( ! $row['problems'] && ! $row['tasks'] ) {
+			echo '<li class="opl-muted">Không có</li>';
+		}
+		echo '</ul></td></tr>';
+	}
 
 	private function health(): void {
 		$settings = $this->plugin->settings();

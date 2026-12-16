@@ -437,7 +437,146 @@ final class ShopApi {
 	 */
 	public function item_limit( int $category_id ): array {
 		$data = $this->get( '/api/v2/product/get_item_limit', [ 'category_id' => $category_id ] );
-		return is_array( $data['response'] ?? null ) ? $data['response'] : [];
+		$out  = is_array( $data['response'] ?? null ) ? $data['response'] : [];
+		if ( is_array( $data['gtin_limit'] ?? null ) ) {
+			$out['gtin_limit'] = $data['gtin_limit']; // Tài liệu Shopee đặt riêng phần này bên ngoài "response".
+		}
+		return $out;
+	}
+
+	/**
+	 * Attribute values Shopee expects for a product with this name.
+	 *
+	 * @return array<int,int[]> attribute_id => value ids.
+	 */
+	public function recommend_attributes( string $name, int $category_id ): array {
+		$data = $this->get(
+			'/api/v2/product/get_recommend_attribute',
+			[
+				'item_name'   => $name,
+				'category_id' => $category_id,
+			]
+		);
+		$out  = [];
+		foreach ( self::list_of( $data['response']['attribute_list'] ?? [] ) as $row ) {
+			$values = array_filter( array_map( 'intval', array_column( self::list_of( $row['attribute_value_list'] ?? [] ), 'value_id' ) ) );
+			if ( $values ) {
+				$out[ (int) ( $row['attribute_id'] ?? 0 ) ] = array_values( $values );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * How good Shopee finds the listings, and what it wants improved.
+	 *
+	 * @param int[] $item_ids Up to 48 ids.
+	 * @return array<int,array{level:int,tasks:int[]}> item_id => level (1 to 3, 0 = none) and issue types.
+	 */
+	public function content_quality( array $item_ids ): array {
+		$data = $this->post( '/api/v2/product/get_item_content_diagnosis_result', [ 'item_id_list' => array_map( 'intval', array_values( $item_ids ) ) ] );
+		$out  = [];
+		foreach ( self::list_of( $data['response']['success_item_list'] ?? [] ) as $row ) {
+			$out[ (int) ( $row['item_id'] ?? 0 ) ] = [
+				'level' => (int) ( $row['quality_level'] ?? 0 ),
+				'tasks' => array_map( 'intval', array_column( self::list_of( $row['unfinished_task'] ?? [] ), 'issue_type' ) ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * Listings that Shopee banned or shows less, and why.
+	 *
+	 * @param int[] $item_ids Up to 50 ids.
+	 * @return array<int,array<string,mixed>> item_id => item_status, deboost, item_status_details, deboost_details.
+	 */
+	public function violations( array $item_ids ): array {
+		$data = $this->get( '/api/v2/product/get_item_violation_info', [ 'item_id_list' => implode( ',', array_map( 'intval', $item_ids ) ) ] );
+		return array_column( self::list_of( $data['response']['item_list'] ?? [] ), null, 'item_id' );
+	}
+
+	/* ---------- Quảng cáo: chỉ đọc ---------- */
+
+	/** Ads credit left, in the shop's currency. */
+	public function ads_balance(): float {
+		$data = $this->get( '/api/v2/ads/get_total_balance' );
+		return (float) ( $data['response']['total_balance'] ?? 0 );
+	}
+
+	/**
+	 * @return int[] Ids of the product campaigns, up to 5.000.
+	 */
+	public function ads_campaigns(): array {
+		$out = [];
+		for ( $page = 0; $page < 50; $page++ ) {
+			$data = $this->get(
+				'/api/v2/ads/get_product_level_campaign_id_list',
+				[
+					'ad_type' => 'all',
+					'offset'  => $page * 100,
+					'limit'   => 100,
+				]
+			);
+			$rows = self::list_of( $data['response']['campaign_list'] ?? [] );
+			$out  = array_merge( $out, array_map( 'intval', array_column( $rows, 'campaign_id' ) ) );
+			if ( ! $rows || empty( $data['response']['has_next_page'] ) ) {
+				break;
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * @param int[] $campaign_ids Up to 100 ids.
+	 * @return array<int,array<string,mixed>> campaign_id => common_info, manual_bidding_info, auto_bidding_info, auto_product_ads_info.
+	 */
+	public function ads_settings( array $campaign_ids ): array {
+		$data = $this->get(
+			'/api/v2/ads/get_product_level_campaign_setting_info',
+			[
+				'info_type_list'   => '1,2,3,4',
+				'campaign_id_list' => implode( ',', array_map( 'intval', $campaign_ids ) ),
+			]
+		);
+		return array_column( self::list_of( $data['response']['campaign_list'] ?? [] ), null, 'campaign_id' );
+	}
+
+	/**
+	 * All ads of the shop, day by day.
+	 *
+	 * @param string $from d-m-Y, at most 6 months ago.
+	 * @param string $to   d-m-Y, later than $from, at most one month.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function ads_daily( string $from, string $to ): array {
+		$data = $this->get(
+			'/api/v2/ads/get_all_cpc_ads_daily_performance',
+			[
+				'start_date' => $from,
+				'end_date'   => $to,
+			]
+		);
+		return self::list_of( $data['response'] ?? [] );
+	}
+
+	/**
+	 * The shop-wide GMV Max campaign over a period.
+	 *
+	 * @return array{campaign_id:int,report:array<string,mixed>}
+	 */
+	public function ads_shop_campaign( string $from, string $to ): array {
+		$data = $this->post(
+			'/api/v2/ads/get_gms_campaign_performance',
+			[
+				'start_date' => $from,
+				'end_date'   => $to,
+			]
+		);
+		return [
+			'campaign_id' => (int) ( $data['response']['campaign_id'] ?? 0 ),
+			'report'      => is_array( $data['response']['report'] ?? null ) ? $data['response']['report'] : [],
+		];
 	}
 
 	/**

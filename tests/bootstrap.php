@@ -34,6 +34,11 @@ if ( ! function_exists( 'wp_date' ) ) {
 		return $date->setTimezone( $timezone ?? wp_timezone() )->format( $format );
 	}
 }
+if ( ! function_exists( 'number_format_i18n' ) ) {
+	function number_format_i18n( $number, $decimals = 0 ) {
+		return number_format( (float) $number, $decimals, ',', '.' );
+	}
+}
 if ( ! function_exists( 'wp_check_invalid_utf8' ) ) {
 	function wp_check_invalid_utf8( $text, $strip = false ) {
 		return mb_check_encoding( (string) $text, 'UTF-8' ) ? (string) $text : '';

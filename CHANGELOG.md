@@ -2,6 +2,31 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.17.0] – beta
+
+### Added
+
+- **Cấu hình AI: nút Test model** ngay sau ô Model. Thử đúng các giá trị đang điền mà chưa cần lưu, báo từng mục: kết nối, model thật sự trả lời, context, mức suy luận cổng có nhận không, đủ dài cho một bài sản phẩm không, số token.
+- **Chọn context**, mặc định theo model (đọc từ 9Router), hoặc 32K đến 1M token.
+- **Chọn mức suy luận**: Tự động (mặc định), Thấp, Vừa, Cao, Rất cao, Tối đa. Plugin tự chừa thêm độ dài và thời gian chờ theo mức đã chọn. Cổng không nhận thì hỏi lại không kèm mức suy luận thay vì hỏng bài.
+- **Ghép 2 sàn → Shopee chấm bài**: điểm chất lượng từng bài do Shopee chấm, việc còn thiếu, bài vi phạm hoặc bị hạ hiển thị.
+- Đưa sản phẩm lên Shopee: điền thuộc tính còn trống theo **gợi ý của Shopee**; dùng lại **bảng size** của sản phẩm cùng ngành; báo trước khi ngành bắt buộc bảng size.
+- **Đồng bộ → Quảng cáo Shopee**: kiểm tra app có đọc được số liệu quảng cáo không. Chỉ đọc.
+- Tài liệu: `docs/API-SHOPEE.md` (đối chiếu 473 API) và `docs/PLAN-QUANG-CAO.md` (kế hoạch quản lý quảng cáo).
+
+### Changed
+
+- Bài dài hoặc suy luận cao được nhận từng mảnh, vì 9Router ngắt khi model im lặng quá 60 giây. Lỗi 502 cũng được hỏi lại theo cách này.
+
+### Fixed
+
+- Quy định mã vạch của ngành hàng được đọc sai chỗ, nên sản phẩm mới ở ngành đòi khai "không có mã vạch" có thể bị Shopee từ chối.
+- Câu trả lời của AI bị đứt giữa chừng không còn bị coi là bài hoàn chỉnh.
+
+### Tests
+
+- `AiBudgetTest`, `ShopeeAdviceTest`, và `tests/smoke/catalog.php` (Test model qua admin-ajax, chấm bài, quyền quảng cáo).
+
 ## [0.16.0] – beta
 
 ### Added

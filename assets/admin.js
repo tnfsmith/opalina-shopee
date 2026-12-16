@@ -192,6 +192,7 @@
 		autoRefresh();
 		counters();
 		submitOnChange();
+		aiTest();
 		var boxes = document.querySelectorAll( '.opl-chart[data-chart]' );
 		Array.prototype.forEach.call( boxes, function ( box ) {
 			var data;
@@ -245,6 +246,61 @@
 					input.disabled = true;
 				} );
 				field.form.submit();
+			} );
+		} );
+	}
+
+	/** Nút "Test model": gửi các giá trị đang điền, không lưu và không tải lại trang. */
+	function aiTest() {
+		var button = document.querySelector( '[data-opl-ai-test]' );
+		if ( ! button || ! window.fetch || ! window.ajaxurl ) {
+			return;
+		}
+		var box = document.getElementById( button.getAttribute( 'data-opl-ai-test' ) );
+		function show( rows ) {
+			box.textContent = '';
+			rows.forEach( function ( row ) {
+				var line = document.createElement( 'div' );
+				var label = document.createElement( 'strong' );
+				line.className = 'opl-ai-result__row is-' + row.tone;
+				label.textContent = row.label;
+				line.appendChild( label );
+				line.appendChild( document.createTextNode( row.text ) );
+				box.appendChild( line );
+			} );
+			box.hidden = false;
+		}
+		button.addEventListener( 'click', function () {
+			var data = new FormData( button.form );
+			var started = Date.now();
+			data.set( 'action', 'opl_shopee_ai_test' );
+			button.disabled = true;
+			function wait() {
+				show( [ { label: 'Đang hỏi model', text: Math.round( ( Date.now() - started ) / 1000 ) + ' giây…', tone: 'wait' } ] );
+			}
+			wait();
+			var timer = setInterval( wait, 1000 );
+			fetch( window.ajaxurl, { method: 'POST', body: data, credentials: 'same-origin' } ).then( function ( response ) {
+				return response.json().catch( function () {
+					throw new Error( 'Máy chủ website trả lời không đọc được (HTTP ' + response.status + '). Tải lại trang rồi thử lại; nếu vẫn lỗi, chọn mức suy luận thấp hơn.' );
+				} );
+			} ).then( function ( result ) {
+				var list = document.getElementById( button.form.elements.ai_model.getAttribute( 'list' ) );
+				if ( result.ok && list && result.models.length ) {
+					list.textContent = '';
+					result.models.forEach( function ( name ) {
+						var option = document.createElement( 'option' );
+						option.value = name;
+						list.appendChild( option );
+					} );
+				}
+				return result.rows;
+			} ).catch( function ( error ) {
+				return [ { label: 'Chưa được', text: error.message, tone: 'bad' } ];
+			} ).then( function ( rows ) {
+				clearInterval( timer );
+				button.disabled = false;
+				show( rows );
 			} );
 		} );
 	}

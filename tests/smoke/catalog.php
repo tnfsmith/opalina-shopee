@@ -43,6 +43,9 @@ final class Opl_Smoke_Catalog {
 	/** @var string[] Questions the AI got. */
 	public $asked = [];
 
+	/** @var array<int,array{0:string,1:int,2:bool}> Reasoning level, output limit and stream of the same questions. */
+	public $tuned = [];
+
 	/** @var string[] Authorization headers the AI got. */
 	public $keys = [];
 
@@ -187,6 +190,35 @@ final class Opl_Smoke_Catalog {
 			case '/api/v2/product/unlist_item':
 				$this->items[ $data['item_list'][0]['item_id'] ]['base']['item_status'] = $data['item_list'][0]['unlist'] ? 'UNLIST' : 'NORMAL';
 				return [ 'failure_list' => [] ];
+			case '/api/v2/product/get_recommend_attribute':
+				return [ 'attribute_list' => [ [ 'attribute_id' => 1, 'attribute_value_list' => [ [ 'value_id' => 11 ] ] ] ] ];
+			case '/api/v2/product/get_item_content_diagnosis_result':
+				$rows = [];
+				foreach ( $data['item_id_list'] as $i => $id ) {
+					$rows[] = [ 'item_id' => $id, 'quality_level' => 3 - $i % 3, 'unfinished_task' => 0 === $i % 3 ? [] : [ [ 'issue_type' => 1 ], [ 'issue_type' => 10 ], [ 'issue_type' => 11 ] ] ];
+				}
+				return [ 'success_item_list' => $rows, 'failure_item_list' => [] ];
+			case '/api/v2/product/get_item_violation_info':
+				return [
+					'item_list' => [
+						[
+							'item_id'         => 910,
+							'item_status'     => 'NORMAL',
+							'deboost'         => true,
+							'deboost_details' => [ [ 'violation_type' => 'Spam', 'violation_reason' => 'Wrong Category', 'suggestion' => 'Đổi ngành hàng', 'fix_deadline_time' => time() + 86400 ] ],
+						],
+					],
+				];
+			case '/api/v2/ads/get_total_balance':
+				return [ 'total_balance' => 1250000.0 ];
+			case '/api/v2/ads/get_product_level_campaign_id_list':
+				return [ 'campaign_list' => [ [ 'campaign_id' => 11 ], [ 'campaign_id' => 12 ] ], 'has_next_page' => false ];
+			case '/api/v2/ads/get_product_level_campaign_setting_info':
+				return [ 'campaign_list' => [ [ 'campaign_id' => 11, 'common_info' => [ 'campaign_status' => 'ongoing' ] ], [ 'campaign_id' => 12, 'common_info' => [ 'campaign_status' => 'paused' ] ] ] ];
+			case '/api/v2/ads/get_all_cpc_ads_daily_performance':
+				return [ [ 'expense' => 100000, 'broad_gmv' => 450000, 'broad_order' => 1 ] ];
+			case '/api/v2/ads/get_gms_campaign_performance':
+				return [ 'campaign_id' => 99, 'report' => [ 'expense' => 50000 ] ];
 		}
 		$this->unknown[] = $path;
 		return [];
@@ -194,10 +226,12 @@ final class Opl_Smoke_Catalog {
 
 	private function ai( string $path, string $body ): string {
 		if ( '/v1/models' === $path ) {
-			return '{"data":[{"id":"cc/claude-opus-5-5"},{"id":"gc/gemini"}]}';
+			return '{"data":[{"id":"cc/claude-opus-5-5","context_length":200000,"max_completion_tokens":64000},{"id":"gc/gemini"}]}';
 		}
-		$question      = (string) json_decode( $body, true )['messages'][1]['content'];
+		$ask           = (array) json_decode( $body, true );
+		$question      = (string) $ask['messages'][1]['content'];
 		$this->asked[] = $question;
+		$this->tuned[] = [ $ask['reasoning_effort'] ?? '', $ask['max_tokens'], $ask['stream'] ];
 		$reply         = 'Kết nối thành công';
 		if ( false !== strpos( $question, 'website opalina.vn từ thông tin' ) ) {
 			$reply = wp_json_encode(
@@ -388,6 +422,18 @@ opl_smoke_is( 'Bearer sk-smoke-bi-mat', end( $fake->keys ), 'Khóa gửi đúng 
 $html = opl_smoke_page( $ai_page );
 opl_smoke_is( false, strpos( $html, 'sk-smoke-bi-mat' ), 'Khóa không hiện lại trên trang' );
 opl_smoke_has( 'gc/gemini', $html, 'Có danh sách model' );
+opl_smoke_has( 'Tự động theo model – đang là 200K', $html, 'Trang AI biết context của model' );
+$try  = [ 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_key' => '', 'ai_model' => 'gc/gemini', 'ai_context' => '128000', 'ai_reasoning' => 'high' ];
+$json = opl_smoke_ajax( 'ai_test', 'ai_settings', $try );
+opl_smoke_is( [ true, 'Kết nối', [ 'cc/claude-opus-5-5', 'gc/gemini' ] ], [ $json['ok'], $json['rows'][0]['label'], $json['models'] ], 'Nút Test model trả kết quả' );
+opl_smoke_is( [ 'high', 44000, true ], end( $fake->tuned ), 'Test model dùng đúng mức suy luận và độ dài đang điền' );
+opl_smoke_is( [ 'Bearer sk-smoke-bi-mat', 'cc/claude-opus-5-5', 'auto' ], [ end( $fake->keys ), $plugin->ai()->model(), $plugin->ai()->reasoning() ], 'Test model dùng khóa đã lưu và không lưu gì' );
+$json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'ai_url' => 'https://khac.test/v1' ] + $try );
+opl_smoke_is( [ false, 'bad' ], [ $json['ok'], $json['rows'][0]['tone'] ], 'Khóa đã lưu không được thử ở máy chủ khác' );
+opl_smoke_post( 'ai_settings', [ 'ai_enabled' => '1', 'ai_url' => 'https://9router.aivnd.com', 'ai_model' => 'cc/claude-opus-5-5', 'ai_context' => '200000', 'ai_reasoning' => 'medium', 'save' => '1' ] );
+$html = opl_smoke_page( $ai_page );
+opl_smoke_has( '<option value="200000" selected', str_replace( "selected='selected'", 'selected', $html ), 'Nhớ context đã chọn' );
+opl_smoke_has( '<option value="medium" selected', str_replace( "selected='selected'", 'selected', $html ), 'Nhớ mức suy luận đã chọn' );
 opl_smoke_has( 'opl-prompt-audit', $html, 'Trang AI cho sửa lời dặn' );
 opl_smoke_has( 'http://192.168.1.201:20128/v1', $html, 'Ví dụ LAN là địa chỉ thật của shop' );
 $mine = 'Lời dặn riêng của shop: viết gọn cho website opalina.vn từ thông tin Shopee, dùng thẻ <h3>. </textarea><script>alert(1)</script>';
@@ -408,7 +454,7 @@ opl_smoke_has( 'class="button opl-ai" name="op" value="audit"', $html, 'Nút AI 
 opl_smoke_is( '0', $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_value LIKE '%sk-smoke-bi-mat%'" ), 'Khóa không nằm trong CSDL dạng chữ thường' );
 
 opl_smoke_is( true, end( $fake->verify ), 'Ngoài Internet thì kiểm tra chứng chỉ' );
-$form = [ 'ai_enabled' => '1', 'ai_url' => 'http://192.168.1.10:20128/v1', 'ai_model' => 'cc/claude-opus-5-5', 'test' => '1' ];
+$form = [ 'ai_enabled' => '1', 'ai_url' => 'http://192.168.1.10:20128/v1', 'ai_model' => 'cc/claude-opus-5-5', 'ai_reasoning' => 'medium', 'test' => '1' ];
 opl_smoke_post( 'ai_settings', $form );
 opl_smoke_is( 'https://9router.aivnd.com/v1', $plugin->ai()->url(), 'Chưa cho phép LAN thì không lưu địa chỉ LAN' );
 opl_smoke_post( 'ai_settings', $form + [ 'ai_lan' => '1' ] );
@@ -654,6 +700,19 @@ opl_smoke_has( 'SMOKE0002', $pages['orders'], 'Trang Đơn hàng' );
 opl_smoke_has( 'opl-breakdown__group', $pages['finance'], 'Trang Tài chính chia nhóm' );
 opl_smoke_has( 'Phí sàn và thuế', $pages['finance'], 'Trang Tài chính có nhóm phí' );
 opl_smoke_has( 'SKU mỗi trang', opl_smoke_page( new StockPage( $plugin ) ), 'Trang Tồn kho chọn được số dòng mỗi trang' );
+
+/* ---------- Shopee chấm bài, quyền quảng cáo ---------- */
+
+opl_smoke_has( 'Lấy kết quả chấm từ Shopee', opl_smoke_page( $page, [ 'view' => 'quality' ] ), 'Trang chấm bài khi chưa có gì' );
+opl_smoke_post( 'catalog_check', [] );
+$html = opl_smoke_page( $page, [ 'view' => 'quality' ] );
+opl_smoke_has( 'Thêm ảnh, cần ít nhất 3 ảnh', $html, 'Nói việc cần làm bằng tiếng Việt' );
+opl_smoke_has( 'Bị hạ hiển thị', $html, 'Báo bài bị hạ hiển thị' );
+opl_smoke_post( 'ads_probe', [] );
+$html = opl_smoke_page( new SyncPage( $plugin ) );
+opl_smoke_has( '2 chiến dịch: 1 đang chạy, 1 tạm dừng', $html, 'Đọc được chiến dịch quảng cáo' );
+opl_smoke_is( [], preg_grep( '#/ads/(?!get_)#', array_keys( $fake->writes ) ), 'Không gọi API nào sửa quảng cáo' );
+
 opl_smoke_post( 'ai_settings', [ 'forget' => '1' ] );
 opl_smoke_is( false, $plugin->ai()->ready(), 'Xóa được khóa AI' );
 

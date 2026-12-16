@@ -35,6 +35,7 @@ Plugin phát triển từ snippet `Opalina Shopee Reports` 0.1.0. Snippet đó c
 - `add_item` không chống trùng: gửi lại là có hai sản phẩm. Phân loại thêm bằng `init_tier_variation` sau khi tạo vài giây (2 nhóm, 50 phân loại, đủ mọi tổ hợp). Ảnh phải tải trước qua `media_space/upload_image` (JPG/PNG, ≤ 10 MB, không nhận WebP).
 - Giới hạn tên, mô tả, ảnh, giá, tên phân loại khác nhau theo ngành hàng, lấy từ `get_item_limit`. Thuộc tính bắt buộc lấy từ `get_attribute_tree`, thương hiệu từ `get_brand_list`.
 - `update_item` và `update_model` chỉ đổi trường được gửi, nên dùng được để sửa riêng SKU.
+- Đối chiếu toàn bộ 473 API với plugin: `docs/API-SHOPEE.md`.
 
 ## 4. Kiến trúc
 
@@ -181,7 +182,9 @@ Không làm: sửa nội dung hay giá sản phẩm đang bán, thêm phân lo�
 | M6 | Menu Báo cáo, sổ kế toán xuất hóa đơn hằng ngày, xuất Excel, API cho bot Telegram (0.10.0) | ✅ |
 | M7 | Giai đoạn 2: đồng bộ tồn kho Woo → Shopee (0.14.0) | ✅ code, ⏳ chạy thử trên shop thật |
 | M8 | Giai đoạn 3: ghép 2 sàn, AI, quy tắc tồn riêng (0.15.0) | ✅ code, ⏳ chạy thử trên shop thật |
-| M9 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
+| M9 | Test model, context, suy luận; Shopee chấm bài; kiểm tra quyền quảng cáo (0.17.0) | ✅ code |
+| M10 | Giai đoạn 4: quản lý quảng cáo, theo `docs/PLAN-QUANG-CAO.md` | ⏳ chờ duyệt kế hoạch |
+| M11 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử
 

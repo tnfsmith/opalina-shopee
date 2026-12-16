@@ -8,6 +8,7 @@
 
 namespace Opalina\ShopeeSync\Catalog;
 
+use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -17,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class CatalogJob {
 
-	/** Lượt chạy chết giữa chừng thì sau chừng này giây mới thử lại: lâu hơn một lần hỏi AI. */
+	/** Lượt chạy chết giữa chừng thì sau chừng này giây mới thử lại. Lượt hỏi AI thì chờ theo longest_chat(). */
 	const RETRY_AFTER = 300;
 
 	const MAX_TRIES = 4;
@@ -53,13 +54,18 @@ final class CatalogJob {
 	 */
 	public function run( int $deadline ): ?int {
 		do {
-			$draft = $this->drafts->take( $this->ctx->shop_id, time(), self::RETRY_AFTER );
+			$draft = $this->drafts->take( $this->ctx->shop_id, time(), self::RETRY_AFTER, self::longest_chat( $this->settings ) );
 			if ( ! $draft ) {
 				break;
 			}
 			$this->work( $draft, $deadline );
 		} while ( time() < $deadline );
 		return $this->drafts->next_in( $this->ctx->shop_id, time() );
+	}
+
+	/** Seconds one question to the AI can take at the chosen reasoning level, asked twice at most. */
+	public static function longest_chat( Settings $settings ): int {
+		return 2 * ( new AiBudget( (string) $settings->get( 'ai_reasoning' ) ) )->timeout() + 60;
 	}
 
 	/**

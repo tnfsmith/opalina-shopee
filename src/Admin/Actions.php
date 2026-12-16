@@ -13,6 +13,8 @@ use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Workbooks;
 use Opalina\ShopeeSync\Admin\Pages\ReportsPage;
+use Opalina\ShopeeSync\Admin\Pages\SyncPage;
+use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Api\Environment;
 use Opalina\ShopeeSync\Auth\BotToken;
 use Opalina\ShopeeSync\Auth\CredentialStore;
@@ -48,7 +50,7 @@ final class Actions extends FormHandler {
 	];
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'ads_probe', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -132,6 +134,31 @@ final class Actions extends FormHandler {
 			$this->back( 'success', $label . ': đã chạy một lượt, phần còn lại sẽ tiếp tục chạy nền.', $back );
 		}
 		$this->back( 'error', $label . ': ' . ( $status['message'] ?? 'không chạy được.' ), $back );
+	}
+
+	/** Ask Shopee for every kind of ads data once, to see what this app may read. */
+	public function ads_probe(): void {
+		$this->guard( 'opl_shopee_ads_probe' );
+		$url     = Html::url( SyncPage::SLUG ) . '#opl-ads';
+		$blocker = $this->plugin->sync_blocker();
+		try {
+			if ( '' !== $blocker ) {
+				throw new SyncException( $blocker );
+			}
+			$rows = AdsProbe::run( $this->plugin->context()->api, time() );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $url );
+		}
+		update_option(
+			AdsProbe::OPTION,
+			[
+				'at'   => time(),
+				'rows' => $rows,
+			],
+			false
+		);
+		$bad = (bool) array_intersect( [ 'bad', 'warn' ], array_column( $rows, 'tone' ) );
+		$this->back_to( $bad ? 'error' : 'success', $bad ? 'Có dữ liệu quảng cáo chưa đọc được, xem chi tiết ở mục Quảng cáo Shopee.' : 'App đọc được dữ liệu quảng cáo của shop.', $url );
 	}
 
 	/** "Cập nhật tất cả ngay": everything the owner looks at, in the background. */

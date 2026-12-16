@@ -332,7 +332,7 @@ final class Scheduler {
 				);
 			case self::H_CATALOG:
 				if ( function_exists( 'set_time_limit' ) ) {
-					set_time_limit( 600 ); // Một lần hỏi AI có thể mất hơn 2 phút.
+					set_time_limit( max( 600, CatalogJob::longest_chat( $this->plugin->settings() ) + 120 ) ); // Một lần hỏi AI có thể mất nhiều phút.
 				}
 				$next = ( new CatalogJob( $ctx, $this->plugin->settings() ) )->run( $deadline );
 				if ( null !== $next && $next > 0 ) {

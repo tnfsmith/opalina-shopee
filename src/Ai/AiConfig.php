@@ -21,6 +21,9 @@ final class AiConfig {
 
 	const KEY_OPTION = 'opl_shopee_ai_key';
 
+	/** Danh sách model của lần kiểm tra gần nhất: tên => context và độ dài trả lời. */
+	const MODELS_OPTION = 'opl_shopee_ai_models';
+
 	/** Máy chủ trên chính máy này: luôn được dùng http vì khóa không đi ra mạng. */
 	const LOOPBACK = [ 'localhost', '127.0.0.1', '[::1]' ];
 
@@ -117,6 +120,57 @@ final class AiConfig {
 		return (string) $this->settings->get( 'ai_model' );
 	}
 
+	/**
+	 * @param mixed $model Typed name.
+	 */
+	public static function sanitize_model( $model ): string {
+		return substr( (string) preg_replace( '/[^A-Za-z0-9._:\/@()+-]/', '', is_scalar( $model ) ? (string) $model : '' ), 0, 150 );
+	}
+
+	/** Context the owner chose, 0 = what the model has. */
+	public function context(): int {
+		return (int) $this->settings->get( 'ai_context' );
+	}
+
+	/** Reasoning level the owner chose, one of AiBudget::LEVELS. */
+	public function reasoning(): string {
+		return (string) $this->settings->get( 'ai_reasoning' );
+	}
+
+	/**
+	 * Models of the last check.
+	 *
+	 * @return array<string,array{context:int,output:int}>
+	 */
+	public static function models(): array {
+		$saved = get_option( self::MODELS_OPTION, [] );
+		$out   = [];
+		foreach ( is_array( $saved ) ? $saved : [] as $name => $limits ) {
+			// Trước 0.17.0 chỉ lưu tên.
+			$out[ is_string( $limits ) ? $limits : (string) $name ] = [
+				'context' => is_array( $limits ) ? (int) ( $limits['context'] ?? 0 ) : 0,
+				'output'  => is_array( $limits ) ? (int) ( $limits['output'] ?? 0 ) : 0,
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<string,array{context:int,output:int}> $models AiClient::models().
+	 */
+	public static function save_models( array $models ): void {
+		update_option( self::MODELS_OPTION, $models, false );
+	}
+
+	/** What one question may use, with the limits the gateway gives for this model. */
+	public static function budget( string $model, int $context, string $reasoning ): AiBudget {
+		$limits = self::models()[ $model ] ?? [
+			'context' => 0,
+			'output'  => 0,
+		];
+		return new AiBudget( $reasoning, $context, $limits['context'], $limits['output'] );
+	}
+
 	public function lan_allowed(): bool {
 		return (bool) $this->settings->get( 'ai_lan' );
 	}
@@ -161,10 +215,17 @@ final class AiConfig {
 			delete_option( self::KEY_OPTION );
 			return;
 		}
-		if ( strlen( $key ) > 500 || ! preg_match( '/^[\x21-\x7E]+$/', $key ) ) {
+		self::check_key( $key );
+		update_option( self::KEY_OPTION, $this->vault->seal( [ 'key' => $key ] ), false );
+	}
+
+	/**
+	 * @throws SyncException When the key is not usable: it ends up in an HTTP header.
+	 */
+	private static function check_key( string $key ): void {
+		if ( strlen( $key ) > 500 || ! preg_match( '/^[\x21-\x7E]+$/D', $key ) ) {
 			throw new SyncException( 'Khóa AI không hợp lệ (chỉ gồm ký tự in được, không có khoảng trắng).' );
 		}
-		update_option( self::KEY_OPTION, $this->vault->seal( [ 'key' => $key ] ), false );
 	}
 
 	/**
@@ -175,6 +236,34 @@ final class AiConfig {
 		if ( '' === $key && ! $this->in_lan() ) {
 			throw new SyncException( 'Chưa có khóa AI. Vào Shopee Sync → Cấu hình AI để nhập.' );
 		}
-		return new AiClient( $this->url(), $key, $this->model(), null, $this->in_lan() );
+		return new AiClient( $this->url(), $key, $this->model(), null, $this->in_lan(), self::budget( $this->model(), $this->context(), $this->reasoning() ) );
+	}
+
+	/**
+	 * A client for the values on the settings page before they are saved. The saved key goes only to the host it was
+	 * saved for.
+	 *
+	 * @param array{url:string,lan:bool,key:string,model:string,context:int,reasoning:string} $typed Values of the form.
+	 * @throws SyncException When they are not usable.
+	 */
+	public function typed_client( array $typed ): AiClient {
+		$problem = self::problem( $typed['url'], $typed['lan'] );
+		if ( '' !== $problem ) {
+			throw new SyncException( str_replace( 'Chưa lưu: ', 'Chưa thử được: ', $problem ) );
+		}
+		$url  = self::sanitize_url( $typed['url'], $typed['lan'] );
+		$lan  = $typed['lan'] && self::is_lan( $url );
+		$key  = trim( $typed['key'] );
+		$same = wp_parse_url( $url, PHP_URL_HOST ) === wp_parse_url( $this->url(), PHP_URL_HOST );
+		if ( '' !== $key ) {
+			self::check_key( $key );
+		} elseif ( $same ) {
+			$key = $this->key();
+		}
+		if ( '' === $key && ! $lan ) {
+			throw new SyncException( $same ? 'Chưa có khóa API. Dán khóa vào ô Khóa API rồi thử lại.' : 'Địa chỉ này khác máy chủ đã lưu. Dán khóa của máy chủ mới vào ô Khóa API rồi thử lại.' );
+		}
+		$model = self::sanitize_model( $typed['model'] );
+		return new AiClient( $url, $key, $model, null, $lan, self::budget( $model, $typed['context'], $typed['reasoning'] ) );
 	}
 }

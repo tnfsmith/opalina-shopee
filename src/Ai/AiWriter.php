@@ -19,8 +19,6 @@ defined( 'ABSPATH' ) || exit;
 
 final class AiWriter {
 
-	const MAX_INPUT = 14000;
-
 	/** @var AiClient */
 	private $client;
 
@@ -38,7 +36,7 @@ final class AiWriter {
 	 * @throws SyncException When the AI gives no usable answer.
 	 */
 	public function woo( array $data, array $model, SkuGuide $guide ): array {
-		$source = self::block(
+		$source = $this->block(
 			'SẢN PHẨM MỚI',
 			[
 				'Tên trên Shopee' => $data['name'],
@@ -47,7 +45,7 @@ final class AiWriter {
 				'Mô tả Shopee'    => $data['source_text'],
 			]
 		);
-		$sample = self::block(
+		$sample = $this->block(
 			'BÀI MẪU (chỉ học bố cục và giọng văn)',
 			[
 				'Tên'         => $model['name'],
@@ -57,7 +55,7 @@ final class AiWriter {
 				'Mô tả SEO'   => $model['seo']['description'],
 			]
 		);
-		$skus   = self::block( 'BẢNG SKU HIỆN CÓ trên website', [ 'SKU' => $guide->table() ] );
+		$skus   = $this->block( 'BẢNG SKU HIỆN CÓ trên website', [ 'SKU' => $guide->table() ] );
 		$ask    = AiPrompts::full( AiPrompts::WOO ) . "\n\n" . $source . $sample . $skus;
 
 		$answer = self::json( $this->client->chat( AiPrompts::full( AiPrompts::RULES ), $ask ) );
@@ -110,7 +108,7 @@ final class AiWriter {
 	 */
 	public function shopee( array $data, array $product, array $model ): array {
 		$rules  = $data['rules'];
-		$source = self::block(
+		$source = $this->block(
 			'SẢN PHẨM TRÊN WEBSITE',
 			[
 				'Tên'        => $product['name'],
@@ -120,14 +118,14 @@ final class AiWriter {
 				'Mô tả dài'  => Text::to_plain( $product['description'] ),
 			]
 		);
-		$sample = self::block(
+		$sample = $this->block(
 			'BÀI MẪU của shop trên Shopee (chỉ học cách trình bày)',
 			[
 				'Tên'   => $model['name'],
 				'Mô tả' => mb_substr( $model['description'], 0, 2500 ),
 			]
 		);
-		$ask    = AiPrompts::full( AiPrompts::SHOPEE, $rules ) . "\n\n" . $source . $sample . self::block( 'THUỘC TÍNH CỦA NGÀNH HÀNG', [ 'Danh sách' => self::attribute_choices( $rules['attributes'] ) ] );
+		$ask    = AiPrompts::full( AiPrompts::SHOPEE, $rules ) . "\n\n" . $source . $sample . $this->block( 'THUỘC TÍNH CỦA NGÀNH HÀNG', [ 'Danh sách' => self::attribute_choices( $rules['attributes'] ) ] );
 
 		$answer = self::json( $this->client->chat( AiPrompts::full( AiPrompts::RULES ), $ask, 8000 ) );
 		$name   = Text::clean_name( self::string( $answer, 'name' ) );
@@ -154,7 +152,7 @@ final class AiWriter {
 	 * @throws SyncException When the AI gives no usable answer.
 	 */
 	public function audit( array $shopee, array $woo ): array {
-		$ask    = AiPrompts::full( AiPrompts::AUDIT ) . "\n\n" . self::block( 'BÀI TRÊN SHOPEE', $shopee ) . self::block( 'BÀI TRÊN WEBSITE', $woo );
+		$ask    = AiPrompts::full( AiPrompts::AUDIT ) . "\n\n" . $this->block( 'BÀI TRÊN SHOPEE', $shopee ) . $this->block( 'BÀI TRÊN WEBSITE', $woo );
 		$answer = self::json( $this->client->chat( AiPrompts::full( AiPrompts::RULES ), $ask, 4000 ) );
 		if ( ! is_array( $answer['issues'] ?? null ) ) {
 			throw new SyncException( 'AI trả lời sai cấu trúc. Hãy thử lại hoặc chọn model khác.', true );
@@ -174,10 +172,11 @@ final class AiWriter {
 	/**
 	 * @param array<string,string> $rows Label => text.
 	 */
-	private static function block( string $title, array $rows ): string {
+	private function block( string $title, array $rows ): string {
 		$out = $title . "\n<du_lieu>\n";
+		$max = $this->client->budget()->material();
 		foreach ( $rows as $label => $text ) {
-			$text = str_replace( [ '<du_lieu>', '</du_lieu>' ], '', mb_substr( trim( $text ), 0, self::MAX_INPUT ) );
+			$text = str_replace( [ '<du_lieu>', '</du_lieu>' ], '', mb_substr( trim( $text ), 0, $max ) );
 			$out .= '' === $text ? '' : $label . ': ' . $text . "\n";
 		}
 		return $out . "</du_lieu>\n\n";
@@ -291,7 +290,7 @@ final class AiWriter {
 		foreach ( is_array( $answer['attributes'] ?? null ) ? $answer['attributes'] : [] as $row ) {
 			$id   = is_array( $row ) ? (int) ( $row['id'] ?? 0 ) : 0;
 			$rule = $rules[ $id ] ?? null;
-			if ( ! $rule || ( isset( $known[ $id ] ) && 'shopee' !== ( $known[ $id ]['from'] ?? '' ) ) ) {
+			if ( ! $rule || ( isset( $known[ $id ] ) && ! in_array( $known[ $id ]['from'] ?? '', [ 'shopee', 'suggest' ], true ) ) ) {
 				continue;
 			}
 			$values = array_map( 'intval', array_filter( is_array( $row['values'] ?? null ) ? $row['values'] : [], 'is_numeric' ) );
