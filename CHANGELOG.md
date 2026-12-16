@@ -25,6 +25,7 @@ Giai đoạn 2 của kế hoạch: đưa tồn kho WooCommerce lên Shopee. **M�
 ### Tests
 
 - `StockPlanTest` (luật tính) và `StockSyncTest` (cả tác vụ, SQL và lớp gọi API thật, với Shopee và WooCommerce giả lập): không trả lại hàng Shopee vừa bán, mỗi đơn tính một lần, hủy trước và sau khi gửi, đơn từ trước khi bật, tồn Woo đổi đúng lúc đang ghi, biến thể theo tồn sản phẩm cha, khuyến mãi, lỗi mạng, lỗi quyền. `ClientTest`: `update_stock` là đường ghi duy nhất.
+- CI có thêm lượt chạy thử trên WordPress + WooCommerce + MySQL thật (`tests/smoke/stock.php`, Shopee giả lập): nâng cấp từ 0.12.0, trang Tồn kho và các nút, đơn web và đơn Shopee đổi tồn ở cả hai bên.
 - Chưa chạy với shop Shopee thật.
 
 ## [0.13.0] – beta

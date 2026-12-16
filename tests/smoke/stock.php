@@ -360,5 +360,11 @@ opl_smoke_is( false, $settings->get( 'stock_sync' ), 'Đã tắt' );
 
 opl_smoke_is( [], $shop->unknown, 'Không gọi API Shopee nào khác' );
 opl_smoke_is( null, $wpdb->get_var( "SELECT CONCAT(channel, ': ', message) FROM {$prefix}log WHERE level = 'error' LIMIT 1" ), 'Nhật ký không có lỗi' );
-opl_smoke_is( [], array_column( (array) $EZSQL_ERROR, 'error_str' ), 'Không có lỗi SQL' );
+$errors = array_filter(
+	(array) $EZSQL_ERROR,
+	static function ( $error ) {
+		return 0 !== strpos( $error['query'], 'DESCRIBE ' ); // dbDelta hỏi cấu trúc bảng trước khi tạo.
+	}
+);
+opl_smoke_is( [], array_column( $errors, 'error_str' ), 'Không có lỗi SQL' );
 WP_CLI::success( 'Đồng bộ tồn kho chạy đúng trên WordPress + WooCommerce thật.' );
