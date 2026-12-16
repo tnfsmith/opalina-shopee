@@ -41,16 +41,16 @@ final class AdsProbe {
 		$from  = Time::format( $now - self::DAYS * DAY_IN_SECONDS, 'd-m-Y' );
 		$to    = Time::format( $now, 'd-m-Y' );
 		$parts = [
-			'Số dư quảng cáo'                    => static function () use ( $api ): string {
+			'Số dư quảng cáo'                      => static function () use ( $api ): string {
 				return self::money( $api->ads_balance() );
 			},
-			'Chiến dịch'                         => static function () use ( $api ): string {
+			'Chiến dịch'                           => static function () use ( $api ): string {
 				return self::campaigns( $api );
 			},
 			'Hiệu quả ' . self::DAYS . ' ngày qua' => static function () use ( $api, $from, $to ): string {
 				return self::totals( $api->ads_daily( $from, $to ) );
 			},
-			'GMV Max toàn shop'                  => static function () use ( $api, $from, $to ): string {
+			'GMV Max toàn shop'                    => static function () use ( $api, $from, $to ): string {
 				$campaign = $api->ads_shop_campaign( $from, $to );
 				return $campaign['campaign_id'] ? 'Có, đã tiêu ' . self::money( (float) ( $campaign['report']['expense'] ?? 0 ) ) . ' trong ' . self::DAYS . ' ngày qua.' : 'Không có chiến dịch nào.';
 			},
