@@ -77,3 +77,57 @@ jobs:
       - uses: ramsey/composer-install@v3
       - run: vendor/bin/phpcs -q --report=summary --report-full
       - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+  smoke:
+    name: WordPress + WooCommerce + MySQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: mysqli
+          tools: wp-cli
+      - name: Install WordPress and WooCommerce
+        run: |
+          WP="$RUNNER_TEMP/wp"
+          wp core download --path="$WP" --quiet
+          wp config create --path="$WP" --dbname=opl-smoke --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check --extra-php <<'PHP'
+          define( 'WP_DEBUG', true );
+          define( 'WP_DEBUG_DISPLAY', false );
+          define( 'WP_DEBUG_LOG', true );
+          define( 'DISABLE_WP_CRON', true );
+          PHP
+          wp db create --path="$WP"
+          wp core install --path="$WP" --url=http://smoke.test --title=Smoke --admin_user=smoke --admin_password="$(openssl rand -hex 12)" --admin_email=smoke@example.com --skip-email
+          wp plugin install woocommerce --activate --path="$WP" --quiet
+          wp plugin list --path="$WP" --fields=name,status,version
+      - name: Install the last version with the old tables (0.12.0)
+        run: |
+          DIR="$RUNNER_TEMP/wp/wp-content/plugins/opalina-shopee-sync"
+          mkdir "$DIR" && git archive v0.12.0 | tar -x -C "$DIR"
+          wp plugin activate opalina-shopee-sync --path="$RUNNER_TEMP/wp"
+          test "$(wp option get opl_shopee_db_version --path="$RUNNER_TEMP/wp")" = 5
+      - name: Update to this version (release zip content) and run the stock sync
+        run: |
+          DIR="$RUNNER_TEMP/wp/wp-content/plugins/opalina-shopee-sync"
+          rm -rf "$DIR" && mkdir "$DIR" && git archive HEAD | tar -x -C "$DIR"
+          wp eval-file tests/smoke/stock.php --path="$RUNNER_TEMP/wp"
+      - name: Errors logged by PHP
+        if: always()
+        run: |
+          LOG="$RUNNER_TEMP/wp/wp-content/debug.log"
+          if [ -f "$LOG" ]; then tail -n 60 "$LOG"; ! grep -n "opalina-shopee-sync" "$LOG"; fi
