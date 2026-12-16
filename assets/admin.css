@@ -84,6 +84,16 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ai-result__row.is-warn strong::before { content: "! "; color: #9a6700; }
 .opl-ai-result__row.is-bad strong::before { content: "✕ "; color: var(--opl-bad); }
 .opl-quality { margin-top: 12px; }
+.opl-costs { margin: 0 0 22px; padding: 4px 16px 16px; border: 1px solid #dcdcde; border-radius: 8px; }
+.opl-costs legend { padding: 0 6px; font-size: 15px; font-weight: 600; }
+.opl-costs table { width: auto; min-width: 360px; }
+.opl-costs th, .opl-costs td { padding: 8px 12px; }
+.opl-costs td .opl-muted, .opl-cost__share { font-size: 12px; white-space: nowrap; }
+.opl-costs td input { display: block; margin-bottom: 2px; }
+.opl-cost { width: 108px; text-align: right; }
+.opl-cost--percent { width: 64px; }
+.opl-verdict { max-width: 360px; }
+.opl-card.opl-verdict { max-width: none; }
 .opl-ads { clear: both; }
 .opl-ads .num { white-space: nowrap; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }

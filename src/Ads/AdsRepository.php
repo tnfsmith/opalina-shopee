@@ -177,6 +177,27 @@ final class AdsRepository {
 	}
 
 	/**
+	 * @param string[] $fields Settings, keys of WATCHED.
+	 * @return array<int,int> campaign_id => when one of them last changed.
+	 */
+	public function last_changes( int $shop_id, array $fields ): array {
+		global $wpdb;
+		$table = Tables::name( 'ads_changes' );
+		$in    = Db::placeholders( $fields );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT campaign_id, MAX(changed_at) AS at FROM {$table} WHERE shop_id = %d AND field IN ({$in}) GROUP BY campaign_id", array_merge( [ $shop_id ], array_values( $fields ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
+		return array_map( 'intval', array_column( (array) $rows, 'at', 'campaign_id' ) );
+	}
+
+	/**
+	 * @return array<int,string> campaign_id => first day with numbers, Y-m-d.
+	 */
+	public function first_days( int $shop_id ): array {
+		global $wpdb;
+		$table = Tables::name( 'ads_daily' );
+		return array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT campaign_id, MIN(day) AS first FROM {$table} WHERE shop_id = %d GROUP BY campaign_id", $shop_id ), ARRAY_A ), 'first', 'campaign_id' );
+	}
+
+	/**
 	 * @param array<string,int> $metrics AdsMetrics::from_api().
 	 */
 	public function save_day( int $shop_id, int $campaign_id, string $day, array $metrics, int $now ): void {
@@ -321,7 +342,7 @@ final class AdsRepository {
 
 	/**
 	 * @param int[] $item_ids Items.
-	 * @return array<int,array<string,mixed>> item_id => item_name, stock_total.
+	 * @return array<int,array<string,mixed>> item_id => item_name, stock_total, price_min.
 	 */
 	public function products( int $shop_id, array $item_ids ): array {
 		global $wpdb;
@@ -330,7 +351,7 @@ final class AdsRepository {
 		}
 		$table = Tables::name( 'items' );
 		$in    = Db::placeholders( $item_ids, '%d' );
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, item_name, stock_total FROM {$table} WHERE shop_id = %d AND item_id IN ({$in})", array_merge( [ $shop_id ], array_values( $item_ids ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, item_name, stock_total, price_min FROM {$table} WHERE shop_id = %d AND item_id IN ({$in})", array_merge( [ $shop_id ], array_values( $item_ids ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
 		return array_column( (array) $rows, null, 'item_id' );
 	}
 

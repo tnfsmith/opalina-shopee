@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Ads\AdsProbe;
+use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -17,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 final class AdsActions extends FormHandler {
 
 	public function register(): void {
-		foreach ( [ 'ads_probe', 'ads_settings', 'ads_refresh' ] as $action ) {
+		foreach ( [ 'ads_probe', 'ads_settings', 'ads_refresh', 'costs' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -113,6 +114,19 @@ final class AdsActions extends FormHandler {
 		$this->plugin->scheduler()->run_soon( Scheduler::H_ADS );
 		$this->plugin->logger()->info( 'ads', 'Người dùng #' . get_current_user_id() . ' đã bật đồng bộ quảng cáo (chỉ đọc).' );
 		$this->back_to( 'success', 'Đã bật. Số liệu hiện sau ít phút; lịch sử 6 tháng được lấy dần ở nền.', Html::url( AdsPage::SLUG ) );
+	}
+
+	/** Cost prices per group of products. */
+	public function costs(): void {
+		$this->guard( 'opl_shopee_costs' );
+		$post  = (array) wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce trước; CostBook::save() chỉ nhận số và phần trăm.
+		$wrong = CostBook::save( (array) ( $post['cost'] ?? [] ), (array) ( $post['group'] ?? [] ), $post['packing'] ?? '' );
+		$url   = Html::url( AdsPage::SLUG, [ 'view' => 'costs' ] );
+		$this->plugin->logger()->info( 'ads', 'Người dùng #' . get_current_user_id() . ' đã sửa giá vốn.' );
+		if ( $wrong ) {
+			$this->back_to( 'error', 'Đã lưu, trừ ' . count( $wrong ) . ' ô viết chưa rõ nên giữ số cũ: ' . implode( ', ', array_slice( array_map( 'sanitize_text_field', $wrong ), 0, 8 ) ) . '. Viết số tiền như 250.000 hoặc 250k, phần trăm như 40%.', $url );
+		}
+		$this->back_to( 'success', 'Đã lưu giá vốn. Xem lại từng sản phẩm ở cuối trang.', $url );
 	}
 
 	public function ads_refresh(): void {
