@@ -11,6 +11,7 @@ use Opalina\ShopeeSync\Accounting\CloseWebhook;
 use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Admin\Admin;
+use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Api\ShopApi;
 use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Auth\OAuthController;
@@ -163,6 +164,10 @@ final class Plugin {
 			$this->scheduler = new Scheduler( $this );
 		}
 		return $this->scheduler;
+	}
+
+	public function ai(): AiConfig {
+		return new AiConfig( $this->settings() );
 	}
 
 	/** Snippet cũ "Opalina Shopee Reports" còn chạy? */

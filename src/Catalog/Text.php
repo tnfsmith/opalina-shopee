@@ -57,14 +57,19 @@ final class Text {
 			return 0.0;
 		}
 		$score = 2 * count( array_intersect( $wa, $wb ) ) / ( count( $wa ) + count( $wb ) );
-		return self::sizes_differ( $a, $b ) ? $score * 0.6 : $score;
+		return $score > 0.4 && self::sizes_differ( $a, $b ) ? $score * 0.6 : $score;
 	}
 
 	/**
 	 * @return string[] Distinct words that tell products apart.
 	 */
 	private static function words( string $text ): array {
-		return array_values( array_unique( array_diff( array_filter( explode( ' ', self::fold( $text ) ), 'strlen' ), self::COMMON_WORDS ) ) );
+		static $known = []; // Trang so sánh chấm điểm mọi cặp tên: mỗi tên chỉ tách một lần.
+		if ( ! isset( $known[ $text ] ) ) {
+			$known          = count( $known ) > 5000 ? [] : $known;
+			$known[ $text ] = array_values( array_unique( array_diff( array_filter( explode( ' ', self::fold( $text ) ), 'strlen' ), self::COMMON_WORDS ) ) );
+		}
+		return $known[ $text ];
 	}
 
 	/**

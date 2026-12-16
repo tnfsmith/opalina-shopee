@@ -1,0 +1,232 @@
+<?php
+/**
+ * Background work of the "Ghép 2 sàn" page: prepare a draft, let the AI write it, create the product once the owner
+ * approved it. One draft's failure never stops the others.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog;
+
+use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Support\Settings;
+use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Sync\Context;
+
+defined( 'ABSPATH' ) || exit;
+
+final class CatalogJob {
+
+	/** Lượt chạy chết giữa chừng thì sau chừng này giây mới thử lại: lâu hơn một lần hỏi AI. */
+	const RETRY_AFTER = 300;
+
+	const MAX_TRIES = 4;
+
+	/** AI hỏng thì không giữ bản nháp lại mãi. */
+	const MAX_AI_TRIES = 2;
+
+	/** @var Context */
+	private $ctx;
+
+	/** @var Settings */
+	private $settings;
+
+	/** @var DraftRepository */
+	private $drafts;
+
+	/** @var Drafter */
+	private $drafter;
+
+	/** @var ShopeeWriter */
+	private $shopee_writer;
+
+	public function __construct( Context $ctx, Settings $settings, ?DraftRepository $drafts = null, ?ShopeeWriter $shopee_writer = null ) {
+		$this->ctx           = $ctx;
+		$this->settings      = $settings;
+		$this->drafts        = $drafts ?? new DraftRepository();
+		$this->drafter       = new Drafter( $ctx, $settings );
+		$this->shopee_writer = $shopee_writer ?? new ShopeeWriter( $ctx, $this->drafts );
+	}
+
+	/**
+	 * @return int|null Seconds until there is work again, null when nothing waits.
+	 */
+	public function run( int $deadline ): ?int {
+		do {
+			$draft = $this->drafts->take( $this->ctx->shop_id, time(), self::RETRY_AFTER );
+			if ( ! $draft ) {
+				break;
+			}
+			$this->work( $draft, $deadline );
+		} while ( time() < $deadline );
+		return $this->drafts->next_in( $this->ctx->shop_id, time() );
+	}
+
+	/**
+	 * @param array<string,mixed> $draft Taken draft.
+	 */
+	private function work( array $draft, int $deadline ): void {
+		$id = (int) $draft['id'];
+		if ( (int) $draft['data']['tries'] > self::MAX_TRIES ) {
+			$this->stop( $draft, 'Đã thử nhiều lần mà lượt chạy đều bị ngắt giữa chừng. Kiểm tra giới hạn thời gian chạy PHP của máy chủ, rồi bấm Thử lại.' );
+			return;
+		}
+		try {
+			switch ( $draft['task'] ) {
+				case DraftRepository::PREPARE:
+					$asked = $draft['data'];
+					$data  = $this->drafter->prepare( $draft );
+					$ai    = ! empty( $asked['ai'] ) && WooDraft::ADD_VARIATIONS !== ( $data['mode'] ?? '' ) && ( new AiConfig( $this->settings ) )->ready();
+					$this->ready( $draft, $data, $ai );
+					return;
+				case DraftRepository::WRITE:
+					if ( DraftRepository::AUDIT === $draft['direction'] ) {
+						$issues = $this->drafter->audit( $draft );
+						$this->drafts->save( $id, self::columns( DraftRepository::DONE ), [], $issues );
+						return;
+					}
+					$this->ready( $draft, $this->drafter->write( $draft ), false );
+					return;
+				case DraftRepository::CREATE:
+					$done = DraftRepository::TO_WOO === $draft['direction'] ? ( new WooWriter( $this->ctx, $this->drafts ) )->run( $draft, $deadline ) : $this->shopee_writer->run( $draft, $deadline );
+					if ( ! $done ) {
+						$this->later( $draft, 0, '' );
+					}
+					return;
+			}
+			$this->stop( $draft, 'Việc không hợp lệ: ' . $draft['task'] );
+		} catch ( \Throwable $e ) {
+			$this->failed( $draft, $e );
+		}
+	}
+
+	/**
+	 * A prepared or rewritten draft waits for the owner, or goes on to the AI.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 * @param array<string,mixed> $data  New data.
+	 */
+	private function ready( array $draft, array $data, bool $ai ): void {
+		unset( $data['tries'] );
+		$columns = $ai ? [
+			'state'   => DraftRepository::WAIT,
+			'task'    => DraftRepository::WRITE,
+			'next_at' => 0,
+			'error'   => '',
+		] : self::columns( DraftRepository::DRAFT );
+		if ( '' !== (string) ( $data['name'] ?? '' ) ) {
+			$columns['title'] = $data['name'];
+		}
+		$this->drafts->save( (int) $draft['id'], $columns, $data, $this->drafter->issues( $draft, $data ) );
+	}
+
+	/**
+	 * @return array<string,int|string>
+	 */
+	private static function columns( string $state, string $error = '' ): array {
+		return [
+			'state'   => $state,
+			'task'    => '',
+			'next_at' => 0,
+			'error'   => $error,
+		];
+	}
+
+	/**
+	 * @param array<string,mixed> $draft Draft.
+	 */
+	private function failed( array $draft, \Throwable $e ): void {
+		$message   = $e->getMessage();
+		$retryable = $e instanceof SyncException && $e->is_retryable();
+		$tries     = (int) $draft['data']['tries'];
+		$context   = [
+			'draft' => (int) $draft['id'],
+			'type'  => get_class( $e ),
+		];
+		if ( ! $e instanceof SyncException ) {
+			$context['at'] = basename( $e->getFile() ) . ':' . $e->getLine();
+		}
+		$this->ctx->log->warning( 'catalog', DraftRepository::DIRECTIONS[ $draft['direction'] ] . ' "' . $draft['title'] . '": ' . $message, $context );
+
+		if ( $retryable && $tries < ( DraftRepository::WRITE === $draft['task'] ? self::MAX_AI_TRIES : self::MAX_TRIES ) ) {
+			$this->later( $draft, 60 * $tries, $message );
+			return;
+		}
+		if ( DraftRepository::WRITE === $draft['task'] && DraftRepository::AUDIT !== $draft['direction'] ) {
+			// AI không viết được thì bản nháp soạn theo mẫu vẫn dùng được.
+			$data             = $draft['data'];
+			$data['ai_notes'] = [ 'không viết lại được, bản nháp đang theo mẫu của plugin. ' . $message ];
+			$this->ready( $draft, $data, false );
+			return;
+		}
+		$this->stop( $draft, $message );
+	}
+
+	/**
+	 * Try again later; the progress saved meanwhile is kept.
+	 *
+	 * @param array<string,mixed> $draft   Draft.
+	 * @param int                 $seconds 0 = it is going well, only out of time.
+	 */
+	private function later( array $draft, int $seconds, string $error ): void {
+		$fresh = $this->drafts->get( $this->ctx->shop_id, (int) $draft['id'] );
+		if ( ! $fresh ) {
+			return;
+		}
+		if ( 0 === $seconds ) {
+			unset( $fresh['data']['tries'] );
+		}
+		$this->drafts->save(
+			(int) $draft['id'],
+			[
+				'next_at' => $seconds ? time() + $seconds : 0,
+				'error'   => $error,
+			],
+			$fresh['data']
+		);
+	}
+
+	/**
+	 * Give up until the owner presses "Thử lại".
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 */
+	private function stop( array $draft, string $error ): void {
+		$fresh = $this->drafts->get( $this->ctx->shop_id, (int) $draft['id'] );
+		if ( ! $fresh ) {
+			return;
+		}
+		unset( $fresh['data']['tries'] );
+		$fresh['data']['failed_task'] = $draft['task'];
+		$this->drafts->save( (int) $draft['id'], self::columns( DraftRepository::ERROR, $error ), $fresh['data'] );
+	}
+
+	/**
+	 * "Thử lại" of a failed draft.
+	 *
+	 * @param array<string,mixed> $draft Draft in state ERROR.
+	 */
+	public static function retry( DraftRepository $drafts, array $draft ): void {
+		$task = (string) ( $draft['data']['failed_task'] ?? DraftRepository::PREPARE );
+		self::start( $drafts, $draft, $task );
+	}
+
+	/**
+	 * Queue the next step of a draft.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 */
+	public static function start( DraftRepository $drafts, array $draft, string $task ): void {
+		unset( $draft['data']['tries'], $draft['data']['failed_task'] );
+		$drafts->save(
+			(int) $draft['id'],
+			[
+				'state'   => DraftRepository::WAIT,
+				'task'    => $task,
+				'next_at' => 0,
+				'error'   => '',
+			],
+			$draft['data']
+		);
+	}
+}

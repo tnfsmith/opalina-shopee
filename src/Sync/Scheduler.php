@@ -9,6 +9,8 @@
 namespace Opalina\ShopeeSync\Sync;
 
 use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Catalog\CatalogJob;
+use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Stock\StockSync;
@@ -33,6 +35,7 @@ final class Scheduler {
 	const H_PUSH             = 'opl_shopee_push_queue';
 	const H_ACCOUNTING       = 'opl_shopee_accounting_close';
 	const H_STOCK            = 'opl_shopee_stock_sync';
+	const H_CATALOG          = 'opl_shopee_catalog';
 
 	/** Hook định kỳ => khóa cài đặt (phút) hoặc số phút cố định. */
 	const RECURRING = [
@@ -47,7 +50,7 @@ final class Scheduler {
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
-	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK ];
+	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG ];
 
 	const LABELS = [
 		self::H_ORDERS           => 'Đơn hàng (cập nhật mới)',
@@ -63,6 +66,7 @@ final class Scheduler {
 		self::H_MAINTENANCE      => 'Dọn dẹp',
 		self::H_ACCOUNTING       => 'Chốt sổ kế toán',
 		self::H_STOCK            => 'Tồn kho Woo → Shopee',
+		self::H_CATALOG          => 'Ghép 2 sàn (soạn và tạo sản phẩm)',
 	];
 
 	/** Tên ngắn dùng cho WP-CLI / nút "Chạy ngay". */
@@ -80,6 +84,7 @@ final class Scheduler {
 		'maintenance'      => self::H_MAINTENANCE,
 		'accounting'       => self::H_ACCOUNTING,
 		'stock'            => self::H_STOCK,
+		'catalog'          => self::H_CATALOG,
 	];
 
 	const STATUS_PREFIX    = 'opl_shopee_job_';
@@ -188,6 +193,11 @@ final class Scheduler {
 			// Chi tiết trả hàng còn chờ (vd. sau khi nâng cấp CSDL lên phiên bản 4, mọi yêu cầu cũ đều chờ).
 			if ( ( new ReturnRepository( $this->plugin->logger() ) )->details_due( (int) $shop['shop_id'] ) > 0 ) {
 				$this->enqueue( self::H_RETURN_DETAILS, 15 );
+			}
+			// Bản nháp đang soạn hoặc tạo dở mà lượt chạy trước bị ngắt.
+			$next = ( new DraftRepository() )->next_in( (int) $shop['shop_id'], time() );
+			if ( null !== $next ) {
+				$this->enqueue( self::H_CATALOG, $next + 5 );
 			}
 		}
 		if ( PushQueue::size() > 0 ) {
@@ -320,6 +330,15 @@ final class Scheduler {
 						return $this->sync_newest_orders( $deadline );
 					}
 				);
+			case self::H_CATALOG:
+				if ( function_exists( 'set_time_limit' ) ) {
+					set_time_limit( 600 ); // Một lần hỏi AI có thể mất hơn 2 phút.
+				}
+				$next = ( new CatalogJob( $ctx, $this->plugin->settings() ) )->run( $deadline );
+				if ( null !== $next && $next > 0 ) {
+					$this->enqueue( self::H_CATALOG, $next + 5 );
+				}
+				return 0 !== $next;
 		}
 		throw new SyncException( 'Tác vụ không hợp lệ: ' . $hook );
 	}

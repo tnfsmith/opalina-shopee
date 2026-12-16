@@ -189,6 +189,19 @@ final class WooWriter {
 	}
 
 	/**
+	 * Why missing variations cannot be added to a product ('' when they can).
+	 *
+	 * @param array<string,mixed> $data Draft data.
+	 */
+	public static function cannot_extend( \WC_Product $product, array $data ): string {
+		$varying = 0;
+		foreach ( $product->get_attributes() as $attribute ) {
+			$varying += $attribute instanceof \WC_Product_Attribute && $attribute->get_variation() ? 1 : 0;
+		}
+		return $product->is_type( 'variable' ) && 1 === $varying && 1 === count( $data['tiers'] ) ? '' : 'Chỉ thêm được phân loại khi sản phẩm Woo có biến thể và hai bên cùng có đúng một nhóm phân loại. Hãy thêm tay trong trang sửa sản phẩm.';
+	}
+
+	/**
 	 * Existing product: its variation attribute learns the options it does not have yet.
 	 *
 	 * @param array<string,mixed> $data Draft data.
@@ -196,13 +209,12 @@ final class WooWriter {
 	 */
 	private function extend( \WC_Product $product, array $data ): \WC_Product {
 		$attributes = [];
-		$varying    = 0;
 		foreach ( $product->get_attributes() as $key => $attribute ) {
 			$attributes[ $key ] = $attribute instanceof \WC_Product_Attribute ? clone $attribute : $attribute;
-			$varying           += $attribute instanceof \WC_Product_Attribute && $attribute->get_variation() ? 1 : 0;
 		}
-		if ( ! $product->is_type( 'variable' ) || 1 !== $varying || 1 !== count( $data['tiers'] ) ) {
-			throw new SyncException( 'Chỉ thêm được phân loại khi sản phẩm Woo có biến thể và hai bên cùng có đúng một nhóm phân loại. Hãy thêm tay trong trang sửa sản phẩm.' );
+		$problem = self::cannot_extend( $product, $data );
+		if ( '' !== $problem ) {
+			throw new SyncException( $problem );
 		}
 		foreach ( $attributes as $attribute ) {
 			if ( ! $attribute instanceof \WC_Product_Attribute || ! $attribute->get_variation() ) {

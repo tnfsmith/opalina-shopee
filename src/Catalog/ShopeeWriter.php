@@ -12,6 +12,7 @@
 namespace Opalina\ShopeeSync\Catalog;
 
 use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Stock\WooStock;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Context;
 use Opalina\ShopeeSync\Sync\ProductSync;
@@ -86,13 +87,15 @@ final class ShopeeWriter {
 
 		if ( ! $progress['item_id'] ) {
 			if ( $progress['adding_at'] ) {
-				$progress['item_id'] = $this->find_lost( $data, (int) $progress['adding_at'] );
+				$progress['item_id'] = $this->find_lost( $progress['sent'], (int) $progress['adding_at'] );
 				if ( ! $progress['item_id'] && time() < $progress['adding_at'] + self::LOST_AFTER ) {
 					throw new SyncException( 'Lệnh tạo sản phẩm trước đó chưa rõ kết quả, đang chờ kiểm tra lại trên Shopee.', true );
 				}
 			}
 			if ( ! $progress['item_id'] ) {
+				$data['units']         = self::fresh_stock( $data );
 				$progress['adding_at'] = time();
+				$progress['sent']      = [ $data['name'], $data['tiers'] ? $data['sku'] : $data['units'][0]['sku'] ];
 				$save();
 				$progress['item_id'] = $this->add( $data, $progress, $save );
 			}
@@ -136,17 +139,34 @@ final class ShopeeWriter {
 	}
 
 	/**
-	 * The product of an add_item whose answer never came.
+	 * The stock Woo has now, not when the draft was written.
 	 *
 	 * @param array<string,mixed> $data Draft data.
+	 * @return array<int,array<string,mixed>> Units.
+	 */
+	private static function fresh_stock( array $data ): array {
+		$found = ( new WooStock() )->find( array_column( $data['units'], 'sku' ) );
+		foreach ( $data['units'] as &$unit ) {
+			$match = $found[ WooStock::key( $unit['sku'] ) ];
+			if ( '' === $match['problem'] ) {
+				$unit['stock'] = max( 0, $match['qty'] - (int) ( $data['buffer'] ?? 0 ) );
+			}
+		}
+		unset( $unit );
+		return $data['units'];
+	}
+
+	/**
+	 * The product of an add_item whose answer never came.
+	 *
+	 * @param array{0:string,1:string} $sent Name and SKU that were sent.
 	 * @return int item_id, 0 = not there.
 	 */
-	private function find_lost( array $data, int $since ): int {
+	private function find_lost( array $sent, int $since ): int {
 		$page = $this->ctx->api->item_list( 0, [ 'UNLIST', 'NORMAL', 'REVIEWING' ], $since - 120, time(), 50 );
 		$ids  = array_column( $page['items'], 'item_id' );
-		$sku  = $data['tiers'] ? $data['sku'] : $data['units'][0]['sku'];
 		foreach ( $ids ? $this->ctx->api->item_base_info( $ids ) : [] as $base ) {
-			if ( (int) ( $base['create_time'] ?? 0 ) >= $since - 120 && (string) ( $base['item_sku'] ?? '' ) === $sku && trim( (string) ( $base['item_name'] ?? '' ) ) === trim( $data['name'] ) ) {
+			if ( (int) ( $base['create_time'] ?? 0 ) >= $since - 120 && (string) ( $base['item_sku'] ?? '' ) === $sent[1] && trim( (string) ( $base['item_name'] ?? '' ) ) === trim( $sent[0] ) ) {
 				return (int) $base['item_id'];
 			}
 		}
