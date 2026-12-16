@@ -121,8 +121,10 @@ final class ShopeeStandard {
 	public static function path( array $categories, int $category_id ): array {
 		$names = [];
 		$leaf  = $categories[ $category_id ]['leaf'] ?? false;
-		for ( $id = $category_id; isset( $categories[ $id ] ) && count( $names ) < 6; $id = $categories[ $id ]['parent'] ) {
+		$id    = $category_id;
+		for ( $level = 0; $level < 6 && isset( $categories[ $id ] ); $level++ ) {
 			array_unshift( $names, $categories[ $id ]['name'] );
+			$id = $categories[ $id ]['parent'];
 		}
 		return [
 			'name' => implode( ' › ', $names ),

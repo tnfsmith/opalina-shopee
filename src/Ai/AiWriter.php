@@ -42,7 +42,26 @@ Quy tắc bắt buộc:
 	 * @throws SyncException When the AI gives no usable answer.
 	 */
 	public function woo( array $data, array $model ): array {
-		$ask = 'Viết bài sản phẩm cho website opalina.vn từ thông tin sản phẩm trên Shopee. Theo đúng bố cục và giọng văn của BÀI MẪU, nhưng nội dung phải là của SẢN PHẨM MỚI (bài mẫu là sản phẩm khác, không chép thông số của nó).
+		$source = self::block(
+			'SẢN PHẨM MỚI',
+			[
+				'Tên trên Shopee' => $data['name'],
+				'Thuộc tính'      => self::pairs( $data['facts'] ),
+				'Phân loại'       => self::options( $data['units'] ),
+				'Mô tả Shopee'    => $data['source_text'],
+			]
+		);
+		$sample = self::block(
+			'BÀI MẪU (chỉ học bố cục và giọng văn)',
+			[
+				'Tên'         => $model['name'],
+				'Mô tả ngắn'  => $model['short'],
+				'Mô tả dài'   => $model['description'],
+				'Tiêu đề SEO' => $model['seo']['title'],
+				'Mô tả SEO'   => $model['seo']['description'],
+			]
+		);
+		$ask    = 'Viết bài sản phẩm cho website opalina.vn từ thông tin sản phẩm trên Shopee. Theo đúng bố cục và giọng văn của BÀI MẪU, nhưng nội dung phải là của SẢN PHẨM MỚI (bài mẫu là sản phẩm khác, không chép thông số của nó).
 
 Trả về JSON:
 {"name": "tên 50-80 ký tự, kiểu: Loại + Đá/kiểu + kích thước – Bạc S925 ...",
@@ -54,24 +73,7 @@ Trả về JSON:
 
 Mô tả dài có các phần h3: đoạn mở đầu, Thông số sản phẩm (danh sách), Ý nghĩa, Phong thủy (chỉ khi dữ liệu hoặc loại đá cho phép), Vì sao nên chọn, Sản phẩm này dành cho ai?, Trọn bộ sản phẩm (nêu các phân loại), Câu hỏi thường gặp (h4 cho câu hỏi). KHÔNG viết phần Cam kết và Hướng dẫn bảo quản, plugin tự thêm.
 
-' . self::block(
-			'SẢN PHẨM MỚI',
-			[
-				'Tên trên Shopee' => $data['name'],
-				'Thuộc tính'      => self::pairs( $data['facts'] ),
-				'Phân loại'       => self::options( $data['units'] ),
-				'Mô tả Shopee'    => $data['source_text'],
-			]
-		) . self::block(
-			'BÀI MẪU (chỉ học bố cục và giọng văn)',
-			[
-				'Tên'         => $model['name'],
-				'Mô tả ngắn'  => $model['short'],
-				'Mô tả dài'   => $model['description'],
-				'Tiêu đề SEO' => $model['seo']['title'],
-				'Mô tả SEO'   => $model['seo']['description'],
-			]
-		);
+' . $source . $sample;
 
 		$answer = self::json( $this->client->chat( self::RULES, $ask ) );
 		$html   = self::html( self::string( $answer, 'html' ) );
@@ -118,9 +120,26 @@ Mô tả dài có các phần h3: đoạn mở đầu, Thông số sản phẩm 
 	 * @throws SyncException When the AI gives no usable answer.
 	 */
 	public function shopee( array $data, array $product, array $model ): array {
-		$rules = $data['rules'];
-		$max   = min( 3000, $rules['description'][1] );
-		$ask   = 'Viết tên và mô tả để đăng sản phẩm này lên Shopee Việt Nam, từ bài trên website.
+		$rules  = $data['rules'];
+		$max    = min( 3000, $rules['description'][1] );
+		$source = self::block(
+			'SẢN PHẨM TRÊN WEBSITE',
+			[
+				'Tên'        => $product['name'],
+				'Thuộc tính' => self::facts( $product['attributes'] ),
+				'Phân loại'  => implode( '; ', array_column( $data['units'], 'label' ) ),
+				'Mô tả ngắn' => Text::to_plain( $product['short'] ),
+				'Mô tả dài'  => Text::to_plain( $product['description'] ),
+			]
+		);
+		$sample = self::block(
+			'BÀI MẪU của shop trên Shopee (chỉ học cách trình bày)',
+			[
+				'Tên'   => $model['name'],
+				'Mô tả' => mb_substr( $model['description'], 0, 2500 ),
+			]
+		);
+		$ask    = 'Viết tên và mô tả để đăng sản phẩm này lên Shopee Việt Nam, từ bài trên website.
 
 Trả về JSON:
 {"name": "tên sản phẩm", "description": "mô tả dạng chữ thường, xuống dòng bằng \n, mỗi ý một dòng bắt đầu bằng \"- \"",
@@ -132,22 +151,7 @@ Quy định của Shopee:
 - Mô tả từ ' . max( 300, $rules['description'][0] ) . ' đến ' . $max . ' ký tự, không HTML, không liên kết, không số điện thoại, không nhắc website hay kênh liên hệ ngoài Shopee, không hứa phí vận chuyển. Cuối bài tối đa ' . Text::MAX_HASHTAGS . ' hashtag.
 - attributes: chỉ điền thuộc tính có căn cứ trong dữ liệu. Thuộc tính có danh sách thì chọn đúng value_id trong danh sách, để "text" trống.
 
-' . self::block(
-			'SẢN PHẨM TRÊN WEBSITE',
-			[
-				'Tên'        => $product['name'],
-				'Thuộc tính' => self::facts( $product['attributes'] ),
-				'Phân loại'  => implode( '; ', array_column( $data['units'], 'label' ) ),
-				'Mô tả ngắn' => Text::to_plain( $product['short'] ),
-				'Mô tả dài'  => Text::to_plain( $product['description'] ),
-			]
-		) . self::block(
-			'BÀI MẪU của shop trên Shopee (chỉ học cách trình bày)',
-			[
-				'Tên'   => $model['name'],
-				'Mô tả' => mb_substr( $model['description'], 0, 2500 ),
-			]
-		) . self::block( 'THUỘC TÍNH CỦA NGÀNH HÀNG', [ 'Danh sách' => self::attribute_choices( $rules['attributes'] ) ] );
+' . $source . $sample . self::block( 'THUỘC TÍNH CỦA NGÀNH HÀNG', [ 'Danh sách' => self::attribute_choices( $rules['attributes'] ) ] );
 
 		$answer = self::json( $this->client->chat( self::RULES, $ask, 8000 ) );
 		$name   = Text::clean_name( self::string( $answer, 'name' ) );

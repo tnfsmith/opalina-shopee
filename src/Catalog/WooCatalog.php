@@ -32,7 +32,7 @@ final class WooCatalog {
 		if ( '' === $lookup ) {
 			return [];
 		}
-		$rows = $wpdb->get_results(
+		$rows  = $wpdb->get_results(
 			"SELECT p.ID, p.post_type, p.post_parent, p.post_title, p.post_status, CASE WHEN p.post_type = 'product_variation' THEN p.post_excerpt ELSE '' END AS summary,
 				l.sku, l.min_price, l.stock_quantity
 			FROM {$wpdb->posts} p LEFT JOIN {$lookup} l ON l.product_id = p.ID

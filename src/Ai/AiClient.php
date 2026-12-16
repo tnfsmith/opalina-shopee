@@ -148,10 +148,10 @@ final class AiClient {
 			if ( ! empty( $chunk['error'] ) ) {
 				return $chunk;
 			}
-			$seen    = true;
-			$choice  = is_array( $chunk['choices'][0] ?? null ) ? $chunk['choices'][0] : [];
-			$text   .= self::text( $choice['delta']['content'] ?? $choice['message']['content'] ?? '' );
-			$finish  = (string) ( $choice['finish_reason'] ?? $finish );
+			$seen   = true;
+			$choice = is_array( $chunk['choices'][0] ?? null ) ? $chunk['choices'][0] : [];
+			$text  .= self::text( $choice['delta']['content'] ?? $choice['message']['content'] ?? '' );
+			$finish = (string) ( $choice['finish_reason'] ?? $finish );
 		}
 		return $seen ? [
 			'choices' => [
