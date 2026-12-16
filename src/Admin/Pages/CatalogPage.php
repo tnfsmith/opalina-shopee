@@ -278,7 +278,7 @@ final class CatalogPage extends BasePage {
 					null === $unit['stock'] ? 'không quản lý tồn' : 'tồn ' . $unit['stock'],
 				]
 			);
-			$own = $unit['own_sku'] ?? $unit['sku'];
+			$own   = $unit['own_sku'] ?? $unit['sku'];
 			echo '<li' . ( in_array( $unit['id'], $gone, true ) ? ' class="opl-bad" title="' . esc_attr( $hint ) . '"' : ( '' === $own ? ' class="opl-bad"' : '' ) ) . '><code>' . esc_html( '' !== $own ? $own : 'chưa có SKU' ) . '</code> <small>' . esc_html( implode( ' · ', $facts ) ) . '</small></li>';
 		}
 		if ( count( $units ) > 12 ) {
