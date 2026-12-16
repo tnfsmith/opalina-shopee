@@ -776,6 +776,25 @@ $html = opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '11' ] );
 opl_smoke_has( '<td>100.000 ₫</td><td>120.000 ₫</td>', $html, 'Ghi lại ngân sách cũ và mới' );
 opl_smoke_has( 'nhẫn ngọc trai (broad, 1.200 ₫)', opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '12' ] ), 'Hiện từ khóa và giá thầu' );
 opl_smoke_has( 'GMV Max toàn shop, 28 ngày', opl_smoke_page( $ads_page, [ 'view' => 'products' ] ), 'Có số từng sản phẩm của GMV Max' );
+
+/* ---------- Giá vốn theo nhóm ---------- */
+
+$stones = wc_create_attribute( [ 'name' => 'Đá chủ', 'slug' => 'da-chu', 'type' => 'select' ] );
+opl_smoke_is( false, is_wp_error( $stones ), 'Tạo thuộc tính Đá chủ' );
+register_taxonomy( 'pa_da-chu', [ 'product' ] );
+$amethyst = wc_get_product_id_by_sku( 'OPL-PC-AME-6' );
+wp_set_object_terms( $amethyst, 'Amethyst tím', 'pa_da-chu' );
+$html = opl_smoke_page( $ads_page, [ 'view' => 'costs' ] );
+opl_smoke_has( 'name="cost[pendant|PC|6|amethyst tim]"', $html, 'Khung giá vốn dựng từ sản phẩm và thuộc tính của website' );
+opl_smoke_post( 'costs', [ 'cost' => [ 'pendant|PC|6|amethyst tim' => '180k', 'chain|kem||' => '60.000', 'ring|RG|7|ngoc trai bien' => '250' ], 'group' => [ 'ring' => '40%' ], 'packing' => '15.000' ] );
+opl_smoke_is( '180000', get_option( 'opl_shopee_costs' )['parts']['pendant|PC|6|amethyst tim'], 'Lưu giá vốn' );
+$html = opl_smoke_page( $ads_page, [ 'view' => 'costs' ] );
+opl_smoke_has( 'value="180.000"', $html, 'Hiện lại giá vốn đã lưu' );
+opl_smoke_has( 'Mặt 4 cánh hoa 6 li Amethyst tím + Dây bán kèm mặt', $html, 'Combo cộng mặt và dây' );
+opl_smoke_has( 'chưa đủ 10 đơn', $html, 'Ít đơn thì nói chưa tính được' );
+$html = opl_smoke_page( $ads_page, [ 'view' => 'campaigns' ] );
+opl_smoke_has( 'Nhận định', $html, 'Bảng chiến dịch có nhận định' );
+
 opl_smoke_post( 'ads_settings', [ 'go' => 'save', 'ads_cap_day' => '200.000', 'ads_cap_month' => '' ] );
 opl_smoke_is( [ 200000, 0, true ], [ $plugin->settings()->get( 'ads_cap_day' ), $plugin->settings()->get( 'ads_cap_month' ), $plugin->settings()->get( 'ads_sync' ) ], 'Lưu hạn mức, không đụng công tắc' );
 opl_smoke_has( 'Đã lấy xong', opl_smoke_page( $ads_page, [ 'view' => 'setup' ] ), 'Lịch sử 6 tháng đã lấy xong' );
