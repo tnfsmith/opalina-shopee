@@ -51,6 +51,7 @@ final class CostBook {
 			'groups'  => array_map( 'strval', is_array( $saved['groups'] ?? null ) ? $saved['groups'] : [] ),
 			'packing' => (int) ( $saved['packing'] ?? 0 ),
 		];
+
 		$halves = [];
 		foreach ( $this->units() as $unit ) {
 			if ( 1 !== count( $unit['parts'] ) || $unit['price'] <= 0 ) {
