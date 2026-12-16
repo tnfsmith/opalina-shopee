@@ -168,9 +168,12 @@ final class CatalogPage extends BasePage {
 		$ai = $this->plugin->ai()->ready();
 		Html::form_start( 'opl_shopee_catalog_queue' );
 		self::ai_bar( $ai );
-		echo '<div class="tablenav top">';
-		self::pager( $page, $pages, $total );
-		echo '</div><table class="widefat striped opl-catalog"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Trên Shopee</th><th>Trên Woo</th><th>Khác biệt</th><th>Việc cần làm</th></tr></thead><tbody>';
+		if ( $pages > 1 ) {
+			echo '<div class="tablenav top">';
+			self::pager( $page, $pages, $total );
+			echo '</div>';
+		}
+		echo '<table class="widefat striped opl-catalog"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Trên Shopee</th><th>Trên Woo</th><th>Khác biệt</th><th>Việc cần làm</th></tr></thead><tbody>';
 		foreach ( array_slice( $rows, ( $page - 1 ) * $size, $size ) as $row ) {
 			$this->row( $row, $state, $ai );
 		}

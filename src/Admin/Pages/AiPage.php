@@ -60,10 +60,7 @@ final class AiPage extends BasePage {
 		echo '</p></form></div>';
 
 		self::prompts();
-		echo '<div class="opl-card"><h2>AI làm gì ở đây</h2><ul class="ul-disc">';
-		echo '<li><strong>Kéo về Woo:</strong> viết lại tên, mô tả, thẻ và SEO theo bố cục bài mẫu của website.</li>';
-		echo '<li><strong>Đưa lên Shopee:</strong> viết tên và mô tả theo quy định Shopee, gợi ý thuộc tính ngành hàng.</li>';
-		echo '<li><strong>Rà soát:</strong> so hai bài của cùng một sản phẩm, chỉ ra chỗ lệch chất liệu, loại đá, kích thước, phân loại.</li></ul>';
+		echo '<div class="opl-card"><h2>An toàn dữ liệu</h2>';
 		echo '<p>AI chỉ viết chữ. SKU, giá, tồn kho và ảnh luôn lấy từ dữ liệu thật. Bài AI viết luôn dừng ở bản nháp để người duyệt. Plugin chỉ gửi nội dung sản phẩm, <strong>không gửi đơn hàng hay thông tin người mua</strong>.</p>';
 		echo '<p class="opl-muted">Hermes agent cũng dùng được nếu mở API server: điền địa chỉ, khóa và model <code>hermes-agent</code> vào ô trên. Với việc viết bài, 9Router phù hợp hơn vì gọi thẳng model, nhanh và không kèm công cụ điều khiển máy.</p></div>';
 		Html::page_end();
