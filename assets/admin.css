@@ -41,6 +41,8 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-steps ol { margin: 8px 0 0 20px; }
 .opl-wide { max-width: 100%; width: 420px; }
 .opl-per { white-space: nowrap; }
+.tablenav .actions .opl-per { float: left; margin-right: 6px; line-height: 2.3; }
+.tablenav .actions .opl-per select { float: none; margin: 0 2px; vertical-align: top; }
 
 /* Tổng hợp theo khoản: các nhóm xếp cột, cột nào cũng vừa mắt */
 .opl-breakdown { columns: 3 280px; column-gap: 32px; margin-top: 12px; }
@@ -52,11 +54,14 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-breakdown__group .is-total th, .opl-breakdown__group .is-total td { font-weight: 600; border-bottom: 0; }
 
 /* Bảng đơn hàng, tài chính: mã đơn nằm trọn một dòng, số lượng chỉ cần hẹp */
-.opl-shopee .wp-list-table .column-order_sn { width: 150px; }
+.opl-shopee .wp-list-table .column-order_sn { width: 156px; }
 .opl-shopee .wp-list-table .column-order_sn a { white-space: nowrap; }
-.opl-shopee .wp-list-table .column-create_time { width: 116px; }
+.opl-shopee .wp-list-table .column-create_time { width: 134px; }
 .opl-shopee .wp-list-table .column-item_count { width: 36px; text-align: right; }
 .opl-shopee .wp-list-table .column-order_status .opl-badge { white-space: normal; }
+
+.opl-shopee .wp-list-table.products .column-product { width: 26%; }
+.opl-shopee .wp-list-table.products .column-woo { width: 18%; }
 
 /* Sửa lời dặn cho AI */
 .opl-prompt { margin: 10px 0 0; padding: 10px 14px; border: 1px solid #dcdcde; border-radius: 8px; }
