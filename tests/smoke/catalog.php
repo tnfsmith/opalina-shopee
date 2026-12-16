@@ -711,7 +711,7 @@ opl_smoke_has( 'Bị hạ hiển thị', $html, 'Báo bài bị hạ hiển th�
 opl_smoke_post( 'ads_probe', [] );
 $html = opl_smoke_page( new SyncPage( $plugin ) );
 opl_smoke_has( '2 chiến dịch: 1 đang chạy, 1 tạm dừng', $html, 'Đọc được chiến dịch quảng cáo' );
-opl_smoke_is( [ [] ], array_values( array_intersect_key( [ array_filter( array_keys( $fake->writes ), static function ( $path ) { return 1 === preg_match( '#/ads/(?!get_)#', $path ); } ) ], [ 0 ] ) ), 'Không gọi API nào sửa quảng cáo' );
+opl_smoke_is( [], preg_grep( '#/ads/(?!get_)#', array_keys( $fake->writes ) ), 'Không gọi API nào sửa quảng cáo' );
 
 opl_smoke_post( 'ai_settings', [ 'forget' => '1' ] );
 opl_smoke_is( false, $plugin->ai()->ready(), 'Xóa được khóa AI' );
