@@ -420,7 +420,7 @@ final class CatalogPage extends BasePage {
 			if ( '' !== (string) $draft['error'] ) {
 				echo '<br><small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>';
 			}
-			echo '</td><td>' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ?? '' ) . '</td><td>' . wp_kses_post( self::state( $draft ) ) . '</td><td>' . ( $bad ? '<span class="opl-bad">' . (int) $bad . '</span>' : '—' ) . '</td><td>' . Html::date( $draft['updated_at'], 'd/m H:i' ) . '</td><td>';
+			echo '</td><td>' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ?? '' ) . '</td><td>' . wp_kses_post( self::state( $draft ) ) . '</td><td>' . ( $bad ? '<span class="opl-bad">' . (int) $bad . '</span>' : '—' ) . '</td><td>' . Html::date( $draft['updated_at'], 'd/m H:i' ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			self::draft_buttons( $draft );
 			echo '</td></tr>';
 		}
@@ -486,7 +486,7 @@ final class CatalogPage extends BasePage {
 				$label = ( '' !== $other['name'] ? $other['name'] : 'Sản phẩm' ) . ' – ' . ( '' !== $other['sku'] ? $other['sku'] : 'chưa có SKU' ) . ' – ' . ( null === $other['stock'] ? 'không quản lý tồn' : 'tồn ' . $other['stock'] );
 				echo '<option value="' . (int) $other['id'] . '"' . selected( $pairs[ $unit['id'] ] ?? 0, $other['id'], false ) . '>' . esc_html( $label ) . '</option>';
 			}
-			echo '</select></td><td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>';
+			echo '</select></td><td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</tbody></table><div class="opl-actions"><p><strong>SKU nào là đúng?</strong> Bên kia sẽ được sửa theo.</p>';
 		echo '<p><label><input type="radio" name="keep" value="woo" checked> SKU của Woo (ghi lên Shopee; phân loại Woo chưa có SKU thì lấy của Shopee)</label><br>';

@@ -69,9 +69,9 @@ final class DraftInput {
 		$data         = self::rename_options( $data, $post, 100 );
 		$data['name'] = self::line( $post, 'name', $data['name'], 255 );
 		foreach ( $data['units'] as &$unit ) {
-			$row            = self::row( $post, 'units', $unit['id'] );
-			$unit['price']  = isset( $row['price'] ) ? (int) self::price( $row['price'] ) : $unit['price'];
-			$labels         = [];
+			$row           = self::row( $post, 'units', $unit['id'] );
+			$unit['price'] = isset( $row['price'] ) ? (int) self::price( $row['price'] ) : $unit['price'];
+			$labels        = [];
 			foreach ( $unit['tier_index'] as $tier => $at ) {
 				$labels[] = $data['tiers'][ $tier ]['labels'][ $at ] ?? '';
 			}

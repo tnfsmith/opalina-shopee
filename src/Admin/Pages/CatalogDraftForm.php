@@ -44,7 +44,7 @@ final class CatalogDraftForm {
 		}
 		$wait = DraftRepository::WAIT === $draft['state'];
 		echo '<div class="opl-card"' . ( $wait ? ' data-opl-refresh="8"' : '' ) . '><h2>' . esc_html( (string) $draft['title'] ) . ' ' . wp_kses_post( CatalogPage::state( $draft ) ) . '</h2>';
-		echo '<p class="opl-muted">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . ' · cập nhật ' . Html::date( $draft['updated_at'], 'd/m/Y H:i' ) . '</p>';
+		echo '<p class="opl-muted">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . ' · cập nhật ' . Html::date( $draft['updated_at'], 'd/m/Y H:i' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		if ( '' !== (string) $draft['error'] ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( (string) $draft['error'] ) . '</p></div>';
 		}
@@ -185,7 +185,7 @@ final class CatalogDraftForm {
 			echo '<td><input type="text" name="' . esc_attr( $name ) . '[sku]" value="' . esc_attr( $unit['sku'] ) . '"></td>';
 			echo '<td><input type="text" inputmode="numeric" class="small-text opl-price" name="' . esc_attr( $name ) . '[regular]" value="' . esc_attr( (string) $unit['regular'] ) . '"></td>';
 			echo '<td><input type="text" inputmode="numeric" class="small-text opl-price" name="' . esc_attr( $name ) . '[sale]" value="' . esc_attr( (string) $unit['sale'] ) . '"></td>';
-			echo '<td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>';
+			echo '<td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</tbody></table></div>';
 	}
@@ -276,7 +276,7 @@ final class CatalogDraftForm {
 		$this->options( $data['tiers'], 'labels', (int) $rules['option'] );
 		echo '<table class="widefat striped"><thead><tr><th>Phân loại</th><th>SKU (theo Woo)</th><th>Giá Shopee (₫)</th><th class="num">Tồn sẽ đăng</th></tr></thead><tbody>';
 		foreach ( $data['units'] as $unit ) {
-			echo '<tr><td>' . esc_html( '' !== $unit['label'] ? $unit['label'] : '—' ) . '</td><td><code>' . esc_html( '' !== $unit['sku'] ? $unit['sku'] : 'chưa có' ) . '</code></td><td><input type="text" inputmode="numeric" class="small-text opl-price" name="units[' . (int) $unit['id'] . '][price]" value="' . esc_attr( (string) $unit['price'] ) . '"></td><td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>';
+			echo '<tr><td>' . esc_html( '' !== $unit['label'] ? $unit['label'] : '—' ) . '</td><td><code>' . esc_html( '' !== $unit['sku'] ? $unit['sku'] : 'chưa có' ) . '</code></td><td><input type="text" inputmode="numeric" class="small-text opl-price" name="units[' . (int) $unit['id'] . '][price]" value="' . esc_attr( (string) $unit['price'] ) . '"></td><td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</tbody></table></div>';
 

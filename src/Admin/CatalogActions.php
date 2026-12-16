@@ -171,26 +171,22 @@ final class CatalogActions extends FormHandler {
 			$this->back_to( 'error', 'Bản nháp đang được xử lý ở nền, hãy chờ xong.', $page );
 		}
 		try {
-			switch ( $go ) {
-				case 'delete':
-					$drafts->delete( $shop_id, (int) $draft['id'] );
-					$this->plugin->logger()->info( 'catalog', self::user() . ' xóa bản nháp "' . $draft['title'] . '".' );
-					$this->back_to( 'success', 'Đã xóa bản nháp.', $list );
-				case 'retry': // phpcs:ignore PSR2.ControlStructures.SwitchDeclaration.TerminatingComment -- back_to() ends the request.
-					if ( DraftRepository::ERROR !== $draft['state'] ) {
-						$this->back_to( 'error', 'Bản nháp này không có lỗi để thử lại.', $page );
-					}
-					CatalogJob::retry( $drafts, $draft );
-					$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
-					$this->back_to( 'success', 'Đã xếp thử lại.', $page );
-				case 'publish': // phpcs:ignore PSR2.ControlStructures.SwitchDeclaration.TerminatingComment -- back_to() ends the request.
-					$this->publish( $drafts, $draft );
-					$this->back_to( 'success', 'Sản phẩm đã hiện trên Shopee. Shopee có thể duyệt thêm vài phút.', $page );
-				case 'save':
-				case 'ai':
-				case 'create':
-					$message = $this->edit( $drafts, $draft, $post, $go );
-					$this->back_to( 'success', $message, $page );
+			if ( 'delete' === $go ) {
+				$drafts->delete( $shop_id, (int) $draft['id'] );
+				$this->plugin->logger()->info( 'catalog', self::user() . ' xóa bản nháp "' . $draft['title'] . '".' );
+				$this->back_to( 'success', 'Đã xóa bản nháp.', $list );
+			}
+			if ( 'retry' === $go && DraftRepository::ERROR === $draft['state'] ) {
+				CatalogJob::retry( $drafts, $draft );
+				$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+				$this->back_to( 'success', 'Đã xếp thử lại.', $page );
+			}
+			if ( 'publish' === $go ) {
+				$this->publish( $drafts, $draft );
+				$this->back_to( 'success', 'Sản phẩm đã hiện trên Shopee. Shopee có thể duyệt thêm vài phút.', $page );
+			}
+			if ( in_array( $go, [ 'save', 'ai', 'create' ], true ) ) {
+				$this->back_to( 'success', $this->edit( $drafts, $draft, $post, $go ), $page );
 			}
 		} catch ( SyncException $e ) {
 			$this->back_to( 'error', $e->getMessage(), $page );
