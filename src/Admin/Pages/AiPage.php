@@ -9,7 +9,9 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Ai\AiWriter;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Catalog\ShopeeStandard;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -57,12 +59,39 @@ final class AiPage extends BasePage {
 		}
 		echo '</p></form></div>';
 
-		echo '<div class="opl-card"><h2>AI làm gì ở đây</h2><ul class="ul-disc">';
-		echo '<li><strong>Kéo về Woo:</strong> viết lại tên, mô tả, thẻ và SEO theo bố cục bài mẫu của website.</li>';
-		echo '<li><strong>Đưa lên Shopee:</strong> viết tên và mô tả theo quy định Shopee, gợi ý thuộc tính ngành hàng.</li>';
-		echo '<li><strong>Rà soát:</strong> so hai bài của cùng một sản phẩm, chỉ ra chỗ lệch chất liệu, loại đá, kích thước, phân loại.</li></ul>';
+		self::prompts();
+		echo '<div class="opl-card"><h2>An toàn dữ liệu</h2>';
 		echo '<p>AI chỉ viết chữ. SKU, giá, tồn kho và ảnh luôn lấy từ dữ liệu thật. Bài AI viết luôn dừng ở bản nháp để người duyệt. Plugin chỉ gửi nội dung sản phẩm, <strong>không gửi đơn hàng hay thông tin người mua</strong>.</p>';
 		echo '<p class="opl-muted">Hermes agent cũng dùng được nếu mở API server: điền địa chỉ, khóa và model <code>hermes-agent</code> vào ô trên. Với việc viết bài, 9Router phù hợp hơn vì gọi thẳng model, nhanh và không kèm công cụ điều khiển máy.</p></div>';
 		Html::page_end();
+	}
+
+	/** When the AI is asked, what it gets, what may change, and the very words it is told. */
+	private static function prompts(): void {
+		$rules = ShopeeStandard::shape(
+			0,
+			[
+				'name' => '',
+				'leaf' => true,
+			],
+			[],
+			[],
+			[
+				'brands'    => [],
+				'mandatory' => false,
+			],
+			[]
+		);
+		echo '<div class="opl-card" id="opl-prompts"><h2 class="opl-ai">Nút nào dùng AI, AI được dặn gì</h2><table class="widefat striped"><thead><tr><th>Chức năng</th><th>Khi nào chạy</th><th>Gửi cho AI</th><th>AI được đổi gì</th></tr></thead><tbody>';
+		$list = AiWriter::prompts( $rules );
+		foreach ( $list as $prompt ) {
+			echo '<tr><td><strong>' . esc_html( $prompt['title'] ) . '</strong></td><td>' . esc_html( $prompt['when'] ) . '</td><td>' . esc_html( $prompt['sends'] ) . '</td><td>' . esc_html( $prompt['changes'] ) . '</td></tr>';
+		}
+		echo '</tbody></table><p class="opl-muted">Các nút "Thêm phân loại vào Woo", "Xem và sửa SKU", "Ghép với sản phẩm có sẵn" và "Tạo sản phẩm" không dùng AI.</p>';
+		echo '<details><summary>Quy tắc chung, gửi kèm mọi lần hỏi</summary><pre class="opl-raw">' . esc_html( AiWriter::RULES ) . '</pre></details>';
+		foreach ( $list as $prompt ) {
+			echo '<details><summary>Lời dặn: ' . esc_html( $prompt['title'] ) . '</summary><pre class="opl-raw">' . esc_html( trim( $prompt['prompt'] ) ) . '</pre></details>';
+		}
+		echo '<p class="opl-muted">Đây là nguyên văn plugin gửi đi, phía sau là dữ liệu của từng sản phẩm. Giới hạn độ dài của Shopee thay đổi theo ngành hàng.</p></div>';
 	}
 }

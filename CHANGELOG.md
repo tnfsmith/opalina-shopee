@@ -2,6 +2,34 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.15.2] – beta
+
+Sửa theo dữ liệu thật của gian hàng: một bài Shopee thường gồm nhiều sản phẩm Woo, và nhiều phân loại đang trùng SKU.
+
+### Added
+
+- Mọi thứ có AI tham gia đều có **biểu tượng và màu riêng**: nút "AI rà soát", "Nhờ AI rà soát các dòng đã chọn", "Viết lại bằng AI".
+- Ô **Nhờ AI viết bài** đưa lên đầu bảng, nói rõ khi nào "Kéo về Woo" và "Đưa lên Shopee" có gọi AI. Bản nháp ghi bài do AI viết (kèm tên model) hay ghép theo mẫu.
+- Trang **Cấu hình AI** cho xem nút nào dùng AI, gửi gì, được đổi gì, và nguyên văn lời dặn.
+- Ghép 2 sàn: chọn **10, 20 hoặc 30 sản phẩm mỗi trang**, mặc định 20, nhớ theo người dùng. Có nút chuyển trang ở cả đầu bảng.
+- Trang ghép SKU: một sản phẩm Shopee ghép được với **nhiều sản phẩm Woo**, và nhiều phân loại Shopee ghép được với cùng một phân loại Woo.
+- Bản nháp nhắc khi sàn kia đã có sản phẩm tên gần giống, để không tạo trùng.
+
+### Changed
+
+- Phân loại trùng SKU được gộp thành một dòng thay vì hàng chục dòng giống nhau.
+- Sản phẩm Shopee chỉ có một phân loại và dùng SKU của sản phẩm không còn bị báo "Phải sửa".
+- Nút "Thêm phân loại vào Woo" chỉ tính phân loại có SKU riêng. Phân loại trống hoặc trùng SKU được hướng dẫn sửa SKU trước.
+- Khi sàn kia có sản phẩm tên gần giống, nút "Ghép với sản phẩm có sẵn" là nút chính.
+
+### Fixed
+
+- Ghép SKU báo lỗi trùng với mọi sản phẩm Shopee đang có sẵn phân loại trùng SKU, dù các SKU sắp ghi đều đúng.
+
+### Tests
+
+- `CatalogTextTest`, `CatalogJobTest`, `AiTest` (lời dặn hiện trên trang đúng là lời dặn được gửi), `tests/smoke/catalog.php` (ghép một bài Shopee với hai sản phẩm Woo).
+
 ## [0.15.1] – beta
 
 ### Added

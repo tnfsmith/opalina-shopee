@@ -18,6 +18,7 @@ use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Db\ProductRepository;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
+use Opalina\ShopeeSync\Stock\WooStock;
 use Opalina\ShopeeSync\Support\Money;
 
 defined( 'ABSPATH' ) || exit;
@@ -26,7 +27,13 @@ final class CatalogPage extends BasePage {
 
 	const SLUG = 'opl-shopee-catalog';
 
-	const PER_PAGE = 30;
+	/** Số sản phẩm mỗi trang, người dùng chọn. */
+	const PER_PAGE         = [ 10, 20, 30 ];
+	const PER_PAGE_DEFAULT = 20;
+	const PER_PAGE_META    = 'opl_shopee_catalog_per_page';
+
+	/** Trang ghép SKU: số sản phẩm Woo khác được đưa vào danh sách chọn, tên giống nhất trước. */
+	const MAX_OTHERS = 40;
 
 	const VIEWS = [
 		''         => 'So sánh 2 sàn',
@@ -125,7 +132,8 @@ final class CatalogPage extends BasePage {
 		$search = self::param( 's' );
 		$rows   = self::filter( $all, $group, $search );
 		$total  = count( $rows );
-		$pages  = max( 1, (int) ceil( $total / self::PER_PAGE ) );
+		$size   = self::per_page();
+		$pages  = max( 1, (int) ceil( $total / $size ) );
 		$page   = min( max( 1, (int) self::param( 'paged' ) ), $pages );
 		$hints  = [
 			Matcher::SHOPEE  => 'Kéo về để soạn bài trên website',
@@ -145,7 +153,11 @@ final class CatalogPage extends BasePage {
 			echo '<option value="' . esc_attr( $slug ) . '"' . selected( $group, $slug, false ) . '>' . esc_html( $label . ' (' . $counts[ $slug ] . ')' ) . '</option>';
 		}
 		echo '<option value="issues"' . selected( $group, 'issues', false ) . '>Cần sửa (' . count( self::filter( $all, 'issues', '' ) ) . ')</option>';
-		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID"> ';
+		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID"> <label>Hiện <select name="per" data-opl-submit="1">';
+		foreach ( self::PER_PAGE as $number ) {
+			echo '<option value="' . (int) $number . '"' . selected( $size, $number, false ) . '>' . (int) $number . '</option>';
+		}
+		echo '</select> sản phẩm mỗi trang</label> ';
 		submit_button( 'Lọc', 'secondary', '', false );
 		echo '</form>';
 
@@ -155,21 +167,24 @@ final class CatalogPage extends BasePage {
 		}
 		$ai = $this->plugin->ai()->ready();
 		Html::form_start( 'opl_shopee_catalog_queue' );
+		self::ai_bar( $ai );
+		if ( $pages > 1 ) {
+			echo '<div class="tablenav top">';
+			self::pager( $page, $pages, $total );
+			echo '</div>';
+		}
 		echo '<table class="widefat striped opl-catalog"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Trên Shopee</th><th>Trên Woo</th><th>Khác biệt</th><th>Việc cần làm</th></tr></thead><tbody>';
-		foreach ( array_slice( $rows, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE ) as $row ) {
+		foreach ( array_slice( $rows, ( $page - 1 ) * $size, $size ) as $row ) {
 			$this->row( $row, $state, $ai );
 		}
 		if ( ! $rows ) {
 			echo '<tr><td colspan="5">Không có sản phẩm nào. Nếu shop vừa kết nối, hãy bấm "Cập nhật danh sách" bên dưới.</td></tr>';
 		}
 		echo '</tbody></table><div class="tablenav"><div class="alignleft actions">';
-		echo '<label><input type="checkbox" name="ai" value="1"' . checked( $ai, true, false ) . disabled( $ai, false, false ) . '> Nhờ AI viết bài theo mẫu</label> ';
 		self::button( 'op', 'to_woo', 'Kéo các dòng đã chọn về Woo' );
 		self::button( 'op', 'to_shopee', 'Đưa các dòng đã chọn lên Shopee' );
 		if ( $ai ) {
-			self::button( 'op', 'audit', 'Nhờ AI rà soát các dòng đã chọn' );
-		} else {
-			echo '<a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '">Cấu hình AI</a>';
+			self::button( 'op', 'audit', 'Nhờ AI rà soát các dòng đã chọn', 'button opl-ai' );
 		}
 		echo '</div>';
 		self::pager( $page, $pages, $total );
@@ -179,6 +194,29 @@ final class CatalogPage extends BasePage {
 		echo '<input type="hidden" name="job" value="products-full"><input type="hidden" name="back" value="catalog">';
 		submit_button( 'Cập nhật danh sách từ Shopee', 'secondary', '', false );
 		echo '</form></div>';
+	}
+
+	/** The choice of this user, remembered. */
+	private static function per_page(): int {
+		$asked = (int) self::param( 'per' );
+		if ( in_array( $asked, self::PER_PAGE, true ) ) {
+			update_user_meta( get_current_user_id(), self::PER_PAGE_META, $asked );
+			return $asked;
+		}
+		$saved = (int) get_user_meta( get_current_user_id(), self::PER_PAGE_META, true );
+		return in_array( $saved, self::PER_PAGE, true ) ? $saved : self::PER_PAGE_DEFAULT;
+	}
+
+	/** Says whether the buttons below use the AI, and lets the owner switch it off. */
+	private static function ai_bar( bool $ready ): void {
+		echo '<div class="opl-ai-bar">';
+		if ( $ready ) {
+			echo '<label class="opl-ai"><input type="checkbox" name="ai" value="1" checked> <strong>Nhờ AI viết bài</strong> khi bấm "Kéo về Woo" hoặc "Đưa lên Shopee"</label>';
+			echo '<p class="description">Đánh dấu: plugin đọc dữ liệu thật, rồi AI viết lại tên, mô tả, thẻ, SEO theo bài mẫu. Bỏ dấu: bài ghép theo mẫu cố định, không gọi AI. SKU, giá, tồn kho, ảnh luôn lấy từ dữ liệu thật. <a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '#opl-prompts">Xem AI được dặn gì</a></p>';
+		} else {
+			echo '<span class="opl-ai">AI chưa bật: bài được ghép theo mẫu cố định.</span> <a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '">Cấu hình AI</a>';
+		}
+		echo '</div>';
 	}
 
 	private static function pager( int $page, int $pages, int $total ): void {
@@ -279,6 +317,10 @@ final class CatalogPage extends BasePage {
 				]
 			);
 			$own   = $unit['own_sku'] ?? $unit['sku'];
+			if ( '' === $own && '' !== $unit['sku'] && 1 === count( $units ) ) {
+				$own     = $unit['sku'];
+				$facts[] = 'SKU của sản phẩm';
+			}
 			echo '<li' . ( in_array( $unit['id'], $gone, true ) ? ' class="opl-bad" title="' . esc_attr( $hint ) . '"' : ( '' === $own ? ' class="opl-bad"' : '' ) ) . '><code>' . esc_html( '' !== $own ? $own : 'chưa có SKU' ) . '</code> <small>' . esc_html( implode( ' · ', $facts ) ) . '</small></li>';
 		}
 		if ( count( $units ) > 12 ) {
@@ -346,17 +388,21 @@ final class CatalogPage extends BasePage {
 		}
 		switch ( $row['group'] ) {
 			case Matcher::SHOPEE:
-				self::button( 'one', 'to_woo:item:' . $item['id'], 'Kéo về Woo', 'button button-primary' );
-				self::link_to( $item['id'], $guess, 'Ghép với sản phẩm có sẵn' );
+				self::offer( 'to_woo:item:' . $item['id'], 'Kéo về Woo', $item['id'], $guess, $guess );
 				return;
 			case Matcher::WOO:
-				self::button( 'one', 'to_shopee:product:' . $product['id'], 'Đưa lên Shopee', 'button button-primary' );
-				self::link_to( $guess, $product['id'], 'Ghép với sản phẩm có sẵn' );
+				self::offer( 'to_shopee:product:' . $product['id'], 'Đưa lên Shopee', $guess, $product['id'], $guess );
 				return;
 			case Matcher::PARTIAL:
 				self::link_to( $item['id'], $product['id'], 'Xem và sửa SKU' );
-				if ( $row['missing_woo'] ) {
-					self::button( 'one', 'add:item:' . $item['id'], 'Thêm ' . count( $row['missing_woo'] ) . ' phân loại vào Woo' );
+				if ( $row['addable'] ) {
+					self::button( 'one', 'add:item:' . $item['id'], 'Thêm ' . count( $row['addable'] ) . ' phân loại vào Woo' );
+				}
+				if ( $ai ) {
+					self::button( 'one', 'audit:item:' . $item['id'], 'AI rà soát', 'button opl-ai' );
+				}
+				if ( count( $row['missing_woo'] ) > count( $row['addable'] ) ) {
+					echo '<p class="description">' . (int) ( count( $row['missing_woo'] ) - count( $row['addable'] ) ) . ' phân loại Shopee đang trống hoặc trùng SKU. Bấm "Xem và sửa SKU" để chỉ rõ mỗi phân loại là hàng nào trên Woo.</p>';
 				}
 				if ( $row['missing_shopee'] ) {
 					echo '<p class="description">' . count( $row['missing_shopee'] ) . ' phân loại Woo (màu đỏ) chưa có trên Shopee. Nếu chỉ khác SKU thì sửa SKU; nếu thiếu thật thì thêm trong Kênh Người Bán với đúng SKU đó.</p>';
@@ -365,11 +411,25 @@ final class CatalogPage extends BasePage {
 		}
 		self::link_to( $item['id'], $product['id'], 'Xem SKU' );
 		if ( $ai ) {
-			self::button( 'one', 'audit:item:' . $item['id'], 'AI rà soát' );
+			self::button( 'one', 'audit:item:' . $item['id'], 'AI rà soát', 'button opl-ai' );
 		}
 	}
 
-	private static function link_to( int $item_id, int $product_id, string $label ): void {
+	/**
+	 * Create the product, or link it to one that exists. When the other side has something that looks the same, linking
+	 * comes first: creating would make a duplicate.
+	 */
+	private static function offer( string $create, string $label, int $item_id, int $product_id, int $guess ): void {
+		if ( $guess ) {
+			self::link_to( $item_id, $product_id, 'Ghép với sản phẩm có sẵn', 'button button-primary' );
+			self::button( 'one', $create, $label );
+			return;
+		}
+		self::button( 'one', $create, $label, 'button button-primary' );
+		self::link_to( $item_id, $product_id, 'Ghép với sản phẩm có sẵn' );
+	}
+
+	private static function link_to( int $item_id, int $product_id, string $label, string $class = 'button' ): void {
 		$args = array_filter(
 			[
 				'view'    => 'link',
@@ -377,7 +437,7 @@ final class CatalogPage extends BasePage {
 				'product' => $product_id,
 			]
 		);
-		echo '<a class="button" href="' . esc_url( Html::url( self::SLUG, $args ) ) . '">' . esc_html( $label ) . '</a> ';
+		echo '<a class="' . esc_attr( $class ) . '" href="' . esc_url( Html::url( self::SLUG, $args ) ) . '">' . esc_html( $label ) . '</a> ';
 	}
 
 	public static function draft_url( int $id ): string {
@@ -397,9 +457,9 @@ final class CatalogPage extends BasePage {
 		[ $label, $tone ] = DraftRepository::STATES[ $draft['state'] ] ?? [ (string) $draft['state'], '' ];
 		if ( DraftRepository::WAIT === $draft['state'] ) {
 			$label = [
-				DraftRepository::PREPARE => 'Đang soạn',
-				DraftRepository::WRITE   => 'AI đang làm',
-				DraftRepository::CREATE  => 'Đang tạo',
+				DraftRepository::PREPARE => 'Đang đọc dữ liệu',
+				DraftRepository::WRITE   => DraftRepository::AUDIT === $draft['direction'] ? 'AI đang rà soát' : 'AI đang viết bài',
+				DraftRepository::CREATE  => 'Đang tạo sản phẩm',
 			][ $draft['task'] ] ?? $label;
 		} elseif ( DraftRepository::AUDIT === $draft['direction'] && DraftRepository::DONE === $draft['state'] ) {
 			$bad   = count( $draft['issues'] );
@@ -461,8 +521,11 @@ final class CatalogPage extends BasePage {
 		$item     = $items[ (int) self::param( 'item' ) ] ?? null;
 		$product  = $products[ (int) self::param( 'product' ) ] ?? null;
 
-		echo '<div class="opl-card"><h2>Ghép một sản phẩm Shopee với một sản phẩm Woo</h2>';
-		echo '<p>Dùng khi cùng một sản phẩm đã có ở cả hai sàn nhưng SKU khác nhau hoặc còn trống.</p>';
+		echo '<div class="opl-card"><h2>Ghép SKU của một sản phẩm Shopee với Woo</h2>';
+		echo '<p>Dùng khi hàng đã có ở cả hai sàn nhưng SKU khác nhau, trùng hoặc còn trống. Với mỗi phân loại Shopee, chọn đúng món hàng đó trên Woo:</p><ul class="ul-disc">';
+		echo '<li>Một sản phẩm Shopee được ghép với <strong>nhiều sản phẩm Woo</strong>, ví dụ một bài Shopee bán cả Garnet, Amethyst, Citrine.</li>';
+		echo '<li>Nhiều phân loại Shopee được chọn <strong>cùng một</strong> phân loại Woo, ví dụ mặt dây 42/45/50cm đều là một mặt dây. Khi đó chúng dùng chung SKU và mỗi phân loại đều hiện đủ tồn Woo.</li>';
+		echo '<li>Phân loại nào chưa rõ thì để "Bỏ qua", làm sau cũng được.</li></ul>';
 		echo '<form method="get" class="opl-filter"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '"><input type="hidden" name="view" value="link">';
 		self::chooser( 'item', 'Shopee', $items, $item['id'] ?? 0 );
 		self::chooser( 'product', 'Woo', $products, $product['id'] ?? 0 );
@@ -475,7 +538,8 @@ final class CatalogPage extends BasePage {
 		if ( Text::sizes_differ( $item['name'], $product['name'] ) ) {
 			echo '<div class="notice notice-error inline"><p>Kích thước trong hai tên khác nhau. Kiểm tra kỹ trước khi ghép, đây có thể là hai sản phẩm khác nhau.</p></div>';
 		}
-		$pairs  = Matcher::pair_units( $item['units'], $product['units'] );
+		$groups = self::unit_groups( $item, $product, $products );
+		$pairs  = self::suggest( $item, $product, $groups );
 		$chosen = [];
 		foreach ( ( new StockRepository() )->catalog( $this->shop_id ) as $row ) {
 			if ( (int) $row['item_id'] === $item['id'] && null !== $row['sync_id'] ) {
@@ -486,10 +550,14 @@ final class CatalogPage extends BasePage {
 		echo '<input type="hidden" name="item" value="' . (int) $item['id'] . '"><input type="hidden" name="product" value="' . (int) $product['id'] . '">';
 		echo '<table class="widefat striped"><thead><tr><th>Phân loại Shopee</th><th>SKU Shopee</th><th>Là phân loại Woo nào</th><th class="num">Tồn Shopee</th></tr></thead><tbody>';
 		foreach ( $item['units'] as $unit ) {
-			echo '<tr><td>' . esc_html( '' !== $unit['name'] ? $unit['name'] : 'Không có phân loại' ) . ( in_array( $unit['id'], $chosen, true ) ? ' ' . wp_kses_post( Html::badge( 'Đang đồng bộ tồn', 'ok' ) ) : '' ) . '</td><td><code>' . esc_html( '' !== $unit['own_sku'] ? $unit['own_sku'] : 'trống' ) . '</code></td><td><select name="pairs[' . (int) $unit['id'] . ']"><option value="0">Bỏ qua</option>';
-			foreach ( $product['units'] as $other ) {
-				$label = ( '' !== $other['name'] ? $other['name'] : 'Sản phẩm' ) . ' – ' . ( '' !== $other['sku'] ? $other['sku'] : 'chưa có SKU' ) . ' – ' . ( null === $other['stock'] ? 'không quản lý tồn' : 'tồn ' . $other['stock'] );
-				echo '<option value="' . (int) $other['id'] . '"' . selected( $pairs[ $unit['id'] ] ?? 0, $other['id'], false ) . '>' . esc_html( $label ) . '</option>';
+			echo '<tr><td>' . esc_html( '' !== $unit['name'] ? $unit['name'] : 'Không có phân loại' ) . ( in_array( $unit['id'], $chosen, true ) ? ' ' . wp_kses_post( Html::badge( 'Đang đồng bộ tồn', 'ok' ) ) : '' ) . '</td><td><code>' . esc_html( '' !== $unit['own_sku'] ? $unit['own_sku'] : 'trống' ) . '</code></td><td><select class="opl-wide" name="pairs[' . (int) $unit['id'] . ']"><option value="0">Bỏ qua</option>';
+			foreach ( $groups as $group ) {
+				echo '<optgroup label="' . esc_attr( Text::clip( $group['name'], 80 ) ) . '">';
+				foreach ( $group['units'] as $other ) {
+					$label = ( '' !== $other['name'] ? $other['name'] : 'Sản phẩm' ) . ' – ' . ( '' !== $other['sku'] ? $other['sku'] : 'chưa có SKU' ) . ' – ' . ( null === $other['stock'] ? 'không quản lý tồn' : 'tồn ' . $other['stock'] );
+					echo '<option value="' . (int) $other['id'] . '"' . selected( $pairs[ $unit['id'] ] ?? 0, $other['id'], false ) . '>' . esc_html( $label ) . '</option>';
+				}
+				echo '</optgroup>';
 			}
 			echo '</select></td><td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
@@ -498,8 +566,57 @@ final class CatalogPage extends BasePage {
 		echo '<label><input type="radio" name="keep" value="shopee"> SKU của Shopee (ghi vào Woo; phân loại Shopee chưa có SKU thì lấy của Woo)</label></p>';
 		echo '<p><label><input type="checkbox" name="manage_stock" value="1" checked> Phân loại Woo chưa quản lý tồn thì bật lên, lấy số đang có trên Shopee</label><br>';
 		echo '<label><input type="checkbox" name="link_stock" value="1" checked> Chọn các SKU này vào đồng bộ tồn kho</label></p>';
-		submit_button( 'Ghép hai sản phẩm', 'primary', '', false, [ 'onclick' => "return confirm('Sửa SKU cho khớp theo lựa chọn này? Giá, tên và mô tả không đổi.');" ] );
+		submit_button( 'Ghép các phân loại đã chọn', 'primary', '', false, [ 'onclick' => "return confirm('Sửa SKU cho khớp theo lựa chọn này? Giá, tên và mô tả không đổi.');" ] );
 		echo '<p class="description">Đổi SKU trên Shopee thì báo cáo kế toán dùng SKU mới cho các đơn đặt từ lúc đó. Đơn cũ giữ SKU cũ.</p></div></form></div>';
+	}
+
+	/**
+	 * Woo products to choose units from: the one picked above, then those whose names look most like the item.
+	 *
+	 * @param array<string,mixed>            $item     Shopee item.
+	 * @param array<string,mixed>            $product  Woo product picked above.
+	 * @param array<int,array<string,mixed>> $products WooCatalog::products().
+	 * @return array<int,array<string,mixed>> Products.
+	 */
+	private static function unit_groups( array $item, array $product, array $products ): array {
+		$name   = $item['name'] . ' ' . implode( ' ', array_column( $item['units'], 'name' ) );
+		$scores = [];
+		foreach ( $products as $id => $other ) {
+			if ( $id !== $product['id'] ) {
+				$scores[ $id ] = Text::score( $name, $other['name'] );
+			}
+		}
+		arsort( $scores );
+		$out = [ $product ];
+		foreach ( array_slice( array_keys( $scores ), 0, self::MAX_OTHERS ) as $id ) {
+			$out[] = $products[ $id ];
+		}
+		return $out;
+	}
+
+	/**
+	 * Chosen at first: units of the product picked above, and units of any product that already have the same SKU.
+	 *
+	 * @param array<string,mixed>            $item    Shopee item.
+	 * @param array<string,mixed>            $product Woo product picked above.
+	 * @param array<int,array<string,mixed>> $groups  unit_groups().
+	 * @return array<int,int> model_id => Woo unit id, 0 = not sure.
+	 */
+	private static function suggest( array $item, array $product, array $groups ): array {
+		$pairs  = Matcher::pair_units( $item['units'], $product['units'] );
+		$by_sku = [];
+		foreach ( $groups as $group ) {
+			foreach ( $group['units'] as $unit ) {
+				$by_sku[ WooStock::key( $unit['sku'] ) ][] = $unit['id'];
+			}
+		}
+		foreach ( $item['units'] as $unit ) {
+			$same = $by_sku[ WooStock::key( $unit['sku'] ) ] ?? [];
+			if ( empty( $pairs[ $unit['id'] ] ) && '' !== $unit['sku'] && 1 === count( $same ) ) {
+				$pairs[ $unit['id'] ] = $same[0];
+			}
+		}
+		return $pairs;
 	}
 
 	/**

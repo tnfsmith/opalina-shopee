@@ -191,6 +191,7 @@
 	function init() {
 		autoRefresh();
 		counters();
+		submitOnChange();
 		var boxes = document.querySelectorAll( '.opl-chart[data-chart]' );
 		Array.prototype.forEach.call( boxes, function ( box ) {
 			var data;
@@ -233,6 +234,15 @@
 				window.location.reload();
 			}
 		}, 1000 * Math.max( 5, parseInt( box.getAttribute( 'data-opl-refresh' ), 10 ) || 10 ) );
+	}
+
+	/** Ô chọn có tác dụng ngay, không phải bấm thêm nút. */
+	function submitOnChange() {
+		Array.prototype.forEach.call( document.querySelectorAll( '[data-opl-submit]' ), function ( field ) {
+			field.addEventListener( 'change', function () {
+				field.form.submit();
+			} );
+		} );
 	}
 
 	/** Đếm ký tự dưới ô nhập có giới hạn. */

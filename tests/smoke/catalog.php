@@ -355,6 +355,13 @@ opl_smoke_has( 'Kéo về Woo', $html, 'Bảng so sánh có nút kéo về Woo' 
 opl_smoke_has( 'Đưa lên Shopee', $html, 'Bảng so sánh có nút đưa lên Shopee' );
 opl_smoke_has( '1 phân loại chưa có SKU trên Shopee', $html, 'Báo phân loại thiếu SKU' );
 opl_smoke_has( '1 phân loại chưa có SKU riêng', $html, 'Báo phân loại dùng SKU chung' );
+opl_smoke_has( 'AI chưa bật: bài được ghép theo mẫu cố định', $html, 'Nói rõ khi chưa có AI' );
+opl_smoke_is( false, strpos( $html, 'AI rà soát' ), 'Chưa có AI thì không có nút AI' );
+opl_smoke_has( '<option value="20" selected', preg_replace( "/='selected'/", '', str_replace( " selected='selected'", ' selected', $html ) ), 'Mặc định 20 sản phẩm mỗi trang' );
+opl_smoke_page( $page, [ 'per' => '10' ] );
+opl_smoke_has( "value=\"10\" selected='selected'", opl_smoke_page( $page ), 'Nhớ số sản phẩm mỗi trang' );
+opl_smoke_page( $page, [ 'per' => '9999' ] );
+opl_smoke_is( '10', get_user_meta( 1, CatalogPage::PER_PAGE_META, true ), 'Số lạ thì bỏ qua' );
 foreach ( [ [ 'group' => 'shopee' ], [ 'group' => 'issues' ], [ 's' => 'GAR' ], [ 'view' => 'drafts' ], [ 'view' => 'link' ], [ 'view' => 'draft', 'id' => '99' ] ] as $get ) {
 	opl_smoke_has( 'nav-tab-active', opl_smoke_page( $page, $get ), 'Trang Ghép 2 sàn ' . wp_json_encode( $get ) );
 }
@@ -375,6 +382,10 @@ opl_smoke_is( 'Bearer sk-smoke-bi-mat', end( $fake->keys ), 'Khóa gửi đúng 
 $html = opl_smoke_page( $ai_page );
 opl_smoke_is( false, strpos( $html, 'sk-smoke-bi-mat' ), 'Khóa không hiện lại trên trang' );
 opl_smoke_has( 'gc/gemini', $html, 'Có danh sách model' );
+opl_smoke_has( 'Lời dặn: AI rà soát', $html, 'Trang AI cho xem lời dặn' );
+$html = opl_smoke_page( $page );
+opl_smoke_has( 'name="ai" value="1" checked', $html, 'Ô nhờ AI viết bài nằm trên bảng, đánh dấu sẵn' );
+opl_smoke_has( 'class="button opl-ai" name="op" value="audit"', $html, 'Nút AI có dấu riêng' );
 opl_smoke_is( '0', $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_value LIKE '%sk-smoke-bi-mat%'" ), 'Khóa không nằm trong CSDL dạng chữ thường' );
 
 opl_smoke_is( true, end( $fake->verify ), 'Ngoài Internet thì kiểm tra chứng chỉ' );
@@ -400,10 +411,12 @@ opl_smoke_is( [ $necks ], $data['categories'], 'Danh mục theo tên sản phẩ
 opl_smoke_is( [ $silver, $garnet ], array_column( $data['attributes'], 'term' ), 'Nhận ra chất liệu và đá chủ' );
 opl_smoke_is( 'OPL-PT-GAR-6-COMBO', $data['units'][1]['sku'], 'Đặt SKU cho phân loại còn thiếu' );
 opl_smoke_has( 'Hướng dẫn bảo quản', $data['description'], 'Có đoạn cố định của website' );
+opl_smoke_is( 'cc/claude-opus-5-5', $data['ai_model'], 'Ghi lại model đã viết bài' );
 opl_smoke_has( 'Mặt dây Garnet tròn 6 li bằng bạc S925', end( $fake->asked ), 'AI nhận mô tả Shopee' );
 opl_smoke_is( null, wc_get_product( wc_get_product_id_by_sku( 'OPL-PT-GAR-6' ) ) ?: null, 'Chưa duyệt thì chưa tạo gì' );
 $html = opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] );
 opl_smoke_has( 'Tạo sản phẩm Woo (nháp)', $html, 'Trang bản nháp Woo' );
+opl_smoke_has( 'Bài do AI viết, model cc/claude-opus-5-5', $html, 'Trang bản nháp nói rõ bài do AI viết' );
 opl_smoke_has( 'OPL-PT-GAR-6-COMBO', $html, 'Trang bản nháp có SKU' );
 opl_smoke_has( '<th scope="row">Đá chủ</th>', $html, 'Thuộc tính hiện tên tiếng Việt' );
 
@@ -529,13 +542,55 @@ opl_smoke_is( 'NORMAL', $fake->items[1000]['base']['item_status'], 'Đã cho hi�
 
 /* ---------- Ghép sản phẩm đã có ở hai bên ---------- */
 
+$asked = count( $fake->asked );
+opl_smoke_post( 'catalog_queue', [ 'one' => 'to_woo:item:910' ] );
+$draft = opl_smoke_draft( $plugin, DraftRepository::TO_WOO, 910 );
+opl_smoke_has( 'tên gần giống: "Nhẫn Ngọc Trai 7 Li"', implode( ' ', array_column( $draft['issues'], 'text' ) ), 'Nhắc khi website đã có sản phẩm tên gần giống' );
+opl_smoke_is( [ $asked, false ], [ count( $fake->asked ), isset( $draft['data']['ai_model'] ) ], 'Bỏ dấu ô AI thì không gọi AI' );
+opl_smoke_has( 'Bài ghép theo mẫu cố định, chưa dùng AI', opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 'Bản nháp nói rõ chưa dùng AI' );
+opl_smoke_post( 'catalog_draft', [ 'id' => $draft['id'], 'go' => 'delete' ] );
+
 $html = opl_smoke_page( $page, [ 'view' => 'link', 'item' => '910', 'product' => $ring ] );
-opl_smoke_has( 'Ghép hai sản phẩm', $html, 'Trang ghép SKU' );
+opl_smoke_has( 'Ghép các phân loại đã chọn', $html, 'Trang ghép SKU' );
 opl_smoke_post( 'catalog_link', [ 'item' => '910', 'product' => $ring, 'pairs' => [ 0 => (string) ( $ring + 999 ) ], 'keep' => 'woo' ] );
 opl_smoke_is( '', $fake->items[910]['base']['item_sku'], 'Sản phẩm lạ thì không ghép' );
 opl_smoke_post( 'catalog_link', [ 'item' => '910', 'product' => $ring, 'pairs' => [ 0 => (string) $ring ], 'keep' => 'woo', 'manage_stock' => '1', 'link_stock' => '1' ] );
 opl_smoke_is( 'OPL-RG-PRL-7', $fake->items[910]['base']['item_sku'], 'SKU Woo được ghi lên Shopee' );
 opl_smoke_is( [ true, 8 ], [ wc_get_product( $ring )->get_manage_stock(), wc_get_product( $ring )->get_stock_quantity() ], 'Woo bắt đầu quản lý tồn theo số Shopee' );
+
+/* ---------- Một bài Shopee gồm nhiều sản phẩm Woo, SKU đang trùng nhau ---------- */
+
+$red                   = wc_get_product_id_by_sku( 'SON-DO' );
+$serum                 = wc_get_product_id_by_sku( 'SERUM' );
+$fake->items[920]      = [
+	'base'   => [
+		'item_id'     => 920,
+		'item_name'   => 'Son đỏ và serum, nhiều lựa chọn',
+		'item_sku'    => 'CHUNG',
+		'item_status' => 'NORMAL',
+		'has_model'   => true,
+		'category_id' => 101,
+	],
+	'tiers'  => [ [ 'name' => 'Loại', 'option_list' => [ [ 'option' => 'Serum' ], [ 'option' => 'Son hộp' ], [ 'option' => 'Son túi' ], [ 'option' => 'Chưa rõ' ] ] ] ],
+	'models' => [
+		1 => Opl_Smoke_Catalog::model( 1, 0, 'CHUNG', 150000, 5 ),
+		2 => Opl_Smoke_Catalog::model( 2, 1, 'CHUNG', 150000, 5 ),
+		3 => Opl_Smoke_Catalog::model( 3, 2, 'CHUNG', 150000, 5 ),
+		4 => Opl_Smoke_Catalog::model( 4, 3, 'CHUNG', 150000, 5 ),
+	],
+];
+( new ProductSync( $plugin->context() ) )->process( [ 920 ] );
+$parent = wp_get_post_parent_id( $red );
+$html   = opl_smoke_page( $page, [ 'view' => 'link', 'item' => '920', 'product' => $parent ] );
+opl_smoke_has( '<optgroup label="Serum">', $html, 'Chọn được phân loại của sản phẩm Woo khác' );
+$form = [ 'item' => '920', 'product' => $parent, 'pairs' => [ 1 => (string) $serum, 2 => (string) $red, 3 => (string) $red, 4 => '0' ], 'link_stock' => '1' ];
+opl_smoke_post( 'catalog_link', $form + [ 'keep' => 'woo' ] );
+opl_smoke_is( [ 'SERUM', 'SON-DO', 'SON-DO', 'CHUNG' ], array_column( $fake->items[920]['models'], 'model_sku' ), 'Ghép một bài Shopee với hai sản phẩm Woo, sửa từng phần được' );
+opl_smoke_is( [ '1', '2', '3' ], $wpdb->get_col( "SELECT model_id FROM {$wpdb->prefix}opl_shopee_stock_sync WHERE item_id = 920 ORDER BY model_id" ), 'Chỉ phân loại đã ghép vào đồng bộ tồn kho' );
+$fake->items[920]['models'][2]['model_sku'] = 'KHAC';
+( new ProductSync( $plugin->context() ) )->process( [ 920 ] );
+opl_smoke_post( 'catalog_link', $form + [ 'keep' => 'shopee' ] );
+opl_smoke_is( $red, wc_get_product_id_by_sku( 'SON-DO' ), 'Một phân loại Woo không nhận hai SKU khác nhau' );
 
 /* ---------- AI rà soát ---------- */
 

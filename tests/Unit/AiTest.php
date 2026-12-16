@@ -285,6 +285,29 @@ final class AiTest extends TestCase {
 		$this->assertSame( $data['units'], $new['units'] );
 	}
 
+	/** Trang Cấu hình AI phải hiện đúng lời dặn thật sự được gửi đi. */
+	public function test_the_prompts_shown_are_the_prompts_sent(): void {
+		$shown = array_column( AiWriter::prompts( CatalogDraftTest::rules() ), 'prompt', 'title' );
+		$this->assertSame( [ 'Kéo về Woo', 'Đưa lên Shopee', 'AI rà soát' ], array_keys( $shown ) );
+		$ask = function ( callable $call ): string {
+			$this->sent = [];
+			try {
+				$call( new AiWriter( $this->client( self::answer( '{}' ) ) ) );
+			} catch ( SyncException $e ) {
+				unset( $e ); // Câu trả lời rỗng: chỉ cần xem câu hỏi.
+			}
+			$messages = json_decode( $this->sent[0][2], true )['messages'];
+			$this->assertSame( AiWriter::RULES, $messages[0]['content'] );
+			return $messages[1]['content'];
+		};
+		$woo      = WooDraft::build( CatalogDraftTest::base(), CatalogDraftTest::models(), WooStandard::blank() );
+		$settings = [ 'price' => 'sale', 'percent' => 0, 'weight' => 100, 'size' => [ 1, 1, 1 ], 'buffer' => 0 ];
+		$shopee   = ShopeeDraft::build( CatalogDraftTest::product(), ShopeeStandard::learn( null ), CatalogDraftTest::rules(), $settings );
+		$this->assertStringStartsWith( $shown['Kéo về Woo'], $ask( static function ( AiWriter $ai ) use ( $woo ) { $ai->woo( $woo, WooStandard::blank() ); } ) );
+		$this->assertStringStartsWith( $shown['Đưa lên Shopee'], $ask( static function ( AiWriter $ai ) use ( $shopee ) { $ai->shopee( $shopee, CatalogDraftTest::product(), ShopeeStandard::learn( null ) ); } ) );
+		$this->assertStringStartsWith( $shown['AI rà soát'], $ask( static function ( AiWriter $ai ) { $ai->audit( [], [] ); } ) );
+	}
+
 	public function test_audit_and_broken_answers(): void {
 		$reply = [
 			'issues' => [

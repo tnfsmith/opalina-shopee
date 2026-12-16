@@ -61,19 +61,7 @@ Quy tắc bắt buộc:
 				'Mô tả SEO'   => $model['seo']['description'],
 			]
 		);
-		$ask    = 'Viết bài sản phẩm cho website opalina.vn từ thông tin sản phẩm trên Shopee. Theo đúng bố cục và giọng văn của BÀI MẪU, nhưng nội dung phải là của SẢN PHẨM MỚI (bài mẫu là sản phẩm khác, không chép thông số của nó).
-
-Trả về JSON:
-{"name": "tên 50-80 ký tự, kiểu: Loại + Đá/kiểu + kích thước – Bạc S925 ...",
-"short": "một đoạn mô tả ngắn 170-270 ký tự, không HTML",
-"html": "toàn bộ mô tả dài bằng HTML, chỉ dùng thẻ h3 h4 p ul li strong em",
-"tags": ["8-15 thẻ"],
-"seo_title": "tối đa 60 ký tự", "seo_description": "120-155 ký tự", "keyword": "từ khóa chính viết thường",
-"warnings": ["điều còn thiếu hoặc mâu thuẫn trong dữ liệu, cần người kiểm tra"]}
-
-Mô tả dài có các phần h3: đoạn mở đầu, Thông số sản phẩm (danh sách), Ý nghĩa, Phong thủy (chỉ khi dữ liệu hoặc loại đá cho phép), Vì sao nên chọn, Sản phẩm này dành cho ai?, Trọn bộ sản phẩm (nêu các phân loại), Câu hỏi thường gặp (h4 cho câu hỏi). KHÔNG viết phần Cam kết và Hướng dẫn bảo quản, plugin tự thêm.
-
-' . $source . $sample;
+		$ask    = self::woo_task() . $source . $sample;
 
 		$answer = self::json( $this->client->chat( self::RULES, $ask ) );
 		$html   = self::html( self::string( $answer, 'html' ) );
@@ -121,7 +109,6 @@ Mô tả dài có các phần h3: đoạn mở đầu, Thông số sản phẩm 
 	 */
 	public function shopee( array $data, array $product, array $model ): array {
 		$rules  = $data['rules'];
-		$max    = min( 3000, $rules['description'][1] );
 		$source = self::block(
 			'SẢN PHẨM TRÊN WEBSITE',
 			[
@@ -139,19 +126,7 @@ Mô tả dài có các phần h3: đoạn mở đầu, Thông số sản phẩm 
 				'Mô tả' => mb_substr( $model['description'], 0, 2500 ),
 			]
 		);
-		$ask    = 'Viết tên và mô tả để đăng sản phẩm này lên Shopee Việt Nam, từ bài trên website.
-
-Trả về JSON:
-{"name": "tên sản phẩm", "description": "mô tả dạng chữ thường, xuống dòng bằng \n, mỗi ý một dòng bắt đầu bằng \"- \"",
-"attributes": [{"id": số, "values": [value_id], "text": ""}],
-"warnings": ["điều còn thiếu hoặc mâu thuẫn, cần người kiểm tra"]}
-
-Quy định của Shopee:
-- Tên từ ' . max( 25, $rules['name'][0] ) . ' đến ' . $rules['name'][1] . ' ký tự, theo thứ tự: loại sản phẩm + đặc điểm/đá + kích thước + chất liệu + Opalina. Không ký hiệu đặc biệt, không emoji, không viết hoa toàn bộ, không từ nào lặp quá 3 lần, không có: ' . implode( ', ', Text::BANNED_IN_NAME ) . '.
-- Mô tả từ ' . max( 300, $rules['description'][0] ) . ' đến ' . $max . ' ký tự, không HTML, không liên kết, không số điện thoại, không nhắc website hay kênh liên hệ ngoài Shopee, không hứa phí vận chuyển. Cuối bài tối đa ' . Text::MAX_HASHTAGS . ' hashtag.
-- attributes: chỉ điền thuộc tính có căn cứ trong dữ liệu. Thuộc tính có danh sách thì chọn đúng value_id trong danh sách, để "text" trống.
-
-' . $source . $sample . self::block( 'THUỘC TÍNH CỦA NGÀNH HÀNG', [ 'Danh sách' => self::attribute_choices( $rules['attributes'] ) ] );
+		$ask    = self::shopee_task( $rules ) . $source . $sample . self::block( 'THUỘC TÍNH CỦA NGÀNH HÀNG', [ 'Danh sách' => self::attribute_choices( $rules['attributes'] ) ] );
 
 		$answer = self::json( $this->client->chat( self::RULES, $ask, 8000 ) );
 		$name   = Text::clean_name( self::string( $answer, 'name' ) );
@@ -178,12 +153,7 @@ Quy định của Shopee:
 	 * @throws SyncException When the AI gives no usable answer.
 	 */
 	public function audit( array $shopee, array $woo ): array {
-		$ask = 'So sánh hai bài đăng của CÙNG MỘT sản phẩm trên Shopee và trên website. Tìm chỗ sai lệch có thể khiến khách nhận nhầm hàng hoặc bài bị phạt: khác chất liệu, khác loại đá, khác kích thước, khác phân loại, SKU không đúng phân loại, thông số thiếu ở một bên, lỗi chính tả nặng trong tên. Bỏ qua khác biệt về văn phong, độ dài, giá và tồn kho.
-
-Trả về JSON: {"issues": [{"level": "bad" hoặc "warn", "text": "mô tả ngắn gọn chỗ lệch và nên sửa bên nào"}]}. Không có vấn đề thì trả {"issues": []}.
-
-' . self::block( 'BÀI TRÊN SHOPEE', $shopee ) . self::block( 'BÀI TRÊN WEBSITE', $woo );
-
+		$ask    = self::audit_task() . self::block( 'BÀI TRÊN SHOPEE', $shopee ) . self::block( 'BÀI TRÊN WEBSITE', $woo );
 		$answer = self::json( $this->client->chat( self::RULES, $ask, 4000 ) );
 		if ( ! is_array( $answer['issues'] ?? null ) ) {
 			throw new SyncException( 'AI trả lời sai cấu trúc. Hãy thử lại hoặc chọn model khác.', true );
@@ -196,6 +166,84 @@ Trả về JSON: {"issues": [{"level": "bad" hoặc "warn", "text": "mô tả ng
 			}
 		}
 		return $out;
+	}
+
+	/* ---------- Lời dặn ---------- */
+
+	private static function woo_task(): string {
+		return 'Viết bài sản phẩm cho website opalina.vn từ thông tin sản phẩm trên Shopee. Theo đúng bố cục và giọng văn của BÀI MẪU, nhưng nội dung phải là của SẢN PHẨM MỚI (bài mẫu là sản phẩm khác, không chép thông số của nó).
+
+Trả về JSON:
+{"name": "tên 50-80 ký tự, kiểu: Loại + Đá/kiểu + kích thước – Bạc S925 ...",
+"short": "một đoạn mô tả ngắn 170-270 ký tự, không HTML",
+"html": "toàn bộ mô tả dài bằng HTML, chỉ dùng thẻ h3 h4 p ul li strong em",
+"tags": ["8-15 thẻ"],
+"seo_title": "tối đa 60 ký tự", "seo_description": "120-155 ký tự", "keyword": "từ khóa chính viết thường",
+"warnings": ["điều còn thiếu hoặc mâu thuẫn trong dữ liệu, cần người kiểm tra"]}
+
+Mô tả dài có các phần h3: đoạn mở đầu, Thông số sản phẩm (danh sách), Ý nghĩa, Phong thủy (chỉ khi dữ liệu hoặc loại đá cho phép), Vì sao nên chọn, Sản phẩm này dành cho ai?, Trọn bộ sản phẩm (nêu các phân loại), Câu hỏi thường gặp (h4 cho câu hỏi). KHÔNG viết phần Cam kết và Hướng dẫn bảo quản, plugin tự thêm.
+
+';
+	}
+
+	/**
+	 * @param array<string,mixed> $rules ShopeeStandard::shape().
+	 */
+	private static function shopee_task( array $rules ): string {
+		$max = min( 3000, $rules['description'][1] );
+		return 'Viết tên và mô tả để đăng sản phẩm này lên Shopee Việt Nam, từ bài trên website.
+
+Trả về JSON:
+{"name": "tên sản phẩm", "description": "mô tả dạng chữ thường, xuống dòng bằng \n, mỗi ý một dòng bắt đầu bằng \"- \"",
+"attributes": [{"id": số, "values": [value_id], "text": ""}],
+"warnings": ["điều còn thiếu hoặc mâu thuẫn, cần người kiểm tra"]}
+
+Quy định của Shopee:
+- Tên từ ' . max( 25, $rules['name'][0] ) . ' đến ' . $rules['name'][1] . ' ký tự, theo thứ tự: loại sản phẩm + đặc điểm/đá + kích thước + chất liệu + Opalina. Không ký hiệu đặc biệt, không emoji, không viết hoa toàn bộ, không từ nào lặp quá 3 lần, không có: ' . implode( ', ', Text::BANNED_IN_NAME ) . '.
+- Mô tả từ ' . max( 300, $rules['description'][0] ) . ' đến ' . $max . ' ký tự, không HTML, không liên kết, không số điện thoại, không nhắc website hay kênh liên hệ ngoài Shopee, không hứa phí vận chuyển. Cuối bài tối đa ' . Text::MAX_HASHTAGS . ' hashtag.
+- attributes: chỉ điền thuộc tính có căn cứ trong dữ liệu. Thuộc tính có danh sách thì chọn đúng value_id trong danh sách, để "text" trống.
+
+';
+	}
+
+	private static function audit_task(): string {
+		return 'So sánh hai bài đăng của CÙNG MỘT sản phẩm trên Shopee và trên website. Tìm chỗ sai lệch có thể khiến khách nhận nhầm hàng hoặc bài bị phạt: khác chất liệu, khác loại đá, khác kích thước, khác phân loại, SKU không đúng phân loại, thông số thiếu ở một bên, lỗi chính tả nặng trong tên. Bỏ qua khác biệt về văn phong, độ dài, giá và tồn kho.
+
+Trả về JSON: {"issues": [{"level": "bad" hoặc "warn", "text": "mô tả ngắn gọn chỗ lệch và nên sửa bên nào"}]}. Không có vấn đề thì trả {"issues": []}.
+
+';
+	}
+
+	/**
+	 * Everything the AI is told, for the settings page: the very texts that are sent, not a copy.
+	 *
+	 * @param array<string,mixed> $rules ShopeeStandard::shape(), the limits shown as an example.
+	 * @return array<int,array{title:string,when:string,sends:string,changes:string,prompt:string}>
+	 */
+	public static function prompts( array $rules ): array {
+		return [
+			[
+				'title'   => 'Kéo về Woo',
+				'when'    => 'Bấm "Kéo về Woo" khi ô "Nhờ AI viết bài" đang được đánh dấu, hoặc "Viết lại bằng AI" trong bản nháp.',
+				'sends'   => 'Tên, mô tả, thuộc tính, tên phân loại trên Shopee; và bài mẫu của website để học bố cục.',
+				'changes' => 'Tên, mô tả ngắn, mô tả dài, thẻ, SEO của bản nháp.',
+				'prompt'  => self::woo_task(),
+			],
+			[
+				'title'   => 'Đưa lên Shopee',
+				'when'    => 'Bấm "Đưa lên Shopee" khi ô "Nhờ AI viết bài" đang được đánh dấu, hoặc "Viết lại bằng AI" trong bản nháp.',
+				'sends'   => 'Tên, mô tả, thuộc tính, tên phân loại trên Woo; một bài tương tự của shop trên Shopee; danh sách thuộc tính của ngành hàng.',
+				'changes' => 'Tên, mô tả, và các thuộc tính ngành hàng còn trống của bản nháp.',
+				'prompt'  => self::shopee_task( $rules ),
+			],
+			[
+				'title'   => 'AI rà soát',
+				'when'    => 'Bấm "AI rà soát" ở một dòng, hoặc "Nhờ AI rà soát các dòng đã chọn".',
+				'sends'   => 'Tên, mô tả, thuộc tính, tên phân loại kèm SKU của cùng một sản phẩm ở cả hai sàn.',
+				'changes' => 'Không sửa gì. Kết quả là danh sách chỗ lệch ở tab Bản nháp.',
+				'prompt'  => self::audit_task(),
+			],
+		];
 	}
 
 	/* ---------- Câu hỏi ---------- */

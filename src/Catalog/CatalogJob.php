@@ -82,7 +82,7 @@ final class CatalogJob {
 				case DraftRepository::WRITE:
 					if ( DraftRepository::AUDIT === $draft['direction'] ) {
 						$issues = $this->drafter->audit( $draft );
-						$this->drafts->save( $id, self::columns( DraftRepository::DONE ), [], $issues );
+						$this->drafts->save( $id, self::columns( DraftRepository::DONE ), [ 'ai_model' => ( new AiConfig( $this->settings ) )->model() ], $issues );
 						return;
 					}
 					$this->ready( $draft, $this->drafter->write( $draft ), false );
