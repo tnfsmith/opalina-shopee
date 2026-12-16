@@ -8,6 +8,7 @@
 
 namespace Opalina\ShopeeSync\Sync;
 
+use Opalina\ShopeeSync\Ads\AdsSync;
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -36,6 +37,8 @@ final class Scheduler {
 	const H_ACCOUNTING       = 'opl_shopee_accounting_close';
 	const H_STOCK            = 'opl_shopee_stock_sync';
 	const H_CATALOG          = 'opl_shopee_catalog';
+	const H_ADS              = 'opl_shopee_ads';
+	const H_ADS_BACKFILL     = 'opl_shopee_ads_backfill';
 
 	/** Hook định kỳ => khóa cài đặt (phút) hoặc số phút cố định. */
 	const RECURRING = [
@@ -47,10 +50,11 @@ final class Scheduler {
 		self::H_PRODUCTS_FULL => 1440,
 		self::H_MAINTENANCE   => 1440,
 		self::H_ACCOUNTING    => 30,
+		self::H_ADS           => 60,
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
-	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG ];
+	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG, self::H_ADS_BACKFILL ];
 
 	const LABELS = [
 		self::H_ORDERS           => 'Đơn hàng (cập nhật mới)',
@@ -67,6 +71,8 @@ final class Scheduler {
 		self::H_ACCOUNTING       => 'Chốt sổ kế toán',
 		self::H_STOCK            => 'Tồn kho Woo → Shopee',
 		self::H_CATALOG          => 'Ghép 2 sàn (soạn và tạo sản phẩm)',
+		self::H_ADS              => 'Quảng cáo',
+		self::H_ADS_BACKFILL     => 'Quảng cáo (lịch sử 6 tháng)',
 	];
 
 	/** Tên ngắn dùng cho WP-CLI / nút "Chạy ngay". */
@@ -85,6 +91,8 @@ final class Scheduler {
 		'accounting'       => self::H_ACCOUNTING,
 		'stock'            => self::H_STOCK,
 		'catalog'          => self::H_CATALOG,
+		'ads'              => self::H_ADS,
+		'ads-backfill'     => self::H_ADS_BACKFILL,
 	];
 
 	const STATUS_PREFIX    = 'opl_shopee_job_';
@@ -155,7 +163,8 @@ final class Scheduler {
 		$i       = 0;
 		foreach ( self::RECURRING as $hook => $setting ) {
 			++$i;
-			if ( $blocked && self::H_MAINTENANCE !== $hook ) {
+			$unused = self::H_ADS === $hook && ! $this->plugin->settings()->get( 'ads_sync' );
+			if ( $unused || ( $blocked && self::H_MAINTENANCE !== $hook ) ) {
 				if ( as_has_scheduled_action( $hook, null, self::GROUP ) ) {
 					as_unschedule_all_actions( $hook, [], self::GROUP );
 				}
@@ -199,11 +208,20 @@ final class Scheduler {
 			if ( null !== $next ) {
 				$this->enqueue( self::H_CATALOG, $next + 5 );
 			}
+			if ( $this->plugin->settings()->get( 'ads_sync' ) && $this->ads_history_waits() ) {
+				$this->enqueue( self::H_ADS_BACKFILL, 60 );
+			}
 		}
 		if ( PushQueue::size() > 0 ) {
 			$this->enqueue( self::H_PUSH, 15 );
 		}
 		$this->stock_after( '' );
+	}
+
+	/** Is there ads history left to read? Only once the campaigns are known. */
+	private function ads_history_waits(): bool {
+		$ctx = $this->plugin->context();
+		return ! empty( $ctx->state( AdsSync::STATE )['synced_at'] ) && empty( $ctx->state( AdsSync::BACKFILL )['done'] );
 	}
 
 	/**
@@ -339,6 +357,14 @@ final class Scheduler {
 					$this->enqueue( self::H_CATALOG, $next + 5 );
 				}
 				return 0 !== $next;
+			case self::H_ADS:
+				$done = ( new AdsSync( $ctx, $this->plugin->settings() ) )->run();
+				if ( $this->plugin->settings()->get( 'ads_sync' ) && $this->ads_history_waits() ) {
+					$this->enqueue( self::H_ADS_BACKFILL, 10 );
+				}
+				return $done;
+			case self::H_ADS_BACKFILL:
+				return ( new AdsSync( $ctx, $this->plugin->settings() ) )->backfill( $deadline );
 		}
 		throw new SyncException( 'Tác vụ không hợp lệ: ' . $hook );
 	}

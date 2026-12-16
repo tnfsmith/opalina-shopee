@@ -1,7 +1,7 @@
 <?php
 /**
  * Can this app read the shop's ads? Asks every kind of ads data once and says what came back. Reads only; nothing here
- * can change a campaign or spend money. The numbers are not stored anywhere else yet: see docs/PLAN-QUANG-CAO.md.
+ * can change a campaign or spend money. AdsSync reads and keeps the numbers.
  *
  * @package OpalinaShopeeSync
  */
@@ -78,15 +78,24 @@ final class AdsProbe {
 		return $out;
 	}
 
+	/** The shop does not run the shop-wide GMV Max campaign. */
+	public static function is_unused( ApiException $e ): bool {
+		return 1 === preg_match( '/not_whitelisted|campaign_not_found/', $e->short_code() );
+	}
+
+	/** The app may not read ads, as opposed to a token that has to be renewed. */
+	public static function is_denied( ApiException $e ): bool {
+		return ! $e->is_token_error() && ( 403 === $e->http_status() || 'error_auth' === $e->short_code() || false !== stripos( $e->short_code() . $e->getMessage(), 'permission' ) );
+	}
+
 	/**
 	 * @return array{0:string,1:string} Text, tone.
 	 */
 	private static function explain( ApiException $e ): array {
-		$code = $e->short_code();
-		if ( false !== strpos( $code, 'not_whitelisted' ) || false !== strpos( $code, 'campaign_not_found' ) ) {
+		if ( self::is_unused( $e ) ) {
 			return [ 'Shop chưa dùng loại chiến dịch này.', 'muted' ];
 		}
-		if ( 403 === $e->http_status() || 'error_auth' === $code || false !== stripos( $code . $e->getMessage(), 'permission' ) ) {
+		if ( self::is_denied( $e ) ) {
 			return [ 'App chưa được cấp quyền quảng cáo. ' . $e->getMessage(), self::NO_PERMISSION ];
 		}
 		return [ 'Chưa đọc được lần này. ' . $e->getMessage(), 'warn' ];

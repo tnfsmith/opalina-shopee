@@ -57,12 +57,19 @@
 		return 10 * exp;
 	}
 
+	/** "16/12/2026" for a day, anything else as it is. */
+	function fullLabel( label ) {
+		var p = String( label ).split( '-' );
+		return p.length === 3 ? p[ 2 ] + '/' + p[ 1 ] + '/' + p[ 0 ] : String( label );
+	}
+
 	function dateLabel( iso ) {
 		var p = String( iso ).split( '-' );
 		return p.length === 3 ? p[ 2 ] + '/' + p[ 1 ] : String( iso );
 	}
 
 	function render( box, data, unit ) {
+		var title = box.getAttribute( 'data-title' ) || 'Doanh số theo ngày';
 		while ( box.firstChild ) {
 			box.removeChild( box.firstChild );
 		}
@@ -80,7 +87,7 @@
 			height: height,
 			viewBox: '0 0 ' + width + ' ' + height,
 			role: 'img',
-			'aria-label': 'Doanh số theo ngày, ' + data.length + ' ngày',
+			'aria-label': title + ', ' + data.length + ' cột',
 			class: 'opl-chart__svg',
 		}, box );
 
@@ -122,7 +129,7 @@
 					'H' + ( x + barW - r ) +
 					'Q' + ( x + barW ) + ',' + ( base - h ) + ' ' + ( x + barW ) + ',' + ( base - h + r ) +
 					'V' + base + 'Z';
-				el( 'path', { d: path, class: 'opl-chart__bar' }, g );
+				el( 'path', { d: path, class: 'opl-chart__bar' + ( d.soft ? ' is-soft' : '' ) }, g );
 			}
 
 			if ( i % labelEvery === 0 ) {
@@ -137,7 +144,7 @@
 				var strong = document.createElement( 'strong' );
 				strong.textContent = fmtFull( value ) + ' ' + unit;
 				var line = document.createElement( 'div' );
-				line.textContent = d.orders + ' đơn · ' + dateLabel( d.label ) + '/' + String( d.label ).slice( 0, 4 );
+				line.textContent = d.orders + ' đơn · ' + fullLabel( d.label );
 				tip.appendChild( strong );
 				tip.appendChild( line );
 				tip.hidden = false;
@@ -165,7 +172,7 @@
 		var table = document.createElement( 'table' );
 		table.className = 'widefat striped';
 		var head = table.createTHead().insertRow();
-		[ 'Ngày', 'Số đơn', 'Doanh số (' + unit + ')' ].forEach( function ( text, idx ) {
+		[ box.getAttribute( 'data-first' ) || 'Ngày', 'Số đơn', ( box.getAttribute( 'data-value' ) || 'Doanh số' ) + ' (' + unit + ')' ].forEach( function ( text, idx ) {
 			var th = document.createElement( 'th' );
 			th.textContent = text;
 			if ( idx > 0 ) {

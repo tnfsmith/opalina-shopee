@@ -258,6 +258,38 @@ final class Queries {
 	}
 
 	/**
+	 * What every product sold, whatever brought the buyer.
+	 *
+	 * @return array<int,array{orders:int,units:int,revenue:int}> item_id => sums.
+	 */
+	public function sales_by_item( int $from, int $to ): array {
+		global $wpdb;
+		$o    = Tables::name( 'orders' );
+		$oi   = Tables::name( 'order_items' );
+		$ex   = self::excluded_sql();
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT oi.item_id, COUNT(DISTINCT oi.order_sn) AS orders, SUM(oi.quantity) AS units, SUM(COALESCE(oi.discounted_price,0) * oi.quantity) AS revenue
+				FROM {$oi} oi JOIN {$o} o ON o.shop_id = oi.shop_id AND o.order_sn = oi.order_sn
+				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status NOT IN ({$ex}) GROUP BY oi.item_id",
+				$this->shop_id,
+				$from,
+				$to
+			),
+			ARRAY_A
+		);
+		$out  = [];
+		foreach ( (array) $rows as $row ) {
+			$out[ (int) $row['item_id'] ] = [
+				'orders'  => (int) $row['orders'],
+				'units'   => (int) $row['units'],
+				'revenue' => (int) $row['revenue'],
+			];
+		}
+		return $out;
+	}
+
+	/**
 	 * @param array<string,mixed> $args from,to,status,search,search_buyer,orderby,order,page,per_page.
 	 * @return array{rows:array<int,array<string,mixed>>,total:int}
 	 */

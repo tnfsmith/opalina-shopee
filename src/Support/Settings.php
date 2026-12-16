@@ -47,6 +47,9 @@ final class Settings {
 		'ai_model'                 => '',
 		'ai_context'               => 0,
 		'ai_reasoning'             => AiBudget::AUTO,
+		'ads_sync'                 => false,
+		'ads_cap_day'              => 0,
+		'ads_cap_month'            => 0,
 	];
 
 	/** Chu kỳ cho phép (phút). */
@@ -114,6 +117,10 @@ final class Settings {
 		$out['shopee_weight']            = max( 1, min( 50000, (int) ( $v['shopee_weight'] ?? self::DEFAULTS['shopee_weight'] ) ) );
 		foreach ( [ 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
 			$out[ $key ] = max( 1, min( 200, (int) ( $v[ $key ] ?? self::DEFAULTS[ $key ] ) ) );
+		}
+		$out['ads_sync']     = ! empty( $v['ads_sync'] );
+		foreach ( [ 'ads_cap_day', 'ads_cap_month' ] as $key ) {
+			$out[ $key ] = max( 0, min( 1000000000, (int) ( $v[ $key ] ?? 0 ) ) );
 		}
 		$context             = (int) ( $v['ai_context'] ?? 0 );
 		$reasoning           = (string) ( $v['ai_reasoning'] ?? '' );
