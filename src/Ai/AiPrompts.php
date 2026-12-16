@@ -30,16 +30,16 @@ final class AiPrompts {
 
 	/** Câu sáo mà bài AI hay mắc: bài viết xong được soát lại theo danh sách này. */
 	const CLICHES = [
-		'không chỉ … mà còn …'        => '/không chỉ[^.!?\n]{3,120}mà còn/iu',
-		'món quà ý nghĩa'             => '/món quà ý nghĩa/iu',
-		'nguồn năng lượng'            => '/nguồn năng lượng/iu',
-		'đồng hành cùng bạn'          => '/đồng hành (?:cùng bạn|mỗi ngày)/iu',
-		'tôn vinh vẻ đẹp'             => '/tôn vinh (?:vẻ đẹp|nét đẹp)/iu',
+		'không chỉ … mà còn …'          => '/không chỉ[^.!?\n]{3,120}mà còn/iu',
+		'món quà ý nghĩa'               => '/món quà ý nghĩa/iu',
+		'nguồn năng lượng'              => '/nguồn năng lượng/iu',
+		'đồng hành cùng bạn'            => '/đồng hành (?:cùng bạn|mỗi ngày)/iu',
+		'tôn vinh vẻ đẹp'               => '/tôn vinh (?:vẻ đẹp|nét đẹp)/iu',
 		'điểm nhấn / lựa chọn hoàn hảo' => '/(?:điểm nhấn|lựa chọn|sự kết hợp) hoàn hảo/iu',
-		'nâng tầm phong cách'         => '/nâng tầm/iu',
-		'kiệt tác, đẳng cấp'          => '/kiệt tác|đẳng cấp/iu',
-		'hãy cùng khám phá'           => '/hãy cùng (?:opalina )?khám phá/iu',
-		'kim cương Moissanite'        => '/kim cương moissanite/iu',
+		'nâng tầm phong cách'           => '/nâng tầm/iu',
+		'kiệt tác, đẳng cấp'            => '/kiệt tác|đẳng cấp/iu',
+		'hãy cùng khám phá'             => '/hãy cùng (?:opalina )?khám phá/iu',
+		'kim cương Moissanite'          => '/kim cương moissanite/iu',
 	];
 
 	/** The plugin's own version. */

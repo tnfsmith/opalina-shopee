@@ -470,11 +470,11 @@ Trang **Shopee Sync → Cấu hình AI**. Không có AI thì mọi thứ ở m�
 
 **Gọi 9Router qua mạng LAN (từ 0.15.1).** Khi website và 9Router cùng máy chủ hoặc cùng mạng, có thể gọi thẳng bằng IP nội bộ, nhanh hơn và không đi ra Internet:
 
-1. Điền địa chỉ, ví dụ `http://192.168.1.10:20128/v1`.
+1. Điền địa chỉ, ví dụ `http://192.168.1.201:20128/v1`.
 2. Đánh dấu **Cho phép gọi trong mạng LAN bằng http hoặc https**.
 3. Dán khóa API (9Router vẫn đòi khóa khi gọi từ máy khác trong LAN), bấm **Lưu và kiểm tra**.
 
-`http` chỉ dùng được cho IP nội bộ (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 127.x.x.x) và tên máy nội bộ, để khóa không đi qua Internet dạng chữ thường. Báo "Không kết nối được" thì kiểm tra từ chính máy chủ website: `curl http://192.168.1.10:20128/api/health` phải trả `{"ok":true}`; không được thì xem lại IP, cổng và tường lửa. Nên đặt IP tĩnh cho máy chạy 9Router.
+`http` chỉ dùng được cho IP nội bộ (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 127.x.x.x) và tên máy nội bộ, để khóa không đi qua Internet dạng chữ thường. Báo "Không kết nối được" thì kiểm tra từ chính máy chủ website: `curl http://192.168.1.201:20128/api/health` phải trả `{"ok":true}`; không được thì xem lại IP, cổng và tường lửa. Nên đặt IP tĩnh cho máy chạy 9Router.
 
 Có thể để khóa trong `wp-config.php` thay vì CSDL:
 
@@ -482,8 +482,21 @@ Có thể để khóa trong `wp-config.php` thay vì CSDL:
 define( 'OPL_SHOPEE_AI_KEY', '...' );
 ```
 
-Nút có biểu tượng AI màu tím là nút gọi AI. "Kéo về Woo" và "Đưa lên Shopee" chỉ gọi AI khi ô **Nhờ AI viết bài** ở đầu bảng được đánh dấu. Trang Cấu hình AI ghi rõ nút nào gửi gì, được đổi gì, và nguyên văn lời dặn cho AI.
+Nút có biểu tượng AI màu tím là nút gọi AI. "Kéo về Woo" và "Đưa lên Shopee" chỉ gọi AI khi ô **Nhờ AI viết bài** ở đầu bảng được đánh dấu. Trang Cấu hình AI ghi rõ nút nào gửi gì và được đổi gì.
 
-AI viết lại bài khi kéo về Woo và khi đưa lên Shopee, gợi ý thuộc tính ngành hàng, và so hai bài của cùng một sản phẩm để chỉ ra chỗ lệch. AI chỉ viết chữ: SKU, giá, tồn, ảnh luôn lấy từ dữ liệu thật. Số đo AI viết mà dữ liệu gốc không có thì bản nháp báo lại. Plugin chỉ gửi nội dung sản phẩm cho AI, không gửi đơn hàng hay thông tin người mua.
+**Sửa lời dặn** (từ 0.16.0). Trang Cấu hình AI → **Sửa lời dặn** có bốn mục: Quy tắc chung (gửi kèm mọi lần hỏi), Kéo về Woo, Đưa lên Shopee, AI rà soát. Sửa xong bấm **Lưu lời dặn**, lần hỏi sau dùng ngay; bản nháp đã viết không đổi, muốn viết lại thì bấm **Viết lại bằng AI**. Bấm **Về mặc định** để lấy lại bản gốc. Nên sửa từng ít một và thử với một sản phẩm.
+
+**SKU do AI đề xuất** theo cách đặt của website:
+
+| Phần | Mã |
+|---|---|
+| Loại | `RG` nhẫn · `E3` bông tai nụ trơn · `E4` bông tai nụ 4 cánh hoa · `PP` mặt dây một viên đá · `PF` mặt dây 3 cánh hoa · `PC` mặt dây 4 cánh hoa · `NK` dây chuyền gắn sẵn ngọc, đá · `CH` dây chuyền trơn |
+| Đá, ngọc | `GAR` Garnet · `AME` Amethyst · `CIT` Citrine · `TPZ` Topaz · `MSW` Moissanite trắng · `MSG` Moissanite xanh lá · `PRL` ngọc trai |
+| Cỡ | Số li của viên chủ; dây chuyền ngọc trai đánh số thứ tự mẫu |
+| Phân loại | `M` mặt dây · `D` dây · `C` combo 45cm · `C42` combo 42cm · `S8` size 8 · `DOI4` một đôi 4 li · `CHIEC4` một chiếc 4 li |
+
+Ví dụ `OPL-RG-GAR-7-S8` là nhẫn Garnet 7 li size 8. Có thêm loại hoặc đá mới thì bổ sung mã vào lời dặn "Kéo về Woo".
+
+AI viết lại bài khi kéo về Woo và khi đưa lên Shopee, gợi ý thuộc tính ngành hàng, và so hai bài của cùng một sản phẩm để chỉ ra chỗ lệch. AI viết chữ và đề xuất SKU; giá, tồn, ảnh luôn lấy từ dữ liệu thật. Số đo AI viết mà dữ liệu gốc không có thì bản nháp báo lại. Plugin chỉ gửi nội dung sản phẩm cho AI, không gửi đơn hàng hay thông tin người mua.
 
 **Hermes agent** dùng được nếu bật API server: điền địa chỉ, khóa, model `hermes-agent`. Hermes là agent có công cụ chạy lệnh trên máy, nên để viết bài thì 9Router hợp hơn.
