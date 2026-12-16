@@ -184,6 +184,15 @@ function opl_smoke_run( Plugin $plugin ): void {
 	opl_smoke_is( 'ok', $status['status'] ?? '', 'Tác vụ tồn kho chạy xong ' . ( $status['message'] ?? '' ) );
 }
 
+/** Run the orders job: new or changed orders have to queue the stock job by themselves. */
+function opl_smoke_orders( Plugin $plugin ): void {
+	as_unschedule_all_actions( Scheduler::H_STOCK );
+	$plugin->context()->save_state( 'orders_incremental', [ 'last_to' => time() - 600 ] );
+	do_action( Scheduler::H_ORDERS );
+	opl_smoke_is( 'ok', $plugin->scheduler()->status( Scheduler::H_ORDERS )['status'] ?? '', 'Tác vụ đơn hàng chạy xong' );
+	opl_smoke_is( true, $plugin->scheduler()->has_pending( Scheduler::H_STOCK ), 'Đơn mới hoặc đổi trạng thái xếp tác vụ tồn kho' );
+}
+
 /** Press a button of the admin page. */
 function opl_smoke_post( string $action, array $post ): void {
 	$_POST                = $post;
@@ -224,7 +233,8 @@ add_filter(
 	static function ( $url ) {
 		$notices = get_transient( 'opl_shopee_notice_' . get_current_user_id() );
 		throw new Opl_Smoke_Redirect( is_array( $notices ) ? end( $notices )['message'] : $url );
-	}
+	},
+	1 // Trước bộ lọc của WP-CLI, vốn in cả backtrace.
 );
 ( new Admin( $plugin ) )->register();
 do_action( 'admin_menu' );
@@ -306,6 +316,7 @@ opl_smoke_is( 2, count( $shop->updates ), 'Đã bằng nhau thì không ghi nữ
 
 $shop->order( 'SMOKE0001', 500, 0, 'SERUM', 2 );
 $shop->order( 'SMOKE0002', 600, 11, 'SON-DO', 1 );
+opl_smoke_orders( $plugin );
 opl_smoke_run( $plugin );
 opl_smoke_run( $plugin );
 opl_smoke_is( 8, opl_smoke_stock( $serum ), 'Đơn Shopee trừ tồn Woo một lần' );
@@ -328,6 +339,7 @@ opl_smoke_is( 6, $shop->stock['500:0'], 'Shopee theo tồn Woo sau đơn web' );
 /* ---------- Hủy đơn ---------- */
 
 $shop->cancel( 'SMOKE0001' );
+opl_smoke_orders( $plugin );
 opl_smoke_run( $plugin );
 opl_smoke_is( 9, opl_smoke_stock( $serum ), 'Hủy đơn Shopee chưa gửi thì cộng lại Woo' );
 opl_smoke_is( 8, $shop->stock['500:0'], 'Tồn Shopee đúng sau khi hủy' );
