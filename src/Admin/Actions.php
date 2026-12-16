@@ -48,7 +48,7 @@ final class Actions extends FormHandler {
 	];
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -132,6 +132,23 @@ final class Actions extends FormHandler {
 			$this->back( 'success', $label . ': đã chạy một lượt, phần còn lại sẽ tiếp tục chạy nền.', $back );
 		}
 		$this->back( 'error', $label . ': ' . ( $status['message'] ?? 'không chạy được.' ), $back );
+	}
+
+	/** "Cập nhật tất cả ngay": everything the owner looks at, in the background. */
+	public function sync_all(): void {
+		$this->guard( 'opl_shopee_sync_all' );
+		$blocker = $this->plugin->sync_blocker();
+		if ( '' !== $blocker ) {
+			$this->back( 'error', $blocker, 'sync' );
+		}
+		$hooks = [ Scheduler::H_ORDERS, Scheduler::H_PRODUCTS, Scheduler::H_RETURNS, Scheduler::H_ESCROW ];
+		if ( $this->plugin->settings()->get( 'stock_sync' ) ) {
+			$hooks[] = Scheduler::H_STOCK;
+		}
+		foreach ( $hooks as $hook ) {
+			$this->plugin->scheduler()->run_soon( $hook );
+		}
+		$this->back( 'success', 'Đang cập nhật tất cả ở nền, thường xong trong 1–3 phút. Tải lại trang để xem kết quả.', 'sync' );
 	}
 
 	public function requeue_escrow(): void {

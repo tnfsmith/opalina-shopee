@@ -1,6 +1,7 @@
 <?php
 /**
- * Sync status, history progress, manual runs and log.
+ * What both platforms have, how fresh it is, one button to update it. The technical parts (every job, history, escrow,
+ * log) are folded below.
  *
  * @package OpalinaShopeeSync
  */
@@ -9,6 +10,9 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
+use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Db\OrderRepository;
 use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Push\PushController;
@@ -38,6 +42,16 @@ final class SyncPage extends BasePage {
 		'busy'    => 'Đang bận',
 	];
 
+	/** Dữ liệu chủ shop quan tâm => tên, dữ liệu đi đâu, trang xem. */
+	const FLOWS = [
+		Scheduler::H_ORDERS   => [ 'Đơn hàng', 'Shopee → website', 'opl-shopee-orders' ],
+		Scheduler::H_PRODUCTS => [ 'Sản phẩm, giá, tồn kho Shopee', 'Shopee → website', 'opl-shopee-products' ],
+		Scheduler::H_RETURNS  => [ 'Trả hàng, hoàn tiền', 'Shopee → website', 'opl-shopee-returns' ],
+		Scheduler::H_ESCROW   => [ 'Tiền Shopee thanh toán', 'Shopee → website', 'opl-shopee-finance' ],
+		Scheduler::H_STOCK    => [ 'Tồn kho', 'Woo ⇄ Shopee', StockPage::SLUG ],
+		Scheduler::H_CATALOG  => [ 'Tạo sản phẩm còn thiếu', 'Woo ⇄ Shopee', CatalogPage::SLUG ],
+	];
+
 	public function render(): void {
 		$this->guard( Caps::MANAGE );
 		Html::page_start( 'Shopee – Đồng bộ' );
@@ -50,6 +64,9 @@ final class SyncPage extends BasePage {
 			echo '<div class="notice notice-error inline"><p>Không tìm thấy Action Scheduler (đi kèm WooCommerce). Đồng bộ nền không thể chạy.</p></div>';
 		}
 
+		$this->overview();
+		$this->flows( '' === $blocker );
+		echo '<h2>Phần kỹ thuật</h2><p class="opl-muted">Chỉ cần mở khi có lỗi hoặc cần tải lại dữ liệu cũ.</p>';
 		$this->jobs();
 		$this->backfills();
 		$this->escrow_requeue();
@@ -58,9 +75,105 @@ final class SyncPage extends BasePage {
 		Html::page_end();
 	}
 
+	/** Both platforms side by side. */
+	private function overview(): void {
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			return;
+		}
+		$items    = ( new ShopeeCatalog() )->items( (int) $shop['shop_id'] );
+		$products = ( new WooCatalog() )->products();
+		$groups   = Matcher::counts( Matcher::rows( $items, $products ) );
+		$link     = static function ( string $group, int $count ): string {
+			return '<a href="' . esc_url( Html::url( CatalogPage::SLUG, [ 'group' => $group ] ) ) . '">' . Html::number( $count ) . '</a>';
+		};
+		echo '<div class="opl-kpis">';
+		Html::kpi( 'Sản phẩm trên Shopee', Html::number( count( $items ) ), self::sku_count( $items ) );
+		Html::kpi( 'Sản phẩm trên Woo', Html::number( count( $products ) ), self::sku_count( $products ) );
+		Html::kpi( 'Khớp cả hai sàn', $link( Matcher::LINKED, $groups[ Matcher::LINKED ] ), 'Cùng SKU ở cả hai bên' );
+		Html::kpi( 'Chỉ có trên Shopee', $link( Matcher::SHOPEE, $groups[ Matcher::SHOPEE ] ), 'Bấm số để kéo về website' );
+		Html::kpi( 'Chỉ có trên Woo', $link( Matcher::WOO, $groups[ Matcher::WOO ] ), 'Bấm số để đưa lên Shopee' );
+		Html::kpi( 'SKU chưa khớp hết', $link( Matcher::PARTIAL, $groups[ Matcher::PARTIAL ] ), 'Thiếu phân loại hoặc SKU lệch' );
+		echo '</div>';
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $list Items or products.
+	 */
+	private static function sku_count( array $list ): string {
+		$units = 0;
+		$empty = 0;
+		foreach ( $list as $row ) {
+			$units += count( $row['units'] );
+			$empty += count( array_keys( array_column( $row['units'], 'sku' ), '', true ) );
+		}
+		return number_format_i18n( $units ) . ' phân loại' . ( $empty ? ', ' . number_format_i18n( $empty ) . ' chưa có SKU' : '' );
+	}
+
+	/**
+	 * @param bool $can_run Sync is not blocked.
+	 */
+	private function flows( bool $can_run ): void {
+		$scheduler = $this->plugin->scheduler();
+		$stock_on  = (bool) $this->plugin->settings()->get( 'stock_sync' );
+		echo '<div class="opl-card"><h2>Dữ liệu hai sàn</h2><p>Mọi thứ tự cập nhật ở nền. Cần số mới nhất ngay thì bấm nút:</p>';
+		Html::form_start( 'opl_shopee_sync_all' );
+		submit_button( 'Cập nhật tất cả ngay', 'primary', '', false, $can_run ? [] : [ 'disabled' => 'disabled' ] );
+		echo '</form><table class="widefat striped opl-flows"><thead><tr><th>Dữ liệu</th><th>Hướng</th><th>Cập nhật xong lúc</th><th>Tình trạng</th><th></th></tr></thead><tbody>';
+		foreach ( self::FLOWS as $hook => $flow ) {
+			$status = $scheduler->status( $hook );
+			$off    = Scheduler::H_STOCK === $hook && ! $stock_on;
+			echo '<tr><td><a href="' . esc_url( Html::url( $flow[2] ) ) . '"><strong>' . esc_html( $flow[0] ) . '</strong></a></td><td>' . esc_html( $flow[1] ) . '</td>';
+			echo '<td>' . ( empty( $status['last_ok'] ) ? '—' : Html::date( $status['last_ok'], 'd/m H:i' ) ) . '</td><td>' . wp_kses_post( self::flow_state( $hook, $status, $off ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			if ( $can_run && ! $off ) {
+				Html::form_start( 'opl_shopee_run_job', 'opl-inline' );
+				echo '<input type="hidden" name="job" value="' . esc_attr( (string) array_search( $hook, Scheduler::JOBS, true ) ) . '">';
+				submit_button( 'Cập nhật ngay', 'small', '', false );
+				echo '</form>';
+			}
+			echo '</td></tr>';
+		}
+		$errors = $this->plugin->logger()->count_since( time() - DAY_IN_SECONDS );
+		echo '</tbody></table><p>' . ( $errors ? '<a class="opl-bad" href="' . esc_url( Html::url( self::SLUG, [ 'level' => 'error' ] ) ) . '#opl-log">' . (int) $errors . ' lỗi trong 24 giờ qua</a>' : '<span class="opl-muted">Không có lỗi trong 24 giờ qua.</span>' ) . '</p></div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $status Scheduler::status().
+	 * @param bool                $off    The owner switched it off.
+	 * @return string HTML.
+	 */
+	private static function flow_state( string $hook, array $status, bool $off ): string {
+		if ( $off ) {
+			return Html::badge( 'Đang tắt', 'muted' ) . ' <a href="' . esc_url( Html::url( StockPage::SLUG ) ) . '">Bật ở trang Tồn kho</a>';
+		}
+		switch ( $status['status'] ?? '' ) {
+			case '':
+				return Scheduler::H_CATALOG === $hook ? Html::badge( 'Chưa dùng', 'muted' ) : Html::badge( 'Chưa chạy', 'muted' );
+			case 'error':
+				return Html::badge( 'Lỗi', 'bad' ) . ' ' . esc_html( (string) $status['message'] );
+			case 'partial':
+				return Html::badge( 'Đang cập nhật tiếp', 'info' );
+			case 'skipped':
+				return Html::badge( 'Tạm dừng', 'warn' ) . ' ' . esc_html( (string) $status['message'] );
+			case 'busy':
+				return Html::badge( 'Đang chạy', 'info' );
+		}
+		$every = isset( Scheduler::RECURRING[ $hook ] ) ? Scheduler::RECURRING[ $hook ] : 0;
+		if ( $every && ( $status['last_ok'] ?? 0 ) < time() - 6 * HOUR_IN_SECONDS ) {
+			return Html::badge( 'Chậm', 'warn' ) . ' Hơn 6 giờ chưa cập nhật. Tác vụ nền của WordPress (WP-Cron) có thể đang bị tắt.';
+		}
+		return Html::badge( 'Bình thường', 'ok' );
+	}
+
+	/** Opening of a folded card. */
+	private static function fold( string $title, bool $open = false, string $id = '' ): void {
+		echo '<details class="opl-card"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . ( $open ? ' open' : '' ) . '><summary><strong>' . esc_html( $title ) . '</strong></summary>';
+	}
+
 	private function jobs(): void {
 		$scheduler = $this->plugin->scheduler();
-		echo '<div class="opl-card"><h2>Tác vụ</h2><table class="widefat striped"><thead><tr><th>Tác vụ</th><th>Chu kỳ</th><th>Lần chạy gần nhất</th><th>Kết quả</th><th>Lần tới</th><th></th></tr></thead><tbody>';
+		self::fold( 'Từng tác vụ nền' );
+		echo '<table class="widefat striped"><thead><tr><th>Tác vụ</th><th>Chu kỳ</th><th>Lần chạy gần nhất</th><th>Kết quả</th><th>Lần tới</th><th></th></tr></thead><tbody>';
 		foreach ( Scheduler::JOBS as $job => $hook ) {
 			$status = $scheduler->status( $hook );
 			$next   = $scheduler->next_run( $hook );
@@ -83,7 +196,7 @@ final class SyncPage extends BasePage {
 			submit_button( 'Chạy ngay', 'small', '', false );
 			echo '</form></td></tr>';
 		}
-		echo '</tbody></table><p class="opl-muted">"Chạy ngay" chạy tối đa khoảng 20 giây trong trình duyệt; phần còn lại tự chạy nền qua Action Scheduler (WooCommerce → Trạng thái → Tác vụ đã lên lịch, nhóm <code>opalina-shopee</code>).</p></div>';
+		echo '</tbody></table><p class="opl-muted">"Chạy ngay" chạy tối đa khoảng 20 giây trong trình duyệt; phần còn lại tự chạy nền qua Action Scheduler (WooCommerce → Trạng thái → Tác vụ đã lên lịch, nhóm <code>opalina-shopee</code>).</p></details>';
 	}
 
 	private function backfills(): void {
@@ -91,7 +204,8 @@ final class SyncPage extends BasePage {
 		if ( ! $shop ) {
 			return;
 		}
-		echo '<div class="opl-card"><h2>Tải dữ liệu lịch sử</h2><p class="opl-muted">Plugin quét ngược từng khoảng 15 ngày (giới hạn của Shopee) cho tới khi Shopee không còn trả dữ liệu.</p><table class="widefat striped"><tbody>';
+		self::fold( 'Tải dữ liệu lịch sử' );
+		echo '<p class="opl-muted">Plugin quét ngược từng khoảng 15 ngày (giới hạn của Shopee) cho tới khi Shopee không còn trả dữ liệu.</p><table class="widefat striped"><tbody>';
 		foreach ( [
 			'orders'  => [ 'orders_backfill', 'Đơn hàng', 'đơn' ],
 			'returns' => [ 'returns_backfill', 'Trả hàng / hoàn tiền', 'yêu cầu' ],
@@ -110,7 +224,7 @@ final class SyncPage extends BasePage {
 			submit_button( 'Quét lại từ đầu', 'small', '', false, [ 'onclick' => "return confirm('Quét lại toàn bộ lịch sử? Dữ liệu hiện có được giữ và cập nhật.');" ] );
 			echo '</form></td></tr>';
 		}
-		echo '</tbody></table></div>';
+		echo '</tbody></table></details>';
 	}
 
 	private function escrow_requeue(): void {
@@ -122,7 +236,7 @@ final class SyncPage extends BasePage {
 		$exhausted = ( new OrderRepository( $this->plugin->logger() ) )->escrow_exhausted( $shop_id );
 		$details   = ( new ReturnRepository( $this->plugin->logger() ) )->detail_stats( $shop_id );
 		$today     = new \DateTimeImmutable( 'now', Time::tz() );
-		echo '<div class="opl-card"><h2>Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng</h2>';
+		self::fold( 'Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng' );
 		echo '<p>Dùng khi mở rộng sổ kế toán về những ngày cũ, hoặc khi Shopee từng không trả escrow hay chi tiết trả hàng. Đơn và yêu cầu trả hàng đặt hoặc có thay đổi trong khoảng ngày được xếp lại, với đủ lượt thử mới. Ngày chưa chốt sẽ chờ các đơn này (tối đa vài giờ nếu Shopee vẫn từ chối) rồi mới chốt theo giá escrow. Ngày đã chốt không thay đổi.</p>';
 		Html::kv(
 			[
@@ -135,13 +249,13 @@ final class SyncPage extends BasePage {
 		echo '<label>đến <input type="date" name="to" value="' . esc_attr( $today->format( 'Y-m-d' ) ) . '" required></label> ';
 		echo '<label><input type="checkbox" name="all" value="1"> Lấy lại cả phần đã có</label> ';
 		submit_button( 'Xếp lại và lấy lại', 'secondary', '', false );
-		echo '</form></div>';
+		echo '</form></details>';
 	}
 
 	private function coverage(): void {
 		$c         = $this->queries()->coverage();
 		$last_push = get_option( PushController::LAST_PUSH_OPTION );
-		echo '<div class="opl-card"><h2>Dữ liệu đã có</h2>';
+		self::fold( 'Dữ liệu đã có' );
 		Html::kv(
 			[
 				'Đơn hàng'                  => Html::number( $c['orders'] ) . ' <span class="opl-muted">(' . Html::date( $c['oldest_order'], 'd/m/Y' ) . ' → ' . Html::date( $c['newest_order'], 'd/m/Y' ) . ')</span>',
@@ -154,14 +268,15 @@ final class SyncPage extends BasePage {
 				'Hàng đợi push'             => Html::number( PushQueue::size() ),
 			]
 		);
-		echo '</div>';
+		echo '</details>';
 	}
 
 	private function log(): void {
 		$level = isset( $_GET['level'] ) ? sanitize_key( wp_unslash( $_GET['level'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$level = in_array( $level, [ 'info', 'warning', 'error' ], true ) ? $level : '';
 		$rows  = $this->plugin->logger()->recent( 200, $level );
-		echo '<div class="opl-card"><h2>Nhật ký</h2><p>';
+		self::fold( 'Nhật ký', '' !== $level, 'opl-log' );
+		echo '<p>';
 		foreach ( [
 			''        => 'Tất cả',
 			'error'   => 'Lỗi',
@@ -186,7 +301,7 @@ final class SyncPage extends BasePage {
 		echo '</tbody></table>';
 		Html::form_start( 'opl_shopee_clear_log' );
 		submit_button( 'Xóa nhật ký', 'delete small', '', false, [ 'onclick' => "return confirm('Xóa toàn bộ nhật ký?');" ] );
-		echo '</form></div>';
+		echo '</form></details>';
 	}
 
 	private static function minutes( int $minutes ): string {

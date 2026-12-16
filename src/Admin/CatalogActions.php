@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\Drafter;
 use Opalina\ShopeeSync\Catalog\DraftInput;
@@ -389,6 +390,9 @@ final class CatalogActions extends FormHandler {
 			}
 			$old   = $config->url();
 			$typed = trim( (string) ( $post['ai_url'] ?? '' ) );
+			if ( '' !== $typed && strtolower( (string) wp_parse_url( $typed, PHP_URL_HOST ) ) !== strtolower( (string) wp_parse_url( AiConfig::sanitize_url( $typed ), PHP_URL_HOST ) ) ) {
+				throw new SyncException( 'Chưa lưu: địa chỉ AI không hợp lệ, phải bắt đầu bằng https://.' );
+			}
 			$this->plugin->settings()->update(
 				[
 					'ai_enabled' => ! empty( $post['ai_enabled'] ),
