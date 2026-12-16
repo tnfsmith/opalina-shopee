@@ -35,6 +35,24 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-kv th { width: 38%; font-weight: 500; }
 .opl-inline { display: inline-block; margin: 0 4px 0 0; }
 .opl-actions { margin-top: 12px; }
+.opl-kpis--six { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.opl-flows__all { margin: 0 0 12px; }
+.opl-steps { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--opl-warn); background: #fffaf0; }
+.opl-steps ol { margin: 8px 0 0 20px; }
+.opl-wide { max-width: 100%; width: 420px; }
+.opl-catalog td { vertical-align: top; }
+.opl-catalog .opl-todo { width: 190px; }
+.opl-catalog .opl-todo .button { margin-bottom: 6px; white-space: normal; }
+.opl-units, .opl-issues { margin: 6px 0 0; clear: both; }
+.opl-units li, .opl-issues li { margin: 0 0 4px; }
+.opl-choice { display: inline-block; margin: 0 14px 6px 0; }
+.opl-price { width: 120px !important; }
+.opl-images { display: flex; flex-wrap: wrap; gap: 10px; }
+.opl-images label { display: block; position: relative; }
+.opl-images img { width: 96px; height: 96px; object-fit: cover; border: 1px solid #dcdcde; border-radius: 6px; }
+.opl-images input { position: absolute; top: 6px; left: 6px; margin: 0; }
+.opl-draft__go { position: sticky; bottom: 0; z-index: 3; background: var(--opl-surface); border: 1px solid #dcdcde; border-radius: 8px; padding: 12px 16px; }
+.opl-count { color: var(--opl-text-2); font-size: 12px; }
 .opl-export { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opl-export form { margin: 0; }
 .opl-tabs { margin-bottom: 12px; }

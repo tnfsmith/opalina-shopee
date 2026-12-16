@@ -1,0 +1,189 @@
+<?php
+/**
+ * The WooCommerce side of the catalogue: an overview of every product for the comparison, and everything about one
+ * product for a Shopee draft.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog;
+
+use Opalina\ShopeeSync\Db\Tables;
+use Opalina\ShopeeSync\Support\Money;
+
+defined( 'ABSPATH' ) || exit;
+
+final class WooCatalog {
+
+	/** Mã sản phẩm Shopee mà sản phẩm Woo này được ghép với (ghi khi tạo từ bản nháp). */
+	const LINK_META = '_opl_shopee_item_id';
+
+	const TYPES = [ 'simple', 'variable' ];
+
+	/**
+	 * Straight from the database: the page compares everything at once.
+	 *
+	 * @return array<int,array{id:int,name:string,status:string,sku:string,variable:bool,units:array<int,array{id:int,sku:string,name:string,price:?int,stock:?int}>}>
+	 *         product_id => product. A product without variations is its own only unit. stock null = not managed.
+	 */
+	public function products(): array {
+		global $wpdb;
+		$lookup = Tables::woo( 'wc_product_meta_lookup' );
+		if ( '' === $lookup ) {
+			return [];
+		}
+		$rows  = $wpdb->get_results(
+			"SELECT p.ID, p.post_type, p.post_parent, p.post_title, p.post_status, CASE WHEN p.post_type = 'product_variation' THEN p.post_excerpt ELSE '' END AS summary,
+				l.sku, l.min_price, l.stock_quantity
+			FROM {$wpdb->posts} p LEFT JOIN {$lookup} l ON l.product_id = p.ID
+			WHERE p.post_type IN ('product','product_variation') AND p.post_status IN ('publish','private','draft','pending','future')
+			ORDER BY p.post_title, p.ID", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- no values.
+			ARRAY_A
+		);
+		$out   = [];
+		$stock = [];
+		foreach ( (array) $rows as $row ) {
+			if ( 'product' !== $row['post_type'] ) {
+				continue;
+			}
+			$id           = (int) $row['ID'];
+			$out[ $id ]   = [
+				'id'       => $id,
+				'name'     => (string) $row['post_title'],
+				'status'   => (string) $row['post_status'],
+				'sku'      => trim( (string) $row['sku'] ),
+				'variable' => false,
+				'units'    => [ self::unit( $row, '', null ) ],
+			];
+			$stock[ $id ] = null === $row['stock_quantity'] ? null : (int) floor( (float) $row['stock_quantity'] );
+		}
+		foreach ( (array) $rows as $row ) {
+			$parent = (int) $row['post_parent'];
+			if ( 'product_variation' !== $row['post_type'] || ! isset( $out[ $parent ] ) ) {
+				continue;
+			}
+			if ( ! $out[ $parent ]['variable'] ) {
+				$out[ $parent ]['variable'] = true;
+				$out[ $parent ]['units']    = [];
+			}
+			$out[ $parent ]['units'][] = self::unit( $row, self::option_names( (string) $row['summary'] ), $stock[ $parent ] );
+		}
+		return $out;
+	}
+
+	/** WooCommerce keeps "Phân loại: Mặt dây, Size: 8" in the excerpt of a variation. */
+	private static function option_names( string $summary ): string {
+		return trim( (string) preg_replace( '/(^|, )[^:,]+: /u', '$1', $summary ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $row    Row.
+	 * @param int|null            $parent Stock of the parent, used when the variation has none of its own.
+	 * @return array{id:int,sku:string,name:string,price:?int,stock:?int}
+	 */
+	private static function unit( array $row, string $name, ?int $parent ): array {
+		return [
+			'id'    => (int) $row['ID'],
+			'sku'   => trim( (string) $row['sku'] ),
+			'name'  => $name,
+			'price' => null === $row['min_price'] ? null : Money::minor_or_null( (string) $row['min_price'] ),
+			'stock' => null === $row['stock_quantity'] ? $parent : (int) floor( (float) $row['stock_quantity'] ),
+		];
+	}
+
+	/**
+	 * Everything a Shopee listing needs from one product.
+	 *
+	 * @return array{id:int,name:string,sku:string,status:string,short:string,description:string,images:int[],tags:string[],attributes:array<int,array{name:string,values:string[]}>,weight:?float,size:array<int,float>,tiers:array<int,array{name:string,options:string[]}>,units:array<int,array{id:int,sku:string,options:string[],price:float,regular:float,stock:?int,image:int}>}|null
+	 *         null when it does not exist or is not a simple or variable product. images are attachment ids, weight in kg, size in cm.
+	 */
+	public function detail( int $product_id ): ?array {
+		$product = wc_get_product( $product_id );
+		if ( ! $product instanceof \WC_Product || ! in_array( $product->get_type(), self::TYPES, true ) ) {
+			return null;
+		}
+		$facts = [];
+		$tiers = [];
+		foreach ( $product->get_attributes() as $attribute ) {
+			if ( ! $attribute instanceof \WC_Product_Attribute ) {
+				continue;
+			}
+			$values = $attribute->is_taxonomy() ? wc_get_product_terms( $product_id, $attribute->get_name(), [ 'fields' => 'names' ] ) : $attribute->get_options();
+			$values = array_values( Text::filled( array_map( 'strval', is_array( $values ) ? $values : [] ) ) );
+			$label  = wc_attribute_label( $attribute->get_name(), $product );
+			if ( $attribute->get_variation() && $product->is_type( 'variable' ) ) {
+				$tiers[ sanitize_title( $attribute->get_name() ) ] = [
+					'name'    => $label,
+					'options' => $values,
+				];
+			} elseif ( $values ) {
+				$facts[] = [
+					'name'   => $label,
+					'values' => $values,
+				];
+			}
+		}
+		$units = [];
+		if ( $product instanceof \WC_Product_Variable ) {
+			foreach ( $product->get_children() as $child_id ) {
+				$child = wc_get_product( $child_id );
+				if ( $child instanceof \WC_Product_Variation && 'publish' === $child->get_status() ) {
+					$units[] = self::detail_unit( $child, $tiers );
+				}
+			}
+		} else {
+			$units[] = self::detail_unit( $product, [] );
+		}
+		$images = array_values( array_unique( array_filter( array_map( 'intval', array_merge( [ $product->get_image_id() ], $product->get_gallery_image_ids() ) ) ) ) );
+		$tags   = get_the_terms( $product_id, 'product_tag' );
+		return [
+			'id'          => $product_id,
+			'name'        => $product->get_name(),
+			'sku'         => $product->get_sku(),
+			'status'      => $product->get_status(),
+			'short'       => $product->get_short_description(),
+			'description' => $product->get_description(),
+			'images'      => $images,
+			'tags'        => is_array( $tags ) ? array_map( 'strval', wp_list_pluck( $tags, 'name' ) ) : [],
+			'attributes'  => $facts,
+			'weight'      => is_numeric( $product->get_weight() ) ? (float) wc_get_weight( (float) $product->get_weight(), 'kg' ) : null,
+			'size'        => array_map(
+				static function ( $value ): float {
+					return is_numeric( $value ) ? (float) wc_get_dimension( (float) $value, 'cm' ) : 0.0;
+				},
+				[ $product->get_length(), $product->get_width(), $product->get_height() ]
+			),
+			'tiers'       => array_values( $tiers ),
+			'units'       => $units,
+		];
+	}
+
+	/**
+	 * @param \WC_Product                                          $product Simple product or variation.
+	 * @param array<string,array{name:string,options:string[]}> $tiers   Attributes that make the variations, by slug.
+	 * @return array{id:int,sku:string,options:string[],price:float,regular:float,stock:?int,image:int}
+	 */
+	private static function detail_unit( \WC_Product $product, array $tiers ): array {
+		$options = [];
+		$chosen  = $product instanceof \WC_Product_Variation ? $product->get_attributes() : [];
+		foreach ( $tiers as $slug => $tier ) {
+			$value = (string) ( $chosen[ $slug ] ?? '' );
+			foreach ( $tier['options'] as $option ) {
+				if ( '' !== $value && sanitize_title( $option ) === sanitize_title( $value ) ) {
+					$value = $option; // Thuộc tính dùng chung lưu slug, Shopee cần tên.
+					break;
+				}
+			}
+			$options[] = $value;
+		}
+		return [
+			'id'      => $product->get_id(),
+			'sku'     => $product instanceof \WC_Product_Variation ? (string) $product->get_sku( 'edit' ) : $product->get_sku(),
+			'options' => $options,
+			'price'   => (float) $product->get_price(),
+			'regular' => (float) $product->get_regular_price(),
+			'stock'   => $product->managing_stock() ? max( 0, (int) $product->get_stock_quantity() ) : null,
+			'image'   => (int) ( $product instanceof \WC_Product_Variation ? $product->get_image_id( 'edit' ) : 0 ),
+		];
+	}
+}

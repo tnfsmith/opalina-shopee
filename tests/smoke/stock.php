@@ -17,12 +17,7 @@ use Opalina\ShopeeSync\Admin\Pages\SyncPage;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
-if ( 'opl-smoke' !== DB_NAME ) {
-	WP_CLI::error( 'Chỉ chạy trên CSDL thử tên "opl-smoke".' );
-}
-
-/** Thay cho exit sau wp_safe_redirect(). */
-final class Opl_Smoke_Redirect extends Exception {}
+require __DIR__ . '/lib.php';
 
 /** Shop Shopee giả lập: có đơn thì tự trừ tồn, hủy thì tự cộng, update_stock đặt số tuyệt đối. */
 final class Opl_Smoke_Shop {
@@ -165,13 +160,6 @@ final class Opl_Smoke_Shop {
 	}
 }
 
-function opl_smoke_is( $expected, $actual, string $what ): void {
-	if ( $expected !== $actual ) {
-		WP_CLI::error( $what . ': cần ' . var_export( $expected, true ) . ', được ' . var_export( $actual, true ) );
-	}
-	WP_CLI::log( 'ok  ' . $what );
-}
-
 function opl_smoke_stock( int $product_id ): int {
 	return (int) wc_get_product( $product_id )->get_stock_quantity();
 }
@@ -194,57 +182,20 @@ function opl_smoke_orders( Plugin $plugin ): void {
 	opl_smoke_is( true, $plugin->scheduler()->has_pending( Scheduler::H_STOCK ), 'Đơn mới hoặc đổi trạng thái xếp tác vụ tồn kho' );
 }
 
-/** Press a button of the admin page. */
-function opl_smoke_post( string $action, array $post ): void {
-	$_POST                = $post;
-	$_REQUEST['_wpnonce'] = wp_create_nonce( 'opl_shopee_' . $action );
-	try {
-		do_action( 'admin_post_opl_shopee_' . $action );
-		WP_CLI::error( 'Nút ' . $action . ' không chuyển trang.' );
-	} catch ( Opl_Smoke_Redirect $e ) {
-		WP_CLI::log( '    ' . $action . ' → ' . $e->getMessage() );
-	}
-	$_POST = [];
-}
-
-function opl_smoke_page( $page, array $get = [] ): string {
-	$_GET = $get;
-	ob_start();
-	$page->render();
-	$_GET = [];
-	return (string) ob_get_clean();
-}
-
-global $wpdb, $submenu, $EZSQL_ERROR;
+global $wpdb, $submenu;
 require_once ABSPATH . 'wp-admin/includes/admin.php';
-set_error_handler(
-	static function ( $level, $message, $file, $line ) {
-		if ( false !== strpos( $file, 'opalina-shopee-sync' ) ) {
-			throw new ErrorException( $message, 0, $level, $file, $line );
-		}
-		return false;
-	}
-);
 wp_set_current_user( 1 );
 $shop   = new Opl_Smoke_Shop();
 $plugin = Plugin::instance();
 add_filter( 'pre_http_request', [ $shop, 'http' ], 10, 3 );
-add_filter(
-	'wp_redirect',
-	static function ( $url ) {
-		$notices = get_transient( 'opl_shopee_notice_' . get_current_user_id() );
-		throw new Opl_Smoke_Redirect( is_array( $notices ) ? end( $notices )['message'] : $url );
-	},
-	1 // Trước bộ lọc của WP-CLI, vốn in cả backtrace.
-);
 ( new Admin( $plugin ) )->register();
 do_action( 'admin_menu' );
 
 /* ---------- Nâng cấp CSDL ---------- */
 
-opl_smoke_is( '6', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 6' );
+opl_smoke_is( '7', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 7' );
 $prefix = $wpdb->prefix . 'opl_shopee_';
-foreach ( [ 'stock_sync', 'stock_moves', 'stock_log' ] as $table ) {
+foreach ( [ 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts' ] as $table ) {
 	opl_smoke_is( $prefix . $table, $wpdb->get_var( "SHOW TABLES LIKE '{$prefix}{$table}'" ), 'Có bảng ' . $table );
 }
 opl_smoke_is( 'stock_seller', $wpdb->get_var( "SHOW COLUMNS FROM {$prefix}models LIKE 'stock_seller'" ), 'Có cột models.stock_seller' );
@@ -345,6 +296,17 @@ opl_smoke_run( $plugin );
 opl_smoke_is( 9, opl_smoke_stock( $serum ), 'Hủy đơn Shopee chưa gửi thì cộng lại Woo' );
 opl_smoke_is( 8, $shop->stock['500:0'], 'Tồn Shopee đúng sau khi hủy' );
 
+/* ---------- Quy tắc tồn riêng ---------- */
+
+opl_smoke_post( 'stock_select', [ 'op' => 'rule', 'models' => [ '600:11' ], 'rule_mode' => 'fixed', 'rule_value' => '20', 'rule_note' => 'Hàng đặt làm' ] );
+opl_smoke_run( $plugin );
+opl_smoke_is( [ '500:0' => 8, '600:11' => 20 ], $shop->stock, 'SKU có quy tắc riêng ghi đúng số riêng' );
+$html = opl_smoke_page( $page, [ 'show' => 'rule' ] );
+opl_smoke_is( true, false !== strpos( $html, 'Hàng đặt làm' ) && false !== strpos( $html, 'Luôn 20' ), 'Bảng hiện quy tắc riêng' );
+opl_smoke_post( 'stock_select', [ 'op' => 'rule', 'models' => [ '600:11' ], 'rule_mode' => '' ] );
+opl_smoke_run( $plugin );
+opl_smoke_is( [ '500:0' => 8, '600:11' => 4 ], $shop->stock, 'Bỏ quy tắc riêng thì theo Woo trở lại' );
+
 /* ---------- Trang khi đang bật, tắt ---------- */
 
 foreach ( [ [], [ 'show' => 'on' ], [ 'show' => 'diff' ], [ 's' => 'serum' ], [ 'log' => 'SMOKE0001' ] ] as $get ) {
@@ -366,12 +328,5 @@ $html = opl_smoke_page( new SettingsPage( $plugin ) );
 opl_smoke_is( true, false !== strpos( $html, 'Cập nhật plugin' ) && false !== strpos( $html, 'Không kết nối được GitHub' ), 'Trang Cài đặt báo lý do không kiểm tra được bản mới' );
 
 opl_smoke_is( [], $shop->unknown, 'Không gọi API Shopee nào khác' );
-opl_smoke_is( null, $wpdb->get_var( "SELECT CONCAT(channel, ': ', message) FROM {$prefix}log WHERE level = 'error' LIMIT 1" ), 'Nhật ký không có lỗi' );
-$errors = array_filter(
-	(array) $EZSQL_ERROR,
-	static function ( $error ) {
-		return 0 !== strpos( $error['query'], 'DESCRIBE ' ); // dbDelta hỏi cấu trúc bảng trước khi tạo.
-	}
-);
-opl_smoke_is( [], array_column( $errors, 'error_str' ), 'Không có lỗi SQL' );
+opl_smoke_no_errors();
 WP_CLI::success( 'Đồng bộ tồn kho chạy đúng trên WordPress + WooCommerce thật.' );

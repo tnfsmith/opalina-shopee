@@ -61,6 +61,21 @@ if ( ! function_exists( 'sanitize_key' ) ) {
 		return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
 	}
 }
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	function sanitize_text_field( $text ) {
+		return trim( (string) preg_replace( '/\s+/u', ' ', strip_tags( (string) $text ) ) );
+	}
+	function sanitize_textarea_field( $text ) {
+		return trim( strip_tags( (string) $text ) );
+	}
+	function wp_kses_post( $text ) {
+		return (string) $text;
+	}
+	function update_post_meta( $post_id, $key, $value ) {
+		$GLOBALS['opl_test_meta'][ $post_id ][ $key ] = $value;
+		return true;
+	}
+}
 if ( ! defined( 'ARRAY_A' ) ) {
 	define( 'ARRAY_A', 'ARRAY_A' );
 }
@@ -131,12 +146,14 @@ if ( ! function_exists( 'get_site_transient' ) ) {
 	}
 }
 if ( ! function_exists( 'wp_remote_get' ) ) {
-	/** Trả lời soạn sẵn: $GLOBALS['opl_test_get'] = [ mã HTTP, nội dung ]. */
+	/** Trả lời soạn sẵn: $GLOBALS['opl_test_get'] = [ mã HTTP, nội dung ], hoặc hàm nhận URL và trả về như vậy. */
 	function wp_remote_get( $url, $args = [] ) {
 		$GLOBALS['opl_test_http'][] = [ $url, $args ];
+		$answer                     = $GLOBALS['opl_test_get'];
+		$answer                     = $answer instanceof Closure ? $answer( $url ) : $answer;
 		return [
-			'response' => [ 'code' => $GLOBALS['opl_test_get'][0] ],
-			'body'     => $GLOBALS['opl_test_get'][1],
+			'response' => [ 'code' => $answer[0] ],
+			'body'     => $answer[1],
 		];
 	}
 	function wp_remote_retrieve_body( $response ) {

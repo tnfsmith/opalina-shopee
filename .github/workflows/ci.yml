@@ -122,11 +122,23 @@ jobs:
           mkdir "$DIR" && git archive v0.12.0 | tar -x -C "$DIR"
           wp plugin activate opalina-shopee-sync --path="$RUNNER_TEMP/wp"
           test "$(wp option get opl_shopee_db_version --path="$RUNNER_TEMP/wp")" = 5
-      - name: Update to this version (release zip content) and run the stock sync
+      - name: Update to this version (release zip content), run the stock sync, create products both ways
         run: |
           DIR="$RUNNER_TEMP/wp/wp-content/plugins/opalina-shopee-sync"
           rm -rf "$DIR" && mkdir "$DIR" && git archive HEAD | tar -x -C "$DIR"
+          mkdir -p "$OPL_SMOKE_PAGES"
           wp eval-file tests/smoke/stock.php --path="$RUNNER_TEMP/wp"
+          wp eval-file tests/smoke/catalog.php --path="$RUNNER_TEMP/wp"
+          cd "$RUNNER_TEMP/wp" && cp --parents -r wp-admin/css wp-includes/css wp-includes/fonts "$OPL_SMOKE_PAGES"
+          cp -r "$DIR/assets" "$OPL_SMOKE_PAGES/plugin"
+        env:
+          OPL_SMOKE_PAGES: ${{ runner.temp }}/pages
+      - name: Keep the admin pages, to look at them in a browser
+        uses: actions/upload-artifact@v4
+        with:
+          name: trang-quan-tri
+          path: ${{ runner.temp }}/pages
+          retention-days: 14
       - name: Update from the latest GitHub release, like the shop's website does
         env:
           GH_TOKEN: ${{ github.token }}

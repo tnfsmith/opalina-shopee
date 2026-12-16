@@ -16,6 +16,7 @@ final class StockList {
 		'on'      => 'Đang chọn đồng bộ',
 		'off'     => 'Chưa chọn (khớp SKU)',
 		'diff'    => 'Lệch tồn',
+		'rule'    => 'Có quy tắc riêng',
 		'error'   => 'Đang lỗi',
 		'problem' => 'Không đồng bộ được',
 	];
@@ -34,7 +35,8 @@ final class StockList {
 	/**
 	 * @return array<int,array<string,mixed>> Rows of StockRepository::catalog() plus: key ("item:model"), on (bool),
 	 *                                        woo_id, woo_qty (?int), problem (text, '' = can be synced), shopee (?int),
-	 *                                        target (?int), differs (bool).
+	 *                                        target (?int, null also when the SKU may differ), differs (bool),
+	 *                                        rule (array{mode:string,value:int}).
 	 */
 	public function rows( int $shop_id, int $buffer ): array {
 		$rows  = $this->repo->catalog( $shop_id );
@@ -46,15 +48,18 @@ final class StockList {
 			if ( '' === $problem && ! in_array( (string) $row['item_status'], StockPlan::WRITABLE_STATUSES, true ) ) {
 				$problem = 'Sản phẩm đang bị khóa hoặc chờ duyệt trên Shopee.';
 			}
-			$plan           = StockPlan::decide( $match['qty'], $buffer, $known );
+			$rule           = StockRule::of( $row );
+			$free           = StockRule::FREE === $rule['mode'];
+			$plan           = StockPlan::decide( $match['qty'], $buffer, $known, $rule );
+			$row['rule']    = $rule;
 			$row['key']     = $row['item_id'] . ':' . $row['model_id'];
 			$row['on']      = null !== $row['sync_id'];
 			$row['woo_id']  = $match['woo_id'];
 			$row['woo_qty'] = '' === $match['problem'] ? $match['qty'] : null;
 			$row['problem'] = $problem;
 			$row['shopee']  = $known['seller'];
-			$row['target']  = '' === $problem ? $plan['stock'] : null;
-			$row['differs'] = '' === $problem && null !== $known['seller'] && $plan['stock'] !== $known['seller'];
+			$row['target']  = '' === $problem && ! $free ? $plan['stock'] : null;
+			$row['differs'] = '' === $problem && ! $free && null !== $known['seller'] && $plan['stock'] !== $known['seller'];
 		}
 		unset( $row );
 		return $rows;
@@ -80,6 +85,8 @@ final class StockList {
 							return ! $row['on'] && '' === $row['problem'];
 						case 'diff':
 							return $row['differs'];
+						case 'rule':
+							return StockRule::SHARED !== $row['rule']['mode'];
 						case 'error':
 							return $row['on'] && (int) $row['attempts'] > 0;
 						case 'problem':

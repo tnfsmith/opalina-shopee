@@ -6,8 +6,7 @@
  * 2. The Woo stock is written to Shopee. Right before that the newest orders are synced and counted, and the live
  *    Shopee stock is read: nothing is written when it is already right.
  *
- * Off unless the setting "stock_sync" is on. This is the only class that writes to Shopee, and the stock is the only
- * thing it writes.
+ * Off unless the setting "stock_sync" is on. The stock is the only thing this class writes to Shopee.
  *
  * @package OpalinaShopeeSync
  */
@@ -129,7 +128,11 @@ final class StockSync {
 			if ( '' !== $match['problem'] || (int) $row['next_at'] > $now || ! in_array( (string) $row['item_status'], StockPlan::WRITABLE_STATUSES, true ) ) {
 				continue;
 			}
-			if ( StockPlan::SAME !== StockPlan::decide( $match['qty'], $buffer, self::known_stock( $row ) )['action'] ) {
+			$rule = StockRule::of( $row );
+			if ( StockRule::FREE === $rule['mode'] ) {
+				continue;
+			}
+			if ( StockPlan::SAME !== StockPlan::decide( $match['qty'], $buffer, self::known_stock( $row ), $rule )['action'] ) {
 				$ids[] = (int) $row['id'];
 			}
 		}
@@ -330,7 +333,14 @@ final class StockSync {
 		$by_item = [];
 		foreach ( $rows as $row ) {
 			$this->repo->claim( (int) $row['id'] );
+			if ( StockRule::FREE === StockRule::of( $row )['mode'] ) {
+				$this->settle( $row, '' ); // Chủ shop cho SKU này lệch: đơn Shopee vẫn trừ tồn Woo, nhưng không ghi gì lên Shopee.
+				continue;
+			}
 			$by_item[ (int) $row['item_id'] ][] = $row;
+		}
+		if ( ! $by_item ) {
+			return;
 		}
 		$skus  = array_column( $rows, 'sku' );
 		$found = $this->woo->find( $skus );
@@ -379,7 +389,7 @@ final class StockSync {
 				continue;
 			}
 			$stock = $live[ $model_id ];
-			$plan  = StockPlan::decide( $match['qty'], $buffer, $stock );
+			$plan  = StockPlan::decide( $match['qty'], $buffer, $stock, StockRule::of( $row ) );
 			if ( null !== $stock['seller'] ) {
 				$this->repo->save_shopee_stock( $this->ctx->shop_id, $item_id, $model_id, $stock['seller'], $stock['available'] );
 			}

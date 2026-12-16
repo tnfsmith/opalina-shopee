@@ -1,0 +1,432 @@
+<?php
+/**
+ * Buttons of the pages "Ghép 2 sàn" and "Cấu hình AI" (all nonce + capability checked).
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Admin;
+
+use Opalina\ShopeeSync\Admin\Pages\AiPage;
+use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Catalog\CatalogJob;
+use Opalina\ShopeeSync\Catalog\Drafter;
+use Opalina\ShopeeSync\Catalog\DraftInput;
+use Opalina\ShopeeSync\Catalog\DraftRepository;
+use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
+use Opalina\ShopeeSync\Catalog\SkuMerge;
+use Opalina\ShopeeSync\Catalog\WooCatalog;
+use Opalina\ShopeeSync\Catalog\WooDraft;
+use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Sync\Scheduler;
+
+defined( 'ABSPATH' ) || exit;
+
+final class CatalogActions extends FormHandler {
+
+	/** Số sản phẩm nhận trong một lần bấm. */
+	const MAX_ROWS = 50;
+
+	public function register(): void {
+		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_settings', 'ai_settings' ] as $action ) {
+			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
+		}
+	}
+
+	/**
+	 * @return array<string,mixed> Unslashed form fields; each one is cleaned where it is used.
+	 */
+	private static function post(): array {
+		return (array) wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce trước.
+	}
+
+	private function shop_id(): int {
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			$this->back( 'error', 'Chưa kết nối shop.', 'catalog' );
+		}
+		return (int) $shop['shop_id'];
+	}
+
+	private static function user(): string {
+		return 'Người dùng #' . get_current_user_id();
+	}
+
+	/** Put products into the queue: to Woo, to Shopee, or to be compared by the AI. */
+	public function catalog_queue(): void {
+		$this->guard( 'opl_shopee_catalog_queue' );
+		$post = self::post();
+		$list = [];
+		if ( isset( $post['one'] ) ) {
+			$list[] = explode( ':', sanitize_text_field( (string) $post['one'] ) );
+		} else {
+			$op = sanitize_key( (string) ( $post['op'] ?? '' ) );
+			foreach ( array_slice( (array) ( $post['rows'] ?? [] ), 0, self::MAX_ROWS ) as $row ) {
+				$list[] = array_merge( [ $op ], explode( ':', sanitize_text_field( (string) $row ) ) );
+			}
+		}
+		if ( ! $list ) {
+			$this->back( 'error', 'Chưa đánh dấu sản phẩm nào.', 'catalog' );
+		}
+		$shop_id = $this->shop_id();
+		$rows    = [];
+		foreach ( Matcher::rows( ( new ShopeeCatalog() )->items( $shop_id ), ( new WooCatalog() )->products() ) as $row ) {
+			$rows[ $row['item'] ? 'item:' . $row['item']['id'] : 'product:' . $row['product']['id'] ] = $row;
+		}
+		$ai     = ! empty( $post['ai'] ) && $this->plugin->ai()->ready();
+		$queued = 0;
+		$skip   = [];
+		try {
+			foreach ( $list as $ask ) {
+				$row = $rows[ ( $ask[1] ?? '' ) . ':' . ( $ask[2] ?? '' ) ] ?? null;
+				$why = $row ? $this->queue( $shop_id, (string) $ask[0], $row, $ai ) : 'không còn trong danh sách';
+				if ( '' === $why ) {
+					++$queued;
+				} else {
+					$skip[ $why ] = ( $skip[ $why ] ?? 0 ) + 1;
+				}
+			}
+		} catch ( SyncException $e ) {
+			$this->back( 'error', $e->getMessage(), 'catalog' );
+		}
+		$message = '';
+		foreach ( $skip as $why => $times ) {
+			$message .= ' Bỏ qua ' . $times . ': ' . $why . '.';
+		}
+		if ( ! $queued ) {
+			$this->back( 'error', trim( $message ), 'catalog' );
+		}
+		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+		$this->back_to( 'success', 'Đã xếp ' . $queued . ' sản phẩm. Bản nháp hiện ở đây trong ít phút.' . $message, Html::url( CatalogPage::SLUG, [ 'view' => 'drafts' ] ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $row Matcher row.
+	 * @return string Why it was not queued ('' = queued).
+	 * @throws SyncException On database errors.
+	 */
+	private function queue( int $shop_id, string $op, array $row, bool $ai ): string {
+		$item    = $row['item'];
+		$product = $row['product'];
+		$target  = 0;
+		$data    = [ 'ai' => $ai ];
+		switch ( $op ) {
+			case 'to_woo':
+				if ( Matcher::SHOPEE !== $row['group'] ) {
+					return 'đã có trên Woo';
+				}
+				$direction = DraftRepository::TO_WOO;
+				break;
+			case 'add':
+				if ( Matcher::PARTIAL !== $row['group'] || ! $row['missing_woo'] ) {
+					return 'không thiếu phân loại trên Woo';
+				}
+				$direction = DraftRepository::TO_WOO;
+				$data      = [
+					'mode'       => WooDraft::ADD_VARIATIONS,
+					'product_id' => $product['id'],
+					'models'     => array_column( $row['missing_woo'], 'id' ),
+				];
+				break;
+			case 'to_shopee':
+				if ( Matcher::WOO !== $row['group'] ) {
+					return 'đã có trên Shopee';
+				}
+				$direction = DraftRepository::TO_SHOPEE;
+				break;
+			case 'audit':
+				if ( ! $item || ! $product ) {
+					return 'chưa ghép đủ hai sàn nên chưa rà soát được';
+				}
+				if ( ! $this->plugin->ai()->ready() ) {
+					return 'chưa cấu hình AI';
+				}
+				$direction = DraftRepository::AUDIT;
+				$target    = $product['id'];
+				break;
+			default:
+				return 'thao tác không hợp lệ';
+		}
+		$source = DraftRepository::TO_SHOPEE === $direction ? $product : $item;
+		$id     = ( new DraftRepository() )->queue( $shop_id, $direction, $source['id'], $source['name'], $data, get_current_user_id(), $target );
+		return $id ? '' : 'đang được tạo dở, xem tab Bản nháp';
+	}
+
+	/** Buttons of one draft. */
+	public function catalog_draft(): void {
+		$this->guard( 'opl_shopee_catalog_draft' );
+		$post    = self::post();
+		$go      = sanitize_key( (string) ( $post['go'] ?? '' ) );
+		$shop_id = $this->shop_id();
+		$drafts  = new DraftRepository();
+		$draft   = $drafts->get( $shop_id, absint( $post['id'] ?? 0 ) );
+		$list    = Html::url( CatalogPage::SLUG, [ 'view' => 'drafts' ] );
+		if ( ! $draft ) {
+			$this->back_to( 'error', 'Không có bản nháp này.', $list );
+		}
+		$page = CatalogPage::draft_url( (int) $draft['id'] );
+		if ( DraftRepository::WAIT === $draft['state'] ) {
+			$this->back_to( 'error', 'Bản nháp đang được xử lý ở nền, hãy chờ xong.', $page );
+		}
+		try {
+			if ( 'delete' === $go ) {
+				$drafts->delete( $shop_id, (int) $draft['id'] );
+				$this->plugin->logger()->info( 'catalog', self::user() . ' xóa bản nháp "' . $draft['title'] . '".' );
+				$this->back_to( 'success', 'Đã xóa bản nháp.', $list );
+			}
+			if ( 'retry' === $go && DraftRepository::ERROR === $draft['state'] ) {
+				CatalogJob::retry( $drafts, $draft );
+				$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+				$this->back_to( 'success', 'Đã xếp thử lại.', $page );
+			}
+			if ( 'publish' === $go ) {
+				$this->publish( $drafts, $draft );
+				$this->back_to( 'success', 'Sản phẩm đã hiện trên Shopee. Shopee có thể duyệt thêm vài phút.', $page );
+			}
+			if ( in_array( $go, [ 'save', 'ai', 'create' ], true ) ) {
+				$this->back_to( 'success', $this->edit( $drafts, $draft, $post, $go ), $page );
+			}
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $page );
+		}
+		$this->back_to( 'error', 'Thao tác không hợp lệ.', $page );
+	}
+
+	/**
+	 * @param array<string,mixed> $draft Draft.
+	 * @throws SyncException When Shopee refused.
+	 */
+	private function publish( DraftRepository $drafts, array $draft ): void {
+		if ( DraftRepository::TO_SHOPEE !== $draft['direction'] || DraftRepository::DONE !== $draft['state'] || WooDraft::blocked( $draft['issues'] ) ) {
+			throw new SyncException( 'Sản phẩm này chưa sẵn sàng để hiện.' );
+		}
+		$this->plugin->context()->api->publish_item( (int) $draft['target_id'] );
+		$draft['data']['hidden'] = false;
+		$drafts->save( (int) $draft['id'], [], $draft['data'] );
+		$this->plugin->logger()->warning( 'catalog', self::user() . ' cho hiện sản phẩm Shopee ' . $draft['target_id'] . '.' );
+	}
+
+	/**
+	 * Save the form of a draft, then maybe hand it on.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 * @param array<string,mixed> $post  Form.
+	 * @param string              $go    save|ai|create.
+	 * @return string What happened.
+	 * @throws SyncException When it cannot be saved, or is not ready to be created.
+	 */
+	private function edit( DraftRepository $drafts, array $draft, array $post, string $go ): string {
+		$to_woo = DraftRepository::TO_WOO === $draft['direction'];
+		if ( DraftRepository::AUDIT === $draft['direction'] || DraftRepository::DONE === $draft['state'] || ! isset( $draft['data']['units'] ) ) {
+			throw new SyncException( 'Bản nháp này không sửa được nữa.' );
+		}
+		$drafter = new Drafter( $this->plugin->context(), $this->plugin->settings() );
+		$data    = $to_woo ? DraftInput::woo( $draft['data'], $post ) : DraftInput::shopee( $draft['data'], $post );
+		if ( ! $to_woo ) {
+			$category = absint( $post['category_id'] ?? 0 );
+			if ( $category && $category !== (int) $data['category_id'] ) {
+				$data = $drafter->change_category( $data, $category );
+			}
+		}
+		$issues         = $drafter->issues( $draft, $data );
+		$draft['data']  = $data;
+		$draft['title'] = '' !== $data['name'] ? $data['name'] : $draft['title'];
+		$drafts->save(
+			(int) $draft['id'],
+			[
+				'state' => DraftRepository::DRAFT,
+				'error' => '',
+				'title' => $draft['title'],
+			],
+			$data,
+			$issues
+		);
+		if ( 'ai' === $go ) {
+			if ( ! $this->plugin->ai()->ready() ) {
+				throw new SyncException( 'Chưa cấu hình AI. Vào Shopee Sync → Cấu hình AI.' );
+			}
+			CatalogJob::start( $drafts, $draft, DraftRepository::WRITE );
+			$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+			return 'Đã lưu. AI đang viết lại ở nền, thường mất 1–3 phút.';
+		}
+		if ( 'create' !== $go ) {
+			return WooDraft::blocked( $issues ) ? 'Đã lưu. Còn mục phải sửa trước khi tạo.' : 'Đã lưu. Bản nháp đủ điều kiện để tạo.';
+		}
+		if ( WooDraft::blocked( $issues ) ) {
+			throw new SyncException( 'Đã lưu nhưng chưa tạo: còn mục "Phải sửa" ở trên.' );
+		}
+		CatalogJob::start( $drafts, $draft, DraftRepository::CREATE );
+		$this->plugin->logger()->warning( 'catalog', self::user() . ' duyệt tạo sản phẩm ' . DraftRepository::DIRECTIONS[ $draft['direction'] ] . ': "' . $draft['title'] . '".' );
+		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+		return 'Đang tạo sản phẩm ở nền, thường mất 1–2 phút.';
+	}
+
+	/** One product that is on both platforms with different SKUs: make the SKUs the same. */
+	public function catalog_link(): void {
+		$this->guard( 'opl_shopee_catalog_link' );
+		$post    = self::post();
+		$shop_id = $this->shop_id();
+		$item    = ( new ShopeeCatalog() )->items( $shop_id )[ absint( $post['item'] ?? 0 ) ] ?? null;
+		$product = ( new WooCatalog() )->products()[ absint( $post['product'] ?? 0 ) ] ?? null;
+		if ( ! $item || ! $product ) {
+			$this->back( 'error', 'Một trong hai sản phẩm không còn.', 'catalog' );
+		}
+		$url = Html::url(
+			CatalogPage::SLUG,
+			[
+				'view'    => 'link',
+				'item'    => $item['id'],
+				'product' => $product['id'],
+			]
+		);
+		try {
+			$pairs   = self::pairs( $item, $product, (array) ( $post['pairs'] ?? [] ) );
+			$plan    = self::sku_plan( $item, $product, $pairs, 'shopee' === ( $post['keep'] ?? '' ) );
+			$merge   = new SkuMerge( $this->plugin->context() );
+			$since   = time();
+			$to_woo  = $merge->to_woo( $plan['woo'] );
+			$to_shop = $plan['shopee'] ? $merge->to_shopee( $item['id'], $plan['shopee'] ) : 0;
+			$managed = ! empty( $post['manage_stock'] ) ? $merge->manage_stock( $item['id'], $pairs ) : 0;
+			$linked  = ! empty( $post['link_stock'] ) ? $merge->link_stock( $item['id'], array_keys( $pairs ), $since ) : 0;
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $url );
+		}
+		update_post_meta( $product['id'], WooCatalog::LINK_META, (string) $item['id'] );
+		$message = 'Đã ghép ' . count( $pairs ) . ' phân loại: sửa ' . $to_shop . ' SKU trên Shopee, ' . $to_woo . ' SKU trên Woo, bật quản lý tồn cho ' . $managed . ', chọn thêm ' . $linked . ' SKU vào đồng bộ tồn kho.';
+		$this->plugin->logger()->warning( 'catalog', self::user() . ' ghép Shopee ' . $item['id'] . ' với Woo #' . $product['id'] . '. ' . $message );
+		if ( $linked && $this->plugin->settings()->get( 'stock_sync' ) ) {
+			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
+		}
+		$this->back_to( 'success', $message, $url );
+	}
+
+	/**
+	 * @param array<string,mixed>     $item    Shopee item.
+	 * @param array<string,mixed>     $product Woo product.
+	 * @param array<int|string,mixed> $asked   model_id => Woo unit id, from the form.
+	 * @return array<int,int> Only units that really belong to the two products.
+	 * @throws SyncException When nothing is chosen, or a Woo unit is chosen twice.
+	 */
+	private static function pairs( array $item, array $product, array $asked ): array {
+		$models = array_column( $item['units'], 'id' );
+		$units  = array_column( $product['units'], 'id' );
+		$pairs  = [];
+		foreach ( $asked as $model_id => $woo_id ) {
+			if ( in_array( (int) $model_id, $models, true ) && in_array( absint( $woo_id ), $units, true ) ) {
+				$pairs[ (int) $model_id ] = absint( $woo_id );
+			}
+		}
+		if ( ! $pairs ) {
+			throw new SyncException( 'Chưa chọn phân loại nào để ghép.' );
+		}
+		if ( count( array_unique( $pairs ) ) !== count( $pairs ) ) {
+			throw new SyncException( 'Một phân loại Woo đang được chọn cho nhiều phân loại Shopee. Mỗi phân loại chỉ ghép với một.' );
+		}
+		return $pairs;
+	}
+
+	/**
+	 * Which SKUs to write where.
+	 *
+	 * @param array<string,mixed> $item        Shopee item.
+	 * @param array<string,mixed> $product     Woo product.
+	 * @param array<int,int>      $pairs       pairs().
+	 * @param bool                $keep_shopee The SKUs of Shopee are the right ones.
+	 * @return array{shopee:array<int,string>,woo:array<int,string>}
+	 * @throws SyncException When a pair has no SKU on either side.
+	 */
+	private static function sku_plan( array $item, array $product, array $pairs, bool $keep_shopee ): array {
+		$shopee = array_column( $item['units'], 'own_sku', 'id' );
+		$woo    = array_column( $product['units'], 'sku', 'id' );
+		$out    = [
+			'shopee' => [],
+			'woo'    => [],
+		];
+		foreach ( $pairs as $model_id => $woo_id ) {
+			$theirs = $shopee[ $model_id ];
+			$ours   = $woo[ $woo_id ];
+			$right  = $keep_shopee ? ( '' !== $theirs ? $theirs : $ours ) : ( '' !== $ours ? $ours : $theirs );
+			if ( '' === $right ) {
+				throw new SyncException( 'Có phân loại chưa có SKU ở cả hai sàn. Đặt SKU trong Woo trước rồi ghép lại.' );
+			}
+			if ( $theirs !== $right ) {
+				$out['shopee'][ $model_id ] = $right;
+			}
+			if ( $ours !== $right ) {
+				$out['woo'][ $woo_id ] = $right;
+			}
+		}
+		return $out;
+	}
+
+	public function catalog_settings(): void {
+		$this->guard( 'opl_shopee_catalog_settings' );
+		$post   = self::post();
+		$values = [ 'shopee_price' => sanitize_key( (string) ( $post['shopee_price'] ?? '' ) ) ];
+		foreach ( [ 'catalog_template', 'shopee_price_percent', 'shopee_weight', 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
+			$values[ $key ] = absint( $post[ $key ] ?? 0 );
+		}
+		$this->plugin->settings()->update( $values );
+		$this->back_to( 'success', 'Đã lưu tiêu chuẩn. Áp dụng cho các bản nháp soạn từ bây giờ.', Html::url( CatalogPage::SLUG, [ 'view' => 'standard' ] ) );
+	}
+
+	/** Connection to the AI gateway. The key is never written to the log or shown again. */
+	public function ai_settings(): void {
+		$this->guard( 'opl_shopee_ai_settings' );
+		$post   = self::post();
+		$config = $this->plugin->ai();
+		try {
+			if ( isset( $post['forget'] ) ) {
+				$config->save_key( '' );
+				$this->plugin->settings()->update( [ 'ai_enabled' => false ] );
+				$this->plugin->logger()->warning( 'ai', self::user() . ' đã xóa khóa AI.' );
+				$this->back( 'success', 'Đã xóa khóa AI và tắt AI.', 'ai' );
+			}
+			$old   = $config->url();
+			$typed = trim( (string) ( $post['ai_url'] ?? '' ) );
+			if ( '' !== $typed && strtolower( (string) wp_parse_url( $typed, PHP_URL_HOST ) ) !== strtolower( (string) wp_parse_url( AiConfig::sanitize_url( $typed ), PHP_URL_HOST ) ) ) {
+				throw new SyncException( 'Chưa lưu: địa chỉ AI không hợp lệ, phải bắt đầu bằng https://.' );
+			}
+			$this->plugin->settings()->update(
+				[
+					'ai_enabled' => ! empty( $post['ai_enabled'] ),
+					'ai_url'     => $typed,
+					'ai_model'   => trim( (string) ( $post['ai_model'] ?? '' ) ),
+				]
+			);
+			$key = trim( (string) ( $post['ai_key'] ?? '' ) ); // Không làm sạch: save_key() chỉ nhận ký tự in được.
+			if ( '' !== $key ) {
+				$config->save_key( $key );
+			} elseif ( wp_parse_url( $old, PHP_URL_HOST ) !== wp_parse_url( $config->url(), PHP_URL_HOST ) ) {
+				// Khóa của máy chủ cũ không được gửi sang máy chủ mới.
+				$config->save_key( '' );
+			}
+			$this->plugin->logger()->info( 'ai', self::user() . ' đã lưu cấu hình AI (' . $config->url() . ').' );
+			if ( isset( $post['test'] ) ) {
+				$this->back( 'success', $this->test_ai(), 'ai' );
+			}
+		} catch ( SyncException $e ) {
+			$this->back( 'error', $e->getMessage(), 'ai' );
+		}
+		$this->back( 'success', 'Đã lưu cấu hình AI.', 'ai' );
+	}
+
+	/**
+	 * @return string Result for the owner.
+	 * @throws SyncException When the gateway or the model does not answer.
+	 */
+	private function test_ai(): string {
+		$config = $this->plugin->ai();
+		$client = $config->client();
+		$models = $client->models();
+		update_option( AiPage::MODELS_OPTION, $models, false );
+		if ( '' === $config->model() ) {
+			return 'Kết nối được, có ' . count( $models ) . ' model. Chọn một model rồi bấm Lưu và kiểm tra lần nữa.';
+		}
+		$started = microtime( true );
+		$answer  = $client->chat( 'Bạn trả lời bằng tiếng Việt, ngắn gọn.', 'Trả lời đúng một câu: "Kết nối thành công".', 500, 60 );
+		return 'AI trả lời sau ' . number_format_i18n( microtime( true ) - $started, 1 ) . ' giây: "' . mb_substr( $answer, 0, 120 ) . '"';
+	}
+}

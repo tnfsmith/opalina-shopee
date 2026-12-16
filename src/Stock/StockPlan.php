@@ -41,10 +41,15 @@ final class StockPlan {
 	 * @param int                                                                                       $woo    Woo quantity.
 	 * @param int                                                                                       $buffer Units kept back.
 	 * @param array{seller:?int,shopee:int,reserved:int,available:?int,locations:array<int,string>} $live   ItemMapper::live_stock().
+	 * @param array{mode:string,value:int}|null                                                         $rule   StockRule::of(), null = the shared rule.
 	 * @return array{action:string,stock:int,note:string}
 	 */
-	public static function decide( int $woo, int $buffer, array $live ): array {
-		$want = min( self::MAX_STOCK, max( 0, $woo - max( 0, $buffer ) ) );
+	public static function decide( int $woo, int $buffer, array $live, ?array $rule = null ): array {
+		$want = StockRule::want( $woo, $buffer, $rule ?? StockRule::sanitize( '', 0 ) );
+		if ( null === $want ) {
+			return self::result( self::SKIP, (int) $live['seller'], '' );
+		}
+		$want = min( self::MAX_STOCK, $want );
 		if ( null === $live['seller'] ) {
 			return self::result( self::SKIP, $want, 'Shopee không trả tồn kho do shop quản lý cho phân loại này.' );
 		}

@@ -1,0 +1,224 @@
+<?php
+/**
+ * Text helpers of the catalogue and the matching of both platforms (pure functions).
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Tests\Unit;
+
+use Opalina\ShopeeSync\Catalog\Health;
+use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\Text;
+use PHPUnit\Framework\TestCase;
+
+final class CatalogTextTest extends TestCase {
+
+	public function test_fold_removes_vietnamese_accents(): void {
+		$this->assertSame( 'mat day co bon la amethyst 6 li bac s925', Text::fold( 'Mặt Dây Cỏ Bốn Lá Amethyst 6 Li – Bạc S925' ) );
+		$this->assertSame( 'duong', Text::fold( 'Đường' ) );
+		// Chữ gõ kiểu dấu rời (tổ hợp) cũng phải ra như nhau.
+		$this->assertSame( 'mat', Text::fold( "Ma\u{0323}\u{0306}t" ) );
+	}
+
+	public function test_sizes_know_vietnamese_units(): void {
+		$this->assertSame( [ '6mm' ], Text::sizes( 'Mặt dây 6 Li' ) );
+		$this->assertSame( [ '6mm' ], Text::sizes( 'Mặt dây 6mm' ) );
+		$this->assertSame( [ '6.5mm', '42cm' ], Text::sizes( 'Đá 6,5 ly, dây 42cm' ) );
+		$this->assertSame( [ '5mm', '7mm' ], Text::sizes( 'Đá 5x7mm' ) );
+		$this->assertSame( [], Text::sizes( 'Size 8, bạc S925, 3 limit' ) );
+		$this->assertTrue( Text::sizes_differ( 'Garnet 6 Li', 'Garnet 8mm' ) );
+		$this->assertFalse( Text::sizes_differ( 'Garnet 6 Li', 'Garnet 6mm, dây 42cm' ) );
+		$this->assertFalse( Text::sizes_differ( 'Garnet 6 Li', 'Garnet' ) );
+	}
+
+	public function test_score_tells_products_apart(): void {
+		$name = 'Mặt Dây Cỏ Bốn Lá Amethyst 6 Li – Bạc S925 Xi Bạch Kim';
+		$this->assertGreaterThan( 0.7, Text::score( $name, 'Mặt dây chuyền cỏ bốn lá đá Amethyst 6mm bạc S925 Opalina' ) );
+		$this->assertLessThan( Matcher::ALIKE, Text::score( $name, 'Mặt Dây Cỏ Bốn Lá Amethyst 8 Li – Bạc S925' ) );
+		$this->assertLessThan( Matcher::ALIKE, Text::score( $name, 'Nhẫn Ngọc Trai 7 Li – Bạc S925 Xi Bạch Kim' ) );
+		$this->assertSame( 0.0, Text::score( $name, '' ) );
+	}
+
+	public function test_html_to_plain_and_back(): void {
+		$html = '<p>Mở đầu &amp; <strong>đậm</strong>.</p><h3>Thông số</h3><ul><li>Bạc</li><li>Đá</li></ul><script>alert(1)</script><p>Cuối<br>dòng</p>';
+		$this->assertSame( "Mở đầu & đậm.\n\nThông số\n- Bạc\n- Đá\nCuối\ndòng", Text::to_plain( $html ) );
+		$back = Text::to_html( "THÔNG TIN SẢN PHẨM\n- Bạc <S925>\n• Đá 6 li\n\nMô tả dài.\nDòng hai" );
+		$this->assertSame( "<h3>THÔNG TIN SẢN PHẨM</h3>\n<ul>\n<li>Bạc &lt;S925&gt;</li>\n<li>Đá 6 li</li>\n</ul>\n<p>Mô tả dài.<br>Dòng hai</p>", $back );
+	}
+
+	public function test_clean_for_shopee(): void {
+		$text = "Xem thêm tại https://opalina.vn/a?b=1 hoặc opalina.vn.\nGọi 0901 234 567, +84 901234567, mail shop@opalina.vn\nĐá 6 li, dây 42cm, giá 1250000\n" . implode( ' ', array_map( static function ( $i ) { return '#the' . $i; }, range( 1, 25 ) ) );
+		$out  = Text::clean_for_shopee( $text );
+		$this->assertStringNotContainsString( 'opalina.vn', $out );
+		$this->assertStringNotContainsString( '234', $out );
+		$this->assertStringNotContainsString( '@', $out );
+		$this->assertStringContainsString( 'Đá 6 li, dây 42cm, giá 1250000', $out );
+		$this->assertSame( Text::MAX_HASHTAGS, substr_count( $out, '#' ) );
+		$this->assertSame( $out, Text::clean_for_shopee( $out ) );
+	}
+
+	public function test_names_follow_the_rules_of_shopee(): void {
+		$this->assertSame( 'Mặt Dây Garnet 6 Li', Text::clean_name( '[HOT] ✨ Mặt Dây  Garnet ★ 6 Li' ) );
+		$this->assertSame( [], Text::name_problems( 'Mặt Dây Cỏ Bốn Lá Amethyst 6 Li – Bạc S925', 10, 120 ) );
+		$this->assertStringContainsString( 'giảm giá', implode( ' ', Text::name_problems( 'Mặt dây garnet giảm giá lớn', 10, 120 ) ) );
+		$this->assertStringContainsString( 'viết hoa', implode( ' ', Text::name_problems( 'MẶT DÂY GARNET BẠC', 10, 120 ) ) );
+		$this->assertStringContainsString( 'lặp 4 lần', implode( ' ', Text::name_problems( 'Bạc nhẫn bạc vòng bạc dây bạc', 10, 120 ) ) );
+		$this->assertStringContainsString( 'dài 3 ký tự', implode( ' ', Text::name_problems( 'Đá ', 10, 120 ) ) );
+	}
+
+	public function test_clip_keeps_whole_words(): void {
+		$this->assertSame( 'Mặt dây', Text::clip( 'Mặt dây chuyền', 10 ) );
+		$this->assertSame( 'Mặt dây', Text::clip( 'Mặt dây', 7 ) );
+	}
+
+	public function test_sections(): void {
+		$out = Text::sections( '<p>a</p><h3 class="x">Cam kết từ Opalina</h3><p>b</p><h3>Hỏi đáp</h3><h4>c?</h4>' );
+		$this->assertSame( [ '', 'Cam kết từ Opalina', 'Hỏi đáp' ], array_column( $out, 'title' ) );
+		$this->assertSame( '<h3 class="x">Cam kết từ Opalina</h3><p>b</p>', $out[1]['html'] );
+	}
+
+	/* ---------- So khớp ---------- */
+
+	private static function unit( int $id, string $sku, string $name = '', ?int $stock = 1, ?int $price = 10000000 ): array {
+		return [
+			'id'      => $id,
+			'sku'     => $sku,
+			'own_sku' => $sku,
+			'name'    => $name,
+			'price'   => $price,
+			'stock'   => $stock,
+		];
+	}
+
+	private static function item( int $id, string $name, array $units, string $status = 'NORMAL' ): array {
+		return [
+			'id'     => $id,
+			'name'   => $name,
+			'status' => $status,
+			'image'  => '',
+			'sku'    => '',
+			'units'  => $units,
+		];
+	}
+
+	private static function product( int $id, string $name, array $units, string $sku = '' ): array {
+		return [
+			'id'       => $id,
+			'name'     => $name,
+			'status'   => 'publish',
+			'sku'      => $sku,
+			'variable' => count( $units ) > 1,
+			'units'    => $units,
+		];
+	}
+
+	public function test_rows_of_both_platforms(): void {
+		$items    = [
+			1 => self::item( 1, 'Bông tai Garnet 5 li', [ self::unit( 0, 'opl-e3' ) ] ),
+			2 => self::item( 2, 'Mặt dây Citrine 6 li', [ self::unit( 11, 'PC-1', 'Mặt', 4 ), self::unit( 12, 'PC-2', 'Combo' ) ] ),
+			3 => self::item( 3, 'Mặt dây cỏ bốn lá Amethyst 6mm', [ self::unit( 0, '' ) ], 'UNLIST' ),
+		];
+		$products = [
+			101 => self::product( 101, 'Bông Tai Garnet 5 Li', [ self::unit( 101, 'OPL-E3' ) ] ),
+			102 => self::product( 102, 'Mặt Dây Citrine 8 Li', [ self::unit( 201, 'PC-1', 'Mặt', 9 ), self::unit( 202, 'PC-3', 'Dây', null ) ] ),
+			103 => self::product( 103, 'Mặt Dây Cỏ Bốn Lá Amethyst 6 Li – Bạc S925', [ self::unit( 103, 'PC-AME' ) ] ),
+		];
+		$rows     = Matcher::rows( $items, $products );
+		$this->assertSame( [ Matcher::LINKED, Matcher::PARTIAL, Matcher::SHOPEE, Matcher::WOO ], array_column( $rows, 'group' ) );
+		$this->assertSame(
+			[
+				Matcher::SHOPEE  => 1,
+				Matcher::WOO     => 1,
+				Matcher::PARTIAL => 1,
+				Matcher::LINKED  => 1,
+			],
+			Matcher::counts( $rows )
+		);
+		$this->assertSame( [], $rows[0]['issues'] );
+		$this->assertSame( [ 12 ], array_column( $rows[1]['missing_woo'], 'id' ) );
+		$this->assertSame( [ 202 ], array_column( $rows[1]['missing_shopee'], 'id' ) );
+		$texts = implode( ' | ', array_column( $rows[1]['issues'], 'text' ) );
+		$this->assertStringContainsString( 'Kích thước trong tên khác nhau', $texts );
+		$this->assertStringContainsString( 'tồn Shopee 4, Woo 9', $texts );
+		// Chưa có SKU chung thì chỉ gợi ý, không tự ghép.
+		$this->assertNull( $rows[2]['product'] );
+		$this->assertSame( 103, $rows[2]['guess']['id'] );
+		$this->assertSame( 3, $rows[3]['guess']['id'] );
+	}
+
+	public function test_duplicates_and_parent_skus_are_reported(): void {
+		$items    = [
+			1 => self::item( 1, 'A', [ self::unit( 11, 'X' ), self::unit( 12, 'X' ) ] ),
+			2 => self::item( 2, 'B', [ self::unit( 21, 'CHA' ), self::unit( 22, 'CHA' ) ] ),
+		];
+		$products = [
+			101 => self::product( 101, 'A', [ self::unit( 101, 'X' ) ] ),
+			102 => self::product( 102, 'A bản sao', [ self::unit( 102, 'x' ) ] ),
+			103 => self::product( 103, 'B', [ self::unit( 301, 'CHA-1' ), self::unit( 302, 'CHA-2' ) ], 'CHA' ),
+		];
+		$rows     = Matcher::rows( $items, $products );
+		$this->assertContains( Matcher::DUPLICATE, array_column( $rows[0]['issues'], 'code' ) );
+		// Mọi phân loại Shopee dùng SKU của sản phẩm cha: cùng một sản phẩm, cần sửa SKU chứ không tạo mới.
+		$this->assertSame( Matcher::PARTIAL, $rows[1]['group'] );
+		$this->assertSame( 103, $rows[1]['product']['id'] );
+		$this->assertStringContainsString( 'SKU chung của sản phẩm Woo', implode( ' ', array_column( $rows[1]['issues'], 'text' ) ) );
+	}
+
+	public function test_pair_units(): void {
+		$shopee = [ self::unit( 1, '', 'Mặt dây' ), self::unit( 2, 'K2', 'gì đó' ), self::unit( 3, '', 'Size 9' ), self::unit( 4, '', 'Combo Mặt+Dây 42cm' ), self::unit( 5, '', 'Lạ' ) ];
+		$woo    = [ self::unit( 101, 'A', 'Size 8' ), self::unit( 102, 'B', 'mặt dây' ), self::unit( 103, 'k2', 'Khác' ), self::unit( 104, 'C', 'Combo (Mặt + Dây 42cm)' ) ];
+		$this->assertSame(
+			[
+				1 => 102,
+				2 => 103,
+				3 => 0,
+				4 => 104,
+				5 => 0,
+			],
+			Matcher::pair_units( $shopee, $woo )
+		);
+		$this->assertSame( [ 0 => 7 ], Matcher::pair_units( [ self::unit( 0, '' ) ], [ self::unit( 7, 'Z' ) ] ) );
+	}
+
+	/** Phân loại trống SKU thì đơn hàng mang SKU của sản phẩm: khớp nhầm cả sản phẩm, phải báo. */
+	public function test_models_without_their_own_sku_are_reported(): void {
+		$unit            = self::unit( 11, 'CHUNG', 'Mặt' );
+		$unit['own_sku'] = '';
+		$item            = self::item( 1, 'A', [ $unit, self::unit( 12, 'RIENG', 'Dây' ) ] );
+		$item['sku']     = 'CHUNG';
+		$rows            = Matcher::rows( [ 1 => $item ], [] );
+		$this->assertSame( [ '1 phân loại chưa có SKU riêng, đang dùng SKU chung của sản phẩm (CHUNG).' ], array_column( $rows[0]['issues'], 'text' ) );
+	}
+
+	public function test_health(): void {
+		$rows  = Matcher::rows(
+			[ 1 => self::item( 1, 'A', [ self::unit( 0, 'A' ) ] ), 2 => self::item( 2, 'B', [ self::unit( 0, '' ) ] ) ],
+			[ 101 => self::product( 101, 'A', [ self::unit( 101, 'A', '', null ) ] ) ]
+		);
+		$state = [
+			'blocker'      => '',
+			'manage_stock' => true,
+			'currency'     => 'VND',
+			'synced_at'    => 1000000,
+			'stock_sync'   => true,
+			'chosen'       => 0,
+			'ruled'        => 1,
+			'template'     => 5,
+			'ai_ready'     => false,
+		];
+		$by    = array_column( Health::check( $rows, $state, 1000100 ), null, 'label' );
+		$this->assertSame( Health::BAD, $by['SKU trên Shopee']['level'] );
+		$this->assertSame( Health::OK, $by['SKU trên Woo']['level'] );
+		$this->assertSame( Health::WARN, $by['Tồn kho Woo']['level'] );
+		$this->assertStringContainsString( '0 trên 1 SKU', $by['Đồng bộ tồn kho']['text'] );
+		$this->assertSame( Matcher::SHOPEE, $by['Chỉ có trên Shopee']['fix'] );
+		$this->assertSame( 'ai', $by['AI']['fix'] );
+		$this->assertArrayNotHasKey( 'Tiền tệ', $by );
+		$state['manage_stock'] = false;
+		$state['currency']     = 'USD';
+		$by                    = array_column( Health::check( [], $state, 1000100 ), null, 'label' );
+		$this->assertSame( [ Health::BAD, Health::BAD ], [ $by['Woo quản lý kho']['level'], $by['Tiền tệ']['level'] ] );
+		$this->assertArrayNotHasKey( $by['Tiền tệ']['fix'], Matcher::GROUPS, 'Phải mở cài đặt WooCommerce, không phải nhóm "Chỉ có trên Woo".' );
+	}
+}

@@ -6,6 +6,7 @@
  *   pushed (a change in WooCommerce meanwhile sets it back to 1, so it is never lost).
  * - stock_moves: units each Shopee order keeps out of the Woo stock, one row per order + model, so an order seen
  *   many times is only counted once.
+ * - stock_rules: SKUs whose Shopee stock does not follow the shared rule (StockRule). Kept when the SKU leaves the sync.
  * - stock_log: what was changed, on which side, for the owner to check.
  *
  * @package OpalinaShopeeSync
@@ -79,6 +80,38 @@ final class StockRepository {
 		return $removed;
 	}
 
+	/**
+	 * Give models their own stock rule, or the shared one again. Chosen models are compared again at the next run.
+	 *
+	 * @param array<int,array{0:int,1:int}>     $pairs item_id, model_id.
+	 * @param array{mode:string,value:int} $rule  StockRule::sanitize().
+	 */
+	public function set_rule( int $shop_id, array $pairs, array $rule, string $note, int $now ): void {
+		global $wpdb;
+		$table = Tables::name( 'stock_rules' );
+		$sync  = Tables::name( 'stock_sync' );
+		foreach ( $pairs as $pair ) {
+			if ( StockRule::SHARED === $rule['mode'] ) {
+				Db::check( $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE shop_id = %d AND item_id = %d AND model_id = %d", $shop_id, $pair[0], $pair[1] ) ) );
+			} else {
+				Db::upsert(
+					$table,
+					[
+						'shop_id'    => $shop_id,
+						'item_id'    => $pair[0],
+						'model_id'   => $pair[1],
+						'rule_mode'  => $rule['mode'],
+						'rule_value' => $rule['value'],
+						'rule_note'  => self::cut( $note ),
+						'updated_at' => $now,
+					],
+					[ 'shop_id', 'item_id', 'model_id' ]
+				);
+			}
+			Db::check( $wpdb->query( $wpdb->prepare( "UPDATE {$sync} SET dirty = %d, next_at = 0 WHERE shop_id = %d AND item_id = %d AND model_id = %d", self::DIRTY, $shop_id, $pair[0], $pair[1] ) ) );
+		}
+	}
+
 	/** The sync is being switched on: orders count from now, every chosen model is compared again. */
 	public function restart( int $shop_id, int $now ): void {
 		global $wpdb;
@@ -140,6 +173,7 @@ final class StockRepository {
 		$sync   = Tables::name( 'stock_sync' );
 		$models = Tables::name( 'models' );
 		$items  = Tables::name( 'items' );
+		$rules  = Tables::name( 'stock_rules' );
 		$where  = '';
 		$params = [ $shop_id ];
 		if ( $due ) {
@@ -154,9 +188,10 @@ final class StockRepository {
 		}
 		$rows = $wpdb->get_results(
 			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built above.
-				"SELECT s.*, m.sku, m.stock_seller, m.stock_available, m.stock_reserved, i.item_status FROM {$sync} s
+				"SELECT s.*, m.sku, m.stock_seller, m.stock_available, m.stock_reserved, i.item_status, r.rule_mode, r.rule_value FROM {$sync} s
 				LEFT JOIN {$models} m ON m.shop_id = s.shop_id AND m.item_id = s.item_id AND m.model_id = s.model_id
 				LEFT JOIN {$items} i ON i.shop_id = s.shop_id AND i.item_id = s.item_id
+				LEFT JOIN {$rules} r ON r.shop_id = s.shop_id AND r.item_id = s.item_id AND r.model_id = s.model_id
 				WHERE s.shop_id = %d{$where} ORDER BY s.next_at, s.item_id, s.model_id{$tail}",
 				$params
 			),
@@ -175,14 +210,17 @@ final class StockRepository {
 		$sync     = Tables::name( 'stock_sync' );
 		$models   = Tables::name( 'models' );
 		$items    = Tables::name( 'items' );
+		$rules    = Tables::name( 'stock_rules' );
 		$statuses = ProductRepository::ACTIVE_STATUSES;
 		$in       = Db::placeholders( $statuses );
 		$rows     = $wpdb->get_results(
 			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
 				"SELECT m.item_id, m.model_id, m.sku, m.model_name, m.stock_seller, m.stock_available, m.stock_reserved, m.synced_at, i.item_name, i.item_status, i.image_url,
-					s.id AS sync_id, s.dirty, s.attempts, s.last_error, s.note, s.pushed_stock, s.pushed_at, s.next_at
+					s.id AS sync_id, s.dirty, s.attempts, s.last_error, s.note, s.pushed_stock, s.pushed_at, s.next_at,
+					r.rule_mode, r.rule_value, r.rule_note
 				FROM {$models} m JOIN {$items} i ON i.shop_id = m.shop_id AND i.item_id = m.item_id
 				LEFT JOIN {$sync} s ON s.shop_id = m.shop_id AND s.item_id = m.item_id AND s.model_id = m.model_id
+				LEFT JOIN {$rules} r ON r.shop_id = m.shop_id AND r.item_id = m.item_id AND r.model_id = m.model_id
 				WHERE m.shop_id = %d AND i.item_status IN ({$in}) ORDER BY i.item_name, m.item_id, m.model_id",
 				array_merge( [ $shop_id ], $statuses )
 			),

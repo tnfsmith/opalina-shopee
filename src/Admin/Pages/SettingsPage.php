@@ -236,6 +236,9 @@ final class SettingsPage extends BasePage {
 				'Kiểm tra gần nhất'           => $status ? Html::date( $status['checked_at'], 'd/m/Y H:i:s' ) : 'chưa có',
 			]
 		);
+		if ( $status && '' !== $status['error'] ) {
+			self::key_steps( $status['cause'] );
+		}
 		Html::form_start( 'opl_shopee_check_update', 'opl-actions' );
 		submit_button( 'Kiểm tra bản mới', 'secondary', 'check', false );
 		if ( $newer && current_user_can( 'update_plugins' ) ) {
@@ -244,6 +247,39 @@ final class SettingsPage extends BasePage {
 			echo ' <a class="button button-primary" href="' . esc_url( $url ) . '">' . esc_html( 'Cập nhật lên ' . $status['version'] ) . '</a>';
 		}
 		echo '</form><p class="opl-muted">Có bản mới thì WordPress báo ở Bảng tin → Cập nhật và trang Plugin, bấm một lần là tự tải và cài, không cần tải file về. Dữ liệu và cài đặt được giữ nguyên.</p></div>';
+	}
+
+	/**
+	 * How to repair the GitHub key, step by step.
+	 *
+	 * @param string $cause GitHubUpdater::CAUSE_*.
+	 */
+	private static function key_steps( string $cause ): void {
+		$owner = (string) strtok( GitHubUpdater::REPO, '/' );
+		$repo  = substr( GitHubUpdater::REPO, strlen( $owner ) + 1 );
+		$open  = 'Đăng nhập GitHub bằng tài khoản <strong>' . esc_html( $owner ) . '</strong>, mở <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a>';
+		$pick  = '<strong>Repository access</strong>: chọn <em>Only select repositories</em>, rồi chọn <code>' . esc_html( $repo ) . '</code> (mặc định của GitHub là <em>Public repositories</em>, không đọc được kho riêng tư).';
+		$right = '<strong>Permissions → Repository permissions → Contents</strong>: chọn <em>Read-only</em>.';
+		$paste = 'Dán khóa vào <code>wp-config.php</code>: <code>define( \'OPL_SHOPEE_GITHUB_TOKEN\', \'github_pat_…\' );</code>, phía trên dòng "That\'s all, stop editing".';
+		$check = 'Quay lại đây bấm <strong>Kiểm tra bản mới</strong>.';
+		switch ( $cause ) {
+			case GitHubUpdater::CAUSE_REPO:
+			case GitHubUpdater::CAUSE_CONTENTS:
+				$steps = [ $open . ', bấm vào tên khóa đang dùng, bấm <strong>Edit</strong>.', $pick, $right, 'Bấm <strong>Update</strong>. Khóa giữ nguyên nên không phải sửa <code>wp-config.php</code>.', $check ];
+				break;
+			case GitHubUpdater::CAUSE_ACCOUNT:
+			case GitHubUpdater::CAUSE_BAD_KEY:
+			case GitHubUpdater::CAUSE_NO_KEY:
+				$steps = [ $open . ', bấm <strong>Generate new token</strong>.', '<strong>Resource owner</strong>: <code>' . esc_html( $owner ) . '</code>. Đặt ngày hết hạn xa (tối đa 1 năm).', $pick, $right, 'Bấm <strong>Generate token</strong>, chép khóa. ' . $paste, $check ];
+				break;
+			default:
+				return;
+		}
+		echo '<div class="opl-steps"><strong>Cách sửa</strong><ol>';
+		foreach ( $steps as $step ) {
+			echo '<li>' . wp_kses_post( $step ) . '</li>';
+		}
+		echo '</ol></div>';
 	}
 
 	private function danger_zone(): void {

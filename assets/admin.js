@@ -189,6 +189,8 @@
 	}
 
 	function init() {
+		autoRefresh();
+		counters();
 		var boxes = document.querySelectorAll( '.opl-chart[data-chart]' );
 		Array.prototype.forEach.call( boxes, function ( box ) {
 			var data;
@@ -217,6 +219,36 @@
 				clearTimeout( timer );
 				timer = setTimeout( draw, 150 );
 			} );
+		} );
+	}
+
+	/** Trang có việc đang chạy nền thì tự tải lại, trừ khi đang mở ở tab khác. */
+	function autoRefresh() {
+		var box = document.querySelector( '[data-opl-refresh]' );
+		if ( ! box ) {
+			return;
+		}
+		setInterval( function () {
+			if ( ! document.hidden ) {
+				window.location.reload();
+			}
+		}, 1000 * Math.max( 5, parseInt( box.getAttribute( 'data-opl-refresh' ), 10 ) || 10 ) );
+	}
+
+	/** Đếm ký tự dưới ô nhập có giới hạn. */
+	function counters() {
+		Array.prototype.forEach.call( document.querySelectorAll( '[data-opl-count]' ), function ( field ) {
+			var max = parseInt( field.getAttribute( 'data-opl-count' ), 10 );
+			var note = document.createElement( 'div' );
+			note.className = 'opl-count';
+			field.parentNode.insertBefore( note, field.nextSibling );
+			var show = function () {
+				var length = Array.from( field.value ).length;
+				note.textContent = length + ' / ' + max + ' ký tự';
+				note.classList.toggle( 'opl-bad', length > max );
+			};
+			field.addEventListener( 'input', show );
+			show();
 		} );
 	}
 

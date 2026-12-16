@@ -22,10 +22,10 @@ use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Export\Xlsx;
-use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
+use Opalina\ShopeeSync\Stock\StockRule;
 use Opalina\ShopeeSync\Stock\StockSync;
 use Opalina\ShopeeSync\Support\Download;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -37,7 +37,7 @@ use Opalina\ShopeeSync\Sync\StateStore;
 
 defined( 'ABSPATH' ) || exit;
 
-final class Actions {
+final class Actions extends FormHandler {
 
 	const EXPORT_TYPES = [
 		'orders'      => 'don-hang',
@@ -47,15 +47,8 @@ final class Actions {
 		'returns'     => 'tra-hang',
 	];
 
-	/** @var Plugin */
-	private $plugin;
-
-	public function __construct( Plugin $plugin ) {
-		$this->plugin = $plugin;
-	}
-
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -129,15 +122,33 @@ final class Actions {
 		if ( '' === $hook ) {
 			$this->back( 'error', 'Tác vụ không hợp lệ.', 'sync' );
 		}
+		$back   = isset( $_POST['back'] ) && 'catalog' === $_POST['back'] ? 'catalog' : 'sync'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$result = $this->plugin->scheduler()->run( $hook );
 		$status = $this->plugin->scheduler()->status( $hook );
 		$label  = Scheduler::LABELS[ $hook ];
 		if ( true === $result ) {
-			$this->back( 'success', $label . ': đã chạy xong.', 'sync' );
+			$this->back( 'success', $label . ': đã chạy xong.', $back );
 		} elseif ( false === $result ) {
-			$this->back( 'success', $label . ': đã chạy một lượt, phần còn lại sẽ tiếp tục chạy nền.', 'sync' );
+			$this->back( 'success', $label . ': đã chạy một lượt, phần còn lại sẽ tiếp tục chạy nền.', $back );
 		}
-		$this->back( 'error', $label . ': ' . ( $status['message'] ?? 'không chạy được.' ), 'sync' );
+		$this->back( 'error', $label . ': ' . ( $status['message'] ?? 'không chạy được.' ), $back );
+	}
+
+	/** "Cập nhật tất cả ngay": everything the owner looks at, in the background. */
+	public function sync_all(): void {
+		$this->guard( 'opl_shopee_sync_all' );
+		$blocker = $this->plugin->sync_blocker();
+		if ( '' !== $blocker ) {
+			$this->back( 'error', $blocker, 'sync' );
+		}
+		$hooks = [ Scheduler::H_ORDERS, Scheduler::H_PRODUCTS, Scheduler::H_RETURNS, Scheduler::H_ESCROW ];
+		if ( $this->plugin->settings()->get( 'stock_sync' ) ) {
+			$hooks[] = Scheduler::H_STOCK;
+		}
+		foreach ( $hooks as $hook ) {
+			$this->plugin->scheduler()->run_soon( $hook );
+		}
+		$this->back( 'success', 'Đang cập nhật tất cả ở nền, thường xong trong 1–3 phút. Tải lại trang để xem kết quả.', 'sync' );
 	}
 
 	public function requeue_escrow(): void {
@@ -616,12 +627,14 @@ final class Actions {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
 		$op   = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
 		$keys = isset( $_POST['models'] ) && is_array( $_POST['models'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['models'] ) ) : [];
+		$rule = StockRule::sanitize( isset( $_POST['rule_mode'] ) ? sanitize_key( wp_unslash( $_POST['rule_mode'] ) ) : '', isset( $_POST['rule_value'] ) ? absint( $_POST['rule_value'] ) : 0 );
+		$note = isset( $_POST['rule_note'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_note'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		$shop = $this->plugin->connected_shop();
 		if ( ! $shop ) {
 			$this->back( 'error', 'Chưa kết nối shop.', 'stock' );
 		}
-		if ( ! $keys && in_array( $op, [ 'add', 'remove' ], true ) ) {
+		if ( ! $keys && in_array( $op, [ 'add', 'remove', 'rule' ], true ) ) {
 			$this->back( 'error', 'Chưa đánh dấu SKU nào.', 'stock' );
 		}
 		$shop_id = (int) $shop['shop_id'];
@@ -648,13 +661,11 @@ final class Actions {
 				}
 				$message .= $on ? ' Tồn Shopee của các SKU này đổi theo Woo trong ít phút.' : ' Đồng bộ đang tắt nên chưa có gì thay đổi trên Shopee.';
 			} elseif ( 'remove' === $op ) {
-				$pairs = [];
-				foreach ( $keys as $key ) {
-					if ( preg_match( '/^(\d{1,19}):(\d{1,19})$/D', $key, $m ) ) {
-						$pairs[] = [ (int) $m[1], (int) $m[2] ];
-					}
-				}
-				$message = 'Đã bỏ ' . $repo->disable( $shop_id, $pairs ) . ' SKU khỏi đồng bộ.';
+				$message = 'Đã bỏ ' . $repo->disable( $shop_id, self::model_pairs( $keys ) ) . ' SKU khỏi đồng bộ.';
+			} elseif ( 'rule' === $op ) {
+				$pairs = self::model_pairs( $keys );
+				$repo->set_rule( $shop_id, $pairs, $rule, $note, time() );
+				$message = 'Đã đặt quy tắc tồn "' . ( StockRule::SHARED === $rule['mode'] ? StockRule::LABELS[''] : StockRule::describe( $rule ) ) . '" cho ' . count( $pairs ) . ' SKU.';
 			} elseif ( 'push_all' === $op ) {
 				$repo->mark_all( $shop_id );
 				$message = 'Đã xếp kiểm tra lại mọi SKU đang chọn. Plugin chỉ ghi những SKU đang lệch.';
@@ -672,28 +683,17 @@ final class Actions {
 		$this->back( 'success', $message, 'stock' );
 	}
 
-	private function guard( string $action ): void {
-		if ( ! Caps::can_manage() ) {
-			wp_die( 'Bạn không có quyền thực hiện thao tác này.', 'Opalina Shopee Sync', [ 'response' => 403 ] );
+	/**
+	 * @param string[] $keys "item:model" from the form.
+	 * @return array<int,array{0:int,1:int}> item_id, model_id.
+	 */
+	private static function model_pairs( array $keys ): array {
+		$pairs = [];
+		foreach ( $keys as $key ) {
+			if ( preg_match( '/^(\d{1,19}):(\d{1,19})$/D', $key, $m ) ) {
+				$pairs[] = [ (int) $m[1], (int) $m[2] ];
+			}
 		}
-		check_admin_referer( $action );
-	}
-
-	/**
-	 * @return never
-	 */
-	private function back_to( string $type, string $message, string $url ): void {
-		Notice::add( $type, $message );
-		wp_safe_redirect( $url );
-		exit;
-	}
-
-	/**
-	 * @return never
-	 */
-	private function back( string $type, string $message, string $page ): void {
-		Notice::add( $type, $message );
-		wp_safe_redirect( Html::url( Admin::SLUG . '-' . $page ) );
-		exit;
+		return $pairs;
 	}
 }

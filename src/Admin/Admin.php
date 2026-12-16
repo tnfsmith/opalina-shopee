@@ -7,6 +7,8 @@
 
 namespace Opalina\ShopeeSync\Admin;
 
+use Opalina\ShopeeSync\Admin\Pages\AiPage;
+use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
 use Opalina\ShopeeSync\Admin\Pages\DashboardPage;
 use Opalina\ShopeeSync\Admin\Pages\FinancePage;
 use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
@@ -41,6 +43,7 @@ final class Admin {
 		add_action( 'admin_notices', [ $this, 'notices' ] );
 		add_filter( 'plugin_action_links_' . plugin_basename( OPL_SHOPEE_FILE ), [ $this, 'action_links' ] );
 		( new Actions( $this->plugin ) )->register();
+		( new CatalogActions( $this->plugin ) )->register();
 	}
 
 	public function menu(): void {
@@ -49,10 +52,12 @@ final class Admin {
 			ReportsPage::SLUG        => [ 'Báo cáo', Caps::VIEW_REPORTS, [ new ReportsPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-orders'   => [ 'Đơn hàng', Caps::VIEW_REPORTS, [ new OrdersPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-products' => [ 'Sản phẩm', Caps::VIEW_REPORTS, [ new ProductsPage( $this->plugin ), 'render' ] ],
+			CatalogPage::SLUG        => [ 'Ghép 2 sàn', Caps::MANAGE, [ new CatalogPage( $this->plugin ), 'render' ] ],
 			StockPage::SLUG          => [ 'Tồn kho', Caps::MANAGE, [ new StockPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-finance'  => [ 'Tài chính', Caps::VIEW_REPORTS, [ new FinancePage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-returns'  => [ 'Trả hàng', Caps::VIEW_REPORTS, [ new ReturnsPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-sync'     => [ 'Đồng bộ', Caps::MANAGE, [ new SyncPage( $this->plugin ), 'render' ] ],
+			AiPage::SLUG             => [ 'Cấu hình AI', Caps::MANAGE, [ new AiPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-settings' => [ 'Cài đặt', Caps::MANAGE, [ new SettingsPage( $this->plugin ), 'render' ] ],
 		];
 		$this->hooks[] = (string) add_menu_page( 'Shopee Sync', 'Shopee Sync', Caps::VIEW_REPORTS, self::SLUG, $pages[ self::SLUG ][2], 'dashicons-store', 56 );

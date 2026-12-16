@@ -2,6 +2,37 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.15.0] – beta
+
+Giai đoạn 3: hai sàn là một danh mục. Cập nhật xong không có gì tự thay đổi trên Shopee hay website; mọi việc tạo sản phẩm, sửa SKU, gọi AI chỉ chạy khi bấm nút. Đọc `docs/SETUP.md` mục 17 và 18 trước khi dùng.
+
+### Added
+
+- Trang **Ghép 2 sàn** (chỉ Administrator): so sánh sản phẩm Shopee và Woo theo SKU, báo SKU trống, SKU trùng, kích thước trong tên khác nhau, lệch tồn, lệch giá, thiếu phân loại.
+  - **Kéo về Woo**: soạn bài từ sản phẩm Shopee theo sản phẩm mẫu của website (danh mục, thuộc tính, thương hiệu, thẻ, đoạn Cam kết và Hướng dẫn bảo quản, SEO Rank Math, ảnh đặt tên theo SKU), tạo ở trạng thái nháp.
+  - **Đưa lên Shopee**: soạn bài từ sản phẩm Woo theo quy định của ngành hàng Shopee, học ngành hàng, thương hiệu, gói hàng, vận chuyển, thuộc tính từ sản phẩm giống nhất của shop, tạo ở trạng thái ẩn. Giá lấy giá đang bán hoặc giá gốc, cộng thêm % để bù phí sàn.
+  - **Thêm phân loại** mới của Shopee vào sản phẩm Woo có sẵn.
+  - **Ghép với sản phẩm có sẵn**: làm SKU hai bên giống nhau, bật quản lý tồn Woo theo số Shopee, chọn vào đồng bộ tồn kho.
+  - Bản nháp được kiểm theo luật của từng sàn; còn mục "Phải sửa" thì không tạo được.
+  - **Tiêu chuẩn và kiểm tra**: kiểm cấu hình hai sàn và chỉ chỗ sửa; chọn sản phẩm mẫu, cách tính giá, gói hàng mặc định.
+- Trang **Cấu hình AI**: kết nối cổng AI kiểu OpenAI (điền sẵn 9Router của shop), khóa được mã hóa, nút kiểm tra, danh sách model. AI viết lại bài cho từng sàn, gợi ý thuộc tính, và rà soát chỗ lệch giữa hai bài. SKU, giá, tồn, ảnh không bao giờ lấy từ AI. Không gửi đơn hàng hay thông tin người mua.
+- **Quy tắc tồn riêng** cho từng SKU ở trang Tồn kho: giữ lại riêng, hiện nhiều hơn, theo phần trăm, luôn hiện một số, hoặc cho lệch.
+- Tác vụ nền **Ghép 2 sàn**, `wp opalina-shopee sync catalog`.
+
+### Changed
+
+- Trang **Đồng bộ** viết lại: số sản phẩm của hai sàn và số đã khớp, tình trạng từng loại dữ liệu bằng lời thường, nút **Cập nhật tất cả ngay**. Các tác vụ kỹ thuật, lịch sử, escrow, nhật ký được gập lại bên dưới.
+- Thẻ **Cập nhật plugin** tìm đúng chỗ sai của khóa GitHub (chưa chọn kho, thiếu quyền Contents, khóa của tài khoản khác, khóa sai hoặc hết hạn, còn là chữ mẫu) và ghi từng bước sửa.
+- Lớp gọi API có thêm 5 API ghi sản phẩm. Lệnh tạo sản phẩm không bao giờ tự gửi lại. `update_item` và `update_model` chỉ gửi được SKU. Giá của sản phẩm đang bán, đơn hàng và giao hàng vẫn không có đường nào để ghi.
+- Cơ sở dữ liệu lên phiên bản 7: bảng `stock_rules`, `catalog_drafts`. Tự cập nhật khi nâng cấp.
+- Đoạn giới thiệu app cho Shopee (`docs/SETUP.md` mục 2.2) có thêm việc đăng sản phẩm của shop. Cần cập nhật trong Console trước khi tạo sản phẩm Shopee.
+
+### Tests
+
+- `CatalogTextTest`, `CatalogDraftTest`, `CatalogJobTest`, `AiTest`: so khớp, soạn và kiểm bản nháp hai chiều, mất câu trả lời khi tạo sản phẩm không sinh sản phẩm thứ hai, Shopee từ chối, hết giờ giữa chừng, câu trả lời AI chỉ đổi được phần chữ. `StockPlanTest`, `StockSyncTest`: quy tắc tồn riêng. `ClientTest`: những gì được ghi và không được ghi.
+- `tests/smoke/catalog.php` chạy trọn hai chiều trên WordPress + WooCommerce + MySQL thật qua đúng các nút trong trang quản trị, với Shopee và AI giả lập.
+- Phần tạo sản phẩm chưa chạy với shop Shopee thật.
+
 ## [0.14.0] – beta
 
 Giai đoạn 2 của kế hoạch: đưa tồn kho WooCommerce lên Shopee. **Mặc định tắt**; cập nhật xong không có gì thay đổi cho tới khi chủ shop chọn SKU và bật. Đọc `docs/SETUP.md` mục 16 trước khi bật.

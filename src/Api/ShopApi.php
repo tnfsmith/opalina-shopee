@@ -1,6 +1,7 @@
 <?php
 /**
- * Shop-level API with automatic token handling and normalized responses. Reads only, except update_stock().
+ * Shop-level API with automatic token handling and normalized responses. Reads only, except update_stock() and the
+ * catalogue methods at the end (new products, SKUs), which only run when the owner presses a button.
  *
  * @package OpalinaShopeeSync
  */
@@ -183,27 +184,38 @@ final class ShopApi {
 				'seller_stock' => [ $seller ],
 			];
 		}
-		$path  = '/api/v2/product/update_stock';
-		$body  = [
-			'item_id'    => $item_id,
-			'stock_list' => $list,
-		];
-		$creds = $this->tokens->valid_credentials( $this->env );
-		try {
-			$data = $this->client->shop_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
-		} catch ( ApiException $e ) {
-			if ( ! $e->is_token_error() ) {
-				throw $e;
-			}
-			$creds = $this->tokens->valid_credentials( $this->env, (string) $creds['access_token'] );
-			$data  = $this->client->shop_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
-		}
+		$data    = $this->write(
+			'/api/v2/product/update_stock',
+			[
+				'item_id'    => $item_id,
+				'stock_list' => $list,
+			]
+		);
 		$refused = [];
 		foreach ( self::list_of( $data['response']['failure_list'] ?? [] ) as $row ) {
 			$reason                                     = is_scalar( $row['failed_reason'] ?? null ) ? (string) $row['failed_reason'] : '';
 			$refused[ (int) ( $row['model_id'] ?? 0 ) ] = '' !== $reason ? $reason : 'không rõ lý do';
 		}
 		return $refused;
+	}
+
+	/**
+	 * @param array<string,mixed> $body Body.
+	 * @return array<string,mixed>
+	 * @throws ApiException On API errors.
+	 */
+	private function write( string $path, array $body ): array {
+		$creds = $this->tokens->valid_credentials( $this->env );
+		try {
+			return $this->client->shop_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+		} catch ( ApiException $e ) {
+			// Token bị từ chối nghĩa là Shopee chưa làm gì cả: gửi lại an toàn, kể cả lệnh tạo sản phẩm.
+			if ( ! $e->is_token_error() ) {
+				throw $e;
+			}
+			$creds = $this->tokens->valid_credentials( $this->env, (string) $creds['access_token'] );
+			return $this->client->shop_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+		}
 	}
 
 	/**
@@ -331,6 +343,273 @@ final class ShopApi {
 			'deals' => self::list_of( $r['bundle_deal_list'] ?? [] ),
 			'more'  => ! empty( $r['more'] ),
 		];
+	}
+
+	/* ---------- Sản phẩm mới ---------- */
+
+	/**
+	 * Every category of the shop's region (several thousand rows).
+	 *
+	 * @return array<int,array{id:int,parent:int,name:string,leaf:bool}>
+	 */
+	public function categories(): array {
+		$data = $this->get( '/api/v2/product/get_category', [ 'language' => 'vi' ] );
+		$out  = [];
+		foreach ( self::list_of( $data['response']['category_list'] ?? [] ) as $row ) {
+			$name  = (string) ( $row['display_category_name'] ?? '' );
+			$out[] = [
+				'id'     => (int) ( $row['category_id'] ?? 0 ),
+				'parent' => (int) ( $row['parent_category_id'] ?? 0 ),
+				'name'   => '' !== $name ? $name : (string) ( $row['original_category_name'] ?? '' ),
+				'leaf'   => empty( $row['has_children'] ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * @return int[] Category ids Shopee suggests for a product name, best first.
+	 */
+	public function recommend_categories( string $name ): array {
+		$data = $this->get( '/api/v2/product/category_recommend', [ 'item_name' => $name ] );
+		$ids  = $data['response']['category_id'] ?? [];
+		return array_values( array_filter( array_map( 'intval', is_array( $ids ) ? $ids : [ $ids ] ) ) );
+	}
+
+	/**
+	 * @return array<int,array<string,mixed>> Attributes of a leaf category.
+	 * @throws ApiException On API errors.
+	 */
+	public function attribute_tree( int $category_id ): array {
+		$query = [
+			'category_id_list' => (string) $category_id,
+			'language'         => 'vn',
+		];
+		try {
+			$data = $this->get( '/api/v2/product/get_attribute_tree', $query );
+		} catch ( ApiException $e ) {
+			if ( 'error_param' !== $e->short_code() ) {
+				throw $e;
+			}
+			unset( $query['language'] ); // Mã ngôn ngữ khác nhau giữa các tài liệu của Shopee: không nhận thì lấy bản mặc định.
+			$data = $this->get( '/api/v2/product/get_attribute_tree', $query );
+		}
+		return self::list_of( $data['response']['list'][0]['attribute_tree'] ?? [] );
+	}
+
+	/**
+	 * @return array{brands:array<int,string>,mandatory:bool} brand_id => name, up to 500 brands.
+	 */
+	public function brand_list( int $category_id ): array {
+		$brands    = [];
+		$mandatory = false;
+		$offset    = 0;
+		for ( $page = 0; $page < 5; $page++ ) {
+			$data      = $this->get(
+				'/api/v2/product/get_brand_list',
+				[
+					'offset'      => $offset,
+					'page_size'   => 100,
+					'category_id' => $category_id,
+					'status'      => 1,
+					'language'    => 'vi',
+				]
+			);
+			$r         = is_array( $data['response'] ?? null ) ? $data['response'] : [];
+			$mandatory = ! empty( $r['is_mandatory'] );
+			foreach ( self::list_of( $r['brand_list'] ?? [] ) as $row ) {
+				$brands[ (int) ( $row['brand_id'] ?? 0 ) ] = (string) ( $row['original_brand_name'] ?? $row['display_brand_name'] ?? '' );
+			}
+			$next = (int) ( $r['next_offset'] ?? 0 );
+			if ( empty( $r['has_next_page'] ) || $next <= $offset ) {
+				break;
+			}
+			$offset = $next;
+		}
+		return [
+			'brands'    => $brands,
+			'mandatory' => $mandatory,
+		];
+	}
+
+	/**
+	 * @return array<string,mixed> Limits of a category (price_limit, item_name_length_limit...).
+	 */
+	public function item_limit( int $category_id ): array {
+		$data = $this->get( '/api/v2/product/get_item_limit', [ 'category_id' => $category_id ] );
+		return is_array( $data['response'] ?? null ) ? $data['response'] : [];
+	}
+
+	/**
+	 * @return array<int,array<string,mixed>> Shipping channels of the shop.
+	 */
+	public function channels(): array {
+		$data = $this->get( '/api/v2/logistics/get_channel_list' );
+		return self::list_of( $data['response']['logistics_channel_list'] ?? [] );
+	}
+
+	/**
+	 * @param string $bytes JPG or PNG, at most 10 MB.
+	 * @return string image_id.
+	 * @throws ApiException When Shopee refused the picture.
+	 */
+	public function upload_image( string $bytes, string $mime, string $filename ): string {
+		$data = $this->client->upload_image( $bytes, $mime, $filename );
+		$r    = is_array( $data['response'] ?? null ) ? $data['response'] : [];
+		$row  = self::list_of( $r['image_info_list'] ?? [] )[0] ?? [];
+		$id   = $r['image_info']['image_id'] ?? $row['image_info']['image_id'] ?? '';
+		if ( ! is_string( $id ) || '' === $id ) {
+			$reason = is_scalar( $row['message'] ?? null ) ? (string) $row['message'] : '';
+			throw new ApiException( 'image_refused', '' !== $reason ? $reason : 'không nhận ảnh ' . $filename );
+		}
+		return $id;
+	}
+
+	/**
+	 * Create a product. Sent once: after an unclear answer, look for the product before calling this again.
+	 *
+	 * @param array<string,mixed> $body add_item body.
+	 * @return int item_id.
+	 * @throws ApiException On API errors.
+	 */
+	public function add_item( array $body ): int {
+		$data = $this->write( '/api/v2/product/add_item', $body );
+		$id   = (int) ( $data['response']['item_id'] ?? 0 );
+		if ( $id < 1 ) {
+			throw new ApiException( 'empty_body', 'Shopee không trả mã sản phẩm mới.' );
+		}
+		return $id;
+	}
+
+	/**
+	 * Give a product that was just created its variations.
+	 *
+	 * @param array<int,array{name:string,options:array<int,array{name:string,image:string}>}>          $tiers  Up to 2.
+	 * @param array<int,array{tier_index:int[],price:int|float,sku:string,stock:int,location:string}> $models Models.
+	 * @throws ApiException On API errors.
+	 */
+	public function init_tier_variation( int $item_id, array $tiers, array $models ): void {
+		$list = [];
+		foreach ( $models as $model ) {
+			$stock = [ 'stock' => $model['stock'] ];
+			if ( '' !== $model['location'] ) {
+				$stock['location_id'] = $model['location'];
+			}
+			$list[] = [
+				'tier_index'     => $model['tier_index'],
+				'original_price' => $model['price'],
+				'model_sku'      => $model['sku'],
+				'seller_stock'   => [ $stock ],
+			];
+		}
+		$standard = [];
+		$simple   = [];
+		foreach ( $tiers as $tier ) {
+			$new = [];
+			$old = [];
+			foreach ( $tier['options'] as $option ) {
+				$image = '' !== $option['image'] ? $option['image'] : null;
+				$new[] = array_filter(
+					[
+						'variation_option_id'   => 0,
+						'variation_option_name' => $option['name'],
+						'image_id'              => $image,
+					],
+					[ self::class, 'is_set' ]
+				);
+				$old[] = array_filter(
+					[
+						'option' => $option['name'],
+						'image'  => null === $image ? null : [ 'image_id' => $image ],
+					],
+					[ self::class, 'is_set' ]
+				);
+			}
+			$standard[] = [
+				'variation_id'          => 0,
+				'variation_group_id'    => 0,
+				'variation_name'        => $tier['name'],
+				'variation_option_list' => $new,
+			];
+			$simple[]   = [
+				'name'        => $tier['name'],
+				'option_list' => $old,
+			];
+		}
+		$body = [
+			'item_id' => $item_id,
+			'model'   => $list,
+		];
+		try {
+			$this->write( '/api/v2/product/init_tier_variation', $body + [ 'standardise_tier_variation' => $standard ] );
+		} catch ( ApiException $e ) {
+			if ( 'error_param' !== $e->short_code() ) {
+				throw $e;
+			}
+			$this->write( '/api/v2/product/init_tier_variation', $body + [ 'tier_variation' => $simple ] ); // Kiểu cũ, có shop chưa được chuyển sang kiểu mới.
+		}
+	}
+
+	/**
+	 * @param mixed $value Value.
+	 */
+	private static function is_set( $value ): bool {
+		return null !== $value;
+	}
+
+	/** Change only the SKU of a product. */
+	public function set_item_sku( int $item_id, string $sku ): void {
+		$this->write(
+			'/api/v2/product/update_item',
+			[
+				'item_id'  => $item_id,
+				'item_sku' => $sku,
+			]
+		);
+	}
+
+	/**
+	 * Change only the SKUs of a product's models.
+	 *
+	 * @param array<int,string> $skus model_id => SKU, up to 50.
+	 */
+	public function set_model_skus( int $item_id, array $skus ): void {
+		$list = [];
+		foreach ( $skus as $model_id => $sku ) {
+			$list[] = [
+				'model_id'  => (int) $model_id,
+				'model_sku' => (string) $sku,
+			];
+		}
+		$this->write(
+			'/api/v2/product/update_model',
+			[
+				'item_id' => $item_id,
+				'model'   => $list,
+			]
+		);
+	}
+
+	/**
+	 * Show a hidden product to buyers.
+	 *
+	 * @throws ApiException When Shopee refused.
+	 */
+	public function publish_item( int $item_id ): void {
+		$data = $this->write(
+			'/api/v2/product/unlist_item',
+			[
+				'item_list' => [
+					[
+						'item_id' => $item_id,
+						'unlist'  => false,
+					],
+				],
+			]
+		);
+		foreach ( self::list_of( $data['response']['failure_list'] ?? [] ) as $row ) {
+			throw new ApiException( 'refused', is_scalar( $row['failed_reason'] ?? null ) ? (string) $row['failed_reason'] : 'không rõ lý do' );
+		}
 	}
 
 	/**
