@@ -537,6 +537,7 @@ Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển th�
 | Tổng quan | Đã tiêu, doanh số, ROAS, tiền mỗi đơn, số dư còn mấy ngày; biểu đồ theo ngày và theo giờ |
 | Chiến dịch | Mọi chiến dịch, cái tốn tiền nhất trước. Bấm vào xem chi tiết, từ khóa, và lịch sử thay đổi ngân sách, ROAS |
 | Sản phẩm | Sản phẩm nào ăn tiền quảng cáo, ra bao nhiêu đơn; số của GMV Max toàn shop theo từng sản phẩm |
+| Giá vốn (từ 0.19.0) | Khung nhập giá vốn theo nhóm hàng, và kiểm tra lại từng sản phẩm |
 | Thiết lập | Bật, tắt, hạn mức chi ngày và tháng, quyền của app |
 
 **Đọc số cho đúng**
@@ -547,3 +548,44 @@ Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển th�
 - Vượt hạn mức hoặc sắp hết số dư thì plugin báo trên trang quản trị và qua email, **không tự dừng** chiến dịch.
 
 Tắt đồng bộ hoặc xóa dữ liệu đã đồng bộ thì số liệu quảng cáo vẫn giữ, vì Shopee không cho lấy lại quá 6 tháng. WP-CLI: `wp opalina-shopee sync ads`, `wp opalina-shopee sync ads-backfill`.
+
+### 19.1. Giá vốn theo nhóm hàng (từ 0.19.0)
+
+Tab **Quảng cáo → Giá vốn** dựng sẵn các khung từ sản phẩm đang bán trên website. Plugin đọc kiểu, loại đá, cỡ đá từ SKU (`OPL-PC-GAR-6-C42`), thuộc tính **Đá chủ** và **Kích thước đá**, và tên phân loại.
+
+| Khung | Một ô là |
+|---|---|
+| Nhẫn | Một chiếc hoàn chỉnh. Mọi size như nhau |
+| Bông tai | Một đôi. Một chiếc tự tính bằng nửa đôi |
+| Mặt dây | Riêng mặt, theo kiểu (một viên, 3 cánh, 4 cánh), cỡ và loại đá. Combo tự cộng thêm dây |
+| Dây chuyền ngọc trai | Cả sợi, mỗi mẫu một ô |
+| Dây chuyền trơn | Một sợi, theo kiểu và độ dài |
+
+- Nhập số tiền (`250.000`, `250k`) là chính xác nhất. Nhập `40%` nếu chỉ biết tỷ lệ so với giá đang bán trên website.
+- Ô để trống lấy phần trăm chung của khung. Khung không có phần trăm thì sản phẩm đó được ghi là **chưa có giá vốn**, plugin không đoán.
+- **Đóng gói mỗi đơn**: hộp, khăn, thẻ, túi.
+- Phần **Kiểm tra lại từng sản phẩm** cho xem plugin hiểu mỗi món gồm những gì và tính ra bao nhiêu. Nên xem qua một lượt sau khi nhập.
+- Có sản phẩm mới trên website thì khung tự có thêm ô.
+
+Chỉ người quản trị xem được giá vốn, lãi lỗ và nhận định.
+
+### 19.2. ROAS hòa vốn và nhận định (từ 0.19.0)
+
+```text
+Còn lại trước quảng cáo = phần đơn không bị hủy × (Shopee thực trả − giá vốn − đóng gói)
+ROAS hòa vốn            = 1 ÷ còn lại trước quảng cáo
+```
+
+Tiền Shopee thực trả và tỷ lệ hủy lấy từ đơn thật của shop trong 90 ngày, bỏ 14 ngày gần nhất. Shop cần ít nhất 10 đơn trong kỳ. Sản phẩm Shopee phải có SKU khớp với website, hoặc tên và phân loại ghi rõ loại đá, cỡ đá, thì mới biết giá vốn.
+
+| Nhận định | Nghĩa là |
+|---|---|
+| Đang học | Chưa đủ 7 ngày từ khi chạy hoặc đổi ROAS. Đừng chỉnh |
+| Đốt tiền | 28 ngày không có đơn mà đã tiêu từ 3 lần tiền lãi của một đơn |
+| Đang lỗ | ROAS dưới hòa vốn |
+| Gần hòa vốn | Trên hòa vốn dưới 30% |
+| Có lãi | Trên hòa vốn từ 30%. Tiêu gần hết ngân sách thì gợi ý tăng tối đa 20% |
+| Ít hiển thị | Dưới 200 lượt xem trong 7 ngày |
+| Chưa đủ dữ liệu, Chưa rõ lãi lỗ | Chưa kết luận được, kèm lý do |
+
+Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang chọn. Plugin chỉ nhận định, **không sửa chiến dịch**. Chưa tính thuế trên tiền nạp quảng cáo, nếu có.

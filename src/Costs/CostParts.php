@@ -264,6 +264,14 @@ final class CostParts {
 		return preg_match( '/\b(\d{1,2}) ?(?:li|ly|mm)\b/', $name, $m ) ? $m[1] : '';
 	}
 
+	/** Place of a design in its frame, as a letter: simple designs first, chains sold with a pendant before the others. */
+	public static function rank( string $key ): string {
+		[ $group, $design ] = self::split( $key );
+		$order              = array_map( 'strval', array_keys( self::CHAIN === $group ? self::CHAINS : self::KINDS ) );
+		$at                 = array_search( $design, $order, true );
+		return chr( ord( 'a' ) + ( false === $at ? count( $order ) : (int) $at ) );
+	}
+
 	/** Name of the row a part stands in. */
 	public static function row_name( string $key ): string {
 		[ $group, $design, $size ] = self::split( $key );

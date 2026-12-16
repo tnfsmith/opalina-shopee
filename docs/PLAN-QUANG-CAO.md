@@ -1,6 +1,6 @@
 # Kế hoạch: quản lý quảng cáo Shopee trong plugin
 
-Cập nhật: 2026-12-16 · Trạng thái: **đã duyệt giai đoạn 1–3, đang làm giai đoạn 1** · Phạm vi: Kênh Marketing → Dịch vụ Hiển thị Shopee
+Cập nhật: 2026-12-16 · Trạng thái: **giai đoạn 1 xong (0.18.0), giai đoạn 2 phần lớn xong (0.19.0)** · Phạm vi: Kênh Marketing → Dịch vụ Hiển thị Shopee
 
 ## 1. Mục tiêu
 
@@ -131,7 +131,7 @@ Cảnh báo qua email quản trị (sau này thêm Telegram): số dư còn dư�
 |---|---|---|---|
 | 0 | Kiểm tra quyền (có trong 0.17.0) | Không | Cả bốn dòng "Đọc được" hoặc "Không có" |
 | 1 | Đồng bộ, lưu lịch sử, trang Tổng quan, Chiến dịch, Sản phẩm (**có trong 0.18.0**) | Không | Số khớp Kênh Marketing trong 7 ngày liền |
-| 2 | Giá vốn, ROAS hòa vốn, quy tắc mục 4, trang Sản phẩm, cảnh báo | Không | Chủ shop thấy nhãn đúng với hiểu biết của mình |
+| 2 | Giá vốn, ROAS hòa vốn, lãi sau quảng cáo, nhận định theo mục 4 (**có trong 0.19.0**); còn lại: chấm điểm sản phẩm nên chạy, ROAS và ngân sách Shopee gợi ý | Không | Chủ shop thấy nhãn đúng với hiểu biết của mình |
 | 3 | AI hằng ngày, trang Đề xuất, tự chấm đề xuất cũ | Không | Đủ 4 tuần để biết đề xuất đúng bao nhiêu |
 | 4 | Áp dụng thật: dừng, chạy lại, đổi ngân sách, đổi ROAS. Hai chế độ: **Tôi duyệt** và **AI tự chỉnh trong hạn mức** | **Có** | Chạy thử chế độ duyệt tay với một chiến dịch nhỏ, rồi mới bật tự động |
 | 5 | Tạo chiến dịch mới từ đề xuất, có xem trước | **Có**, từng lần bấm | – |
@@ -171,6 +171,6 @@ Khóa an toàn của chế độ tự động, do mã giữ chứ không do AI:
 | Làm giai đoạn 1–3 (chỉ đọc) trước | ✅ đồng ý |
 | Gửi số liệu quảng cáo, giá vốn, doanh số cho model AI | ✅ đồng ý, lấy mọi số liệu quảng cáo lấy được. Thông tin người mua vẫn **không** gửi |
 | Hai chế độ điều chỉnh | ✅ như mục 10 |
-| Cách nhập giá vốn | ⏳ chờ chọn: ô giá vốn của WooCommerce (WooCommerce → Cài đặt → Nâng cao → Tính năng → Cost of Goods Sold), hay phần trăm theo nhóm hàng |
+| Cách nhập giá vốn | ✅ theo nhóm hàng (kiểu × loại đá × cỡ), số tiền hoặc phần trăm, ở tab Giá vốn |
 | Kết quả nút Kiểm tra quyền quảng cáo trên shop thật | ⏳ |
 | Con số hạn mức cụ thể | ⏳ nhập ở trang Thiết lập |

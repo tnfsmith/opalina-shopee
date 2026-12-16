@@ -64,9 +64,9 @@ final class CostTest extends TestCase {
 		$this->assertSame( [ 'Nhẫn 7 li' ], array_values( $frames['ring']['rows'] ) );
 		$this->assertSame( [ 'Amethyst', 'Citrine', 'Garnet', 'Moissanite Trắng', 'Moissanite Xanh Lá' ], array_values( $frames['ring']['stones'] ) );
 		$this->assertSame( [ 'Nụ trơn 4 li', 'Nụ trơn 5 li', 'Nụ 4 cánh hoa 4 li' ], array_values( $frames['earring']['rows'] ) );
-		$this->assertSame( [ '4 cánh hoa 6 li', '3 cánh hoa 4 li', 'Một viên đá 4 li', 'Một viên đá 5 li' ], array_values( $frames['pendant']['rows'] ) );
+		$this->assertSame( [ 'Một viên đá 4 li', 'Một viên đá 5 li', '3 cánh hoa 4 li', '4 cánh hoa 6 li' ], array_values( $frames['pendant']['rows'] ) );
 		$this->assertCount( 3, $frames['necklace']['rows'], 'Mỗi mẫu dây ngọc trai một dòng.' );
-		$this->assertContains( 'Dây bán kèm mặt 42cm', $frames['chain']['rows'] );
+		$this->assertSame( [ 'Dây bán kèm mặt, không ghi độ dài', 'Dây bán kèm mặt 42cm', 'Dây bán kèm mặt 45cm', 'Dây mắc xích 42cm' ], array_slice( array_values( $frames['chain']['rows'] ), 0, 4 ) );
 		$this->assertContains( 'Dây mắc xích 45cm', $frames['chain']['rows'] );
 		$cells = 0;
 		foreach ( $frames as $frame ) {

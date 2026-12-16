@@ -93,7 +93,7 @@ final class CostBook {
 			}
 			$terms = wp_get_object_terms( array_keys( $products ), wc_attribute_taxonomy_name( $attribute->attribute_name ), [ 'fields' => 'all_with_object_id' ] );
 			foreach ( is_array( $terms ) ? $terms : [] as $term ) {
-				$products[ (int) $term->object_id ][ $field ] = (string) $term->name;
+				$products[ (int) ( $term->to_array()['object_id'] ?? 0 ) ][ $field ] = (string) $term->name;
 			}
 		}
 		return $products;
@@ -159,7 +159,7 @@ final class CostBook {
 				continue;
 			}
 			$listed = in_array( $group, [ CostParts::NECKLACE, CostParts::OTHER ], true );
-			$row    = $design . '|' . str_pad( $size, 2, '0', STR_PAD_LEFT );
+			$row    = CostParts::rank( $key ) . '|' . $design . '|' . str_pad( $size, 2, '0', STR_PAD_LEFT );
 			$cell   = [
 				'key'   => $key,
 				'value' => $this->saved['parts'][ $key ] ?? '',
