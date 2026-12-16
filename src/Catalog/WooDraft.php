@@ -180,7 +180,7 @@ final class WooDraft {
 			foreach ( is_array( $attribute['attribute_value_list'] ?? null ) ? $attribute['attribute_value_list'] : [] as $value ) {
 				$values[] = trim( Field::str( $value['original_value_name'] ?? '' ) . ' ' . Field::str( $value['value_unit'] ?? '' ) );
 			}
-			$values = array_filter( $values, 'strlen' );
+			$values = Text::filled( $values );
 			$name   = Field::str( $attribute['original_attribute_name'] ?? '' );
 			if ( $values && '' !== $name ) {
 				$out[] = [
@@ -198,7 +198,7 @@ final class WooDraft {
 	 */
 	private static function images( array $base ): array {
 		$urls = Field::dig( $base, [ 'image', 'image_url_list' ] );
-		return array_values( array_unique( array_filter( array_map( 'strval', is_array( $urls ) ? $urls : [] ), 'strlen' ) ) );
+		return array_values( array_unique( Text::filled( array_map( 'strval', is_array( $urls ) ? $urls : [] ) ) ) );
 	}
 
 	/**
@@ -253,7 +253,7 @@ final class WooDraft {
 	 * @param string[] $skus SKUs.
 	 */
 	public static function common_sku( array $skus ): string {
-		$skus = array_values( array_filter( $skus, 'strlen' ) );
+		$skus = array_values( Text::filled( $skus ) );
 		if ( count( $skus ) < 2 ) {
 			return '';
 		}

@@ -267,7 +267,7 @@ final class Drafter {
 	 * @return array<int,array{level:string,text:string}>
 	 */
 	private function used_on_shopee( array $data ): array {
-		$wanted = array_flip( array_filter( array_map( [ WooStock::class, 'key' ], array_column( $data['units'], 'sku' ) ), 'strlen' ) );
+		$wanted = array_flip( Text::filled( array_map( [ WooStock::class, 'key' ], array_column( $data['units'], 'sku' ) ) ) );
 		$out    = [];
 		foreach ( $this->shopee->items( $this->ctx->shop_id ) as $item ) {
 			foreach ( $item['units'] as $unit ) {

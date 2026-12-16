@@ -109,7 +109,7 @@ final class WooCatalog {
 				continue;
 			}
 			$values = $attribute->is_taxonomy() ? wc_get_product_terms( $product_id, $attribute->get_name(), [ 'fields' => 'names' ] ) : $attribute->get_options();
-			$values = array_values( array_filter( array_map( 'strval', is_array( $values ) ? $values : [] ), 'strlen' ) );
+			$values = array_values( Text::filled( array_map( 'strval', is_array( $values ) ? $values : [] ) ) );
 			$label  = wc_attribute_label( $attribute->get_name(), $product );
 			if ( $attribute->get_variation() && $product->is_type( 'variable' ) ) {
 				$tiers[ sanitize_title( $attribute->get_name() ) ] = [

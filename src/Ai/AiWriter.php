@@ -242,7 +242,7 @@ Trả về JSON: {"issues": [{"level": "bad" hoặc "warn", "text": "mô tả ng
 		foreach ( $units as $unit ) {
 			$out[] = implode( ' / ', $unit['options'] );
 		}
-		return implode( '; ', array_filter( $out, 'strlen' ) );
+		return implode( '; ', Text::filled( $out ) );
 	}
 
 	/**

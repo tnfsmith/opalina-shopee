@@ -1,0 +1,579 @@
+<?php
+/**
+ * "Ghép 2 sàn": what is on Shopee, what is on WooCommerce, what is missing where, and the drafts that fill the gaps.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Admin\Pages;
+
+use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Catalog\DraftRepository;
+use Opalina\ShopeeSync\Catalog\Health;
+use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
+use Opalina\ShopeeSync\Catalog\Text;
+use Opalina\ShopeeSync\Catalog\WooCatalog;
+use Opalina\ShopeeSync\Db\ProductRepository;
+use Opalina\ShopeeSync\Stock\StockList;
+use Opalina\ShopeeSync\Stock\StockRepository;
+use Opalina\ShopeeSync\Support\Money;
+
+defined( 'ABSPATH' ) || exit;
+
+final class CatalogPage extends BasePage {
+
+	const SLUG = 'opl-shopee-catalog';
+
+	const PER_PAGE = 30;
+
+	const VIEWS = [
+		''         => 'So sánh 2 sàn',
+		'drafts'   => 'Bản nháp',
+		'standard' => 'Tiêu chuẩn và kiểm tra',
+	];
+
+	const TONES = [
+		Matcher::BAD  => 'bad',
+		Matcher::WARN => 'warn',
+		Matcher::INFO => 'muted',
+	];
+
+	/** @var int */
+	private $shop_id = 0;
+
+	public function render(): void {
+		$this->guard( Caps::MANAGE );
+		Html::page_start( 'Shopee – Ghép 2 sàn', 'Shopee ⇄ WooCommerce' );
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			echo '<div class="opl-empty"><h2>Chưa kết nối shop</h2><p>Vào <a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '">Cài đặt</a> để kết nối shop Shopee trước.</p></div>';
+			Html::page_end();
+			return;
+		}
+		$this->shop_id = (int) $shop['shop_id'];
+		$blocker       = $this->plugin->sync_blocker();
+		if ( '' !== $blocker ) {
+			echo '<div class="notice notice-warning inline"><p><strong>Chưa soạn hay tạo được sản phẩm:</strong> ' . esc_html( $blocker ) . '</p></div>';
+		}
+		$drafts = ( new DraftRepository() )->all( $this->shop_id );
+		$view   = self::param( 'view' );
+		$this->tabs( $view, $drafts );
+		switch ( $view ) {
+			case 'drafts':
+				$this->drafts( $drafts );
+				break;
+			case 'draft':
+				( new CatalogDraftForm( $this->plugin ) )->render( $this->shop_id, (int) self::param( 'id' ) );
+				break;
+			case 'link':
+				$this->link();
+				break;
+			case 'standard':
+				$this->health();
+				$this->standard();
+				break;
+			default:
+				$this->compare( $drafts );
+		}
+		Html::page_end();
+	}
+
+	private static function param( string $name ): string {
+		return isset( $_GET[ $name ] ) && is_scalar( $_GET[ $name ] ) ? sanitize_text_field( wp_unslash( $_GET[ $name ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $drafts DraftRepository::all().
+	 */
+	private function tabs( string $view, array $drafts ): void {
+		$waiting = count(
+			array_filter(
+				$drafts,
+				static function ( array $draft ): bool {
+					return in_array( $draft['state'], [ DraftRepository::DRAFT, DraftRepository::ERROR ], true );
+				}
+			)
+		);
+		$current = 'draft' === $view ? 'drafts' : ( isset( self::VIEWS[ $view ] ) ? $view : '' );
+		echo '<nav class="nav-tab-wrapper opl-tabs">';
+		foreach ( self::VIEWS as $slug => $label ) {
+			$label .= 'drafts' === $slug && $waiting ? ' (' . $waiting . ')' : '';
+			echo '<a class="nav-tab' . ( $slug === $current ? ' nav-tab-active' : '' ) . '" href="' . esc_url( Html::url( self::SLUG, '' === $slug ? [] : [ 'view' => $slug ] ) ) . '">' . esc_html( $label ) . '</a>';
+		}
+		echo '</nav>';
+	}
+
+	/**
+	 * @return array<int,array<string,mixed>> Matcher::rows() of the shop.
+	 */
+	private function rows(): array {
+		return Matcher::rows( ( new ShopeeCatalog() )->items( $this->shop_id ), ( new WooCatalog() )->products() );
+	}
+
+	/* ---------- So sánh ---------- */
+
+	/**
+	 * @param array<int,array<string,mixed>> $drafts DraftRepository::all().
+	 */
+	private function compare( array $drafts ): void {
+		$all    = $this->rows();
+		$counts = Matcher::counts( $all );
+		$group  = self::param( 'group' );
+		$group  = isset( Matcher::GROUPS[ $group ] ) || 'issues' === $group ? $group : '';
+		$search = self::param( 's' );
+		$rows   = self::filter( $all, $group, $search );
+		$total  = count( $rows );
+		$pages  = max( 1, (int) ceil( $total / self::PER_PAGE ) );
+		$page   = min( max( 1, (int) self::param( 'paged' ) ), $pages );
+		$hints  = [
+			Matcher::SHOPEE  => 'Kéo về để soạn bài trên website',
+			Matcher::WOO     => 'Đưa lên để soạn bài trên Shopee',
+			Matcher::PARTIAL => 'Thiếu phân loại hoặc SKU lệch',
+			Matcher::LINKED  => 'Mọi SKU có ở cả hai sàn',
+		];
+		echo '<div class="opl-kpis">';
+		foreach ( Matcher::GROUPS as $slug => $label ) {
+			Html::kpi( $label, '<a href="' . esc_url( Html::url( self::SLUG, [ 'group' => $slug ] ) ) . '">' . Html::number( $counts[ $slug ] ) . '</a>', $hints[ $slug ] );
+		}
+		echo '</div><div class="opl-card"><h2>Sản phẩm của hai sàn</h2>';
+		echo '<p>Hai sản phẩm được coi là một khi <strong>SKU giống nhau</strong>. Bấm "Kéo về Woo" hoặc "Đưa lên Shopee" chỉ tạo <strong>bản nháp</strong> để xem và sửa; duyệt xong mới tạo sản phẩm thật.</p>';
+
+		echo '<form method="get" class="opl-filter"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '"><select name="group"><option value="">Tất cả (' . count( $all ) . ')</option>';
+		foreach ( Matcher::GROUPS as $slug => $label ) {
+			echo '<option value="' . esc_attr( $slug ) . '"' . selected( $group, $slug, false ) . '>' . esc_html( $label . ' (' . $counts[ $slug ] . ')' ) . '</option>';
+		}
+		echo '<option value="issues"' . selected( $group, 'issues', false ) . '>Cần sửa (' . count( self::filter( $all, 'issues', '' ) ) . ')</option>';
+		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID"> ';
+		submit_button( 'Lọc', 'secondary', '', false );
+		echo '</form>';
+
+		$state = [];
+		foreach ( $drafts as $draft ) {
+			$state[ $draft['direction'] . ':' . $draft['source_id'] ] = $draft;
+		}
+		$ai = $this->plugin->ai()->ready();
+		Html::form_start( 'opl_shopee_catalog_queue' );
+		echo '<table class="widefat striped opl-catalog"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Trên Shopee</th><th>Trên Woo</th><th>Khác biệt</th><th>Việc cần làm</th></tr></thead><tbody>';
+		foreach ( array_slice( $rows, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE ) as $row ) {
+			$this->row( $row, $state, $ai );
+		}
+		if ( ! $rows ) {
+			echo '<tr><td colspan="5">Không có sản phẩm nào. Nếu shop vừa kết nối, hãy bấm "Cập nhật danh sách" bên dưới.</td></tr>';
+		}
+		echo '</tbody></table><div class="tablenav"><div class="alignleft actions">';
+		echo '<label><input type="checkbox" name="ai" value="1"' . checked( $ai, true, false ) . disabled( $ai, false, false ) . '> Nhờ AI viết bài theo mẫu</label> ';
+		self::button( 'op', 'to_woo', 'Kéo các dòng đã chọn về Woo' );
+		self::button( 'op', 'to_shopee', 'Đưa các dòng đã chọn lên Shopee' );
+		if ( $ai ) {
+			self::button( 'op', 'audit', 'Nhờ AI rà soát các dòng đã chọn' );
+		} else {
+			echo '<a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '">Cấu hình AI</a>';
+		}
+		echo '</div>';
+		self::pager( $page, $pages, $total );
+		echo '</div></form>';
+
+		Html::form_start( 'opl_shopee_run_job', 'opl-inline' );
+		echo '<input type="hidden" name="job" value="products-full"><input type="hidden" name="back" value="catalog">';
+		submit_button( 'Cập nhật danh sách từ Shopee', 'secondary', '', false );
+		echo '</form></div>';
+	}
+
+	private static function pager( int $page, int $pages, int $total ): void {
+		if ( $pages < 2 ) {
+			return;
+		}
+		$links = paginate_links(
+			[
+				'base'    => add_query_arg( 'paged', '%#%' ),
+				'format'  => '',
+				'current' => $page,
+				'total'   => $pages,
+			]
+		);
+		echo '<div class="tablenav-pages"><span class="displaying-num">' . esc_html( number_format_i18n( $total ) ) . ' sản phẩm</span> ' . wp_kses_post( (string) $links ) . '</div>';
+	}
+
+	private static function button( string $name, string $value, string $label, string $class = 'button' ): void {
+		echo '<button type="submit" class="' . esc_attr( $class ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">' . esc_html( $label ) . '</button> ';
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows  Matcher::rows().
+	 * @param string                         $group A group, "issues" or ''.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function filter( array $rows, string $group, string $search ): array {
+		$search = Text::fold( $search );
+		return array_values(
+			array_filter(
+				$rows,
+				static function ( array $row ) use ( $group, $search ): bool {
+					if ( 'issues' === $group ? ! array_intersect( [ Matcher::BAD, Matcher::WARN ], array_column( $row['issues'], 'level' ) ) : '' !== $group && $group !== $row['group'] ) {
+						return false;
+					}
+					if ( '' === $search ) {
+						return true;
+					}
+					$text = '';
+					foreach ( [ $row['item'], $row['product'] ] as $side ) {
+						$text .= $side ? ' ' . $side['id'] . ' ' . $side['name'] . ' ' . implode( ' ', array_column( $side['units'], 'sku' ) ) : '';
+					}
+					return false !== strpos( Text::fold( $text ), $search );
+				}
+			)
+		);
+	}
+
+	/**
+	 * @param array<string,mixed>               $row    Matcher row.
+	 * @param array<string,array<string,mixed>> $drafts "direction:source" => draft.
+	 */
+	private function row( array $row, array $drafts, bool $ai ): void {
+		$item    = $row['item'];
+		$product = $row['product'];
+		$key     = $item ? 'item:' . $item['id'] : 'product:' . $product['id'];
+		echo '<tr><th class="check-column"><input type="checkbox" name="rows[]" value="' . esc_attr( $key ) . '"></th><td>';
+		if ( $item ) {
+			echo '' !== $item['image'] ? '<img class="opl-thumb" loading="lazy" alt="" src="' . esc_url( $item['image'] ) . '">' : '';
+			echo '<strong>' . esc_html( $item['name'] ) . '</strong><br><small class="opl-muted">ID ' . esc_html( (string) $item['id'] ) . '</small>';
+			self::units( $item['units'], $row['missing_woo'], 'Woo chưa có SKU này' );
+		} elseif ( $row['guess'] ) {
+			echo '<span class="opl-muted">Chưa có. Có thể là:</span><br>' . esc_html( $row['guess']['name'] );
+		} else {
+			echo '<span class="opl-muted">Chưa có</span>';
+		}
+		echo '</td><td>';
+		if ( $product ) {
+			echo '<a href="' . esc_url( (string) get_edit_post_link( $product['id'] ) ) . '"><strong>' . esc_html( $product['name'] ) . '</strong></a>';
+			echo '<br><small class="opl-muted">#' . esc_html( (string) $product['id'] ) . ( $row['others'] ? ' và ' . (int) $row['others'] . ' sản phẩm khác' : '' ) . '</small>';
+			self::units( $product['units'], $row['missing_shopee'], 'Shopee chưa có SKU này' );
+		} elseif ( $row['guess'] ) {
+			echo '<span class="opl-muted">Chưa có. Có thể là:</span><br>' . esc_html( $row['guess']['name'] );
+		} else {
+			echo '<span class="opl-muted">Chưa có</span>';
+		}
+		echo '</td><td>';
+		self::issues( $row['issues'] );
+		echo '</td><td class="opl-todo">';
+		$this->todo( $row, $drafts, $ai );
+		echo '</td></tr>';
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $units   Units of one side.
+	 * @param array<int,array<string,mixed>> $missing Those the other side does not have.
+	 */
+	private static function units( array $units, array $missing, string $hint ): void {
+		$gone = array_column( $missing, 'id' );
+		echo '<ul class="opl-units">';
+		foreach ( array_slice( $units, 0, 12 ) as $unit ) {
+			$facts = array_filter(
+				[
+					$unit['name'],
+					null === $unit['price'] ? '' : Money::format( $unit['price'] ),
+					null === $unit['stock'] ? 'không quản lý tồn' : 'tồn ' . $unit['stock'],
+				]
+			);
+			echo '<li' . ( in_array( $unit['id'], $gone, true ) ? ' class="opl-bad" title="' . esc_attr( $hint ) . '"' : '' ) . '><code>' . esc_html( '' !== $unit['sku'] ? $unit['sku'] : 'chưa có SKU' ) . '</code> <small>' . esc_html( implode( ' · ', $facts ) ) . '</small></li>';
+		}
+		if ( count( $units ) > 12 ) {
+			echo '<li><small>và ' . (int) ( count( $units ) - 12 ) . ' phân loại khác</small></li>';
+		}
+		echo '</ul>';
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $issues Issues.
+	 */
+	public static function issues( array $issues, int $open = 3 ): void {
+		if ( ! $issues ) {
+			echo '<span class="opl-muted">Không có</span>';
+			return;
+		}
+		$order = array_flip( array_keys( self::TONES ) );
+		usort(
+			$issues,
+			static function ( array $a, array $b ) use ( $order ): int {
+				return ( $order[ $a['level'] ] ?? 9 ) <=> ( $order[ $b['level'] ] ?? 9 );
+			}
+		);
+		$labels = [
+			Matcher::BAD  => 'Phải sửa',
+			Matcher::WARN => 'Kiểm tra',
+			Matcher::INFO => 'Khác nhau',
+		];
+		foreach ( [ array_slice( $issues, 0, $open ), array_slice( $issues, $open ) ] as $i => $part ) {
+			if ( ! $part ) {
+				continue;
+			}
+			echo $i ? '<details><summary>' . count( $part ) . ' mục nữa</summary>' : '';
+			echo '<ul class="opl-issues">';
+			foreach ( $part as $issue ) {
+				echo '<li>' . wp_kses_post( Html::badge( $labels[ $issue['level'] ] ?? '', self::TONES[ $issue['level'] ] ?? '' ) ) . ' ' . esc_html( (string) $issue['text'] ) . '</li>';
+			}
+			echo '</ul>' . ( $i ? '</details>' : '' );
+		}
+	}
+
+	/**
+	 * @param array<string,mixed>               $row    Matcher row.
+	 * @param array<string,array<string,mixed>> $drafts "direction:source" => draft.
+	 */
+	private function todo( array $row, array $drafts, bool $ai ): void {
+		$item    = $row['item'];
+		$product = $row['product'];
+		$guess   = $row['guess']['id'] ?? 0;
+		$found   = [];
+		if ( $item ) {
+			$found[] = $drafts[ DraftRepository::TO_WOO . ':' . $item['id'] ] ?? null;
+			$found[] = $drafts[ DraftRepository::AUDIT . ':' . $item['id'] ] ?? null;
+		}
+		if ( $product ) {
+			$found[] = $drafts[ DraftRepository::TO_SHOPEE . ':' . $product['id'] ] ?? null;
+		}
+		$open = false;
+		foreach ( array_filter( $found ) as $draft ) {
+			$open = $open || ( DraftRepository::AUDIT !== $draft['direction'] && DraftRepository::DONE !== $draft['state'] );
+			echo '<p><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . '</a> ' . wp_kses_post( self::state( $draft ) ) . '</p>';
+		}
+		if ( $open ) {
+			return;
+		}
+		switch ( $row['group'] ) {
+			case Matcher::SHOPEE:
+				self::button( 'one', 'to_woo:item:' . $item['id'], 'Kéo về Woo', 'button button-primary' );
+				self::link_to( $item['id'], $guess, 'Ghép với sản phẩm có sẵn' );
+				return;
+			case Matcher::WOO:
+				self::button( 'one', 'to_shopee:product:' . $product['id'], 'Đưa lên Shopee', 'button button-primary' );
+				self::link_to( $guess, $product['id'], 'Ghép với sản phẩm có sẵn' );
+				return;
+			case Matcher::PARTIAL:
+				self::link_to( $item['id'], $product['id'], 'Xem và sửa SKU' );
+				if ( $row['missing_woo'] ) {
+					self::button( 'one', 'add:item:' . $item['id'], 'Thêm ' . count( $row['missing_woo'] ) . ' phân loại vào Woo' );
+				}
+				return;
+		}
+		self::link_to( $item['id'], $product['id'], 'Xem SKU' );
+		if ( $ai ) {
+			self::button( 'one', 'audit:item:' . $item['id'], 'AI rà soát' );
+		}
+	}
+
+	private static function link_to( int $item_id, int $product_id, string $label ): void {
+		$args = array_filter(
+			[
+				'view'    => 'link',
+				'item'    => $item_id,
+				'product' => $product_id,
+			]
+		);
+		echo '<a class="button" href="' . esc_url( Html::url( self::SLUG, $args ) ) . '">' . esc_html( $label ) . '</a> ';
+	}
+
+	public static function draft_url( int $id ): string {
+		return Html::url(
+			self::SLUG,
+			[
+				'view' => 'draft',
+				'id'   => $id,
+			]
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $draft Draft.
+	 */
+	public static function state( array $draft ): string {
+		[ $label, $tone ] = DraftRepository::STATES[ $draft['state'] ] ?? [ (string) $draft['state'], '' ];
+		if ( DraftRepository::WAIT === $draft['state'] ) {
+			$label = [
+				DraftRepository::PREPARE => 'Đang soạn',
+				DraftRepository::WRITE   => 'AI đang làm',
+				DraftRepository::CREATE  => 'Đang tạo',
+			][ $draft['task'] ] ?? $label;
+		} elseif ( DraftRepository::AUDIT === $draft['direction'] && DraftRepository::DONE === $draft['state'] ) {
+			$bad   = count( $draft['issues'] );
+			$label = $bad ? $bad . ' điểm lệch' : 'Không lệch';
+			$tone  = $bad ? 'warn' : 'ok';
+		}
+		return Html::badge( $label, $tone );
+	}
+
+	/* ---------- Bản nháp ---------- */
+
+	/**
+	 * @param array<int,array<string,mixed>> $drafts DraftRepository::all().
+	 */
+	private function drafts( array $drafts ): void {
+		$busy = in_array( DraftRepository::WAIT, array_column( $drafts, 'state' ), true );
+		echo '<div class="opl-card"' . ( $busy ? ' data-opl-refresh="10"' : '' ) . '><h2>Bản nháp và kết quả</h2>';
+		echo '<p class="opl-muted">Mỗi bản nháp soạn mất khoảng nửa phút, có AI thì vài phút. Các bản nháp chạy lần lượt ở nền; có thể đóng trang này.</p>';
+		echo '<table class="widefat striped"><thead><tr><th>Sản phẩm</th><th>Hướng</th><th>Trạng thái</th><th>Phải sửa</th><th>Cập nhật</th><th></th></tr></thead><tbody>';
+		foreach ( $drafts as $draft ) {
+			$bad = count( array_keys( array_column( $draft['issues'], 'level' ), Matcher::BAD, true ) );
+			echo '<tr><td><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '"><strong>' . esc_html( (string) $draft['title'] ) . '</strong></a>';
+			if ( '' !== (string) $draft['error'] ) {
+				echo '<br><small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>';
+			}
+			echo '</td><td>' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ?? '' ) . '</td><td>' . wp_kses_post( self::state( $draft ) ) . '</td><td>' . ( $bad ? '<span class="opl-bad">' . (int) $bad . '</span>' : '—' ) . '</td><td>' . Html::date( $draft['updated_at'], 'd/m H:i' ) . '</td><td>';
+			self::draft_buttons( $draft );
+			echo '</td></tr>';
+		}
+		if ( ! $drafts ) {
+			echo '<tr><td colspan="6">Chưa có bản nháp nào. Chọn sản phẩm ở tab So sánh 2 sàn.</td></tr>';
+		}
+		echo '</tbody></table></div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $draft Draft.
+	 */
+	public static function draft_buttons( array $draft ): void {
+		if ( DraftRepository::ERROR === $draft['state'] ) {
+			Html::form_start( 'opl_shopee_catalog_draft', 'opl-inline' );
+			echo '<input type="hidden" name="id" value="' . (int) $draft['id'] . '">';
+			self::button( 'go', 'retry', 'Thử lại', 'button button-small' );
+			echo '</form>';
+		}
+		if ( DraftRepository::WAIT === $draft['state'] ) {
+			return;
+		}
+		Html::form_start( 'opl_shopee_catalog_draft', 'opl-inline' );
+		echo '<input type="hidden" name="id" value="' . (int) $draft['id'] . '">';
+		echo '<button type="submit" class="button button-small" name="go" value="delete" onclick="return confirm(\'Xóa bản nháp này? Sản phẩm đã tạo trên Woo hoặc Shopee vẫn còn.\');">Xóa</button></form>';
+	}
+
+	/* ---------- Ghép SKU ---------- */
+
+	private function link(): void {
+		$items    = ( new ShopeeCatalog() )->items( $this->shop_id );
+		$products = ( new WooCatalog() )->products();
+		$item     = $items[ (int) self::param( 'item' ) ] ?? null;
+		$product  = $products[ (int) self::param( 'product' ) ] ?? null;
+
+		echo '<div class="opl-card"><h2>Ghép một sản phẩm Shopee với một sản phẩm Woo</h2>';
+		echo '<p>Dùng khi cùng một sản phẩm đã có ở cả hai sàn nhưng SKU khác nhau hoặc còn trống.</p>';
+		echo '<form method="get" class="opl-filter"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '"><input type="hidden" name="view" value="link">';
+		self::chooser( 'item', 'Shopee', $items, $item['id'] ?? 0 );
+		self::chooser( 'product', 'Woo', $products, $product['id'] ?? 0 );
+		submit_button( 'Xem', 'secondary', '', false );
+		echo '</form>';
+		if ( ! $item || ! $product ) {
+			echo '<p class="opl-muted">Chọn đủ hai sản phẩm rồi bấm Xem.</p></div>';
+			return;
+		}
+		if ( Text::sizes_differ( $item['name'], $product['name'] ) ) {
+			echo '<div class="notice notice-error inline"><p>Kích thước trong hai tên khác nhau. Kiểm tra kỹ trước khi ghép, đây có thể là hai sản phẩm khác nhau.</p></div>';
+		}
+		$pairs  = Matcher::pair_units( $item['units'], $product['units'] );
+		$chosen = [];
+		foreach ( ( new StockRepository() )->catalog( $this->shop_id ) as $row ) {
+			if ( (int) $row['item_id'] === $item['id'] && null !== $row['sync_id'] ) {
+				$chosen[] = (int) $row['model_id'];
+			}
+		}
+		Html::form_start( 'opl_shopee_catalog_link' );
+		echo '<input type="hidden" name="item" value="' . (int) $item['id'] . '"><input type="hidden" name="product" value="' . (int) $product['id'] . '">';
+		echo '<table class="widefat striped"><thead><tr><th>Phân loại Shopee</th><th>SKU Shopee</th><th>Là phân loại Woo nào</th><th class="num">Tồn Shopee</th></tr></thead><tbody>';
+		foreach ( $item['units'] as $unit ) {
+			echo '<tr><td>' . esc_html( '' !== $unit['name'] ? $unit['name'] : 'Không có phân loại' ) . ( in_array( $unit['id'], $chosen, true ) ? ' ' . wp_kses_post( Html::badge( 'Đang đồng bộ tồn', 'ok' ) ) : '' ) . '</td><td><code>' . esc_html( '' !== $unit['own_sku'] ? $unit['own_sku'] : 'trống' ) . '</code></td><td><select name="pairs[' . (int) $unit['id'] . ']"><option value="0">Bỏ qua</option>';
+			foreach ( $product['units'] as $other ) {
+				$label = ( '' !== $other['name'] ? $other['name'] : 'Sản phẩm' ) . ' – ' . ( '' !== $other['sku'] ? $other['sku'] : 'chưa có SKU' ) . ' – ' . ( null === $other['stock'] ? 'không quản lý tồn' : 'tồn ' . $other['stock'] );
+				echo '<option value="' . (int) $other['id'] . '"' . selected( $pairs[ $unit['id'] ] ?? 0, $other['id'], false ) . '>' . esc_html( $label ) . '</option>';
+			}
+			echo '</select></td><td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>';
+		}
+		echo '</tbody></table><div class="opl-actions"><p><strong>SKU nào là đúng?</strong> Bên kia sẽ được sửa theo.</p>';
+		echo '<p><label><input type="radio" name="keep" value="woo" checked> SKU của Woo (ghi lên Shopee; phân loại Woo chưa có SKU thì lấy của Shopee)</label><br>';
+		echo '<label><input type="radio" name="keep" value="shopee"> SKU của Shopee (ghi vào Woo; phân loại Shopee chưa có SKU thì lấy của Woo)</label></p>';
+		echo '<p><label><input type="checkbox" name="manage_stock" value="1" checked> Phân loại Woo chưa quản lý tồn thì bật lên, lấy số đang có trên Shopee</label><br>';
+		echo '<label><input type="checkbox" name="link_stock" value="1" checked> Chọn các SKU này vào đồng bộ tồn kho</label></p>';
+		submit_button( 'Ghép hai sản phẩm', 'primary', '', false, [ 'onclick' => "return confirm('Sửa SKU cho khớp theo lựa chọn này? Giá, tên và mô tả không đổi.');" ] );
+		echo '<p class="description">Đổi SKU trên Shopee thì báo cáo kế toán dùng SKU mới cho các đơn đặt từ lúc đó. Đơn cũ giữ SKU cũ.</p></div></form></div>';
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $list Items or products.
+	 */
+	private static function chooser( string $name, string $label, array $list, int $current ): void {
+		echo '<label>' . esc_html( $label ) . ' <select name="' . esc_attr( $name ) . '" class="opl-wide"><option value="">Chọn sản phẩm</option>';
+		foreach ( $list as $id => $row ) {
+			echo '<option value="' . (int) $id . '"' . selected( $current, $id, false ) . '>' . esc_html( Text::clip( $row['name'], 80 ) . ( '' !== $row['sku'] ? ' – ' . $row['sku'] : '' ) ) . '</option>';
+		}
+		echo '</select></label> ';
+	}
+
+	/* ---------- Tiêu chuẩn ---------- */
+
+	private function health(): void {
+		$settings = $this->plugin->settings();
+		$shop     = $this->plugin->connected_shop();
+		$full     = $shop ? $this->plugin->state()->get( $shop['env'], $shop['shop_id'], 'products_full' ) : [];
+		$stats    = ( new StockRepository() )->stats( $this->shop_id );
+		$checks   = Health::check(
+			$this->rows(),
+			[
+				'blocker'      => $this->plugin->sync_blocker(),
+				'manage_stock' => 'yes' === get_option( 'woocommerce_manage_stock' ),
+				'currency'     => get_woocommerce_currency(),
+				'synced_at'    => (int) ( $full['last_full_at'] ?? 0 ),
+				'stock_sync'   => (bool) $settings->get( 'stock_sync' ),
+				'chosen'       => (int) $stats['enabled'],
+				'ruled'        => count( StockList::filter( ( new StockList() )->rows( $this->shop_id, 0 ), 'rule' ) ),
+				'template'     => (int) $settings->get( 'catalog_template' ),
+				'ai_ready'     => $this->plugin->ai()->ready(),
+			],
+			time()
+		);
+		$links    = [
+			'settings' => [ Html::url( SettingsPage::SLUG ), 'Mở Cài đặt' ],
+			'woo'      => [ admin_url( 'admin.php?page=wc-settings&tab=products&section=inventory' ), 'Mở cài đặt WooCommerce' ],
+			'products' => [ Html::url( self::SLUG ), 'Cập nhật danh sách' ],
+			'stock'    => [ Html::url( StockPage::SLUG ), 'Mở Tồn kho' ],
+			'ai'       => [ Html::url( AiPage::SLUG ), 'Mở Cấu hình AI' ],
+			'standard' => [ '#opl-standard', 'Chọn bên dưới' ],
+			'issues'   => [ Html::url( self::SLUG, [ 'group' => 'issues' ] ), 'Xem các dòng cần sửa' ],
+		];
+		echo '<div class="opl-card"><h2>Kiểm tra cấu hình hai sàn</h2><table class="widefat striped"><tbody>';
+		foreach ( $checks as $check ) {
+			$badge = [
+				Health::OK   => [ 'Đạt', 'ok' ],
+				Health::WARN => [ 'Nên xem', 'warn' ],
+				Health::BAD  => [ 'Phải sửa', 'bad' ],
+			][ $check['level'] ];
+			$link  = isset( Matcher::GROUPS[ $check['fix'] ] ) ? [ Html::url( self::SLUG, [ 'group' => $check['fix'] ] ), 'Xem danh sách' ] : ( $links[ $check['fix'] ] ?? null );
+			echo '<tr><td>' . wp_kses_post( Html::badge( $badge[0], $badge[1] ) ) . '</td><th scope="row">' . esc_html( $check['label'] ) . '</th><td>' . esc_html( $check['text'] ) . '</td><td>' . ( $link ? '<a href="' . esc_url( $link[0] ) . '">' . esc_html( $link[1] ) . '</a>' : '' ) . '</td></tr>';
+		}
+		echo '</tbody></table></div>';
+	}
+
+	private function standard(): void {
+		$settings = $this->plugin->settings();
+		$products = array_filter(
+			( new WooCatalog() )->products(),
+			static function ( array $product ): bool {
+				return 'publish' === $product['status'];
+			}
+		);
+		echo '<div class="opl-card" id="opl-standard"><h2>Tiêu chuẩn khi soạn sản phẩm</h2>';
+		Html::form_start( 'opl_shopee_catalog_settings' );
+		echo '<table class="form-table"><tbody><tr><th scope="row"><label for="opl-template">Sản phẩm mẫu trên website</label></th><td><select id="opl-template" name="catalog_template" class="opl-wide"><option value="0">Tự chọn sản phẩm giống nhất</option>';
+		foreach ( $products as $id => $product ) {
+			echo '<option value="' . (int) $id . '"' . selected( (int) $settings->get( 'catalog_template' ), $id, false ) . '>' . esc_html( $product['name'] ) . '</option>';
+		}
+		echo '</select><p class="description">Sản phẩm kéo về từ Shopee lấy theo mẫu này: danh mục, thuộc tính, thương hiệu, thẻ, đoạn Cam kết và Hướng dẫn bảo quản, cách viết SEO.</p></td></tr>';
+		echo '<tr><th scope="row">Giá đưa lên Shopee</th><td><select name="shopee_price"><option value="sale"' . selected( $settings->get( 'shopee_price' ), 'sale', false ) . '>Giá đang bán trên web</option><option value="regular"' . selected( $settings->get( 'shopee_price' ), 'regular', false ) . '>Giá gốc trên web</option></select> cộng thêm <input type="number" min="0" max="100" class="small-text" name="shopee_price_percent" value="' . esc_attr( (string) $settings->get( 'shopee_price_percent' ) ) . '"> %<p class="description">Cộng thêm để bù phí sàn, làm tròn lên nghìn đồng. Chỉ dùng cho sản phẩm mới; giá sản phẩm đang bán trên Shopee không bao giờ bị sửa.</p></td></tr>';
+		echo '<tr><th scope="row">Gói hàng mặc định</th><td><input type="number" min="1" max="50000" class="small-text" name="shopee_weight" value="' . esc_attr( (string) $settings->get( 'shopee_weight' ) ) . '"> gam, ';
+		foreach ( [ 'shopee_length', 'shopee_width', 'shopee_height' ] as $i => $key ) {
+			echo ( $i ? ' × ' : '' ) . '<input type="number" min="1" max="200" class="small-text" name="' . esc_attr( $key ) . '" value="' . esc_attr( (string) $settings->get( $key ) ) . '">';
+		}
+		echo ' cm (dài × rộng × cao)<p class="description">Dùng khi sản phẩm Woo và sản phẩm Shopee tương tự đều chưa có số này.</p></td></tr></tbody></table>';
+		submit_button( 'Lưu tiêu chuẩn' );
+		echo '</form></div>';
+	}
+}

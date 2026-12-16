@@ -22,7 +22,6 @@ use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Export\Xlsx;
-use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
@@ -38,7 +37,7 @@ use Opalina\ShopeeSync\Sync\StateStore;
 
 defined( 'ABSPATH' ) || exit;
 
-final class Actions {
+final class Actions extends FormHandler {
 
 	const EXPORT_TYPES = [
 		'orders'      => 'don-hang',
@@ -47,13 +46,6 @@ final class Actions {
 		'products'    => 'san-pham',
 		'returns'     => 'tra-hang',
 	];
-
-	/** @var Plugin */
-	private $plugin;
-
-	public function __construct( Plugin $plugin ) {
-		$this->plugin = $plugin;
-	}
 
 	public function register(): void {
 		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
@@ -130,15 +122,16 @@ final class Actions {
 		if ( '' === $hook ) {
 			$this->back( 'error', 'Tác vụ không hợp lệ.', 'sync' );
 		}
+		$back   = isset( $_POST['back'] ) && 'catalog' === $_POST['back'] ? 'catalog' : 'sync'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$result = $this->plugin->scheduler()->run( $hook );
 		$status = $this->plugin->scheduler()->status( $hook );
 		$label  = Scheduler::LABELS[ $hook ];
 		if ( true === $result ) {
-			$this->back( 'success', $label . ': đã chạy xong.', 'sync' );
+			$this->back( 'success', $label . ': đã chạy xong.', $back );
 		} elseif ( false === $result ) {
-			$this->back( 'success', $label . ': đã chạy một lượt, phần còn lại sẽ tiếp tục chạy nền.', 'sync' );
+			$this->back( 'success', $label . ': đã chạy một lượt, phần còn lại sẽ tiếp tục chạy nền.', $back );
 		}
-		$this->back( 'error', $label . ': ' . ( $status['message'] ?? 'không chạy được.' ), 'sync' );
+		$this->back( 'error', $label . ': ' . ( $status['message'] ?? 'không chạy được.' ), $back );
 	}
 
 	public function requeue_escrow(): void {
@@ -685,30 +678,5 @@ final class Actions {
 			}
 		}
 		return $pairs;
-	}
-
-	private function guard( string $action ): void {
-		if ( ! Caps::can_manage() ) {
-			wp_die( 'Bạn không có quyền thực hiện thao tác này.', 'Opalina Shopee Sync', [ 'response' => 403 ] );
-		}
-		check_admin_referer( $action );
-	}
-
-	/**
-	 * @return never
-	 */
-	private function back_to( string $type, string $message, string $url ): void {
-		Notice::add( $type, $message );
-		wp_safe_redirect( $url );
-		exit;
-	}
-
-	/**
-	 * @return never
-	 */
-	private function back( string $type, string $message, string $page ): void {
-		Notice::add( $type, $message );
-		wp_safe_redirect( Html::url( Admin::SLUG . '-' . $page ) );
-		exit;
 	}
 }

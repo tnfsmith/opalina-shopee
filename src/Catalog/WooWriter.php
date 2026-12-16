@@ -60,7 +60,7 @@ final class WooWriter {
 			throw new SyncException( 'Sản phẩm Woo #' . $progress['product_id'] . ' đã bị xóa. Hãy xóa bản nháp này rồi soạn lại.' );
 		}
 		$urls = $add ? [] : $data['images'];
-		$urls = array_values( array_unique( array_filter( array_merge( $urls, array_column( $data['units'], 'image' ) ), 'strlen' ) ) );
+		$urls = array_values( array_unique( Text::filled( array_merge( $urls, array_column( $data['units'], 'image' ) ) ) ) );
 		$alt  = self::alt( $add ? $product->get_name() : $data['name'] );
 		foreach ( $urls as $i => $url ) {
 			if ( isset( $progress['images'][ $url ] ) ) {
@@ -106,7 +106,7 @@ final class WooWriter {
 			return (int) $found[0];
 		}
 		$data = $draft['data'];
-		foreach ( array_filter( array_merge( [ $data['sku'] ], array_column( $data['units'], 'sku' ) ), 'strlen' ) as $sku ) {
+		foreach ( Text::filled( array_merge( [ $data['sku'] ], array_column( $data['units'], 'sku' ) ) ) as $sku ) {
 			$used = wc_get_product_id_by_sku( $sku );
 			if ( $used ) {
 				throw new SyncException( 'SKU ' . $sku . ' đã có ở sản phẩm Woo #' . $used . '. Nếu là cùng một sản phẩm, hãy dùng "Ghép với sản phẩm có sẵn" thay vì tạo mới.' );

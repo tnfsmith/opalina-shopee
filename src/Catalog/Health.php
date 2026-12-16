@@ -1,0 +1,121 @@
+<?php
+/**
+ * Is everything set up so that products, SKUs and stock stay the same on both platforms? (pure function)
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Health {
+
+	const OK   = 'ok';
+	const WARN = 'warn';
+	const BAD  = 'bad';
+
+	/**
+	 * @param array<int,array<string,mixed>>                                                                                                          $rows  Matcher::rows().
+	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool} $state How the website is set up.
+	 * @return array<int,array{level:string,label:string,text:string,fix:string}> fix names what to open: settings, woo,
+	 *         products, stock, ai, standard, a group of Matcher::GROUPS, or ''.
+	 */
+	public static function check( array $rows, array $state, int $now ): array {
+		$n      = self::count( $rows );
+		$groups = Matcher::counts( $rows );
+		$out    = [];
+		$add    = static function ( string $level, string $label, string $text, string $fix = '' ) use ( &$out ): void {
+			$out[] = [
+				'level' => $level,
+				'label' => $label,
+				'text'  => $text,
+				'fix'   => $fix,
+			];
+		};
+
+		$add( '' === $state['blocker'] ? self::OK : self::BAD, 'Kết nối Shopee', '' === $state['blocker'] ? 'Đang kết nối.' : $state['blocker'], '' === $state['blocker'] ? '' : 'settings' );
+		if ( $state['synced_at'] < $now - 2 * DAY_IN_SECONDS ) {
+			$add( self::WARN, 'Danh sách sản phẩm Shopee', $state['synced_at'] ? 'Lần quét toàn bộ gần nhất đã quá 2 ngày.' : 'Chưa quét toàn bộ lần nào, bảng so sánh có thể thiếu.', 'products' );
+		} else {
+			$add( self::OK, 'Danh sách sản phẩm Shopee', 'Mới quét toàn bộ trong 2 ngày qua.' );
+		}
+		$add( $state['manage_stock'] ? self::OK : self::BAD, 'Woo quản lý kho', $state['manage_stock'] ? 'Đang bật.' : 'WooCommerce đang tắt quản lý kho, không đồng bộ tồn được. Bật ở WooCommerce → Cài đặt → Sản phẩm → Tồn kho.', $state['manage_stock'] ? '' : 'woo' );
+		if ( 'VND' !== $state['currency'] ) {
+			$add( self::BAD, 'Tiền tệ', 'Website dùng ' . $state['currency'] . ', giá đưa lên Shopee sẽ sai.', 'woo' );
+		}
+
+		$add( $n['shopee_no_sku'] ? self::BAD : self::OK, 'SKU trên Shopee', $n['shopee_no_sku'] ? $n['shopee_no_sku'] . ' phân loại chưa có SKU.' : 'Mọi phân loại đều có SKU.', $n['shopee_no_sku'] ? 'issues' : '' );
+		$add( $n['woo_no_sku'] ? self::BAD : self::OK, 'SKU trên Woo', $n['woo_no_sku'] ? $n['woo_no_sku'] . ' sản phẩm hoặc biến thể chưa có SKU.' : 'Mọi sản phẩm và biến thể đều có SKU.', $n['woo_no_sku'] ? 'issues' : '' );
+		$add( $n['duplicates'] ? self::BAD : self::OK, 'SKU trùng', $n['duplicates'] ? $n['duplicates'] . ' dòng có SKU dùng cho nhiều sản phẩm.' : 'Không có SKU trùng.', $n['duplicates'] ? 'issues' : '' );
+		$add( $n['unmanaged'] ? self::WARN : self::OK, 'Tồn kho Woo', $n['unmanaged'] ? $n['unmanaged'] . ' sản phẩm hoặc biến thể chưa bật quản lý số lượng, không đồng bộ được tồn.' : 'Mọi sản phẩm và biến thể đều quản lý số lượng.', $n['unmanaged'] ? 'issues' : '' );
+
+		foreach ( [
+			Matcher::SHOPEE  => ' sản phẩm chỉ có trên Shopee.',
+			Matcher::WOO     => ' sản phẩm chỉ có trên Woo.',
+			Matcher::PARTIAL => ' sản phẩm thiếu phân loại ở một bên, hoặc SKU phân loại chưa khớp.',
+		] as $group => $text ) {
+			if ( $groups[ $group ] ) {
+				$add( self::WARN, Matcher::GROUPS[ $group ], $groups[ $group ] . $text, $group );
+			}
+		}
+		if ( $n['linked'] && $groups[ Matcher::LINKED ] === count( $rows ) ) {
+			$add( self::OK, 'Danh mục hai sàn', 'Cả ' . count( $rows ) . ' sản phẩm đều khớp.' );
+		}
+
+		if ( ! $state['stock_sync'] ) {
+			$add( self::WARN, 'Đồng bộ tồn kho', 'Đang tắt: bán ở sàn này thì sàn kia không tự trừ.', 'stock' );
+		} elseif ( $state['chosen'] < $n['linked'] ) {
+			$add( self::WARN, 'Đồng bộ tồn kho', 'Đang bật cho ' . $state['chosen'] . ' trên ' . $n['linked'] . ' SKU khớp.', 'stock' );
+		} else {
+			$add( self::OK, 'Đồng bộ tồn kho', 'Đang bật cho mọi SKU khớp.' );
+		}
+		if ( $state['ruled'] ) {
+			$add( self::OK, 'SKU được phép lệch', $state['ruled'] . ' SKU có quy tắc tồn riêng.', 'stock' );
+		}
+		$add( $state['template'] ? self::OK : self::WARN, 'Sản phẩm mẫu trên website', $state['template'] ? 'Đã chọn sản phẩm mẫu #' . $state['template'] . '.' : 'Chưa chọn, plugin tự lấy sản phẩm giống nhất làm mẫu.', $state['template'] ? '' : 'standard' );
+		$add( $state['ai_ready'] ? self::OK : self::WARN, 'AI', $state['ai_ready'] ? 'Đã cấu hình và đang bật.' : 'Chưa dùng được: bản nháp soạn theo mẫu cố định, phải tự viết thêm.', $state['ai_ready'] ? '' : 'ai' );
+		return $out;
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows Matcher::rows().
+	 * @return array{shopee_no_sku:int,woo_no_sku:int,duplicates:int,unmanaged:int,linked:int}
+	 */
+	private static function count( array $rows ): array {
+		$out  = [
+			'shopee_no_sku' => 0,
+			'woo_no_sku'    => 0,
+			'duplicates'    => 0,
+			'unmanaged'     => 0,
+			'linked'        => 0,
+		];
+		$seen = [];
+		foreach ( $rows as $row ) {
+			foreach ( $row['item']['units'] ?? [] as $unit ) {
+				if ( '' === $unit['sku'] ) {
+					++$out['shopee_no_sku'];
+				}
+			}
+			if ( $row['item'] && $row['product'] ) {
+				$out['linked'] += count( $row['item']['units'] ) - count( $row['missing_woo'] );
+			}
+			if ( in_array( Matcher::DUPLICATE, array_column( $row['issues'], 'code' ), true ) ) {
+				++$out['duplicates'];
+			}
+			if ( ! $row['product'] || isset( $seen[ $row['product']['id'] ] ) ) {
+				continue;
+			}
+			$seen[ $row['product']['id'] ] = true;
+			foreach ( $row['product']['units'] as $unit ) {
+				if ( '' === $unit['sku'] ) {
+					++$out['woo_no_sku'];
+				}
+				if ( null === $unit['stock'] ) {
+					++$out['unmanaged'];
+				}
+			}
+		}
+		return $out;
+	}
+}

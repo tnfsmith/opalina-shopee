@@ -67,7 +67,7 @@ final class Text {
 		static $known = []; // Trang so sánh chấm điểm mọi cặp tên: mỗi tên chỉ tách một lần.
 		if ( ! isset( $known[ $text ] ) ) {
 			$known          = count( $known ) > 5000 ? [] : $known;
-			$known[ $text ] = array_values( array_unique( array_diff( array_filter( explode( ' ', self::fold( $text ) ), 'strlen' ), self::COMMON_WORDS ) ) );
+			$known[ $text ] = array_values( array_unique( array_diff( self::filled( explode( ' ', self::fold( $text ) ) ), self::COMMON_WORDS ) ) );
 		}
 		return $known[ $text ];
 	}
@@ -112,6 +112,21 @@ final class Text {
 		return false;
 	}
 
+	/**
+	 * The texts that are not empty, keys kept.
+	 *
+	 * @param array<int|string,mixed> $texts Texts.
+	 * @return array<int|string,mixed>
+	 */
+	public static function filled( array $texts ): array {
+		return array_filter(
+			$texts,
+			static function ( $text ): bool {
+				return '' !== (string) $text;
+			}
+		);
+	}
+
 	/** Cut at a word, never in the middle of one. */
 	public static function clip( string $text, int $max ): string {
 		$text = trim( $text );
@@ -142,8 +157,10 @@ final class Text {
 
 	/** Plain text as simple HTML: paragraphs, lists, headings for short lines that announce something. */
 	public static function to_html( string $text ): string {
-		$out  = '';
+		$out = '';
+		/** @var string[] $list */
 		$list = [];
+		/** @var string[] $para */
 		$para = [];
 		$end  = static function () use ( &$out, &$list, &$para ): void {
 			if ( $para ) {
@@ -263,7 +280,7 @@ final class Text {
 		if ( $length > 15 && mb_strtoupper( $name ) === $name ) {
 			$out[] = 'Tên Shopee không được viết hoa toàn bộ.';
 		}
-		foreach ( array_count_values( array_filter( explode( ' ', self::fold( $name ) ), 'strlen' ) ) as $word => $times ) {
+		foreach ( array_count_values( self::filled( explode( ' ', self::fold( $name ) ) ) ) as $word => $times ) {
 			if ( $times > 3 && strlen( (string) $word ) > 1 ) {
 				$out[] = 'Từ "' . $word . '" lặp ' . $times . ' lần trong tên (tối đa 3).';
 			}

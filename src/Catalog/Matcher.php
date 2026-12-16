@@ -34,6 +34,8 @@ final class Matcher {
 	const WARN = 'warn';
 	const INFO = 'info';
 
+	const DUPLICATE = 'duplicate';
+
 	/**
 	 * @param array<int,array<string,mixed>> $items    ShopeeCatalog::items().
 	 * @param array<int,array<string,mixed>> $products WooCatalog::products().
@@ -61,7 +63,7 @@ final class Matcher {
 				$key   = WooStock::key( $unit['sku'] );
 				$found = '' === $key ? [] : ( $woo[ $key ] ?? [] );
 				if ( count( $found ) > 1 ) {
-					$issues[] = self::issue( self::BAD, 'SKU ' . $unit['sku'] . ' có ở ' . count( $found ) . ' sản phẩm Woo.' );
+					$issues[] = self::issue( self::BAD, 'SKU ' . $unit['sku'] . ' có ở ' . count( $found ) . ' sản phẩm Woo.', self::DUPLICATE );
 				}
 				if ( ! $found ) {
 					$missing[] = $unit;
@@ -192,8 +194,8 @@ final class Matcher {
 	}
 
 	private static function option_score( string $a, string $b ): float {
-		$wa = array_filter( explode( ' ', Text::fold( $a ) ), 'strlen' );
-		$wb = array_filter( explode( ' ', Text::fold( $b ) ), 'strlen' );
+		$wa = Text::filled( explode( ' ', Text::fold( $a ) ) );
+		$wb = Text::filled( explode( ' ', Text::fold( $b ) ) );
 		if ( ! $wa || ! $wb ) {
 			return 0.0;
 		}
@@ -258,7 +260,7 @@ final class Matcher {
 			if ( '' === $key ) {
 				++$empty;
 			} elseif ( isset( $seen[ $key ] ) ) {
-				$out[] = self::issue( self::BAD, 'Nhiều phân loại Shopee dùng chung SKU ' . $unit['sku'] . '.' );
+				$out[] = self::issue( self::BAD, 'Nhiều phân loại Shopee dùng chung SKU ' . $unit['sku'] . '.', self::DUPLICATE );
 			} elseif ( count( array_unique( array_column( $shopee[ $key ], 0 ) ) ) > 1 ) {
 				$out[] = self::issue( self::WARN, 'SKU ' . $unit['sku'] . ' có ở nhiều sản phẩm Shopee: mỗi nơi đều hiện đủ tồn Woo.' );
 			}
@@ -289,7 +291,7 @@ final class Matcher {
 			if ( '' === $key ) {
 				++$empty;
 			} elseif ( count( $woo[ $key ] ) > 1 ) {
-				$out[] = self::issue( self::BAD, 'SKU ' . $unit['sku'] . ' bị trùng trên Woo.' );
+				$out[] = self::issue( self::BAD, 'SKU ' . $unit['sku'] . ' bị trùng trên Woo.', self::DUPLICATE );
 			}
 			if ( null === $unit['stock'] ) {
 				++$unmanaged;
@@ -326,12 +328,17 @@ final class Matcher {
 	}
 
 	/**
-	 * @return array{level:string,text:string}
+	 * @param string $code What kind of issue, when other code has to recognise it.
+	 * @return array{level:string,text:string,code?:string}
 	 */
-	public static function issue( string $level, string $text ): array {
-		return [
+	public static function issue( string $level, string $text, string $code = '' ): array {
+		$out = [
 			'level' => $level,
 			'text'  => $text,
 		];
+		if ( '' !== $code ) {
+			$out['code'] = $code;
+		}
+		return $out;
 	}
 }

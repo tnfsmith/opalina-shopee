@@ -53,7 +53,7 @@ final class SkuMerge {
 				$want[ $model_id ] = $sku;
 			}
 		}
-		$after = array_map( [ WooStock::class, 'key' ], array_filter( $want + array_column( $live, 'sku', 'id' ), 'strlen' ) );
+		$after = array_map( [ WooStock::class, 'key' ], Text::filled( $want + array_column( $live, 'sku', 'id' ) ) );
 		if ( count( $after ) !== count( array_unique( $after ) ) ) {
 			throw new SyncException( 'Hai phân loại của cùng một sản phẩm Shopee sẽ trùng SKU. Mỗi phân loại cần một SKU riêng.' );
 		}

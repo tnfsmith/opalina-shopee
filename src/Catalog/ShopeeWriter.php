@@ -195,7 +195,7 @@ final class ShopeeWriter {
 			$pictures[ $unit['tier_index'][0] ] = $pictures[ $unit['tier_index'][0] ] ?? ( $images[ $unit['image'] ] ?? '' );
 		}
 		// Một phân loại có ảnh thì Shopee bắt mọi phân loại của nhóm đầu phải có ảnh.
-		$all = count( array_filter( $pictures, 'strlen' ) ) === count( $data['tiers'][0]['labels'] );
+		$all = count( Text::filled( $pictures ) ) === count( $data['tiers'][0]['labels'] );
 		$out = [];
 		foreach ( $data['tiers'] as $i => $tier ) {
 			$options = [];
