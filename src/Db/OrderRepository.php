@@ -101,6 +101,10 @@ final class OrderRepository {
 			// Dòng hàng: thay toàn bộ để luôn khớp với Shopee.
 			Db::check( $wpdb->query( $wpdb->prepare( "DELETE FROM {$items_table} WHERE shop_id = %d AND order_sn = %s", $shop_id, $sn ) ) );
 			Db::insert_many( $items_table, $m['items'] );
+			if ( $changed ) {
+				// Đồng bộ tồn kho (Stock\StockSync) xét lại đơn. Đánh dấu sau khi dòng hàng đã ghi xong.
+				Db::check( $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET stock_dirty = 1 WHERE shop_id = %d AND order_sn = %s", $shop_id, $sn ) ) );
+			}
 		}
 		return count( $mapped );
 	}

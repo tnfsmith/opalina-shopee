@@ -87,6 +87,33 @@ final class ClientTest extends TestCase {
 		$client->shop_request( 'POST', '/api/v2/product/update_price', [], 1, 'tok' );
 	}
 
+	public function test_stock_is_the_only_thing_that_can_be_written(): void {
+		$this->assertSame( [ '/api/v2/product/update_stock' ], Client::WRITE_PATHS );
+		$sent   = [];
+		$client = new Client(
+			'live',
+			1,
+			'key',
+			static function ( $method, $url, $body ) use ( &$sent ) {
+				$sent[] = [ $method, (string) parse_url( $url, PHP_URL_PATH ), $body ];
+				return [ 200, '{"error":"","response":{}}' ];
+			}
+		);
+		$client->shop_write( '/api/v2/product/update_stock', [ 'item_id' => 5 ], 1, 'tok' );
+		$this->assertSame( [ [ 'POST', '/api/v2/product/update_stock', '{"item_id":5}' ] ], $sent );
+		foreach ( [ '/api/v2/product/update_price', '/api/v2/order/cancel_order', '/api/v2/logistics/ship_order', '/api/v2/product/delete_item' ] as $path ) {
+			try {
+				$client->shop_write( $path, [], 1, 'tok' );
+				$this->fail( $path );
+			} catch ( SyncException $e ) {
+				$this->assertStringContainsString( 'không nằm trong danh sách', $e->getMessage() );
+			}
+		}
+		// Đường đọc không ghi được tồn.
+		$this->expectException( SyncException::class );
+		$client->shop_request( 'POST', '/api/v2/product/update_stock', [], 1, 'tok' );
+	}
+
 	public function test_retries_transient_errors_only(): void {
 		$calls  = 0;
 		$client = new Client(

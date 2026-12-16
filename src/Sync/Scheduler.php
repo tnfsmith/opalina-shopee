@@ -11,6 +11,7 @@ namespace Opalina\ShopeeSync\Sync;
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Stock\StockSync;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -31,6 +32,7 @@ final class Scheduler {
 	const H_MAINTENANCE      = 'opl_shopee_maintenance';
 	const H_PUSH             = 'opl_shopee_push_queue';
 	const H_ACCOUNTING       = 'opl_shopee_accounting_close';
+	const H_STOCK            = 'opl_shopee_stock_sync';
 
 	/** Hook định kỳ => khóa cài đặt (phút) hoặc số phút cố định. */
 	const RECURRING = [
@@ -45,7 +47,7 @@ final class Scheduler {
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
-	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH ];
+	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK ];
 
 	const LABELS = [
 		self::H_ORDERS           => 'Đơn hàng (cập nhật mới)',
@@ -60,6 +62,7 @@ final class Scheduler {
 		self::H_PUSH             => 'Hàng đợi push',
 		self::H_MAINTENANCE      => 'Dọn dẹp',
 		self::H_ACCOUNTING       => 'Chốt sổ kế toán',
+		self::H_STOCK            => 'Tồn kho Woo → Shopee',
 	];
 
 	/** Tên ngắn dùng cho WP-CLI / nút "Chạy ngay". */
@@ -76,6 +79,7 @@ final class Scheduler {
 		'push'             => self::H_PUSH,
 		'maintenance'      => self::H_MAINTENANCE,
 		'accounting'       => self::H_ACCOUNTING,
+		'stock'            => self::H_STOCK,
 	];
 
 	const STATUS_PREFIX    = 'opl_shopee_job_';
@@ -90,6 +94,9 @@ final class Scheduler {
 
 	/** @var Plugin */
 	private $plugin;
+
+	/** @var bool Đang ở trong tác vụ tồn kho: tác vụ đơn hàng chạy lồng bên trong không xếp thêm lượt nữa. */
+	private $stock_running = false;
 
 	public function __construct( Plugin $plugin ) {
 		$this->plugin = $plugin;
@@ -186,6 +193,29 @@ final class Scheduler {
 		if ( PushQueue::size() > 0 ) {
 			$this->enqueue( self::H_PUSH, 15 );
 		}
+		$this->stock_after( '' );
+	}
+
+	/**
+	 * Queue the stock job when orders or products left it something to do. Never breaks the calling job.
+	 *
+	 * @param string $hook Job that has just finished ('' = none).
+	 */
+	private function stock_after( string $hook ): void {
+		if ( $this->stock_running || ! $this->plugin->settings()->get( 'stock_sync' ) ) {
+			return;
+		}
+		try {
+			$stock = new StockSync( $this->plugin->context(), $this->plugin->settings() );
+			if ( in_array( $hook, [ self::H_PRODUCTS, self::H_PRODUCTS_FULL ], true ) ) {
+				$stock->reconcile();
+			}
+			if ( $stock->has_work() ) {
+				$this->enqueue( self::H_STOCK, 0 );
+			}
+		} catch ( \Throwable $e ) {
+			$this->plugin->logger()->warning( 'stock', 'Không xếp được lượt đồng bộ tồn kho: ' . $e->getMessage() );
+		}
 	}
 
 	/** Minutes between runs of a recurring hook. */
@@ -237,6 +267,9 @@ final class Scheduler {
 				$this->continue_later( self::H_RETURN_DETAILS, 30 );
 				$this->continue_later( self::H_ESCROW, 60 );
 			}
+			if ( $reschedule && $done && in_array( $hook, [ self::H_ORDERS, self::H_PUSH, self::H_PRODUCTS, self::H_PRODUCTS_FULL ], true ) ) {
+				$this->stock_after( $hook );
+			}
 			return $done;
 		} catch ( \Throwable $e ) {
 			$this->failed( $hook, $e, $started, $reschedule );
@@ -280,8 +313,34 @@ final class Scheduler {
 				return ( new ShopInfoJob( $ctx ) )->run();
 			case self::H_PUSH:
 				return ( new PushQueue( $ctx ) )->process( $deadline );
+			case self::H_STOCK:
+				return ( new StockSync( $ctx, $this->plugin->settings() ) )->run(
+					$deadline,
+					function () use ( $deadline ): bool {
+						return $this->sync_newest_orders( $deadline );
+					}
+				);
 		}
 		throw new SyncException( 'Tác vụ không hợp lệ: ' . $hook );
+	}
+
+	/**
+	 * Run the orders job inside the stock job: no stock may be written before the newest orders are counted.
+	 *
+	 * @return bool false when the orders job needs another run (or one is running now).
+	 * @throws SyncException When it failed.
+	 */
+	private function sync_newest_orders( int $deadline ): bool {
+		$this->stock_running = true;
+		try {
+			$done = $this->run( self::H_ORDERS, max( 5, $deadline - time() ) );
+		} finally {
+			$this->stock_running = false;
+		}
+		if ( null === $done && 'busy' !== ( $this->status( self::H_ORDERS )['status'] ?? '' ) ) {
+			throw new SyncException( 'Chưa đồng bộ được đơn hàng mới nhất nên chưa ghi tồn kho lên Shopee.', true );
+		}
+		return true === $done;
 	}
 
 	private function failed( string $hook, \Throwable $e, float $started, bool $reschedule ): void {

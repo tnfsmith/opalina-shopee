@@ -87,6 +87,6 @@ final class BundleDealsTest extends TestCase {
 		preg_match_all( "#'(/api/v2/[a-z0-9_/]+)'#", $source, $found );
 		$paths = array_unique( $found[1] );
 		$this->assertGreaterThan( 8, count( $paths ) );
-		$this->assertSame( [], array_values( array_diff( $paths, Client::READ_GET_PATHS, Client::READ_POST_PATHS ) ) );
+		$this->assertSame( [], array_values( array_diff( $paths, Client::READ_GET_PATHS, Client::READ_POST_PATHS, Client::WRITE_PATHS ) ) );
 	}
 }

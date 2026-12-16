@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Sync;
 
 use Opalina\ShopeeSync\Db\OrderRepository;
+use Opalina\ShopeeSync\Stock\StockRepository;
 use Opalina\ShopeeSync\Support\Logger;
 use Opalina\ShopeeSync\Support\Settings;
 
@@ -29,7 +30,8 @@ final class Maintenance {
 	public function run(): bool {
 		global $wpdb;
 
-		$pruned = $this->log->prune( (int) $this->settings->get( 'log_retention_days' ) );
+		$pruned  = $this->log->prune( (int) $this->settings->get( 'log_retention_days' ) );
+		$pruned += StockRepository::prune_log( time() );
 
 		$months = (int) $this->settings->get( 'buyer_retention_months' );
 		$purged = 0;

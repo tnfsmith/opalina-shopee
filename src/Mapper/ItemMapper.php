@@ -113,6 +113,7 @@ final class ItemMapper {
 					'original_price'  => $original,
 					'stock_available' => $available,
 					'stock_reserved'  => $reserved,
+					'stock_seller'    => self::live_stock( $base )['seller'],
 					'raw'             => null,
 					'synced_at'       => $now,
 				],
@@ -145,6 +146,7 @@ final class ItemMapper {
 				'original_price'  => $original,
 				'stock_available' => $available,
 				'stock_reserved'  => $reserved,
+				'stock_seller'    => self::live_stock( $m )['seller'],
 				'raw'             => Field::json( $m ),
 				'synced_at'       => $now,
 			];
@@ -185,6 +187,40 @@ final class ItemMapper {
 			strtoupper( Field::str( $first['currency'] ?? '', 3 ) ),
 			Field::money( $first['current_price'] ?? null ),
 			Field::money( $first['original_price'] ?? null ),
+		];
+	}
+
+	/**
+	 * Everything about the stock of a model, or of an item without models (stock_info_v2).
+	 *
+	 * seller is the number update_stock sets: it includes units reserved for promotions. available is what buyers can
+	 * order now (during a promotion, the promotion's own stock), so it is not the number to compare with.
+	 *
+	 * @param array<string,mixed> $source Model or base info.
+	 * @return array{seller:?int,shopee:int,reserved:int,available:?int,locations:array<int,string>} seller is null when
+	 *               the seller manages no stock here; locations has one entry per seller_stock row ('' = no id).
+	 */
+	public static function live_stock( array $source ): array {
+		$info   = is_array( $source['stock_info_v2'] ?? null ) ? $source['stock_info_v2'] : [];
+		$seller = null;
+		$places = [];
+		foreach ( is_array( $info['seller_stock'] ?? null ) ? $info['seller_stock'] : [] as $row ) {
+			$stock = is_array( $row ) ? Field::int( $row['stock'] ?? null ) : null;
+			if ( null !== $stock ) {
+				$seller   = (int) $seller + $stock;
+				$places[] = Field::str( $row['location_id'] ?? '', 64 );
+			}
+		}
+		$shopee = 0;
+		foreach ( is_array( $info['shopee_stock'] ?? null ) ? $info['shopee_stock'] : [] as $row ) {
+			$shopee += is_array( $row ) ? (int) Field::int( $row['stock'] ?? null ) : 0;
+		}
+		return [
+			'seller'    => $seller,
+			'shopee'    => $shopee,
+			'reserved'  => (int) Field::int( Field::dig( $info, [ 'summary_info', 'total_reserved_stock' ] ) ),
+			'available' => Field::int( Field::dig( $info, [ 'summary_info', 'total_available_stock' ] ) ),
+			'locations' => $places,
 		];
 	}
 

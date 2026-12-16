@@ -30,6 +30,8 @@ final class Settings {
 		'bot_include_buyer'        => false,
 		'close_webhook_url'        => '',
 		'close_webhook_on_close'   => false,
+		'stock_sync'               => false,
+		'stock_buffer'             => 0,
 	];
 
 	/** Chu kỳ cho phép (phút). */
@@ -89,6 +91,8 @@ final class Settings {
 		$out['bot_include_buyer']        = ! empty( $v['bot_include_buyer'] );
 		$out['close_webhook_url']        = CloseWebhook::sanitize_url( $v['close_webhook_url'] ?? '' );
 		$out['close_webhook_on_close']   = ! empty( $v['close_webhook_on_close'] );
+		$out['stock_sync']               = ! empty( $v['stock_sync'] );
+		$out['stock_buffer']             = max( 0, min( 999, (int) ( $v['stock_buffer'] ?? 0 ) ) );
 		return $out;
 	}
 

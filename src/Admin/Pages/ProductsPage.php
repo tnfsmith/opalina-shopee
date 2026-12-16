@@ -41,7 +41,7 @@ final class ProductsPage extends BasePage {
 		$table->search_box( 'Tìm tên / SKU / ID', 'opl-product-search' );
 		$table->display();
 		echo '</form>';
-		echo '<p class="opl-muted">* Số lượng bán trong khoảng ngày đã chọn. Khớp sản phẩm Woo theo SKU (SKU phân loại trên Shopee, nếu trống thì dùng SKU sản phẩm). Plugin chỉ đọc dữ liệu: không sửa giá hay tồn kho ở Shopee hoặc Woo.</p>';
+		echo '<p class="opl-muted">* Số lượng bán trong khoảng ngày đã chọn. Khớp sản phẩm Woo theo SKU (SKU phân loại trên Shopee, nếu trống thì dùng SKU sản phẩm). Trang này chỉ đọc. Đưa tồn kho Woo lên Shopee: trang Tồn kho.</p>';
 		$this->export_links( $range, [ 'products' ] );
 		Html::page_end();
 	}

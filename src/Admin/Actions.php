@@ -24,6 +24,9 @@ use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Export\Xlsx;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
+use Opalina\ShopeeSync\Stock\StockList;
+use Opalina\ShopeeSync\Stock\StockRepository;
+use Opalina\ShopeeSync\Stock\StockSync;
 use Opalina\ShopeeSync\Support\Download;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Support\Time;
@@ -51,7 +54,7 @@ final class Actions {
 	}
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -529,6 +532,125 @@ final class Actions {
 		}
 		$this->plugin->settings()->update( [ 'bot_include_buyer' => $buyer ] );
 		$this->back( 'success', 'Đã lưu cài đặt bot.', 'settings' );
+	}
+
+	/** Switch the stock sync on or off, and the units kept back. */
+	public function stock_settings(): void {
+		$this->guard( 'opl_shopee_stock_settings' );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$buffer  = isset( $_POST['stock_buffer'] ) ? absint( $_POST['stock_buffer'] ) : 0;
+		$confirm = ! empty( $_POST['confirm'] );
+		$on      = isset( $_POST['turn_on'] );
+		$off     = isset( $_POST['turn_off'] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$settings = $this->plugin->settings();
+		$was_on   = (bool) $settings->get( 'stock_sync' );
+		if ( $off ) {
+			$settings->update( [ 'stock_sync' => false ] );
+			$this->plugin->notifier()->clear( StockSync::ALERT );
+			$this->plugin->logger()->warning( 'stock', 'Người dùng #' . get_current_user_id() . ' đã tắt đồng bộ tồn kho.' );
+			$this->back( 'success', 'Đã tắt đồng bộ tồn kho. Shopee giữ số hiện tại.', 'stock' );
+		}
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			$this->back( 'error', 'Chưa kết nối shop.', 'stock' );
+		}
+		$shop_id = (int) $shop['shop_id'];
+		$repo    = new StockRepository();
+		if ( $on && ! $was_on ) {
+			if ( ! $confirm ) {
+				$this->back( 'error', 'Chưa bật: hãy kiểm tra tồn Woo rồi đánh dấu ô xác nhận.', 'stock' );
+			}
+			if ( ! $repo->stats( $shop_id )['enabled'] ) {
+				$this->back( 'error', 'Chưa bật: hãy chọn ít nhất một SKU ở bảng so sánh.', 'stock' );
+			}
+			try {
+				$repo->restart( $shop_id, time() );
+			} catch ( SyncException $e ) {
+				$this->back( 'error', $e->getMessage(), 'stock' );
+			}
+			$settings->update(
+				[
+					'stock_sync'   => true,
+					'stock_buffer' => $buffer,
+				]
+			);
+			$this->plugin->logger()->warning( 'stock', 'Người dùng #' . get_current_user_id() . ' đã bật đồng bộ tồn kho Woo → Shopee.' );
+			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
+			$this->back( 'success', 'Đã bật đồng bộ tồn kho. Lượt đầu chạy nền trong ít phút; xem kết quả ở bảng và phần Lịch sử tồn kho.', 'stock' );
+		}
+		$settings->update( [ 'stock_buffer' => $buffer ] );
+		if ( $was_on ) {
+			try {
+				$repo->mark_all( $shop_id );
+			} catch ( SyncException $e ) {
+				$this->back( 'error', $e->getMessage(), 'stock' );
+			}
+			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
+		}
+		$this->back( 'success', 'Đã lưu số giữ lại.', 'stock' );
+	}
+
+	/** Choose the SKUs the stock sync works on. */
+	public function stock_select(): void {
+		$this->guard( 'opl_shopee_stock_select' );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$op   = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
+		$keys = isset( $_POST['models'] ) && is_array( $_POST['models'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['models'] ) ) : [];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			$this->back( 'error', 'Chưa kết nối shop.', 'stock' );
+		}
+		if ( ! $keys && in_array( $op, [ 'add', 'remove' ], true ) ) {
+			$this->back( 'error', 'Chưa đánh dấu SKU nào.', 'stock' );
+		}
+		$shop_id = (int) $shop['shop_id'];
+		$on      = (bool) $this->plugin->settings()->get( 'stock_sync' );
+		$repo    = new StockRepository();
+		$message = '';
+		try {
+			if ( 'add' === $op || 'add_all' === $op ) {
+				$pairs   = [];
+				$skipped = 0;
+				foreach ( ( new StockList( $repo ) )->rows( $shop_id, 0 ) as $row ) {
+					if ( $row['on'] || ( 'add' === $op && ! in_array( $row['key'], $keys, true ) ) ) {
+						continue;
+					}
+					if ( '' !== $row['problem'] ) {
+						++$skipped;
+						continue;
+					}
+					$pairs[] = [ (int) $row['item_id'], (int) $row['model_id'] ];
+				}
+				$message = 'Đã chọn thêm ' . $repo->enable( $shop_id, $pairs, time() ) . ' SKU.';
+				if ( $skipped && 'add' === $op ) {
+					$message .= ' Bỏ qua ' . $skipped . ' SKU không đồng bộ được (xem lý do ở cột Trạng thái).';
+				}
+				$message .= $on ? ' Tồn Shopee của các SKU này đổi theo Woo trong ít phút.' : ' Đồng bộ đang tắt nên chưa có gì thay đổi trên Shopee.';
+			} elseif ( 'remove' === $op ) {
+				$pairs = [];
+				foreach ( $keys as $key ) {
+					if ( preg_match( '/^(\d{1,19}):(\d{1,19})$/D', $key, $m ) ) {
+						$pairs[] = [ (int) $m[1], (int) $m[2] ];
+					}
+				}
+				$message = 'Đã bỏ ' . $repo->disable( $shop_id, $pairs ) . ' SKU khỏi đồng bộ.';
+			} elseif ( 'push_all' === $op ) {
+				$repo->mark_all( $shop_id );
+				$message = 'Đã xếp kiểm tra lại mọi SKU đang chọn. Plugin chỉ ghi những SKU đang lệch.';
+			}
+		} catch ( SyncException $e ) {
+			$this->back( 'error', $e->getMessage(), 'stock' );
+		}
+		if ( '' === $message ) {
+			$this->back( 'error', 'Thao tác không hợp lệ.', 'stock' );
+		}
+		$this->plugin->logger()->info( 'stock', 'Người dùng #' . get_current_user_id() . ': ' . $message );
+		if ( $on ) {
+			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
+		}
+		$this->back( 'success', $message, 'stock' );
 	}
 
 	private function guard( string $action ): void {
