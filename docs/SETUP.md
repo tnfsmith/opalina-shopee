@@ -518,3 +518,32 @@ Ví dụ `OPL-RG-GAR-7-S8` là nhẫn Garnet 7 li size 8. Có thêm loại hoặ
 AI viết lại bài khi kéo về Woo và khi đưa lên Shopee, gợi ý thuộc tính ngành hàng, và so hai bài của cùng một sản phẩm để chỉ ra chỗ lệch. AI viết chữ và đề xuất SKU; giá, tồn, ảnh luôn lấy từ dữ liệu thật. Số đo AI viết mà dữ liệu gốc không có thì bản nháp báo lại. Plugin chỉ gửi nội dung sản phẩm cho AI, không gửi đơn hàng hay thông tin người mua.
 
 **Hermes agent** dùng được nếu bật API server: điền địa chỉ, khóa, model `hermes-agent`. Hermes là agent có công cụ chạy lệnh trên máy, nên để viết bài thì 9Router hợp hơn.
+
+## 19. Quảng cáo (từ 0.18.0)
+
+Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển thị Shopee về website. Plugin **chỉ đọc**: không sửa chiến dịch, không tiêu tiền. Mặc định tắt.
+
+**Bật lần đầu**
+
+1. Cập nhật đoạn giới thiệu app trong Console (mục 2.2).
+2. Mở **Quảng cáo → Thiết lập**, bấm **Bật đồng bộ quảng cáo**. Plugin kiểm tra quyền trước; thiếu quyền thì không bật và chỉ cách xử lý.
+3. Số liệu hiện sau ít phút. Lịch sử 6 tháng được lấy dần ở nền; Shopee không giữ lâu hơn, nên bật càng sớm càng có nhiều lịch sử.
+4. So số của 7 ngày đã qua (bỏ 7 ngày gần nhất) với Kênh Marketing. Lệch thì báo lại kèm ảnh hai bên.
+
+**Xem gì ở đâu**
+
+| Tab | Có gì |
+|---|---|
+| Tổng quan | Đã tiêu, doanh số, ROAS, tiền mỗi đơn, số dư còn mấy ngày; biểu đồ theo ngày và theo giờ |
+| Chiến dịch | Mọi chiến dịch, cái tốn tiền nhất trước. Bấm vào xem chi tiết, từ khóa, và lịch sử thay đổi ngân sách, ROAS |
+| Sản phẩm | Sản phẩm nào ăn tiền quảng cáo, ra bao nhiêu đơn; số của GMV Max toàn shop theo từng sản phẩm |
+| Thiết lập | Bật, tắt, hạn mức chi ngày và tháng, quyền của app |
+
+**Đọc số cho đúng**
+
+- Shopee tính đơn cho quảng cáo trong 7 ngày sau khi khách bấm. Số của 7 ngày gần nhất còn tăng (cột nhạt), đừng kết luận vội.
+- ROAS của Shopee tính cả đơn bị hủy sau đó, và chưa trừ giá vốn, phí sàn. ROAS 3 chưa chắc đã lãi.
+- Lịch sử thay đổi chỉ có từ ngày bật đồng bộ.
+- Vượt hạn mức hoặc sắp hết số dư thì plugin báo trên trang quản trị và qua email, **không tự dừng** chiến dịch.
+
+Tắt đồng bộ hoặc xóa dữ liệu đã đồng bộ thì số liệu quảng cáo vẫn giữ, vì Shopee không cho lấy lại quá 6 tháng. WP-CLI: `wp opalina-shopee sync ads`, `wp opalina-shopee sync ads-backfill`.

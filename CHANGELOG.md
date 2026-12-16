@@ -2,6 +2,28 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.18.0] – chờ phát hành
+
+Quảng cáo Shopee, giai đoạn 1 của `docs/PLAN-QUANG-CAO.md`. Chỉ đọc, mặc định tắt.
+
+### Added
+
+- Menu **Quảng cáo**: Tổng quan (đã tiêu, doanh số, ROAS, tiền mỗi đơn, số dư còn mấy ngày, biểu đồ theo ngày và theo giờ), Chiến dịch (chi tiết, từ khóa, lịch sử thay đổi), Sản phẩm (kể cả từng sản phẩm trong GMV Max toàn shop), Thiết lập.
+- Đồng bộ mỗi giờ số dư, chiến dịch, hiệu quả từng ngày và từng giờ; lấy lại 6 tháng lịch sử khi bật lần đầu. 8 ngày gần nhất được đọc lại mỗi lượt vì Shopee còn cộng đơn trong 7 ngày sau khi khách bấm.
+- Ghi lại mọi thay đổi của chiến dịch: ngân sách, ROAS mục tiêu, trạng thái, từ khóa, sản phẩm.
+- **Hạn mức chi** mỗi ngày và mỗi tháng, nhắc khi vượt; nhắc khi số dư không đủ 2 ngày; nhắc khi shop đang bật công tắc có thể tiêu vượt ngân sách.
+- Thiếu quyền quảng cáo thì tự tắt và báo cách xử lý, không báo lỗi mỗi giờ.
+
+### Changed
+
+- Nút Kiểm tra quyền quảng cáo chuyển từ trang Đồng bộ sang Quảng cáo → Thiết lập.
+- Cấu trúc CSDL phiên bản 8 (thêm 5 bảng `ads_*`).
+- Kế hoạch quảng cáo ghi quyết định của chủ shop: hai chế độ **Tôi duyệt** và **AI tự chỉnh trong hạn mức**, cùng các khóa an toàn.
+
+### Tests
+
+- `AdsSyncTest` với Shopee giả lập từ chối đúng như Shopee thật (quá 1 tháng, trùng ngày, quá 6 tháng); `tests/smoke/catalog.php` chạy trọn trang Quảng cáo.
+
 ## [0.17.0] – beta
 
 ### Added

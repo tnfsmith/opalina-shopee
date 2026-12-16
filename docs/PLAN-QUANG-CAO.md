@@ -37,7 +37,7 @@ Loại app của shop (Seller In House System) được gọi 22 trên 25 API qu
 - Quảng cáo kiểu "tự chọn sản phẩm" (`…_auto_product_ads`) Shopee sắp bỏ, không làm.
 - Tiếp thị liên kết, livestream và video không mở cho loại app này.
 
-**Còn phải kiểm chứng trên shop thật:** app đã được cấp quyền quảng cáo chưa. Bản 0.17.0 có nút **Kiểm tra quyền quảng cáo** ở trang Đồng bộ; nút chỉ đọc. Nếu chưa có quyền: vào Console bật quyền Ads cho app, cập nhật đoạn giới thiệu (mục 9), rồi kết nối lại shop.
+**Còn phải kiểm chứng trên shop thật:** app đã được cấp quyền quảng cáo chưa. Nút **Kiểm tra quyền quảng cáo** ở trang Quảng cáo → Thiết lập (0.17.0: ở trang Đồng bộ) chỉ đọc. Nếu chưa có quyền: vào Console bật quyền Ads cho app, cập nhật đoạn giới thiệu (mục 9), rồi kết nối lại shop.
 
 ## 3. Con số quyết định: ROAS hòa vốn
 
@@ -121,8 +121,8 @@ Cảnh báo qua email quản trị (sau này thêm Telegram): số dư còn dư�
 
 ## 8. Kỹ thuật
 
-- Bảng mới: `ads_campaigns` (cài đặt hiện tại), `ads_changes` (lịch sử thay đổi), `ads_daily` (shop và chiến dịch theo ngày), `ads_hourly` (giữ 60 ngày), `ads_items` (từng sản phẩm trong GMV Max, chụp theo cửa sổ 7 và 30 ngày), `ads_advice` (đề xuất và kết quả).
-- Tác vụ nền: lấy lịch sử 6 tháng (một lần); mỗi sáng đọc cài đặt và 8 ngày gần nhất; mỗi giờ đọc số dư và hôm nay; AI chạy sau cùng. Với dưới 100 chiến dịch thì khoảng 7 lần gọi API mỗi sáng.
+- Bảng mới: `ads_campaigns` (cài đặt hiện tại), `ads_changes` (lịch sử thay đổi), `ads_daily` (shop và chiến dịch theo ngày), `ads_hourly` (cả shop giữ mãi, từng chiến dịch giữ 60 ngày), `ads_items` (từng sản phẩm trong GMV Max, chụp mỗi ngày theo kỳ 7 và 28 ngày). Giai đoạn 3 thêm `ads_advice` (đề xuất và kết quả).
+- Tác vụ nền: lấy lịch sử 6 tháng (một lần); mỗi giờ đọc số dư, cài đặt, hôm nay và 8 ngày trước đó, khoảng 8 lần gọi API với dưới 100 chiến dịch; lượt đầu mỗi ngày đọc thêm GMV Max theo sản phẩm và số theo giờ đã chốt. AI chạy sau cùng.
 - Ở giai đoạn 1–3, API ghi quảng cáo **không có trong danh sách cho phép**, nên có lỗi mã cũng không tiêu được tiền.
 
 ## 9. Các giai đoạn
@@ -130,7 +130,7 @@ Cảnh báo qua email quản trị (sau này thêm Telegram): số dư còn dư�
 | GĐ | Nội dung | Ghi lên Shopee? | Xong khi |
 |---|---|---|---|
 | 0 | Kiểm tra quyền (có trong 0.17.0) | Không | Cả bốn dòng "Đọc được" hoặc "Không có" |
-| 1 | Đồng bộ, lưu lịch sử, trang Tổng quan và Chiến dịch | Không | Số khớp Kênh Marketing trong 7 ngày liền |
+| 1 | Đồng bộ, lưu lịch sử, trang Tổng quan, Chiến dịch, Sản phẩm (**có trong 0.18.0**) | Không | Số khớp Kênh Marketing trong 7 ngày liền |
 | 2 | Giá vốn, ROAS hòa vốn, quy tắc mục 4, trang Sản phẩm, cảnh báo | Không | Chủ shop thấy nhãn đúng với hiểu biết của mình |
 | 3 | AI hằng ngày, trang Đề xuất, tự chấm đề xuất cũ | Không | Đủ 4 tuần để biết đề xuất đúng bao nhiêu |
 | 4 | Áp dụng thật: dừng, chạy lại, đổi ngân sách, đổi ROAS. Hai chế độ: **Tôi duyệt** và **AI tự chỉnh trong hạn mức** | **Có** | Chạy thử chế độ duyệt tay với một chiến dịch nhỏ, rồi mới bật tự động |

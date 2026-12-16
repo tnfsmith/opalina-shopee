@@ -213,7 +213,7 @@ final class AdsPage extends BasePage {
 			return;
 		}
 		echo '<div class="opl-grid">';
-		self::chart( 'Tiền quảng cáo theo giờ trong ngày', 'Tiền quảng cáo', 'Giờ', $spent );
+		self::chart( 'Tiền quảng cáo theo giờ trong ngày', 'Tiền quảng cáo', 'Giờ', $spent, AdsRepository::SHOP === $campaign_id ? '' : 'Số theo giờ của từng chiến dịch có từ ngày bật đồng bộ và giữ ' . AdsRepository::KEEP_HOURS_DAYS . ' ngày.' );
 		self::chart( 'Doanh số theo giờ khách bấm quảng cáo', 'Doanh số', 'Giờ', $sales );
 		echo '</div>';
 	}
@@ -258,7 +258,7 @@ final class AdsPage extends BasePage {
 		foreach ( array_count_values( array_column( $all, 'status' ) ) as $status => $number ) {
 			echo '<li> | <a' . ( $status === $only ? ' class="current"' : '' ) . ' href="' . esc_url( self::link( $range, 'campaigns', [ 'status' => $status ] ) ) . '">' . esc_html( self::STATUSES[ $status ][0] ?? $status ) . ' <span class="count">(' . (int) $number . ')</span></a></li>';
 		}
-		echo '</ul><table class="widefat striped opl-ads"><thead><tr><th>Chiến dịch</th><th>Trạng thái</th><th class="num">Ngân sách/ngày</th><th class="num">ROAS mục tiêu</th><th class="num">ROAS thật</th><th class="num">Đã tiêu</th><th class="num">Doanh số</th><th class="num">Đơn</th><th class="num">Tiền mỗi đơn</th><th class="num">Bấm (CTR)</th></tr></thead><tbody>';
+		echo '</ul><table class="widefat striped opl-ads"><thead><tr><th>Chiến dịch</th><th>Trạng thái</th><th class="num">Ngân sách/ngày</th><th class="num">ROAS mục tiêu</th><th class="num">ROAS đạt được</th><th class="num">Đã tiêu</th><th class="num">Doanh số</th><th class="num">Đơn</th><th class="num">Tiền mỗi đơn</th><th class="num">Bấm (CTR)</th></tr></thead><tbody>';
 		foreach ( $rows as $id => $row ) {
 			$sum   = $sums[ $id ] ?? [];
 			$rates = AdsMetrics::rates( $sum );
@@ -431,7 +431,7 @@ final class AdsPage extends BasePage {
 		Html::kv(
 			[
 				'Lấy xong lúc'      => Html::date( $this->state['synced_at'] ?? 0 ),
-				'Số liệu đã có'     => '' === $cover['from'] ? '—' : 'Từ ' . esc_html( AdsMetrics::api_day( $cover['from'] ) . ' tới ' . AdsMetrics::api_day( $cover['to'] ) ),
+				'Số liệu đã có'     => '' === $cover['from'] ? '—' : 'Từ ' . esc_html( self::day( $cover['from'] ) . ' tới ' . self::day( $cover['to'] ) ),
 				'Lịch sử 6 tháng'   => empty( $this->job_state( AdsSync::BACKFILL )['done'] ) ? 'Đang lấy dần ở nền' : 'Đã lấy xong',
 				'GMV Max toàn shop' => null === $gmv ? '—' : ( $gmv ? 'Có' : 'Shop không dùng' ),
 				'Lỗi gần nhất'      => 'error' === ( $last['status'] ?? '' ) ? esc_html( (string) $last['message'] ) : 'Không có',
@@ -486,6 +486,11 @@ final class AdsPage extends BasePage {
 			'to'   => $range['to'],
 		];
 		return Html::url( self::SLUG, $keep + $args );
+	}
+
+	/** "2026-12-16" → "16/12/2026". */
+	private static function day( string $day ): string {
+		return str_replace( '-', '/', AdsMetrics::api_day( $day ) );
 	}
 
 	private static function decimal( ?float $value, int $decimals = 2 ): string {
