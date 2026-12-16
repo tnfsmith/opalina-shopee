@@ -35,6 +35,8 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-kv th { width: 38%; font-weight: 500; }
 .opl-inline { display: inline-block; margin: 0 4px 0 0; }
 .opl-actions { margin-top: 12px; }
+.opl-steps { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--opl-warn); background: #fffaf0; }
+.opl-steps ol { margin: 8px 0 0 20px; }
 .opl-export { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opl-export form { margin: 0; }
 .opl-tabs { margin-bottom: 12px; }

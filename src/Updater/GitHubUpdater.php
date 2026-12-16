@@ -25,6 +25,13 @@ final class GitHubUpdater {
 
 	const ALERT = 'updater';
 
+	/** Vì sao khóa GitHub không dùng được (mã lưu trong STATUS_OPTION, trang Cài đặt hiện cách sửa theo mã này). */
+	const CAUSE_NO_KEY   = 'no_key';
+	const CAUSE_BAD_KEY  = 'bad_key';
+	const CAUSE_ACCOUNT  = 'account';
+	const CAUSE_REPO     = 'repo';
+	const CAUSE_CONTENTS = 'contents';
+
 	/** @var Notifier */
 	private $notifier;
 
@@ -169,6 +176,7 @@ final class GitHubUpdater {
 			[
 				'version'    => $release['version'],
 				'error'      => $release['error'],
+				'cause'      => $release['cause'],
 				'checked_at' => time(),
 			],
 			false
@@ -179,7 +187,7 @@ final class GitHubUpdater {
 	/**
 	 * Result of the last check, for the settings page. Never asks GitHub.
 	 *
-	 * @return array{version:string,error:string,checked_at:int}|null null = not checked yet.
+	 * @return array{version:string,error:string,cause:string,checked_at:int}|null null = not checked yet.
 	 */
 	public static function status(): ?array {
 		$status = get_option( self::STATUS_OPTION );
@@ -189,6 +197,7 @@ final class GitHubUpdater {
 		return [
 			'version'    => (string) ( $status['version'] ?? '' ),
 			'error'      => (string) ( $status['error'] ?? '' ),
+			'cause'      => (string) ( $status['cause'] ?? '' ),
 			'checked_at' => (int) ( $status['checked_at'] ?? 0 ),
 		];
 	}
@@ -213,7 +222,76 @@ final class GitHubUpdater {
 	}
 
 	/**
-	 * @return array{version:string,package:string,notes:string,published_at:string,error:string} version '' on errors.
+	 * The release could not be read: find out which setting of the key is wrong. GitHub answers 404 for anything a key
+	 * may not see, so the repository itself and the account of the key are asked too.
+	 *
+	 * @param int $code HTTP status of the releases request.
+	 * @return array{cause:string,error:string}
+	 */
+	private function diagnose( int $code ): array {
+		$cause = '';
+		$error = self::problem( $code, self::has_token() );
+		if ( ! self::has_token() ) {
+			$cause = 401 === $code || 403 === $code || 404 === $code ? self::CAUSE_NO_KEY : '';
+		} elseif ( 401 === $code ) {
+			$cause = self::CAUSE_BAD_KEY;
+			if ( self::is_placeholder( self::token() ) ) {
+				$error = 'Dòng OPL_SHOPEE_GITHUB_TOKEN trong wp-config.php vẫn là chữ mẫu, chưa phải khóa thật.';
+			}
+		} elseif ( 403 === $code || 404 === $code ) {
+			$repo = self::ask( '/repos/' . self::REPO );
+			if ( 200 === $repo['code'] ) {
+				$cause = self::CAUSE_CONTENTS;
+				$error = 'Khóa GitHub đã thấy kho mã nhưng thiếu quyền Contents: Read-only.';
+			} elseif ( 403 === $repo['code'] || 404 === $repo['code'] ) {
+				$owner = strtok( self::REPO, '/' );
+				$login = (string) ( self::ask( '/user' )['data']['login'] ?? '' );
+				if ( '' !== $login && 0 !== strcasecmp( $login, (string) $owner ) ) {
+					$cause = self::CAUSE_ACCOUNT;
+					$error = 'Khóa GitHub này tạo từ tài khoản ' . $login . ', còn kho mã thuộc tài khoản ' . $owner . '. GitHub không cho khóa của tài khoản này đọc kho riêng tư của tài khoản kia.';
+				} else {
+					$cause = self::CAUSE_REPO;
+					$error = 'Khóa GitHub đúng nhưng chưa được chọn kho mã ' . self::REPO . '.';
+				}
+			}
+		}
+		return [
+			'cause' => $cause,
+			'error' => $error,
+		];
+	}
+
+	/** The example value from the instructions instead of a real key. */
+	private static function is_placeholder( string $token ): bool {
+		return strlen( $token ) < 30 || 1 === preg_match( '/x{5,}|\.{3}|…/iu', $token );
+	}
+
+	/**
+	 * @return array{code:int,data:array<string,mixed>} code 0 = no answer.
+	 */
+	private static function ask( string $path ): array {
+		$response = wp_remote_get(
+			'https://api.github.com' . $path,
+			[
+				'timeout' => 10,
+				'headers' => self::headers( 'application/vnd.github+json' ),
+			]
+		);
+		if ( is_wp_error( $response ) ) {
+			return [
+				'code' => 0,
+				'data' => [],
+			];
+		}
+		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		return [
+			'code' => (int) wp_remote_retrieve_response_code( $response ),
+			'data' => is_array( $data ) ? $data : [],
+		];
+	}
+
+	/**
+	 * @return array{version:string,package:string,notes:string,published_at:string,error:string,cause:string} version '' on errors.
 	 */
 	private function fetch(): array {
 		$release  = [
@@ -222,6 +300,7 @@ final class GitHubUpdater {
 			'notes'        => '',
 			'published_at' => '',
 			'error'        => '',
+			'cause'        => '',
 		];
 		$response = wp_remote_get(
 			'https://api.github.com/repos/' . self::REPO . '/releases/latest',
@@ -236,7 +315,9 @@ final class GitHubUpdater {
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		if ( 200 !== $code ) {
-			$release['error'] = self::problem( $code, self::has_token() );
+			$diagnosis        = $this->diagnose( $code );
+			$release['error'] = $diagnosis['error'];
+			$release['cause'] = $diagnosis['cause'];
 			if ( self::has_token() && in_array( $code, [ 401, 403, 404 ], true ) ) {
 				// Khóa hết hạn thì website lặng lẽ không báo bản mới nữa: phải nói cho chủ shop biết.
 				$this->notifier->alert( self::ALERT, 'Không kiểm tra được bản cập nhật plugin. ' . $release['error'] );
