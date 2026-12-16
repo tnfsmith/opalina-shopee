@@ -1,28 +1,35 @@
 name: Release
 
+# Two ways to release:
+# - merge a new version into main: ci.yml calls this once every check has passed. A version whose CHANGELOG heading
+#   says "chờ phát hành" is held until that heading changes;
+# - push a tag vX.Y.Z by hand.
 on:
   push:
     tags: ['v*']
+  workflow_call:
 
 permissions:
   contents: write
 
 jobs:
   release:
+    name: Release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Check the tag matches the plugin version
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          HEADER=$(grep -m1 -E '^\s*\*\s*Version:' opalina-shopee-sync.php | awk '{print $NF}')
-          # Match the define() line only; the file also has `if ( defined( 'OPL_SHOPEE_VERSION' ) )`.
-          CONST=$(grep -m1 -E "^\s*define\(\s*'OPL_SHOPEE_VERSION'" opalina-shopee-sync.php | sed -E "s/.*'OPL_SHOPEE_VERSION',\s*'([^']+)'.*/\1/")
-          echo "tag=$TAG header=$HEADER const=$CONST"
-          test -n "$TAG" && test "$TAG" = "$HEADER" && test "$TAG" = "$CONST"
+      - name: Is there a version to release?
+        id: plan
+        shell: bash # pipefail
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: bash bin/release-plan.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
 
       - name: Build zip (git archive respects export-ignore)
+        if: steps.plan.outputs.release == 'true'
         run: |
           mkdir -p build/opalina-shopee-sync
           git archive HEAD | tar -x -C build/opalina-shopee-sync
@@ -30,10 +37,13 @@ jobs:
           unzip -l opalina-shopee-sync.zip | tail -n 3
 
       - name: Publish GitHub release
+        if: steps.plan.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
         run: |
           PRERELEASE=""
-          case "$GITHUB_REF_NAME" in *-*) PRERELEASE="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" build/opalina-shopee-sync.zip \
-            --title "Opalina Shopee Sync $GITHUB_REF_NAME" --generate-notes $PRERELEASE
+          case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
+          # Creates the tag on this commit when it does not exist yet.
+          gh release create "v$VERSION" build/opalina-shopee-sync.zip --target "$GITHUB_SHA" \
+            --title "Opalina Shopee Sync v$VERSION" --generate-notes $PRERELEASE

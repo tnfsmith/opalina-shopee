@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Push\PushController;
 use Opalina\ShopeeSync\Support\Settings;
+use Opalina\ShopeeSync\Updater\GitHubUpdater;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -38,6 +39,7 @@ final class SettingsPage extends BasePage {
 		echo '</div>';
 		$this->settings_form();
 		$this->bot_section();
+		$this->update_section();
 		$this->danger_zone();
 		Html::page_end();
 	}
@@ -216,6 +218,32 @@ final class SettingsPage extends BasePage {
 			echo '<p class="description">Cần tạo khóa API bot trước thì tin báo mới được gửi.</p>';
 		}
 		echo '</form>';
+	}
+
+	private function update_section(): void {
+		$status = GitHubUpdater::status();
+		$newer  = $status && '' !== $status['version'] && version_compare( $status['version'], OPL_SHOPEE_VERSION, '>' );
+		$latest = 'chưa kiểm tra';
+		if ( $status ) {
+			$latest = '' !== $status['error'] ? '<span class="opl-bad">' . esc_html( $status['error'] ) . '</span>' : esc_html( $status['version'] ) . ' ' . ( $newer ? Html::badge( 'Có bản mới', 'warn' ) : Html::badge( 'Đang dùng bản mới nhất', 'ok' ) );
+		}
+		echo '<div class="opl-card"><h2>Cập nhật plugin</h2>';
+		Html::kv(
+			[
+				'Bản đang chạy'               => esc_html( OPL_SHOPEE_VERSION ),
+				'Bản mới nhất trên GitHub'    => $latest,
+				'Khóa GitHub (wp-config.php)' => GitHubUpdater::has_token() ? 'Đã khai báo' : '<span class="opl-bad">Chưa khai báo OPL_SHOPEE_GITHUB_TOKEN</span>',
+				'Kiểm tra gần nhất'           => $status ? Html::date( $status['checked_at'], 'd/m/Y H:i:s' ) : 'chưa có',
+			]
+		);
+		Html::form_start( 'opl_shopee_check_update', 'opl-actions' );
+		submit_button( 'Kiểm tra bản mới', 'secondary', 'check', false );
+		if ( $newer && current_user_can( 'update_plugins' ) ) {
+			$file = plugin_basename( OPL_SHOPEE_FILE );
+			$url  = wp_nonce_url( self_admin_url( 'update.php?action=upgrade-plugin&plugin=' . rawurlencode( $file ) ), 'upgrade-plugin_' . $file );
+			echo ' <a class="button button-primary" href="' . esc_url( $url ) . '">' . esc_html( 'Cập nhật lên ' . $status['version'] ) . '</a>';
+		}
+		echo '</form><p class="opl-muted">Có bản mới thì WordPress báo ở Bảng tin → Cập nhật và trang Plugin, bấm một lần là tự tải và cài, không cần tải file về. Dữ liệu và cài đặt được giữ nguyên.</p></div>';
 	}
 
 	private function danger_zone(): void {

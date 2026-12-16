@@ -139,7 +139,7 @@ Giới hạn và cách bật: `docs/SETUP.md` mục 16.
 
 - `main` chứa code ổn định. Tính năng làm trên nhánh `feature/*` và gộp qua PR.
 - CI (`.github/workflows/ci.yml`): lint PHP 7.4–8.4, PHPCS (WordPress + PHPCompatibilityWP), PHPStan, PHPUnit, và chạy thử đồng bộ tồn kho trên WordPress + WooCommerce + MySQL (`tests/smoke/stock.php`, Shopee giả lập).
-- Release (`.github/workflows/release.yml`): đẩy tag `vX.Y.Z` → build `opalina-shopee-sync.zip` → đính kèm vào GitHub Release.
+- Release (`.github/workflows/release.yml`): phiên bản mới vào `main`, CI đạt → tạo tag `vX.Y.Z`, build `opalina-shopee-sync.zip`, đính kèm vào GitHub Release. Tiêu đề phiên bản trong `CHANGELOG.md` ghi "chờ phát hành" thì chưa phát hành. Đẩy tag bằng tay vẫn được.
 - Tự cập nhật: header `Update URI` và filter `update_plugins_github.com`. Repo private cần `define( 'OPL_SHOPEE_GITHUB_TOKEN', '...' );` (fine-grained token, chỉ quyền Contents: Read).
 
 ## 6. Tiến độ

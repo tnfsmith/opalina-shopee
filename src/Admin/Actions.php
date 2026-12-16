@@ -32,6 +32,7 @@ use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Support\Time;
 use Opalina\ShopeeSync\Sync\PushQueue;
 use Opalina\ShopeeSync\Sync\Scheduler;
+use Opalina\ShopeeSync\Updater\GitHubUpdater;
 use Opalina\ShopeeSync\Sync\StateStore;
 
 defined( 'ABSPATH' ) || exit;
@@ -54,7 +55,7 @@ final class Actions {
 	}
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -532,6 +533,24 @@ final class Actions {
 		}
 		$this->plugin->settings()->update( [ 'bot_include_buyer' => $buyer ] );
 		$this->back( 'success', 'Đã lưu cài đặt bot.', 'settings' );
+	}
+
+	/** Ask GitHub for a new version now, and let WordPress show it right away. */
+	public function check_update(): void {
+		$this->guard( 'opl_shopee_check_update' );
+		$updater = new GitHubUpdater( $this->plugin->notifier() );
+		$updater->flush();
+		$release = $updater->release();
+		if ( ! $release ) {
+			$status = GitHubUpdater::status();
+			$this->back( 'error', 'Không kiểm tra được bản mới. ' . ( $status ? $status['error'] : '' ), 'settings' );
+		}
+		wp_clean_plugins_cache( true );
+		wp_update_plugins();
+		if ( version_compare( $release['version'], OPL_SHOPEE_VERSION, '>' ) ) {
+			$this->back( 'success', 'Có bản mới ' . $release['version'] . '. Bấm "Cập nhật lên ' . $release['version'] . '" ở mục Cập nhật plugin để cài.', 'settings' );
+		}
+		$this->back( 'success', 'Khóa GitHub dùng được. Website đang chạy bản mới nhất (' . OPL_SHOPEE_VERSION . ').', 'settings' );
 	}
 
 	/** Switch the stock sync on or off, and the units kept back. */

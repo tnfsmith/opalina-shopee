@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # On main a run may be publishing a release: let it finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -126,8 +127,35 @@ jobs:
           DIR="$RUNNER_TEMP/wp/wp-content/plugins/opalina-shopee-sync"
           rm -rf "$DIR" && mkdir "$DIR" && git archive HEAD | tar -x -C "$DIR"
           wp eval-file tests/smoke/stock.php --path="$RUNNER_TEMP/wp"
+      - name: Update from the latest GitHub release, like the shop's website does
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          WP="$RUNNER_TEMP/wp"
+          DIR="$WP/wp-content/plugins/opalina-shopee-sync"
+          LATEST=$(gh release view --json tagName -q .tagName)
+          wp config set OPL_SHOPEE_GITHUB_TOKEN "$GH_TOKEN" --path="$WP" --quiet
+          # v0.12.0 is the updater already running on the website; HEAD is the one in this commit.
+          for REF in v0.12.0 HEAD; do
+            rm -rf "$DIR" && mkdir "$DIR" && git archive "$REF" | tar -x -C "$DIR"
+            sed -i -E "s/^( \* Version: +).*/\10.0.1/" "$DIR/opalina-shopee-sync.php"
+            wp eval 'delete_site_transient( "opl_shopee_github_release" ); wp_clean_plugins_cache( true );' --path="$WP"
+            wp plugin update opalina-shopee-sync --path="$WP"
+            NOW="v$(wp plugin get opalina-shopee-sync --field=version --path="$WP")"
+            echo "Updater of $REF: 0.0.1 -> $NOW (latest release $LATEST)"
+            test "$NOW" = "$LATEST"
+            wp plugin is-active opalina-shopee-sync --path="$WP"
+          done
       - name: Errors logged by PHP
         if: always()
         run: |
           LOG="$RUNNER_TEMP/wp/wp-content/debug.log"
           if [ -f "$LOG" ]; then tail -n 60 "$LOG"; ! grep -n "opalina-shopee-sync" "$LOG"; fi
+
+  release:
+    name: Release
+    needs: [lint, test, static, smoke]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml

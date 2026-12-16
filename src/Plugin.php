@@ -87,7 +87,7 @@ final class Plugin {
 		( new BotController( $plugin ) )->register();
 		( new CloseWebhook( $plugin->settings(), $plugin->logger() ) )->register();
 		( new StockHooks( $plugin ) )->register();
-		( new GitHubUpdater() )->register();
+		( new GitHubUpdater( $plugin->notifier() ) )->register();
 		if ( is_admin() ) {
 			( new Admin( $plugin ) )->register();
 			( new OAuthController( $plugin ) )->register();

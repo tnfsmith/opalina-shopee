@@ -11,6 +11,7 @@
  */
 
 use Opalina\ShopeeSync\Admin\Admin;
+use Opalina\ShopeeSync\Admin\Pages\SettingsPage;
 use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
 use Opalina\ShopeeSync\Plugin;
@@ -357,6 +358,12 @@ opl_smoke_post( 'stock_select', [ 'op' => 'remove', 'models' => [ '600:11' ] ] )
 opl_smoke_is( '1', $wpdb->get_var( "SELECT COUNT(*) FROM {$prefix}stock_sync" ), 'Bỏ chọn 1 SKU' );
 opl_smoke_post( 'stock_settings', [ 'turn_off' => '1' ] );
 opl_smoke_is( false, $settings->get( 'stock_sync' ), 'Đã tắt' );
+
+/* ---------- Thẻ Cập nhật plugin (không có mạng) ---------- */
+
+opl_smoke_post( 'check_update', [] );
+$html = opl_smoke_page( new SettingsPage( $plugin ) );
+opl_smoke_is( true, false !== strpos( $html, 'Cập nhật plugin' ) && false !== strpos( $html, 'Không kết nối được GitHub' ), 'Trang Cài đặt báo lý do không kiểm tra được bản mới' );
 
 opl_smoke_is( [], $shop->unknown, 'Không gọi API Shopee nào khác' );
 opl_smoke_is( null, $wpdb->get_var( "SELECT CONCAT(channel, ': ', message) FROM {$prefix}log WHERE level = 'error' LIMIT 1" ), 'Nhật ký không có lỗi' );

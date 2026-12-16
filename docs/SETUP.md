@@ -281,10 +281,14 @@ Plugin tự kiểm tra bản mới trên GitHub Releases. Vì repo để private
 define( 'OPL_SHOPEE_GITHUB_TOKEN', 'github_pat_...' );
 ```
 
-Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bình thường.
+Tạo khóa ở GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**; **Repository access**: Only select repositories → `opalina-shopee`; **Permissions → Contents**: Read-only. Khóa có hạn dùng (GitHub cho chọn lúc tạo), hết hạn thì phải tạo khóa mới và thay trong `wp-config.php`.
 
-- Bản cập nhật chỉ hiện khi GitHub đã có **Release** với số phiên bản cao hơn bản đang cài. Merge vào `main` thôi thì chưa đủ: Release được tạo tự động khi đẩy tag `vX.Y.Z` khớp với `Version:` trong `opalina-shopee-sync.php`.
-- Plugin nhớ kết quả kiểm tra GitHub tối đa 6 giờ (1 giờ nếu chưa có bản mới). Muốn thấy bản mới ngay, bấm **Bảng tin → Cập nhật → Kiểm tra lại** (từ 0.10.2). Với bản 0.10.1 trở về trước, nút này không bỏ qua bộ đệm: hoặc chờ, hoặc tải file `opalina-shopee-sync.zip` của Release rồi vào **Plugin → Cài mới → Tải plugin lên → Thay thế bản hiện tại**.
+**Kiểm tra khóa**: **Shopee Sync → Cài đặt → Cập nhật plugin → Kiểm tra bản mới** (từ 0.14.0). Khóa sai, hết hạn hoặc thiếu quyền thì thẻ này ghi rõ lý do, và plugin gửi email cảnh báo.
+
+**Cập nhật**: khi có bản mới, WordPress báo ở **Bảng tin → Cập nhật** và trang **Plugin** như plugin bình thường. Bấm **Cập nhật** một lần là WordPress tự tải và cài, không phải tải file về. Dữ liệu và cài đặt được giữ nguyên.
+
+- Bản cập nhật chỉ hiện khi GitHub đã có **Release** với số phiên bản cao hơn bản đang cài. Từ 0.14.0, gộp phiên bản mới vào `main` là Release được tạo tự động sau vài phút, trừ khi tiêu đề phiên bản trong `CHANGELOG.md` ghi "chờ phát hành".
+- WordPress tự kiểm tra hai lần mỗi ngày, nên thông báo có thể đến chậm vài giờ. Muốn thấy ngay, bấm **Kiểm tra bản mới** ở trang Cài đặt của plugin, hoặc **Bảng tin → Cập nhật → Kiểm tra lại** (từ 0.10.2). Với bản 0.10.1 trở về trước, nút này không bỏ qua bộ đệm: hoặc chờ, hoặc tải file `opalina-shopee-sync.zip` của Release rồi vào **Plugin → Cài mới → Tải plugin lên → Thay thế bản hiện tại**.
 
 ## 13. Checklist kiểm thử (Sandbox → Live)
 
