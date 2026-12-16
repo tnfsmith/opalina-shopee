@@ -236,6 +236,7 @@ final class ShopeeWriter {
 	 *
 	 * @param array<string,mixed> $draft Draft.
 	 * @param array<string,mixed> $data  Draft data.
+	 * @throws SyncException When Shopee does not show every variation yet.
 	 */
 	private function finish( array $draft, array $data, int $item_id ): void {
 		( new ProductSync( $this->ctx ) )->process( [ $item_id ] );
@@ -243,8 +244,12 @@ final class ShopeeWriter {
 		$live   = $merge->live( $item_id );
 		$found  = array_column( $live, 'sku' );
 		$wanted = array_column( $data['units'], 'sku' );
+		$gone   = array_diff( $wanted, $found );
+		if ( $gone && (int) ( $draft['data']['tries'] ?? 0 ) < CatalogJob::MAX_TRIES - 1 ) {
+			throw new SyncException( 'Shopee chưa ghi xong phân loại của sản phẩm ' . $item_id . ', sẽ đọc lại sau ít phút.', true );
+		}
 		$issues = [];
-		foreach ( array_diff( $wanted, $found ) as $sku ) {
+		foreach ( $gone as $sku ) {
 			$issues[] = Matcher::issue( Matcher::BAD, 'Shopee chưa có phân loại với SKU ' . $sku . '. Hãy mở sản phẩm trong Kênh Người Bán để kiểm tra.' );
 		}
 		if ( ! empty( $data['link_stock'] ) ) {

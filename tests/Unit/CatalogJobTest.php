@@ -240,6 +240,26 @@ final class CatalogJobTest extends TestCase {
 		$this->assertCount( 1, $this->shopee->calls_to( self::ADD ) );
 	}
 
+	/** Shopee ghi phân loại chậm vài giây: đọc lại sau, không báo nhầm là thiếu và không tạo phân loại lần hai. */
+	public function test_variations_that_appear_late_are_waited_for(): void {
+		$id            = $this->approved();
+		$late          = false;
+		$this->on_call = static function ( string $path ) use ( &$late ): ?array {
+			$late = $late || self::INIT === $path;
+			return $late && '/api/v2/product/get_model_list' === $path ? self::ok( [ 'model' => [] ] ) : null;
+		};
+		$this->assertGreaterThan( 30, $this->run_job() );
+		$draft = $this->draft( $id );
+		$this->assertSame( DraftRepository::WAIT, $draft['state'] );
+		$this->assertStringContainsString( 'chưa ghi xong phân loại', $draft['error'] );
+		$this->on_call = null;
+		$this->wait( $id, 0 );
+		$this->assertNull( $this->run_job() );
+		$this->assertSame( [ DraftRepository::DONE, [] ], [ $this->draft( $id )['state'], $this->draft( $id )['issues'] ] );
+		$this->assertCount( 1, $this->shopee->calls_to( self::INIT ) );
+		$this->assertCount( 1, $this->shopee->calls_to( self::ADD ) );
+	}
+
 	public function test_old_shops_get_the_old_kind_of_variations(): void {
 		$id            = $this->approved();
 		$this->on_call = static function ( string $path, array $params ): ?array {
