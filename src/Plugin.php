@@ -20,6 +20,7 @@ use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Push\PushController;
 use Opalina\ShopeeSync\Rest\BotController;
 use Opalina\ShopeeSync\Rest\DataController;
+use Opalina\ShopeeSync\Stock\StockHooks;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
 use Opalina\ShopeeSync\Support\Notifier;
@@ -85,7 +86,8 @@ final class Plugin {
 		( new DataController( $plugin ) )->register();
 		( new BotController( $plugin ) )->register();
 		( new CloseWebhook( $plugin->settings(), $plugin->logger() ) )->register();
-		( new GitHubUpdater() )->register();
+		( new StockHooks( $plugin ) )->register();
+		( new GitHubUpdater( $plugin->notifier() ) )->register();
 		if ( is_admin() ) {
 			( new Admin( $plugin ) )->register();
 			( new OAuthController( $plugin ) )->register();

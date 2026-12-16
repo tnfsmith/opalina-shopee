@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '5';
+	const VERSION = '6';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -51,6 +51,9 @@ final class Schema {
 		$ledger       = Tables::name( 'ledger' );
 		$closings     = Tables::name( 'closings' );
 		$exports      = Tables::name( 'exports' );
+		$stock_sync   = Tables::name( 'stock_sync' );
+		$stock_moves  = Tables::name( 'stock_moves' );
+		$stock_log    = Tables::name( 'stock_log' );
 
 		$money = '';
 		foreach ( EscrowMapper::MONEY_FIELDS as $field ) {
@@ -116,6 +119,7 @@ final class Schema {
 	original_price bigint(20) DEFAULT NULL,
 	stock_available int(11) DEFAULT NULL,
 	stock_reserved int(11) DEFAULT NULL,
+	stock_seller int(11) DEFAULT NULL,
 	raw longtext,
 	synced_at int(10) unsigned NOT NULL DEFAULT 0,
 	PRIMARY KEY  (id),
@@ -167,6 +171,7 @@ final class Schema {
 	escrow_failed_at int(10) unsigned NOT NULL DEFAULT 0,
 	escrow_synced_at int(10) unsigned DEFAULT NULL,
 	buyer_purged tinyint(1) NOT NULL DEFAULT 0,
+	stock_dirty tinyint(1) NOT NULL DEFAULT 0,
 	synced_at int(10) unsigned NOT NULL DEFAULT 0,
 	PRIMARY KEY  (id),
 	UNIQUE KEY shop_order (shop_id,order_sn),
@@ -174,7 +179,8 @@ final class Schema {
 	KEY shop_update (shop_id,update_time),
 	KEY order_status (order_status),
 	KEY buyer_user_id (buyer_user_id),
-	KEY escrow_dirty (shop_id,escrow_dirty)
+	KEY escrow_dirty (shop_id,escrow_dirty),
+	KEY stock_dirty (shop_id,stock_dirty)
 ) {$collate};",
 
 			"CREATE TABLE {$order_items} (
@@ -311,6 +317,63 @@ final class Schema {
 	KEY shop_state (shop_id,state)
 ) {$collate};",
 
+			"CREATE TABLE {$stock_sync} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	item_id bigint(20) unsigned NOT NULL,
+	model_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	since int(10) unsigned NOT NULL DEFAULT 0,
+	woo_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	stock_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	dirty tinyint(1) NOT NULL DEFAULT 0,
+	next_at int(10) unsigned NOT NULL DEFAULT 0,
+	attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
+	last_error varchar(255) NOT NULL DEFAULT '',
+	note varchar(255) NOT NULL DEFAULT '',
+	pushed_stock int(11) DEFAULT NULL,
+	pushed_at int(10) unsigned NOT NULL DEFAULT 0,
+	checked_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_item_model (shop_id,item_id,model_id),
+	KEY woo_id (woo_id),
+	KEY stock_id (stock_id),
+	KEY shop_dirty (shop_id,dirty)
+) {$collate};",
+
+			"CREATE TABLE {$stock_moves} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	order_sn varchar(64) NOT NULL,
+	item_id bigint(20) unsigned NOT NULL,
+	model_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	woo_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	qty int(11) NOT NULL DEFAULT 0,
+	shipped tinyint(1) NOT NULL DEFAULT 0,
+	created_at int(10) unsigned NOT NULL DEFAULT 0,
+	updated_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_order_model (shop_id,order_sn,item_id,model_id)
+) {$collate};",
+
+			"CREATE TABLE {$stock_log} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	created_at int(10) unsigned NOT NULL DEFAULT 0,
+	kind varchar(10) NOT NULL DEFAULT '',
+	item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	model_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	woo_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	sku varchar(191) NOT NULL DEFAULT '',
+	order_sn varchar(64) NOT NULL DEFAULT '',
+	old_qty int(11) DEFAULT NULL,
+	new_qty int(11) DEFAULT NULL,
+	note varchar(255) NOT NULL DEFAULT '',
+	PRIMARY KEY  (id),
+	KEY created_at (created_at),
+	KEY sku (sku),
+	KEY order_sn (order_sn)
+) {$collate};",
+
 			"CREATE TABLE {$log} (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 	created_at int(10) unsigned NOT NULL,
@@ -334,7 +397,10 @@ final class Schema {
 		delete_option( self::OPTION );
 	}
 
-	/** Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng, nhật ký, sổ kế toán đã chốt và các lần xuất cho kế toán). */
+	/**
+	 * Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng, nhật ký, sổ kế toán đã chốt và các lần xuất cho kế toán).
+	 * Giữ cả các bảng stock_*: xóa stock_moves thì đơn tải lại sẽ bị trừ tồn Woo lần thứ hai.
+	 */
 	public static function truncate_data(): void {
 		global $wpdb;
 		foreach ( [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns' ] as $table ) {

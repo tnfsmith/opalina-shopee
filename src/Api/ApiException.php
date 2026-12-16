@@ -62,6 +62,17 @@ class ApiException extends SyncException {
 		return in_array( $this->short_code(), self::AUTH_CODES, true );
 	}
 
+	/**
+	 * The access token itself was refused. Write APIs also answer "error_auth" for business reasons (stock below the
+	 * reserved amount, holiday mode...), so that code alone does not mean the token is bad.
+	 */
+	public function is_token_error(): bool {
+		if ( 'error_auth' === $this->short_code() ) {
+			return 1 === preg_match( '/access[_ ]?token/i', $this->getMessage() );
+		}
+		return $this->is_auth_error();
+	}
+
 	public function is_rate_limited(): bool {
 		return 429 === $this->http_status || in_array( $this->short_code(), self::RATE_CODES, true );
 	}

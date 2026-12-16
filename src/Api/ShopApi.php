@@ -1,6 +1,6 @@
 <?php
 /**
- * Shop-level read API with automatic token handling and normalized responses.
+ * Shop-level API with automatic token handling and normalized responses. Reads only, except update_stock().
  *
  * @package OpalinaShopeeSync
  */
@@ -162,6 +162,48 @@ final class ShopApi {
 	public function model_list( int $item_id ): array {
 		$data = $this->get( '/api/v2/product/get_model_list', [ 'item_id' => $item_id ] );
 		return is_array( $data['response'] ?? null ) ? $data['response'] : [];
+	}
+
+	/**
+	 * Set the seller stock of one item's models (absolute numbers, so sending it twice is harmless).
+	 *
+	 * @param array<int,array{stock:int,location:string}> $stocks model_id (0 = item without models) => stock, up to 50.
+	 * @return array<int,string> model_id => reason, for the models Shopee refused.
+	 * @throws ApiException On API errors. "error_auth" does not refresh the token: see ApiException::is_token_error().
+	 */
+	public function update_stock( int $item_id, array $stocks ): array {
+		$list = [];
+		foreach ( $stocks as $model_id => $row ) {
+			$seller = [ 'stock' => $row['stock'] ];
+			if ( '' !== $row['location'] ) {
+				$seller['location_id'] = $row['location'];
+			}
+			$list[] = [
+				'model_id'     => (int) $model_id,
+				'seller_stock' => [ $seller ],
+			];
+		}
+		$path  = '/api/v2/product/update_stock';
+		$body  = [
+			'item_id'    => $item_id,
+			'stock_list' => $list,
+		];
+		$creds = $this->tokens->valid_credentials( $this->env );
+		try {
+			$data = $this->client->shop_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+		} catch ( ApiException $e ) {
+			if ( ! $e->is_token_error() ) {
+				throw $e;
+			}
+			$creds = $this->tokens->valid_credentials( $this->env, (string) $creds['access_token'] );
+			$data  = $this->client->shop_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+		}
+		$refused = [];
+		foreach ( self::list_of( $data['response']['failure_list'] ?? [] ) as $row ) {
+			$reason                                     = is_scalar( $row['failed_reason'] ?? null ) ? (string) $row['failed_reason'] : '';
+			$refused[ (int) ( $row['model_id'] ?? 0 ) ] = '' !== $reason ? $reason : 'không rõ lý do';
+		}
+		return $refused;
 	}
 
 	/**

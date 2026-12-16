@@ -1,10 +1,10 @@
 # Kế hoạch phát triển — Opalina Shopee Sync
 
-Cập nhật: 2026-12-12 · Trạng thái: **đã duyệt, đang triển khai**
+Cập nhật: 2026-12-16 · Trạng thái: **đã duyệt, đang triển khai**
 
 ## 1. Mục tiêu
 
-Đưa toàn bộ dữ liệu của **một gian hàng Shopee** về website `opalina.vn` (WordPress + WooCommerce) để truy xuất số liệu và báo cáo. Plugin **chỉ đọc**: không bao giờ sửa giá, tồn kho, đơn hàng hay giao hàng trên Shopee.
+Đưa toàn bộ dữ liệu của **một gian hàng Shopee** về website `opalina.vn` (WordPress + WooCommerce) để truy xuất số liệu và báo cáo. Plugin không bao giờ sửa giá, đơn hàng hay giao hàng trên Shopee. Từ 0.14.0 (giai đoạn 2), chủ shop có thể bật việc đưa **tồn kho** WooCommerce lên Shopee cho từng SKU; mặc định tắt, và khi tắt thì plugin chỉ đọc.
 
 Plugin phát triển từ snippet `Opalina Shopee Reports` 0.1.0. Snippet đó chỉ đọc khi bấm nút và giữ dữ liệu trong cache 10 phút. Plugin mới thay snippet bằng cơ chế đồng bộ nền, lưu dữ liệu lâu dài vào DB.
 
@@ -14,7 +14,7 @@ Plugin phát triển từ snippet `Opalina Shopee Reports` 0.1.0. Snippet đó c
 |---|---|---|
 | 1 | Nơi lưu dữ liệu | Bảng riêng `wp_opl_shopee_*`. **Không** tạo đơn hay sản phẩm Woo. Liên kết với Woo qua SKU. |
 | 2 | Thông tin người mua | **Lưu** đúng như Shopee trả về: username, user id, tên/SĐT/địa chỉ người nhận (Shopee có thể che một phần), lời nhắn, ghi chú. Chỉ người có quyền `opl_shopee_view_buyer` mới xem được. Có tùy chọn tự xóa sau N tháng. |
-| 3 | Phạm vi | Chỉ đọc. Ghi ngược (tồn kho Woo → Shopee) để phase sau. |
+| 3 | Phạm vi | Giai đoạn 1 (tới 0.13): chỉ đọc. Giai đoạn 2 (0.14.0): ghi ngược **tồn kho** Woo → Shopee, mặc định tắt, chọn từng SKU (mục 4.6). Không ghi gì khác. |
 | 4 | Backfill | Lấy **tối đa** những gì API Shopee còn trả: quét lùi từng cửa sổ 15 ngày, xuống tới mốc 2015-01-01 (Shopee ra đời 2015), dừng sớm khi Shopee từ chối liên tiếp các cửa sổ cũ. |
 | 5 | Tên plugin | **Opalina Shopee Sync**, slug `opalina-shopee-sync`. |
 | 6 | Mã nguồn | Repo private `tnfsmith/opalina-shopee`. |
@@ -29,6 +29,7 @@ Plugin phát triển từ snippet `Opalina Shopee Reports` 0.1.0. Snippet đó c
 - `get_return_list`: phân trang `page_no`, ≤ 100/trang, mỗi lần tối đa 15 ngày.
 - Push: header `Authorization` = hex(HMAC-SHA256(`url|raw_body`, partner_key)). Shopee gửi lại sau 300 giây, 1800 giây và 10800 giây nếu không nhận được phản hồi; cùng một tin có thể đến nhiều lần.
 - Shopee không công bố giới hạn lùi về quá khứ của dữ liệu đơn hàng.
+- `update_stock`: 1 sản phẩm/lần, 1–50 phân loại, số tuyệt đối, chỉ đổi `seller_stock`. Phải xem `failure_list` cả khi `error` rỗng. Không đặt được thấp hơn phần đang giữ cho khuyến mãi. Shopee tự trừ `seller_stock` khi có đơn (kể cả chưa thanh toán) và cộng lại khi đơn hủy.
 
 ## 4. Kiến trúc
 
@@ -46,8 +47,9 @@ src/  (namespace Opalina\ShopeeSync, autoload PSR-4)
              ShopInfoJob, ProductSync, OrderSync, EscrowSync, ReturnSync, Maintenance
   Mapper/    OrderMapper, ItemMapper, EscrowMapper, ReturnMapper
   Push/      PushController (REST nhận webhook)
+  Stock/     StockSync, StockPlan (luật), StockRepository, WooStock, StockHooks, StockList (đồng bộ tồn Woo → Shopee)
   Reports/   Queries (truy vấn tổng hợp, dùng chung cho Admin, REST và CSV)
-  Admin/     Admin, Pages (Tổng quan, Đơn hàng, Sản phẩm, Tài chính, Trả hàng, Đồng bộ, Cài đặt), ListTables, Csv
+  Admin/     Admin, Pages (Tổng quan, Đơn hàng, Sản phẩm, Tài chính, Tồn kho, Trả hàng, Đồng bộ, Cài đặt), ListTables, Csv
   Rest/      DataController (API chỉ đọc cho BI)
   Cli/       Command (WP-CLI)
   Updater/   GitHubUpdater (tự cập nhật từ GitHub Releases)
@@ -68,6 +70,9 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | `order_income` | `shop_id, order_sn` | Escrow: tiền thực nhận và từng loại phí/trợ giá, JSON gốc |
 | `returns` | `shop_id, return_sn` | Trả hàng/hoàn tiền: lý do, trạng thái, số tiền, người mua, JSON gốc |
 | `log` | id | Nhật ký đồng bộ (không bao giờ ghi token hay khóa) |
+| `stock_sync` | `shop_id, item_id, model_id` | Các phân loại đã chọn đồng bộ tồn kho, hàng đợi ghi, lỗi gần nhất |
+| `stock_moves` | `shop_id, order_sn, item_id, model_id` | Số lượng mỗi đơn Shopee đang giữ khỏi tồn Woo; nhờ bảng này mỗi đơn chỉ trừ một lần |
+| `stock_log` | id | Lịch sử đổi tồn ở cả hai bên (giữ 180 ngày) |
 
 - Tiền lưu `BIGINT` ở đơn vị nhỏ nhất (×100). Thời gian lưu Unix UTC, hiển thị theo múi giờ của site (Asia/Ho_Chi_Minh).
 - Cột `raw` giữ nguyên JSON Shopee trả về, để không mất trường nào ("lấy toàn bộ thông tin").
@@ -85,6 +90,7 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | Trả hàng định kỳ | 60 phút | Theo `update_time` |
 | Thông tin shop | 12 giờ | Lấy tên shop và hạn ủy quyền; cảnh báo trước 14 ngày |
 | Bảo trì | Mỗi ngày | Dọn log, xóa thông tin người mua theo hạn lưu, kiểm tra lịch chạy |
+| Tồn kho Woo → Shopee | Khi tồn Woo đổi, có đơn mới/đổi trạng thái, sau mỗi lượt sản phẩm | Chỉ khi bật (mục 4.6) |
 | Làm mới 1 đơn | Khi nhận push | Push code 3/4 → lấy lại chi tiết đơn đó |
 
 - Mỗi lượt chạy tối đa khoảng 20 giây, lưu tiến độ (cửa sổ, cursor, offset) rồi tự xếp lượt tiếp, nên chạy được trên hosting giới hạn thời gian.
@@ -112,16 +118,28 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 
 - Partner Key và token được mã hóa AES-256-GCM. Có thể khai báo khóa bằng hằng số trong `wp-config.php`.
 - OAuth `state` ràng buộc phiên đăng nhập, dùng 1 lần, hết hạn sau 10 phút.
-- Client chỉ gọi được các API đọc trong danh sách cho phép.
+- Client chỉ gọi được các API trong danh sách cho phép: các API đọc, và một API ghi duy nhất là `update_stock`.
 - Nonce và kiểm tra quyền cho mọi thao tác, escape toàn bộ output, SQL dùng prepared statement.
 - Push được kiểm chữ ký bằng `hash_equals` và giới hạn kích thước body.
 - Tự nhập cấu hình từ snippet cũ (`opl_sr_sandbox`, `opl_sr_live`). Khi snippet cũ còn chạy, plugin tạm dừng đồng bộ để hai bên không cùng làm mới token.
 
+### 4.6 Đồng bộ tồn kho Woo → Shopee (giai đoạn 2)
+
+WooCommerce giữ số tồn chuẩn cho các SKU đã chọn. Shopee tự trừ tồn của nó khi có đơn, nên tồn Woo phải được trừ theo trước khi số Woo được ghi lên Shopee; nếu không, mỗi lần ghi sẽ trả lại đúng những gì Shopee vừa bán.
+
+1. **Đơn Shopee → tồn Woo.** Đơn đặt từ lúc bật (hoặc từ lúc SKU được chọn) trừ tồn Woo một lần, kể cả đơn chưa thanh toán. Đơn hủy khi hàng chưa rời kho thì cộng lại. Giao thất bại, hủy sau khi đã giao cho đơn vị vận chuyển và trả hàng không tự cộng. Đơn do kho Shopee giao (`fulfilled_by_shopee`) không tính.
+2. **Tồn Woo → Shopee.** Trước mỗi lượt ghi: đồng bộ đơn mới nhất (không quá 120 giây trước), tính xong các đơn đó, đọc tồn thật trên Shopee, rồi chỉ ghi khi khác. Số ghi = tồn Woo − số giữ lại, không âm.
+3. **Không mất thay đổi.** Tồn Woo đổi trong lúc đang ghi thì SKU được xếp lại. Đơn hủy nào cũng làm các SKU của đơn được so lại. Sau mỗi lượt sản phẩm, plugin so lại mọi SKU đã chọn để bắt số bị sửa ở Seller Center.
+4. **Lỗi.** Shopee từ chối thì thử lại sau 5 phút, 15 phút, 45 phút, 2 giờ 15 phút, rồi mỗi 6 giờ; từ 3 lần thì cảnh báo. Cùng một lỗi 3 sản phẩm liên tiếp thì dừng lượt. `error_auth` của API này thường là lỗi nghiệp vụ nên không làm mới token.
+5. **Không ghi** khi SKU không khớp đúng một sản phẩm Woo, sản phẩm Woo không quản lý số lượng, phân loại có nhiều kho trên Shopee, hoặc sản phẩm Shopee không ở trạng thái `NORMAL`/`UNLIST`.
+
+Giới hạn và cách bật: `docs/SETUP.md` mục 16.
+
 ## 5. Quản lý trên GitHub
 
 - `main` chứa code ổn định. Tính năng làm trên nhánh `feature/*` và gộp qua PR.
-- CI (`.github/workflows/ci.yml`): lint PHP 7.4/8.0/8.1/8.2/8.3, PHPCS (WordPress + PHPCompatibilityWP), PHPStan, PHPUnit.
-- Release (`.github/workflows/release.yml`): đẩy tag `vX.Y.Z` → build `opalina-shopee-sync.zip` → đính kèm vào GitHub Release.
+- CI (`.github/workflows/ci.yml`): lint PHP 7.4–8.4, PHPCS (WordPress + PHPCompatibilityWP), PHPStan, PHPUnit, và chạy thử đồng bộ tồn kho trên WordPress + WooCommerce + MySQL (`tests/smoke/stock.php`, Shopee giả lập).
+- Release (`.github/workflows/release.yml`): phiên bản mới vào `main`, CI đạt → tạo tag `vX.Y.Z`, build `opalina-shopee-sync.zip`, đính kèm vào GitHub Release. Tiêu đề phiên bản trong `CHANGELOG.md` ghi "chờ phát hành" thì chưa phát hành. Đẩy tag bằng tay vẫn được.
 - Tự cập nhật: header `Update URI` và filter `update_plugins_github.com`. Repo private cần `define( 'OPL_SHOPEE_GITHUB_TOKEN', '...' );` (fine-grained token, chỉ quyền Contents: Read).
 
 ## 6. Tiến độ
@@ -135,7 +153,8 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | M4 | Báo cáo, danh sách, CSV, khớp SKU với Woo, REST API, WP-CLI | ✅ |
 | M5 | Tự cập nhật, release, `docs/SETUP.md`, phiên bản 0.9.0 (beta) | ✅ |
 | M6 | Menu Báo cáo, sổ kế toán xuất hóa đơn hằng ngày, xuất Excel, API cho bot Telegram (0.10.0) | ✅ |
-| M7 | Anh kiểm thử Sandbox → Live trên staging, sửa lỗi, phát hành 1.0.0 | ⏳ |
+| M7 | Giai đoạn 2: đồng bộ tồn kho Woo → Shopee (0.14.0) | ✅ code, ⏳ chạy thử trên shop thật |
+| M8 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử
 

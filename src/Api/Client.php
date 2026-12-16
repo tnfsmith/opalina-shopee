@@ -1,7 +1,7 @@
 <?php
 /**
- * Low-level Shopee v2 HTTP client. Read-only by construction: only paths in
- * the whitelists below can be called.
+ * Low-level Shopee v2 HTTP client. Only paths in the whitelists below can be
+ * called: read APIs, and the one write API of the stock sync (shop_write()).
  *
  * @package OpalinaShopeeSync
  */
@@ -33,6 +33,11 @@ final class Client {
 	/** API đọc nhưng Shopee yêu cầu POST. */
 	const READ_POST_PATHS = [
 		'/api/v2/payment/get_escrow_detail_batch',
+	];
+
+	/** API ghi duy nhất được phép: tồn kho (Stock\StockSync, chỉ khi bật trong trang Tồn kho). Không có giá, đơn hàng, giao hàng. */
+	const WRITE_PATHS = [
+		'/api/v2/product/update_stock',
 	];
 
 	/** API lấy/làm mới token (public, POST). */
@@ -106,6 +111,29 @@ final class Client {
 		if ( ! in_array( $path, $allowed, true ) ) {
 			throw new SyncException( 'API không nằm trong danh sách chỉ đọc được phép.' );
 		}
+		return $this->shop_call( $method, $path, $params, $shop_id, $access_token );
+	}
+
+	/**
+	 * Shop-level write request (POST).
+	 *
+	 * @param array<string,mixed> $body JSON body.
+	 * @return array<string,mixed>
+	 * @throws SyncException When the path is not allowed.
+	 */
+	public function shop_write( string $path, array $body, int $shop_id, string $access_token ): array {
+		if ( ! in_array( $path, self::WRITE_PATHS, true ) ) {
+			throw new SyncException( 'API không nằm trong danh sách ghi được phép.' );
+		}
+		return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token );
+	}
+
+	/**
+	 * @param array<string,mixed> $params Query (GET) or JSON body (POST).
+	 * @return array<string,mixed>
+	 * @throws SyncException When the shop is not connected.
+	 */
+	private function shop_call( string $method, string $path, array $params, int $shop_id, string $access_token ): array {
 		if ( $shop_id < 1 || '' === $access_token ) {
 			throw new SyncException( 'Shop chưa được kết nối.' );
 		}

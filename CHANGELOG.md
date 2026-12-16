@@ -2,7 +2,37 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.13.0] – beta
+## [0.14.0] – chờ phát hành
+
+Giai đoạn 2 của kế hoạch: đưa tồn kho WooCommerce lên Shopee. **Mặc định tắt**; cập nhật xong không có gì thay đổi cho tới khi chủ shop chọn SKU và bật. Đọc `docs/SETUP.md` mục 16 trước khi bật.
+
+### Added
+
+- Trang **Tồn kho** (chỉ Administrator): so sánh tồn Woo và Shopee theo SKU, chọn SKU đồng bộ, công tắc bật/tắt, số lượng giữ lại, lịch sử đổi tồn ở cả hai bên.
+- **Đồng bộ tồn kho Woo → Shopee** cho các SKU đã chọn:
+  - Đơn Shopee mới trừ tồn Woo đúng một lần. Đơn hủy khi hàng chưa gửi thì cộng lại. Giao thất bại và trả hàng không tự cộng.
+  - Tồn Woo đổi thì ghi lên Shopee sau khi đã đồng bộ đơn mới nhất và đọc tồn thật trên Shopee. Chỉ ghi khi hai bên khác nhau.
+  - Đơn hủy nào cũng làm SKU được so lại, vì Shopee tự cộng tồn khi đơn hủy.
+  - Shopee từ chối thì thử lại thưa dần, từ 3 lần thì cảnh báo.
+- Tác vụ nền **Tồn kho Woo → Shopee**, `wp opalina-shopee sync stock`.
+- **Cập nhật plugin** (trang Cài đặt): cho biết khóa GitHub trong `wp-config.php` có dùng được không, bản mới nhất là bản nào, nút **Kiểm tra bản mới** và nút cập nhật một lần bấm. Khóa sai, hết hạn hoặc thiếu quyền thì hiện cảnh báo và gửi email, thay vì im lặng không báo bản mới.
+
+### Changed
+
+- Lớp gọi API có thêm **một** API ghi duy nhất: `update_stock`. Giá, đơn hàng và giao hàng vẫn không có đường nào để ghi.
+- Cơ sở dữ liệu lên phiên bản 6: bảng `stock_sync`, `stock_moves`, `stock_log`; cột `models.stock_seller`, `orders.stock_dirty`. Tự cập nhật khi nâng cấp.
+- Đoạn giới thiệu app cho Shopee (`docs/SETUP.md` mục 2.2) không còn ghi "read-only".
+- Plugin hỏi GitHub tối đa mỗi giờ một lần (trước là 6 giờ).
+- **Gộp vào `main` là phát hành**: phiên bản mới trên `main` tự thành bản phát hành khi CI đạt, không cần tạo tag. Phiên bản có tiêu đề ghi "chờ phát hành" trong file này thì được giữ lại tới khi đổi tiêu đề.
+
+### Tests
+
+- `StockPlanTest` (luật tính) và `StockSyncTest` (cả tác vụ, SQL và lớp gọi API thật, với Shopee và WooCommerce giả lập): không trả lại hàng Shopee vừa bán, mỗi đơn tính một lần, hủy trước và sau khi gửi, đơn từ trước khi bật, tồn Woo đổi đúng lúc đang ghi, biến thể theo tồn sản phẩm cha, khuyến mãi, lỗi mạng, lỗi quyền. `ClientTest`: `update_stock` là đường ghi duy nhất.
+- CI có thêm lượt chạy thử trên WordPress + WooCommerce + MySQL thật (`tests/smoke/stock.php`, Shopee giả lập): nâng cấp từ 0.12.0, trang Tồn kho và các nút, đơn web và đơn Shopee đổi tồn ở cả hai bên.
+- CI thử cập nhật thật từ bản phát hành mới nhất trên GitHub, bằng cả bộ cập nhật của 0.12.0 và của bản này. `GitHubUpdaterTest`: lỗi khóa được giải thích.
+- Phần đồng bộ tồn kho chưa chạy với shop Shopee thật.
+
+## [0.13.0] – phát hành cùng 0.14.0
 
 ### Added
 

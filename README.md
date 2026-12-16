@@ -1,6 +1,6 @@
 # Opalina Shopee Sync
 
-Plugin WordPress/WooCommerce **chỉ đọc**: đồng bộ toàn bộ dữ liệu của một gian hàng Shopee về website `opalina.vn` để truy xuất số liệu và báo cáo.
+Plugin WordPress/WooCommerce đồng bộ toàn bộ dữ liệu của một gian hàng Shopee về website `opalina.vn` để truy xuất số liệu và báo cáo, và (tùy chọn) đưa tồn kho WooCommerce lên Shopee.
 
 - Sản phẩm và biến thể (giá, tồn kho, lượt bán, đánh giá)
 - Đơn hàng và dòng hàng, kèm thông tin người mua/người nhận
@@ -10,8 +10,9 @@ Plugin WordPress/WooCommerce **chỉ đọc**: đồng bộ toàn bộ dữ li�
 - Menu **Báo cáo**: báo cáo tổng hợp theo ngày và sổ kế toán hằng ngày (xuất hóa đơn, hủy đơn, giao thất bại, trả hàng) xuất Excel
 - API chỉ đọc cho bot Telegram trên Cloudflare Workers: tự gửi file Excel kế toán mỗi sáng ([`docs/TELEGRAM-BOT.md`](docs/TELEGRAM-BOT.md))
 - Khớp SKU với WooCommerce: so sánh tồn kho và doanh số giữa hai kênh
+- **Đồng bộ tồn kho Woo → Shopee**, mặc định tắt, chọn từng SKU: đơn Shopee trừ tồn Woo, tồn Woo được ghi lên Shopee ([`docs/SETUP.md`](docs/SETUP.md), mục 16)
 
-Plugin **không** sửa bất cứ thứ gì trên Shopee. Dữ liệu Shopee nằm trong bảng riêng, không tạo đơn hay sản phẩm WooCommerce.
+Thứ duy nhất plugin có thể sửa trên Shopee là **số lượng tồn** của các SKU đã chọn, và chỉ khi bật đồng bộ tồn kho. Plugin không sửa giá, đơn hàng hay giao hàng. Dữ liệu Shopee nằm trong bảng riêng, không tạo đơn hay sản phẩm WooCommerce.
 
 ## Yêu cầu
 
@@ -44,7 +45,7 @@ composer phpstan   # Phân tích tĩnh
 Quy trình làm việc:
 
 - Làm trên nhánh `feature/*`, mở PR vào `main`. CI phải xanh.
-- Phát hành: tăng phiên bản ở `opalina-shopee-sync.php` (header `Version` và hằng `OPL_SHOPEE_VERSION`), ghi `CHANGELOG.md`, rồi chạy `git tag vX.Y.Z && git push --tags`. GitHub Actions sẽ build zip và tạo Release.
+- Phát hành: tăng phiên bản ở `opalina-shopee-sync.php` (header `Version` và hằng `OPL_SHOPEE_VERSION`), ghi `CHANGELOG.md`, rồi gộp PR vào `main`. CI đạt thì GitHub Actions tự tạo tag, build zip và tạo Release. Muốn gộp mà chưa phát hành thì ghi tiêu đề `## [X.Y.Z] – chờ phát hành`; đổi tiêu đề là phát hành.
 - Site đã cài plugin tự thấy bản cập nhật trong WP Admin. Vì repo private, cần thêm vào `wp-config.php`:
 
   ```php

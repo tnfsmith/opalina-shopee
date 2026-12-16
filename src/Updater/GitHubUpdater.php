@@ -11,6 +11,8 @@
 
 namespace Opalina\ShopeeSync\Updater;
 
+use Opalina\ShopeeSync\Support\Notifier;
+
 defined( 'ABSPATH' ) || exit;
 
 final class GitHubUpdater {
@@ -18,6 +20,17 @@ final class GitHubUpdater {
 	const REPO      = 'tnfsmith/opalina-shopee';
 	const ASSET     = 'opalina-shopee-sync.zip';
 	const TRANSIENT = 'opl_shopee_github_release';
+
+	const STATUS_OPTION = 'opl_shopee_update_status';
+
+	const ALERT = 'updater';
+
+	/** @var Notifier */
+	private $notifier;
+
+	public function __construct( Notifier $notifier ) {
+		$this->notifier = $notifier;
+	}
 
 	public function register(): void {
 		add_filter( 'update_plugins_github.com', [ $this, 'check' ], 10, 3 );
@@ -30,7 +43,7 @@ final class GitHubUpdater {
 
 	/**
 	 * Dashboard → Updates → "Check again" (update-core.php?force-check=1): forget the cached release so the check
-	 * asks GitHub now instead of waiting up to 6 hours.
+	 * asks GitHub now instead of waiting up to an hour.
 	 */
 	public function force_check(): void {
 		if ( isset( $_GET['force-check'] ) && current_user_can( 'update_plugins' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ xóa bộ đệm kiểm tra cập nhật, như nút của WordPress.
@@ -127,7 +140,7 @@ final class GitHubUpdater {
 		}
 		$location = (string) wp_remote_retrieve_header( $response, 'location' );
 		if ( '' === $location || 0 !== strpos( $location, 'https://' ) ) {
-			return new \WP_Error( 'opl_shopee_update', 'Không tải được bản cập nhật từ GitHub (HTTP ' . wp_remote_retrieve_response_code( $response ) . ').' );
+			return new \WP_Error( 'opl_shopee_update', 'Không tải được bản cập nhật. ' . self::problem( (int) wp_remote_retrieve_response_code( $response ), true ) );
 		}
 		if ( ! function_exists( 'download_url' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -140,7 +153,7 @@ final class GitHubUpdater {
 	}
 
 	/**
-	 * Latest published (non-prerelease) release with the plugin asset.
+	 * Latest published (non-prerelease) release with the plugin asset. Asks GitHub at most once an hour.
 	 *
 	 * @return array{version:string,package:string,notes:string,published_at:string}|null
 	 */
@@ -149,11 +162,66 @@ final class GitHubUpdater {
 		if ( is_array( $cached ) ) {
 			return $cached['version'] ? $cached : null;
 		}
-		$empty    = [
+		$release = $this->fetch();
+		set_site_transient( self::TRANSIENT, $release, HOUR_IN_SECONDS );
+		update_option(
+			self::STATUS_OPTION,
+			[
+				'version'    => $release['version'],
+				'error'      => $release['error'],
+				'checked_at' => time(),
+			],
+			false
+		);
+		return '' !== $release['version'] ? $release : null;
+	}
+
+	/**
+	 * Result of the last check, for the settings page. Never asks GitHub.
+	 *
+	 * @return array{version:string,error:string,checked_at:int}|null null = not checked yet.
+	 */
+	public static function status(): ?array {
+		$status = get_option( self::STATUS_OPTION );
+		if ( ! is_array( $status ) ) {
+			return null;
+		}
+		return [
+			'version'    => (string) ( $status['version'] ?? '' ),
+			'error'      => (string) ( $status['error'] ?? '' ),
+			'checked_at' => (int) ( $status['checked_at'] ?? 0 ),
+		];
+	}
+
+	public static function has_token(): bool {
+		return '' !== self::token();
+	}
+
+	/**
+	 * What an HTTP status of the GitHub API means for the shop owner.
+	 */
+	public static function problem( int $code, bool $has_token ): string {
+		if ( 401 === $code ) {
+			return 'Khóa GitHub sai hoặc đã hết hạn. Tạo khóa mới rồi thay trong wp-config.php.';
+		}
+		if ( 403 === $code || 404 === $code ) {
+			return $has_token
+				? 'Khóa GitHub không đọc được kho mã. Khóa cần chọn đúng repo ' . self::REPO . ' và quyền Contents: Read-only.'
+				: 'Kho mã để riêng tư nên cần khai báo OPL_SHOPEE_GITHUB_TOKEN trong wp-config.php.';
+		}
+		return 'GitHub trả lỗi HTTP ' . $code . '. Plugin sẽ tự kiểm tra lại sau.';
+	}
+
+	/**
+	 * @return array{version:string,package:string,notes:string,published_at:string,error:string} version '' on errors.
+	 */
+	private function fetch(): array {
+		$release  = [
 			'version'      => '',
 			'package'      => '',
 			'notes'        => '',
 			'published_at' => '',
+			'error'        => '',
 		];
 		$response = wp_remote_get(
 			'https://api.github.com/repos/' . self::REPO . '/releases/latest',
@@ -162,29 +230,37 @@ final class GitHubUpdater {
 				'headers' => self::headers( 'application/vnd.github+json' ),
 			]
 		);
-		$data     = is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ? null : json_decode( (string) wp_remote_retrieve_body( $response ), true );
-		if ( ! is_array( $data ) || empty( $data['tag_name'] ) || ! empty( $data['prerelease'] ) || ! empty( $data['draft'] ) ) {
-			set_site_transient( self::TRANSIENT, $empty, HOUR_IN_SECONDS );
-			return null;
+		if ( is_wp_error( $response ) ) {
+			$release['error'] = 'Không kết nối được GitHub: ' . $response->get_error_message();
+			return $release;
 		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( 200 !== $code ) {
+			$release['error'] = self::problem( $code, self::has_token() );
+			if ( self::has_token() && in_array( $code, [ 401, 403, 404 ], true ) ) {
+				// Khóa hết hạn thì website lặng lẽ không báo bản mới nữa: phải nói cho chủ shop biết.
+				$this->notifier->alert( self::ALERT, 'Không kiểm tra được bản cập nhật plugin. ' . $release['error'] );
+			}
+			return $release;
+		}
+		$this->notifier->clear( self::ALERT );
+		$data    = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$data    = is_array( $data ) && empty( $data['prerelease'] ) && empty( $data['draft'] ) ? $data : [];
 		$package = '';
 		foreach ( (array) ( $data['assets'] ?? [] ) as $asset ) {
 			if ( is_array( $asset ) && self::ASSET === ( $asset['name'] ?? '' ) ) {
-				$package = '' !== self::token() ? (string) ( $asset['url'] ?? '' ) : (string) ( $asset['browser_download_url'] ?? '' );
+				$package = self::has_token() ? (string) ( $asset['url'] ?? '' ) : (string) ( $asset['browser_download_url'] ?? '' );
 			}
 		}
-		$version = ltrim( (string) $data['tag_name'], 'vV' );
+		$version = ltrim( (string) ( $data['tag_name'] ?? '' ), 'vV' );
 		if ( '' === $package || ! preg_match( '/^\d+\.\d+\.\d+$/', $version ) ) {
-			set_site_transient( self::TRANSIENT, $empty, HOUR_IN_SECONDS );
-			return null;
+			$release['error'] = 'Bản phát hành mới nhất trên GitHub không có file cài đặt ' . self::ASSET . '.';
+			return $release;
 		}
-		$release = [
-			'version'      => $version,
-			'package'      => $package,
-			'notes'        => (string) ( $data['body'] ?? '' ),
-			'published_at' => (string) ( $data['published_at'] ?? '' ),
-		];
-		set_site_transient( self::TRANSIENT, $release, 6 * HOUR_IN_SECONDS );
+		$release['version']      = $version;
+		$release['package']      = $package;
+		$release['notes']        = (string) ( $data['body'] ?? '' );
+		$release['published_at'] = (string) ( $data['published_at'] ?? '' );
 		return $release;
 	}
 

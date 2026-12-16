@@ -111,3 +111,51 @@ if ( ! function_exists( 'wp_remote_retrieve_response_code' ) ) {
 		return $response['response']['code'];
 	}
 }
+if ( ! function_exists( 'get_transient' ) ) {
+	function get_transient( $name ) {
+		return $GLOBALS['opl_test_options'][ '_transient_' . $name ] ?? false;
+	}
+}
+if ( ! function_exists( 'set_transient' ) ) {
+	function set_transient( $name, $value, $expiration = 0 ) {
+		$GLOBALS['opl_test_options'][ '_transient_' . $name ] = $value;
+		return true;
+	}
+}
+if ( ! function_exists( 'get_site_transient' ) ) {
+	function get_site_transient( $name ) {
+		return get_transient( 'site_' . $name );
+	}
+	function set_site_transient( $name, $value, $expiration = 0 ) {
+		return set_transient( 'site_' . $name, $value, $expiration );
+	}
+}
+if ( ! function_exists( 'wp_remote_get' ) ) {
+	/** Trả lời soạn sẵn: $GLOBALS['opl_test_get'] = [ mã HTTP, nội dung ]. */
+	function wp_remote_get( $url, $args = [] ) {
+		$GLOBALS['opl_test_http'][] = [ $url, $args ];
+		return [
+			'response' => [ 'code' => $GLOBALS['opl_test_get'][0] ],
+			'body'     => $GLOBALS['opl_test_get'][1],
+		];
+	}
+	function wp_remote_retrieve_body( $response ) {
+		return $response['body'];
+	}
+}
+if ( ! function_exists( 'wp_mail' ) ) {
+	function wp_mail( $to, $subject, $message ) {
+		$GLOBALS['opl_test_mail'][] = $message;
+		return true;
+	}
+}
+if ( ! function_exists( 'get_bloginfo' ) ) {
+	function get_bloginfo( $show = '' ) {
+		return 'Test';
+	}
+}
+if ( ! function_exists( 'admin_url' ) ) {
+	function admin_url( $path = '' ) {
+		return 'https://example.com/wp-admin/' . $path;
+	}
+}

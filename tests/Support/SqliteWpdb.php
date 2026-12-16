@@ -17,6 +17,9 @@ final class SqliteWpdb {
 	public $options = 'wp_options';
 
 	/** @var string */
+	public $posts = 'wp_posts';
+
+	/** @var string */
 	public $last_error = '';
 
 	/** @var \PDO */
@@ -44,6 +47,41 @@ final class SqliteWpdb {
 	/** Create tables (SQLite syntax). */
 	public function exec( string $sql ): void {
 		$this->pdo->exec( $sql );
+	}
+
+	/**
+	 * Create the plugin's own tables from Schema::sql(), so a test runs against the real columns and unique keys.
+	 *
+	 * @param string[] $tables Table names without prefix.
+	 */
+	public function create_tables( array $tables ): void {
+		foreach ( \Opalina\ShopeeSync\Db\Schema::sql() as $statement ) {
+			if ( ! preg_match( '/^CREATE TABLE (\S+) \(\n(.*)\n\)\s*;$/s', $statement, $m ) || ! in_array( substr( $m[1], strlen( $this->prefix . 'opl_shopee_' ) ), $tables, true ) ) {
+				continue;
+			}
+			$columns = [];
+			$auto    = false;
+			foreach ( explode( "\n", $m[2] ) as $line ) {
+				$line = rtrim( trim( $line ), ',' );
+				if ( false !== strpos( $line, 'AUTO_INCREMENT' ) ) {
+					$columns[] = strtok( $line, ' ' ) . ' INTEGER PRIMARY KEY AUTOINCREMENT';
+					$auto      = true;
+				} elseif ( 0 === strpos( $line, 'PRIMARY KEY' ) ) {
+					if ( ! $auto ) {
+						$columns[] = $line;
+					}
+				} elseif ( preg_match( '/^UNIQUE KEY \S+ (\(.*\))$/', $line, $u ) ) {
+					$columns[] = 'UNIQUE ' . $u[1];
+				} elseif ( '' !== $line && 0 !== strpos( $line, 'KEY ' ) ) {
+					$columns[] = str_replace( ' unsigned', '', $line );
+				}
+			}
+			$this->exec( "CREATE TABLE {$m[1]} (" . implode( ', ', $columns ) . ')' );
+		}
+	}
+
+	public function get_charset_collate(): string {
+		return '';
 	}
 
 	/**
@@ -148,6 +186,15 @@ final class SqliteWpdb {
 	}
 
 	private static function translate( string $sql ): string {
-		return (string) preg_replace( '/^\s*INSERT IGNORE/i', 'INSERT OR IGNORE', $sql );
+		$sql = (string) preg_replace( '/^\s*INSERT IGNORE/i', 'INSERT OR IGNORE', $sql );
+		if ( preg_match( '/^\s*SHOW TABLES LIKE (.*)$/is', $sql, $m ) ) {
+			return "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE " . $m[1] . " ESCAPE '\\'";
+		}
+		$at = strrpos( $sql, ' ON DUPLICATE KEY UPDATE ' );
+		if ( false === $at ) {
+			return $sql;
+		}
+		$set = (string) preg_replace( '/VALUES\((\w+)\)/', 'excluded.$1', substr( $sql, $at + 25 ) );
+		return substr( $sql, 0, $at ) . ' ON CONFLICT DO UPDATE SET ' . $set;
 	}
 }

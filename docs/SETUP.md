@@ -43,7 +43,7 @@ Redirect URL Domain phải trùng **chính xác** với **Settings → General �
 |---|---|
 | Live version of your business product's URL | `https://opalina.vn/wp-admin/admin.php?page=opl-shopee` |
 | Test Username / Test Password (không bắt buộc) | Để trống. Nếu Shopee yêu cầu thì tạo tài khoản xem báo cáo tạm thời (xem bên dưới), duyệt xong thì xóa. |
-| Brief Introduction (≤ 500 ký tự) | Đoạn tiếng Anh bên dưới (478 ký tự). |
+| Brief Introduction (≤ 500 ký tự) | Đoạn tiếng Anh bên dưới (474 ký tự). |
 | Your client user interface screenshot | Ảnh trang **Shopee Sync → Tổng quan** và **Đơn hàng** đã có dữ liệu Sandbox. |
 | Test Redirect URL Domain | Giữ như mục 2.1. |
 | Live Redirect URL Domain | `https://opalina.vn` (cùng quy tắc với mục 2.1). |
@@ -53,8 +53,10 @@ Redirect URL Domain phải trùng **chính xác** với **Settings → General �
 Brief Introduction:
 
 ```text
-Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used only by Opalina's own Shopee shop on our website opalina.vn. It is read-only: it syncs our shop info, products and models, orders, escrow/income and returns into our own database for internal sales reporting and for matching SKUs and stock with our website store. It never changes listings, prices, stock, orders or shipping. API keys and tokens are stored encrypted, and only our staff can access it.
+Opalina Shopee Sync is a private, in-house WordPress/WooCommerce plugin used only by Opalina's own Shopee shop on our website opalina.vn. It syncs our shop info, products, orders, escrow/income and returns into our own database for sales reporting and SKU/stock matching, and updates the stock of products we select from our WooCommerce stock. It never changes listings, prices, orders or shipping. API keys and tokens are stored encrypted, and only our staff can access it.
 ```
+
+Bản giới thiệu trước 0.14.0 ghi plugin chỉ đọc ("It is read-only… never changes… stock"). App đã duyệt với đoạn cũ thì cập nhật lại đoạn này trong Console **trước khi** bật đồng bộ tồn kho (mục 16).
 
 **Quyền PII người mua.**
 
@@ -279,10 +281,14 @@ Plugin tự kiểm tra bản mới trên GitHub Releases. Vì repo để private
 define( 'OPL_SHOPEE_GITHUB_TOKEN', 'github_pat_...' );
 ```
 
-Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bình thường.
+Tạo khóa ở GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**; **Repository access**: Only select repositories → `opalina-shopee`; **Permissions → Contents**: Read-only. Khóa có hạn dùng (GitHub cho chọn lúc tạo), hết hạn thì phải tạo khóa mới và thay trong `wp-config.php`.
 
-- Bản cập nhật chỉ hiện khi GitHub đã có **Release** với số phiên bản cao hơn bản đang cài. Merge vào `main` thôi thì chưa đủ: Release được tạo tự động khi đẩy tag `vX.Y.Z` khớp với `Version:` trong `opalina-shopee-sync.php`.
-- Plugin nhớ kết quả kiểm tra GitHub tối đa 6 giờ (1 giờ nếu chưa có bản mới). Muốn thấy bản mới ngay, bấm **Bảng tin → Cập nhật → Kiểm tra lại** (từ 0.10.2). Với bản 0.10.1 trở về trước, nút này không bỏ qua bộ đệm: hoặc chờ, hoặc tải file `opalina-shopee-sync.zip` của Release rồi vào **Plugin → Cài mới → Tải plugin lên → Thay thế bản hiện tại**.
+**Kiểm tra khóa**: **Shopee Sync → Cài đặt → Cập nhật plugin → Kiểm tra bản mới** (từ 0.14.0). Khóa sai, hết hạn hoặc thiếu quyền thì thẻ này ghi rõ lý do, và plugin gửi email cảnh báo.
+
+**Cập nhật**: khi có bản mới, WordPress báo ở **Bảng tin → Cập nhật** và trang **Plugin** như plugin bình thường. Bấm **Cập nhật** một lần là WordPress tự tải và cài, không phải tải file về. Dữ liệu và cài đặt được giữ nguyên.
+
+- Bản cập nhật chỉ hiện khi GitHub đã có **Release** với số phiên bản cao hơn bản đang cài. Từ 0.14.0, gộp phiên bản mới vào `main` là Release được tạo tự động sau vài phút, trừ khi tiêu đề phiên bản trong `CHANGELOG.md` ghi "chờ phát hành".
+- WordPress tự kiểm tra hai lần mỗi ngày, nên thông báo có thể đến chậm vài giờ. Muốn thấy ngay, bấm **Kiểm tra bản mới** ở trang Cài đặt của plugin, hoặc **Bảng tin → Cập nhật → Kiểm tra lại** (từ 0.10.2). Với bản 0.10.1 trở về trước, nút này không bỏ qua bộ đệm: hoặc chờ, hoặc tải file `opalina-shopee-sync.zip` của Release rồi vào **Plugin → Cài mới → Tải plugin lên → Thay thế bản hiện tại**.
 
 ## 13. Checklist kiểm thử (Sandbox → Live)
 
@@ -304,6 +310,7 @@ Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bì
 - [ ] Bot Telegram: `/trangthai` trả lời; `/baocao homqua` gửi file; sáng hôm sau bot tự gửi file khi có phát sinh.
 - [ ] Live, nếu bật quyền PII: IP Whitelist đã bật; **Đồng bộ → Thông tin shop → Chạy ngay** không báo lỗi `Request Source IP`; đơn mới có đủ tên, SĐT, địa chỉ.
 - [ ] Lặp lại với **Live**, đối chiếu doanh số 1 tháng với báo cáo của Seller Centre.
+- [ ] Đồng bộ tồn kho (nếu dùng): làm đủ các bước chạy thử ở mục 16 với 1–2 SKU trước khi chọn thêm.
 
 ## 14. Xử lý sự cố
 
@@ -320,6 +327,8 @@ Sau đó bản cập nhật hiện ở **Dashboard → Updates** như plugin bì
 | Sổ kế toán không tự chốt | Thẻ **Báo cáo → Kế toán** ghi lý do (thường là đơn hàng hoặc trả hàng chưa đồng bộ qua hết ngày). Cho đồng bộ chạy lại; sổ chốt bù trong vòng 30 phút. |
 | Sổ báo "Còn N đơn chờ dữ liệu escrow" lâu | Xem **Đồng bộ → Doanh thu & phí** và **Nhật ký**. Lỗi `error_permission` thì bổ sung quyền Payment API trong Console. Lỗi giới hạn tốc độ hoặc mạng thì chờ: plugin thử lại liên tục, sổ chờ tối đa khoảng 24 giờ rồi chốt theo giá `get_order_detail` (mục 10). |
 | Trang Đồng bộ báo chi tiết trả hàng "hết lượt thử" | Xem **Nhật ký**, nhóm `returns`. Lỗi `error_permission` thì bổ sung quyền Returns API trong Console. Sau khi sửa, dùng mục **Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng** ở trang Đồng bộ (mục 10). |
+| Trang Tồn kho báo SKU lỗi nhiều lần | Đọc lý do ở cột **Trạng thái**. Thường gặp: app chưa có quyền sửa sản phẩm (Product API), shop đang bật chế độ nghỉ, sản phẩm đang trong chương trình khuyến mãi. Sửa xong bấm **Kiểm tra và ghi lại tất cả** (mục 16). |
+| Tồn Shopee không đổi theo Woo | Trang **Tồn kho**: đồng bộ đã bật chưa, SKU đã được chọn chưa, cột Trạng thái ghi gì. Plugin không ghi tồn khi chưa đồng bộ được đơn hàng mới nhất, nên xem cả tác vụ **Đơn hàng** ở trang Đồng bộ. |
 | Bot báo lỗi 401 hoặc "không trả JSON" | Xem mục Xử lý sự cố trong [`TELEGRAM-BOT.md`](TELEGRAM-BOT.md). |
 
 Chi tiết lỗi nằm ở **Shopee Sync → Đồng bộ → Nhật ký**. Nhật ký không bao giờ chứa token hay Partner Key.
@@ -327,3 +336,49 @@ Chi tiết lỗi nằm ở **Shopee Sync → Đồng bộ → Nhật ký**. Nh�
 ## 15. Gỡ plugin
 
 Gỡ plugin mặc định **giữ** dữ liệu và cấu hình. Muốn xóa sạch thì trước khi gỡ, bật **Khi xóa plugin: Xóa toàn bộ bảng dữ liệu và cấu hình** trong Cài đặt.
+
+## 16. Đồng bộ tồn kho Woo → Shopee (từ 0.14.0)
+
+Trang **Shopee Sync → Tồn kho** (chỉ Administrator). **Mặc định tắt.** Khi tắt, trang chỉ so sánh tồn hai bên, không đổi gì ở Shopee hay Woo.
+
+Khi bật, tồn WooCommerce là số chuẩn cho **các SKU đã chọn**:
+
+| Việc xảy ra | Plugin làm gì |
+|---|---|
+| Có đơn Shopee mới (kể cả chưa thanh toán) | Trừ tồn Woo một lần. |
+| Đơn Shopee hủy khi hàng chưa giao cho đơn vị vận chuyển | Cộng lại tồn Woo. |
+| Giao thất bại, hủy sau khi đã gửi hàng, trả hàng | **Không tự cộng.** Nhận và kiểm hàng xong thì sửa tồn trong Woo. |
+| Tồn Woo đổi (đơn web, sửa tay, nhập file) | Ghi số mới lên Shopee, thường trong vài phút. |
+| Có người sửa tồn ở Seller Center | Ghi đè lại theo Woo sau lượt đồng bộ sản phẩm. |
+
+Plugin không sửa giá, đơn hàng hay giao hàng.
+
+### 16.1. Trước khi bật
+
+1. Cập nhật đoạn giới thiệu app trong Console (mục 2.2), vì đoạn cũ ghi plugin không sửa tồn kho.
+2. **Không bật nếu đã có phần mềm khác** (quản lý kho, đa kênh, plugin khác) trừ tồn Woo theo đơn Shopee hoặc ghi tồn lên Shopee. Hai bên cùng trừ thì tồn sai gấp đôi.
+3. Sửa tồn Woo của các SKU định chọn cho đúng **số hàng còn bán được**: đếm hàng trong kho rồi trừ các đơn Shopee và đơn web chưa giao. Đơn đặt trước lúc bật không được plugin trừ, và nếu đơn đó hủy thì cũng không được cộng lại.
+4. Nên đặt **Cài đặt → Chu kỳ đơn hàng** thành 5 phút, và bật push (mục 2.3) để đơn về nhanh.
+
+### 16.2. Chạy thử với 1–2 SKU
+
+1. Trang **Tồn kho**, đánh dấu 1–2 SKU ít bán, bấm **Chọn đồng bộ các SKU đã đánh dấu**.
+2. Đặt **Giữ lại** 1 hoặc 2 sản phẩm. Xem cột **Shopee sẽ thành** có đúng ý không.
+3. Đánh dấu ô xác nhận, bấm **Bật đồng bộ**.
+4. Sau vài phút, mở Seller Center xem tồn của SKU đó. **Lịch sử tồn kho** phải có dòng **Ghi lên Shopee** (không có nếu hai bên vốn đã bằng nhau).
+5. Sửa tồn Woo thêm 1, chờ vài phút, kiểm tra Shopee đổi theo.
+6. Khi có đơn Shopee thật của SKU đó: lịch sử có dòng **Đơn Shopee trừ tồn Woo** đúng số lượng, và chỉ một lần. Nếu đơn hủy trước khi gửi: có dòng cộng lại.
+7. Ổn vài ngày rồi mới chọn thêm. Nút **Chọn tất cả … SKU khớp** chọn hết các SKU còn lại.
+
+Muốn dừng thì bấm **Tắt đồng bộ tồn kho**. Shopee giữ số hiện tại. Trong lúc tắt, đơn Shopee không trừ tồn Woo, nên trước khi bật lại phải làm lại bước 3 của mục 16.1.
+
+### 16.3. Giới hạn cần biết
+
+- **Vẫn có thể bán trùng sản phẩm cuối** khi khách web và khách Shopee mua cách nhau vài phút, vì hai bên cập nhật theo lượt. Số **Giữ lại** là để tránh việc này. Đơn Shopee đặt đúng vài giây plugin đang ghi có thể làm tồn Shopee cao hơn 1 cho tới lượt sau.
+- **Một SKU nằm ở nhiều sản phẩm Shopee**: mỗi chỗ đều hiện đủ tồn Woo. Hãy chọn đồng bộ tất cả các dòng cùng SKU, vì dòng không chọn thì đơn của nó không trừ tồn Woo.
+- **Đang khuyến mãi**: Shopee không cho đặt tồn thấp hơn phần đã giữ cho chương trình. Plugin ghi mức thấp nhất được phép và xem lại sau 6 giờ.
+- **Không đồng bộ được**: SKU trống, SKU không có hoặc trùng ở Woo, sản phẩm Woo chưa bật quản lý số lượng, phân loại có nhiều kho trên Shopee, sản phẩm bị khóa. Lý do ghi ở cột Trạng thái.
+- Bỏ chọn một SKU thì plugin thôi cả trừ lẫn cộng lại cho SKU đó, kể cả đơn đã trừ trước đó.
+- **Xóa dữ liệu đã đồng bộ** không xóa danh sách SKU đã chọn và lịch sử tồn kho, để đơn tải lại không bị trừ lần hai.
+
+WP-CLI: `wp opalina-shopee sync stock` chạy ngay một lượt.
