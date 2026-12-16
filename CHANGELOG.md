@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.15.0] – chờ phát hành
+## [0.15.0] – beta
 
 Giai đoạn 3: hai sàn là một danh mục. Cập nhật xong không có gì tự thay đổi trên Shopee hay website; mọi việc tạo sản phẩm, sửa SKU, gọi AI chỉ chạy khi bấm nút. Đọc `docs/SETUP.md` mục 17 và 18 trước khi dùng.
 
