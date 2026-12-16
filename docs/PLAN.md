@@ -132,7 +132,7 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 - Partner Key và token được mã hóa AES-256-GCM. Có thể khai báo khóa bằng hằng số trong `wp-config.php`.
 - OAuth `state` ràng buộc phiên đăng nhập, dùng 1 lần, hết hạn sau 10 phút.
 - Client chỉ gọi được các API trong danh sách cho phép: các API đọc, `update_stock`, và 5 API sản phẩm (`add_item`, `init_tier_variation`, `update_item`, `update_model`, `unlist_item`). `update_item` và `update_model` bị khóa ở lớp Client: chỉ gửi được SKU. Không có API giá, đơn hàng, giao hàng, xóa sản phẩm.
-- Khóa AI mã hóa như Partner Key, không hiện lại, không ghi nhật ký, chỉ gửi qua https, không theo chuyển hướng; đổi sang máy chủ khác thì khóa cũ bị xóa.
+- Khóa AI mã hóa như Partner Key, không hiện lại, không ghi nhật ký, không theo chuyển hướng. Địa chỉ ngoài Internet phải là https; http chỉ dùng được cho IP và tên máy nội bộ, khi chủ shop cho phép; đổi sang máy chủ khác thì khóa cũ bị xóa.
 - Chỉ tải ảnh từ máy chủ ảnh của Shopee. Bài AI viết bị lọc còn thẻ trình bày đơn giản, không liên kết, không ảnh, không script.
 - Nonce và kiểm tra quyền cho mọi thao tác, escape toàn bộ output, SQL dùng prepared statement.
 - Push được kiểm chữ ký bằng `hash_equals` và giới hạn kích thước body.

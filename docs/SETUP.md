@@ -462,6 +462,14 @@ Trang **Shopee Sync → Cấu hình AI**. Không có AI thì mọi thứ ở m�
 2. Dán khóa vào ô **Khóa API**. Địa chỉ điền sẵn là `https://9router.aivnd.com/v1`. Không gửi khóa qua chat hay email.
 3. Bấm **Lưu và kiểm tra** để tải danh sách model, chọn model, đánh dấu **Dùng AI**, bấm **Lưu và kiểm tra** lần nữa. Thấy "AI trả lời sau … giây" là xong.
 
+**Gọi 9Router qua mạng LAN (từ 0.15.1).** Khi website và 9Router cùng máy chủ hoặc cùng mạng, có thể gọi thẳng bằng IP nội bộ, nhanh hơn và không đi ra Internet:
+
+1. Điền địa chỉ, ví dụ `http://192.168.1.10:20128/v1`.
+2. Đánh dấu **Cho phép gọi trong mạng LAN bằng http hoặc https**.
+3. Dán khóa API (9Router vẫn đòi khóa khi gọi từ máy khác trong LAN), bấm **Lưu và kiểm tra**.
+
+`http` chỉ dùng được cho IP nội bộ (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 127.x.x.x) và tên máy nội bộ, để khóa không đi qua Internet dạng chữ thường. Báo "Không kết nối được" thì kiểm tra từ chính máy chủ website: `curl http://192.168.1.10:20128/api/health` phải trả `{"ok":true}`; không được thì xem lại IP, cổng và tường lửa. Nên đặt IP tĩnh cho máy chạy 9Router.
+
 Có thể để khóa trong `wp-config.php` thay vì CSDL:
 
 ```php
@@ -470,4 +478,4 @@ define( 'OPL_SHOPEE_AI_KEY', '...' );
 
 AI viết lại bài khi kéo về Woo và khi đưa lên Shopee, gợi ý thuộc tính ngành hàng, và so hai bài của cùng một sản phẩm để chỉ ra chỗ lệch. AI chỉ viết chữ: SKU, giá, tồn, ảnh luôn lấy từ dữ liệu thật. Số đo AI viết mà dữ liệu gốc không có thì bản nháp báo lại. Plugin chỉ gửi nội dung sản phẩm cho AI, không gửi đơn hàng hay thông tin người mua.
 
-**Hermes agent** dùng được nếu bật API server và có địa chỉ https: điền địa chỉ, khóa, model `hermes-agent`. Hermes là agent có công cụ chạy lệnh trên máy, nên để viết bài thì 9Router hợp hơn.
+**Hermes agent** dùng được nếu bật API server: điền địa chỉ, khóa, model `hermes-agent`. Hermes là agent có công cụ chạy lệnh trên máy, nên để viết bài thì 9Router hợp hơn.

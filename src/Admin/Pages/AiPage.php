@@ -34,13 +34,14 @@ final class AiPage extends BasePage {
 		Html::form_start( 'opl_shopee_ai_settings' );
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th scope="row">Dùng AI</th><td><label><input type="checkbox" name="ai_enabled" value="1"' . checked( $config->enabled(), true, false ) . '> Bật các nút AI ở trang Ghép 2 sàn</label></td></tr>';
-		echo '<tr><th scope="row"><label for="opl-ai-url">Địa chỉ</label></th><td><input type="url" class="regular-text code" id="opl-ai-url" name="ai_url" value="' . esc_attr( $config->url() ) . '"><p class="description">Cổng kiểu OpenAI, kết thúc bằng <code>/v1</code>, phải là https. Mặc định là 9Router của shop.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="opl-ai-url">Địa chỉ</label></th><td><input type="url" class="regular-text code" id="opl-ai-url" name="ai_url" value="' . esc_attr( $config->url() ) . '"><p class="description">Cổng kiểu OpenAI, kết thúc bằng <code>/v1</code>. Mặc định là 9Router của shop. Địa chỉ ngoài Internet phải là https.</p></td></tr>';
+		echo '<tr><th scope="row">Mạng LAN</th><td><label><input type="checkbox" name="ai_lan" value="1"' . checked( $config->lan_allowed(), true, false ) . '> Cho phép gọi trong mạng LAN bằng http hoặc https</label><p class="description">Dùng khi website và cổng AI cùng máy chủ hoặc cùng mạng, ví dụ <code>http://192.168.1.10:20128/v1</code>: nhanh hơn và không đi ra Internet. Chỉ nhận IP nội bộ (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 127.x.x.x) và tên máy nội bộ. Với https trong LAN, plugin chấp nhận chứng chỉ tự ký.</p></td></tr>';
 		echo '<tr><th scope="row"><label for="opl-ai-key">Khóa API</label></th><td>';
 		if ( $in_cfg ) {
 			echo '<p>Đang dùng khóa khai báo trong <code>wp-config.php</code> (<code>OPL_SHOPEE_AI_KEY</code>).</p>';
 		} else {
 			echo '<input type="password" class="regular-text code" id="opl-ai-key" name="ai_key" autocomplete="new-password" placeholder="' . esc_attr( $stored ? 'Đã lưu, để trống nếu không đổi' : 'Dán khóa vào đây' ) . '">';
-			echo '<p class="description">9Router: mở trang quản lý 9Router → API keys → tạo khóa, dán vào đây. Khóa được mã hóa khi lưu và không hiện lại. Đổi địa chỉ sang máy chủ khác thì phải nhập lại khóa.</p>';
+			echo '<p class="description">9Router: mở trang quản lý 9Router → API keys → tạo khóa, dán vào đây. Khóa được mã hóa khi lưu và không hiện lại. Đổi địa chỉ (kể cả giữa tên miền và IP LAN) thì phải nhập lại khóa. Cổng trong LAN không đòi khóa thì để trống.</p>';
 		}
 		echo '</td></tr><tr><th scope="row"><label for="opl-ai-model">Model</label></th><td><input type="text" class="regular-text code" id="opl-ai-model" name="ai_model" list="opl-ai-models" value="' . esc_attr( $config->model() ) . '"><datalist id="opl-ai-models">';
 		foreach ( $models as $model ) {
@@ -61,7 +62,7 @@ final class AiPage extends BasePage {
 		echo '<li><strong>Đưa lên Shopee:</strong> viết tên và mô tả theo quy định Shopee, gợi ý thuộc tính ngành hàng.</li>';
 		echo '<li><strong>Rà soát:</strong> so hai bài của cùng một sản phẩm, chỉ ra chỗ lệch chất liệu, loại đá, kích thước, phân loại.</li></ul>';
 		echo '<p>AI chỉ viết chữ. SKU, giá, tồn kho và ảnh luôn lấy từ dữ liệu thật. Bài AI viết luôn dừng ở bản nháp để người duyệt. Plugin chỉ gửi nội dung sản phẩm, <strong>không gửi đơn hàng hay thông tin người mua</strong>.</p>';
-		echo '<p class="opl-muted">Hermes agent cũng dùng được nếu mở API server và có địa chỉ https: điền địa chỉ, khóa và model <code>hermes-agent</code> vào ô trên. Với việc viết bài, 9Router phù hợp hơn vì gọi thẳng model, nhanh và không kèm công cụ điều khiển máy.</p></div>';
+		echo '<p class="opl-muted">Hermes agent cũng dùng được nếu mở API server: điền địa chỉ, khóa và model <code>hermes-agent</code> vào ô trên. Với việc viết bài, 9Router phù hợp hơn vì gọi thẳng model, nhanh và không kèm công cụ điều khiển máy.</p></div>';
 		Html::page_end();
 	}
 }

@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.15.1] – chờ phát hành
+
+### Added
+
+- **Cấu hình AI → Mạng LAN**: cho phép gọi cổng AI bằng IP hoặc tên máy nội bộ, qua http hoặc https, ví dụ 9Router chạy cùng máy chủ với website. Mặc định tắt. Cổng trong LAN không đòi khóa thì để trống ô khóa được.
+
+### Changed
+
+- Địa chỉ AI không dùng được thì báo rõ lý do: chưa cho phép LAN, http ra ngoài Internet, hay viết sai.
+
+### Fixed
+
+- Đổi địa chỉ AI sang máy chủ khác kèm một khóa sai định dạng thì khóa của máy chủ cũ không còn bị giữ lại.
+
+### Tests
+
+- `AiTest`: http chỉ đi được tới địa chỉ nội bộ, kể cả khi địa chỉ viết kiểu lạ. `tests/smoke/catalog.php`: bật LAN, khóa cũ không bị gửi sang máy chủ mới.
+
 ## [0.15.0] – beta
 
 Giai đoạn 3: hai sàn là một danh mục. Cập nhật xong không có gì tự thay đổi trên Shopee hay website; mọi việc tạo sản phẩm, sửa SKU, gọi AI chỉ chạy khi bấm nút. Đọc `docs/SETUP.md` mục 17 và 18 trước khi dùng.

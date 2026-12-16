@@ -30,8 +30,11 @@ final class AiClient {
 	/** @var string */
 	private $model;
 
-	/** @var callable fn( method, url, ?body, key, timeout ): array{0:int,1:string} */
+	/** @var callable fn( method, url, ?body, key, timeout, lan ): array{0:int,1:string} */
 	private $transport;
+
+	/** @var bool The gateway is in the local network. */
+	private $lan;
 
 	/** @var int HTTP status of the last answer. */
 	private $status = 0;
@@ -39,11 +42,12 @@ final class AiClient {
 	/**
 	 * @param callable|null $transport Replaces the WordPress HTTP API in tests.
 	 */
-	public function __construct( string $url, string $key, string $model, ?callable $transport = null ) {
+	public function __construct( string $url, string $key, string $model, ?callable $transport = null, bool $lan = false ) {
 		$this->url       = $url;
 		$this->key       = $key;
 		$this->model     = $model;
 		$this->transport = $transport ?? [ self::class, 'wp_transport' ];
+		$this->lan       = $lan;
 	}
 
 	/**
@@ -190,14 +194,17 @@ final class AiClient {
 	 */
 	private function send( string $method, string $path, ?string $body, int $timeout ): string {
 		$this->status     = 0;
-		[ $status, $raw ] = call_user_func( $this->transport, $method, $this->url . $path, $body, $this->key, $timeout );
+		[ $status, $raw ] = call_user_func( $this->transport, $method, $this->url . $path, $body, $this->key, $timeout, $this->lan );
 		$this->status     = (int) $status;
 		if ( $status >= 200 && $status < 300 ) {
 			return (string) $raw;
 		}
 		$data   = json_decode( (string) $raw, true );
 		$reason = is_array( $data ) && ! empty( $data['error'] ) ? self::error_text( $data['error'] ) : '';
-		$reason = str_replace( $this->key, '***', $reason );
+		$reason = '' !== $this->key ? str_replace( $this->key, '***', $reason ) : $reason;
+		if ( '' === $this->key && ( 401 === $status || 403 === $status ) ) {
+			throw new SyncException( 'Máy chủ AI đòi khóa API, kể cả trong mạng LAN. Tạo khóa trong trang quản lý của gateway rồi nhập ở Cấu hình AI.' );
+		}
 		if ( 401 === $status || 403 === $status ) {
 			throw new SyncException( 'Máy chủ AI không nhận khóa (HTTP ' . $status . ')' . ( '' !== $reason ? ': ' . $reason : '' ) . '. Tạo hoặc kiểm tra khóa trong trang quản lý của gateway, rồi nhập lại ở Cấu hình AI.' );
 		}
@@ -208,27 +215,30 @@ final class AiClient {
 	}
 
 	/**
+	 * @param bool $lan In the local network https mostly comes with a self-signed certificate. It is accepted there:
+	 *                  plain http is allowed as well.
 	 * @return array{0:int,1:string}
 	 * @throws SyncException When the gateway cannot be reached.
 	 */
-	public static function wp_transport( string $method, string $url, ?string $body, string $key, int $timeout ): array {
+	public static function wp_transport( string $method, string $url, ?string $body, string $key, int $timeout, bool $lan = false ): array {
 		$args = [
 			'method'              => $method,
 			'timeout'             => $timeout,
 			'redirection'         => 0, // Không để chuyển hướng mang khóa sang máy chủ khác.
+			'sslverify'           => ! $lan,
 			'limit_response_size' => self::MAX_BODY,
-			'headers'             => [
-				'Accept'        => 'application/json',
-				'Authorization' => 'Bearer ' . $key,
-			],
+			'headers'             => [ 'Accept' => 'application/json' ],
 		];
+		if ( '' !== $key ) {
+			$args['headers']['Authorization'] = 'Bearer ' . $key;
+		}
 		if ( null !== $body ) {
 			$args['headers']['Content-Type'] = 'application/json';
 			$args['body']                    = $body;
 		}
 		$response = wp_remote_request( $url, $args );
 		if ( is_wp_error( $response ) ) {
-			throw new SyncException( 'Không kết nối được máy chủ AI: ' . $response->get_error_message(), true );
+			throw new SyncException( 'Không kết nối được máy chủ AI: ' . $response->get_error_message() . ( $lan ? ' Máy chủ website phải mở được địa chỉ LAN này: kiểm tra IP, cổng và tường lửa (cả chiều đi ra của máy chủ website).' : '' ), true );
 		}
 		return [ (int) wp_remote_retrieve_response_code( $response ), (string) wp_remote_retrieve_body( $response ) ];
 	}
