@@ -425,6 +425,12 @@ Trang **Shopee Sync → Ghép 2 sàn** (chỉ Administrator) đặt sản phẩm
 
 Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép với sản phẩm có sẵn**, đừng tạo mới.
 
+**Ghép SKU** (từ 0.15.2): với mỗi phân loại Shopee, chọn đúng món hàng đó trên Woo.
+
+- Một bài Shopee bán nhiều sản phẩm Woo (Garnet, Amethyst, Citrine…) thì chọn phân loại ở các sản phẩm Woo khác nhau.
+- Nhiều phân loại Shopee là cùng một món trên Woo (mặt dây 42/45/50cm) thì chọn cùng một phân loại Woo. Chúng dùng chung SKU và mỗi phân loại đều hiện đủ tồn Woo, nên đặt số **Giữ lại** để tránh bán trùng.
+- Phân loại chưa rõ để **Bỏ qua**; làm tiếp lúc khác được.
+
 ### 17.1. Plugin làm gì
 
 - **Kéo về Woo**: lấy tên, mô tả, ảnh, phân loại, giá, tồn từ Shopee. Danh mục, thuộc tính, thương hiệu, thẻ, đoạn Cam kết và Hướng dẫn bảo quản, kiểu SEO lấy theo sản phẩm mẫu của website. Ảnh được tải về thư viện, đặt tên theo SKU. Sản phẩm tạo ở trạng thái **nháp**: đọc lại rồi bấm Đăng trong WooCommerce.
@@ -475,6 +481,8 @@ Có thể để khóa trong `wp-config.php` thay vì CSDL:
 ```php
 define( 'OPL_SHOPEE_AI_KEY', '...' );
 ```
+
+Nút có biểu tượng AI màu tím là nút gọi AI. "Kéo về Woo" và "Đưa lên Shopee" chỉ gọi AI khi ô **Nhờ AI viết bài** ở đầu bảng được đánh dấu. Trang Cấu hình AI ghi rõ nút nào gửi gì, được đổi gì, và nguyên văn lời dặn cho AI.
 
 AI viết lại bài khi kéo về Woo và khi đưa lên Shopee, gợi ý thuộc tính ngành hàng, và so hai bài của cùng một sản phẩm để chỉ ra chỗ lệch. AI chỉ viết chữ: SKU, giá, tồn, ảnh luôn lấy từ dữ liệu thật. Số đo AI viết mà dữ liệu gốc không có thì bản nháp báo lại. Plugin chỉ gửi nội dung sản phẩm cho AI, không gửi đơn hàng hay thông tin người mua.
 

@@ -325,6 +325,22 @@ final class CatalogJobTest extends TestCase {
 		$merge->to_shopee( 1000, [ 1 => 'moi' ] );
 	}
 
+	/** Gian hàng thật có sẵn nhiều phân loại trùng SKU: phải sửa được từng phần. */
+	public function test_skus_that_are_already_doubled_can_be_repaired_in_parts(): void {
+		$this->run_created();
+		foreach ( [ 1, 2, 3, 4 ] as $id ) {
+			$this->items[1000]['models'][ $id ]              = $this->items[1000]['models'][1];
+			$this->items[1000]['models'][ $id ]['model_id']  = $id;
+			$this->items[1000]['models'][ $id ]['model_sku'] = 'CHUNG';
+		}
+		$merge = new SkuMerge( $this->ctx );
+		// Phân loại 1 và 2 là cùng một món trên Woo, 3 và 4 chưa rõ nên để nguyên.
+		$this->assertSame( 2, $merge->to_shopee( 1000, [ 1 => 'MAT', 2 => 'MAT' ] ) );
+		$this->assertSame( [ 'MAT', 'MAT', 'CHUNG', 'CHUNG' ], array_column( $this->items[1000]['models'], 'model_sku' ) );
+		$this->expectExceptionMessage( 'trùng SKU' );
+		$merge->to_shopee( 1000, [ 3 => 'mat' ] );
+	}
+
 	private function run_created(): void {
 		$id = $this->approved();
 		$this->run_job();

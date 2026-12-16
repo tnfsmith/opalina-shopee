@@ -120,14 +120,14 @@ final class CatalogActions extends FormHandler {
 				$direction = DraftRepository::TO_WOO;
 				break;
 			case 'add':
-				if ( Matcher::PARTIAL !== $row['group'] || ! $row['missing_woo'] ) {
-					return 'không thiếu phân loại trên Woo';
+				if ( ! $row['addable'] ) {
+					return 'không có phân loại nào đủ SKU riêng để thêm vào Woo, hãy sửa SKU trước';
 				}
 				$direction = DraftRepository::TO_WOO;
 				$data      = [
 					'mode'       => WooDraft::ADD_VARIATIONS,
 					'product_id' => $product['id'],
-					'models'     => array_column( $row['missing_woo'], 'id' ),
+					'models'     => array_column( $row['addable'], 'id' ),
 				];
 				break;
 			case 'to_shopee':
@@ -263,13 +263,14 @@ final class CatalogActions extends FormHandler {
 		return 'Đang tạo sản phẩm ở nền, thường mất 1–2 phút.';
 	}
 
-	/** One product that is on both platforms with different SKUs: make the SKUs the same. */
+	/** One Shopee item whose units exist on Woo, in one product or several: make the SKUs the same. */
 	public function catalog_link(): void {
 		$this->guard( 'opl_shopee_catalog_link' );
 		$post    = self::post();
 		$shop_id = $this->shop_id();
 		$item    = ( new ShopeeCatalog() )->items( $shop_id )[ absint( $post['item'] ?? 0 ) ] ?? null;
-		$product = ( new WooCatalog() )->products()[ absint( $post['product'] ?? 0 ) ] ?? null;
+		$woo     = ( new WooCatalog() )->products();
+		$product = $woo[ absint( $post['product'] ?? 0 ) ] ?? null;
 		if ( ! $item || ! $product ) {
 			$this->back( 'error', 'Một trong hai sản phẩm không còn.', 'catalog' );
 		}
@@ -282,8 +283,9 @@ final class CatalogActions extends FormHandler {
 			]
 		);
 		try {
-			$pairs   = self::pairs( $item, $product, (array) ( $post['pairs'] ?? [] ) );
-			$plan    = self::sku_plan( $item, $product, $pairs, 'shopee' === ( $post['keep'] ?? '' ) );
+			$units   = array_column( array_merge( ...array_values( array_column( $woo, 'units' ) ) ), null, 'id' );
+			$pairs   = self::pairs( $item, $units, (array) ( $post['pairs'] ?? [] ) );
+			$plan    = self::sku_plan( $item, $units, $pairs, 'shopee' === ( $post['keep'] ?? '' ) );
 			$merge   = new SkuMerge( $this->plugin->context() );
 			$since   = time();
 			$to_woo  = $merge->to_woo( $plan['woo'] );
@@ -293,9 +295,15 @@ final class CatalogActions extends FormHandler {
 		} catch ( SyncException $e ) {
 			$this->back_to( 'error', $e->getMessage(), $url );
 		}
-		update_post_meta( $product['id'], WooCatalog::LINK_META, (string) $item['id'] );
-		$message = 'Đã ghép ' . count( $pairs ) . ' phân loại: sửa ' . $to_shop . ' SKU trên Shopee, ' . $to_woo . ' SKU trên Woo, bật quản lý tồn cho ' . $managed . ', chọn thêm ' . $linked . ' SKU vào đồng bộ tồn kho.';
-		$this->plugin->logger()->warning( 'catalog', self::user() . ' ghép Shopee ' . $item['id'] . ' với Woo #' . $product['id'] . '. ' . $message );
+		$owners = [];
+		foreach ( $woo as $id => $owner ) {
+			if ( array_intersect( array_column( $owner['units'], 'id' ), $pairs ) ) {
+				$owners[] = '#' . $id;
+				update_post_meta( $id, WooCatalog::LINK_META, (string) $item['id'] );
+			}
+		}
+		$message = 'Đã ghép ' . count( $pairs ) . ' phân loại Shopee với ' . count( $owners ) . ' sản phẩm Woo: sửa ' . $to_shop . ' SKU trên Shopee, ' . $to_woo . ' SKU trên Woo, bật quản lý tồn cho ' . $managed . ', chọn thêm ' . $linked . ' SKU vào đồng bộ tồn kho.';
+		$this->plugin->logger()->warning( 'catalog', self::user() . ' ghép Shopee ' . $item['id'] . ' với Woo ' . implode( ', ', $owners ) . '. ' . $message );
 		if ( $linked && $this->plugin->settings()->get( 'stock_sync' ) ) {
 			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
 		}
@@ -303,26 +311,22 @@ final class CatalogActions extends FormHandler {
 	}
 
 	/**
-	 * @param array<string,mixed>     $item    Shopee item.
-	 * @param array<string,mixed>     $product Woo product.
-	 * @param array<int|string,mixed> $asked   model_id => Woo unit id, from the form.
-	 * @return array<int,int> Only units that really belong to the two products.
-	 * @throws SyncException When nothing is chosen, or a Woo unit is chosen twice.
+	 * @param array<string,mixed>            $item  Shopee item.
+	 * @param array<int,array<string,mixed>> $units Every Woo unit, by id.
+	 * @param array<int|string,mixed>        $asked model_id => Woo unit id, from the form.
+	 * @return array<int,int> Only models of this item and units that exist. Several models may be the same unit.
+	 * @throws SyncException When nothing is chosen.
 	 */
-	private static function pairs( array $item, array $product, array $asked ): array {
+	private static function pairs( array $item, array $units, array $asked ): array {
 		$models = array_column( $item['units'], 'id' );
-		$units  = array_column( $product['units'], 'id' );
 		$pairs  = [];
 		foreach ( $asked as $model_id => $woo_id ) {
-			if ( in_array( (int) $model_id, $models, true ) && in_array( absint( $woo_id ), $units, true ) ) {
+			if ( in_array( (int) $model_id, $models, true ) && isset( $units[ absint( $woo_id ) ] ) ) {
 				$pairs[ (int) $model_id ] = absint( $woo_id );
 			}
 		}
 		if ( ! $pairs ) {
 			throw new SyncException( 'Chưa chọn phân loại nào để ghép.' );
-		}
-		if ( count( array_unique( $pairs ) ) !== count( $pairs ) ) {
-			throw new SyncException( 'Một phân loại Woo đang được chọn cho nhiều phân loại Shopee. Mỗi phân loại chỉ ghép với một.' );
 		}
 		return $pairs;
 	}
@@ -330,27 +334,31 @@ final class CatalogActions extends FormHandler {
 	/**
 	 * Which SKUs to write where.
 	 *
-	 * @param array<string,mixed> $item        Shopee item.
-	 * @param array<string,mixed> $product     Woo product.
-	 * @param array<int,int>      $pairs       pairs().
-	 * @param bool                $keep_shopee The SKUs of Shopee are the right ones.
+	 * @param array<string,mixed>            $item        Shopee item.
+	 * @param array<int,array<string,mixed>> $units       Every Woo unit, by id.
+	 * @param array<int,int>                 $pairs       pairs().
+	 * @param bool                           $keep_shopee The SKUs of Shopee are the right ones.
 	 * @return array{shopee:array<int,string>,woo:array<int,string>}
-	 * @throws SyncException When a pair has no SKU on either side.
+	 * @throws SyncException When a pair has no SKU on either side, or one Woo unit would need two SKUs.
 	 */
-	private static function sku_plan( array $item, array $product, array $pairs, bool $keep_shopee ): array {
+	private static function sku_plan( array $item, array $units, array $pairs, bool $keep_shopee ): array {
 		$shopee = array_column( $item['units'], 'own_sku', 'id' );
-		$woo    = array_column( $product['units'], 'sku', 'id' );
+		$final  = [];
 		$out    = [
 			'shopee' => [],
 			'woo'    => [],
 		];
 		foreach ( $pairs as $model_id => $woo_id ) {
 			$theirs = $shopee[ $model_id ];
-			$ours   = $woo[ $woo_id ];
+			$ours   = $units[ $woo_id ]['sku'];
 			$right  = $keep_shopee ? ( '' !== $theirs ? $theirs : $ours ) : ( '' !== $ours ? $ours : $theirs );
 			if ( '' === $right ) {
 				throw new SyncException( 'Có phân loại chưa có SKU ở cả hai sàn. Đặt SKU trong Woo trước rồi ghép lại.' );
 			}
+			if ( ( $final[ $woo_id ] ?? $right ) !== $right ) {
+				throw new SyncException( 'Nhiều phân loại Shopee có SKU khác nhau đang ghép với cùng một phân loại Woo. Hãy đặt SKU cho phân loại Woo đó, rồi chọn "SKU của Woo" là đúng.' );
+			}
+			$final[ $woo_id ] = $right;
 			if ( $theirs !== $right ) {
 				$out['shopee'][ $model_id ] = $right;
 			}

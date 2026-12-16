@@ -165,6 +165,49 @@ final class CatalogTextTest extends TestCase {
 		$this->assertStringContainsString( 'SKU chung của sản phẩm Woo', implode( ' ', array_column( $rows[1]['issues'], 'text' ) ) );
 	}
 
+	/** Như gian hàng thật: một bài Shopee 12 phân loại đều mang SKU của sản phẩm Woo cha. Báo một dòng, không phải 24 dòng. */
+	public function test_many_models_with_one_sku_are_one_issue(): void {
+		$units = [];
+		for ( $i = 1; $i <= 12; $i++ ) {
+			$units[] = self::unit( $i, 'OPL-PC-MSW-6', 'Mặt trắng,' . $i );
+		}
+		$units[]  = self::unit( 13, 'OPL-PC-MSW-6-MOI', 'Loại mới' );
+		$products = [ 1536 => self::product( 1536, 'Mặt Dây Moissanite', [ self::unit( 201, 'OPL-PC-MSW-6-M', 'Mặt dây' ), self::unit( 202, 'OPL-PC-MSW-6-D', 'Dây' ) ], 'OPL-PC-MSW-6' ) ];
+		$row      = Matcher::rows( [ 1 => self::item( 1, 'Dây chuyền Moissanite', $units ) ], $products )[0];
+		$this->assertSame(
+			[
+				'12 phân loại Shopee dùng chung SKU OPL-PC-MSW-6.',
+				'SKU OPL-PC-MSW-6 là SKU chung của sản phẩm Woo, chưa chỉ rõ phân loại nào (12 phân loại Shopee).',
+			],
+			array_column( $row['issues'], 'text' )
+		);
+		$this->assertSame( Matcher::PARTIAL, $row['group'] );
+		$this->assertCount( 13, $row['missing_woo'] );
+		$this->assertSame( [ 13 ], array_column( $row['addable'], 'id' ), 'Phân loại trùng SKU không được đem tạo thành biến thể Woo.' );
+	}
+
+	/** Mặt dây bán kèm dây 42/45/50cm vẫn là một mặt dây trên Woo: dùng chung SKU là đúng, chỉ nhắc. */
+	public function test_models_may_share_the_sku_of_one_woo_unit(): void {
+		$row = Matcher::rows(
+			[ 1 => self::item( 1, 'A', [ self::unit( 11, 'M', '42cm' ), self::unit( 12, 'M', '45cm' ) ] ) ],
+			[ 5 => self::product( 5, 'A', [ self::unit( 5, 'M' ) ] ) ]
+		)[0];
+		$this->assertSame( [ Matcher::LINKED, [ Matcher::WARN ] ], [ $row['group'], array_column( $row['issues'], 'level' ) ] );
+		$this->assertStringContainsString( 'mỗi phân loại đều hiện đủ tồn Woo', $row['issues'][0]['text'] );
+	}
+
+	public function test_the_only_model_may_use_the_sku_of_the_item(): void {
+		$unit            = self::unit( 11, 'OPL-E4-AME-4', 'Amethyst 4 li' );
+		$unit['own_sku'] = '';
+		$item            = self::item( 1, 'A', [ $unit ] );
+		$item['sku']     = 'OPL-E4-AME-4';
+		$row             = Matcher::rows( [ 1 => $item ], [ 5 => self::product( 5, 'A', [ self::unit( 5, 'OPL-E4-AME-4' ) ] ) ] )[0];
+		$this->assertSame( [ Matcher::LINKED, [ Matcher::INFO ] ], [ $row['group'], array_column( $row['issues'], 'level' ) ] );
+		$this->assertSame( 0, Matcher::without_sku( $item ) );
+		$item['units'][] = $unit;
+		$this->assertSame( 2, Matcher::without_sku( $item ) );
+	}
+
 	public function test_pair_units(): void {
 		$shopee = [ self::unit( 1, '', 'Mặt dây' ), self::unit( 2, 'K2', 'gì đó' ), self::unit( 3, '', 'Size 9' ), self::unit( 4, '', 'Combo Mặt+Dây 42cm' ), self::unit( 5, '', 'Lạ' ) ];
 		$woo    = [ self::unit( 101, 'A', 'Size 8' ), self::unit( 102, 'B', 'mặt dây' ), self::unit( 103, 'k2', 'Khác' ), self::unit( 104, 'C', 'Combo (Mặt + Dây 42cm)' ) ];

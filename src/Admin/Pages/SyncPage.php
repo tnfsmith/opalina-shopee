@@ -105,9 +105,7 @@ final class SyncPage extends BasePage {
 		$empty = 0;
 		foreach ( $list as $row ) {
 			$units += count( $row['units'] );
-			foreach ( $row['units'] as $unit ) {
-				$empty += '' === ( $unit['own_sku'] ?? $unit['sku'] ) ? 1 : 0;
-			}
+			$empty += Matcher::without_sku( $row );
 		}
 		return number_format_i18n( $units ) . ' phân loại' . ( $empty ? ', ' . number_format_i18n( $empty ) . ' chưa có SKU' : '' );
 	}

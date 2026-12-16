@@ -45,6 +45,11 @@ final class CatalogDraftForm {
 		$wait = DraftRepository::WAIT === $draft['state'];
 		echo '<div class="opl-card"' . ( $wait ? ' data-opl-refresh="8"' : '' ) . '><h2>' . esc_html( (string) $draft['title'] ) . ' ' . wp_kses_post( CatalogPage::state( $draft ) ) . '</h2>';
 		echo '<p class="opl-muted">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . ' · cập nhật ' . Html::date( $draft['updated_at'], 'd/m/Y H:i' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		if ( ! empty( $draft['data']['ai_model'] ) ) {
+			echo '<p><span class="opl-ai">' . esc_html( ( DraftRepository::AUDIT === $draft['direction'] ? 'AI đã rà soát' : 'Bài do AI viết' ) . ', model ' . $draft['data']['ai_model'] ) . '</span></p>';
+		} elseif ( ! $wait && isset( $draft['data']['units'] ) && WooDraft::ADD_VARIATIONS !== ( $draft['data']['mode'] ?? '' ) ) {
+			echo '<p class="opl-muted">Bài ghép theo mẫu cố định, chưa dùng AI.</p>';
+		}
 		if ( '' !== (string) $draft['error'] ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( (string) $draft['error'] ) . '</p></div>';
 		}
@@ -105,7 +110,7 @@ final class CatalogDraftForm {
 		echo '<p class="opl-draft__go"><button type="submit" class="button" name="go" value="save">Lưu và kiểm tra lại</button> ';
 		if ( WooDraft::ADD_VARIATIONS !== ( $draft['data']['mode'] ?? '' ) ) {
 			$ready = $this->plugin->ai()->ready();
-			echo '<button type="submit" class="button" name="go" value="ai"' . disabled( $ready, false, false ) . ' onclick="return confirm(\'AI viết lại tên, mô tả, thẻ và SEO. Phần đang sửa tay sẽ bị thay. Tiếp tục?\');">Viết lại bằng AI</button> ';
+			echo '<button type="submit" class="button opl-ai" name="go" value="ai"' . disabled( $ready, false, false ) . ' onclick="return confirm(\'AI viết lại tên, mô tả, thẻ và SEO. Phần đang sửa tay sẽ bị thay. Tiếp tục?\');">Viết lại bằng AI</button> ';
 		}
 		echo '<button type="submit" class="button button-primary" name="go" value="create" onclick="return confirm(\'' . esc_js( $confirm ) . '\');">' . esc_html( $create ) . '</button></p></form>';
 	}

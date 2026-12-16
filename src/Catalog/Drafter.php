@@ -169,14 +169,17 @@ final class Drafter {
 	 * @throws SyncException When the AI gives no usable answer.
 	 */
 	public function write( array $draft ): array {
-		$ai   = new AiWriter( ( new AiConfig( $this->settings ) )->client() );
-		$data = $draft['data'];
+		$config = new AiConfig( $this->settings );
+		$ai     = new AiWriter( $config->client() );
+		$data   = $draft['data'];
 		if ( DraftRepository::TO_WOO === $draft['direction'] ) {
-			$model = WooStandard::learn( (int) $data['template'], $data['name'], (string) $data['source_text'] );
-			return $ai->woo( $data, $model );
+			$data = $ai->woo( $data, WooStandard::learn( (int) $data['template'], $data['name'], (string) $data['source_text'] ) );
+		} else {
+			$bases = $this->shopee->bases( $this->ctx->shop_id );
+			$data  = $ai->shopee( $data, $this->product( $draft ), ShopeeStandard::learn( $bases[ (int) $data['template'] ] ?? null ) );
 		}
-		$bases = $this->shopee->bases( $this->ctx->shop_id );
-		return $ai->shopee( $data, $this->product( $draft ), ShopeeStandard::learn( $bases[ (int) $data['template'] ] ?? null ) );
+		$data['ai_model'] = $config->model();
+		return $data;
 	}
 
 	/**
@@ -236,7 +239,11 @@ final class Drafter {
 		$out    = $to_woo ? WooDraft::check( $data ) : ShopeeDraft::check( $data );
 		// Sản phẩm đã tạo dở thì SKU của chính nó có mặt ở sàn kia là đúng.
 		if ( ! DraftRepository::started( $data ) ) {
-			$out = array_merge( $out, $to_woo ? $this->used_on_woo( $data ) : $this->used_on_shopee( $data ) );
+			$out  = array_merge( $out, $to_woo ? $this->used_on_woo( $data ) : $this->used_on_shopee( $data ) );
+			$same = WooDraft::ADD_VARIATIONS === ( $data['mode'] ?? '' ) ? null : Matcher::look_alike( $data['name'], $to_woo ? $this->woo->products() : $this->shopee->items( $this->ctx->shop_id ) );
+			if ( $same ) {
+				$out[] = Matcher::issue( Matcher::WARN, ( $to_woo ? 'Website' : 'Shopee' ) . ' đã có sản phẩm tên gần giống: "' . Text::clip( $same['name'], 80 ) . '" (' . $same['id'] . '). Nếu là cùng một sản phẩm thì xóa bản nháp này và dùng "Ghép với sản phẩm có sẵn", đừng tạo thêm.' );
+			}
 		}
 		foreach ( (array) ( $data['ai_notes'] ?? [] ) as $note ) {
 			$out[] = Matcher::issue( Matcher::WARN, 'AI: ' . $note );

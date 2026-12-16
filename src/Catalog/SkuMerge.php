@@ -32,7 +32,8 @@ final class SkuMerge {
 	}
 
 	/**
-	 * Write SKUs to one Shopee product, only where they differ from what Shopee has now.
+	 * Write SKUs to one Shopee product, only where they differ from what Shopee has now. Several models may get the
+	 * same SKU when the caller asks for it: they are the same unit on the website.
 	 *
 	 * @param array<int,string> $skus model_id (0 = product without models) => SKU.
 	 * @return int How many were changed.
@@ -53,9 +54,12 @@ final class SkuMerge {
 				$want[ $model_id ] = $sku;
 			}
 		}
-		$after = array_map( [ WooStock::class, 'key' ], Text::filled( $want + array_column( $live, 'sku', 'id' ) ) );
-		if ( count( $after ) !== count( array_unique( $after ) ) ) {
-			throw new SyncException( 'Hai phân loại của cùng một sản phẩm Shopee sẽ trùng SKU. Mỗi phân loại cần một SKU riêng.' );
+		// Chỉ xét SKU sắp ghi: gian hàng có thể đang có sẵn nhiều phân loại trùng SKU, và sửa từng phần phải được phép.
+		$others = array_map( [ WooStock::class, 'key' ], array_column( array_diff_key( $live, $skus ), 'sku' ) );
+		foreach ( $want as $sku ) {
+			if ( in_array( WooStock::key( $sku ), $others, true ) ) {
+				throw new SyncException( 'Ghi SKU ' . $sku . ' sẽ làm trùng SKU với một phân loại khác của sản phẩm này đang để "Bỏ qua". Hãy chọn cả phân loại đó, hoặc chọn phân loại Woo khác.' );
+			}
 		}
 		if ( ! $want ) {
 			return 0;

@@ -92,11 +92,7 @@ final class Health {
 		];
 		$seen = [];
 		foreach ( $rows as $row ) {
-			foreach ( $row['item']['units'] ?? [] as $unit ) {
-				if ( '' === $unit['own_sku'] ) {
-					++$out['shopee_no_sku'];
-				}
-			}
+			$out['shopee_no_sku'] += $row['item'] ? Matcher::without_sku( $row['item'] ) : 0;
 			if ( $row['item'] && $row['product'] ) {
 				$out['linked'] += count( $row['item']['units'] ) - count( $row['missing_woo'] );
 			}

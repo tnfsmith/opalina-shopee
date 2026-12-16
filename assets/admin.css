@@ -41,6 +41,16 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-steps ol { margin: 8px 0 0 20px; }
 .opl-wide { max-width: 100%; width: 420px; }
 .opl-catalog td { vertical-align: top; }
+
+/* AI: một biểu tượng và một màu riêng cho mọi thứ có AI tham gia */
+.opl-ai { --opl-ai: #6d28d9; color: var(--opl-ai); }
+.opl-ai::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; background: currentColor; -webkit-mask: var(--opl-ai-icon) center / contain no-repeat; mask: var(--opl-ai-icon) center / contain no-repeat; }
+.opl-shopee { --opl-ai-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 3l1.9 5.6a3 3 0 0 0 1.9 1.9L19.5 12.5l-5.7 1.9a3 3 0 0 0-1.9 1.9L10 22l-1.9-5.7a3 3 0 0 0-1.9-1.9L.5 12.5l5.7-2a3 3 0 0 0 1.9-1.9zM19 1l.9 2.6L22.5 4.5l-2.6.9L19 8l-.9-2.6L15.5 4.5l2.6-.9z'/%3E%3C/svg%3E"); }
+.opl-shopee .button.opl-ai { color: var(--opl-ai); border-color: var(--opl-ai); background: #f6f2ff; }
+.opl-shopee .button.opl-ai:hover, .opl-shopee .button.opl-ai:focus { color: #fff; background: var(--opl-ai); border-color: var(--opl-ai); }
+.opl-shopee .button.opl-ai:disabled { color: #8c8f94 !important; border-color: #dcdcde !important; background: #f6f7f7 !important; }
+.opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
+.opl-ai-bar .description { margin: 4px 0 0; }
 .opl-catalog .opl-todo { width: 190px; }
 .opl-catalog .opl-todo .button { margin-bottom: 6px; white-space: normal; }
 .opl-units, .opl-issues { margin: 6px 0 0; clear: both; }
@@ -87,6 +97,7 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-chart__table table { margin-top: 8px; }
 
 @media (forced-colors: active) {
+	.opl-ai::before { background: CanvasText; }
 	.opl-chart__bar { fill: CanvasText; }
 }
 @media (max-width: 782px) {
