@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.15.2] – chờ phát hành
+## [0.15.2] – beta
 
 Sửa theo dữ liệu thật của gian hàng: một bài Shopee thường gồm nhiều sản phẩm Woo, và nhiều phân loại đang trùng SKU.
 
