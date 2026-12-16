@@ -89,6 +89,8 @@ final class WooStock {
 				$parents[ (int) $row['product_id'] ] = $row['stock_quantity'];
 			}
 		}
+		// Tắt quản lý kho chung của WooCommerce thì bảng tra cứu vẫn còn số cũ: không được lấy số đó ghi lên Shopee.
+		$managed = 'yes' === get_option( 'woocommerce_manage_stock' );
 		foreach ( $found as $key => $rows ) {
 			if ( ! isset( $out[ $key ] ) ) {
 				continue;
@@ -104,7 +106,7 @@ final class WooStock {
 				$stock_id = (int) $rows[0]['post_parent'];
 				$qty      = $parents[ $stock_id ];
 			}
-			$out[ $key ] = null === $qty ? self::match( 'unmanaged', $woo_id, $woo_id ) : self::match( '', $woo_id, $stock_id, (int) floor( (float) $qty ) );
+			$out[ $key ] = null === $qty || ! $managed ? self::match( 'unmanaged', $woo_id, $woo_id ) : self::match( '', $woo_id, $stock_id, (int) floor( (float) $qty ) );
 		}
 		return $out;
 	}

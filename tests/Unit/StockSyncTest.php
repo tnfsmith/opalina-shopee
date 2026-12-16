@@ -60,7 +60,7 @@ final class StockSyncTest extends TestCase {
 		$this->saved_wpdb            = $GLOBALS['wpdb'] ?? null;
 		$this->db                    = new SqliteWpdb();
 		$GLOBALS['wpdb']             = $this->db;
-		$GLOBALS['opl_test_options'] = [];
+		$GLOBALS['opl_test_options'] = [ 'woocommerce_manage_stock' => 'yes' ];
 		$GLOBALS['opl_test_mail']    = [];
 		$this->db->create_tables( [ 'items', 'models', 'orders', 'order_items', 'stock_sync', 'stock_moves', 'stock_log', 'log' ] );
 		$this->db->exec( 'CREATE TABLE wp_posts (ID INTEGER PRIMARY KEY, post_type TEXT, post_parent INTEGER DEFAULT 0, post_status TEXT DEFAULT \'publish\')' );
@@ -197,11 +197,18 @@ final class StockSyncTest extends TestCase {
 		$this->repo->enable( self::SHOP, [ [ 500, 0 ] ], time() - 100 );
 		$this->live['500:0']['seller'] = 10;
 		$this->run_job();
+		$this->assertSame( [], $this->history() );
+		$this->assertFalse( $this->job()->has_work() );
+
+		// Đơn cũ bị hủy: Woo không đổi, Shopee tự cộng 2 nên phải ghi lại theo Woo.
 		$this->order_status( 'OLD', 'CANCELLED' );
-		$this->live['500:0']['seller'] = 10;
+		$this->assertSame( 12, $this->live['500:0']['seller'] );
+		$this->assertTrue( $this->job()->has_work() );
 		$this->run_job();
 		$this->assertSame( 10, $this->woo_qty( 101 ) );
-		$this->assertSame( [], $this->history() );
+		$this->assertSame( 10, $this->live['500:0']['seller'] );
+		$this->assertSame( [ [ 'push', '12', '10' ] ], $this->history() );
+		$this->assertFalse( $this->job()->has_work() );
 
 		// Tắt rồi bật lại: đơn đã trừ ở lần bật trước không được cộng lại nữa (tồn đã kiểm lại lúc bật).
 		$this->order( 'A', 'READY_TO_SHIP', [ [ 500, 0, 'SERUM', 1 ] ], time() - 50 );
@@ -212,6 +219,31 @@ final class StockSyncTest extends TestCase {
 		$this->run_job();
 		$this->assertSame( 9, $this->woo_qty( 101 ) );
 		$this->assertSame( 9, $this->live['500:0']['seller'] );
+	}
+
+	/** Đơn đặt đúng lúc plugin đang ghi tồn (số Shopee vừa trừ bị ghi đè), rồi hủy trước khi plugin kịp thấy. */
+	public function test_an_order_cancelled_before_it_was_seen_still_compares_again(): void {
+		$this->woo( 101, 'SERUM', 5 );
+		$this->model( 500, 0, 'SERUM', 5 );
+		$this->repo->enable( self::SHOP, [ [ 500, 0 ] ], time() - 100 );
+		$this->run_job();
+		$this->order( 'A', 'UNPAID', [ [ 500, 0, 'SERUM', 1 ] ] );
+		$this->live['500:0']['seller'] = 5;
+		$this->order_status( 'A', 'CANCELLED' );
+		$this->assertSame( 6, $this->live['500:0']['seller'] );
+		$this->run_job();
+		$this->assertSame( 5, $this->woo_qty( 101 ) );
+		$this->assertSame( 5, $this->live['500:0']['seller'] );
+	}
+
+	public function test_nothing_is_written_when_woocommerce_does_not_manage_stock(): void {
+		$this->woo( 101, 'SERUM', 5 );
+		$this->model( 500, 0, 'SERUM', 2 );
+		$this->repo->enable( self::SHOP, [ [ 500, 0 ] ], time() - 100 );
+		$GLOBALS['opl_test_options']['woocommerce_manage_stock'] = 'no';
+		$this->assertTrue( $this->run_job() );
+		$this->assertSame( [], $this->shopee->calls_to( self::UPDATE ) );
+		$this->assertSame( WooStock::PROBLEMS['unmanaged'], $this->db->get_var( 'SELECT note FROM wp_opl_shopee_stock_sync' ) );
 	}
 
 	/** Đơn vừa đặt trên Shopee mà chưa đồng bộ về: phải lấy đơn trước rồi mới được ghi tồn. */

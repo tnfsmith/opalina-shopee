@@ -1,6 +1,6 @@
 {
   "name": "opalina/opalina-shopee-sync",
-  "description": "Read-only Shopee to WordPress/WooCommerce sync and reporting for opalina.vn.",
+  "description": "Shopee to WordPress/WooCommerce sync and reporting for opalina.vn, with an optional WooCommerce to Shopee stock sync.",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
   "require": {

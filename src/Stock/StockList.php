@@ -54,7 +54,7 @@ final class StockList {
 			$row['problem'] = $problem;
 			$row['shopee']  = $known['seller'];
 			$row['target']  = '' === $problem ? $plan['stock'] : null;
-			$row['differs'] = '' === $problem && $plan['stock'] !== $known['seller'];
+			$row['differs'] = '' === $problem && null !== $known['seller'] && $plan['stock'] !== $known['seller'];
 		}
 		unset( $row );
 		return $rows;

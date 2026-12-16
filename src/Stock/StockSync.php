@@ -203,16 +203,26 @@ final class StockSync {
 	/**
 	 * Bring the units this order keeps out of the Woo stock to what they should be now.
 	 *
+	 * Shopee gives the units of every cancelled order back to its own stock, also when Woo does not (goods already
+	 * shipped, an order from before the sync started), so those models are always compared again.
+	 *
 	 * @param array<string,mixed>                     $order Order row.
 	 * @param array<string,array{qty:int,sku:string}> $lines Units per "item:model".
 	 * @param array<string,array<string,mixed>>       $moves Units already taken per "item:model".
 	 * @param array<string,array<string,mixed>>       $rows  Chosen models per "item:model".
 	 */
 	private function apply_order( array $order, array $lines, array $moves, array $rows ): void {
-		$sn = (string) $order['order_sn'];
+		$sn        = (string) $order['order_sn'];
+		$cancelled = 'CANCELLED' === (string) $order['order_status'];
 		foreach ( array_keys( $lines + $moves ) as $key ) {
 			$row = $rows[ $key ] ?? null;
-			if ( null === $row || (int) $order['create_time'] < (int) $row['since'] ) {
+			if ( null === $row ) {
+				continue;
+			}
+			if ( $cancelled ) {
+				$this->repo->mark_ids( [ (int) $row['id'] ] );
+			}
+			if ( (int) $order['create_time'] < (int) $row['since'] ) {
 				continue;
 			}
 			$move    = $moves[ $key ] ?? null;
@@ -220,7 +230,7 @@ final class StockSync {
 			$target  = StockPlan::holds_stock( $order, $shipped ) ? (int) ( $lines[ $key ]['qty'] ?? 0 ) : 0;
 			if ( null === $move ) {
 				if ( 0 === $target ) {
-					continue; // Đơn đã hủy trước khi plugin thấy: Shopee và Woo đều không đổi.
+					continue; // Đơn đã hủy trước khi plugin thấy: không có gì để cộng lại vào Woo.
 				}
 				$move = $this->first_move( $sn, $row );
 			}
@@ -302,6 +312,11 @@ final class StockSync {
 
 	/* ---------- Tồn Woo → Shopee ---------- */
 
+	/**
+	 * Reads the saved state again each time: the orders job changes it.
+	 *
+	 * @phpstan-impure
+	 */
 	private function orders_fresh(): bool {
 		return (int) ( $this->ctx->state( 'orders_incremental' )['last_to'] ?? 0 ) >= time() - self::FRESH;
 	}

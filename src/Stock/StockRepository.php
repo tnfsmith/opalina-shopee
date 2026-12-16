@@ -107,13 +107,17 @@ final class StockRepository {
 		return (int) $result;
 	}
 
-	/** @param int[] $ids stock_sync ids whose Shopee number is not the wanted one. */
+	/**
+	 * Compare these models again at the next run. Those already waiting keep their turn (a refused one its backoff).
+	 *
+	 * @param int[] $ids stock_sync ids whose Shopee number is, or may be, not the wanted one.
+	 */
 	public function mark_ids( array $ids ): void {
 		global $wpdb;
 		$table = Tables::name( 'stock_sync' );
 		foreach ( array_chunk( $ids, 300 ) as $chunk ) {
 			$in = Db::placeholders( $chunk, '%d' );
-			Db::check( $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET dirty = 1 WHERE dirty = 0 AND id IN ({$in})", $chunk ) ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			Db::check( $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET dirty = 1, next_at = 0 WHERE dirty = 0 AND id IN ({$in})", $chunk ) ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 		}
 	}
 
@@ -222,7 +226,7 @@ final class StockRepository {
 			return true;
 		}
 		$orders = Tables::name( 'orders' );
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$orders} WHERE shop_id = %d AND stock_dirty = 1 AND create_time >= %d", $shop_id, $since ) ) > 0;
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$orders} WHERE shop_id = %d AND stock_dirty = 1 AND (create_time >= %d OR order_status = 'CANCELLED')", $shop_id, $since ) ) > 0;
 	}
 
 	/** Take a row for pushing. A change in WooCommerce from here on marks it dirty again. */
@@ -302,11 +306,14 @@ final class StockRepository {
 		return null === $since ? null : (int) $since;
 	}
 
-	/** Orders from before the sync started never change the Woo stock. */
+	/**
+	 * Orders from before the sync started never change the Woo stock. Cancelled ones stay in the queue: Shopee has
+	 * just raised its own stock, so it has to be compared again.
+	 */
 	public function skip_old_orders( int $shop_id, int $since ): void {
 		global $wpdb;
 		$orders = Tables::name( 'orders' );
-		Db::check( $wpdb->query( $wpdb->prepare( "UPDATE {$orders} SET stock_dirty = 0 WHERE shop_id = %d AND stock_dirty = 1 AND create_time < %d", $shop_id, $since ) ) );
+		Db::check( $wpdb->query( $wpdb->prepare( "UPDATE {$orders} SET stock_dirty = 0 WHERE shop_id = %d AND stock_dirty = 1 AND create_time < %d AND order_status <> 'CANCELLED'", $shop_id, $since ) ) );
 	}
 
 	/**
