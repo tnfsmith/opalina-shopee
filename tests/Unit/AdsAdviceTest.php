@@ -137,10 +137,12 @@ final class AdsAdviceTest extends TestCase {
 		$found = AdsEvidence::collect( $dossier, [ 'campaigns.2.closed14.roas', 'campaigns.2.closed14.roas', 'campaigns.77.d7.roas', [ 'path' => 'months.2026-11.shop_orders' ], 5, 'limits.day_cap' ] );
 		$this->assertSame( [ 'Chiến dịch "Bông tai" · 14 ngày đã chốt số · ROAS: 0,59', 'Tháng · 2026-11 · đơn cả shop: 41' ], array_column( $found, 'text' ) );
 		$this->assertSame( 'Sản phẩm "Nhẫn Garnet" · ngân sách Shopee gợi ý · thấp nhất: 60.000 ₫', AdsEvidence::explain( $dossier, 'products.900.shopee_budget.min' ) );
+		$this->assertSame( '14 ngày đã chốt số · ROAS: 0,59', AdsEvidence::explain( $dossier, 'campaigns.2.closed14.roas', [ 2 ] ), 'Đề xuất về chính chiến dịch này thì khỏi lặp tên.' );
+		$this->assertSame( 'ROAS hòa vốn: 2,75', AdsEvidence::explain( $dossier, 'campaigns.2.break_even_roas', [ 2 ] ) );
 		$this->assertSame( [], AdsEvidence::collect( $dossier, 'không phải danh sách' ) );
 
 		$this->assertSame( [], AdsEvidence::unknown_numbers( 'Tiêu 892.446 ₫ (khoảng 892 nghìn), ROAS 0,59 trong 14 ngày, trước 12.12 và 14/02/2027.', $dossier ) );
-		$this->assertSame( [], AdsEvidence::unknown_numbers( 'Đã tiêu 1,4 triệu, ra 9 đơn.', $dossier ) );
+		$this->assertSame( [], AdsEvidence::unknown_numbers( 'Đã tiêu 1,4 triệu, ra 9 đơn, chiếm 47% ngân sách.', $dossier ) );
 		$this->assertSame( [ '5.200.000', '8,40' ], AdsEvidence::unknown_numbers( 'Doanh số 5.200.000 ₫, ROAS 8,40.', $dossier ) );
 	}
 

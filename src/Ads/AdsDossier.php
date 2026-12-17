@@ -579,6 +579,8 @@ final class AdsDossier {
 			}
 			if ( isset( $files[ $month ] ) ) {
 				$row['from_file'] = true;
+			} elseif ( substr( $this->first(), 0, 7 ) === $month && '01' !== substr( $this->first(), 8 ) ) {
+				$row['ads_only_from'] = $this->first(); // Tháng đầu chỉ có số quảng cáo từ giữa tháng.
 			}
 			$out[ $month ] = $row;
 		}

@@ -34,7 +34,7 @@ final class AdsMonthsView {
 		echo '<div class="opl-card"><h2>Quảng cáo và cả shop, từng tháng</h2><p>Đơn và doanh số cả shop có đủ lịch sử Shopee cho lấy, tối đa 24 tháng. Số quảng cáo qua API chỉ lùi được 6 tháng, trước đó lấy từ tệp nhập ở dưới.</p>';
 		echo '<table class="widefat striped opl-ads"><thead><tr><th>Tháng</th><th class="num">Tiền quảng cáo</th><th class="num">Doanh số quảng cáo</th><th class="num">ROAS</th>' . ( $full ? '<th class="num">Lãi sau quảng cáo</th>' : '' ) . '<th class="num">Đơn từ quảng cáo</th><th class="num">Đơn cả shop</th><th class="num">Doanh số cả shop</th><th class="num">Quảng cáo chiếm</th></tr></thead><tbody>';
 		foreach ( $rows as $month => $row ) {
-			echo '<tr><td><strong>' . esc_html( substr( $month, 5 ) . '/' . substr( $month, 0, 4 ) ) . '</strong>' . ( empty( $row['from_file'] ) ? '' : ' <span class="opl-muted">từ tệp</span>' ) . '</td>';
+			echo '<tr><td><strong>' . esc_html( substr( $month, 5 ) . '/' . substr( $month, 0, 4 ) ) . '</strong>' . ( empty( $row['from_file'] ) ? '' : ' <span class="opl-muted">từ tệp</span>' ) . ( empty( $row['ads_only_from'] ) ? '' : ' <span class="opl-muted">quảng cáo từ ngày ' . esc_html( substr( $row['ads_only_from'], 8 ) ) . '</span>' ) . '</td>';
 			foreach ( [ [ 'spent', '₫' ], [ 'sales', '₫' ], [ 'roas', '' ], [ 'profit', '₫' ], [ 'orders', '' ], [ 'shop_orders', '' ], [ 'shop_revenue', '₫' ], [ 'ads_percent_of_revenue', '%' ] ] as [ $key, $unit ] ) {
 				if ( 'profit' !== $key || $full ) {
 					echo '<td class="num' . ( 'profit' === $key && ( $row[ $key ] ?? 0 ) < 0 ? ' opl-bad' : '' ) . '">' . esc_html( AdsEvidence::show( $row[ $key ] ?? null, $unit ) ) . '</td>';

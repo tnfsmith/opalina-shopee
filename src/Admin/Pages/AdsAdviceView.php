@@ -225,7 +225,7 @@ final class AdsAdviceView {
 		$rows   = [
 			'Trạng thái'         => [ $status( $old['status'] ?? '' ), $status( $new['status'] ?? '' ) ],
 			'Ngân sách mỗi ngày' => [ AdsEvidence::show( $old['budget'] ?? null, '₫' ), AdsEvidence::show( $new['budget'] ?? null, '₫' ) ],
-			'ROAS mục tiêu'      => [ AdsEvidence::show( $old['roas'] ?? null ), null === ( $new['roas'] ?? null ) ? 'Không đặt' : AdsEvidence::show( $new['roas'] ) ],
+			'ROAS mục tiêu'      => [ self::roas( $old ), self::roas( $new ) ],
 		];
 		if ( AdviceGuard::CREATE === $action ) {
 			$rows['Cách đặt giá'] = [ '—', 'GMV Max, tối đa doanh thu theo ROAS mục tiêu' ];
@@ -238,6 +238,13 @@ final class AdsAdviceView {
 			echo '<tr' . ( $changed ? ' class="is-changed"' : '' ) . '><th scope="row">' . esc_html( $label ) . '</th><td>' . esc_html( $before ) . '</td><td>' . ( $changed ? '<strong>' . esc_html( $after ) . '</strong>' : esc_html( $after ) ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
+	}
+
+	/**
+	 * @param array<string,mixed> $values Old or new values, [] = there is no campaign yet.
+	 */
+	private static function roas( array $values ): string {
+		return $values && empty( $values['roas'] ) ? 'Không đặt' : AdsEvidence::show( $values['roas'] ?? null );
 	}
 
 	private static function day( string $day ): string {

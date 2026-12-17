@@ -36,14 +36,13 @@ final class AdsEvidence {
 		'ads_old'       => 'quảng cáo trước đó (từ tệp)',
 		'inside'        => 'trong chương trình của Shopee',
 		'outside'       => 'ngoài chương trình',
-		'fit'           => 'điểm nên chạy',
 		'weeks'         => 'tuần từ',
 		'shopee_roas'   => 'ROAS Shopee gợi ý',
 		'shopee_budget' => 'ngân sách Shopee gợi ý',
 	];
 
 	/** Không cần nói ra. */
-	const SILENT = [ 'campaigns', 'products', 'events', 'effect' ];
+	const SILENT = [ 'campaigns', 'products', 'events', 'effect', 'fit' ];
 
 	/** Tên của một con số => [ tên cho người đọc, đơn vị ]. */
 	const NAMES = [
@@ -81,7 +80,7 @@ final class AdsEvidence {
 		'price_max'                  => [ 'giá cao nhất', '₫' ],
 		'rating'                     => [ 'điểm đánh giá', '' ],
 		'reviews'                    => [ 'số đánh giá', '' ],
-		'score'                      => [ 'trên 100', '' ],
+		'score'                      => [ 'điểm nên chạy (trên 100)', '' ],
 		'ads_roas'                   => [ 'ROAS', '' ],
 		'ads_spent'                  => [ 'đã tiêu', '₫' ],
 		'ads_sales'                  => [ 'doanh số quảng cáo', '₫' ],
@@ -135,9 +134,10 @@ final class AdsEvidence {
 	 *
 	 * @param array<string,mixed> $dossier AdsDossier::build().
 	 * @param mixed               $paths   List of paths from the AI.
+	 * @param int[]               $own     Campaign and product the advice is about: their names need no repeating.
 	 * @return array<int,array{path:string,text:string}>
 	 */
-	public static function collect( array $dossier, $paths ): array {
+	public static function collect( array $dossier, $paths, array $own = [] ): array {
 		$out = [];
 		foreach ( is_array( $paths ) ? $paths : [] as $path ) {
 			$path = is_array( $path ) ? ( $path['path'] ?? '' ) : $path;
@@ -147,7 +147,7 @@ final class AdsEvidence {
 			}
 			$out[ $path ] = [
 				'path' => $path,
-				'text' => self::explain( $dossier, $path ),
+				'text' => self::explain( $dossier, $path, $own ),
 			];
 		}
 		return array_values( $out );
@@ -157,14 +157,19 @@ final class AdsEvidence {
 	 * "campaigns.123.d28.roas" → "Chiến dịch "Bông tai" · 28 ngày qua · ROAS: 0,59".
 	 *
 	 * @param array<string,mixed> $dossier AdsDossier::build().
+	 * @param int[]               $own     Campaigns and products whose names are left out.
 	 */
-	public static function explain( array $dossier, string $path ): string {
+	public static function explain( array $dossier, string $path, array $own = [] ): string {
 		$keys  = explode( '.', $path );
 		$last  = (string) array_pop( $keys );
 		$out   = [];
 		$above = '';
 		foreach ( $keys as $i => $key ) {
 			if ( in_array( $above, [ 'campaigns', 'products', 'effect' ], true ) ) {
+				if ( in_array( (int) $key, $own, true ) ) {
+					$above = $key;
+					continue;
+				}
 				$name  = self::at( $dossier, implode( '.', array_slice( $keys, 0, $i + 1 ) ) . '.name' );
 				$out[] = ( 'campaigns' === $above ? 'Chiến dịch' : 'Sản phẩm' ) . ' "' . mb_strimwidth( (string) $name, 0, 60, '…' ) . '"';
 			} elseif ( ! in_array( $key, self::SILENT, true ) ) {
@@ -173,7 +178,8 @@ final class AdsEvidence {
 			$above = $key;
 		}
 		[ $name, $unit ] = self::NAMES[ $last ] ?? [ str_replace( '_', ' ', $last ), '' ];
-		return implode( ' · ', array_merge( $out, [ $name . ': ' . self::show( self::at( $dossier, $path ), $unit ) ] ) );
+		$text            = implode( ' · ', array_merge( $out, [ $name . ': ' . self::show( self::at( $dossier, $path ), $unit ) ] ) );
+		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
 	}
 
 	/**
@@ -213,6 +219,7 @@ final class AdsEvidence {
 		sort( $known );
 		$text = (string) preg_replace( '#\d{1,4}[/-]\d{1,2}(?:[/-]\d{1,4})?|\b\d{1,2}\.\d{1,2}\b(?=\s*(?:\d|[,.;)]|$))#u', ' ', $text ); // Ngày tháng, "12.12".
 		$out  = [];
+		$text = (string) preg_replace( '/(?<![\d.,])\d{1,3}\s?%/u', ' ', $text ); // Phần trăm tròn thường là AI tự tính từ hai số có thật.
 		preg_match_all( '/(\d[\d.,]*\d|\d)\s*(triệu|tr\b|nghìn|ngàn|k\b)?/iu', $text, $found, PREG_SET_ORDER );
 		foreach ( $found as $m ) {
 			$value = AdsImport::number( $m[1] );

@@ -109,6 +109,10 @@ final class AdsAdvisor {
 		} catch ( SyncException $e ) {
 			$state['error'] = $e->getMessage();
 			$ctx->log->warning( 'ads', 'AI chưa phân tích được quảng cáo: ' . $e->getMessage() );
+		} catch ( \Throwable $e ) {
+			// Lỗi của plugin: ghi lại, không để tác vụ tự chạy lại và hỏi AI thêm nhiều lần.
+			$state['error'] = 'Lỗi trong plugin, xem Nhật ký.';
+			$ctx->log->error( 'ads', 'Phân tích quảng cáo lỗi: ' . $e->getMessage(), [ 'at' => basename( $e->getFile() ) . ':' . $e->getLine() ] );
 		}
 		$state['started_at'] = 0;
 		$state['ended_at']   = time();
@@ -262,7 +266,7 @@ final class AdsAdvisor {
 		$item     = self::id( $row['item_id'] ?? 0 );
 		$item     = $item ? $item : (int) ( $dossier['campaigns'][ $campaign ]['item_id'] ?? 0 );
 		$checked  = AdviceGuard::check( [ 'action' => $action ] + $row, $dossier );
-		$evidence = AdsEvidence::collect( $dossier, $row['evidence'] ?? null );
+		$evidence = AdsEvidence::collect( $dossier, $row['evidence'] ?? null, array_filter( [ $campaign, $item ] ) );
 		$title    = self::text( $row['title'] ?? '', 200 );
 		$why      = self::text( $row['why'] ?? '', 1500 );
 		$name     = $dossier['campaigns'][ $campaign ]['name'] ?? $dossier['products'][ $item ]['name'] ?? '';

@@ -325,7 +325,7 @@ $asked = (string) end( $fake->asked );
 opl_smoke_is( [ true, false, false ], [ false !== strpos( $asked, 'shopee_roas' ), strpos( $asked, 'khach_bi_mat' ), strpos( $asked, 'ADS00001' ) ], 'AI nhận hồ sơ, không nhận người mua hay mã đơn' );
 $html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Tạm dừng Bông Tai Nụ Moissanite', $html, 'Hiện đề xuất' );
-opl_smoke_has( '14 ngày đã chốt số · ROAS: ', $html, 'Đề xuất có căn cứ với số thật' );
+opl_smoke_has( '>14 ngày đã chốt số · ROAS: 0.60<', $html, 'Đề xuất có căn cứ với số thật' );
 opl_smoke_has( 'ROAS quá đà: Mỗi lần chỉ đổi tối đa 20%', $html, 'Đề xuất sai quy tắc bị loại, có lý do' );
 opl_smoke_has( 'Cách làm trong Kênh Marketing', $html, 'Chưa cho ghi thì chỉ cách tự làm' );
 opl_smoke_is( false, strpos( $html, 'Duyệt và áp dụng' ), 'Chưa cho ghi thì không có nút áp dụng' );
@@ -408,9 +408,13 @@ opl_smoke_is( 3, count( $fake->writes ), 'Agent nộp bài không làm thay đ�
 opl_smoke_has( 'Hermes / opus', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Trang Đề xuất ghi ai phân tích' );
 opl_smoke_is( [ 'resume', 'budget' ], array_reverse( array_column( opl_smoke_tool( $key, 'get_history' )['waiting'], 'action' ) ), 'Agent xem lại được đề xuất đang chờ' );
 
-/* ---------- Shopee từ chối, Shopee chậm ---------- */
+/* ---------- Shopee giới hạn, từ chối, chậm ---------- */
 
 $open       = array_column( $store->with_status( $shop_id, [ AdviceRepository::FRESH ] ), null, 'action' );
+$fake->mood = 'ads_rate_limit_shop_api';
+opl_smoke_post( 'ads_advice', [ 'id' => $open['budget']['id'], 'op' => 'apply' ] );
+opl_smoke_is( [ AdviceRepository::FRESH, 80000 ], [ $store->find( $shop_id, $open['budget']['id'] )['status'], $fake->campaigns[24][2] ], 'Shopee giới hạn số lần gọi thì đề xuất vẫn chờ, bấm lại được' );
+array_pop( $fake->writes );
 $fake->mood = 'ads.campaign.error_daily_budget_range';
 opl_smoke_post( 'ads_advice', [ 'id' => $open['budget']['id'], 'op' => 'apply' ] );
 $refused = $store->find( $shop_id, $open['budget']['id'] );

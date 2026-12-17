@@ -104,6 +104,7 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ads__more { position: absolute; right: -6px; bottom: -6px; padding: 2px 6px; border-radius: 9px; background: #1d2327; color: #fff; font-size: 11px; line-height: 14px; }
 .opl-ads__title { min-height: 60px; }
 .opl-ads__title::after { content: ""; display: block; clear: both; }
+.opl-actions + details, .opl-advice details { margin-top: 12px; }
 .opl-report h2 { margin-top: 4px; line-height: 1.4; }
 .opl-report__event { margin: 0 0 14px; }
 .opl-evidence { margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 6px; }

@@ -116,7 +116,7 @@ final class AdsWriter {
 				if ( ! self::matches( $row, $advice['action'], $advice['body']['new'] ) ) {
 					throw new SyncException( 'Chiến dịch đã được đổi tiếp sau đó, nên plugin không tự trả về số cũ.' );
 				}
-				$body    = [
+				$body   = [
 					'title'      => 'Trả về số cũ: ' . ( $advice['body']['title'] ?? '' ),
 					'name'       => (string) ( $advice['body']['name'] ?? '' ),
 					'why'        => 'Người quản trị bấm trả về số cũ.',
@@ -127,8 +127,13 @@ final class AdsWriter {
 					'evidence'   => [],
 					'warnings'   => [],
 				];
-				$new_id  = $this->store->add( $this->ctx->shop_id, $advice['report_id'], $back['action'], $advice['campaign_id'], $advice['item_id'], $body, $this->now );
-				$message = $this->send( (array) $this->store->find( $this->ctx->shop_id, $new_id ), $body, $user );
+				$new_id = $this->store->add( $this->ctx->shop_id, $advice['report_id'], $back['action'], $advice['campaign_id'], $advice['item_id'], $body, $this->now );
+				try {
+					$message = $this->send( (array) $this->store->find( $this->ctx->shop_id, $new_id ), $body, $user );
+				} catch ( ApiException $e ) {
+					$this->store->decide( $new_id, AdviceRepository::EXPIRED, '', 0, $this->now ); // Bấm lại thì tạo lần trả về khác.
+					throw $e;
+				}
 				$this->store->decide( $id, AdviceRepository::UNDONE, $advice['result'], 0, $this->now );
 				return $message;
 			}
@@ -206,6 +211,11 @@ final class AdsWriter {
 		}
 		try {
 			return $work();
+		} catch ( ApiException $e ) {
+			if ( $e->is_rate_limited() ) {
+				throw new SyncException( 'Shopee đang giới hạn số lần gọi nên chưa đổi gì. Thử lại sau vài phút.' );
+			}
+			throw $e;
 		} finally {
 			$this->plugin->lock()->release( self::LOCK );
 		}
@@ -290,7 +300,11 @@ final class AdsWriter {
 				$this->ctx->api->ads_edit( $campaign, self::EDITS[ $action ], $values, $reference );
 			}
 		} catch ( ApiException $e ) {
-			if ( ! $e->is_retryable() || $e->is_rate_limited() ) {
+			if ( $e->is_rate_limited() ) {
+				$this->store->decide( $id, AdviceRepository::FRESH, '', 0, $this->now ); // Chưa có gì xảy ra: bấm lại được.
+				throw $e;
+			}
+			if ( ! $e->is_retryable() ) {
 				$reason = trim( ( self::REFUSALS[ $e->short_code() ] ?? '' ) . ' ' . $e->getMessage() );
 				$this->store->decide( $id, AdviceRepository::FAILED, $reason, 0, $this->now );
 				$this->ctx->log->warning( 'ads', 'Shopee không nhận thay đổi quảng cáo của đề xuất #' . $id . ': ' . $e->getMessage(), $e->context() );
