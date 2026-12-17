@@ -248,7 +248,7 @@ for ( $i = 0; $i < 332; $i++ ) {
 		$wpdb->insert( $prefix . 'order_income', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'escrow_amount' => (int) ( $price * 0.85 ) ] );
 	}
 }
-update_option( 'opl_shopee_costs', [ 'parts' => [], 'groups' => [ 'ring' => '38%', 'earring' => '35%', 'pendant' => '36%', 'necklace' => '40%' ], 'packing' => 15000 ] );
+update_option( 'opl_shopee_costs', [ 'parts' => [ 'ring|RG|7|garnet' => '490000', 'ring|RG|7|citrine' => '450000', 'earring|E3|4|moissanite trang' => '280000', 'earring|E3|7|ngoc trai bien' => '360000', 'pendant|PC|6|amethyst' => '250000', 'necklace|NK-PRL-1||' => '740000' ], 'groups' => [], 'packing' => 15000 ] );
 
 /* ---------- Số liệu, sự kiện, gợi ý ---------- */
 
