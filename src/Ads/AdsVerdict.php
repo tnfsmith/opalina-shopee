@@ -40,7 +40,7 @@ final class AdsVerdict {
 	const LOW_STOCK_DAYS = 7;
 
 	/**
-	 * @param array{status:string,age:int,budget:?int,target:?float,margin:?float,missing:string,price:int,closed:array<string,int>,recent:array<string,int>,week:array<string,int>,stock_days:?float} $in
+	 * @param array{status:string,age:int,budget:?int,target:?float,margin:?float,best?:?float,missing:string,price:int,closed:array<string,int>,recent:array<string,int>,week:array<string,int>,stock_days:?float} $in
 	 *        age = days since it started or its bidding changed; closed, recent, week = sums of AdsMetrics::FIELDS;
 	 *        price = average price of one unit in minor units; margin = ShopEconomics::margin().
 	 * @return array{label:string,tone:string,text:string} label '' = nothing to say.
@@ -64,7 +64,12 @@ final class AdsVerdict {
 			return self::say( 'Ít hiển thị', 'warn', 'Tuần qua chỉ ' . number_format_i18n( $in['week']['views'] ) . ' lượt xem. ' . ( null !== $in['target'] ? 'Thử hạ ROAS mục tiêu tối đa 20%.' : 'Xem lại ngân sách và giá thầu.' ) . $stock );
 		}
 		if ( null === $margin ) {
-			return self::say( 'Chưa rõ lãi lỗ', 'muted', 'Không tính được: ' . $in['missing'] . '.' . $stock );
+			$best   = $in['best'] ?? null;
+			$closed = $in['closed'];
+			if ( null !== $best && $best > 0 && $closed['orders'] >= self::MIN_ORDERS && $closed['expense'] > 0 && $closed['gmv'] / $closed['expense'] < 1 / $best ) {
+				return self::say( 'Đang lỗ', 'bad', 'ROAS ' . self::number( $closed['gmv'] / $closed['expense'] ) . ' (14 ngày đã chốt số), dưới ' . self::number( 1 / $best ) . ': mức hòa vốn kể cả khi giá vốn bằng 0, vì đơn hủy và phí sàn. ' . self::way_out( $in['target'], 1 / $best * ShopEconomics::TARGET ) . $stock );
+			}
+			return self::say( 'Chưa rõ lãi lỗ', 'muted', 'Không tính được: ' . $in['missing'] . '.' . ( null !== $best && $best > 0 ? ' Hòa vốn ít nhất ' . self::number( 1 / $best ) . '.' : '' ) . $stock );
 		}
 		$even = (float) ShopEconomics::break_even( $margin );
 		if ( is_infinite( $even ) ) {

@@ -61,7 +61,7 @@ final class SettingsPage extends BasePage {
 		$creds     = $this->plugin->credentials()->get( $env );
 		$active    = $this->plugin->settings()->active_env() === $env;
 		$const_id  = null !== CredentialStore::constant( $env, 'PARTNER_ID' );
-		$const_key = null !== CredentialStore::constant( $env, 'PARTNER_KEY' );
+		$const_key = null !== CredentialStore::constant( $env, 'PARTNER_KEY' ) && null !== CredentialStore::constant( $env, 'PUSH_KEY' );
 
 		echo '<div class="opl-card' . ( $active ? ' opl-card--active' : '' ) . '"><h2>' . esc_html( Environment::label( $env ) ) . ( $active ? ' ' . Html::badge( 'Đang dùng', 'ok' ) : '' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
@@ -80,6 +80,13 @@ final class SettingsPage extends BasePage {
 		} else {
 			echo '<input type="password" class="regular-text" id="opl-pkey-' . esc_attr( $env ) . '" name="partner_key" value="" autocomplete="new-password" placeholder="' . esc_attr( '' !== $creds['partner_key'] ? '•••••••• (đã lưu – để trống nếu không đổi)' : 'Dán Partner Key' ) . '">';
 			echo '<p class="description">Được mã hóa AES-256-GCM trước khi lưu. Không gửi khóa này qua email/chat.</p>';
+		}
+		echo '</td></tr><tr><th scope="row"><label for="opl-push-' . esc_attr( $env ) . '">Push Partner Key</label></th><td>';
+		if ( null !== CredentialStore::constant( $env, 'PUSH_KEY' ) ) {
+			echo '<span class="opl-muted">Khai báo trong wp-config.php</span>';
+		} else {
+			echo '<input type="password" class="regular-text" id="opl-push-' . esc_attr( $env ) . '" name="push_key" value="" autocomplete="new-password" placeholder="' . esc_attr( '' !== $creds['push_key'] ? '•••••••• (đã lưu – để trống nếu không đổi)' : 'Dán Push Partner Key' ) . '">';
+			echo '<p class="description">Console → Push Mechanism → <strong>' . esc_html( 'live' === $env ? 'Live' : 'Test' ) . ' Push Partner Key</strong>. Khóa này khác Partner Key; Shopee dùng nó để ký tin push. Thiếu thì plugin không nhận push, nhưng vẫn lấy đủ dữ liệu theo chu kỳ.</p>';
 		}
 		echo '</td></tr></tbody></table>';
 		if ( ! ( $const_id && $const_key ) ) {

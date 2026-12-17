@@ -33,7 +33,7 @@ final class ShopEconomics {
 	/** @var CostBook */
 	private $book;
 
-	/** @var array{orders:int,net:?float,kept:?float,order_value:?int} */
+	/** @var array{orders:int,net:?float,kept:?float,kept_orders:?float,order_value:?int} */
 	private $shop;
 
 	/** @var array<int,array{cost:?float,known:float,price:int}> item_id => share of the price, known share, average price. */
@@ -43,7 +43,7 @@ final class ShopEconomics {
 	private $all;
 
 	/**
-	 * @param array{orders:int,cancelled:int,revenue:int,paid_out:int,settled:int,settled_revenue:int} $orders Queries::order_economics().
+	 * @param array{orders:int,cancelled:int,revenue:int,placed_revenue?:int,paid_out:int,settled:int,settled_revenue:int} $orders Queries::order_economics().
 	 * @param array<int,array<string,mixed>>                                                            $sold   Queries::models_sold(): item_id, sku, item_name, model_name, units, revenue.
 	 */
 	public function __construct( CostBook $book, array $orders, array $sold ) {
@@ -53,7 +53,9 @@ final class ShopEconomics {
 		$this->shop = [
 			'orders'      => $orders['orders'],
 			'net'         => $enough && $orders['settled'] > 0 && $orders['settled_revenue'] > 0 ? min( 1.0, $orders['paid_out'] / $orders['settled_revenue'] ) : null,
-			'kept'        => $enough ? $valid / $orders['orders'] : null,
+			// Shopee tính doanh số quảng cáo trên cả đơn sau đó bị hủy, nên phần giữ lại phải tính theo tiền, không theo số đơn.
+			'kept'        => $enough ? ( ( $orders['placed_revenue'] ?? 0 ) > 0 ? min( 1.0, $orders['revenue'] / $orders['placed_revenue'] ) : $valid / $orders['orders'] ) : null,
+			'kept_orders' => $enough ? $valid / $orders['orders'] : null,
 			'order_value' => $valid > 0 ? (int) round( $orders['revenue'] / $valid ) : null,
 		];
 		$sums       = [];
@@ -100,7 +102,7 @@ final class ShopEconomics {
 	}
 
 	/**
-	 * @return array{orders:int,net:?float,kept:?float,order_value:?int,cost:?float,known:float,packing:?float} Shares of
+	 * @return array{orders:int,net:?float,kept:?float,kept_orders:?float,order_value:?int,cost:?float,known:float,packing:?float} Shares of
 	 *         the selling price; order_value in minor units; null = not enough to say.
 	 */
 	public function shop(): array {
@@ -123,6 +125,17 @@ final class ShopEconomics {
 			return null;
 		}
 		return $this->shop['kept'] * ( $this->shop['net'] - $cost - $this->packing() );
+	}
+
+	/**
+	 * What is left with goods that cost nothing: the most any product of the shop can keep. A ROAS under one divided by
+	 * this loses money whatever the cost price is.
+	 */
+	public function best_margin(): ?float {
+		if ( null === $this->shop['net'] || null === $this->shop['kept'] ) {
+			return null;
+		}
+		return $this->shop['kept'] * ( $this->shop['net'] - (float) $this->packing() );
 	}
 
 	/** Why margin() is null, for the owner; '' = it is not. */

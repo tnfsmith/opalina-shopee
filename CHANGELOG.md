@@ -2,6 +2,25 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.20.1] – beta
+
+Kiểm tra trên shop thật sau khi lên 0.20.0.
+
+### Fixed
+
+- **Đơn hủy tính theo tiền.** Shopee tính doanh số và ROAS quảng cáo trên cả đơn sau đó bị hủy. Shop thật có 57% số đơn bị hủy trong 90 ngày, và đơn hủy là đơn to nên 82% tiền đơn đặt bị hủy. Plugin trước đây tính phần giữ lại theo số đơn (43%), nên ROAS hòa vốn và lãi sau quảng cáo bị tính lạc quan hơn thật. Giờ tính theo tiền.
+- **Tin push của Shopee bị bỏ qua.** Shopee ký push bằng một khóa riêng, Push Partner Key, không phải Partner Key. Cài đặt có thêm ô nhập khóa này. Không nhập thì vẫn như trước: plugin lấy dữ liệu theo chu kỳ.
+
+### Added
+
+- Chưa có giá vốn vẫn biết **lỗ chắc chắn**: ROAS dưới mức hòa vốn khi giá vốn bằng 0 (tính từ đơn hủy và phí sàn thật) thì nhận định "Đang lỗ". Cột ROAS ghi "hòa vốn ≥ …".
+- Tổng quan báo phần tiền đơn đặt bị hủy khi quá 20%. Tab Đề xuất có bảng **đơn bị hủy trong 90 ngày**: ai hủy, lý do, giá trị. AI và Hermes cũng nhận bảng này.
+- Khuyến mãi loại "Deep Discount" có tên tiếng Việt; loại chưa rõ do ai tổ chức thì ghi "Chưa rõ".
+
+### Changed
+
+- Tab Chiến dịch ẩn các chiến dịch đã kết thúc hoặc đã đóng mà không tiêu đồng nào trong khoảng đang xem, có nút hiện lại.
+
 ## [0.20.0] – beta
 
 AI và Hermes agent đọc toàn bộ số liệu quảng cáo rồi đề xuất; người quản trị duyệt; plugin ghi lên Dịch vụ Hiển thị Shopee và đọc lại để đối chiếu. Mặc định vẫn chỉ đọc.

@@ -215,7 +215,8 @@ KHÓA TRONG HỒ SƠ
 - Kỳ: d7, d28, d90 là 7, 28, 90 ngày qua; closed14 là 14 ngày Shopee đã tính xong đơn; all là từ ngày đầu có số liệu ("coverage.from"). weeks: từng tuần, khóa là ngày thứ Hai.
 - spent tiền quảng cáo; sales doanh số quảng cáo; orders đơn từ quảng cáo; cost_per_order tiền mỗi đơn; order_rate tỷ lệ mua trên lượt bấm (%); profit lãi sau quảng cáo, đã trừ giá vốn, phí sàn, đóng gói, đơn hủy; break_even_roas ROAS hòa vốn; target_roas ROAS nên đạt để có lãi.
 - months: "ads_only_from" là tháng chỉ có số quảng cáo từ ngày đó, đừng so với tháng đủ; "from_file" là số từ tệp.
-- shop.paid_out_share, kept_share, goods_share: phần Shopee thực trả, phần đơn không bị hủy, phần giá vốn trên giá bán.
+- shop.paid_out_share, kept_share, goods_share: phần Shopee thực trả, phần TIỀN đơn đặt không bị hủy (kept_share_by_orders là theo số đơn), phần giá vốn trên giá bán. Doanh số và ROAS quảng cáo của Shopee tính cả đơn sau đó bị hủy.
+- shop.break_even_roas_at_least: ROAS hòa vốn khi giá vốn bằng 0. Dưới mức này là lỗ chắc chắn, kể cả khi chưa có giá vốn. shop.cancellations_90d: ai hủy và lý do. Tỷ lệ hủy cao thì giảm hủy đáng tiền hơn tăng quảng cáo.
 - products: sold_28, sold_90, sold_365 là số món bán ra từ mọi nguồn; ads_old là số trước 6 tháng, từ tệp chủ shop nhập; shopee_roas, shopee_budget là gợi ý của Shopee; fit là điểm nên chạy theo quy tắc.
 - events.promotions: khuyến mãi đang chạy và sắp tới, by_shopee là do sàn tổ chức; events.effect: so ngày trong và ngoài chương trình của sàn.
 - rule_verdict: nhận định theo quy tắc cố định của plugin. Không đồng ý thì nói rõ vì sao.

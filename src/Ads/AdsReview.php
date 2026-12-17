@@ -79,6 +79,7 @@ final class AdsReview {
 					'budget'     => null === $campaign['budget'] ? null : (int) $campaign['budget'],
 					'target'     => null === $campaign['roas_target'] ? null : (float) $campaign['roas_target'],
 					'margin'     => $this->economics->margin( $item ),
+					'best'       => $this->economics->best_margin(),
 					'missing'    => $this->economics->missing( $item ),
 					'price'      => $price > 0 ? $price : (int) ( $goods[ $item ]['price_min'] ?? $average ),
 					'closed'     => ( $closed[ $id ] ?? [] ) + $none,

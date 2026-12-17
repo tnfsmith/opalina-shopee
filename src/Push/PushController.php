@@ -77,13 +77,17 @@ final class PushController {
 		$body  = (string) $request->get_body();
 		$env   = $this->plugin->settings()->active_env();
 		$creds = $this->plugin->credentials()->get( $env );
-		$key   = (string) $creds['partner_key'];
+		// Shopee ký push bằng Push Partner Key riêng; Partner Key gọi API chỉ để dự phòng.
+		$keys  = array_values( array_unique( array_filter( [ (string) $creds['push_key'], (string) $creds['partner_key'] ] ) ) );
 		$auth  = (string) $request->get_header( 'authorization' );
-
-		if ( '' === $key || '' === $auth || strlen( $body ) > 65536 || ! $this->verified( $body, $key, $auth ) ) {
+		$valid = false;
+		foreach ( '' !== $auth && strlen( $body ) <= 65536 ? $keys : [] as $key ) {
+			$valid = $valid || $this->verified( $body, $key, $auth );
+		}
+		if ( ! $valid ) {
 			if ( ! get_transient( self::INVALID_LOG_THROTTLE ) ) {
 				set_transient( self::INVALID_LOG_THROTTLE, 1, 10 * MINUTE_IN_SECONDS );
-				$this->plugin->logger()->warning( 'push', 'Bỏ qua push không có chữ ký hợp lệ.', [ 'ip' => ClientIp::get() ] );
+				$this->plugin->logger()->warning( 'push', 'Bỏ qua push không có chữ ký hợp lệ.' . ( '' === (string) $creds['push_key'] ? ' Hãy nhập Push Partner Key ở Cài đặt (lấy ở Console → Push Mechanism).' : '' ), [ 'ip' => ClientIp::get() ] );
 			}
 			return $ok;
 		}

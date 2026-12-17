@@ -197,7 +197,7 @@ final class AdviceGuard {
 		if ( null !== $old['roas'] && self::too_far( (float) $old['roas'], $roas, 0.1 ) ) {
 			return self::answer( 'Mỗi lần chỉ đổi tối đa ' . self::MAX_CHANGE . '%.' );
 		}
-		$problem = self::roas_range( $roas, $campaign['break_even_roas'] ?? null, $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ] ?? [], $dossier );
+		$problem = self::roas_range( $roas, $campaign['break_even_roas'] ?? $dossier['shop']['break_even_roas_at_least'] ?? null, $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ] ?? [], $dossier );
 		return self::answer( $problem, self::unknown_profit( $campaign ), $old, [ 'roas' => $roas ] + $old );
 	}
 
@@ -234,7 +234,7 @@ final class AdviceGuard {
 			$problem = self::budget_range( $budget, $dossier, (int) ( $product['shopee_budget']['min'] ?? 0 ) );
 		}
 		if ( '' === $problem ) {
-			$problem = self::roas_range( $roas, $product['break_even_roas'] ?? null, $product, $dossier );
+			$problem = self::roas_range( $roas, $product['break_even_roas'] ?? $dossier['shop']['break_even_roas_at_least'] ?? null, $product, $dossier );
 		}
 		if ( '' === $problem ) {
 			$problem = self::over( $budget, $dossier );

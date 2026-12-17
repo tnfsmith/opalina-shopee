@@ -61,7 +61,8 @@ final class Actions extends FormHandler {
 			$creds = $this->plugin->credentials()->get( $env, true );
 			$id    = isset( $_POST['partner_id'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['partner_id'] ) ) ) : '';
 			// Không sanitize_text_field khóa bí mật (có thể làm thay đổi ký tự); chỉ bỏ khoảng trắng hai đầu và kiểm tra ký tự in được.
-			$key = isset( $_POST['partner_key'] ) ? trim( (string) wp_unslash( $_POST['partner_key'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$key  = isset( $_POST['partner_key'] ) ? trim( (string) wp_unslash( $_POST['partner_key'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$push = isset( $_POST['push_key'] ) ? trim( (string) wp_unslash( $_POST['push_key'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			// phpcs:enable WordPress.Security.NonceVerification.Missing
 			if ( null === CredentialStore::constant( $env, 'PARTNER_ID' ) ) {
 				if ( ! ctype_digit( $id ) || (int) $id < 1 || (int) $id > 4294967295 ) {
@@ -70,17 +71,24 @@ final class Actions extends FormHandler {
 			} else {
 				$id = (string) $creds['partner_id'];
 			}
-			if ( '' !== $key && ( strlen( $key ) > 256 || ! preg_match( '/^[\x21-\x7E]+$/', $key ) ) ) {
-				throw new SyncException( 'Partner Key không hợp lệ (chỉ gồm ký tự in được, không có khoảng trắng).' );
+			foreach ( [
+				'Partner Key'      => $key,
+				'Push Partner Key' => $push,
+			] as $label => $typed ) {
+				if ( '' !== $typed && ( strlen( $typed ) > 256 || ! preg_match( '/^[\x21-\x7E]+$/', $typed ) ) ) {
+					throw new SyncException( $label . ' không hợp lệ (chỉ gồm ký tự in được, không có khoảng trắng).' );
+				}
 			}
 			$data                = $creds;
 			$data['partner_id']  = (int) $id;
 			$data['partner_key'] = '' !== $key ? $key : (string) $creds['partner_key'];
+			$data['push_key']    = '' !== $push ? $push : (string) $creds['push_key'];
 			if ( (int) $creds['partner_id'] && (int) $creds['partner_id'] !== (int) $id ) {
 				// Token thuộc về app cũ: bỏ đi, cần kết nối lại.
 				$data = [
 					'partner_id'  => $data['partner_id'],
 					'partner_key' => $data['partner_key'],
+					'push_key'    => '' !== $push ? $push : '',
 				];
 			}
 			if ( '' === $data['partner_key'] ) {

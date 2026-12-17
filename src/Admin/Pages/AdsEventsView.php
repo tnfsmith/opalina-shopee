@@ -69,7 +69,7 @@ final class AdsEventsView {
 		usort(
 			$rows,
 			static function ( array $a, array $b ): int {
-				return [ $b['by_shopee'], $a['from'] ] <=> [ $a['by_shopee'], $b['from'] ];
+				return [ true === $b['by_shopee'], $a['from'] ] <=> [ true === $a['by_shopee'], $b['from'] ];
 			}
 		);
 		$ids   = array_merge( [], ...array_column( $rows, 'items' ) );
@@ -81,7 +81,7 @@ final class AdsEventsView {
 		}
 		echo '<table class="widefat striped opl-ads"><thead><tr><th>Khuyến mãi</th><th>Của ai</th><th>Thời gian</th><th>Sản phẩm</th></tr></thead><tbody>';
 		foreach ( $rows as $row ) {
-			echo '<tr><td><strong>' . esc_html( $row['name'] ) . '</strong> ' . wp_kses_post( Html::badge( 'running' === $row['state'] ? 'Đang chạy' : 'Sắp tới', 'running' === $row['state'] ? 'ok' : 'info' ) ) . '</td><td>' . wp_kses_post( Html::badge( $row['by_shopee'] ? 'Shopee' : 'Shop', $row['by_shopee'] ? 'warn' : 'muted' ) ) . '</td><td>' . esc_html( self::stamp( $row['from'] ) . ' – ' . self::stamp( $row['to'] ) ) . '</td><td>';
+			echo '<tr><td><strong>' . esc_html( $row['name'] ) . '</strong> ' . wp_kses_post( Html::badge( 'running' === $row['state'] ? 'Đang chạy' : 'Sắp tới', 'running' === $row['state'] ? 'ok' : 'info' ) ) . '</td><td>' . wp_kses_post( 'unknown' === $row['by_shopee'] ? Html::badge( 'Chưa rõ', 'muted' ) : Html::badge( $row['by_shopee'] ? 'Shopee' : 'Shop', $row['by_shopee'] ? 'warn' : 'muted' ) ) . '</td><td>' . esc_html( self::stamp( $row['from'] ) . ' – ' . self::stamp( $row['to'] ) ) . '</td><td>';
 			foreach ( array_slice( $row['items'], 0, self::PICTURES ) as $id ) {
 				echo '<span title="' . esc_attr( (string) ( $goods[ $id ]['item_name'] ?? $id ) ) . '">' . Html::thumb( $goods[ $id ]['image_url'] ?? '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
 			}

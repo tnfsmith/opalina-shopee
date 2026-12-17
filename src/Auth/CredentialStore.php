@@ -25,6 +25,7 @@ final class CredentialStore {
 	const FIELDS = [
 		'partner_id'         => 0,
 		'partner_key'        => '',
+		'push_key'           => '',
 		'shop_id'            => 0,
 		'access_token'       => '',
 		'refresh_token'      => '',
@@ -65,7 +66,7 @@ final class CredentialStore {
 		foreach ( [ 'partner_id', 'shop_id', 'expires_at', 'refresh_expires_at', 'connected_at', 'auth_error_at' ] as $int_field ) {
 			$data[ $int_field ] = (int) $data[ $int_field ];
 		}
-		foreach ( [ 'partner_key', 'access_token', 'refresh_token', 'auth_error' ] as $str_field ) {
+		foreach ( [ 'partner_key', 'push_key', 'access_token', 'refresh_token', 'auth_error' ] as $str_field ) {
 			$data[ $str_field ] = (string) $data[ $str_field ];
 		}
 		$constant_id  = self::constant( $env, 'PARTNER_ID' );
@@ -75,6 +76,10 @@ final class CredentialStore {
 		}
 		if ( null !== $constant_key ) {
 			$data['partner_key'] = (string) $constant_key;
+		}
+		$constant_push = self::constant( $env, 'PUSH_KEY' );
+		if ( null !== $constant_push ) {
+			$data['push_key'] = (string) $constant_push;
 		}
 		return $data;
 	}
@@ -88,6 +93,9 @@ final class CredentialStore {
 		$data = array_intersect_key( array_merge( self::FIELDS, $data ), self::FIELDS );
 		if ( null !== self::constant( $env, 'PARTNER_KEY' ) ) {
 			$data['partner_key'] = ''; // Khóa nằm trong wp-config.php, không lưu vào DB.
+		}
+		if ( null !== self::constant( $env, 'PUSH_KEY' ) ) {
+			$data['push_key'] = '';
 		}
 		$sealed = $this->vault->seal( $data );
 		update_option( $key, $sealed, false );
@@ -122,6 +130,7 @@ final class CredentialStore {
 			[
 				'partner_id'  => $creds['partner_id'],
 				'partner_key' => $creds['partner_key'],
+				'push_key'    => $creds['push_key'],
 			]
 		);
 	}
