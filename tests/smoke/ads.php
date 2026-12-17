@@ -242,7 +242,7 @@ for ( $i = 0; $i < 332; $i++ ) {
 	$at    = time() - (int) ( $i < 320 ? $i * 1.33 * 86400 : ( $i - 319 ) * 43200 ) - 3600;
 	$item  = $i < 320 ? array_keys( $goods )[ [ 0, 2, 3, 0, 1, 2, 4, 3, 0, 5 ][ $i % 10 ] ] : 2002;
 	$price = 100 * $goods[ $item ][2];
-	$gone  = 0 === $i % 13;
+	$gone  = $i < 320 && 0 === $i % 3; // Một phần ba số đơn bị hủy, như shop thật.
 	$sn    = 'ADS' . str_pad( (string) $i, 5, '0', STR_PAD_LEFT );
 	$wpdb->insert( $prefix . 'orders', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'order_status' => $gone ? 'CANCELLED' : 'COMPLETED', 'total_amount' => $price, 'create_time' => $at, 'update_time' => $at, 'buyer_user_id' => 1000 + $i, 'buyer_username' => 'khach_bi_mat_' . $i ] );
 	$wpdb->insert( $prefix . 'order_items', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'item_id' => $item, 'item_name' => $goods[ $item ][0], 'sku' => $goods[ $item ][1], 'quantity' => 1, 'original_price' => $price, 'discounted_price' => $price ] );
