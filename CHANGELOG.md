@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.20.2] – chờ phát hành
+## [0.20.2] – beta
 
 Kiểm tra trên shop thật sau khi lên 0.20.1.
 
