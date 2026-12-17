@@ -1,6 +1,7 @@
 <?php
 /**
- * "Quảng cáo": what the shop's ads cost and bring in. Reads the plugin's own tables; changes nothing on Shopee.
+ * "Quảng cáo": what the shop's ads cost and bring in. Reads the plugin's own tables. The views for advice, events and
+ * months have their own classes.
  *
  * @package OpalinaShopeeSync
  */
@@ -13,9 +14,11 @@ use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsReview;
 use Opalina\ShopeeSync\Ads\AdsSync;
+use Opalina\ShopeeSync\Auth\AgentToken;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
+use Opalina\ShopeeSync\Rest\AgentController;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\Time;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -28,8 +31,11 @@ final class AdsPage extends BasePage {
 
 	const VIEWS = [
 		''          => 'Tổng quan',
+		'advice'    => 'Đề xuất',
 		'campaigns' => 'Chiến dịch',
 		'products'  => 'Sản phẩm',
+		'events'    => 'Sự kiện',
+		'months'    => 'Từng tháng',
 		'costs'     => 'Giá vốn',
 		'setup'     => 'Thiết lập',
 	];
@@ -75,7 +81,7 @@ final class AdsPage extends BasePage {
 	private $ads;
 
 	/** Chỉ người quản trị xem được giá vốn, lãi lỗ và nhận định. */
-	const MANAGER_VIEWS = [ 'costs', 'setup' ];
+	const MANAGER_VIEWS = [ 'advice', 'costs', 'setup' ];
 
 	/** @var ShopEconomics|null null = this user may not see costs. */
 	private $economics = null;
@@ -120,6 +126,16 @@ final class AdsPage extends BasePage {
 				break;
 			case 'products':
 				$this->products();
+				break;
+			case 'advice':
+				$this->guard( Caps::MANAGE );
+				( new AdsAdviceView( $this->plugin ) )->render();
+				break;
+			case 'events':
+				( new AdsEventsView( $this->plugin ) )->render();
+				break;
+			case 'months':
+				( new AdsMonthsView( $this->plugin ) )->render();
 				break;
 			case 'setup':
 				$this->setup( $on );
@@ -323,7 +339,7 @@ final class AdsPage extends BasePage {
 		if ( ! $rows ) {
 			echo '<tr><td colspan="9">Không có chiến dịch nào.</td></tr>';
 		}
-		echo '</tbody></table><p class="opl-muted">Nhận định tính trên các ngày Shopee đã chốt số, không theo khoảng ngày đang chọn. Plugin chỉ nhận định, không sửa chiến dịch.</p>';
+		echo '</tbody></table><p class="opl-muted">Nhận định tính trên các ngày Shopee đã chốt số, không theo khoảng ngày đang chọn. Việc nên làm nằm ở tab Đề xuất.</p>';
 	}
 
 	private function campaign( int $id ): void {
@@ -471,7 +487,7 @@ final class AdsPage extends BasePage {
 	private function setup( bool $on ): void {
 		$this->guard( Caps::MANAGE );
 		echo '<div class="opl-card' . ( $on ? ' opl-card--active' : '' ) . '"><h2>Đồng bộ quảng cáo ' . wp_kses_post( Html::badge( $on ? 'Đang bật' : 'Đang tắt', $on ? 'ok' : 'muted' ) ) . '</h2>';
-		echo '<p>Mỗi giờ lấy số dư, chiến dịch và hiệu quả từ Dịch vụ Hiển thị Shopee. <strong>Chỉ đọc</strong>: plugin không sửa chiến dịch và không tiêu tiền.</p>';
+		echo '<p>Mỗi giờ lấy số dư, chiến dịch và hiệu quả từ Dịch vụ Hiển thị Shopee. Phần này chỉ đọc.</p>';
 		if ( $on ) {
 			$this->progress();
 			Html::form_start( 'opl_shopee_ads_refresh', 'opl-inline' );
@@ -485,6 +501,7 @@ final class AdsPage extends BasePage {
 		}
 		echo '</div>';
 		$this->limits();
+		$this->agent();
 		$this->permission();
 	}
 
@@ -506,17 +523,55 @@ final class AdsPage extends BasePage {
 	}
 
 	private function limits(): void {
-		echo '<div class="opl-card"><h2>Hạn mức chi</h2><p>Vượt hạn mức thì plugin báo trên trang quản trị và qua email. Để trống nếu không cần. Ở giai đoạn này plugin <strong>chỉ nhắc, không tự dừng</strong> chiến dịch.</p>';
+		$settings = $this->plugin->settings();
+		$writes   = (bool) $settings->get( 'ads_write' );
+		echo '<div class="opl-card"><h2>Hạn mức, AI và quyền ghi ' . wp_kses_post( Html::badge( $writes ? 'Được ghi lên Shopee' : 'Chỉ đọc', $writes ? 'warn' : 'muted' ) ) . '</h2><p>Hạn mức áp dụng cho mọi đề xuất, của AI lẫn của agent. Chi vượt trần ngày hoặc tháng thì plugin báo trên trang quản trị và qua email, không tự dừng chiến dịch.</p>';
 		Html::form_start( 'opl_shopee_ads_settings' );
 		echo '<table class="form-table"><tbody>';
 		foreach ( [
-			'ads_cap_day'   => 'Cao nhất mỗi ngày',
-			'ads_cap_month' => 'Cao nhất mỗi tháng',
-		] as $key => $label ) {
-			$value = (int) $this->plugin->settings()->get( $key );
-			echo '<tr><th scope="row"><label for="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td><input type="text" inputmode="numeric" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ? number_format( $value, 0, ',', '.' ) : '' ) . '" placeholder="Không giới hạn"> ₫</td></tr>';
+			'ads_cap_day'    => [ 'Trần chi mỗi ngày, cả shop', 'Không giới hạn' ],
+			'ads_cap_month'  => [ 'Trần chi mỗi tháng, cả shop', 'Không giới hạn' ],
+			'ads_budget_min' => [ 'Ngân sách mỗi chiến dịch, thấp nhất', 'Theo Shopee' ],
+			'ads_budget_max' => [ 'Ngân sách mỗi chiến dịch, cao nhất', 'Chưa đặt' ],
+		] as $key => [ $label, $empty ] ) {
+			$value = (int) $settings->get( $key );
+			echo '<tr><th scope="row"><label for="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td><input type="text" inputmode="numeric" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ? number_format( $value, 0, ',', '.' ) : '' ) . '" placeholder="' . esc_attr( $empty ) . '"> ₫</td></tr>';
 		}
-		echo '</tbody></table><p><button type="submit" class="button" name="go" value="save">Lưu hạn mức</button></p></form></div>';
+		foreach ( [
+			'ads_roas_min' => [ 'ROAS mục tiêu, thấp nhất', 'Theo hòa vốn' ],
+			'ads_roas_max' => [ 'ROAS mục tiêu, cao nhất', 'Theo Shopee' ],
+		] as $key => [ $label, $empty ] ) {
+			$value = (float) $settings->get( $key );
+			echo '<tr><th scope="row"><label for="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td><input type="text" inputmode="decimal" class="small-text" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value > 0 ? str_replace( '.', ',', (string) $value ) : '' ) . '" placeholder="' . esc_attr( $empty ) . '"></td></tr>';
+		}
+		echo '<tr><th scope="row">AI phân tích</th><td><label><input type="checkbox" name="ads_ai" value="1"' . checked( (bool) $settings->get( 'ads_ai' ), true, false ) . '> Mỗi sáng sau 6 giờ, nhờ AI đọc số liệu và đề xuất</label><p class="description">Dùng kết nối ở trang Cấu hình AI. Mỗi ngày một lần; muốn xem ngay thì bấm "Phân tích ngay" ở tab Đề xuất.</p></td></tr>';
+		echo '<tr><th scope="row">Ghi lên Shopee</th><td><label><input type="checkbox" name="ads_write" value="1"' . checked( $writes, true, false ) . '> Cho phép áp dụng đề xuất tôi đã duyệt vào Dịch vụ Hiển thị Shopee</label><p class="description">Cần đặt <strong>trần chi mỗi ngày</strong> và <strong>ngân sách cao nhất mỗi chiến dịch</strong> trước. Plugin chỉ tạm dừng, chạy lại, đổi ngân sách, đổi ROAS mục tiêu và mở chiến dịch mới, mỗi lần một việc, sau khi bạn bấm duyệt; không bao giờ xóa hay dừng hẳn. Gửi xong plugin đọc lại từ Shopee để đối chiếu.</p></td></tr>';
+		echo '</tbody></table><p><button type="submit" class="button button-primary" name="go" value="save">Lưu</button></p></form></div>';
+	}
+
+	/** Key and instructions for an outside agent. */
+	private function agent(): void {
+		$info = AgentToken::info();
+		$used = $info && $info['last_used'] ? Html::date( $info['last_used'] ) : 'chưa dùng';
+		echo '<div class="opl-card"><h2>Kết nối Hermes agent ' . wp_kses_post( Html::badge( $info ? 'Đã có khóa' : 'Chưa kết nối', $info ? 'ok' : 'muted' ) ) . '</h2><p>Hermes, hoặc agent nào hiểu MCP, đọc được toàn bộ số liệu quảng cáo, doanh số, lãi lỗ và sự kiện ở đây, rồi nộp đề xuất vào tab Đề xuất. Agent không sửa được quảng cáo và không đọc được đơn hàng hay thông tin người mua.</p>';
+		Html::kv(
+			[
+				'Địa chỉ MCP'   => '<code>' . esc_html( AgentController::url() ) . '</code>',
+				'Khóa hiện tại' => $info ? '<code>' . esc_html( $info['hint'] ) . '</code> · tạo lúc ' . Html::date( $info['created_at'] ) . ' · dùng gần nhất: ' . $used : 'Chưa tạo',
+			]
+		);
+		echo '<div class="opl-actions">';
+		Html::form_start( 'opl_shopee_agent_token', 'opl-inline' );
+		echo '<button type="submit" class="button' . ( $info ? '' : ' button-primary' ) . '" name="op" value="create">' . ( $info ? 'Tạo lại khóa (khóa cũ hết hiệu lực)' : 'Tạo khóa cho Hermes' ) . '</button></form>';
+		if ( $info ) {
+			Html::form_start( 'opl_shopee_agent_token', 'opl-inline' );
+			echo '<button type="submit" class="button delete" name="op" value="revoke">Thu hồi khóa</button></form>';
+		}
+		echo '</div><details><summary>Cách nối Hermes</summary><ol><li>Tạo khóa ở trên, thêm vào tệp <code>~/.hermes/.env</code>: <code>OPALINA_AGENT_KEY=khóa-vừa-tạo</code></li><li>Thêm vào <code>~/.hermes/config.yaml</code>:<pre class="opl-raw">' . esc_html( self::hermes_config() ) . '</pre></li><li>Gõ <code>/reload-mcp</code> trong Hermes, rồi hỏi: "Đọc get_guide và get_dossier của opalina, phân tích quảng cáo rồi nộp bằng submit_analysis".</li><li>Muốn Hermes tự làm mỗi sáng: <code>/cron add "0 8 * * *" "Đọc get_guide và get_dossier của opalina, phân tích quảng cáo rồi nộp bằng submit_analysis"</code></li></ol></details></div>';
+	}
+
+	private static function hermes_config(): string {
+		return "mcp_servers:\n  opalina:\n    url: \"" . AgentController::url() . "\"\n    headers:\n      X-Opl-Token: \"\${OPALINA_AGENT_KEY}\"\n    timeout: 120";
 	}
 
 	private function permission(): void {

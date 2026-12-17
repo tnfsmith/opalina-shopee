@@ -129,6 +129,7 @@ jobs:
           mkdir -p "$OPL_SMOKE_PAGES"
           wp eval-file tests/smoke/stock.php --path="$RUNNER_TEMP/wp"
           wp eval-file tests/smoke/catalog.php --path="$RUNNER_TEMP/wp"
+          wp eval-file tests/smoke/ads.php --path="$RUNNER_TEMP/wp"
           cd "$RUNNER_TEMP/wp" && cp --parents -r wp-admin/css wp-includes/css wp-includes/fonts "$OPL_SMOKE_PAGES"
           cp -r "$DIR/assets" "$OPL_SMOKE_PAGES/plugin"
         env:

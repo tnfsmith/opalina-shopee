@@ -71,7 +71,7 @@ final class Command {
 	 * ## OPTIONS
 	 *
 	 * <job>
-	 * : orders | orders-backfill | escrow | products | products-full | returns | returns-backfill | return-details | shop-info | push | maintenance | accounting | stock | catalog | ads | ads-backfill
+	 * : orders | orders-backfill | escrow | products | products-full | returns | returns-backfill | return-details | shop-info | push | maintenance | accounting | stock | catalog | ads | ads-backfill | ads-extras | ads-advice
 	 *
 	 * [--max-minutes=<minutes>]
 	 * : Thời gian tối đa. Mặc định 30.

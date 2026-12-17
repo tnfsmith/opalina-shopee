@@ -1,0 +1,455 @@
+<?php
+/**
+ * Smoke test of the ads advice on a real WordPress + WooCommerce + MySQL, with a fake Shopee that remembers what is
+ * written to it, and a fake AI gateway: numbers come in, the AI and an agent propose, the owner approves, Shopee is
+ * changed and read back. Run by CI after catalog.php, on the same throwaway site:
+ *
+ *   wp eval-file tests/smoke/ads.php
+ *
+ * @package OpalinaShopeeSync
+ */
+
+use Opalina\ShopeeSync\Admin\Pages\AdsPage;
+use Opalina\ShopeeSync\Admin\Pages\AiPage;
+use Opalina\ShopeeSync\Ads\AdsAdvisor;
+use Opalina\ShopeeSync\Ads\AdsDossier;
+use Opalina\ShopeeSync\Ads\AdsExtras;
+use Opalina\ShopeeSync\Ads\AdsSync;
+use Opalina\ShopeeSync\Ads\AdviceRepository;
+use Opalina\ShopeeSync\Auth\AgentToken;
+use Opalina\ShopeeSync\Auth\BotToken;
+use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Support\Time;
+use Opalina\ShopeeSync\Sync\Scheduler;
+
+require __DIR__ . '/lib.php';
+
+/** Shopee và cổng AI giả lập. */
+final class Opl_Smoke_Ads {
+
+	/** @var array<int,array<string,mixed>> campaign_id => name, status, budget, roas, item, spent (per day), gain. */
+	public $campaigns = [
+		21 => [ 'Nhẫn Garnet Thiên Nhiên 7 Li Bạc S925', 'ongoing', 100000, 5.0, 2001, 88000, 5 ],
+		22 => [ 'Bông Tai Nụ Moissanite Trắng 4 Li Kèm GRA', 'ongoing', 300000, 0, 2002, 150000, 0.6 ],
+		23 => [ 'Dây Chuyền Đính Bướm Ngọc Trai Biển 8 Li', 'paused', 100000, 0, 2003, 40000, 9 ],
+		24 => [ 'Mặt Dây Cỏ Bốn Lá Amethyst 6 Li', 'ongoing', 80000, 6.0, 2004, 60000, 4 ],
+	];
+
+	/** @var array<int,array{0:string,1:array<string,mixed>}> Writes in order: path, body. */
+	public $writes = [];
+
+	/** @var string[] */
+	public $unknown = [];
+
+	/** @var string What the next write answers: '' = normal, "silent" = ok but nothing changes, else an error code. */
+	public $mood = '';
+
+	/** @var string Answer of the AI. */
+	public $reply = '';
+
+	/** @var string[] */
+	public $asked = [];
+
+	/**
+	 * @param mixed               $short Short-circuit value.
+	 * @param array<string,mixed> $args  Request.
+	 * @return mixed
+	 */
+	public function http( $short, $args, $url ) {
+		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		if ( '9router.aivnd.com' === $host ) {
+			$this->asked[] = (string) ( $args['body'] ?? '' );
+			return self::answer( [ 'model' => 'cc/claude-opus-5-5', 'choices' => [ [ 'message' => [ 'content' => $this->reply ], 'finish_reason' => 'stop' ] ] ] );
+		}
+		if ( false === strpos( $host, 'shopee' ) ) {
+			return new WP_Error( 'smoke', 'Không gọi mạng khi chạy thử.' );
+		}
+		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $data );
+		if ( 'POST' === $args['method'] ) {
+			$data = (array) json_decode( (string) $args['body'], true );
+			if ( false === strpos( $path, '/get_' ) ) {
+				$this->writes[] = [ $path, $data ];
+				if ( '' !== $this->mood && 'silent' !== $this->mood ) {
+					return self::answer( [ 'error' => $this->mood, 'message' => 'refused' ] );
+				}
+			}
+		}
+		return self::answer( [ 'error' => '', 'response' => $this->shopee( basename( $path ), $data ) ] );
+	}
+
+	private static function answer( array $body ): array {
+		return [ 'headers' => [], 'body' => (string) wp_json_encode( $body ), 'response' => [ 'code' => 200, 'message' => 'OK' ], 'cookies' => [], 'filename' => null ];
+	}
+
+	/** Một ngày của chiến dịch; đơn thưa và không đều như shop nhỏ. */
+	private static function day( int $at, int $campaign, float $spent, float $gain ): array {
+		$n     = (int) ( $at / 86400 ) + $campaign;
+		$cost  = round( $spent * ( 0.7 + ( $n % 7 ) / 10 ) );
+		$order = 0 === $n % ( $gain < 1 ? 11 : 2 ) ? 1 : 0;
+		$sales = $order * $cost * $gain * ( $gain < 1 ? 11 : 2 );
+		return [ 'date' => gmdate( 'd-m-Y', $at ), 'impression' => 900 + 60 * ( $n % 9 ), 'clicks' => 14 + $n % 8, 'expense' => $cost, 'broad_gmv' => $sales, 'broad_order' => $order, 'broad_order_amount' => $order, 'direct_gmv' => $sales, 'direct_order' => $order, 'direct_order_amount' => $order ];
+	}
+
+	/**
+	 * @param int[] $ids Campaigns.
+	 * @return array<int,array<int,array<string,mixed>>> campaign_id => days.
+	 */
+	private function days( array $ids, array $data ): array {
+		$out = [];
+		$to  = (int) strtotime( $data['end_date'] . ' 12:00:00 UTC' );
+		foreach ( $ids as $id ) {
+			[ , , , , , $spent, $gain ] = $this->campaigns[ $id ];
+			for ( $at = (int) strtotime( $data['start_date'] . ' 12:00:00 UTC' ); $at <= $to; $at += 86400 ) {
+				if ( $spent ) {
+					$out[ $id ][] = self::day( $at, $id, $spent, $gain );
+				}
+			}
+		}
+		return $out;
+	}
+
+	private function shopee( string $name, array $data ): array {
+		$ids = array_keys( $this->campaigns );
+		switch ( $name ) {
+			case 'get_total_balance':
+				return [ 'total_balance' => 2450000.0 ];
+			case 'get_shop_toggle_info':
+				return [ 'auto_top_up' => false, 'campaign_surge' => false ];
+			case 'get_product_level_campaign_id_list':
+				return [ 'campaign_list' => array_map( static function ( $id ) { return [ 'campaign_id' => $id ]; }, $ids ), 'has_next_page' => false ];
+			case 'get_product_level_campaign_setting_info':
+				$list = [];
+				foreach ( array_intersect( $ids, array_map( 'intval', explode( ',', $data['campaign_id_list'] ) ) ) as $id ) {
+					[ $title, $status, $budget, $roas, $item ] = $this->campaigns[ $id ];
+					$list[] = [ 'campaign_id' => $id, 'common_info' => [ 'ad_type' => 'manual', 'ad_name' => $title, 'campaign_status' => $status, 'bidding_method' => 'auto', 'campaign_placement' => 'all', 'campaign_budget' => $budget, 'campaign_duration' => [ 'start_time' => time() - 150 * 86400, 'end_time' => 0 ], 'item_id_list' => [ $item ] ], 'auto_bidding_info' => [ 'roas_target' => $roas ] ];
+				}
+				return [ 'campaign_list' => $list ];
+			case 'get_all_cpc_ads_daily_performance':
+				$sum = [];
+				foreach ( $this->days( $ids, $data ) as $rows ) {
+					foreach ( $rows as $i => $row ) {
+						foreach ( $row as $key => $value ) {
+							$sum[ $i ][ $key ] = 'date' === $key ? $value : ( $sum[ $i ][ $key ] ?? 0 ) + $value;
+						}
+					}
+				}
+				return array_values( $sum );
+			case 'get_product_campaign_daily_performance':
+				$list = [];
+				foreach ( $this->days( array_intersect( $ids, array_map( 'intval', explode( ',', $data['campaign_id_list'] ) ) ), $data ) as $id => $rows ) {
+					$list[] = [ 'campaign_id' => $id, 'metrics_list' => $rows ];
+				}
+				return [ [ 'campaign_list' => $list ] ];
+			case 'get_all_cpc_ads_hourly_performance':
+				return [ [ 'date' => $data['performance_date'], 'hour' => 21, 'expense' => 90000, 'broad_gmv' => 320000, 'broad_order' => 1, 'clicks' => 12, 'impression' => 700 ] ];
+			case 'get_product_campaign_hourly_performance':
+				return [ [ 'campaign_list' => [] ] ];
+			case 'get_gms_campaign_performance':
+				return [];
+			case 'get_recommended_item_list':
+				return [ [ 'item_id' => 2003, 'sku_tag_list' => [ 'best selling' ] ], [ 'item_id' => 2005, 'sku_tag_list' => [ 'top search' ] ] ];
+			case 'get_product_recommended_roi_target':
+				return [ 'lower_bound' => [ 'value' => 3.2 ], 'exact' => [ 'value' => 5.4 ], 'upper_bound' => [ 'value' => 8.1 ] ];
+			case 'get_create_product_ad_budget_suggestion':
+				return [ 'budget' => [ 'min_budget' => 50000, 'recommended_budget' => 120000, 'max_budget' => 400000 ] ];
+			case 'get_item_promotion':
+				$promo = static function ( string $type, string $id, int $from, int $to ): array {
+					return [ 'promotion_type' => $type, 'promotion_id' => $id, 'model_id' => 0, 'start_time' => time() + $from * 86400, 'end_time' => time() + $to * 86400, 'promotion_price_info' => [ [ 'promotion_price' => 390000 ] ], 'promotion_staging' => $from > 0 ? 'upcoming' : 'ongoing' ];
+				};
+				return [
+					'success_list' => [
+						[ 'item_id' => 2002, 'promotion' => [ $promo( 'Campaign', '9000000000000000001', -6, 3 ), $promo( 'Discount Promotions', '55', -20, 100 ) ] ],
+						[ 'item_id' => 2004, 'promotion' => [ $promo( 'Flash Sale', '77', 4, 5 ) ] ],
+					],
+				];
+			case 'get_shop_flash_sale_list':
+				return [ 'flash_sale_list' => 1 === (int) $data['type'] ? [ [ 'flash_sale_id' => 802063533822541, 'status' => 1, 'enabled_item_count' => 1, 'start_time' => time() + 2 * 86400, 'end_time' => time() + 2 * 86400 + 7200 ] ] : [] ];
+			case 'get_shop_flash_sale_items':
+				return [ 'item_info' => [ [ 'item_id' => 2001 ] ] ];
+			case 'get_voucher_list':
+				return [ 'voucher_list' => 'ongoing' === $data['status'] ? [ [ 'voucher_id' => 88, 'voucher_name' => 'Giảm 30k cuối năm', 'is_admin' => false, 'start_time' => time() - 86400, 'end_time' => time() + 9 * 86400 ] ] : [] ];
+			case 'edit_manual_product_ads':
+				$id = (int) $data['campaign_id'];
+				if ( 'silent' !== $this->mood ) {
+					$changes = [ 'pause' => [ 1, 'paused' ], 'resume' => [ 1, 'ongoing' ], 'change_budget' => [ 2, $data['budget'] ?? 0 ], 'change_roas_target' => [ 3, $data['roas_target'] ?? 0 ] ];
+					[ $place, $value ] = $changes[ $data['edit_action'] ];
+					$this->campaigns[ $id ][ $place ] = $value;
+				}
+				return [ [ 'campaign_id' => $id ] ];
+			case 'create_manual_product_ads':
+				$this->campaigns[31] = [ 'Chiến dịch mới', 'ongoing', $data['budget'], $data['roas_target'], $data['item_id'], 0, 1 ];
+				return [ [ 'campaign_id' => 31 ] ];
+		}
+		$this->unknown[] = $name;
+		return [];
+	}
+}
+
+function opl_smoke_has( string $needle, string $html, string $what ): void {
+	opl_smoke_is( true, false !== strpos( $html, $needle ), $what );
+}
+
+/** Ask the MCP server as an agent does. */
+function opl_smoke_mcp( string $key, array $message, string $method = 'POST' ): WP_REST_Response {
+	$request = new WP_REST_Request( $method, '/opalina-shopee/v1/agent/mcp' );
+	$request->set_header( 'Content-Type', 'application/json' );
+	$request->set_header( 'X-Opl-Token', $key );
+	$request->set_body( (string) wp_json_encode( $message + [ 'jsonrpc' => '2.0' ] ) );
+	return rest_ensure_response( rest_do_request( $request ) );
+}
+
+/** @return mixed What a tool answered. */
+function opl_smoke_tool( string $key, string $tool, array $args = [] ) {
+	$result = opl_smoke_mcp( $key, [ 'id' => 1, 'method' => 'tools/call', 'params' => [ 'name' => $tool, 'arguments' => $args ] ] )->get_data()['result'];
+	$text   = $result['content'][0]['text'];
+	return $result['isError'] ? 'LỖI: ' . $text : ( json_decode( $text, true ) ?? $text );
+}
+
+global $wpdb;
+wp_set_current_user( 1 );
+$plugin = Plugin::instance();
+$fake   = new Opl_Smoke_Ads();
+remove_all_filters( 'pre_http_request' );
+add_filter( 'pre_http_request', [ $fake, 'http' ], 10, 3 );
+$prefix  = $wpdb->prefix . 'opl_shopee_';
+$shop_id = $plugin->report_shop_id();
+opl_smoke_is( '9', get_option( 'opl_shopee_db_version' ), 'CSDL phiên bản 9' );
+
+/* ---------- Một shop nhỏ: 6 sản phẩm, 14 tháng đơn hàng ---------- */
+
+foreach ( [ 'items', 'models', 'orders', 'order_items', 'order_income', 'ads_campaigns', 'ads_changes', 'ads_daily', 'ads_hourly', 'ads_items', 'log' ] as $table ) {
+	$wpdb->query( "DELETE FROM {$prefix}{$table}" ); // Dữ liệu của catalog.php.
+}
+foreach ( [ AdsSync::STATE, AdsSync::BACKFILL, AdsExtras::STATE, AdsAdvisor::STATE ] as $job ) {
+	$plugin->state()->delete( 'live', $shop_id, $job );
+}
+$goods = [
+	2001 => [ 'Nhẫn Garnet Thiên Nhiên 7 Li Bạc S925 Xi Bạch Kim', 'OPL-RG-GAR-7', 1290000, 14, 22, 4.9 ],
+	2002 => [ 'Bông Tai Nụ Moissanite Trắng 4 Li Bạc S925 Kèm GRA', 'OPL-E3-MSW-4', 790000, 30, 5, 4.8 ],
+	2003 => [ 'Dây Chuyền Đính Bướm Ngọc Trai Biển 8 Li Bạc S925', 'OPL-NK-PRL-1', 1850000, 9, 41, 5.0 ],
+	2004 => [ 'Mặt Dây Cỏ Bốn Lá Amethyst 6 Li Bạc S925', 'OPL-PC-AME-6', 690000, 18, 12, 4.7 ],
+	2005 => [ 'Nhẫn Citrine Thiên Nhiên 7 Li Bạc S925', 'OPL-RG-CIT-7', 1190000, 11, 15, 4.9 ],
+	2006 => [ 'Bông Tai Ngọc Trai Biển 7 Li Bạc S925', 'OPL-E3-PRL-7', 990000, 2, 1, 5.0 ],
+];
+foreach ( $goods as $id => [ $name, $sku, $price, $stock, $reviews, $rating ] ) {
+	$wpdb->insert( $prefix . 'items', [ 'shop_id' => $shop_id, 'item_id' => $id, 'item_name' => $name, 'item_sku' => $sku, 'item_status' => 'NORMAL', 'price_min' => 100 * $price, 'price_max' => 100 * $price, 'stock_total' => $stock, 'sale' => 3 * $reviews, 'views' => 900 * $reviews, 'likes' => 8 * $reviews, 'rating_star' => $rating, 'comment_count' => $reviews, 'image_url' => 'https://cf.shopee.vn/file/' . $id ] );
+}
+for ( $i = 0; $i < 320; $i++ ) {
+	$at    = time() - (int) ( $i * 1.33 * 86400 ) - 3600;
+	$item  = array_keys( $goods )[ [ 0, 2, 3, 0, 1, 2, 4, 3, 0, 5 ][ $i % 10 ] ];
+	$price = 100 * $goods[ $item ][2];
+	$gone  = 0 === $i % 13;
+	$sn    = 'ADS' . str_pad( (string) $i, 5, '0', STR_PAD_LEFT );
+	$wpdb->insert( $prefix . 'orders', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'order_status' => $gone ? 'CANCELLED' : 'COMPLETED', 'total_amount' => $price, 'create_time' => $at, 'update_time' => $at, 'buyer_user_id' => 1000 + $i, 'buyer_username' => 'khach_bi_mat_' . $i ] );
+	$wpdb->insert( $prefix . 'order_items', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'item_id' => $item, 'item_name' => $goods[ $item ][0], 'sku' => $goods[ $item ][1], 'quantity' => 1, 'original_price' => $price, 'discounted_price' => $price ] );
+	if ( ! $gone ) {
+		$wpdb->insert( $prefix . 'order_income', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'escrow_amount' => (int) ( $price * 0.85 ) ] );
+	}
+}
+update_option( 'opl_shopee_costs', [ 'parts' => [], 'groups' => [ 'ring' => '38%', 'earring' => '35%', 'pendant' => '36%', 'necklace' => '40%' ], 'packing' => 15000 ] );
+
+/* ---------- Số liệu, sự kiện, gợi ý ---------- */
+
+$plugin->settings()->update( [ 'ads_sync' => true, 'ads_ai' => false, 'ads_write' => false, 'ads_cap_day' => 0, 'ads_budget_max' => 0 ] );
+$run = static function ( string $hook ) use ( $plugin ): void {
+	for ( $i = 0; $i < 30; $i++ ) {
+		$done = $plugin->scheduler()->run( $hook, 60, false );
+		if ( false !== $done ) {
+			opl_smoke_is( true, $done, Scheduler::LABELS[ $hook ] . ': ' . ( $plugin->scheduler()->status( $hook )['message'] ?? '' ) );
+			return;
+		}
+	}
+	WP_CLI::error( 'Chạy mãi không xong: ' . $hook );
+};
+$run( Scheduler::H_ADS );
+$run( Scheduler::H_ADS_BACKFILL );
+$run( Scheduler::H_ADS_EXTRAS );
+$page = new AdsPage( $plugin );
+
+$html = opl_smoke_page( $page, [ 'view' => 'events' ] );
+opl_smoke_has( 'Chiến dịch của Shopee', $html, 'Thấy chương trình của sàn mà shop đã tham gia' );
+opl_smoke_has( 'Giảm 30k cuối năm', $html, 'Thấy mã giảm giá' );
+opl_smoke_has( 'Flash Sale của shop', $html, 'Thấy Flash Sale của shop' );
+opl_smoke_has( 'Nên nghỉ quảng cáo', $html, 'So trong và ngoài chương trình, khuyên nghỉ quảng cáo khi lỗ' );
+opl_smoke_has( 'Tết Nguyên đán', opl_smoke_page( $page, [ 'view' => 'events' ] ), 'Có lịch dịp tặng quà' );
+
+$dossier = AdsAdvisor::dossier( $plugin )->build();
+opl_smoke_is( AdsDossier::SECTIONS, array_keys( $dossier ), 'Hồ sơ đủ các phần' );
+opl_smoke_is( [ true, true ], [ $dossier['shop']['break_even_roas'] > 2, $dossier['campaigns'][22]['closed14']['roas'] < 1 ], 'Có ROAS hòa vốn của shop và ROAS đã chốt của chiến dịch' );
+opl_smoke_is( [ 'Moissanite', 'Ngọc trai biển', 'Đá quý thiên nhiên' ], array_values( array_intersect( [ 'Moissanite', 'Ngọc trai biển', 'Đá quý thiên nhiên' ], array_keys( $dossier['lines'] ) ) ), 'Chia theo dòng hàng của Opalina' );
+opl_smoke_is( 5.4, $dossier['products'][2003]['shopee_roas']['mid'], 'Có ROAS Shopee gợi ý' );
+opl_smoke_is( true, count( $dossier['months'] ) >= 13, 'Đơn cả shop đủ 14 tháng' );
+opl_smoke_is( false, strpos( (string) wp_json_encode( $dossier ), 'khach_bi_mat' ), 'Hồ sơ không có người mua' );
+
+/* ---------- Báo cáo cũ từ Kênh Marketing ---------- */
+
+$old  = gmdate( 'Y-m', strtotime( '-9 months' ) );
+$last = gmdate( 't', strtotime( $old . '-01' ) );
+$file = wp_tempnam( 'bao-cao.csv' );
+file_put_contents( $file, "\xEF\xBB\xBFTên shop,opalina.vn\nKhoảng thời gian,01/" . substr( $old, 5 ) . '/' . substr( $old, 0, 4 ) . " - {$last}/" . substr( $old, 5 ) . '/' . substr( $old, 0, 4 ) . "\nThứ tự,Tên Dịch vụ Hiển thị,Mã sản phẩm,Số lượt xem,Số lượt click,Lượt chuyển đổi,Doanh số,Chi phí\n1,Nhẫn Garnet,2001,\"20.500\",410,6,7.740.000,1.512.000\n" );
+$_FILES = [ 'reports' => [ 'name' => [ 'bao-cao.csv' ], 'tmp_name' => [ $file ], 'error' => [ 0 ], 'size' => [ 100 ] ] ];
+opl_smoke_post( 'ads_import', [] );
+$_FILES = [];
+opl_smoke_is( [ 1512000, true ], [ AdsAdvisor::dossier( $plugin )->build()['months'][ $old ]['spent'], AdsAdvisor::dossier( $plugin )->build()['months'][ $old ]['from_file'] ], 'Nhập được báo cáo cũ hơn 6 tháng' );
+opl_smoke_has( 'từ tệp', opl_smoke_page( $page, [ 'view' => 'months' ] ), 'Bảng từng tháng ghi rõ số từ tệp' );
+
+/* ---------- AI phân tích ---------- */
+
+$plugin->settings()->update( [ 'ai_enabled' => true, 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_lan' => false, 'ai_model' => 'cc/claude-opus-5-5' ] );
+$plugin->ai()->save_key( 'sk-thu-nghiem' );
+opl_smoke_has( 'Phân tích quảng cáo', opl_smoke_page( new AiPage( $plugin ) ), 'Sửa được lời dặn phân tích quảng cáo' );
+$fake->reply = (string) wp_json_encode(
+	[
+		'headline' => 'Bông tai Moissanite đang ăn gần nửa tiền quảng cáo mà ROAS dưới hòa vốn, nên tạm dừng trong lúc có chiến dịch của Shopee.',
+		'summary'  => [ 'Nhẫn Garnet vẫn lãi và tiêu gần hết ngân sách.', 'Dây chuyền ngọc trai từng bán tốt nhưng đang tạm dừng.' ],
+		'strategy' => "Dồn tiền cho nhẫn Garnet và ngọc trai trước Valentine.\nNghỉ quảng cáo bông tai tới hết chiến dịch của Shopee.",
+		'actions'  => [
+			[ 'action' => 'pause', 'campaign_id' => 22, 'title' => 'Tạm dừng Bông Tai Nụ Moissanite', 'why' => 'Tiền quảng cáo cao hơn doanh số mang về. Món này đang nằm trong chiến dịch của Shopee nên vẫn có khách mà không cần trả thêm.', 'risk' => 'Nếu đơn của món này giảm hẳn trong 3 ngày thì chạy lại.', 'check_days' => 7, 'evidence' => [ 'campaigns.22.closed14.roas', 'campaigns.22.break_even_roas', 'campaigns.22.d28.spent', 'events.effect.2002.inside.roas' ] ],
+			[ 'action' => 'budget', 'campaign_id' => 21, 'budget' => 120000, 'title' => 'Tăng ngân sách Nhẫn Garnet lên 120.000 ₫', 'why' => 'ROAS trên hòa vốn và đang tiêu gần hết ngân sách. Garnet là đá tháng 1 và hợp Valentine.', 'risk' => 'ROAS tụt dưới hòa vốn sau 7 ngày thì trả về mức cũ.', 'check_days' => 7, 'evidence' => [ 'campaigns.21.closed14.roas', 'campaigns.21.break_even_roas', 'campaigns.21.budget' ] ],
+			[ 'action' => 'create', 'item_id' => 2005, 'budget' => 100000, 'roas' => 5.5, 'title' => 'Mở chiến dịch cho Nhẫn Citrine', 'why' => 'Bán đều không cần quảng cáo, đánh giá tốt, Shopee gợi ý chạy.', 'risk' => 'Sau 14 ngày dưới 3 đơn thì dừng.', 'check_days' => 14, 'evidence' => [ 'products.2005.fit.score', 'products.2005.sold_90', 'products.2005.shopee_roas.mid' ] ],
+			[ 'action' => 'roas', 'campaign_id' => 24, 'roas' => 12, 'title' => 'ROAS quá đà', 'why' => 'x', 'evidence' => [ 'campaigns.24.roas_target' ] ],
+			[ 'action' => 'note', 'item_id' => 2006, 'title' => 'Nhập thêm bông tai ngọc trai', 'why' => 'Chỉ còn 2 đôi trước mùa Tết.', 'evidence' => [ 'products.2006.stock' ] ],
+		],
+		'events'   => [ [ 'name' => 'Valentine 14/02', 'advice' => 'Mở chiến dịch mới trước ngày 31/01.', 'evidence' => [] ] ],
+		'missing'  => [ 'Chưa có giá vốn chính xác từng mẫu.' ],
+	]
+);
+opl_smoke_post( 'ads_analyze', [] );
+opl_smoke_has( 'Đang phân tích', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Bấm phân tích thì chạy ở nền' );
+$run( Scheduler::H_ADS_ADVICE );
+$asked = (string) end( $fake->asked );
+opl_smoke_is( [ true, false, false ], [ false !== strpos( $asked, 'shopee_roas' ), strpos( $asked, 'khach_bi_mat' ), strpos( $asked, 'ADS00001' ) ], 'AI nhận hồ sơ, không nhận người mua hay mã đơn' );
+$html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
+opl_smoke_has( 'Tạm dừng Bông Tai Nụ Moissanite', $html, 'Hiện đề xuất' );
+opl_smoke_has( '14 ngày đã chốt số · ROAS: ', $html, 'Đề xuất có căn cứ với số thật' );
+opl_smoke_has( 'ROAS quá đà: Mỗi lần chỉ đổi tối đa 20%', $html, 'Đề xuất sai quy tắc bị loại, có lý do' );
+opl_smoke_has( 'Cách làm trong Kênh Marketing', $html, 'Chưa cho ghi thì chỉ cách tự làm' );
+opl_smoke_is( false, strpos( $html, 'Duyệt và áp dụng' ), 'Chưa cho ghi thì không có nút áp dụng' );
+opl_smoke_has( 'Sản phẩm nên chạy', $html, 'Có bảng sản phẩm nên chạy theo quy tắc' );
+opl_smoke_is( true, isset( $plugin->notifier()->all()['ads_advice'] ), 'Báo cho chủ shop có đề xuất mới' );
+
+$store = new AdviceRepository();
+$open  = array_column( $store->with_status( $shop_id, [ AdviceRepository::FRESH ] ), null, 'action' );
+opl_smoke_is( 4, count( $open ), '4 đề xuất hợp lệ' );
+opl_smoke_post( 'ads_advice', [ 'id' => $open['pause']['id'], 'op' => 'apply' ] );
+opl_smoke_is( [ [], AdviceRepository::FRESH ], [ $fake->writes, $store->find( $shop_id, $open['pause']['id'] )['status'] ], 'Chưa bật quyền ghi thì không gửi gì lên Shopee' );
+
+/* ---------- Duyệt, ghi, đối chiếu ---------- */
+
+opl_smoke_post( 'ads_settings', [ 'go' => 'save', 'ads_write' => '1' ] );
+opl_smoke_is( false, $plugin->settings()->get( 'ads_write' ), 'Chưa đặt trần thì không bật được quyền ghi' );
+opl_smoke_post( 'ads_settings', [ 'go' => 'save', 'ads_write' => '1', 'ads_cap_day' => '600.000', 'ads_budget_max' => '300.000', 'ads_roas_min' => '2,5' ] );
+opl_smoke_is( [ true, 600000, 2.5 ], [ $plugin->settings()->get( 'ads_write' ), $plugin->settings()->get( 'ads_cap_day' ), $plugin->settings()->get( 'ads_roas_min' ) ], 'Lưu hạn mức và bật quyền ghi' );
+opl_smoke_has( 'Duyệt và áp dụng lên Shopee', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Có nút áp dụng' );
+
+opl_smoke_post( 'ads_advice', [ 'id' => $open['pause']['id'], 'op' => 'apply' ] );
+opl_smoke_is( [ 'paused', 1, 'pause' ], [ $fake->campaigns[22][1], count( $fake->writes ), $fake->writes[0][1]['edit_action'] ], 'Tạm dừng thật trên Shopee' );
+opl_smoke_is( [ AdviceRepository::APPLIED, 1 ], [ $store->find( $shop_id, $open['pause']['id'] )['status'], (int) $store->find( $shop_id, $open['pause']['id'] )['decided_by'] ], 'Đọc lại thấy đúng mới ghi là đã áp dụng' );
+opl_smoke_post( 'ads_advice', [ 'id' => $open['pause']['id'], 'op' => 'apply' ] );
+opl_smoke_is( 1, count( $fake->writes ), 'Bấm lần nữa không gửi lại' );
+
+opl_smoke_post( 'ads_advice', [ 'id' => $open['create']['id'], 'op' => 'apply' ] );
+opl_smoke_is( [ 2005, 100000, 5.5, 'auto', '' ], [ $fake->writes[1][1]['item_id'], $fake->writes[1][1]['budget'], $fake->writes[1][1]['roas_target'], $fake->writes[1][1]['bidding_method'], $fake->writes[1][1]['end_date'] ], 'Mở chiến dịch mới đúng thông số' );
+opl_smoke_is( [ AdviceRepository::APPLIED, 31 ], [ $store->find( $shop_id, $open['create']['id'] )['status'], $store->find( $shop_id, $open['create']['id'] )['campaign_id'] ], 'Chiến dịch mới được đối chiếu và gắn mã' );
+
+// Có người chỉnh trong Kênh Marketing sau khi AI đề xuất.
+$fake->campaigns[21][2] = 150000;
+opl_smoke_post( 'ads_advice', [ 'id' => $open['budget']['id'], 'op' => 'apply' ] );
+opl_smoke_is( [ 2, 150000, AdviceRepository::EXPIRED ], [ count( $fake->writes ), $fake->campaigns[21][2], $store->find( $shop_id, $open['budget']['id'] )['status'] ], 'Cài đặt đã đổi thì không ghi đè' );
+opl_smoke_post( 'ads_advice', [ 'id' => $open['note']['id'], 'op' => 'done' ] );
+
+// Trả về số cũ.
+opl_smoke_post( 'ads_advice', [ 'id' => $open['pause']['id'], 'op' => 'undo' ] );
+opl_smoke_is( [ 'ongoing', AdviceRepository::UNDONE ], [ $fake->campaigns[22][1], $store->find( $shop_id, $open['pause']['id'] )['status'] ], 'Trả về số cũ được' );
+
+/* ---------- Hermes qua MCP ---------- */
+
+opl_smoke_post( 'agent_token', [ 'op' => 'create' ] );
+$key = AgentToken::create();
+opl_smoke_has( 'OPALINA_AGENT_KEY', opl_smoke_page( $page, [ 'view' => 'setup' ] ), 'Thiết lập có hướng dẫn nối Hermes' );
+opl_smoke_is( [ 401, 401 ], [ opl_smoke_mcp( 'oplagent_sai', [ 'id' => 1, 'method' => 'ping' ] )->get_status(), opl_smoke_mcp( BotToken::create(), [ 'id' => 1, 'method' => 'ping' ] )->get_status() ], 'Sai khóa, hoặc khóa của bot kế toán, đều không vào được' );
+$hello = opl_smoke_mcp( $key, [ 'id' => 0, 'method' => 'initialize', 'params' => [ 'protocolVersion' => '2025-06-18', 'capabilities' => [] ] ] )->get_data();
+opl_smoke_is( [ 0, '2025-06-18', 'opalina-shopee-ads' ], [ $hello['id'], $hello['result']['protocolVersion'], $hello['result']['serverInfo']['name'] ], 'Bắt tay MCP' );
+opl_smoke_is( [ 202, null ], [ opl_smoke_mcp( $key, [ 'method' => 'notifications/initialized' ] )->get_status(), opl_smoke_mcp( $key, [ 'method' => 'notifications/initialized' ] )->get_data() ], 'Thông báo thì trả 202' );
+opl_smoke_is( 405, opl_smoke_mcp( $key, [], 'GET' )->get_status(), 'GET trả 405 như chuẩn MCP' );
+opl_smoke_is( -32601, opl_smoke_mcp( $key, [ 'id' => 5, 'method' => 'resources/list' ] )->get_data()['error']['code'], 'Phương thức lạ báo đúng mã lỗi' );
+$tools = opl_smoke_mcp( $key, [ 'id' => 2, 'method' => 'tools/list' ] )->get_data()['result']['tools'];
+opl_smoke_is( [ 'get_guide', 'get_dossier', 'get_daily', 'get_hourly', 'get_sales', 'get_history', 'submit_analysis' ], array_column( $tools, 'name' ), 'Danh sách công cụ' );
+opl_smoke_is( '{}', (string) wp_json_encode( $tools[0]['inputSchema']['properties'] ), 'Công cụ không tham số vẫn có lược đồ đúng kiểu' );
+opl_smoke_has( 'submit_analysis', opl_smoke_tool( $key, 'get_guide' ), 'Đọc được đặc thù của Opalina' );
+opl_smoke_is( [ 'shop', 'campaigns' ], array_keys( opl_smoke_tool( $key, 'get_dossier', [ 'sections' => [ 'campaigns', 'shop' ] ] ) ), 'Lấy từng phần hồ sơ' );
+$from = Time::format( time() - 100 * DAY_IN_SECONDS, 'Y-m-d' );
+$to   = Time::format( time() - DAY_IN_SECONDS, 'Y-m-d' );
+opl_smoke_is( 100, count( opl_smoke_tool( $key, 'get_daily', [ 'from' => $from, 'to' => $to, 'campaign_id' => 21 ] ) ), 'Đọc từng ngày của một chiến dịch' );
+opl_smoke_is( true, isset( opl_smoke_tool( $key, 'get_sales', [ 'from' => $from, 'to' => $to ] )[2001]['name'] ), 'Đọc doanh số thật từng sản phẩm' );
+opl_smoke_is( true, isset( opl_smoke_tool( $key, 'get_hourly', [ 'from' => $from, 'to' => $to ] )['21h']['spent'] ), 'Đọc theo giờ' );
+opl_smoke_has( 'LỖI: Cần from và to', (string) opl_smoke_tool( $key, 'get_daily', [ 'from' => 'hôm qua' ] ), 'Tham số sai thì nói rõ' );
+$sent = opl_smoke_tool(
+	$key,
+	'submit_analysis',
+	[
+		'agent'    => 'Hermes / opus',
+		'headline' => 'Nên chạy lại dây chuyền ngọc trai',
+		'summary'  => [ 'Từng có ROAS cao nhất.' ],
+		'strategy' => 'Chạy lại trước Tết.',
+		'actions'  => [
+			[ 'action' => 'resume', 'campaign_id' => 23, 'title' => 'Chạy lại Dây Chuyền Đính Bướm', 'why' => 'ROAS cao nhất shop, còn hàng.', 'evidence' => [ 'campaigns.23.all.roas' ] ],
+			[ 'action' => 'budget', 'campaign_id' => 24, 'budget' => 90000, 'title' => 'Tăng Mặt Dây Cỏ Bốn Lá', 'why' => 'Thử.', 'evidence' => [ 'campaigns.24.budget' ] ],
+			[ 'action' => 'delete', 'campaign_id' => 22, 'title' => 'Xóa luôn', 'why' => 'x', 'evidence' => [ 'campaigns.22.budget' ] ],
+		],
+	]
+);
+opl_smoke_is( [ 2, 'Không có loại việc này.' ], [ $sent['accepted'], $sent['rejected'][0]['problem'] ], 'Agent nộp đề xuất, việc nguy hiểm bị loại' );
+opl_smoke_is( 3, count( $fake->writes ), 'Agent nộp bài không làm thay đổi gì trên Shopee' );
+opl_smoke_has( 'Hermes / opus', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Trang Đề xuất ghi ai phân tích' );
+opl_smoke_is( [ 'resume', 'budget' ], array_reverse( array_column( opl_smoke_tool( $key, 'get_history' )['waiting'], 'action' ) ), 'Agent xem lại được đề xuất đang chờ' );
+
+/* ---------- Shopee từ chối, Shopee chậm ---------- */
+
+$open       = array_column( $store->with_status( $shop_id, [ AdviceRepository::FRESH ] ), null, 'action' );
+$fake->mood = 'ads.campaign.error_daily_budget_range';
+opl_smoke_post( 'ads_advice', [ 'id' => $open['budget']['id'], 'op' => 'apply' ] );
+$refused = $store->find( $shop_id, $open['budget']['id'] );
+opl_smoke_is( [ AdviceRepository::FAILED, 80000 ], [ $refused['status'], $fake->campaigns[24][2] ], 'Shopee từ chối thì ghi là chưa áp dụng được' );
+opl_smoke_has( 'Shopee không nhận mức ngân sách này', $refused['result'], 'Nói lý do bằng tiếng Việt' );
+$fake->mood = 'silent';
+opl_smoke_post( 'ads_advice', [ 'id' => $open['resume']['id'], 'op' => 'apply' ] );
+$count = count( $fake->writes );
+opl_smoke_is( AdviceRepository::CHECKING, $store->find( $shop_id, $open['resume']['id'] )['status'], 'Shopee chưa có thay đổi thì chờ đối chiếu, không báo xong' );
+$html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
+opl_smoke_has( 'Đang đối chiếu', $html, 'Trang nói đang đối chiếu' );
+$fake->mood             = '';
+$fake->campaigns[23][1] = 'ongoing';
+$run( Scheduler::H_ADS );
+opl_smoke_is( [ AdviceRepository::APPLIED, $count ], [ $store->find( $shop_id, $open['resume']['id'] )['status'], count( $fake->writes ) ], 'Lượt đồng bộ sau tự đối chiếu, không gửi lại' );
+opl_smoke_has( 'Trả về số cũ', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Lịch sử quyết định có nút trả về số cũ' );
+foreach ( $fake->writes as [ $path, $body ] ) {
+	opl_smoke_is( true, in_array( basename( $path ), [ 'edit_manual_product_ads', 'create_manual_product_ads' ], true ) && '' !== $body['reference_id'], 'Chỉ ghi qua hai API quảng cáo, có mã chống trùng' );
+}
+opl_smoke_is( count( $fake->writes ), count( array_unique( array_column( array_column( $fake->writes, 1 ), 'reference_id' ) ) ), 'Mỗi lần ghi một mã riêng' );
+
+/* ---------- AI chạy mỗi sáng ---------- */
+
+$plugin->settings()->update( [ 'ads_ai' => true ] );
+$state = $plugin->state()->get( 'live', $shop_id, AdsAdvisor::STATE );
+opl_smoke_is( false, AdsAdvisor::due( $plugin, time() ), 'Hôm nay đã phân tích thì thôi' );
+$plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, [] );
+$noon = (int) strtotime( Time::format( time(), 'Y-m-d' ) . ' 12:00:00 ' . wp_timezone_string() );
+opl_smoke_is( [ true, false ], [ AdsAdvisor::due( $plugin, $noon ), AdsAdvisor::due( $plugin, $noon - 8 * HOUR_IN_SECONDS ) ], 'Sau 6 giờ sáng mới chạy' );
+$fake->reply = 'Xin lỗi, tôi không trả JSON.';
+foreach ( [ 1, 2, 3 ] as $try ) {
+	AdsAdvisor::run( $plugin, $noon );
+}
+opl_smoke_is( false, AdsAdvisor::due( $plugin, $noon ), 'Hỏng 3 lần thì đợi hôm sau, không tốn tiền hỏi mãi' );
+opl_smoke_has( 'Lần phân tích gần nhất chưa được', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Trang nói vì sao AI chưa phân tích được' );
+$plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, $state );
+
+foreach ( [ [], [ 'view' => 'campaigns' ], [ 'view' => 'campaign', 'id' => '21' ], [ 'view' => 'products' ], [ 'view' => 'months' ], [ 'view' => 'setup' ] ] as $get ) {
+	opl_smoke_has( '</table>', opl_smoke_page( $page, $get ) . '</table>', 'Trang ' . ( $get['view'] ?? 'tổng quan' ) );
+}
+opl_smoke_post( 'agent_token', [ 'op' => 'revoke' ] );
+opl_smoke_is( 401, opl_smoke_mcp( $key, [ 'id' => 1, 'method' => 'ping' ] )->get_status(), 'Thu hồi khóa thì agent hết đọc được' );
+opl_smoke_is( [], array_values( array_unique( $fake->unknown ) ), 'Không gọi API Shopee nào khác' );
+opl_smoke_no_errors();
+WP_CLI::success( 'Đề xuất quảng cáo chạy đúng trên WordPress + WooCommerce thật.' );

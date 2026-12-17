@@ -10,12 +10,14 @@ namespace Opalina\ShopeeSync\Ads;
 
 use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiClient;
+use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Ai\AiWriter;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Support\Time;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,6 +46,85 @@ final class AdsAdvisor {
 			return $shop && $shop['shop_id'] === $shop_id ? $plugin->state()->get( $shop['env'], $shop_id, $job ) : [];
 		};
 		return new AdsDossier( $shop_id, new Queries( $shop_id ), CostBook::load(), $plugin->settings(), $state( AdsSync::STATE ), $state( AdsExtras::STATE ), $now );
+	}
+
+	/** AI chỉ phân tích từ giờ này trong ngày, khi số của hôm qua đã đủ. */
+	const HOUR = 6;
+
+	/** Hỏng chừng này lần trong ngày thì đợi hôm sau. */
+	const TRIES = 3;
+
+	/**
+	 * Is an analysis running, or asked for a moment ago?
+	 *
+	 * @param array<string,mixed> $state STATE.
+	 */
+	public static function busy( Plugin $plugin, array $state, int $now ): bool {
+		if ( (int) ( $state['started_at'] ?? 0 ) > $now - self::longest( $plugin ) ) {
+			return true;
+		}
+		$asked = (int) ( $state['asked_at'] ?? 0 );
+		return $asked > $now - 300 && (int) ( $state['ended_at'] ?? 0 ) < $asked;
+	}
+
+	/**
+	 * Should the AI look at the ads now? Once a day, after the numbers of the day have come in.
+	 */
+	public static function due( Plugin $plugin, int $now ): bool {
+		$shop = $plugin->connected_shop();
+		if ( ! $shop || ! $plugin->settings()->get( 'ads_ai' ) || ! $plugin->settings()->get( 'ads_sync' ) || ! $plugin->ai()->ready() ) {
+			return false;
+		}
+		$today = Time::format( $now, 'Y-m-d' );
+		$state = $plugin->state()->get( $shop['env'], $shop['shop_id'], self::STATE );
+		$tries = ( $state['try_day'] ?? '' ) === $today ? (int) ( $state['tries'] ?? 0 ) : 0;
+		return ! self::busy( $plugin, $state, $now ) && ( $state['done_day'] ?? '' ) !== $today && $tries < self::TRIES && (int) Time::format( $now, 'G' ) >= self::HOUR
+			&& ( $plugin->state()->get( $shop['env'], $shop['shop_id'], AdsExtras::STATE )['done_day'] ?? '' ) === $today;
+	}
+
+	/**
+	 * The background job: ask the AI and keep its analysis. Never throws: asking costs money, so the job must not be
+	 * repeated by itself.
+	 */
+	public static function run( Plugin $plugin, int $now ): void {
+		$ctx   = $plugin->context();
+		$today = Time::format( $now, 'Y-m-d' );
+		$state = $ctx->state( self::STATE );
+
+		$state['tries']      = ( $state['try_day'] ?? '' ) === $today ? (int) ( $state['tries'] ?? 0 ) + 1 : 1;
+		$state['try_day']    = $today;
+		$state['started_at'] = $now;
+		$ctx->save_state( self::STATE, $state );
+		try {
+			$client  = $plugin->ai()->client();
+			$dossier = self::dossier( $plugin, $now )->build();
+			$answer  = self::ask( $client, $dossier );
+			$report  = $client->report();
+			$taken   = self::take( $ctx->shop_id, $answer, $dossier, self::AI, '' !== $report['model'] ? $report['model'] : $plugin->ai()->model(), $now );
+
+			$state['done_day'] = $today;
+			$state['error']    = '';
+			$ctx->log->info( 'ads', 'AI đã phân tích quảng cáo: ' . $taken['accepted'] . ' đề xuất, ' . count( $taken['rejected'] ) . ' bị loại, ' . round( $report['seconds'] ) . ' giây.' );
+			self::announce( $plugin, $taken['accepted'], $now );
+		} catch ( SyncException $e ) {
+			$state['error'] = $e->getMessage();
+			$ctx->log->warning( 'ads', 'AI chưa phân tích được quảng cáo: ' . $e->getMessage() );
+		}
+		$state['started_at'] = 0;
+		$state['ended_at']   = time();
+		$ctx->save_state( self::STATE, $state );
+	}
+
+	/** Seconds the AI may need: the gateway is asked up to three times. */
+	public static function longest( Plugin $plugin ): int {
+		return 3 * AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout();
+	}
+
+	/** Tell the owner once a day that there is something to decide. */
+	public static function announce( Plugin $plugin, int $count, int $now ): void {
+		if ( $count > 0 ) {
+			$plugin->notifier()->alert( 'ads_advice', 'Có đề xuất quảng cáo Shopee mới ngày ' . Time::format( $now, 'd/m/Y' ) . '. Xem và duyệt ở Shopee Sync → Quảng cáo → Đề xuất.' );
+		}
 	}
 
 	/** What the AI is told before the data. */

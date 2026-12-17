@@ -8,7 +8,10 @@
 
 namespace Opalina\ShopeeSync\Sync;
 
+use Opalina\ShopeeSync\Ads\AdsAdvisor;
+use Opalina\ShopeeSync\Ads\AdsExtras;
 use Opalina\ShopeeSync\Ads\AdsSync;
+use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -39,6 +42,8 @@ final class Scheduler {
 	const H_CATALOG          = 'opl_shopee_catalog';
 	const H_ADS              = 'opl_shopee_ads';
 	const H_ADS_BACKFILL     = 'opl_shopee_ads_backfill';
+	const H_ADS_EXTRAS       = 'opl_shopee_ads_extras';
+	const H_ADS_ADVICE       = 'opl_shopee_ads_advice';
 
 	/** Hook định kỳ => khóa cài đặt (phút) hoặc số phút cố định. */
 	const RECURRING = [
@@ -54,7 +59,7 @@ final class Scheduler {
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
-	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG, self::H_ADS_BACKFILL ];
+	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG, self::H_ADS_BACKFILL, self::H_ADS_EXTRAS, self::H_ADS_ADVICE ];
 
 	const LABELS = [
 		self::H_ORDERS           => 'Đơn hàng (cập nhật mới)',
@@ -73,6 +78,8 @@ final class Scheduler {
 		self::H_CATALOG          => 'Ghép 2 sàn (soạn và tạo sản phẩm)',
 		self::H_ADS              => 'Quảng cáo',
 		self::H_ADS_BACKFILL     => 'Quảng cáo (lịch sử 6 tháng)',
+		self::H_ADS_EXTRAS       => 'Quảng cáo (sự kiện, gợi ý của Shopee)',
+		self::H_ADS_ADVICE       => 'Quảng cáo (AI phân tích)',
 	];
 
 	/** Tên ngắn dùng cho WP-CLI / nút "Chạy ngay". */
@@ -93,6 +100,8 @@ final class Scheduler {
 		'catalog'          => self::H_CATALOG,
 		'ads'              => self::H_ADS,
 		'ads-backfill'     => self::H_ADS_BACKFILL,
+		'ads-extras'       => self::H_ADS_EXTRAS,
+		'ads-advice'       => self::H_ADS_ADVICE,
 	];
 
 	const STATUS_PREFIX    = 'opl_shopee_job_';
@@ -219,6 +228,19 @@ final class Scheduler {
 			$this->enqueue( self::H_PUSH, 15 );
 		}
 		$this->stock_after( '' );
+	}
+
+	/** What follows fresh ads numbers: changes to confirm, history, promotions, then the AI. One after the other. */
+	private function after_ads( Context $ctx ): void {
+		( new AdsWriter( $this->plugin ) )->settle();
+		if ( AdsExtras::due( $ctx, time() ) ) {
+			$this->enqueue( self::H_ADS_EXTRAS, 10 );
+		} elseif ( AdsAdvisor::due( $this->plugin, time() ) ) {
+			$this->enqueue( self::H_ADS_ADVICE, 10 );
+		}
+		if ( $this->ads_history_waits() ) {
+			$this->enqueue( self::H_ADS_BACKFILL, 90 );
+		}
 	}
 
 	/** Is there ads history left to read? Only once the campaigns are known. */
@@ -365,8 +387,8 @@ final class Scheduler {
 				$ads         = new AdsSync( $ctx, $this->plugin->settings() );
 				$done        = $ads->run( $deadline );
 				$this->pause = $ads->pause();
-				if ( $done && $this->plugin->settings()->get( 'ads_sync' ) && $this->ads_history_waits() ) {
-					$this->enqueue( self::H_ADS_BACKFILL, 10 );
+				if ( $done && $this->plugin->settings()->get( 'ads_sync' ) ) {
+					$this->after_ads( $ctx );
 				}
 				return $done;
 			case self::H_ADS_BACKFILL:
@@ -374,6 +396,23 @@ final class Scheduler {
 				$done        = $ads->backfill( $deadline );
 				$this->pause = $ads->pause();
 				return $done;
+			case self::H_ADS_EXTRAS:
+				if ( ! $this->plugin->settings()->get( 'ads_sync' ) ) {
+					return true;
+				}
+				$extras      = new AdsExtras( $ctx );
+				$done        = $extras->run( $deadline );
+				$this->pause = $extras->pause();
+				if ( $done && AdsAdvisor::due( $this->plugin, time() ) ) {
+					$this->enqueue( self::H_ADS_ADVICE, 5 );
+				}
+				return $done;
+			case self::H_ADS_ADVICE:
+				if ( function_exists( 'set_time_limit' ) ) {
+					set_time_limit( AdsAdvisor::longest( $this->plugin ) + 120 );
+				}
+				AdsAdvisor::run( $this->plugin, time() );
+				return true;
 		}
 		throw new SyncException( 'Tác vụ không hợp lệ: ' . $hook );
 	}

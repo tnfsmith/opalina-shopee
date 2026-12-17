@@ -327,8 +327,8 @@ final class AdsSyncTest extends TestCase {
 		$this->assertSame( [], $ctx->notifier->all() );
 	}
 
-	/** Giai đoạn 1–3 chỉ đọc: không có đường nào để sửa quảng cáo hay tiêu tiền. */
-	public function test_no_ads_api_can_write(): void {
+	/** Ngoài ads_write() (xem AdsAdviceTest), không có đường nào khác để sửa quảng cáo hay tiêu tiền. */
+	public function test_no_other_path_can_write_ads(): void {
 		$paths = array_merge( Client::READ_GET_PATHS, Client::READ_POST_PATHS, Client::WRITE_PATHS, array_keys( Client::CATALOG_PATHS ) );
 		$this->assertSame( [], preg_grep( '#/ads/(?!get_)#', $paths ) );
 		foreach ( [ 'ads.rate_limit.exceed_shop_api', 'ads_rate_limit_shop_api', 'error_too_many_request' ] as $code ) {

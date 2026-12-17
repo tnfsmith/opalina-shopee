@@ -104,6 +104,23 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ads__more { position: absolute; right: -6px; bottom: -6px; padding: 2px 6px; border-radius: 9px; background: #1d2327; color: #fff; font-size: 11px; line-height: 14px; }
 .opl-ads__title { min-height: 60px; }
 .opl-ads__title::after { content: ""; display: block; clear: both; }
+.opl-report h2 { margin-top: 4px; line-height: 1.4; }
+.opl-report__event { margin: 0 0 14px; }
+.opl-evidence { margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.opl-evidence li { margin: 0; padding: 3px 10px; border: 1px solid #c5d9f1; border-radius: 12px; background: #f3f8fe; font-size: 12px; line-height: 18px; }
+.opl-advice { border-left: 4px solid var(--opl-series-1); }
+.opl-advice__head h3 { display: inline; margin: 0 0 0 6px; font-size: 15px; line-height: 1.5; }
+.opl-advice__head p { margin: 4px 0 10px; }
+.opl-advice__head::after { content: ""; display: block; clear: both; }
+.opl-advice__set { width: auto; min-width: 420px; margin-bottom: 12px; }
+.opl-advice__set .is-changed td:last-child { background: #e6f4ea; }
+.opl-advice__warn { padding: 6px 12px; border-left: 3px solid #dba617; background: #fcf9e8; }
+.opl-advice__go { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opl-fit { margin: 0; }
+.opl-fit li { margin: 0 0 3px; padding-left: 16px; position: relative; }
+.opl-fit li::before { position: absolute; left: 0; font-weight: 700; }
+.opl-fit .is-for::before { content: "+"; color: #1a7f37; }
+.opl-fit .is-against::before { content: "−"; color: var(--opl-bad); }
 .opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
