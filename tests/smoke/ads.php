@@ -82,13 +82,13 @@ final class Opl_Smoke_Ads {
 		return [ 'headers' => [], 'body' => (string) wp_json_encode( $body ), 'response' => [ 'code' => 200, 'message' => 'OK' ], 'cookies' => [], 'filename' => null ];
 	}
 
-	/** Một ngày của chiến dịch; đơn thưa và không đều như shop nhỏ. */
+	/** Một ngày của chiến dịch: chiến dịch lãi hai ngày một đơn, chiến dịch lỗ thì ngày nào cũng lỗ. */
 	private static function day( int $at, int $campaign, float $spent, float $gain ): array {
 		$n     = (int) ( $at / 86400 ) + $campaign;
 		$cost  = round( $spent * ( 0.7 + ( $n % 7 ) / 10 ) );
-		$order = 0 === $n % ( $gain < 1 ? 11 : 2 ) ? 1 : 0;
-		$sales = $order * $cost * $gain * ( $gain < 1 ? 11 : 2 );
-		return [ 'date' => gmdate( 'd-m-Y', $at ), 'impression' => 900 + 60 * ( $n % 9 ), 'clicks' => 14 + $n % 8, 'expense' => $cost, 'broad_gmv' => $sales, 'broad_order' => $order, 'broad_order_amount' => $order, 'direct_gmv' => $sales, 'direct_order' => $order, 'direct_order_amount' => $order ];
+		$order = $gain < 1 || 0 === $n % 2 ? 1 : 0;
+		$sales = $order * $cost * $gain * ( $gain < 1 ? 1 : 2 );
+		return [ 'date' => gmdate( 'd-m-Y', $at ), 'impression' => 900 + 60 * ( $n % 9 ), 'clicks' => 14 + $n % 8, 'expense' => $cost, 'broad_gmv' => $sales, 'broad_order' => $order, 'broad_order_amount' => $order, 'direct_gmv' => $gain < 1 ? 0 : $sales, 'direct_order' => $gain < 1 ? 0 : $order, 'direct_order_amount' => $gain < 1 ? 0 : $order ];
 	}
 
 	/**
@@ -235,9 +235,10 @@ $goods = [
 foreach ( $goods as $id => [ $name, $sku, $price, $stock, $reviews, $rating ] ) {
 	$wpdb->insert( $prefix . 'items', [ 'shop_id' => $shop_id, 'item_id' => $id, 'item_name' => $name, 'item_sku' => $sku, 'item_status' => 'NORMAL', 'price_min' => 100 * $price, 'price_max' => 100 * $price, 'stock_total' => $stock, 'sale' => 3 * $reviews, 'views' => 900 * $reviews, 'likes' => 8 * $reviews, 'rating_star' => $rating, 'comment_count' => $reviews, 'image_url' => 'https://cf.shopee.vn/file/' . $id ] );
 }
-for ( $i = 0; $i < 320; $i++ ) {
-	$at    = time() - (int) ( $i * 1.33 * 86400 ) - 3600;
-	$item  = array_keys( $goods )[ [ 0, 2, 3, 0, 1, 2, 4, 3, 0, 5 ][ $i % 10 ] ];
+for ( $i = 0; $i < 332; $i++ ) {
+	// 12 đơn cuối: bông tai bán mạnh trong chiến dịch của Shopee mấy ngày nay.
+	$at    = time() - (int) ( $i < 320 ? $i * 1.33 * 86400 : ( $i - 319 ) * 43200 ) - 3600;
+	$item  = $i < 320 ? array_keys( $goods )[ [ 0, 2, 3, 0, 1, 2, 4, 3, 0, 5 ][ $i % 10 ] ] : 2002;
 	$price = 100 * $goods[ $item ][2];
 	$gone  = 0 === $i % 13;
 	$sn    = 'ADS' . str_pad( (string) $i, 5, '0', STR_PAD_LEFT );

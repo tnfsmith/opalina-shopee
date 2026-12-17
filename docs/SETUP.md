@@ -520,7 +520,7 @@ AI viết lại bài khi kéo về Woo và khi đưa lên Shopee, gợi ý thu�
 
 ## 19. Quảng cáo (từ 0.18.0)
 
-Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển thị Shopee về website. Plugin **chỉ đọc**: không sửa chiến dịch, không tiêu tiền. Mặc định tắt.
+Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển thị Shopee về website, mặc định tắt. Plugin chỉ sửa chiến dịch khi người quản trị bật quyền ghi và bấm duyệt từng đề xuất (mục 19.4); không bật thì chỉ đọc.
 
 **Bật lần đầu**
 
@@ -535,8 +535,11 @@ Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển th�
 | Tổng quan | Đã tiêu, doanh số, ROAS, tiền mỗi đơn, số dư còn mấy ngày; biểu đồ theo ngày và theo giờ |
 | Chiến dịch | Mọi chiến dịch, cái tốn tiền nhất trước. Bấm vào xem chi tiết, từ khóa, và lịch sử thay đổi ngân sách, ROAS |
 | Sản phẩm | Sản phẩm nào ăn tiền quảng cáo, ra bao nhiêu đơn; số của GMV Max toàn shop theo từng sản phẩm |
+| Đề xuất (từ 0.20.0) | Phân tích và đề xuất của AI hoặc Hermes, sản phẩm nên chạy, kết quả các đề xuất đã làm |
+| Sự kiện (từ 0.20.0) | Khuyến mãi của Shopee và của shop, có cần chạy quảng cáo trong lúc đó không, dịp sắp tới |
+| Từng tháng (từ 0.20.0) | Quảng cáo cạnh cả shop trong 24 tháng, nhập báo cáo cũ |
 | Giá vốn (từ 0.19.0) | Khung nhập giá vốn theo nhóm hàng, và kiểm tra lại từng sản phẩm |
-| Thiết lập | Bật, tắt, hạn mức chi ngày và tháng, quyền của app |
+| Thiết lập | Bật, tắt, hạn mức, AI mỗi sáng, quyền ghi, khóa cho Hermes, quyền của app |
 
 **Đọc số cho đúng**
 
@@ -588,4 +591,98 @@ Tiền Shopee thực trả và tỷ lệ hủy lấy từ đơn thật của sho
 | Ít hiển thị | Dưới 200 lượt xem trong 7 ngày |
 | Chưa đủ dữ liệu, Chưa rõ lãi lỗ | Chưa kết luận được, kèm lý do |
 
-Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang chọn. Plugin chỉ nhận định, **không sửa chiến dịch**. Chưa tính thuế trên tiền nạp quảng cáo, nếu có.
+Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang chọn. Chưa tính thuế trên tiền nạp quảng cáo, nếu có.
+
+### 19.3. AI phân tích và đề xuất (từ 0.20.0)
+
+1. Nhập giá vốn trước (mục 19.1). Không có giá vốn thì AI chỉ nói được ROAS, không nói được lãi lỗ.
+2. Mở **Quảng cáo → Đề xuất**, bấm **Phân tích ngay**. Thường mất 1–5 phút.
+3. Muốn chạy tự động thì bật **AI phân tích** ở tab Thiết lập: mỗi sáng sau 6 giờ, một lần, khi số liệu trong ngày đã về đủ. Có đề xuất mới thì plugin báo qua email.
+
+Mỗi đề xuất có bảng thông số hiện tại và đề xuất, lý do, **căn cứ**, rủi ro. Căn cứ là số plugin tự tra trong dữ liệu theo chỗ AI chỉ ra. Số nào trong lời giải thích không thấy trong dữ liệu thì có cảnh báo.
+
+Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối bản phân tích:
+
+| Quy tắc | Vì sao |
+|---|---|
+| Đổi ngân sách, ROAS tối đa 20% mỗi lần; cách nhau ít nhất 7 ngày | Khuyến nghị của Shopee, đổi nhiều là máy học lại |
+| Không chỉnh chiến dịch trong 7 ngày học (tạm dừng thì được, có nhắc) | Số liệu chưa ổn định |
+| ROAS mục tiêu không dưới hòa vốn, không quá 125% mức cao nhất Shopee gợi ý | Dưới là lỗ, quá cao thì quảng cáo không hiện |
+| Không tăng tiền cho chiến dịch đang lỗ | – |
+| Không vượt hạn mức ở tab Thiết lập | – |
+| Không mở chiến dịch cho món đã có chiến dịch đang chạy hoặc tạm dừng | Tự giành khách của mình |
+
+Đề xuất quá 3 ngày chưa quyết định thì hết hạn. Bài phân tích mới thay các đề xuất chưa quyết định của bài cũ.
+
+AI nhận số liệu quảng cáo, doanh số, giá vốn, tồn kho, khuyến mãi. **Không** nhận đơn hàng hay thông tin người mua. Sửa lời dặn ở Cấu hình AI → Sửa lời dặn → **Phân tích quảng cáo**. WP-CLI: `wp opalina-shopee sync ads-advice`.
+
+### 19.4. Ghi lên Dịch vụ Hiển thị Shopee (từ 0.20.0)
+
+Mặc định tắt. Chưa bật thì mỗi đề xuất có phần **Cách làm trong Kênh Marketing**; làm xong bấm **Tôi đã tự chỉnh** để plugin theo dõi kết quả.
+
+**Bật:** tab Thiết lập, đặt **trần chi mỗi ngày** và **ngân sách cao nhất mỗi chiến dịch**, đánh dấu **Ghi lên Shopee**, bấm Lưu. Nên thử với một đề xuất nhỏ trước, rồi xem lại trong Kênh Marketing.
+
+Khi bấm **Duyệt và áp dụng lên Shopee**, plugin:
+
+1. Đọc lại chiến dịch từ Shopee. Có ai vừa chỉnh thì dừng, không ghi đè.
+2. Kiểm lại quy tắc và hạn mức với số mới.
+3. Gửi một lần, kèm mã chống trùng.
+4. Đọc lại để đối chiếu. Đúng mới ghi **Đã áp dụng**. Shopee chưa cập nhật thì ghi **Đang đối chiếu** và kiểm lại trong 3 giờ.
+
+Làm được: tạm dừng, chạy lại, đổi ngân sách, đổi ROAS mục tiêu, mở chiến dịch GMV Max cho một sản phẩm. Không làm: xóa, dừng hẳn, sửa từ khóa, GMV Max toàn shop. Mục **Đã quyết định** có nút **Trả về số cũ**, và so 7 ngày trước với 7 ngày sau.
+
+Plugin không tự áp dụng đề xuất nào khi chưa có người bấm duyệt.
+
+### 19.5. Nối Hermes agent (từ 0.20.0)
+
+Hermes đọc được mọi thứ AI của plugin đọc, thêm số từng ngày, từng giờ, từng sản phẩm trong khoảng bất kỳ, rồi nộp đề xuất vào cùng tab Đề xuất.
+
+1. Tab **Thiết lập → Kết nối Hermes agent**, bấm **Tạo khóa cho Hermes**. Khóa chỉ hiện một lần.
+2. Thêm vào `~/.hermes/.env`:
+
+   ```text
+   OPALINA_AGENT_KEY=oplagent_...
+   ```
+
+3. Thêm vào `~/.hermes/config.yaml`:
+
+   ```yaml
+   mcp_servers:
+     opalina:
+       url: "https://opalina.vn/wp-json/opalina-shopee/v1/agent/mcp"
+       headers:
+         X-Opl-Token: "${OPALINA_AGENT_KEY}"
+       timeout: 120
+   ```
+
+4. Khởi động lại Hermes (hoặc gõ `/reload-mcp`), rồi bảo: *Đọc get_guide và get_dossier của opalina, phân tích quảng cáo rồi nộp bằng submit_analysis.*
+5. Chạy mỗi sáng: `/cron add "0 8 * * *" "Đọc get_guide và get_dossier của opalina, phân tích quảng cáo rồi nộp bằng submit_analysis"`
+
+| Công cụ | Làm gì |
+|---|---|
+| `get_guide` | Đặc thù của Opalina, cách phân tích, nghĩa các khóa, cấu trúc phải nộp. Chính là lời dặn "Phân tích quảng cáo" |
+| `get_dossier` | Toàn bộ hồ sơ, hoặc từng phần |
+| `get_daily`, `get_hourly`, `get_sales` | Số chi tiết trong khoảng ngày bất kỳ, tối đa 800 ngày |
+| `get_history` | Phân tích cũ, đề xuất cũ và kết quả |
+| `submit_analysis` | Nộp đề xuất; trả về cái nào bị loại và vì sao |
+
+- Khóa này khác khóa của bot kế toán: không đọc được báo cáo kế toán, và khóa bot kế toán không vào được đây.
+- Hermes không có công cụ nào để sửa quảng cáo. Đề xuất của Hermes đi qua đúng các quy tắc ở 19.3 và chờ người duyệt.
+- Báo 403: Cloudflare đang chặn Hermes. Thêm luật bỏ qua cho đường dẫn `/wp-json/opalina-shopee/v1/agent/mcp`. Báo sai kiểu nội dung khi kết nối: thêm `skip_preflight: true` dưới `url`.
+- Chạy cả AI của plugin lẫn Hermes được, bài nộp sau thay đề xuất chưa duyệt của bài trước. Nên chọn một bên cho việc chạy mỗi sáng.
+
+### 19.6. Lịch sử dài hơn 6 tháng (từ 0.20.0)
+
+Shopee chỉ trả số liệu quảng cáo của **6 tháng gần nhất** qua API, đây là giới hạn ghi trong tài liệu của họ. Ba cách để có lịch sử dài hơn:
+
+- **Plugin giữ mãi** phần đã lấy, nên sau một năm sẽ có đủ một năm.
+- **Nhập tệp**: tab **Từng tháng**, tải báo cáo CSV từ Kênh Marketing, mỗi tháng một tệp. Lùi được bao xa tùy Kênh Marketing cho chọn ngày tới đâu. Tệp chỉ có tổng của kỳ, không có từng ngày. Kỳ chồng lên phần plugin đã có thì không nhận, để khỏi cộng đôi.
+- **Đơn hàng cả shop** đã có sẵn tới 24 tháng, dùng để xem mùa nào, loại đá nào bán mạnh.
+
+### 19.7. Sự kiện và chiến dịch của Shopee (từ 0.20.0)
+
+Mỗi ngày một lần plugin hỏi Shopee từng sản phẩm đang nằm trong khuyến mãi nào, do sàn hay do shop tổ chức. Shopee chỉ trả khuyến mãi **đang chạy và sắp tới**, nên plugin ghi lại để so về sau; các chương trình trước ngày cập nhật 0.20.0 không có.
+
+Bảng **Trong chương trình của Shopee có cần chạy quảng cáo không?** so những ngày sản phẩm ở trong chương trình với những ngày khác trong 60 ngày: đơn tự nhiên tăng mà ROAS quảng cáo dưới hòa vốn thì khuyên nghỉ quảng cáo tới hết chương trình. Cần ít nhất 3 ngày trong chương trình.
+
+Shopee không có API cho biết các chương trình đang mở đăng ký, nên plugin không nhắc được việc đăng ký.

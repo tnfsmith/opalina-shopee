@@ -2,6 +2,30 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.20.0] – chờ phát hành
+
+AI và Hermes agent đọc toàn bộ số liệu quảng cáo rồi đề xuất; người quản trị duyệt; plugin ghi lên Dịch vụ Hiển thị Shopee và đọc lại để đối chiếu. Mặc định vẫn chỉ đọc.
+
+### Added
+
+- Tab **Quảng cáo → Đề xuất**: bản phân tích, chiến lược 30 ngày, và từng đề xuất với bảng thông số cũ → mới, lý do, căn cứ, rủi ro. Căn cứ là con số plugin tự tra trong dữ liệu, không phải số AI viết ra.
+- **AI phân tích** qua kết nối ở trang Cấu hình AI: bấm "Phân tích ngay", hoặc mỗi sáng một lần khi bật. Lời dặn riêng về đặc thù trang sức của Opalina, sửa được ở trang Cấu hình AI.
+- **Hermes agent** nối qua MCP (`/wp-json/opalina-shopee/v1/agent/mcp`) bằng khóa riêng: đọc toàn bộ hồ sơ, từng ngày, từng giờ, từng sản phẩm, rồi nộp đề xuất vào cùng chỗ. Không sửa được quảng cáo, không đọc được đơn hàng hay người mua.
+- **Duyệt và áp dụng lên Shopee**: tạm dừng, chạy lại, đổi ngân sách, đổi ROAS mục tiêu, mở chiến dịch mới cho một sản phẩm. Mặc định tắt; chỉ bật được khi đã đặt trần chi mỗi ngày và ngân sách cao nhất mỗi chiến dịch. Trước khi ghi plugin đọc lại chiến dịch, đã bị ai chỉnh thì không ghi đè; ghi xong đọc lại để đối chiếu; có nút trả về số cũ. Không có đường nào để xóa hay dừng hẳn chiến dịch.
+- Quy tắc an toàn cho mọi đề xuất, do mã giữ: mỗi lần đổi tối đa 20%, không chỉnh chiến dịch đang trong 7 ngày học, không đặt ROAS dưới hòa vốn, không tăng tiền cho chiến dịch đang lỗ, không vượt hạn mức.
+- Tab **Sự kiện**: khuyến mãi đang chạy và sắp tới của từng sản phẩm (chiến dịch, Flash Sale của Shopee; Flash Sale, giảm giá, mã giảm giá của shop), bảng so trong và ngoài chương trình của Shopee để biết có cần chạy quảng cáo không, lịch dịp tặng quà và ngày sale của sàn.
+- Tab **Từng tháng**: quảng cáo cạnh doanh số cả shop trong 24 tháng, và **nhập báo cáo CSV** tải từ Kênh Marketing cho thời gian trước 6 tháng mà API không cho lấy.
+- Bảng **Sản phẩm nên chạy**: chấm điểm theo quy tắc cố định, kèm ROAS và ngân sách Shopee gợi ý cho từng sản phẩm.
+- Sau 7 ngày, mỗi đề xuất đã làm được so kết quả trước và sau; lần phân tích kế tiếp đọc lại các kết quả này.
+
+### Changed
+
+- CSDL phiên bản 9: thêm bảng `ads_periods`, `ads_promos`, `ads_reports`, `ads_advice`.
+
+### Fixed
+
+- Xóa plugin kèm dữ liệu thì xóa cả các bảng quảng cáo (trước đây còn sót từ 0.18.0).
+
 ## [0.19.1] – chờ phát hành
 
 Lần chạy đầu trên shop thật: Shopee giới hạn số lần hỏi dữ liệu quảng cáo chặt hơn tài liệu nói, nên đồng bộ dừng giữa chừng.

@@ -146,7 +146,7 @@ Bỏ qua khác biệt về văn phong, độ dài, giá và tồn kho. Với m�
 
 CÁCH SHOPEE CHẠY QUẢNG CÁO
 - GMV Max tự đặt giá trên tìm kiếm và khám phá. "gmv_max_auto" (tối đa doanh thu, không đặt ROAS) tiêu hết ngân sách dù ROAS thấp. "gmv_max_roas" giữ ROAS quanh mục tiêu: đặt cao quá thì ít hiện, thấp quá thì tiêu mạnh.
-- Từ 29/05/2026 Shopee Việt Nam tính tiền theo lượt hiển thị và tính cả đơn sau khi khách chỉ xem. Ảnh bìa kém, CTR thấp là mất tiền ngay. Đừng so thẳng số trước và sau mốc này.
+- Một số nguồn ngoài Shopee nói từ 29/05/2026 Shopee Việt Nam tính tiền theo lượt hiển thị thay vì lượt bấm, và tính cả đơn sau khi khách chỉ xem; chưa thấy thông báo chính thức. So "cost_per_1000_views" với tiền mỗi lượt bấm để tự đánh giá, và thận trọng khi so số trước với sau mốc này. Kiểu nào thì ảnh bìa kém, CTR thấp cũng làm quảng cáo đắt lên.
 - 7 ngày đầu, và 7 ngày sau khi đổi ROAS, là thời gian máy học. Mỗi lần đổi không quá 20%.
 - Đơn được tính cho quảng cáo trong 7 ngày. Kết luận bằng "closed14"; "d7" chỉ để thấy chuyện bất thường. ROAS của Shopee tính cả đơn sau đó bị hủy.
 

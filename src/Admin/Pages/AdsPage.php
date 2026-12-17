@@ -567,7 +567,7 @@ final class AdsPage extends BasePage {
 			Html::form_start( 'opl_shopee_agent_token', 'opl-inline' );
 			echo '<button type="submit" class="button delete" name="op" value="revoke">Thu hồi khóa</button></form>';
 		}
-		echo '</div><details><summary>Cách nối Hermes</summary><ol><li>Tạo khóa ở trên, thêm vào tệp <code>~/.hermes/.env</code>: <code>OPALINA_AGENT_KEY=khóa-vừa-tạo</code></li><li>Thêm vào <code>~/.hermes/config.yaml</code>:<pre class="opl-raw">' . esc_html( self::hermes_config() ) . '</pre></li><li>Gõ <code>/reload-mcp</code> trong Hermes, rồi hỏi: "Đọc get_guide và get_dossier của opalina, phân tích quảng cáo rồi nộp bằng submit_analysis".</li><li>Muốn Hermes tự làm mỗi sáng: <code>/cron add "0 8 * * *" "Đọc get_guide và get_dossier của opalina, phân tích quảng cáo rồi nộp bằng submit_analysis"</code></li></ol></details></div>';
+		echo '</div><details><summary>Cách nối Hermes</summary><ol><li>Tạo khóa ở trên, thêm vào tệp <code>~/.hermes/.env</code>: <code>OPALINA_AGENT_KEY=khóa-vừa-tạo</code></li><li>Thêm vào <code>~/.hermes/config.yaml</code>:<pre class="opl-raw">' . esc_html( self::hermes_config() ) . '</pre></li><li>Khởi động lại Hermes (hoặc gõ <code>/reload-mcp</code>), rồi hỏi: "Đọc get_guide và get_dossier của opalina, phân tích quảng cáo rồi nộp bằng submit_analysis".</li><li>Muốn Hermes tự làm mỗi sáng: <code>/cron add "0 8 * * *" "Đọc get_guide và get_dossier của opalina, phân tích quảng cáo rồi nộp bằng submit_analysis"</code></li></ol></details></div>';
 	}
 
 	private static function hermes_config(): string {
