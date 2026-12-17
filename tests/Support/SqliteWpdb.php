@@ -22,6 +22,9 @@ final class SqliteWpdb {
 	/** @var string */
 	public $last_error = '';
 
+	/** @var int */
+	public $insert_id = 0;
+
 	/** @var \PDO */
 	public $pdo;
 
@@ -161,7 +164,9 @@ final class SqliteWpdb {
 		$cols  = implode( ', ', array_keys( $data ) );
 		$marks = implode( ', ', array_fill( 0, count( $data ), '?' ) );
 		$stmt  = $this->pdo->prepare( "INSERT INTO {$table} ({$cols}) VALUES ({$marks})" );
-		return $stmt->execute( array_values( $data ) ) ? 1 : false;
+		$done            = $stmt->execute( array_values( $data ) );
+		$this->insert_id = (int) $this->pdo->lastInsertId();
+		return $done ? 1 : false;
 	}
 
 	/**

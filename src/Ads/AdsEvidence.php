@@ -1,0 +1,258 @@
+<?php
+/**
+ * The reasons behind an advice (pure functions). The AI does not write numbers as proof: it points at them
+ * ("campaigns.123.d28.roas") and the plugin looks them up, so the owner always sees the real number. Numbers in the
+ * text of the advice are compared with the data as well.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Ads;
+
+defined( 'ABSPATH' ) || exit;
+
+final class AdsEvidence {
+
+	const MAX = 8;
+
+	/** Phần của hồ sơ, hoặc kỳ số liệu => cách gọi. */
+	const PLACES = [
+		'shop'          => 'Cả shop',
+		'account'       => 'Tài khoản quảng cáo',
+		'limits'        => 'Hạn mức',
+		'months'        => 'Tháng',
+		'weekdays'      => 'Theo thứ trong tuần',
+		'sale_days'     => 'Theo ngày sale của sàn',
+		'hours'         => 'Khung giờ',
+		'lines'         => 'Dòng hàng',
+		'd7'            => '7 ngày qua',
+		'd28'           => '28 ngày qua',
+		'closed14'      => '14 ngày đã chốt số',
+		'd90'           => '90 ngày qua',
+		'all'           => 'từ đầu',
+		'ads_28'        => 'quảng cáo 28 ngày',
+		'ads_90'        => 'quảng cáo 90 ngày',
+		'ads_all'       => 'quảng cáo từ đầu',
+		'ads_old'       => 'quảng cáo trước đó (từ tệp)',
+		'inside'        => 'trong chương trình của Shopee',
+		'outside'       => 'ngoài chương trình',
+		'weeks'         => 'tuần từ',
+		'shopee_roas'   => 'ROAS Shopee gợi ý',
+		'shopee_budget' => 'ngân sách Shopee gợi ý',
+	];
+
+	/** Không cần nói ra. */
+	const SILENT = [ 'campaigns', 'products', 'events', 'effect', 'fit' ];
+
+	/** Tên của một con số => [ tên cho người đọc, đơn vị ]. */
+	const NAMES = [
+		'spent'                      => [ 'đã tiêu', '₫' ],
+		'sales'                      => [ 'doanh số quảng cáo', '₫' ],
+		'orders'                     => [ 'đơn từ quảng cáo', '' ],
+		'roas'                       => [ 'ROAS', '' ],
+		'roas_same_product'          => [ 'ROAS riêng sản phẩm này', '' ],
+		'cost_per_order'             => [ 'tiền mỗi đơn', '₫' ],
+		'views'                      => [ 'lượt xem', '' ],
+		'clicks'                     => [ 'lượt bấm', '' ],
+		'ctr'                        => [ 'CTR', '%' ],
+		'order_rate'                 => [ 'tỷ lệ mua', '%' ],
+		'cost_per_1000_views'        => [ 'tiền mỗi 1.000 lượt xem', '₫' ],
+		'profit'                     => [ 'lãi sau quảng cáo', '₫' ],
+		'budget'                     => [ 'ngân sách mỗi ngày', '₫' ],
+		'roas_target'                => [ 'ROAS mục tiêu', '' ],
+		'break_even_roas'            => [ 'ROAS hòa vốn', '' ],
+		'target_roas'                => [ 'ROAS nên đạt', '' ],
+		'days_since_change'          => [ 'số ngày từ lần đổi gần nhất', '' ],
+		'shop_orders'                => [ 'đơn cả shop', '' ],
+		'shop_revenue'               => [ 'doanh số cả shop', '₫' ],
+		'ads_percent_of_revenue'     => [ 'tiền quảng cáo trên doanh số', '%' ],
+		'order_value'                => [ 'giá trị một đơn', '₫' ],
+		'balance'                    => [ 'số dư', '₫' ],
+		'days_left'                  => [ 'số ngày còn chạy được', '' ],
+		'spent_this_month'           => [ 'đã tiêu tháng này', '₫' ],
+		'daily_budget_of_all_ads'    => [ 'tổng ngân sách mỗi ngày', '₫' ],
+		'stock'                      => [ 'tồn kho', '' ],
+		'sold_28'                    => [ 'đã bán 28 ngày', '' ],
+		'sold_90'                    => [ 'đã bán 90 ngày', '' ],
+		'sold_365'                   => [ 'đã bán 365 ngày', '' ],
+		'revenue_365'                => [ 'doanh số 365 ngày', '₫' ],
+		'price_min'                  => [ 'giá thấp nhất', '₫' ],
+		'price_max'                  => [ 'giá cao nhất', '₫' ],
+		'rating'                     => [ 'điểm đánh giá', '' ],
+		'reviews'                    => [ 'số đánh giá', '' ],
+		'score'                      => [ 'điểm nên chạy (trên 100)', '' ],
+		'ads_roas'                   => [ 'ROAS', '' ],
+		'ads_spent'                  => [ 'đã tiêu', '₫' ],
+		'ads_sales'                  => [ 'doanh số quảng cáo', '₫' ],
+		'ads_orders'                 => [ 'đơn từ quảng cáo', '' ],
+		'orders_per_day'             => [ 'đơn mỗi ngày', '' ],
+		'orders_without_ads_per_day' => [ 'đơn tự nhiên mỗi ngày', '' ],
+		'shop_orders_per_day'        => [ 'đơn cả shop mỗi ngày', '' ],
+		'ads_orders_per_day'         => [ 'đơn quảng cáo mỗi ngày', '' ],
+		'spent_per_day'              => [ 'tiêu mỗi ngày', '₫' ],
+		'days'                       => [ 'số ngày', '' ],
+		'budget_min'                 => [ 'ngân sách thấp nhất mỗi chiến dịch', '₫' ],
+		'budget_max'                 => [ 'ngân sách cao nhất mỗi chiến dịch', '₫' ],
+		'day_cap'                    => [ 'trần chi mỗi ngày', '₫' ],
+		'month_cap'                  => [ 'trần chi mỗi tháng', '₫' ],
+		'rule_verdict'               => [ 'nhận định theo quy tắc', '' ],
+		'profit_unknown'             => [ 'chưa tính được lãi vì', '' ],
+		'low'                        => [ 'mức thấp', '' ],
+		'mid'                        => [ 'mức vừa', '' ],
+		'high'                       => [ 'mức cao', '' ],
+		'min'                        => [ 'thấp nhất', '₫' ],
+		'suggested'                  => [ 'nên dùng', '₫' ],
+		'max'                        => [ 'cao nhất', '₫' ],
+	];
+
+	/** Số nhỏ hơn chừng này thường là số ngày, số bước, không phải số liệu. */
+	const SMALL = 31;
+
+	/** Lệch chừng này phần vẫn coi là cùng một số đã làm tròn. */
+	const CLOSE = 0.02;
+
+	/**
+	 * A value in the dossier.
+	 *
+	 * @param array<string,mixed> $dossier AdsDossier::build().
+	 * @param string              $path    "campaigns.123.d28.roas".
+	 * @return int|float|string|bool|null null = there is none.
+	 */
+	public static function at( array $dossier, string $path ) {
+		$at = $dossier;
+		foreach ( explode( '.', $path ) as $key ) {
+			if ( ! is_array( $at ) || ! array_key_exists( $key, $at ) ) {
+				return null;
+			}
+			$at = $at[ $key ];
+		}
+		return is_scalar( $at ) ? $at : null;
+	}
+
+	/**
+	 * Look up what an advice points at; what does not exist is left out.
+	 *
+	 * @param array<string,mixed> $dossier AdsDossier::build().
+	 * @param mixed               $paths   List of paths from the AI.
+	 * @param int[]               $own     Campaign and product the advice is about: their names need no repeating.
+	 * @return array<int,array{path:string,text:string}>
+	 */
+	public static function collect( array $dossier, $paths, array $own = [] ): array {
+		$out = [];
+		foreach ( is_array( $paths ) ? $paths : [] as $path ) {
+			$path = is_array( $path ) ? ( $path['path'] ?? '' ) : $path;
+			$path = is_string( $path ) ? trim( $path ) : '';
+			if ( '' === $path || strlen( $path ) > 200 || isset( $out[ $path ] ) || count( $out ) >= self::MAX || null === self::at( $dossier, $path ) ) {
+				continue;
+			}
+			$out[ $path ] = [
+				'path' => $path,
+				'text' => self::explain( $dossier, $path, $own ),
+			];
+		}
+		return array_values( $out );
+	}
+
+	/**
+	 * "campaigns.123.d28.roas" → "Chiến dịch "Bông tai" · 28 ngày qua · ROAS: 0,59".
+	 *
+	 * @param array<string,mixed> $dossier AdsDossier::build().
+	 * @param int[]               $own     Campaigns and products whose names are left out.
+	 */
+	public static function explain( array $dossier, string $path, array $own = [] ): string {
+		$keys  = explode( '.', $path );
+		$last  = (string) array_pop( $keys );
+		$out   = [];
+		$above = '';
+		foreach ( $keys as $i => $key ) {
+			if ( in_array( $above, [ 'campaigns', 'products', 'effect' ], true ) ) {
+				if ( in_array( (int) $key, $own, true ) ) {
+					$above = $key;
+					continue;
+				}
+				$name  = self::at( $dossier, implode( '.', array_slice( $keys, 0, $i + 1 ) ) . '.name' );
+				$out[] = ( 'campaigns' === $above ? 'Chiến dịch' : 'Sản phẩm' ) . ' "' . mb_strimwidth( (string) $name, 0, 60, '…' ) . '"';
+			} elseif ( ! in_array( $key, self::SILENT, true ) ) {
+				$out[] = self::PLACES[ $key ] ?? $key;
+			}
+			$above = $key;
+		}
+		[ $name, $unit ] = self::NAMES[ $last ] ?? [ str_replace( '_', ' ', $last ), '' ];
+		$text            = implode( ' · ', array_merge( $out, [ $name . ': ' . self::show( self::at( $dossier, $path ), $unit ) ] ) );
+		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
+	}
+
+	/**
+	 * @param int|float|string|bool|null $value Value.
+	 */
+	public static function show( $value, string $unit = '' ): string {
+		if ( is_bool( $value ) ) {
+			return $value ? 'có' : 'không';
+		}
+		if ( null === $value ) {
+			return '—';
+		}
+		if ( is_string( $value ) ) {
+			return $value;
+		}
+		return number_format_i18n( $value, is_float( $value ) && floor( $value ) !== $value ? 2 : 0 ) . ( '₫' === $unit ? ' ₫' : $unit );
+	}
+
+	/**
+	 * Numbers in a text that are nowhere in the data.
+	 *
+	 * @param array<string,mixed>  $dossier AdsDossier::build().
+	 * @param array<int,int|float> $more    Other numbers the text may use, such as the new budget.
+	 * @return string[] As they are written.
+	 */
+	public static function unknown_numbers( string $text, array $dossier, array $more = [] ): array {
+		$known = $more;
+		array_walk_recursive(
+			$dossier,
+			static function ( $value ) use ( &$known ): void {
+				if ( is_int( $value ) || is_float( $value ) ) {
+					$known[] = $value;
+				}
+			}
+		);
+		$known = array_values( array_unique( array_map( 'abs', array_map( 'floatval', $known ) ) ) );
+		sort( $known );
+		$text = (string) preg_replace( '#\d{1,4}[/-]\d{1,2}(?:[/-]\d{1,4})?|\b\d{1,2}\.\d{1,2}\b(?=\s*(?:\d|[,.;)]|$))#u', ' ', $text ); // Ngày tháng, "12.12".
+		$out  = [];
+		$text = (string) preg_replace( '/(?<![\d.,])\d{1,3}\s?%/u', ' ', $text ); // Phần trăm tròn thường là AI tự tính từ hai số có thật.
+		preg_match_all( '/(\d[\d.,]*\d|\d)\s*(triệu|tr\b|nghìn|ngàn|k\b)?/iu', $text, $found, PREG_SET_ORDER );
+		foreach ( $found as $m ) {
+			$value = AdsImport::number( $m[1] );
+			$scale = mb_strtolower( $m[2] ?? '' );
+			$value = in_array( $scale, [ 'triệu', 'tr' ], true ) ? (float) str_replace( ',', '.', $m[1] ) * 1000000 : ( '' !== $scale ? $value * 1000 : $value );
+			$whole = floor( $value ) === $value;
+			if ( ( $whole && $value <= self::SMALL ) || ( $whole && $value >= 2020 && $value <= 2040 && '' === $scale ) || self::near( $known, $value ) ) {
+				continue;
+			}
+			$out[] = trim( $m[0] );
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * @param float[] $known Sorted.
+	 */
+	private static function near( array $known, float $value ): bool {
+		$low  = 0;
+		$high = count( $known ) - 1;
+		while ( $low < $high ) {
+			$middle = intdiv( $low + $high, 2 );
+			if ( $known[ $middle ] < $value ) {
+				$low = $middle + 1;
+			} else {
+				$high = $middle;
+			}
+		}
+		foreach ( [ $low - 1, $low ] as $i ) {
+			if ( isset( $known[ $i ] ) && abs( $known[ $i ] - $value ) <= max( 0.05, self::CLOSE * $value ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}

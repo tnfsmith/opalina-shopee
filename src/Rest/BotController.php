@@ -30,7 +30,6 @@ use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Export\Xlsx;
 use Opalina\ShopeeSync\Plugin;
-use Opalina\ShopeeSync\Support\ClientIp;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Support\Time;
@@ -40,10 +39,6 @@ defined( 'ABSPATH' ) || exit;
 final class BotController {
 
 	const NS = 'opalina-shopee/v1';
-
-	/** Số lần sai khóa tối đa mỗi IP trong FAIL_WINDOW giây. */
-	const MAX_FAILS   = 20;
-	const FAIL_WINDOW = 900;
 
 	/** Đánh dấu đã xóa một lần bộ nhớ đệm mà bản 0.10.0 để LiteSpeed Cache giữ. */
 	const PURGED_OPTION = 'opl_shopee_bot_cache_purged';
@@ -253,27 +248,9 @@ final class BotController {
 	 * @return true|\WP_Error
 	 */
 	private function by_token( \WP_REST_Request $request ) {
-		$token = trim( (string) $request->get_header( 'x-opl-token' ) );
-		if ( '' === $token ) {
-			$auth = (string) $request->get_header( 'authorization' );
-			if ( 0 === stripos( $auth, 'Bearer ' ) ) {
-				$token = trim( substr( $auth, 7 ) );
-			}
-		}
-		// Khóa đúng luôn qua: sau Cloudflare, REMOTE_ADDR có thể là IP chung của Cloudflare, nên người đoán khóa
-		// không làm bot bị chặn theo. Chỉ các lần sai khóa bị đếm và chặn.
-		if ( '' !== $token && BotToken::verify( $token ) ) {
-			BotToken::touch();
-			$this->by_key = true;
-			return true;
-		}
-		$key   = 'opl_shopee_bot_fail_' . md5( ClientIp::get() );
-		$fails = (int) get_transient( $key );
-		if ( $fails >= self::MAX_FAILS ) {
-			return new \WP_Error( 'opl_bot_throttled', 'Sai khóa API quá nhiều lần. Thử lại sau 15 phút.', [ 'status' => 429 ] );
-		}
-		set_transient( $key, $fails + 1, self::FAIL_WINDOW );
-		return new \WP_Error( 'opl_bot_unauthorized', 'Khóa API không hợp lệ hoặc chưa tạo.', [ 'status' => 401 ] );
+		$allowed      = KeyGate::check( $request, BotToken::class );
+		$this->by_key = true === $allowed;
+		return $allowed;
 	}
 
 	/**

@@ -19,6 +19,8 @@ final class AdsVerdict {
 
 	const LEARNING_DAYS = 7;
 
+	const LEARNING = 'Đang học';
+
 	/** Kỳ để kết luận: 14 ngày, kết thúc trước 8 ngày, khi Shopee đã tính xong đơn. */
 	const CLOSED_FROM = 21;
 	const CLOSED_TO   = 8;
@@ -49,7 +51,7 @@ final class AdsVerdict {
 		}
 		$stock = null !== $in['stock_days'] && $in['stock_days'] < self::LOW_STOCK_DAYS ? ' Tồn chỉ đủ khoảng ' . number_format_i18n( max( 0, floor( $in['stock_days'] ) ) ) . ' ngày bán.' : '';
 		if ( $in['age'] < self::LEARNING_DAYS ) {
-			return self::say( 'Đang học', 'info', 'Mới chạy hoặc vừa đổi cách đặt giá ' . $in['age'] . ' ngày. Để yên đủ ' . self::LEARNING_DAYS . ' ngày rồi hãy chỉnh.' . $stock );
+			return self::say( self::LEARNING, 'info', 'Mới chạy hoặc vừa đổi cách đặt giá ' . $in['age'] . ' ngày. Để yên đủ ' . self::LEARNING_DAYS . ' ngày rồi hãy chỉnh.' . $stock );
 		}
 
 		$recent  = $in['recent'];

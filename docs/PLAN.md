@@ -183,7 +183,7 @@ Không làm: sửa nội dung hay giá sản phẩm đang bán, thêm phân lo�
 | M7 | Giai đoạn 2: đồng bộ tồn kho Woo → Shopee (0.14.0) | ✅ code, ⏳ chạy thử trên shop thật |
 | M8 | Giai đoạn 3: ghép 2 sàn, AI, quy tắc tồn riêng (0.15.0) | ✅ code, ⏳ chạy thử trên shop thật |
 | M9 | Test model, context, suy luận; Shopee chấm bài; kiểm tra quyền quảng cáo (0.17.0) | ✅ code |
-| M10 | Quản lý quảng cáo, theo `docs/PLAN-QUANG-CAO.md`. Giai đoạn 1: đồng bộ chỉ đọc (0.18.0). Giai đoạn 2: giá vốn, hòa vốn, nhận định (0.19.0) | ✅ code, ⏳ chạy thử trên shop thật; giai đoạn 3 (AI) tiếp theo |
+| M10 | Quản lý quảng cáo, theo `docs/PLAN-QUANG-CAO.md`. Giai đoạn 1: đồng bộ chỉ đọc (0.18.0). Giai đoạn 2: giá vốn, hòa vốn, nhận định (0.19.0). Giai đoạn 3–5: AI và Hermes đề xuất, duyệt rồi ghi lên Shopee (0.20.0) | ✅ code, ⏳ chạy thử trên shop thật; chế độ AI tự chỉnh làm sau |
 | M11 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử

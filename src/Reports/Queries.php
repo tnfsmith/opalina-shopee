@@ -10,6 +10,7 @@
 
 namespace Opalina\ShopeeSync\Reports;
 
+use Opalina\ShopeeSync\Db\Db;
 use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
 use Opalina\ShopeeSync\Support\Time;
@@ -343,6 +344,36 @@ final class Queries {
 		$out  = [];
 		foreach ( (array) $rows as $row ) {
 			$out[ (int) $row['item_id'] ] = [
+				'orders'  => (int) $row['orders'],
+				'units'   => (int) $row['units'],
+				'revenue' => (int) $row['revenue'],
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * Orders and units of some products, day by day.
+	 *
+	 * @param int[] $item_ids Products.
+	 * @return array<int,array<string,array{orders:int,units:int,revenue:int}>> item_id => Y-m-d at the shop => sums.
+	 */
+	public function item_days( array $item_ids, int $from, int $to ): array {
+		global $wpdb;
+		if ( ! $item_ids ) {
+			return [];
+		}
+		$o    = Tables::name( 'orders' );
+		$oi   = Tables::name( 'order_items' );
+		$ex   = self::excluded_sql();
+		$in   = Db::placeholders( $item_ids, '%d' );
+		$args = array_merge( [ Time::offset( $to ), $this->shop_id, $from, $to ], array_map( 'intval', array_values( $item_ids ) ) );
+		$sql  = "SELECT oi.item_id, FLOOR((o.create_time + %d) / 86400) AS d, COUNT(DISTINCT oi.order_sn) AS orders, SUM(oi.quantity) AS units, SUM(COALESCE(oi.discounted_price,0) * oi.quantity) AS revenue
+			FROM {$oi} oi JOIN {$o} o ON o.shop_id = oi.shop_id AND o.order_sn = oi.order_sn
+			WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status NOT IN ({$ex}) AND oi.item_id IN ({$in}) GROUP BY oi.item_id, d";
+		$out  = [];
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed table names and dynamic placeholders.
+			$out[ (int) $row['item_id'] ][ gmdate( 'Y-m-d', (int) $row['d'] * DAY_IN_SECONDS ) ] = [
 				'orders'  => (int) $row['orders'],
 				'units'   => (int) $row['units'],
 				'revenue' => (int) $row['revenue'],

@@ -1,7 +1,8 @@
 <?php
 /**
- * Shop-level API with automatic token handling and normalized responses. Reads only, except update_stock() and the
- * catalogue methods at the end (new products, SKUs), which only run when the owner presses a button.
+ * Shop-level API with automatic token handling and normalized responses. Reads only, except update_stock(), the
+ * catalogue methods at the end (new products, SKUs) and ads_edit() / ads_create(), which only run when the owner presses
+ * a button.
  *
  * @package OpalinaShopeeSync
  */
@@ -223,16 +224,20 @@ final class ShopApi {
 	 * @throws ApiException On API errors.
 	 */
 	private function write( string $path, array $body ): array {
+		$send  = isset( Client::ADS_PATHS[ $path ] ) ? [ $this->client, 'ads_write' ] : [ $this->client, 'shop_write' ];
 		$creds = $this->tokens->valid_credentials( $this->env );
+		if ( false !== strpos( $path, '/ads/' ) ) {
+			$this->pace();
+		}
 		try {
-			return $this->client->shop_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+			return $send( $path, $body, $this->shop_id, (string) $creds['access_token'] );
 		} catch ( ApiException $e ) {
 			// Token bị từ chối nghĩa là Shopee chưa làm gì cả: gửi lại an toàn, kể cả lệnh tạo sản phẩm.
 			if ( ! $e->is_token_error() ) {
 				throw $e;
 			}
 			$creds = $this->tokens->valid_credentials( $this->env, (string) $creds['access_token'] );
-			return $this->client->shop_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+			return $send( $path, $body, $this->shop_id, (string) $creds['access_token'] );
 		}
 	}
 
@@ -677,6 +682,193 @@ final class ShopApi {
 			'campaign_id' => (int) ( $data['response']['campaign_id'] ?? 0 ),
 			'report'      => is_array( $data['response']['report'] ?? null ) ? $data['response']['report'] : [],
 		];
+	}
+
+	/**
+	 * Products Shopee would advertise, with the reason.
+	 *
+	 * @return array<int,string[]> item_id => tags such as "best selling", "best ROI", "top search".
+	 */
+	public function ads_recommended_items(): array {
+		$data = $this->get( '/api/v2/ads/get_recommended_item_list' );
+		$out  = [];
+		foreach ( self::list_of( $data['response'] ?? [] ) as $row ) {
+			$tags = is_array( $row['sku_tag_list'] ?? null ) ? $row['sku_tag_list'] : [];
+
+			$out[ (int) ( $row['item_id'] ?? 0 ) ] = array_values( array_filter( array_map( 'strval', array_filter( $tags, 'is_scalar' ) ) ) );
+		}
+		unset( $out[0] );
+		return $out;
+	}
+
+	/**
+	 * ROAS goals Shopee suggests for a product.
+	 *
+	 * @return array{low:float,mid:float,high:float} 0 = not said. A low goal shows the ad to more people.
+	 */
+	public function ads_roas_hint( int $item_id ): array {
+		$data = $this->get(
+			'/api/v2/ads/get_product_recommended_roi_target',
+			[
+				'reference_id' => self::reference(),
+				'item_id'      => $item_id,
+			]
+		);
+		$r    = is_array( $data['response'] ?? null ) ? $data['response'] : [];
+		return [
+			'low'  => (float) ( $r['lower_bound']['value'] ?? 0 ),
+			'mid'  => (float) ( $r['exact']['value'] ?? 0 ),
+			'high' => (float) ( $r['upper_bound']['value'] ?? 0 ),
+		];
+	}
+
+	/**
+	 * Daily budget Shopee suggests for a new GMV Max campaign of one product, in major units.
+	 *
+	 * @return array{min:int,suggested:int,max:int} 0 = not said.
+	 */
+	public function ads_budget_hint( int $item_id, float $roas ): array {
+		$data = $this->get(
+			'/api/v2/ads/get_create_product_ad_budget_suggestion',
+			[
+				'reference_id'       => self::reference(),
+				'product_selection'  => 'manual',
+				'campaign_placement' => 'all',
+				'bidding_method'     => 'auto',
+				'roas_target'        => $roas,
+				'item_id'            => $item_id,
+			]
+		);
+		$r    = is_array( $data['response']['budget'] ?? null ) ? $data['response']['budget'] : [];
+		return [
+			'min'       => (int) round( (float) ( $r['min_budget'] ?? 0 ) ),
+			'suggested' => (int) round( (float) ( $r['recommended_budget'] ?? 0 ) ),
+			'max'       => (int) round( (float) ( $r['max_budget'] ?? 0 ) ),
+		];
+	}
+
+	/** Shopee wants a new one with every question of this kind. */
+	private static function reference(): string {
+		return 'opl-' . bin2hex( random_bytes( 12 ) );
+	}
+
+	/**
+	 * Change one setting of a campaign. Spends the owner's money: only AdsWriter calls this.
+	 *
+	 * @param string             $action    One of Client::ADS_ACTIONS.
+	 * @param array<string,float> $values    budget (major units) or roas_target.
+	 * @param string             $reference The same for the same change, so it can never be made twice.
+	 * @throws ApiException On API errors.
+	 */
+	public function ads_edit( int $campaign_id, string $action, array $values, string $reference ): void {
+		$this->write(
+			'/api/v2/ads/edit_manual_product_ads',
+			[
+				'reference_id' => $reference,
+				'campaign_id'  => $campaign_id,
+				'edit_action'  => $action,
+			] + $values
+		);
+	}
+
+	/**
+	 * Start a GMV Max campaign for one product. Spends the owner's money: only AdsWriter calls this.
+	 *
+	 * @param string $from      d-m-Y.
+	 * @param string $to        d-m-Y, '' = no end (then $from has to be today).
+	 * @param string $reference The same for the same campaign, so it can never be created twice.
+	 * @return int campaign_id.
+	 * @throws ApiException On API errors.
+	 */
+	public function ads_create( int $item_id, int $budget, float $roas, string $from, string $to, string $reference ): int {
+		$data = $this->write(
+			'/api/v2/ads/create_manual_product_ads',
+			[
+				'reference_id'   => $reference,
+				'budget'         => $budget,
+				'start_date'     => $from,
+				'end_date'       => $to,
+				'bidding_method' => 'auto',
+				'item_id'        => $item_id,
+				'roas_target'    => $roas,
+			]
+		);
+		$rows = self::list_of( $data['response'] ?? [] );
+		return (int) ( $rows[0]['campaign_id'] ?? $data['response']['campaign_id'] ?? 0 );
+	}
+
+	/* ---------- Khuyến mãi ---------- */
+
+	/**
+	 * Promotions the products are in now or soon, whoever made them.
+	 *
+	 * @param int[] $item_ids Up to 50.
+	 * @return array<int,array<int,array<string,mixed>>> item_id => rows of Shopee, one per variation.
+	 */
+	public function item_promotions( array $item_ids ): array {
+		$data = $this->get( '/api/v2/product/get_item_promotion', [ 'item_id_list' => implode( ',', array_map( 'intval', $item_ids ) ) ] );
+		$out  = [];
+		foreach ( self::list_of( $data['response']['success_list'] ?? [] ) as $row ) {
+			$out[ (int) ( $row['item_id'] ?? 0 ) ] = self::list_of( $row['promotion'] ?? [] );
+		}
+		return $out;
+	}
+
+	/**
+	 * Flash sales of the shop itself that run now or will run.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function flash_sales(): array {
+		$out = [];
+		foreach ( [ 2, 1 ] as $type ) {
+			$data = $this->get(
+				'/api/v2/shop_flash_sale/get_shop_flash_sale_list',
+				[
+					'type'   => $type,
+					'offset' => 0,
+					'limit'  => 50,
+				]
+			);
+			$out  = array_merge( $out, self::list_of( $data['response']['flash_sale_list'] ?? [] ) );
+		}
+		return $out;
+	}
+
+	/**
+	 * @return int[] Products of one flash sale of the shop.
+	 */
+	public function flash_sale_items( string $id ): array {
+		$data = $this->get(
+			'/api/v2/shop_flash_sale/get_shop_flash_sale_items',
+			[
+				'flash_sale_id' => $id,
+				'offset'        => 0,
+				'limit'         => 100,
+			]
+		);
+		return array_values( array_filter( array_map( 'intval', array_column( self::list_of( $data['response']['item_info'] ?? [] ), 'item_id' ) ) ) );
+	}
+
+	/**
+	 * Vouchers that can be used now or soon, the shop's own and Shopee's.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function vouchers(): array {
+		$out = [];
+		foreach ( [ 'ongoing', 'upcoming' ] as $status ) {
+			$data = $this->get(
+				'/api/v2/voucher/get_voucher_list',
+				[
+					'status'    => $status,
+					'page_no'   => 1,
+					'page_size' => 100,
+				]
+			);
+			$out  = array_merge( $out, self::list_of( $data['response']['voucher_list'] ?? [] ) );
+		}
+		return $out;
 	}
 
 	/**

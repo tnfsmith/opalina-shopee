@@ -19,6 +19,7 @@ use Opalina\ShopeeSync\Auth\TokenManager;
 use Opalina\ShopeeSync\Cli\Command;
 use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Push\PushController;
+use Opalina\ShopeeSync\Rest\AgentController;
 use Opalina\ShopeeSync\Rest\BotController;
 use Opalina\ShopeeSync\Rest\DataController;
 use Opalina\ShopeeSync\Stock\StockHooks;
@@ -86,6 +87,7 @@ final class Plugin {
 		( new PushController( $plugin ) )->register();
 		( new DataController( $plugin ) )->register();
 		( new BotController( $plugin ) )->register();
+		( new AgentController( $plugin ) )->register();
 		( new CloseWebhook( $plugin->settings(), $plugin->logger() ) )->register();
 		( new StockHooks( $plugin ) )->register();
 		( new GitHubUpdater( $plugin->notifier() ) )->register();

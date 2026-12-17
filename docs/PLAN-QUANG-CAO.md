@@ -1,6 +1,6 @@
 # Kế hoạch: quản lý quảng cáo Shopee trong plugin
 
-Cập nhật: 2026-12-16 · Trạng thái: **giai đoạn 1 xong (0.18.0), giai đoạn 2 phần lớn xong (0.19.0)** · Phạm vi: Kênh Marketing → Dịch vụ Hiển thị Shopee
+Cập nhật: 2026-12-17 · Trạng thái: **giai đoạn 1 và 2 xong (0.18.0–0.20.0), giai đoạn 3 và chế độ duyệt tay của giai đoạn 4, 5 đã viết (0.20.0), chờ chạy thử trên shop thật** · Phạm vi: Kênh Marketing → Dịch vụ Hiển thị Shopee
 
 ## 1. Mục tiêu
 
@@ -37,7 +37,9 @@ Loại app của shop (Seller In House System) được gọi 22 trên 25 API qu
 - Quảng cáo kiểu "tự chọn sản phẩm" (`…_auto_product_ads`) Shopee sắp bỏ, không làm.
 - Tiếp thị liên kết, livestream và video không mở cho loại app này.
 
-**Còn phải kiểm chứng trên shop thật:** app đã được cấp quyền quảng cáo chưa. Nút **Kiểm tra quyền quảng cáo** ở trang Quảng cáo → Thiết lập (0.17.0: ở trang Đồng bộ) chỉ đọc. Nếu chưa có quyền: vào Console bật quyền Ads cho app, rồi kết nối lại shop.
+**Đã kiểm chứng trên shop thật (2026-12-17):** app đọc được quảng cáo, có 20 chiến dịch. Shopee giới hạn số lần hỏi chặt và báo bằng mã `ads_rate_limit_shop_api`, khác tài liệu; từ 0.19.1 plugin giãn nhịp và đi tiếp từng phần.
+
+**Chưa xác nhận:** vài trang ngoài Shopee nói từ 29/05/2026 Dịch vụ Hiển thị ở Việt Nam tính tiền theo lượt hiển thị thay vì lượt bấm. Chưa thấy thông báo của Shopee, nên AI chỉ được dặn thận trọng khi so số trước và sau mốc này.
 
 ## 3. Con số quyết định: ROAS hòa vốn
 
@@ -131,10 +133,10 @@ Cảnh báo qua email quản trị (sau này thêm Telegram): số dư còn dư�
 |---|---|---|---|
 | 0 | Kiểm tra quyền (có trong 0.17.0) | Không | Cả bốn dòng "Đọc được" hoặc "Không có" |
 | 1 | Đồng bộ, lưu lịch sử, trang Tổng quan, Chiến dịch, Sản phẩm (**có trong 0.18.0**) | Không | Số khớp Kênh Marketing trong 7 ngày liền |
-| 2 | Giá vốn, ROAS hòa vốn, lãi sau quảng cáo, nhận định theo mục 4 (**có trong 0.19.0**); còn lại: chấm điểm sản phẩm nên chạy, ROAS và ngân sách Shopee gợi ý | Không | Chủ shop thấy nhãn đúng với hiểu biết của mình |
-| 3 | AI hằng ngày, trang Đề xuất, tự chấm đề xuất cũ | Không | Đủ 4 tuần để biết đề xuất đúng bao nhiêu |
-| 4 | Áp dụng thật: dừng, chạy lại, đổi ngân sách, đổi ROAS. Hai chế độ: **Tôi duyệt** và **AI tự chỉnh trong hạn mức** | **Có** | Chạy thử chế độ duyệt tay với một chiến dịch nhỏ, rồi mới bật tự động |
-| 5 | Tạo chiến dịch mới từ đề xuất, có xem trước | **Có**, từng lần bấm | – |
+| 2 | Giá vốn, ROAS hòa vốn, lãi sau quảng cáo, nhận định theo mục 4 (**0.19.0**); chấm điểm sản phẩm nên chạy, ROAS và ngân sách Shopee gợi ý, sự kiện (**0.20.0**) | Không | Chủ shop thấy nhãn đúng với hiểu biết của mình |
+| 3 | AI hằng ngày, Hermes qua MCP, trang Đề xuất, so kết quả đề xuất cũ (**0.20.0**) | Không | Đủ 4 tuần để biết đề xuất đúng bao nhiêu |
+| 4 | Áp dụng thật: dừng, chạy lại, đổi ngân sách, đổi ROAS. Chế độ **Tôi duyệt** có trong **0.20.0**; còn lại: **AI tự chỉnh trong hạn mức** | **Có** | Chạy thử chế độ duyệt tay với một chiến dịch nhỏ, rồi mới bật tự động |
+| 5 | Tạo chiến dịch mới từ đề xuất, có xem trước (**0.20.0**) | **Có**, từng lần bấm | – |
 
 Giai đoạn 4 trở đi có thêm khóa an toàn ở mục 10. Tạo chiến dịch mới luôn cần người duyệt, kể cả ở chế độ tự động.
 
@@ -170,5 +172,8 @@ Khóa an toàn của chế độ tự động, do mã giữ chứ không do AI:
 | Gửi số liệu quảng cáo, giá vốn, doanh số cho model AI | ✅ đồng ý, lấy mọi số liệu quảng cáo lấy được. Thông tin người mua vẫn **không** gửi |
 | Hai chế độ điều chỉnh | ✅ như mục 10 |
 | Cách nhập giá vốn | ✅ theo nhóm hàng (kiểu × loại đá × cỡ), số tiền hoặc phần trăm, ở tab Giá vốn |
-| Kết quả nút Kiểm tra quyền quảng cáo trên shop thật | ⏳ |
+| Kết quả nút Kiểm tra quyền quảng cáo trên shop thật | ✅ đọc được (2026-12-17) |
+| Ghi lên Dịch vụ Hiển thị Shopee, có đối chiếu (chủ shop yêu cầu 2026-12-17) | ✅ từng đề xuất, sau khi duyệt; mặc định tắt |
+| Hermes agent đọc toàn bộ số liệu và đề xuất (chủ shop yêu cầu 2026-12-17) | ✅ qua MCP, khóa riêng, không có quyền sửa |
+| Chế độ AI tự chỉnh | ⏳ sau khi chế độ duyệt tay chạy ổn và có ít nhất 14 ngày chấm đề xuất |
 | Con số hạn mức cụ thể | ⏳ nhập ở trang Thiết lập |

@@ -10,7 +10,7 @@ Plugin WordPress/WooCommerce đồng bộ toàn bộ dữ liệu của một gia
 - Menu **Báo cáo**: báo cáo tổng hợp theo ngày và sổ kế toán hằng ngày (xuất hóa đơn, hủy đơn, giao thất bại, trả hàng) xuất Excel
 - API chỉ đọc cho bot Telegram trên Cloudflare Workers: tự gửi file Excel kế toán mỗi sáng ([`docs/TELEGRAM-BOT.md`](docs/TELEGRAM-BOT.md))
 - Khớp SKU với WooCommerce: so sánh tồn kho và doanh số giữa hai kênh
-- **Quảng cáo Shopee** (chỉ đọc, mặc định tắt): chiến dịch, hiệu quả theo ngày và giờ, lịch sử thay đổi, hạn mức chi ([`docs/SETUP.md`](docs/SETUP.md), mục 19; kế hoạch: [`docs/PLAN-QUANG-CAO.md`](docs/PLAN-QUANG-CAO.md))
+- **Quảng cáo Shopee** (mặc định tắt): chiến dịch, hiệu quả theo ngày và giờ, giá vốn và ROAS hòa vốn, sự kiện khuyến mãi; AI và Hermes agent (MCP) phân tích, đề xuất; người quản trị duyệt thì plugin ghi lên Dịch vụ Hiển thị rồi đọc lại để đối chiếu ([`docs/SETUP.md`](docs/SETUP.md), mục 19; kế hoạch: [`docs/PLAN-QUANG-CAO.md`](docs/PLAN-QUANG-CAO.md))
 - **Đồng bộ tồn kho Woo → Shopee**, mặc định tắt, chọn từng SKU: đơn Shopee trừ tồn Woo, tồn Woo được ghi lên Shopee ([`docs/SETUP.md`](docs/SETUP.md), mục 16). SKU đặc thù có quy tắc tồn riêng, kể cả cho phép lệch
 - **Ghép 2 sàn**: so sánh danh mục Shopee và Woo, tạo sản phẩm còn thiếu ở cả hai chiều từ bản nháp đã duyệt, làm SKU hai bên giống nhau (mục 17)
 - **AI** (tùy chọn): viết bài theo mẫu của website, theo quy định của Shopee, và chỉ ra chỗ lệch giữa hai bài. Dùng cổng kiểu OpenAI như 9Router (mục 18)

@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '8';
+	const VERSION = '9';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -62,6 +62,10 @@ final class Schema {
 		$ads_daily    = Tables::name( 'ads_daily' );
 		$ads_hourly   = Tables::name( 'ads_hourly' );
 		$ads_items    = Tables::name( 'ads_items' );
+		$ads_periods  = Tables::name( 'ads_periods' );
+		$ads_promos   = Tables::name( 'ads_promos' );
+		$ads_reports  = Tables::name( 'ads_reports' );
+		$ads_advice   = Tables::name( 'ads_advice' );
 
 		$money = '';
 		foreach ( EscrowMapper::MONEY_FIELDS as $field ) {
@@ -483,6 +487,67 @@ final class Schema {
 	item_id bigint(20) unsigned NOT NULL DEFAULT 0,
 {$metrics}	PRIMARY KEY  (id),
 	UNIQUE KEY shop_day_item (shop_id,day,days,item_id)
+) {$collate};",
+
+			"CREATE TABLE {$ads_periods} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	day_from date NOT NULL,
+	day_to date NOT NULL,
+	ref char(32) NOT NULL DEFAULT '',
+	item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	name varchar(255) NOT NULL DEFAULT '',
+{$metrics}	imported_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_period_ref (shop_id,day_from,day_to,ref)
+) {$collate};",
+
+			"CREATE TABLE {$ads_promos} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	source varchar(16) NOT NULL DEFAULT '',
+	promo_id varchar(32) NOT NULL DEFAULT '',
+	item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	kind varchar(40) NOT NULL DEFAULT '',
+	by_shopee tinyint(1) NOT NULL DEFAULT 0,
+	name varchar(255) NOT NULL DEFAULT '',
+	price bigint(20) DEFAULT NULL,
+	start_at int(10) unsigned NOT NULL DEFAULT 0,
+	end_at int(10) unsigned NOT NULL DEFAULT 0,
+	first_at int(10) unsigned NOT NULL DEFAULT 0,
+	seen_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_promo_item (shop_id,source,promo_id,item_id),
+	KEY shop_end (shop_id,end_at)
+) {$collate};",
+
+			"CREATE TABLE {$ads_reports} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	created_at int(10) unsigned NOT NULL DEFAULT 0,
+	source varchar(16) NOT NULL DEFAULT '',
+	author varchar(150) NOT NULL DEFAULT '',
+	body longtext,
+	PRIMARY KEY  (id),
+	KEY shop_created (shop_id,created_at)
+) {$collate};",
+
+			"CREATE TABLE {$ads_advice} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	report_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	created_at int(10) unsigned NOT NULL DEFAULT 0,
+	action varchar(16) NOT NULL DEFAULT '',
+	campaign_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	status varchar(16) NOT NULL DEFAULT '',
+	body longtext,
+	result text,
+	decided_by bigint(20) unsigned NOT NULL DEFAULT 0,
+	decided_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	KEY shop_status (shop_id,status),
+	KEY shop_campaign (shop_id,campaign_id)
 ) {$collate};",
 
 			"CREATE TABLE {$log} (

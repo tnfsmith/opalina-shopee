@@ -1,8 +1,8 @@
 # Đối chiếu API Shopee — plugin đang dùng gì, còn gì
 
-Cập nhật: 2026-12-16, theo tài liệu chính thức của Shopee Open Platform (473 API, 32 nhóm) và quyền ghi ở từng API cho loại app **Seller In House System** của shop.
+Cập nhật: 2026-12-17, theo tài liệu chính thức của Shopee Open Platform (473 API, 32 nhóm) và quyền ghi ở từng API cho loại app **Seller In House System** của shop.
 
-**Kết luận ngắn:** trong các nhóm liên quan tới một shop bán tại Việt Nam, app được phép gọi 293 API. Plugin dùng 41, đủ cho những việc đang làm. Số còn lại không dùng vì một trong bốn lý do: Shopee không mở cho loại app này, dành cho nước khác hoặc kiểu bán khác, cố ý không dùng để an toàn, hoặc chưa cần. Đáng thêm tiếp theo là **sức khỏe shop** và **khuyến mãi (chỉ đọc)**. Dùng hết 473 API không phải là mục tiêu đúng: mỗi API ghi là thêm một chỗ có thể làm hỏng gian hàng.
+**Kết luận ngắn:** trong các nhóm liên quan tới một shop bán tại Việt Nam, app được phép gọi 293 API. Plugin dùng 50, đủ cho những việc đang làm. Số còn lại không dùng vì một trong bốn lý do: Shopee không mở cho loại app này, dành cho nước khác hoặc kiểu bán khác, cố ý không dùng để an toàn, hoặc chưa cần. Đáng thêm tiếp theo là **sức khỏe shop**. Dùng hết 473 API không phải là mục tiêu đúng: mỗi API ghi là thêm một chỗ có thể làm hỏng gian hàng.
 
 ## 1. Từng nhóm
 
@@ -10,15 +10,15 @@ Cập nhật: 2026-12-16, theo tài liệu chính thức của Shopee Open Platf
 |---|---|---|---|---|
 | Public, Auth | 6 | ✅ | Lấy và làm mới token | Đủ |
 | Shop | 9 | ✅ | `get_shop_info`, `get_profile` | Đủ. Chế độ nghỉ (`holiday_mode`): chỉ làm trong Kênh Người Bán |
-| Product | 65 | ✅ 64 | 18: danh sách, chi tiết, tạo, phân loại, SKU, tồn kho, hiện sản phẩm, gợi ý ngành và thuộc tính, chấm bài, vi phạm | Xem mục 2 |
+| Product | 65 | ✅ 64 | 19: danh sách, chi tiết, tạo, phân loại, SKU, tồn kho, hiện sản phẩm, gợi ý ngành và thuộc tính, chấm bài, vi phạm, khuyến mãi của từng sản phẩm (0.20.0) | Xem mục 2 |
 | MediaSpace | 6 | ✅ | `upload_image` | Thiếu video, xem mục 2 |
 | Order | 23 | ✅ | `get_order_list`, `get_order_detail` | Đủ để đọc. Hủy, tách, ghi chú đơn: **cố ý không dùng** |
 | Logistics | 50 | ✅ | `get_channel_list` | Giao hàng, in vận đơn làm trong Kênh Người Bán: **cố ý không dùng** |
 | Payment | 18 | ✅ | `get_escrow_detail`, `get_escrow_detail_batch` | Đủ cho báo cáo. Nên thêm `get_wallet_transaction_list` để đối chiếu ví và tiền nạp quảng cáo |
 | Returns | 15 | ✅ | `get_return_list`, `get_return_detail` | Đủ để đọc. Đồng ý, khiếu nại trả hàng: **cố ý không dùng** |
-| Ads | 25 | ✅ 22 | 10 API đọc: số dư, công tắc, chiến dịch, cài đặt, hiệu quả ngày và giờ, GMV Max (0.18.0) | Ba API gợi ý (ROAS, ngân sách, sản phẩm) dùng ở giai đoạn 2–3. API ghi: giai đoạn 4, xem `PLAN-QUANG-CAO.md` |
+| Ads | 25 | ✅ 22 | 13 API đọc: số dư, công tắc, chiến dịch, cài đặt, hiệu quả ngày và giờ, GMV Max, gợi ý ROAS, ngân sách, sản phẩm. 2 API ghi, từ 0.20.0, mặc định tắt: `edit_manual_product_ads` (chỉ tạm dừng, chạy lại, đổi ngân sách, đổi ROAS) và `create_manual_product_ads` | Đủ. Xóa, dừng hẳn, sửa từ khóa, GMV Max toàn shop: **cố ý không dùng** |
 | AccountHealth | 6 | ✅ | – | Nên thêm: điểm phạt, chỉ số vận hành, bài có vấn đề. Đi cùng phần quảng cáo vì shop bị phạt thì quảng cáo kém |
-| Discount, Voucher, Shop Flash Sale, Add-On Deal, Follow Prize, Top Picks | 53 | ✅ | – | Nên **đọc** để biết doanh số tăng do khuyến mãi hay do quảng cáo. Tạo khuyến mãi là đổi giá bán: chưa làm |
+| Discount, Voucher, Shop Flash Sale, Add-On Deal, Follow Prize, Top Picks | 53 | ✅ | `get_voucher_list`, `get_shop_flash_sale_list`, `get_shop_flash_sale_items` (0.20.0) | Đủ để biết doanh số tăng do khuyến mãi hay do quảng cáo. Tạo khuyến mãi là đổi giá bán: chưa làm |
 | Bundle Deal | 10 | ✅ | `get_bundle_deal_list` | Đủ (dùng để tách phần giảm giá combo) |
 | ShopCategory | 7 | ✅ | – | Chưa cần: shop ít danh mục |
 | Push | 4 | ✅ | Nhận webhook | Đủ: có lượt quét định kỳ nên tin bị mất vẫn được bù |
@@ -62,4 +62,7 @@ Cập nhật: 2026-12-16, theo tài liệu chính thức của Shopee Open Platf
 - `gtin_limit` nằm **ngoài** `response` trong `get_item_limit` (sửa ở 0.17.0).
 - Sau `add_item` phải chờ ít nhất 5 giây mới gọi `init_tier_variation`.
 - Ads: ngày viết `DD-MM-YYYY`, ngày đầu phải khác ngày cuối, mỗi lần tối đa 1 tháng, lùi tối đa 6 tháng, 100 chiến dịch mỗi lần.
+- Ads: giới hạn số lần hỏi không công bố; shop thật trả mã `ads_rate_limit_shop_api`, không phải `ads.rate_limit.exceed_shop_api` như tài liệu.
+- Ads: gửi lại cùng `reference_id` sau khi đã thành công thì Shopee từ chối, nên không tạo trùng được. Không đặt ngày kết thúc thì ngày bắt đầu phải là hôm nay.
+- Khuyến mãi: `get_item_promotion` chỉ trả khuyến mãi đang chạy và sắp tới, không có lịch sử. Không có API cho các chương trình của sàn đang mở đăng ký.
 - `error_auth` ở API ghi thường là lỗi nghiệp vụ, không phải lỗi token.

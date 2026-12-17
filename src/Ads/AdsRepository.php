@@ -7,6 +7,8 @@
  * - ads_daily, ads_hourly: numbers per campaign; campaign_id 0 is the whole shop.
  * - ads_items: the shop-wide GMV Max campaign per product, as totals of the last 7 and 30 days, taken once a day;
  *   item_id 0 is the whole campaign. Shopee gives no daily numbers for it.
+ * - ads_periods: totals of a month per campaign from files the owner downloaded, for the time before the API's 6 months.
+ * - ads_promos (AdsPromos), ads_reports and ads_advice (AdviceRepository) have their own classes.
  *
  * Shopee forgets ads numbers after 6 months, so these rows are never deleted with the other synced data.
  *
@@ -353,6 +355,67 @@ final class AdsRepository {
 		$in    = Db::placeholders( $item_ids, '%d' );
 		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, item_name, image_url, stock_total, price_min FROM {$table} WHERE shop_id = %d AND item_id IN ({$in})", array_merge( [ $shop_id ], array_values( $item_ids ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
 		return array_column( (array) $rows, null, 'item_id' );
+	}
+
+	/**
+	 * Products on sale, the best sellers first.
+	 *
+	 * @return int[]
+	 */
+	public function live_items( int $shop_id ): array {
+		global $wpdb;
+		$table = Tables::name( 'items' );
+		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT item_id FROM {$table} WHERE shop_id = %d AND item_status = 'NORMAL' ORDER BY COALESCE(sale,0) DESC, item_id DESC", $shop_id ) ) );
+	}
+
+	/**
+	 * Everything the plugin knows about the products on sale, and the ones that have a campaign.
+	 *
+	 * @param int[] $more Products to add even when they are not on sale.
+	 * @return array<int,array<string,mixed>> item_id => row of the table without raw.
+	 */
+	public function goods( int $shop_id, array $more = [] ): array {
+		global $wpdb;
+		$table = Tables::name( 'items' );
+		$more  = $more ? array_map( 'intval', $more ) : [ 0 ];
+		$in    = Db::placeholders( $more, '%d' );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, item_name, item_sku, item_status, price_min, price_max, stock_total, sale, views, likes, rating_star, comment_count, image_url, create_time FROM {$table} WHERE shop_id = %d AND (item_status = 'NORMAL' OR item_id IN ({$in})) ORDER BY COALESCE(sale,0) DESC, item_id DESC", array_merge( [ $shop_id ], array_values( $more ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
+		return array_column( (array) $rows, null, 'item_id' );
+	}
+
+	/**
+	 * Files the owner imported, as totals of their period.
+	 *
+	 * @return array<int,array<string,int|string>> day_from, day_to, campaigns, imported_at, FIELDS; oldest first.
+	 */
+	public function periods( int $shop_id ): array {
+		global $wpdb;
+		$table = Tables::name( 'ads_periods' );
+		$sums  = self::sums();
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT day_from, day_to, COUNT(*) AS campaigns, MAX(imported_at) AS imported_at, {$sums} FROM {$table} WHERE shop_id = %d GROUP BY day_from, day_to ORDER BY day_from", $shop_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed column names.
+	}
+
+	/**
+	 * Ads numbers of a product in the imported files.
+	 *
+	 * @return array<int,array<string,int>> item_id => sums.
+	 */
+	public function period_items( int $shop_id ): array {
+		global $wpdb;
+		$table = Tables::name( 'ads_periods' );
+		$sums  = self::sums();
+		$out   = [];
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT item_id, {$sums} FROM {$table} WHERE shop_id = %d AND item_id > 0 GROUP BY item_id", $shop_id ), ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed column names.
+			$out[ (int) $row['item_id'] ] = array_map( 'intval', $row );
+		}
+		return $out;
+	}
+
+	/** Forget one imported file. */
+	public function forget_period( int $shop_id, string $from, string $to ): int {
+		global $wpdb;
+		$table = Tables::name( 'ads_periods' );
+		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE shop_id = %d AND day_from = %s AND day_to = %s", $shop_id, $from, $to ) );
 	}
 
 	public static function prune( string $today ): int {

@@ -1,6 +1,7 @@
 <?php
 /**
- * Buttons of the page "Quảng cáo" (all nonce + capability checked). None of them changes anything on Shopee.
+ * Buttons of the page "Quảng cáo" (all nonce + capability checked). Only ads_advice() can change an ad on Shopee, through
+ * AdsWriter.
  *
  * @package OpalinaShopeeSync
  */
@@ -8,7 +9,14 @@
 namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\AdsPage;
+use Opalina\ShopeeSync\Ads\AdsAdvisor;
+use Opalina\ShopeeSync\Ads\AdsImport;
 use Opalina\ShopeeSync\Ads\AdsProbe;
+use Opalina\ShopeeSync\Ads\AdsRepository;
+use Opalina\ShopeeSync\Ads\AdsWriter;
+use Opalina\ShopeeSync\Ads\AdviceGuard;
+use Opalina\ShopeeSync\Ads\AdviceRepository;
+use Opalina\ShopeeSync\Auth\AgentToken;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -18,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
 final class AdsActions extends FormHandler {
 
 	public function register(): void {
-		foreach ( [ 'ads_probe', 'ads_settings', 'ads_refresh', 'costs' ] as $action ) {
+		foreach ( [ 'ads_probe', 'ads_settings', 'ads_refresh', 'costs', 'ads_analyze', 'ads_advice', 'ads_import', 'agent_token' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -75,12 +83,28 @@ final class AdsActions extends FormHandler {
 		if ( 'on' === $go ) {
 			$this->switch_on();
 		}
-		$caps = [];
-		foreach ( [ 'ads_cap_day', 'ads_cap_month' ] as $key ) {
-			$caps[ $key ] = (int) preg_replace( '/\D/', '', is_scalar( $post[ $key ] ?? null ) ? (string) $post[ $key ] : '' );
+		$new = [
+			'ads_ai'    => ! empty( $post['ads_ai'] ),
+			'ads_write' => ! empty( $post['ads_write'] ),
+		];
+		foreach ( [ 'ads_cap_day', 'ads_cap_month', 'ads_budget_min', 'ads_budget_max' ] as $key ) {
+			$new[ $key ] = (int) preg_replace( '/\D/', '', is_scalar( $post[ $key ] ?? null ) ? (string) $post[ $key ] : '' );
 		}
-		$this->plugin->settings()->update( $caps );
-		$this->back_to( 'success', 'Đã lưu hạn mức.', self::setup_url() );
+		foreach ( [ 'ads_roas_min', 'ads_roas_max' ] as $key ) {
+			$new[ $key ] = (float) str_replace( ',', '.', is_scalar( $post[ $key ] ?? null ) ? (string) preg_replace( '/[^\d.,]/', '', (string) $post[ $key ] ) : '' );
+		}
+		if ( ( $new['ads_budget_max'] && $new['ads_budget_min'] > $new['ads_budget_max'] ) || ( $new['ads_roas_max'] && $new['ads_roas_min'] > $new['ads_roas_max'] ) ) {
+			$this->back_to( 'error', 'Chưa lưu: mức thấp nhất đang lớn hơn mức cao nhất.', self::setup_url() );
+		}
+		$before = (bool) $this->plugin->settings()->get( 'ads_write' );
+		$saved  = $this->plugin->settings()->update( $new );
+		if ( $before !== $saved['ads_write'] ) {
+			$this->plugin->logger()->warning( 'ads', 'Người dùng #' . get_current_user_id() . ( $saved['ads_write'] ? ' cho phép' : ' tắt quyền' ) . ' ghi đề xuất đã duyệt lên Dịch vụ Hiển thị Shopee.' );
+		}
+		if ( $new['ads_write'] && ! $saved['ads_write'] ) {
+			$this->back_to( 'error', 'Đã lưu hạn mức, nhưng chưa bật ghi lên Shopee: cần đặt trần chi mỗi ngày và ngân sách cao nhất mỗi chiến dịch trước.', self::setup_url() );
+		}
+		$this->back_to( 'success', 'Đã lưu.', self::setup_url() );
 	}
 
 	/**
@@ -88,7 +112,7 @@ final class AdsActions extends FormHandler {
 	 */
 	private function switch_off(): void {
 		$this->plugin->settings()->update( [ 'ads_sync' => false ] );
-		foreach ( [ 'ads_balance', 'ads_cap_day', 'ads_cap_month', 'ads_permission' ] as $alert ) {
+		foreach ( [ 'ads_balance', 'ads_cap_day', 'ads_cap_month', 'ads_permission', 'ads_advice', 'ads_write' ] as $alert ) {
 			$this->plugin->notifier()->clear( $alert );
 		}
 		$this->plugin->scheduler()->ensure_schedules();
@@ -127,6 +151,107 @@ final class AdsActions extends FormHandler {
 			$this->back_to( 'error', 'Đã lưu, trừ ' . count( $wrong ) . ' ô viết chưa rõ nên giữ số cũ: ' . implode( ', ', array_slice( array_map( 'sanitize_text_field', $wrong ), 0, 8 ) ) . '. Viết số tiền như 250.000 hoặc 250k, phần trăm như 40%.', $url );
 		}
 		$this->back_to( 'success', 'Đã lưu giá vốn. Xem lại từng sản phẩm ở cuối trang.', $url );
+	}
+
+	private static function advice_url(): string {
+		return Html::url( AdsPage::SLUG, [ 'view' => 'advice' ] );
+	}
+
+	/** Ask the AI now, in the background: an answer may take minutes. */
+	public function ads_analyze(): void {
+		$this->guard( 'opl_shopee_ads_analyze' );
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop || ! $this->plugin->ai()->ready() ) {
+			$this->back_to( 'error', 'Chưa phân tích được: cần kết nối shop và bật AI ở trang Cấu hình AI.', self::advice_url() );
+		}
+		$state = $this->plugin->state()->get( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE );
+		if ( AdsAdvisor::busy( $this->plugin, $state, time() ) ) {
+			$this->back_to( 'success', 'AI đang phân tích rồi, tải lại trang sau ít phút.', self::advice_url() );
+		}
+		if ( ! $this->plugin->scheduler()->run_soon( Scheduler::H_ADS_ADVICE ) ) {
+			$this->back_to( 'error', 'Chưa xếp được tác vụ chạy nền. Thử lại sau ít phút.', self::advice_url() );
+		}
+		$this->plugin->state()->set( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE, [ 'asked_at' => time() ] + $state );
+		$this->back_to( 'success', 'AI bắt đầu phân tích. Thường mất 1–5 phút, tải lại trang để xem kết quả.', self::advice_url() );
+	}
+
+	/** What the owner decides about one proposal. */
+	public function ads_advice(): void {
+		$this->guard( 'opl_shopee_ads_advice' );
+		$id    = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$op    = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$user  = get_current_user_id();
+		$store = new AdviceRepository();
+		try {
+			if ( 'apply' === $op || 'undo' === $op ) {
+				$writer = new AdsWriter( $this->plugin );
+				$this->back_to( 'success', 'apply' === $op ? $writer->apply( $id, $user ) : $writer->undo( $id, $user ), self::advice_url() );
+			}
+			$advice = $store->find( $this->plugin->report_shop_id(), $id );
+			if ( ! $advice || AdviceRepository::FRESH !== $advice['status'] ) {
+				throw new SyncException( 'Đề xuất này đã được quyết định rồi.' );
+			}
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), self::advice_url() );
+		}
+		if ( 'done' === $op ) {
+			// Việc làm bằng tay trong Kênh Marketing cũng được theo dõi kết quả như việc plugin làm.
+			$store->decide( $id, AdviceGuard::NOTE === $advice['action'] ? AdviceRepository::DONE : AdviceRepository::APPLIED, AdviceGuard::NOTE === $advice['action'] ? '' : 'Tự chỉnh trong Kênh Marketing.', $user, time() );
+			$this->back_to( 'success', 'Đã ghi nhận. Plugin sẽ so kết quả 7 ngày trước và sau.', self::advice_url() );
+		}
+		$store->decide( $id, AdviceRepository::DISMISSED, '', $user, time() );
+		$this->back_to( 'success', 'Đã bỏ qua đề xuất.', self::advice_url() );
+	}
+
+	/** Files from Kênh Marketing, or forget one of them. */
+	public function ads_import(): void {
+		$this->guard( 'opl_shopee_ads_import' );
+		$url  = Html::url( AdsPage::SLUG, [ 'view' => 'months' ] );
+		$shop = $this->plugin->report_shop_id();
+		$repo = new AdsRepository();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$forget = isset( $_POST['forget'] ) ? explode( '|', sanitize_text_field( wp_unslash( $_POST['forget'] ) ) ) : [];
+		if ( 2 === count( $forget ) ) {
+			$gone = $repo->forget_period( $shop, $forget[0], $forget[1] );
+			$this->back_to( $gone ? 'success' : 'error', $gone ? 'Đã xóa kỳ này.' : 'Không có kỳ này.', $url );
+		}
+		$names = isset( $_FILES['reports']['name'] ) ? array_map( 'sanitize_file_name', (array) wp_unslash( $_FILES['reports']['name'] ) ) : [];
+		$paths = isset( $_FILES['reports']['tmp_name'] ) ? (array) $_FILES['reports']['tmp_name'] : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- đường dẫn do PHP đặt, được kiểm bằng is_uploaded_file().
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$good = [];
+		$bad  = [];
+		foreach ( $names as $i => $name ) {
+			$path = (string) ( $paths[ $i ] ?? '' );
+			try {
+				if ( '' === $path || ! self::uploaded( $path ) || filesize( $path ) > AdsImport::MAX_BYTES ) {
+					throw new SyncException( 'Không nhận được tệp, hoặc tệp lớn quá 5 MB.' );
+				}
+				$report = AdsImport::parse( (string) file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- tệp vừa tải lên, không phải địa chỉ mạng.
+				$good[] = $report['from'] . ' – ' . $report['to'] . ': ' . AdsImport::save( $shop, $report, $repo->coverage( $shop )['from'], time() ) . ' chiến dịch';
+			} catch ( SyncException $e ) {
+				$bad[] = $name . ': ' . $e->getMessage();
+			}
+		}
+		$text = trim( ( $good ? 'Đã nhập ' . implode( '; ', $good ) . '. ' : '' ) . ( $bad ? 'Chưa nhập được ' . implode( ' ', $bad ) : '' ) );
+		$this->back_to( $bad ? 'error' : 'success', '' !== $text ? $text : 'Chưa chọn tệp nào.', $url );
+	}
+
+	/** Tests put a file there without an upload. */
+	private static function uploaded( string $path ): bool {
+		return is_uploaded_file( $path ) || ( defined( 'WP_CLI' ) && WP_CLI && is_file( $path ) );
+	}
+
+	public function agent_token(): void {
+		$this->guard( 'opl_shopee_agent_token' );
+		$op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		if ( 'revoke' === $op ) {
+			AgentToken::revoke();
+			$this->plugin->logger()->warning( 'settings', 'Người dùng #' . get_current_user_id() . ' đã thu hồi khóa của agent.' );
+			$this->back_to( 'success', 'Đã thu hồi khóa. Agent dùng khóa cũ sẽ không đọc được nữa.', self::setup_url() );
+		}
+		$token = AgentToken::create();
+		$this->plugin->logger()->warning( 'settings', 'Người dùng #' . get_current_user_id() . ' đã tạo khóa mới cho agent.' );
+		$this->back_to( 'warning', 'Khóa của agent (chỉ hiện một lần, lưu vào tệp .env của Hermes ngay): ' . $token, self::setup_url() );
 	}
 
 	public function ads_refresh(): void {
