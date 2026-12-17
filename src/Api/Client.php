@@ -1,9 +1,10 @@
 <?php
 /**
  * Low-level Shopee v2 HTTP client. Only paths in the whitelists below can be
- * called: read APIs, the stock (shop_write()), and what is needed to list a new
- * product that the owner asked for (shop_write(), upload_image()). Never orders,
- * shipping, or the prices of a product that is already on Shopee.
+ * called: read APIs, the stock (shop_write()), what is needed to list a new
+ * product that the owner asked for (shop_write(), upload_image()), and the ad
+ * settings the owner approved (ads_write()). Never orders, shipping, or the
+ * prices of a product that is already on Shopee.
  *
  * @package OpalinaShopeeSync
  */
@@ -46,6 +47,13 @@ final class Client {
 		'/api/v2/ads/get_product_campaign_daily_performance',
 		'/api/v2/ads/get_product_campaign_hourly_performance',
 		'/api/v2/ads/get_shop_toggle_info',
+		'/api/v2/ads/get_recommended_item_list',
+		'/api/v2/ads/get_product_recommended_roi_target',
+		'/api/v2/ads/get_create_product_ad_budget_suggestion',
+		'/api/v2/product/get_item_promotion',
+		'/api/v2/shop_flash_sale/get_shop_flash_sale_list',
+		'/api/v2/shop_flash_sale/get_shop_flash_sale_items',
+		'/api/v2/voucher/get_voucher_list',
 	];
 
 	/** API đọc nhưng Shopee yêu cầu POST. */
@@ -76,6 +84,17 @@ final class Client {
 
 	/** Các trường được phép của mỗi phân loại trong update_model. */
 	const MODEL_FIELDS = [ 'model_id', 'model_sku' ];
+
+	/**
+	 * Ghi quảng cáo (Ads\AdsWriter, chỉ khi người quản trị bấm áp dụng một đề xuất): tiêu tiền thật nên chỉ có đúng các
+	 * trường và việc dưới đây. Không có xóa, không có dừng hẳn, vì hai việc đó không quay lại được.
+	 */
+	const ADS_PATHS = [
+		'/api/v2/ads/edit_manual_product_ads'   => [ 'reference_id', 'campaign_id', 'edit_action', 'budget', 'roas_target' ],
+		'/api/v2/ads/create_manual_product_ads' => [ 'reference_id', 'budget', 'start_date', 'end_date', 'bidding_method', 'item_id', 'roas_target' ],
+	];
+
+	const ADS_ACTIONS = [ 'pause', 'resume', 'change_budget', 'change_roas_target' ];
 
 	/** Tải ảnh lên (public, multipart). */
 	const UPLOAD_PATH = '/api/v2/media_space/upload_image';
@@ -177,6 +196,31 @@ final class Client {
 		}
 		if ( $extra ) {
 			throw new SyncException( 'Không được phép ghi trường này lên Shopee: ' . implode( ', ', $extra ) . '.' );
+		}
+		return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token, 0 );
+	}
+
+	/**
+	 * Change or create an ad campaign. Sent once: reference_id keeps Shopee from doing the same thing twice.
+	 *
+	 * @param array<string,mixed> $body JSON body.
+	 * @return array<string,mixed>
+	 * @throws SyncException When the path, a field or the action is not allowed.
+	 */
+	public function ads_write( string $path, array $body, int $shop_id, string $access_token ): array {
+		$fields = self::ADS_PATHS[ $path ] ?? null;
+		if ( null === $fields ) {
+			throw new SyncException( 'API không nằm trong danh sách ghi quảng cáo được phép.' );
+		}
+		$extra = array_diff( array_keys( $body ), $fields );
+		if ( $extra ) {
+			throw new SyncException( 'Không được phép ghi trường này lên quảng cáo: ' . implode( ', ', $extra ) . '.' );
+		}
+		if ( isset( $body['edit_action'] ) && ! in_array( $body['edit_action'], self::ADS_ACTIONS, true ) ) {
+			throw new SyncException( 'Không được phép làm việc này với chiến dịch quảng cáo.' );
+		}
+		if ( '' === (string) ( $body['reference_id'] ?? '' ) ) {
+			throw new SyncException( 'Thiếu mã chống gửi trùng cho quảng cáo.' );
 		}
 		return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token, 0 );
 	}

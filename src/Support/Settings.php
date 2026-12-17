@@ -50,6 +50,12 @@ final class Settings {
 		'ads_sync'                 => false,
 		'ads_cap_day'              => 0,
 		'ads_cap_month'            => 0,
+		'ads_ai'                   => false,
+		'ads_write'                => false,
+		'ads_budget_min'           => 0,
+		'ads_budget_max'           => 0,
+		'ads_roas_min'             => 0.0,
+		'ads_roas_max'             => 0.0,
 	];
 
 	/** Chu kỳ cho phép (phút). */
@@ -119,9 +125,15 @@ final class Settings {
 			$out[ $key ] = max( 1, min( 200, (int) ( $v[ $key ] ?? self::DEFAULTS[ $key ] ) ) );
 		}
 		$out['ads_sync'] = ! empty( $v['ads_sync'] );
-		foreach ( [ 'ads_cap_day', 'ads_cap_month' ] as $key ) {
+		foreach ( [ 'ads_cap_day', 'ads_cap_month', 'ads_budget_min', 'ads_budget_max' ] as $key ) {
 			$out[ $key ] = max( 0, min( 1000000000, (int) ( $v[ $key ] ?? 0 ) ) );
 		}
+		foreach ( [ 'ads_roas_min', 'ads_roas_max' ] as $key ) {
+			$out[ $key ] = round( max( 0, min( 1000, (float) ( $v[ $key ] ?? 0 ) ) ), 1 );
+		}
+		$out['ads_ai'] = ! empty( $v['ads_ai'] );
+		// Không có mức trần thì không được ghi lên Shopee.
+		$out['ads_write']    = ! empty( $v['ads_write'] ) && $out['ads_budget_max'] > 0 && $out['ads_cap_day'] > 0;
 		$context             = (int) ( $v['ai_context'] ?? 0 );
 		$reasoning           = (string) ( $v['ai_reasoning'] ?? '' );
 		$out['ai_enabled']   = ! empty( $v['ai_enabled'] );
