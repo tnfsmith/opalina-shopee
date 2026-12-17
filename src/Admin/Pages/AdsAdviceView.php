@@ -334,8 +334,9 @@ final class AdsAdviceView {
 			echo '<td>' . esc_html( AdviceGuard::NOTE === $row['action'] ? '—' : AdsWriter::describe( $row['action'], $row['body'] ) ) . '</td><td>' . wp_kses_post( Html::badge( $label, $tone ) ) . ( '' !== (string) $row['result'] ? '<br><span class="opl-muted">' . esc_html( (string) $row['result'] ) . '</span>' : '' ) . '</td>';
 			echo '<td class="num">' . wp_kses_post( self::week( $went['before'] ?? null ) ) . '</td><td class="num">' . wp_kses_post( self::week( $went['after'] ?? null ) . ( $went && ! $went['final'] ? '<br><span class="opl-muted">còn tăng</span>' : '' ) ) . '</td><td>';
 			if ( AdsWriter::reverse( $row ) && $this->plugin->settings()->get( 'ads_write' ) ) {
+				$back = AdviceGuard::CREATE === $row['action'] ? 'Tạm dừng chiến dịch này' : 'Trả về số cũ';
 				Html::form_start( 'opl_shopee_ads_advice', 'opl-inline' );
-				echo '<input type="hidden" name="id" value="' . (int) $row['id'] . '"><button type="submit" class="button button-small" name="op" value="undo" onclick="return confirm(\'' . esc_js( 'Ghi lên Shopee để trả về số cũ?' ) . '\')">Trả về số cũ</button></form>';
+				echo '<input type="hidden" name="id" value="' . (int) $row['id'] . '"><button type="submit" class="button button-small" name="op" value="undo" onclick="return confirm(\'' . esc_js( 'Ghi lên Shopee: ' . mb_strtolower( $back ) . '?' ) . '\')">' . esc_html( $back ) . '</button></form>';
 			}
 			echo '</td></tr>';
 		}
