@@ -11,7 +11,6 @@
 namespace Opalina\ShopeeSync\Push;
 
 use Opalina\ShopeeSync\Api\Signer;
-use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Support\ClientIp;
 use Opalina\ShopeeSync\Sync\PushQueue;
@@ -123,9 +122,8 @@ final class PushController {
 				}
 				break;
 			case self::CODE_SHOP_DEAUTH:
-				if ( CredentialStore::is_connected( $creds ) ) {
-					$this->plugin->tokens()->mark_auth_error( $env, $creds, 'Shop đã hủy ủy quyền ứng dụng trên Shopee.' );
-				}
+				// Không dừng đồng bộ chỉ vì một tin push: nếu shop hủy thật, lần gọi Shopee tới bị từ chối và plugin tự báo lỗi kết nối.
+				$this->plugin->logger()->warning( 'push', 'Shopee báo shop ' . $shop_id . ' hủy ủy quyền ứng dụng. Nếu đúng, lần đồng bộ tới sẽ báo lỗi kết nối và cần bấm "Kết nối lại" ở Cài đặt.' );
 				break;
 			case self::CODE_AUTH_EXPIRY:
 				$this->plugin->notifier()->alert( 'auth_expiry', 'Shopee báo quyền truy cập shop ' . (int) $creds['shop_id'] . ' sắp hết hạn. Vào Shopee Sync → Cài đặt và bấm "Kết nối lại" để gia hạn.' );

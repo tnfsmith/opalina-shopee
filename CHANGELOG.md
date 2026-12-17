@@ -2,6 +2,22 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.20.2] – beta
+
+Kiểm tra trên shop thật sau khi lên 0.20.1.
+
+### Fixed
+
+- **Tỷ lệ hủy bị một nhóm tài khoản làm lệch.** Shop thật có vài tài khoản tên gần giống nhau đặt ít nhất 21 đơn giao khi nhận hàng, mỗi đơn 4 đến 13 triệu, rồi hủy hết với lý do "Need to Modify Order", nhiều đơn cách nhau vài phút, đúng các ngày sale. Riêng nhóm này gần 150 triệu, chiếm phần lớn số "79% tiền đơn đặt bị hủy". Tháng 11 và 12 các đơn này lớn hơn cả doanh số quảng cáo cả tháng, nên phần lớn không đến từ quảng cáo. Giờ tài khoản nào hủy từ 3 đơn trở lên và chưa có đơn nào không hủy thì không tính vào tỷ lệ hủy và ROAS hòa vốn. Tổng quan báo riêng số tài khoản, số đơn, số tiền.
+- Tỷ lệ "Đã tiêu … % doanh số cả shop" chỉ so trong những ngày có số quảng cáo, không so tiền quảng cáo 6 tháng với doanh số cả shop 12 tháng.
+- Một tin push báo "shop hủy ủy quyền" không còn tự dừng đồng bộ. Plugin ghi nhật ký; nếu shop hủy thật, lần gọi Shopee tới bị từ chối và trang Cài đặt báo lỗi kết nối như trước.
+
+### Added
+
+- Tab **Đề xuất** có bảng **tài khoản đặt rồi hủy liên tục**: số đơn, giá trị, từ ngày đến ngày và mã đơn, để gửi Shopee. Tên tài khoản chỉ hiện với người có quyền xem người mua.
+- Tổng quan báo đỏ khi **tiền quảng cáo nhiều hơn tiền Shopee trả về cho cả shop** trong cùng những ngày. Phép so này không cần biết đơn nào nhờ quảng cáo: khi đó quảng cáo lỗ dù tính cách nào.
+- AI và Hermes nhận tổng của nhóm tài khoản này (số tài khoản, số đơn, số tiền), không nhận tên hay mã đơn.
+
 ## [0.20.1] – beta
 
 Kiểm tra trên shop thật sau khi lên 0.20.0.
