@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.20.0] – chờ phát hành
+## [0.20.0] – beta
 
 AI và Hermes agent đọc toàn bộ số liệu quảng cáo rồi đề xuất; người quản trị duyệt; plugin ghi lên Dịch vụ Hiển thị Shopee và đọc lại để đối chiếu. Mặc định vẫn chỉ đọc.
 
@@ -26,7 +26,7 @@ AI và Hermes agent đọc toàn bộ số liệu quảng cáo rồi đề xuấ
 
 - Xóa plugin kèm dữ liệu thì xóa cả các bảng quảng cáo (trước đây còn sót từ 0.18.0).
 
-## [0.19.1] – chờ phát hành
+## [0.19.1] – beta, phát hành cùng 0.20.0
 
 Lần chạy đầu trên shop thật: Shopee giới hạn số lần hỏi dữ liệu quảng cáo chặt hơn tài liệu nói, nên đồng bộ dừng giữa chừng.
 
