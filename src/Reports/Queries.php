@@ -113,6 +113,7 @@ final class Queries {
 					SUM(o.order_status IN ('SHIPPED','TO_CONFIRM_RECEIVE')) AS orders_shipping,
 					SUM(CASE WHEN o.order_status NOT IN ({$ex}) THEN COALESCE(o.total_amount,0) ELSE 0 END) AS gross,
 					SUM(CASE WHEN o.order_status NOT IN ({$ex}) THEN COALESCE(i.escrow_amount,0) ELSE 0 END) AS escrow,
+					SUM(CASE WHEN o.order_status NOT IN ({$ex}) AND i.escrow_amount IS NOT NULL THEN COALESCE(o.total_amount,0) ELSE 0 END) AS gross_settled,
 					SUM(CASE WHEN o.order_status NOT IN ({$ex}) THEN {$fee} ELSE 0 END) AS fees,
 					SUM(CASE WHEN o.order_status NOT IN ({$ex}) AND i.id IS NULL THEN 1 ELSE 0 END) AS escrow_missing,
 					COUNT(DISTINCT CASE WHEN o.order_status NOT IN ({$ex}) THEN o.buyer_user_id END) AS buyers
@@ -154,6 +155,7 @@ final class Queries {
 			'orders_shipping'  => (int) ( $row['orders_shipping'] ?? 0 ),
 			'gross'            => $gross,
 			'escrow'           => (int) ( $row['escrow'] ?? 0 ),
+			'gross_settled'    => (int) ( $row['gross_settled'] ?? 0 ),
 			'fees'             => (int) ( $row['fees'] ?? 0 ),
 			'escrow_missing'   => (int) ( $row['escrow_missing'] ?? 0 ),
 			'buyers'           => (int) ( $row['buyers'] ?? 0 ),

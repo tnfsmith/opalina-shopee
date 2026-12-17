@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Costs\ShopEconomics;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Support\Money;
@@ -310,12 +311,13 @@ final class AdsAdviceView {
 	/** Accounts that order and cancel again and again: their order codes, for a report to Shopee. */
 	private function repeat_cancellers(): void {
 		$now  = time();
-		$rows = ( new Queries( $this->plugin->report_shop_id() ) )->repeat_cancellers( $now - 90 * DAY_IN_SECONDS, $now );
+		$from = $now - ( ShopEconomics::DAYS + ShopEconomics::SKIP_DAYS ) * DAY_IN_SECONDS; // Từ cùng ngày đầu với tab Tổng quan, nên mọi tài khoản ở đó đều có ở đây.
+		$rows = ( new Queries( $this->plugin->report_shop_id() ) )->repeat_cancellers( $from, $now );
 		if ( ! $rows ) {
 			return;
 		}
 		$name = Caps::can_view_buyer();
-		echo '<h3>Tài khoản đặt rồi hủy liên tục</h3><p>Mỗi tài khoản dưới đây hủy từ ' . (int) Queries::REPEAT_CANCELS . ' đơn trở lên và không nhận đơn nào. Plugin không tính các đơn này vào tỷ lệ hủy và ROAS hòa vốn. Nếu nghi bị phá, gửi các mã đơn này cho Shopee qua kênh hỗ trợ người bán.</p><table class="widefat striped"><thead><tr><th>Tài khoản</th><th class="num">Số đơn</th><th class="num">Giá trị</th><th>Từ ngày</th><th>Đến ngày</th><th>Mã đơn</th></tr></thead><tbody>';
+		echo '<h3>Tài khoản đặt rồi hủy liên tục, từ ' . esc_html( Time::format( $from, 'd/m/Y' ) ) . ' đến hôm nay</h3><p>Mỗi tài khoản dưới đây hủy từ ' . (int) Queries::REPEAT_CANCELS . ' đơn trở lên và không nhận đơn nào. Plugin không tính các đơn này vào tỷ lệ hủy và ROAS hòa vốn. Bảng này tính cả ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất nên có thể nhiều đơn hơn số ở tab Tổng quan, vì tỷ lệ hủy chưa tính những ngày đó. Nếu nghi bị phá, gửi các mã đơn này cho Shopee qua kênh hỗ trợ người bán.</p><table class="widefat striped"><thead><tr><th>Tài khoản</th><th class="num">Số đơn</th><th class="num">Giá trị</th><th>Từ ngày</th><th>Đến ngày</th><th>Mã đơn</th></tr></thead><tbody>';
 		$n = 0;
 		foreach ( $rows as $row ) {
 			++$n;

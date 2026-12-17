@@ -2,6 +2,16 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.20.3] – beta
+
+Kiểm tra trên shop thật sau khi lên 0.20.2.
+
+### Fixed
+
+- **Số "Shopee trả về" trong cảnh báo đỏ ở Quảng cáo → Tổng quan thấp hơn thực tế.** Bản trước lấy doanh số cả shop, tính theo tiền người mua trả (đã trừ voucher Shopee), nhân với tỷ lệ Shopee trả tính trên giá bán (chưa trừ voucher). Hai số khác gốc nên ra khoảng 58%, trong khi ở các đơn bình thường shop nhận khoảng 80% tiền người mua trả. Giờ tỷ lệ lấy từ chính tiền người mua trả của các đơn Shopee đã quyết toán, đã tính cả phí sàn lẫn hàng bị trả, và cảnh báo ghi rõ tỷ lệ đó. ROAS hòa vốn không đổi, vì doanh số quảng cáo của Shopee tính trên giá bán.
+- **Số tài khoản đặt rồi hủy ở Tổng quan và ở Đề xuất không khớp nhau.** Tổng quan tính 90 ngày, bỏ 14 ngày gần nhất, còn bảng mã đơn tính 90 ngày đến hôm nay, mà không nơi nào ghi ngày. Giờ Tổng quan ghi rõ từ ngày nào đến ngày nào và vì sao bỏ 14 ngày gần nhất. Bảng mã đơn bắt đầu từ cùng ngày đó và tính đến hôm nay, nên mọi tài khoản ở Tổng quan đều có mã đơn trong bảng.
+- Lời dặn AI nói rõ tỷ lệ Shopee trả tính trên giá bán, không được nhân với doanh số cả shop.
+
 ## [0.20.2] – beta
 
 Kiểm tra trên shop thật sau khi lên 0.20.1.
