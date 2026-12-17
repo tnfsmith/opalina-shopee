@@ -9,6 +9,7 @@
  * @package OpalinaShopeeSync
  */
 
+use Opalina\ShopeeSync\Admin\Admin;
 use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
@@ -212,6 +213,7 @@ $plugin = Plugin::instance();
 $fake   = new Opl_Smoke_Ads();
 remove_all_filters( 'pre_http_request' );
 add_filter( 'pre_http_request', [ $fake, 'http' ], 10, 3 );
+( new Admin( $plugin ) )->register();
 $prefix  = $wpdb->prefix . 'opl_shopee_';
 $shop_id = $plugin->report_shop_id();
 opl_smoke_is( '9', get_option( 'opl_shopee_db_version' ), 'CSDL phiên bản 9' );
