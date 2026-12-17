@@ -162,6 +162,18 @@ final class CostTest extends TestCase {
 		$this->assertSame( [ 0.2, 0.5 ], [ round( (float) $shop['kept'], 3 ), round( (float) $shop['kept_orders'], 3 ) ], 'Đơn hủy là đơn to: theo tiền chỉ giữ 20%.' );
 		$this->assertSame( 7.3, round( 1 / (float) $cheap->best_margin(), 2 ), 'Giá vốn bằng 0 vẫn phải đạt ROAS 7,30 mới hòa: 0,2 × (0,7 − 1,5% đóng gói).' );
 		$this->assertNull( ( new ShopEconomics( self::book(), [ 'orders' => 3, 'cancelled' => 0, 'revenue' => 1, 'paid_out' => 1, 'settled' => 1, 'settled_revenue' => 1 ], [] ) )->best_margin(), 'Ít đơn thì chưa nói.' );
+		$this->assertSame( [ 'accounts' => 0, 'orders' => 0, 'revenue' => 0 ], $cheap->skipped() );
+	}
+
+	/** Tài khoản chỉ đặt rồi hủy được kể riêng; số đơn của chúng đã bị Queries bỏ ra trước. */
+	public function test_repeat_cancellers_are_told_apart(): void {
+		$skip = [
+			777 => [ 'orders' => 4, 'revenue' => 4 * 925000000 ],
+			778 => [ 'orders' => 3, 'revenue' => 3 * 925000000 ],
+		];
+		$shop = new ShopEconomics( self::book(), [ 'orders' => 100, 'cancelled' => 50, 'revenue' => 50 * 100000000, 'placed_revenue' => 250 * 100000000, 'paid_out' => 35 * 100000000, 'settled' => 50, 'settled_revenue' => 50 * 100000000 ], [], $skip );
+		$this->assertSame( [ 'accounts' => 2, 'orders' => 7, 'revenue' => 7 * 925000000 ], $shop->skipped() );
+		$this->assertSame( 0.2, round( (float) $shop->shop()['kept'], 3 ), 'Tỷ lệ giữ lại chỉ tính từ số đơn đã truyền vào.' );
 	}
 
 	public function test_the_break_even_roas(): void {

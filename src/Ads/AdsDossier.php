@@ -232,6 +232,14 @@ final class AdsDossier {
 		if ( $cancels ) {
 			$out['cancellations_90d'] = $cancels;
 		}
+		$skip = $this->economics->skipped();
+		if ( $skip['orders'] > 0 ) {
+			$out['repeat_cancellers'] = [
+				'accounts' => $skip['accounts'],
+				'orders'   => $skip['orders'],
+				'revenue'  => self::dong( $skip['revenue'] ),
+			];
+		}
 		foreach ( $sums as $name => $rows ) {
 			$out[ $name ] = $this->numbers( $rows[ AdsRepository::SHOP ] ?? [], 0 );
 		}

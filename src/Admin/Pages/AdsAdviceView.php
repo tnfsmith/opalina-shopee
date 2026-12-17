@@ -16,7 +16,11 @@ use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
+use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Reports\Queries;
+use Opalina\ShopeeSync\Support\Money;
+use Opalina\ShopeeSync\Support\Time;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -294,11 +298,30 @@ final class AdsAdviceView {
 			'system'  => 'Hệ thống Shopee',
 			'unknown' => 'Không rõ',
 		];
-		echo '<div class="opl-card"><h2>Đơn bị hủy trong 90 ngày</h2><p>Shopee tính cả các đơn này vào doanh số quảng cáo. Biết vì sao khách hủy giúp giảm hủy, đáng tiền hơn tăng quảng cáo.</p><table class="widefat striped"><thead><tr><th>Ai hủy</th><th>Lý do</th><th class="num">Số đơn</th><th class="num">Giá trị</th></tr></thead><tbody>';
+		echo '<div class="opl-card"><h2>Đơn bị hủy trong 90 ngày</h2><p>Đơn bị hủy mà khách đến từ quảng cáo thì Shopee vẫn tính vào doanh số quảng cáo. Biết vì sao khách hủy giúp giảm hủy, đáng tiền hơn tăng quảng cáo.</p><table class="widefat striped"><thead><tr><th>Ai hủy</th><th>Lý do</th><th class="num">Số đơn</th><th class="num">Giá trị</th></tr></thead><tbody>';
 		foreach ( $rows as $row ) {
 			echo '<tr><td>' . esc_html( $who[ $row['by'] ] ?? $row['by'] ) . '</td><td>' . esc_html( $row['reason'] ) . '</td><td class="num">' . (int) $row['orders'] . '</td><td class="num">' . esc_html( AdsEvidence::show( $row['revenue'], '₫' ) ) . '</td></tr>';
 		}
-		echo '</tbody></table></div>';
+		echo '</tbody></table>';
+		$this->repeat_cancellers();
+		echo '</div>';
+	}
+
+	/** Accounts that order and cancel again and again: their order codes, for a report to Shopee. */
+	private function repeat_cancellers(): void {
+		$now  = time();
+		$rows = ( new Queries( $this->plugin->report_shop_id() ) )->repeat_cancellers( $now - 90 * DAY_IN_SECONDS, $now );
+		if ( ! $rows ) {
+			return;
+		}
+		$name = Caps::can_view_buyer();
+		echo '<h3>Tài khoản đặt rồi hủy liên tục</h3><p>Mỗi tài khoản dưới đây hủy từ ' . (int) Queries::REPEAT_CANCELS . ' đơn trở lên và không nhận đơn nào. Plugin không tính các đơn này vào tỷ lệ hủy và ROAS hòa vốn. Nếu nghi bị phá, gửi các mã đơn này cho Shopee qua kênh hỗ trợ người bán.</p><table class="widefat striped"><thead><tr><th>Tài khoản</th><th class="num">Số đơn</th><th class="num">Giá trị</th><th>Từ ngày</th><th>Đến ngày</th><th>Mã đơn</th></tr></thead><tbody>';
+		$n = 0;
+		foreach ( $rows as $row ) {
+			++$n;
+			echo '<tr><td>' . esc_html( $name && '' !== $row['username'] ? $row['username'] : 'Tài khoản ' . $n ) . '</td><td class="num">' . (int) $row['orders'] . '</td><td class="num">' . esc_html( Money::format( $row['revenue'] ) ) . '</td><td>' . esc_html( Time::format( $row['first'], 'd/m/Y' ) ) . '</td><td>' . esc_html( Time::format( $row['last'], 'd/m/Y' ) ) . '</td><td class="opl-muted">' . esc_html( implode( ', ', $row['order_sns'] ) ) . '</td></tr>';
+		}
+		echo '</tbody></table>';
 	}
 
 	/** Products worth advertising, by fixed rules. */

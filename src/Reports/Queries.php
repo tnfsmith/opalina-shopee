@@ -22,6 +22,9 @@ final class Queries {
 	/** Đơn không tính vào doanh thu. */
 	const EXCLUDED_STATUSES = [ 'UNPAID', 'CANCELLED' ];
 
+	/** Một tài khoản hủy từng này đơn trở lên mà không mua đơn nào thì không phải khách thật. */
+	const REPEAT_CANCELS = 3;
+
 	const ORDER_STATUSES = [
 		'UNPAID'             => 'Chờ thanh toán',
 		'READY_TO_SHIP'      => 'Chờ lấy hàng',
@@ -261,15 +264,18 @@ final class Queries {
 	/**
 	 * What became of the orders of a period: how many were cancelled, and what Shopee paid out for the goods.
 	 *
+	 * @param int[] $skip_buyers Buyers whose orders do not count, see repeat_cancellers().
 	 * @return array{orders:int,cancelled:int,revenue:int,placed_revenue:int,paid_out:int,settled:int,settled_revenue:int} Amounts in minor
 	 *         units; revenue is the price of the goods that were not cancelled, placed_revenue of every order.
 	 */
-	public function order_economics( int $from, int $to ): array {
+	public function order_economics( int $from, int $to, array $skip_buyers = [] ): array {
 		global $wpdb;
 		$o    = Tables::name( 'orders' );
 		$i    = Tables::name( 'order_income' );
 		$oi   = Tables::name( 'order_items' );
 		$gone = "o.order_status IN ('CANCELLED','IN_CANCEL')";
+		$ids  = array_filter( array_map( 'intval', $skip_buyers ) );
+		$skip = $ids ? ' AND (o.buyer_user_id IS NULL OR o.buyer_user_id NOT IN (' . implode( ',', $ids ) . '))' : '';
 		$row  = (array) $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT COUNT(*) AS orders,
@@ -281,7 +287,7 @@ final class Queries {
 					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE COALESCE(x.revenue,0) END) AS settled_revenue
 				FROM {$o} o LEFT JOIN {$i} i ON i.shop_id = o.shop_id AND i.order_sn = o.order_sn
 				LEFT JOIN (SELECT order_sn, SUM(COALESCE(discounted_price,0) * quantity) AS revenue FROM {$oi} WHERE shop_id = %d GROUP BY order_sn) x ON x.order_sn = o.order_sn
-				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status <> 'UNPAID'",
+				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status <> 'UNPAID'{$skip}",
 				$this->shop_id,
 				$this->shop_id,
 				$from,
@@ -298,6 +304,65 @@ final class Queries {
 			'settled'         => (int) ( $row['settled'] ?? 0 ),
 			'settled_revenue' => (int) ( $row['settled_revenue'] ?? 0 ),
 		];
+	}
+
+	/**
+	 * Buyers who cancelled at least REPEAT_CANCELS orders in a period and have no order that was not cancelled: not demand that
+	 * ads or prices can win. Their orders would make the shop look as if most of what it sells gets cancelled.
+	 *
+	 * @return array<int,array{username:string,orders:int,revenue:int,first:int,last:int,order_sns:string[]}> buyer_user_id => orders,
+	 *         most money first; revenue in minor units.
+	 */
+	public function repeat_cancellers( int $from, int $to ): array {
+		global $wpdb;
+		$o    = Tables::name( 'orders' );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT buyer_user_id, buyer_username, order_sn, order_status, COALESCE(total_amount,0) AS total, create_time FROM {$o}
+				WHERE shop_id = %d AND order_status <> 'UNPAID' AND buyer_user_id IN (
+					SELECT buyer_user_id FROM {$o} WHERE shop_id = %d AND create_time BETWEEN %d AND %d AND buyer_user_id > 0 AND order_status IN ('CANCELLED','IN_CANCEL')
+					GROUP BY buyer_user_id HAVING COUNT(*) >= %d
+				) ORDER BY create_time",
+				$this->shop_id,
+				$this->shop_id,
+				$from,
+				$to,
+				self::REPEAT_CANCELS
+			),
+			ARRAY_A
+		);
+		$out  = [];
+		$kept = [];
+		foreach ( (array) $rows as $row ) {
+			$id = (int) $row['buyer_user_id'];
+			if ( ! in_array( $row['order_status'], [ 'CANCELLED', 'IN_CANCEL' ], true ) ) {
+				$kept[ $id ] = true; // Từng nhận hàng, lúc nào cũng được: khách thật.
+				continue;
+			}
+			if ( (int) $row['create_time'] < $from || (int) $row['create_time'] > $to ) {
+				continue;
+			}
+			$out[ $id ]                = $out[ $id ] ?? [
+				'username'  => (string) $row['buyer_username'],
+				'orders'    => 0,
+				'revenue'   => 0,
+				'first'     => (int) $row['create_time'],
+				'last'      => 0,
+				'order_sns' => [],
+			];
+			$out[ $id ]['orders']     += 1;
+			$out[ $id ]['revenue']    += (int) $row['total'];
+			$out[ $id ]['last']        = (int) $row['create_time'];
+			$out[ $id ]['order_sns'][] = (string) $row['order_sn'];
+		}
+		$out = array_diff_key( $out, $kept );
+		uasort(
+			$out,
+			static function ( array $a, array $b ): int {
+				return $b['revenue'] <=> $a['revenue'];
+			}
+		);
+		return $out;
 	}
 
 	/**

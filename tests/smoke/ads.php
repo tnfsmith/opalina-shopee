@@ -250,6 +250,17 @@ for ( $i = 0; $i < 332; $i++ ) {
 		$wpdb->insert( $prefix . 'order_income', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'escrow_amount' => (int) ( $price * 0.85 ) ] );
 	}
 }
+// Một người dùng 2 tài khoản đặt đơn to rồi hủy hết (trong khoảng tính tỷ lệ hủy). Gần đây: một khách hủy 2 lần, một
+// khách cũ hủy 3 lần nhưng có mua thật; hai khách này không bị coi là phá.
+foreach ( [ [ 777, 4, 20 ], [ 778, 3, 20 ], [ 780, 2, 5 ], [ 1001, 3, 5 ] ] as [ $buyer, $cancelled, $ago ] ) {
+	for ( $k = 0; $k < $cancelled; $k++ ) {
+		$at  = time() - ( $ago + $k ) * 86400 - $buyer;
+		$sn  = 'PHA' . $buyer . $k;
+		$big = $ago > 14;
+		$wpdb->insert( $prefix . 'orders', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'order_status' => 'CANCELLED', 'cancel_by' => 'buyer', 'cancel_reason' => 'Need to Modify Order', 'total_amount' => $big ? 5 * 185000000 : 69000000, 'create_time' => $at, 'update_time' => $at, 'buyer_user_id' => $buyer, 'buyer_username' => 'pha_' . $buyer ] );
+		$wpdb->insert( $prefix . 'order_items', [ 'shop_id' => $shop_id, 'order_sn' => $sn, 'item_id' => $big ? 2003 : 2004, 'item_name' => $goods[ $big ? 2003 : 2004 ][0], 'sku' => $goods[ $big ? 2003 : 2004 ][1], 'quantity' => $big ? 5 : 1, 'original_price' => $big ? 185000000 : 69000000, 'discounted_price' => $big ? 185000000 : 69000000 ] );
+	}
+}
 update_option( 'opl_shopee_costs', [ 'parts' => [ 'ring|RG|7|garnet' => '490000', 'ring|RG|7|citrine' => '450000', 'earring|E3|4|moissanite trang' => '280000', 'earring|E3|7|ngoc trai bien' => '360000', 'pendant|PC|6|amethyst' => '250000', 'necklace|NK-PRL-1||' => '740000' ], 'groups' => [], 'packing' => 15000 ] );
 
 /* ---------- Số liệu, sự kiện, gợi ý ---------- */
@@ -460,6 +471,20 @@ foreach ( [ [], [ 'view' => 'campaigns' ], [ 'view' => 'campaign', 'id' => '21' 
 opl_smoke_has( 'tiền đơn đặt bị hủy', opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] ), 'Tổng quan nói rõ Shopee tính cả đơn hủy' );
 opl_smoke_has( 'Đơn bị hủy trong 90 ngày', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Tab Đề xuất có lý do hủy' );
 opl_smoke_is( true, AdsAdvisor::dossier( $plugin )->build()['shop']['break_even_roas_at_least'] > 1, 'Hồ sơ có ROAS hòa vốn tối thiểu' );
+$repeat = ( new \Opalina\ShopeeSync\Reports\Queries( $shop_id ) )->repeat_cancellers( time() - 90 * 86400, time() );
+opl_smoke_is(
+	[ 777 => 4, 778 => 3 ],
+	array_map(
+		static function ( array $row ): int {
+			return count( $row['order_sns'] );
+		},
+		$repeat
+	),
+	'Chỉ tài khoản hủy từ 3 đơn và chưa mua đơn nào mới bị coi là phá'
+);
+opl_smoke_is( [ 2, 7, 64750000 ], array_map( 'intval', array_values( AdsAdvisor::dossier( $plugin )->build()['shop']['repeat_cancellers'] ?? [] ) ), 'Hồ sơ cho AI chỉ có tổng, không tỷ lệ hủy nào tính các đơn này' );
+opl_smoke_has( 'PHA7770', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Tab Đề xuất có mã đơn để báo Shopee' );
+opl_smoke_has( 'tài khoản đặt rồi hủy liên tục', opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] ), 'Tổng quan nói đã bỏ các đơn này' );
 $creds = $plugin->credentials()->get( 'live' );
 opl_smoke_post( 'save_credentials', [ 'env' => 'live', 'partner_id' => (string) $creds['partner_id'], 'push_key' => 'khoa-push-thu' ] );
 opl_smoke_is( [ 'khoa-push-thu', $creds['partner_key'], $creds['access_token'] ], [ $plugin->credentials()->get( 'live' )['push_key'], $plugin->credentials()->get( 'live' )['partner_key'], $plugin->credentials()->get( 'live' )['access_token'] ], 'Lưu Push Partner Key, không đụng khóa khác' );
@@ -471,6 +496,11 @@ $request->set_body( $push );
 delete_option( \Opalina\ShopeeSync\Push\PushController::LAST_PUSH_OPTION );
 rest_do_request( $request );
 opl_smoke_is( 3, (int) ( get_option( \Opalina\ShopeeSync\Push\PushController::LAST_PUSH_OPTION )['code'] ?? 0 ), 'Nhận push ký bằng Push Partner Key' );
+$push = (string) wp_json_encode( [ 'code' => 2, 'shop_id' => $shop_id, 'data' => [] ] );
+$request->set_header( 'Authorization', hash_hmac( 'sha256', \Opalina\ShopeeSync\Push\PushController::url() . '|' . $push, 'khoa-push-thu' ) );
+$request->set_body( $push );
+rest_do_request( $request );
+opl_smoke_is( '', $plugin->credentials()->get( 'live' )['auth_error'], 'Một tin push báo hủy ủy quyền không làm dừng đồng bộ' );
 
 opl_smoke_post( 'agent_token', [ 'op' => 'revoke' ] );
 opl_smoke_is( 401, opl_smoke_mcp( $key, [ 'id' => 1, 'method' => 'ping' ] )->get_status(), 'Thu hồi khóa thì agent hết đọc được' );

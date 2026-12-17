@@ -42,15 +42,24 @@ final class ShopEconomics {
 	/** @var array{cost:?float,known:float} */
 	private $all;
 
+	/** @var array{accounts:int,orders:int,revenue:int} Orders left out of the shares, see Queries::repeat_cancellers(). */
+	private $skipped;
+
 	/**
 	 * @param array{orders:int,cancelled:int,revenue:int,placed_revenue?:int,paid_out:int,settled:int,settled_revenue:int} $orders Queries::order_economics().
 	 * @param array<int,array<string,mixed>>                                                            $sold   Queries::models_sold(): item_id, sku, item_name, model_name, units, revenue.
+	 * @param array<int,array{orders:int,revenue:int}>                                                  $skipped Queries::repeat_cancellers(), already left out of $orders.
 	 */
-	public function __construct( CostBook $book, array $orders, array $sold ) {
-		$this->book = $book;
-		$valid      = $orders['orders'] - $orders['cancelled'];
-		$enough     = $orders['orders'] >= self::MIN_ORDERS;
-		$this->shop = [
+	public function __construct( CostBook $book, array $orders, array $sold, array $skipped = [] ) {
+		$this->book    = $book;
+		$this->skipped = [
+			'accounts' => count( $skipped ),
+			'orders'   => (int) array_sum( array_column( $skipped, 'orders' ) ),
+			'revenue'  => (int) array_sum( array_column( $skipped, 'revenue' ) ),
+		];
+		$valid         = $orders['orders'] - $orders['cancelled'];
+		$enough        = $orders['orders'] >= self::MIN_ORDERS;
+		$this->shop    = [
 			'orders'      => $orders['orders'],
 			'net'         => $enough && $orders['settled'] > 0 && $orders['settled_revenue'] > 0 ? min( 1.0, $orders['paid_out'] / $orders['settled_revenue'] ) : null,
 			// Shopee tính doanh số quảng cáo trên cả đơn sau đó bị hủy, nên phần giữ lại phải tính theo tiền, không theo số đơn.
@@ -58,8 +67,8 @@ final class ShopEconomics {
 			'kept_orders' => $enough ? $valid / $orders['orders'] : null,
 			'order_value' => $valid > 0 ? (int) round( $orders['revenue'] / $valid ) : null,
 		];
-		$sums       = [];
-		$total      = [ 0.0, 0.0, 0.0 ];
+		$sums          = [];
+		$total         = [ 0.0, 0.0, 0.0 ];
 		foreach ( $sold as $row ) {
 			$units   = (int) $row['units'];
 			$revenue = (int) $row['revenue'];
@@ -86,7 +95,17 @@ final class ShopEconomics {
 	public static function load( Queries $queries, CostBook $book, int $now ): self {
 		$to   = $now - self::SKIP_DAYS * DAY_IN_SECONDS;
 		$from = $to - self::DAYS * DAY_IN_SECONDS;
-		return new self( $book, $queries->order_economics( $from, $to ), $queries->models_sold( $from, $to ) );
+		$skip = $queries->repeat_cancellers( $from, $to );
+		return new self( $book, $queries->order_economics( $from, $to, array_keys( $skip ) ), $queries->models_sold( $from, $to ), $skip );
+	}
+
+	/**
+	 * Orders of accounts that only ever cancel, left out of the cancelled share: they are not buyers an ad lost.
+	 *
+	 * @return array{accounts:int,orders:int,revenue:int} Revenue in minor units.
+	 */
+	public function skipped(): array {
+		return $this->skipped;
 	}
 
 	/**
