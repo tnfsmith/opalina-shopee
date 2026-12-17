@@ -258,6 +258,68 @@ final class Queries {
 	}
 
 	/**
+	 * What became of the orders of a period: how many were cancelled, and what Shopee paid out for the goods.
+	 *
+	 * @return array{orders:int,cancelled:int,revenue:int,paid_out:int,settled:int,settled_revenue:int} Amounts in minor units; revenue is the price of the goods.
+	 */
+	public function order_economics( int $from, int $to ): array {
+		global $wpdb;
+		$o    = Tables::name( 'orders' );
+		$i    = Tables::name( 'order_income' );
+		$oi   = Tables::name( 'order_items' );
+		$gone = "o.order_status IN ('CANCELLED','IN_CANCEL')";
+		$row  = (array) $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(*) AS orders,
+					SUM(CASE WHEN {$gone} THEN 1 ELSE 0 END) AS cancelled,
+					SUM(CASE WHEN {$gone} THEN 0 ELSE COALESCE(x.revenue,0) END) AS revenue,
+					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE i.escrow_amount END) AS paid_out,
+					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE 1 END) AS settled,
+					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE COALESCE(x.revenue,0) END) AS settled_revenue
+				FROM {$o} o LEFT JOIN {$i} i ON i.shop_id = o.shop_id AND i.order_sn = o.order_sn
+				LEFT JOIN (SELECT order_sn, SUM(COALESCE(discounted_price,0) * quantity) AS revenue FROM {$oi} WHERE shop_id = %d GROUP BY order_sn) x ON x.order_sn = o.order_sn
+				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status <> 'UNPAID'",
+				$this->shop_id,
+				$this->shop_id,
+				$from,
+				$to
+			),
+			ARRAY_A
+		);
+		return [
+			'orders'          => (int) ( $row['orders'] ?? 0 ),
+			'cancelled'       => (int) ( $row['cancelled'] ?? 0 ),
+			'revenue'         => (int) ( $row['revenue'] ?? 0 ),
+			'paid_out'        => (int) ( $row['paid_out'] ?? 0 ),
+			'settled'         => (int) ( $row['settled'] ?? 0 ),
+			'settled_revenue' => (int) ( $row['settled_revenue'] ?? 0 ),
+		];
+	}
+
+	/**
+	 * Units and sales of every variation in a period.
+	 *
+	 * @return array<int,array<string,mixed>> item_id, model_id, item_name, model_name, sku, units, revenue.
+	 */
+	public function models_sold( int $from, int $to ): array {
+		global $wpdb;
+		$o  = Tables::name( 'orders' );
+		$oi = Tables::name( 'order_items' );
+		$ex = self::excluded_sql();
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT oi.item_id, oi.model_id, MAX(oi.item_name) AS item_name, MAX(oi.model_name) AS model_name, MAX(oi.sku) AS sku, SUM(oi.quantity) AS units, SUM(COALESCE(oi.discounted_price,0) * oi.quantity) AS revenue
+				FROM {$oi} oi JOIN {$o} o ON o.shop_id = oi.shop_id AND o.order_sn = oi.order_sn
+				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status NOT IN ({$ex}) GROUP BY oi.item_id, oi.model_id",
+				$this->shop_id,
+				$from,
+				$to
+			),
+			ARRAY_A
+		);
+	}
+
+	/**
 	 * What every product sold, whatever brought the buyer.
 	 *
 	 * @return array<int,array{orders:int,units:int,revenue:int}> item_id => sums.

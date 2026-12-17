@@ -200,6 +200,7 @@
 		counters();
 		submitOnChange();
 		aiTest();
+		costShares();
 		var boxes = document.querySelectorAll( '.opl-chart[data-chart]' );
 		Array.prototype.forEach.call( boxes, function ( box ) {
 			var data;
@@ -309,6 +310,25 @@
 				button.disabled = false;
 				show( rows );
 			} );
+		} );
+	}
+
+	/** Ô giá vốn: gõ số tiền thì thấy ngay bằng bao nhiêu phần trăm giá bán. */
+	function costShares() {
+		Array.prototype.forEach.call( document.querySelectorAll( '[data-opl-cost]' ), function ( field ) {
+			var price = parseFloat( field.getAttribute( 'data-opl-cost' ) ) || 0;
+			var note = document.createElement( 'span' );
+			note.className = 'opl-cost__share';
+			field.parentNode.appendChild( note );
+			function show() {
+				var text = field.value.replace( /[\s₫]/g, '' );
+				var amount = /%$/.test( text ) ? 0 : parseInt( text.replace( /\D/g, '' ), 10 ) * ( /k$/i.test( text ) ? 1000 : 1 );
+				var share = price > 0 && amount > 100 ? Math.round( amount * 100 / price ) : 0;
+				note.textContent = share ? ' · vốn ' + share + '%' : '';
+				note.classList.toggle( 'opl-bad', share >= 100 );
+			}
+			field.addEventListener( 'input', show );
+			show();
 		} );
 	}
 

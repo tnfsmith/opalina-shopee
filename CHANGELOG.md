@@ -2,6 +2,26 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.19.0] – beta
+
+Giai đoạn 2 của `docs/PLAN-QUANG-CAO.md`: biết chiến dịch nào lãi, chiến dịch nào lỗ. Vẫn chỉ đọc.
+
+### Added
+
+- Tab **Quảng cáo → Giá vốn**: khung nhập theo nhóm hàng dựng từ sản phẩm đang bán trên website, mỗi dòng một kiểu và cỡ, mỗi cột một loại đá. Nhận số tiền hoặc phần trăm; ô trống lấy phần trăm chung của khung. Combo tự cộng mặt và dây, một chiếc bông tai tính nửa đôi, mọi size nhẫn như nhau.
+- **Kiểm tra lại từng sản phẩm**: giá bán, giá vốn, cách tính, sản phẩm nào còn thiếu.
+- **ROAS hòa vốn** của từng sản phẩm, từ giá vốn, tiền Shopee thực trả và tỷ lệ hủy đơn thật của shop.
+- **Lãi sau quảng cáo** ở Tổng quan, Chiến dịch, Sản phẩm.
+- **Nhận định** cho từng chiến dịch (Đang học, Đốt tiền, Đang lỗ, Gần hòa vốn, Có lãi…) kèm lý do và việc nên làm, theo quy tắc cố định và chỉ trên ngày đã chốt số.
+
+### Security
+
+- Giá vốn, lãi lỗ và nhận định chỉ người quản trị xem được.
+
+### Tests
+
+- `CostTest` với 33 sản phẩm thật của website: mọi phân loại đều nhận ra kiểu, đá, cỡ.
+
 ## [0.18.0] – beta
 
 Quảng cáo Shopee, giai đoạn 1 của `docs/PLAN-QUANG-CAO.md`. Chỉ đọc, mặc định tắt.

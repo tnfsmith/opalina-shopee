@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Admin\Admin;
 use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Admin\Pages\CostForm;
 use Opalina\ShopeeSync\Admin\Pages\FinancePage;
 use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
 use Opalina\ShopeeSync\Admin\Pages\ProductsPage;
@@ -21,6 +22,8 @@ use Opalina\ShopeeSync\Admin\Pages\SyncPage;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ShopeeWriter;
+use Opalina\ShopeeSync\Costs\CostBook;
+use Opalina\ShopeeSync\Costs\ShopEconomics;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Sync\ProductSync;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -776,6 +779,42 @@ $html = opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '11' ] );
 opl_smoke_has( '<td>100.000 ₫</td><td>120.000 ₫</td>', $html, 'Ghi lại ngân sách cũ và mới' );
 opl_smoke_has( 'nhẫn ngọc trai (broad, 1.200 ₫)', opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '12' ] ), 'Hiện từ khóa và giá thầu' );
 opl_smoke_has( 'GMV Max toàn shop, 28 ngày', opl_smoke_page( $ads_page, [ 'view' => 'products' ] ), 'Có số từng sản phẩm của GMV Max' );
+
+/* ---------- Giá vốn theo nhóm ---------- */
+
+$html = opl_smoke_page( $ads_page, [ 'view' => 'costs' ] );
+opl_smoke_has( 'name="cost[pendant|PC|6|amethyst]"', $html, 'Khung giá vốn dựng từ sản phẩm và thuộc tính của website' );
+opl_smoke_post( 'costs', [ 'cost' => [ 'pendant|PC|6|amethyst' => '180k', 'chain|kem||' => '60.000', 'ring|RG|7|ngoc trai bien' => '250' ], 'group' => [ 'ring' => '40%' ], 'packing' => '15.000' ] );
+opl_smoke_is( '180000', get_option( 'opl_shopee_costs' )['parts']['pendant|PC|6|amethyst'], 'Lưu giá vốn' );
+$html = opl_smoke_page( $ads_page, [ 'view' => 'costs' ] );
+opl_smoke_has( 'value="180.000"', $html, 'Hiện lại giá vốn đã lưu' );
+opl_smoke_has( 'Mặt 4 cánh hoa 6 li Amethyst + Dây bán kèm mặt', $html, 'Combo cộng mặt và dây' );
+opl_smoke_has( 'chưa đủ 10 đơn', $html, 'Ít đơn thì nói chưa tính được' );
+$html = opl_smoke_page( $ads_page, [ 'view' => 'campaigns' ] );
+opl_smoke_has( 'Nhận định', $html, 'Bảng chiến dịch có nhận định' );
+
+/** Trang giá vốn với sản phẩm thật của website, để xem giao diện ở cỡ thật. */
+final class Opl_Smoke_Costs {
+
+	public function render(): void {
+		$products = [];
+		foreach ( json_decode( file_get_contents( __DIR__ . '/../fixtures/website-products.json' ), true ) as $i => $row ) {
+			$units = [];
+			foreach ( $row['options'] ? $row['options'] : [ '' ] as $option ) {
+				$price   = 0 !== strpos( $row['sku'], 'OPL-P' ) ? ( false !== strpos( $option, 'chiếc' ) ? $row['min'] : $row['max'] ) : ( 'Dây' === $option ? $row['min'] : ( false !== strpos( $option, 'Combo' ) ? $row['max'] : $row['max'] - $row['min'] ) );
+				$units[] = [ 'id' => $i, 'sku' => $row['options'] ? '' : $row['sku'], 'name' => $option, 'price' => 100 * $price, 'stock' => 1 ];
+			}
+			$products[ $i ] = [ 'id' => $i, 'name' => $row['name'], 'sku' => $row['sku'], 'status' => 'publish', 'variable' => (bool) $row['options'], 'stone' => $row['stone'], 'stone_size' => $row['size'], 'units' => $units ];
+		}
+		$book = new CostBook( $products, [ 'parts' => [ 'ring|RG|7|garnet' => '800000', 'ring|RG|7|moissanite trang' => '1300000', 'pendant|PC|6|garnet' => '600000', 'chain|kem|45|' => '90000' ], 'groups' => [ 'ring' => '40%', 'pendant' => '35%', 'necklace' => '45%' ], 'packing' => 15000 ] );
+		$sold = [ [ 'item_id' => 1, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => '', 'model_name' => 'Size 9', 'units' => 40, 'revenue' => 40 * 180000000 ], [ 'item_id' => 2, 'sku' => '', 'item_name' => 'Không rõ', 'model_name' => '', 'units' => 5, 'revenue' => 5 * 100000000 ] ];
+		echo '<div class="wrap opl-shopee">';
+		( new CostForm( $book, new ShopEconomics( $book, [ 'orders' => 50, 'cancelled' => 4, 'revenue' => 46 * 165000000, 'paid_out' => 46 * 140000000, 'settled' => 46, 'settled_revenue' => 46 * 165000000 ], $sold ) ) )->render();
+		echo '</div>';
+	}
+}
+opl_smoke_has( 'Nụ 4 cánh hoa 4 li', opl_smoke_page( new Opl_Smoke_Costs() ), 'Trang giá vốn với sản phẩm thật' );
+
 opl_smoke_post( 'ads_settings', [ 'go' => 'save', 'ads_cap_day' => '200.000', 'ads_cap_month' => '' ] );
 opl_smoke_is( [ 200000, 0, true ], [ $plugin->settings()->get( 'ads_cap_day' ), $plugin->settings()->get( 'ads_cap_month' ), $plugin->settings()->get( 'ads_sync' ) ], 'Lưu hạn mức, không đụng công tắc' );
 opl_smoke_has( 'Đã lấy xong', opl_smoke_page( $ads_page, [ 'view' => 'setup' ] ), 'Lịch sử 6 tháng đã lấy xong' );

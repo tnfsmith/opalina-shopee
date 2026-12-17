@@ -1,0 +1,225 @@
+<?php
+/**
+ * Cost prices per group, break-even ROAS and the verdict about a campaign. The products are those of opalina.vn in
+ * December 2026 (tests/fixtures/website-products.json, public data).
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Tests\Unit;
+
+use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Ads\AdsVerdict;
+use Opalina\ShopeeSync\Costs\CostBook;
+use Opalina\ShopeeSync\Costs\CostParts;
+use Opalina\ShopeeSync\Costs\ShopEconomics;
+use PHPUnit\Framework\TestCase;
+
+final class CostTest extends TestCase {
+
+	protected function setUp(): void {
+		$GLOBALS['opl_test_options'] = [];
+	}
+
+	protected function tearDown(): void {
+		$GLOBALS['opl_test_options'] = [];
+	}
+
+	/**
+	 * @return array<int,array<string,mixed>> As CostBook gets them.
+	 */
+	private static function products(): array {
+		$out = [];
+		foreach ( (array) json_decode( (string) file_get_contents( dirname( __DIR__ ) . '/fixtures/website-products.json' ), true ) as $i => $row ) {
+			$units = [];
+			foreach ( $row['options'] ? $row['options'] : [ '' ] as $n => $option ) {
+				$units[] = [ 'id' => 100 * $i + $n, 'sku' => $row['options'] ? '' : $row['sku'], 'name' => $option, 'price' => 100 * self::price( $row, $option ), 'stock' => 1 ];
+			}
+			$out[ $i + 1 ] = [ 'id' => $i + 1, 'name' => $row['name'], 'sku' => $row['sku'], 'status' => 'publish', 'variable' => (bool) $row['options'], 'stone' => $row['stone'], 'stone_size' => $row['size'], 'units' => $units ];
+		}
+		return $out;
+	}
+
+	/** Website chỉ công khai giá thấp nhất và cao nhất: dây là giá thấp, combo là giá cao, mặt là phần chênh. */
+	private static function price( array $row, string $option ): int {
+		if ( 0 === strpos( $row['sku'], 'OPL-P' ) ) {
+			return 'Dây' === $option ? $row['min'] : ( false !== strpos( $option, 'Combo' ) ? $row['max'] : $row['max'] - $row['min'] );
+		}
+		return false !== strpos( $option, 'chiếc' ) ? $row['min'] : $row['max'];
+	}
+
+	public function test_every_piece_of_the_website_is_recognised(): void {
+		$book  = new CostBook( self::products(), [] );
+		$units = $book->units();
+		$this->assertCount( 33, self::products() );
+		$this->assertGreaterThan( 120, count( $units ) );
+		foreach ( $units as $unit ) {
+			$this->assertNotSame( [], $unit['parts'], $unit['name'] . ' / ' . $unit['option'] );
+			foreach ( array_keys( $unit['parts'] ) as $key ) {
+				$this->assertNotSame( CostParts::OTHER, CostParts::split( $key )[0], $unit['name'] );
+			}
+		}
+		$frames = $book->frames();
+		$this->assertSame( [ 'ring', 'earring', 'pendant', 'necklace', 'chain' ], array_keys( $frames ) );
+		$this->assertSame( [ 'Nhẫn 7 li' ], array_values( $frames['ring']['rows'] ) );
+		$this->assertSame( [ 'Amethyst', 'Citrine', 'Garnet', 'Moissanite Trắng', 'Moissanite Xanh Lá' ], array_values( $frames['ring']['stones'] ) );
+		$this->assertSame( [ 'Nụ trơn 4 li', 'Nụ trơn 5 li', 'Nụ 4 cánh hoa 4 li' ], array_values( $frames['earring']['rows'] ) );
+		$this->assertSame( [ 'Một viên đá 4 li', 'Một viên đá 5 li', '3 cánh hoa 4 li', '4 cánh hoa 6 li' ], array_values( $frames['pendant']['rows'] ) );
+		$this->assertCount( 3, $frames['necklace']['rows'], 'Mỗi mẫu dây ngọc trai một dòng.' );
+		$this->assertSame( [ 'Dây bán kèm mặt, không ghi độ dài', 'Dây bán kèm mặt 42cm', 'Dây bán kèm mặt 45cm', 'Dây mắc xích 42cm' ], array_slice( array_values( $frames['chain']['rows'] ), 0, 4 ) );
+		$this->assertContains( 'Dây mắc xích 45cm', $frames['chain']['rows'] );
+		$cells = 0;
+		foreach ( $frames as $frame ) {
+			foreach ( $frame['cells'] as $row ) {
+				$cells += count( $row );
+			}
+		}
+		$this->assertLessThan( 45, $cells, 'Khung phải đủ gọn để nhập trong một lần.' );
+	}
+
+	public function test_what_a_piece_is_made_of(): void {
+		$parts = new CostParts();
+		foreach ( [
+			[ 'OPL-PC-GAR-6-C42', '', '', [ 'pendant|PC|6|garnet' => 1.0, 'chain|kem|42|' => 1.0 ] ],
+			[ 'OPL-PC-GAR-6-C', '', '', [ 'pendant|PC|6|garnet' => 1.0, 'chain|kem|45|' => 1.0 ] ],
+			[ 'OPL-PC-GAR-6', 'Mặt Dây Garnet', 'Combo (Mặt + Dây 42cm)', [ 'pendant|PC|6|garnet' => 1.0, 'chain|kem|42|' => 1.0 ] ],
+			[ 'OPL-PC-GAR-6-M', '', '', [ 'pendant|PC|6|garnet' => 1.0 ] ],
+			[ 'OPL-PC-GAR-6-D', '', '', [ 'chain|kem||' => 1.0 ] ],
+			[ 'OPL-PP-MSW-5', '', 'Mặt dây 4 li', [ 'pendant|PP|4|moissanite trang' => 1.0 ] ],
+			[ 'OPL-PP-MSW-5', '', 'Combo (Mặt 4 li + Dây)', [ 'pendant|PP|4|moissanite trang' => 1.0, 'chain|kem||' => 1.0 ] ],
+			[ 'OPL-E3-MSG-4-CHIEC5', '', '', [ 'earring|E3|5|moissanite xanh la' => 0.5 ] ],
+			[ 'OPL-E3-MSG-4', '', '1 đôi 5 li', [ 'earring|E3|5|moissanite xanh la' => 1.0 ] ],
+			[ 'OPL-RG-GAR-7-S12', '', 'Size 12', [ 'ring|RG|7|garnet' => 1.0 ] ],
+			[ 'OPL-NK-PRL-2', '', '', [ 'necklace|NK-PRL-2||' => 1.0 ] ],
+			[ 'OPL-CH-MXCB', '', 'Dây chấm bi 45cm', [ 'chain|cham bi|45|' => 1.0 ] ],
+			// Bài Shopee: SKU trống hoặc của sản phẩm khác, phân loại nói rõ loại đá.
+			[ '', 'Mặt dây chuyền 4 cánh hoa đá Garnet, Amethyst, Citrine 6 li bạc S925', 'Amethyst,Combo Mặt+Dây 42cm', [ 'pendant|PC|6|amethyst' => 1.0, 'chain|kem|42|' => 1.0 ] ],
+			[ '', 'Nhẫn bạc S925 đá Garnet 7 li', 'Size 10', [ 'ring|RG|7|garnet' => 1.0 ] ],
+			[ '', 'Mặt dây Garnet, Amethyst 6 li', 'Mặt dây', [] ],
+			[ '', 'Nhẫn bạc đính đá', '', [] ],
+			[ '', 'Hộp quà', '', [] ],
+			[ 'OPL-VT-SAP-5-DO', 'Vòng tay', 'Đỏ', [ 'other|VT-SAP-5||' => 1.0 ] ],
+			[ 'SERUM', 'Serum', '', [ 'other|SERUM||' => 1.0 ] ],
+		] as [ $sku, $name, $option, $want ] ) {
+			$this->assertSame( $want, $parts->read( $sku, $name, $option ), $sku . ' / ' . $name . ' / ' . $option );
+		}
+		$this->assertSame( [ 'ring|RG|7|sapphire' => 1.0 ], ( new CostParts( [ [ 'sku' => 'OPL-RG-SAP-7', 'stone' => 'Sapphire' ] ] ) )->read( 'OPL-RG-SAP-7-S9', '', '' ), 'Đá mới được học từ website.' );
+	}
+
+	public function test_what_may_be_typed(): void {
+		foreach ( [ '250.000' => '250000', '250k' => '250000', ' 1.994.000 ₫' => '1994000', '250000' => '250000', '40%' => '40%', '40' => '40%', '37,5 %' => '37.5%', '' => '' ] as $typed => $want ) {
+			$this->assertSame( $want, CostBook::clean( (string) $typed ), (string) $typed );
+		}
+		foreach ( [ '250', '0', 'abc', '120%', '-5000', '25.0000', '<b>' ] as $typed ) {
+			$this->assertNull( CostBook::clean( $typed ), $typed );
+		}
+		$this->assertNull( CostBook::clean( '250000', true ), 'Ô của nhóm chỉ nhận phần trăm.' );
+	}
+
+	public function test_saving_keeps_what_was_not_understood(): void {
+		CostBook::save( [ 'ring|RG|7|garnet' => '700k', 'pendant|PC|6|garnet' => '500.000', 'lạ|x' => '5' ], [ 'ring' => '40' ], '15.000' );
+		$wrong = CostBook::save( [ 'ring|RG|7|garnet' => '700', 'pendant|PC|6|garnet' => '' ], [ 'ring' => 'hai phần' ], '20%' );
+		$this->assertSame( [ '700', 'hai phần', '20%' ], $wrong );
+		$this->assertSame( [ 'parts' => [ 'ring|RG|7|garnet' => '700000' ], 'groups' => [ 'ring' => '40%' ], 'packing' => 15000 ], get_option( CostBook::OPTION ) );
+	}
+
+	private static function book(): CostBook {
+		return new CostBook(
+			self::products(),
+			[
+				'parts'   => [ 'ring|RG|7|garnet' => '800000', 'earring|E3|4|moissanite trang' => '150000', 'pendant|PC|6|garnet' => '600000', 'chain|kem|45|' => '90000', 'chain|kem|42|' => '80000', 'ring|RG|7|citrine' => '50%' ],
+				'groups'  => [ 'ring' => '40%', 'pendant' => '30%' ],
+				'packing' => 15000,
+			]
+		);
+	}
+
+	public function test_costs_add_up(): void {
+		$book = self::book();
+		$cost = static function ( string $sku, string $option = '' ) use ( $book ): ?array {
+			return $book->cost( $book->parts()->read( $sku, '', $option ) );
+		};
+		$this->assertSame( [ 'cost' => 68000000, 'how' => 'Mặt 4 cánh hoa 6 li Garnet + Dây bán kèm mặt 42cm', 'exact' => true ], $cost( 'OPL-PC-GAR-6-C42' ) );
+		$this->assertSame( 9000000, $cost( 'OPL-PC-GAR-6-D' )['cost'], 'Dây không ghi độ dài tính theo loại đắt hơn.' );
+		$this->assertSame( [ 15000000, 7500000 ], [ $cost( 'OPL-E3-MSW-4-DOI4' )['cost'], $cost( 'OPL-E3-MSW-4-CHIEC4' )['cost'] ], 'Một chiếc bằng nửa đôi.' );
+		$this->assertSame( 98100000, $cost( 'OPL-RG-CIT-7-S9' )['cost'], '50% của 1.962.000 ₫.' );
+		$amethyst = $cost( 'OPL-RG-AME-7-S9' );
+		$this->assertSame( [ 77920000, false ], [ $amethyst['cost'], $amethyst['exact'] ], 'Ô trống lấy 40% của nhóm.' );
+		$this->assertStringContainsString( 'theo % của nhóm', $amethyst['how'] );
+		$this->assertNull( $cost( 'OPL-E3-GAR-4' ), 'Nhóm không có phần trăm thì nói là chưa biết, không đoán.' );
+		$this->assertNull( $cost( '' ) );
+		$this->assertSame( 1500000, $book->packing() );
+	}
+
+	private static function economics( array $sold, array $orders = [] ): ShopEconomics {
+		return new ShopEconomics( self::book(), $orders + [ 'orders' => 100, 'cancelled' => 10, 'revenue' => 90 * 100000000, 'paid_out' => 80 * 100000000, 'settled' => 90, 'settled_revenue' => 100 * 100000000 ], $sold );
+	}
+
+	public function test_the_break_even_roas(): void {
+		$sold      = [
+			[ 'item_id' => 1, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'units' => 10, 'revenue' => 10 * 200000000 ],
+			[ 'item_id' => 2, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => '', 'units' => 5, 'revenue' => 5 * 120000000 ],
+			[ 'item_id' => 2, 'sku' => '', 'item_name' => 'Mặt dây', 'model_name' => 'lạ', 'units' => 1, 'revenue' => 120000000 ],
+			[ 'item_id' => 3, 'sku' => '', 'item_name' => 'Không rõ', 'model_name' => '', 'units' => 1, 'revenue' => 100000000 ],
+		];
+		$economics = self::economics( $sold );
+		// Nhẫn: bán 2.000.000, thực nhận 80%, vốn 40%, đóng gói 15.000 trên đơn 1.000.000 = 1,5%, giữ được 90% đơn.
+		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 0.4 - 0.015 ), $economics->margin( 1 ), 1e-9 );
+		$this->assertEqualsWithDelta( 2.886, ShopEconomics::break_even( $economics->margin( 1 ) ), 0.001 );
+		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 0.5 - 0.015 ), $economics->margin( 2 ), 1e-9, 'Phân loại không rõ giá vốn thì không kéo lệch.' );
+		$this->assertNull( $economics->margin( 3 ) );
+		$this->assertStringContainsString( 'chưa biết giá vốn', $economics->missing( 3 ) );
+		$this->assertStringContainsString( 'chưa bán được', $economics->missing( 9 ) );
+		$this->assertSame( 200000000, $economics->price( 1 ) );
+
+		// Tiêu 1 triệu, ra 4 triệu của chính nhẫn và 1 triệu sản phẩm khác.
+		$profit = $economics->profit( [ 'expense' => 100000000, 'gmv' => 500000000, 'direct_gmv' => 400000000 ], 1 );
+		$this->assertSame( (int) round( 400000000 * $economics->margin( 1 ) + 100000000 * $economics->margin() - 100000000 ), $profit );
+		$this->assertNull( $economics->profit( [ 'expense' => 1 ], 3 ) );
+
+		$few = self::economics( $sold, [ 'orders' => 9 ] );
+		$this->assertNull( $few->margin( 1 ) );
+		$this->assertStringContainsString( 'chưa đủ 10 đơn', $few->missing( 1 ) );
+		$this->assertSame( INF, ShopEconomics::break_even( -0.1 ) );
+		$this->assertNull( ShopEconomics::break_even( null ) );
+		$this->assertStringContainsString( 'chưa nhập giá vốn', ( new ShopEconomics( new CostBook( [], [] ), [ 'orders' => 0, 'cancelled' => 0, 'revenue' => 0, 'paid_out' => 0, 'settled' => 0, 'settled_revenue' => 0 ], [] ) )->missing() );
+	}
+
+	private static function judge( array $in ): array {
+		$sum = static function ( int $orders, int $expense, float $roas, int $views = 5000 ): array {
+			return [ 'orders' => $orders, 'expense' => $expense * 100, 'gmv' => (int) ( $expense * 100 * $roas ), 'views' => $views ] + array_fill_keys( AdsMetrics::FIELDS, 0 );
+		};
+		foreach ( [ 'closed' => [ 5, 1000000, 4.0 ], 'recent' => [ 9, 2000000, 4.0 ], 'week' => [ 2, 350000, 4.0 ] ] as $key => $default ) {
+			$in[ $key ] = $sum( ...( $in[ $key ] ?? $default ) );
+		}
+		return AdsVerdict::judge( $in + [ 'status' => 'ongoing', 'age' => 30, 'budget' => 10000000, 'target' => 5.0, 'margin' => 0.4, 'missing' => '', 'price' => 50000000, 'stock_days' => null ] );
+	}
+
+	/** ROAS hòa vốn 2,5, mục tiêu 3,25. */
+	public function test_the_verdict_about_a_campaign(): void {
+		foreach ( [
+			[ [ 'status' => 'paused' ], '', '' ],
+			[ [ 'age' => 3, 'closed' => [ 0, 0, 0.0 ], 'recent' => [ 0, 900000, 0.0 ] ], 'Đang học', 'Để yên đủ 7 ngày' ],
+			[ [ 'recent' => [ 0, 600000, 0.0 ] ], 'Đốt tiền', 'Nên dừng' ],
+			[ [ 'recent' => [ 0, 500000, 0.0 ], 'closed' => [ 0, 200000, 0.0 ] ], 'Chưa đủ dữ liệu', '' ],
+			[ [ 'recent' => [ 0, 500000, 0.0 ], 'margin' => null, 'missing' => 'x' ], 'Đốt tiền', '' ],
+			[ [ 'week' => [ 0, 1000, 0.0, 50 ] ], 'Ít hiển thị', 'hạ ROAS mục tiêu tối đa 20%' ],
+			[ [ 'margin' => null, 'missing' => 'chưa nhập giá vốn' ], 'Chưa rõ lãi lỗ', 'chưa nhập giá vốn' ],
+			[ [ 'margin' => -0.05 ], 'Không nên chạy', '' ],
+			[ [ 'closed' => [ 2, 400000, 4.0 ] ], 'Chưa đủ dữ liệu', 'Mới có 2 đơn' ],
+			[ [ 'closed' => [ 5, 1000000, 2.0 ], 'target' => 2.0 ], 'Đang lỗ', 'lên 2,40' ],
+			[ [ 'closed' => [ 5, 1000000, 2.0 ], 'target' => 3.0 ], 'Đang lỗ', 'lên 3,25' ],
+			[ [ 'closed' => [ 5, 1000000, 2.0 ] ], 'Đang lỗ', 'đã đủ cao mà không đạt' ],
+			[ [ 'closed' => [ 5, 1000000, 2.0 ], 'target' => null ], 'Đang lỗ', 'Giảm giá thầu' ],
+			[ [ 'closed' => [ 5, 1000000, 2.8 ] ], 'Gần hòa vốn', 'ROAS 2,80, hòa vốn 2,50' ],
+			[ [], 'Có lãi', 'Giữ nguyên' ],
+			[ [ 'week' => [ 3, 650000, 4.0 ] ], 'Có lãi', 'lên 120.000 ₫ mỗi ngày' ],
+			[ [ 'week' => [ 3, 650000, 4.0 ], 'stock_days' => 3.4 ], 'Có lãi', 'Tồn chỉ đủ khoảng 3 ngày bán. Nhập thêm hàng' ],
+			[ [ 'budget' => 0 ], 'Có lãi', 'Giữ nguyên' ],
+		] as $i => [ $in, $label, $text ] ) {
+			$verdict = self::judge( $in );
+			$this->assertSame( $label, $verdict['label'], '#' . $i . ' ' . $verdict['text'] );
+			$this->assertStringContainsString( $text, $verdict['text'], '#' . $i );
+		}
+	}
+}
