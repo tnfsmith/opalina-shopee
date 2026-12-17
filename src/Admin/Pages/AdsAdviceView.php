@@ -115,7 +115,7 @@ final class AdsAdviceView {
 			echo '<button type="submit" class="button opl-ai">Phân tích ngay</button></form>';
 		}
 		echo '<p class="description">AI đọc toàn bộ số liệu quảng cáo, doanh số, giá vốn, tồn kho và khuyến mãi của shop, không đọc đơn hàng hay thông tin người mua. Mọi đề xuất phải có căn cứ và được plugin kiểm lại; không đề xuất nào tự áp dụng.';
-		if ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) > $report['created_at'] ) ) {
+		if ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ) {
 			echo '</p><p class="opl-bad">Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] );
 		}
 		echo '</p></div>';

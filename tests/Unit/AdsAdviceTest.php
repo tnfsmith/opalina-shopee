@@ -274,6 +274,7 @@ final class AdsAdviceTest extends TestCase {
 		$this->assertFalse( AdsWriter::matches( $row, 'budget', [ 'budget' => 100000 ] ) );
 		$this->assertTrue( AdsWriter::matches( $row, 'create', [ 'budget' => 120000, 'roas' => 5.5, 'item_id' => 904 ] ) );
 		$this->assertFalse( AdsWriter::matches( $row, 'pause', [ 'status' => 'paused' ] ) );
+		$this->assertSame( [ true, false, false ], [ AdsWriter::matches( $row, 'roas', [ 'roas' => 5.5 ] ), AdsWriter::matches( $row, 'roas', [ 'roas' => 5.6 ] ), AdsWriter::matches( $row, 'roas', [ 'roas' => 5.4 ] ) ] );
 	}
 
 	public function test_gift_days_and_sale_days(): void {

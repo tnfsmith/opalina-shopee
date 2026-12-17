@@ -353,7 +353,7 @@ final class AdsWriter {
 	 */
 	public static function matches( array $row, string $action, array $values, bool $strict = false ): bool {
 		$budget = abs( (int) ( $row['budget'] ?? 0 ) / 100 - (float) ( $values['budget'] ?? 0 ) ) < 1;
-		$roas   = abs( (float) ( $row['roas_target'] ?? 0 ) - (float) ( $values['roas'] ?? 0 ) ) < 0.1;
+		$roas   = abs( (float) ( $row['roas_target'] ?? 0 ) - (float) ( $values['roas'] ?? 0 ) ) < 0.06; // Shopee giữ một số lẻ: 5,5 và 5,6 là hai mức khác nhau.
 		switch ( $action ) {
 			case AdviceGuard::BUDGET:
 				return $budget;
