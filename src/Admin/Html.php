@@ -172,7 +172,7 @@ final class Html {
 		submit_button( 'Xem', 'secondary', '', false );
 		echo ' <span class="opl-presets">';
 		foreach ( $presets as $label => $dates ) {
-			$args = array_merge(
+			$args    = array_merge(
 				$keep,
 				[
 					'from' => $dates[0]->format( 'Y-m-d' ),
