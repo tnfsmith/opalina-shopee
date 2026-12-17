@@ -342,8 +342,8 @@ opl_smoke_is( [ [], AdviceRepository::FRESH ], [ $fake->writes, $store->find( $s
 
 opl_smoke_post( 'ads_settings', [ 'go' => 'save', 'ads_write' => '1' ] );
 opl_smoke_is( false, $plugin->settings()->get( 'ads_write' ), 'Chưa đặt trần thì không bật được quyền ghi' );
-opl_smoke_post( 'ads_settings', [ 'go' => 'save', 'ads_write' => '1', 'ads_cap_day' => '600.000', 'ads_budget_max' => '300.000', 'ads_roas_min' => '2,5' ] );
-opl_smoke_is( [ true, 600000, 2.5 ], [ $plugin->settings()->get( 'ads_write' ), $plugin->settings()->get( 'ads_cap_day' ), $plugin->settings()->get( 'ads_roas_min' ) ], 'Lưu hạn mức và bật quyền ghi' );
+opl_smoke_post( 'ads_settings', [ 'go' => 'save', 'ads_write' => '1', 'ads_cap_day' => '900.000', 'ads_budget_max' => '300.000', 'ads_roas_min' => '2,5' ] );
+opl_smoke_is( [ true, 900000, 2.5 ], [ $plugin->settings()->get( 'ads_write' ), $plugin->settings()->get( 'ads_cap_day' ), $plugin->settings()->get( 'ads_roas_min' ) ], 'Lưu hạn mức và bật quyền ghi' );
 opl_smoke_has( 'Duyệt và áp dụng lên Shopee', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Có nút áp dụng' );
 
 opl_smoke_post( 'ads_advice', [ 'id' => $open['pause']['id'], 'op' => 'apply' ] );
