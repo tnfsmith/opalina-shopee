@@ -5,6 +5,9 @@
  *
  * An order counts for an ad up to 7 days after the click, so the last days are read again every time.
  *
+ * Shopee limits how often the ads API may be asked and does not say how often. So a run is made of steps: what is done
+ * is kept, and after a refusal the rest is read later, each time after a longer wait.
+ *
  * @package OpalinaShopeeSync
  */
 
@@ -22,6 +25,22 @@ final class AdsSync {
 
 	const STATE    = 'ads';
 	const BACKFILL = 'ads_backfill';
+
+	/** Các bước của một lượt, phần cần nhất trước. */
+	const STEPS = [ 'account', 'campaigns', 'days', 'hours' ];
+
+	/** Chỉ lượt đầu của ngày: hôm qua đã đủ 24 giờ, và ngày vừa hết hạn tính đơn có số cuối cùng. */
+	const DAILY_STEPS = [ 'hours_yesterday', 'hours_closed', 'items_short', 'items_long' ];
+
+	/** Lượt bỏ dở quá chừng này giây thì làm lại từ đầu, vì số của hôm nay đã cũ. */
+	const ROUND = 7200;
+
+	/** Bị giới hạn thì chờ chừng này giây, mỗi lần bị tiếp thì gấp đôi. */
+	const WAIT     = 60;
+	const MAX_WAIT = 1800;
+
+	/** Bị giới hạn liền chừng này lần mà không lấy thêm được gì thì ghi nhật ký. */
+	const STUCK = 8;
 
 	/** Số ngày trước hôm nay được đọc lại mỗi lượt: hết hạn tính đơn 7 ngày thì số mới đứng yên. */
 	const REREAD = 8;
@@ -56,6 +75,9 @@ final class AdsSync {
 	/** @var string Y-m-d at the shop. */
 	private $today;
 
+	/** @var int Seconds to wait before going on, 0 = no need to wait. */
+	private $wait = 0;
+
 	public function __construct( Context $ctx, Settings $settings, ?int $now = null ) {
 		$this->ctx      = $ctx;
 		$this->settings = $settings;
@@ -64,55 +86,141 @@ final class AdsSync {
 		$this->today    = Time::format( $this->now, 'Y-m-d' );
 	}
 
+	/** Seconds to wait before the next run() or backfill() after one that returned false; 0 = go on at once. */
+	public function pause(): int {
+		return $this->wait;
+	}
+
 	/**
-	 * @return bool Always true: one run reads everything.
-	 * @throws ApiException On API errors other than a missing permission.
+	 * @param int|null $deadline Stop after the step that passes this time.
+	 * @return bool false = something is left, see pause().
+	 * @throws ApiException On API errors other than a limit or a missing permission.
 	 */
-	public function run(): bool {
+	public function run( ?int $deadline = null ): bool {
+		$this->wait = 0;
 		if ( ! $this->settings->get( 'ads_sync' ) ) {
 			return true;
 		}
-		try {
-			$this->read();
-		} catch ( ApiException $e ) {
-			if ( ! AdsProbe::is_denied( $e ) ) {
-				throw $e;
-			}
-			$this->switch_off( $e );
-			return true;
+		$state = $this->ctx->state( self::STATE );
+		$round = is_array( $state['round'] ?? null ) ? $state['round'] : [];
+		if ( ( $round['day'] ?? '' ) !== $this->today || $this->now - (int) $round['at'] > self::ROUND ) {
+			$round = [
+				'day'  => $this->today,
+				'at'   => $this->now,
+				'done' => [],
+			];
 		}
+		$daily = ( $state['full_day'] ?? '' ) !== $this->today;
+		$left  = array_values( array_diff( array_merge( self::STEPS, $daily ? self::DAILY_STEPS : [] ), $round['done'] ) );
+		try {
+			foreach ( $left as $i => $step ) {
+				$state           = $this->step( $step, $state );
+				$round['done'][] = $step;
+				$state['round']  = $round;
+				$state           = self::unlimited( $state );
+				$this->ctx->save_state( self::STATE, $state );
+				if ( null !== $deadline && time() >= $deadline && $i < count( $left ) - 1 ) {
+					return false;
+				}
+			}
+		} catch ( ApiException $e ) {
+			if ( $e->is_rate_limited() ) {
+				$this->limited( self::STATE, $state, $e );
+				return false;
+			}
+			if ( AdsProbe::is_denied( $e ) ) {
+				$this->switch_off( $e );
+				return true;
+			}
+			throw $e;
+		}
+		if ( $daily ) {
+			AdsRepository::prune( $this->today );
+		}
+		$state['full_day'] = $this->today;
+		$state['round']    = [];
+		$this->ctx->save_state( self::STATE, $state );
 		$this->alerts();
 		return true;
 	}
 
 	/**
+	 * @param array<string,mixed> $state State.
+	 * @return array<string,mixed> New state.
 	 * @throws ApiException On API errors.
 	 */
-	private function read(): void {
-		$api              = $this->ctx->api;
-		$state            = $this->ctx->state( self::STATE );
-		$state['balance'] = (int) Money::minor_or_null( $api->ads_balance() );
-		$state            = array_merge( $state, $api->ads_toggles() );
-		$ids              = $this->campaigns();
-		$this->days( $ids, AdsMetrics::shift( $this->today, -self::REREAD ), $this->today );
-
-		$this->hours( $this->today );
-		if ( ( $state['full_day'] ?? '' ) !== $this->today ) {
-			// Lượt đầu của ngày: hôm qua đã đủ 24 giờ, và ngày vừa hết hạn tính đơn có số cuối cùng.
-			$this->hours( AdsMetrics::shift( $this->today, -1 ) );
-			$this->hours( AdsMetrics::shift( $this->today, -self::REREAD ) );
-			$state['gmv_max'] = $this->items();
-			AdsRepository::prune( $this->today );
-			$state['full_day'] = $this->today;
+	private function step( string $step, array $state ): array {
+		switch ( $step ) {
+			case 'account':
+				$state['balance'] = (int) Money::minor_or_null( $this->ctx->api->ads_balance() );
+				return array_merge( $state, $this->ctx->api->ads_toggles() );
+			case 'campaigns':
+				$this->campaigns();
+				return $state;
+			case 'days':
+				$this->days( $this->known(), AdsMetrics::shift( $this->today, -self::REREAD ), $this->today );
+				$state['synced_at'] = $this->now;
+				return $state;
+			case 'hours':
+				$this->hours( $this->today );
+				return $state;
+			case 'hours_yesterday':
+				$this->hours( AdsMetrics::shift( $this->today, -1 ) );
+				return $state;
+			case 'hours_closed':
+				$this->hours( AdsMetrics::shift( $this->today, -self::REREAD ) );
+				return $state;
+			case 'items_short':
+				$state['gmv_max'] = $this->items( self::ITEM_WINDOWS[0] );
+				return $state;
+			case 'items_long':
+				if ( ! empty( $state['gmv_max'] ) ) {
+					$this->items( self::ITEM_WINDOWS[1] );
+				}
 		}
-		$state['synced_at'] = $this->now;
-		$this->ctx->save_state( self::STATE, $state );
+		return $state;
 	}
 
 	/**
-	 * @return int[] Every campaign Shopee lists.
+	 * Shopee does not want to be asked again right now.
+	 *
+	 * @param array<string,mixed> $state State of the job.
 	 */
-	private function campaigns(): array {
+	private function limited( string $job, array $state, ApiException $e ): void {
+		$times              = (int) ( $state['limited'] ?? 0 ) + 1;
+		$this->wait         = min( self::MAX_WAIT, self::WAIT * ( 1 << min( 10, $times - 1 ) ) );
+		$state['limited']   = $times;
+		$state['resume_at'] = time() + $this->wait;
+		$this->ctx->save_state( $job, $state );
+		if ( self::STUCK === $times ) {
+			$this->ctx->log->warning( 'ads', 'Shopee giới hạn số lần hỏi dữ liệu quảng cáo ' . $times . ' lần liền, chưa lấy thêm được gì. Plugin vẫn tự thử lại mỗi ' . intdiv( self::MAX_WAIT, 60 ) . ' phút.', $e->context() );
+		}
+	}
+
+	/**
+	 * @param array<string,mixed> $state State.
+	 * @return array<string,mixed> Without the notes about a limit.
+	 */
+	private static function unlimited( array $state ): array {
+		unset( $state['limited'], $state['resume_at'] );
+		return $state;
+	}
+
+	/**
+	 * @return int[] Campaigns Shopee still lists.
+	 */
+	private function known(): array {
+		$out = [];
+		foreach ( $this->ads->campaigns( $this->ctx->shop_id ) as $id => $campaign ) {
+			if ( AdsRepository::GONE !== $campaign['status'] ) {
+				$out[] = $id;
+			}
+		}
+		return $out;
+	}
+
+	/** Every campaign Shopee lists, with its settings. */
+	private function campaigns(): void {
 		$ids   = $this->ctx->api->ads_campaigns();
 		$noted = 0;
 		foreach ( array_chunk( $ids, self::BATCH ) as $chunk ) {
@@ -126,7 +234,6 @@ final class AdsSync {
 		if ( $noted ) {
 			$this->ctx->log->info( 'ads', 'Có ' . $noted . ' thay đổi trong cài đặt chiến dịch quảng cáo.' );
 		}
-		return $ids;
 	}
 
 	/**
@@ -188,26 +295,25 @@ final class AdsSync {
 	}
 
 	/**
-	 * The products of the shop-wide GMV Max campaign, over the windows that ended yesterday.
+	 * The products of the shop-wide GMV Max campaign, over a window that ended yesterday.
 	 *
+	 * @param int $days One of ITEM_WINDOWS.
 	 * @return bool Does the shop run one?
 	 * @throws ApiException On API errors.
 	 */
-	private function items(): bool {
+	private function items( int $days ): bool {
 		$last = AdsMetrics::shift( $this->today, -1 );
+		$from = AdsMetrics::api_day( AdsMetrics::shift( $last, 1 - $days ) );
+		$to   = AdsMetrics::api_day( $last );
 		try {
-			foreach ( self::ITEM_WINDOWS as $days ) {
-				$from  = AdsMetrics::api_day( AdsMetrics::shift( $last, 1 - $days ) );
-				$to    = AdsMetrics::api_day( $last );
-				$total = $this->ctx->api->ads_shop_campaign( $from, $to );
-				if ( ! $total['campaign_id'] && ! $total['report'] ) {
-					return false;
-				}
-				$this->ads->save_item( $this->ctx->shop_id, $last, $days, 0, AdsMetrics::from_api( $total['report'] ) );
-				foreach ( $this->ctx->api->ads_shop_campaign_items( $from, $to ) as $item_id => $report ) {
-					if ( $item_id > 0 ) {
-						$this->ads->save_item( $this->ctx->shop_id, $last, $days, $item_id, AdsMetrics::from_api( $report ) );
-					}
+			$total = $this->ctx->api->ads_shop_campaign( $from, $to );
+			if ( ! $total['campaign_id'] && ! $total['report'] ) {
+				return false;
+			}
+			$this->ads->save_item( $this->ctx->shop_id, $last, $days, 0, AdsMetrics::from_api( $total['report'] ) );
+			foreach ( $this->ctx->api->ads_shop_campaign_items( $from, $to ) as $item_id => $report ) {
+				if ( $item_id > 0 ) {
+					$this->ads->save_item( $this->ctx->shop_id, $last, $days, $item_id, AdsMetrics::from_api( $report ) );
 				}
 			}
 		} catch ( ApiException $e ) {
@@ -222,36 +328,43 @@ final class AdsSync {
 	/**
 	 * 6 months of history, newest first: days of the shop and of every campaign, then the hours of the shop.
 	 *
-	 * @return bool true when done.
-	 * @throws ApiException On API errors.
+	 * @return bool true when done; false = something is left, see pause().
+	 * @throws ApiException On API errors other than a limit.
 	 */
 	public function backfill( int $deadline ): bool {
-		$state = $this->ctx->state( self::BACKFILL );
+		$this->wait = 0;
+		$state      = $this->ctx->state( self::BACKFILL );
 		if ( ! empty( $state['done'] ) || ! $this->settings->get( 'ads_sync' ) ) {
 			return true;
 		}
-		$floor = AdsMetrics::shift( $this->today, -self::HISTORY );
 		$state = $state + [
 			'days_to'  => AdsMetrics::shift( $this->today, -self::REREAD - 1 ),
 			'hours_to' => AdsMetrics::shift( $this->today, -2 ),
 		];
-		$ids   = array_keys( $this->ads->campaigns( $this->ctx->shop_id ) );
-		while ( $state['days_to'] > $floor ) {
-			$from = max( $floor, AdsMetrics::shift( $state['days_to'], 1 - self::WINDOW ) );
-			$this->days( $ids, $from, $state['days_to'] );
-			$state['days_to'] = AdsMetrics::shift( $from, -1 );
-			$this->ctx->save_state( self::BACKFILL, $state );
-			if ( time() >= $deadline ) {
-				return false;
+		$floor = AdsMetrics::shift( $this->today, -self::HISTORY );
+		$ids   = $state['days_to'] > $floor ? array_keys( $this->ads->campaigns( $this->ctx->shop_id ) ) : [];
+		try {
+			while ( $state['days_to'] > $floor || $state['hours_to'] >= $floor ) {
+				if ( $state['days_to'] > $floor ) {
+					$from = max( $floor, AdsMetrics::shift( $state['days_to'], 1 - self::WINDOW ) );
+					$this->days( $ids, $from, $state['days_to'] );
+					$state['days_to'] = AdsMetrics::shift( $from, -1 );
+				} else {
+					$this->shop_hours( $state['hours_to'] );
+					$state['hours_to'] = AdsMetrics::shift( $state['hours_to'], -1 );
+				}
+				$state = self::unlimited( $state );
+				$this->ctx->save_state( self::BACKFILL, $state );
+				if ( time() >= $deadline ) {
+					return false;
+				}
 			}
-		}
-		while ( $state['hours_to'] >= $floor ) {
-			$this->shop_hours( $state['hours_to'] );
-			$state['hours_to'] = AdsMetrics::shift( $state['hours_to'], -1 );
-			$this->ctx->save_state( self::BACKFILL, $state );
-			if ( time() >= $deadline ) {
-				return false;
+		} catch ( ApiException $e ) {
+			if ( ! $e->is_rate_limited() ) {
+				throw $e;
 			}
+			$this->limited( self::BACKFILL, $state, $e );
+			return false;
 		}
 		$state['done'] = true;
 		$this->ctx->save_state( self::BACKFILL, $state );

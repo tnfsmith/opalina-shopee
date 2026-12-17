@@ -17,6 +17,9 @@ class ApiException extends SyncException {
 
 	const RATE_CODES = [ 'error_limit', 'error_too_many_request', 'too_many_request', 'error_rate_limit', 'error_frequency', 'exceed_partner_api', 'exceed_shop_api', 'exceed_api', 'campaign_level' ];
 
+	/** Nhóm API quảng cáo đặt tên lỗi này khác tài liệu: "ads_rate_limit_shop_api" thay vì "ads.rate_limit.exceed_shop_api". */
+	const RATE_PATTERN = '/rate_?limit|too_?many|exceed_\w*api/';
+
 	const RETRY_CODES = [ 'error_server', 'error_inner', 'error_network', 'error_busy', 'error_system', 'error_unknown', 'error_timeout', 'transport', 'invalid_json', 'empty_body' ];
 
 	/** @var string */
@@ -74,7 +77,7 @@ class ApiException extends SyncException {
 	}
 
 	public function is_rate_limited(): bool {
-		return 429 === $this->http_status || in_array( $this->short_code(), self::RATE_CODES, true );
+		return 429 === $this->http_status || in_array( $this->short_code(), self::RATE_CODES, true ) || 1 === preg_match( self::RATE_PATTERN, strtolower( $this->error_code ) );
 	}
 
 	public function is_retryable(): bool {

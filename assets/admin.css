@@ -96,6 +96,15 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-card.opl-verdict { max-width: none; }
 .opl-ads { clear: both; }
 .opl-ads .num { white-space: nowrap; }
+.opl-ads__name { min-width: 260px; }
+.opl-ads__picture { position: relative; float: left; margin: 0 12px 4px 0; line-height: 0; }
+.opl-ads__picture:empty { display: none; }
+.opl-ads__picture .opl-thumb, .opl-ads__name > .opl-thumb { width: 56px; height: 56px; border-radius: 6px; border: 1px solid #dcdcde; }
+.opl-ads__picture .opl-thumb { float: none; margin: 0; }
+.opl-ads__more { position: absolute; right: -6px; bottom: -6px; padding: 2px 6px; border-radius: 9px; background: #1d2327; color: #fff; font-size: 11px; line-height: 14px; }
+.opl-ads__title { min-height: 60px; }
+.opl-ads__title::after { content: ""; display: block; clear: both; }
+.opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
 .opl-catalog .opl-todo { width: 190px; }

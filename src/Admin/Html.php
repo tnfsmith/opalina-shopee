@@ -111,8 +111,8 @@ final class Html {
 	 *
 	 * @return array{from:string,to:string,from_ts:int,to_ts:int}
 	 */
-	public static function range(): array {
-		[ $from, $to ] = Time::default_dates( 30 );
+	public static function range( int $days = 30 ): array {
+		[ $from, $to ] = Time::default_dates( $days );
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- bộ lọc chỉ đọc.
 		$req_from = isset( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : '';
 		$req_to   = isset( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : '';
@@ -124,7 +124,7 @@ final class Html {
 		try {
 			[ $from_ts, $to_ts ] = Time::day_range( $from, $to );
 		} catch ( SyncException $e ) {
-			[ $from, $to ]       = Time::default_dates( 30 );
+			[ $from, $to ]       = Time::default_dates( $days );
 			[ $from_ts, $to_ts ] = Time::day_range( $from, $to );
 		}
 		return [
@@ -140,10 +140,20 @@ final class Html {
 	 *
 	 * @param array{from:string,to:string} $range Current range.
 	 * @param array<string,string>         $keep  Extra query args to keep.
+	 * @param bool                         $long  Presets up to 24 months, for numbers where the seasons matter.
 	 */
-	public static function date_filter( string $page, array $range, array $keep = [] ): void {
+	public static function date_filter( string $page, array $range, array $keep = [], bool $long = false ): void {
 		$today   = new \DateTimeImmutable( 'now', Time::tz() );
-		$presets = [
+		$presets = $long ? [
+			'7 ngày'      => [ $today->modify( '-6 days' ), $today ],
+			'30 ngày'     => [ $today->modify( '-29 days' ), $today ],
+			'3 tháng'     => [ $today->modify( '-90 days' ), $today ],
+			'6 tháng'     => [ $today->modify( '-181 days' ), $today ],
+			'12 tháng'    => [ $today->modify( '-364 days' ), $today ],
+			'24 tháng'    => [ $today->modify( '-729 days' ), $today ],
+			'Tháng này'   => [ $today->modify( 'first day of this month' ), $today ],
+			'Tháng trước' => [ $today->modify( 'first day of last month' ), $today->modify( 'last day of last month' ) ],
+		] : [
 			'7 ngày'      => [ $today->modify( '-6 days' ), $today ],
 			'30 ngày'     => [ $today->modify( '-29 days' ), $today ],
 			'90 ngày'     => [ $today->modify( '-89 days' ), $today ],
@@ -169,9 +179,19 @@ final class Html {
 					'to'   => $dates[1]->format( 'Y-m-d' ),
 				]
 			);
-			echo '<a href="' . esc_url( self::url( $page, $args ) ) . '">' . esc_html( $label ) . '</a> ';
+			$current = $args['from'] === $range['from'] && $args['to'] === $range['to'];
+			echo '<a href="' . esc_url( self::url( $page, $args ) ) . '"' . ( $current ? ' aria-current="true"' : '' ) . '>' . esc_html( $label ) . '</a> ';
 		}
 		echo '</span></form>';
+	}
+
+	/**
+	 * Small picture of a product, '' when there is none.
+	 *
+	 * @param mixed $url Address of the picture.
+	 */
+	public static function thumb( $url ): string {
+		return is_string( $url ) && '' !== $url ? '<img class="opl-thumb" src="' . esc_url( $url ) . '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
 	}
 
 	public static function kpi( string $label, string $value_html, string $hint = '' ): void {

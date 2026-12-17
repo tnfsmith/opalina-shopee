@@ -543,6 +543,8 @@ Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển th�
 - Shopee tính đơn cho quảng cáo trong 7 ngày sau khi khách bấm. Số của 7 ngày gần nhất còn tăng (cột nhạt), đừng kết luận vội.
 - ROAS của Shopee tính cả đơn bị hủy sau đó, và chưa trừ giá vốn, phí sàn. ROAS 3 chưa chắc đã lãi.
 - Lịch sử thay đổi chỉ có từ ngày bật đồng bộ.
+- Trang mặc định xem 12 tháng, chọn được 3, 6, 12, 24 tháng hoặc ngày tùy ý. Shopee chỉ cho lấy lại 6 tháng, nên lúc đầu chỉ có chừng đó; phần đã lấy được giữ mãi nên lịch sử dài dần ra.
+- Shopee giới hạn số lần hỏi dữ liệu quảng cáo. Bị giới hạn thì plugin giữ phần đã lấy và tự lấy tiếp, tab Thiết lập ghi lúc mấy giờ. Không cần bấm lại.
 - Vượt hạn mức hoặc sắp hết số dư thì plugin báo trên trang quản trị và qua email, **không tự dừng** chiến dịch.
 
 Tắt đồng bộ hoặc xóa dữ liệu đã đồng bộ thì số liệu quảng cáo vẫn giữ, vì Shopee không cho lấy lại quá 6 tháng. WP-CLI: `wp opalina-shopee sync ads`, `wp opalina-shopee sync ads-backfill`.

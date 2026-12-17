@@ -81,10 +81,7 @@ final class ProductsTable extends BaseTable {
 	 * @param array<string,mixed> $item Row.
 	 */
 	protected function column_product( $item ): string {
-		$html = '';
-		if ( ! empty( $item['image_url'] ) ) {
-			$html .= '<img class="opl-thumb" src="' . esc_url( (string) $item['image_url'] ) . '" alt="" loading="lazy" referrerpolicy="no-referrer">';
-		}
+		$html  = Html::thumb( $item['image_url'] ?? '' );
 		$html .= '<strong>' . esc_html( (string) $item['item_name'] ) . '</strong>';
 		if ( '' !== (string) $item['model_name'] ) {
 			$html .= '<br><span class="opl-muted">' . esc_html( (string) $item['model_name'] ) . '</span>';

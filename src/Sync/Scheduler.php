@@ -111,6 +111,9 @@ final class Scheduler {
 	/** @var bool Đang ở trong tác vụ tồn kho: tác vụ đơn hàng chạy lồng bên trong không xếp thêm lượt nữa. */
 	private $stock_running = false;
 
+	/** @var int Seconds the last job wants to wait before it goes on. */
+	private $pause = 0;
+
 	public function __construct( Plugin $plugin ) {
 		$this->plugin = $plugin;
 	}
@@ -263,8 +266,9 @@ final class Scheduler {
 		if ( ! isset( self::LABELS[ $hook ] ) ) {
 			return null;
 		}
-		$started  = microtime( true );
-		$deadline = time() + $this->budget( $budget );
+		$started     = microtime( true );
+		$deadline    = time() + $this->budget( $budget );
+		$this->pause = 0;
 
 		if ( self::H_MAINTENANCE !== $hook ) {
 			$blocker = $this->plugin->sync_blocker();
@@ -285,7 +289,7 @@ final class Scheduler {
 			$done = $this->dispatch( $hook, $deadline );
 			$this->record( $hook, $done ? 'ok' : 'partial', '', $started );
 			if ( $reschedule && ! $done ) {
-				$this->continue_later( $hook, 5 );
+				$this->continue_later( $hook, max( 5, $this->pause ) );
 			}
 			if ( $reschedule && $done && in_array( $hook, [ self::H_ORDERS, self::H_ORDERS_BACKFILL ], true ) ) {
 				$this->continue_later( self::H_ESCROW, 30 );
@@ -358,13 +362,18 @@ final class Scheduler {
 				}
 				return 0 !== $next;
 			case self::H_ADS:
-				$done = ( new AdsSync( $ctx, $this->plugin->settings() ) )->run();
-				if ( $this->plugin->settings()->get( 'ads_sync' ) && $this->ads_history_waits() ) {
+				$ads         = new AdsSync( $ctx, $this->plugin->settings() );
+				$done        = $ads->run( $deadline );
+				$this->pause = $ads->pause();
+				if ( $done && $this->plugin->settings()->get( 'ads_sync' ) && $this->ads_history_waits() ) {
 					$this->enqueue( self::H_ADS_BACKFILL, 10 );
 				}
 				return $done;
 			case self::H_ADS_BACKFILL:
-				return ( new AdsSync( $ctx, $this->plugin->settings() ) )->backfill( $deadline );
+				$ads         = new AdsSync( $ctx, $this->plugin->settings() );
+				$done        = $ads->backfill( $deadline );
+				$this->pause = $ads->pause();
+				return $done;
 		}
 		throw new SyncException( 'Tác vụ không hợp lệ: ' . $hook );
 	}
@@ -412,6 +421,11 @@ final class Scheduler {
 			$rate_limited = $e instanceof SyncException && $e->is_rate_limited();
 			$this->continue_later( $hook, $rate_limited ? 120 : ( $retryable ? 300 : 900 ) );
 		}
+	}
+
+	/** Seconds the last job wants to wait before it goes on, 0 = none. */
+	public function pause(): int {
+		return $this->pause;
 	}
 
 	private function budget( ?int $budget ): int {

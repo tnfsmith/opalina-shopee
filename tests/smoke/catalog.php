@@ -775,6 +775,9 @@ opl_smoke_has( 'tự tăng ngân sách ngày sale', $html, 'Nhắc công tắc c
 opl_smoke_has( 'Tiền quảng cáo theo giờ trong ngày', $html, 'Có biểu đồ theo giờ' );
 $html = opl_smoke_page( $ads_page, [ 'view' => 'campaigns' ] );
 opl_smoke_has( 'Mặt dây Garnet &lt;b&gt;6 li&lt;/b&gt;', $html, 'Tên chiến dịch được in an toàn' );
+opl_smoke_has( 'src="https://cf.shopee.vn/file/a"', $html, 'Chiến dịch có ảnh sản phẩm' );
+opl_smoke_has( '12 tháng</a>', $html, 'Chọn được 12 tháng' );
+opl_smoke_has( 'Số liệu quảng cáo có từ', $html, 'Nói rõ số liệu có từ ngày nào khi xem 12 tháng' );
 $html = opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '11' ] );
 opl_smoke_has( '<td>100.000 ₫</td><td>120.000 ₫</td>', $html, 'Ghi lại ngân sách cũ và mới' );
 opl_smoke_has( 'nhẫn ngọc trai (broad, 1.200 ₫)', opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '12' ] ), 'Hiện từ khóa và giá thầu' );

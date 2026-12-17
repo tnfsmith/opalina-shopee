@@ -17,6 +17,9 @@ final class ShopApi {
 	/** Trường tùy chọn của get_order_detail (phù hợp shop Việt Nam). */
 	const ORDER_OPTIONAL_FIELDS = 'buyer_user_id,buyer_username,estimated_shipping_fee,recipient_address,actual_shipping_fee,note,note_update_time,item_list,pay_time,split_up,buyer_cancel_reason,cancel_by,cancel_reason,actual_shipping_fee_confirmed,fulfillment_flag,pickup_done_time,package_list,shipping_carrier,payment_method,total_amount,order_chargeable_weight_gram,return_request_due_date,payment_info';
 
+	/** Số giây giữa hai lần hỏi API quảng cáo: Shopee giới hạn riêng nhóm này và không công bố mức nào. */
+	const ADS_GAP = 1.0;
+
 	const RETURNS_PAGE_BASE_OPTION = 'opl_shopee_returns_page_base';
 
 	/** @var Client */
@@ -30,6 +33,9 @@ final class ShopApi {
 
 	/** @var int */
 	private $shop_id;
+
+	/** @var float When the ads API was last asked. */
+	private $ads_at = 0.0;
 
 	public function __construct( Client $client, TokenManager $tokens, string $env, int $shop_id ) {
 		$this->client  = $client;
@@ -62,12 +68,24 @@ final class ShopApi {
 		return $this->call( 'POST', $path, $body );
 	}
 
+	/** Keep some time between two questions to the ads API. */
+	private function pace(): void {
+		$wait = $this->ads_at + (float) apply_filters( 'opl_shopee_ads_gap', self::ADS_GAP ) - microtime( true );
+		if ( $this->ads_at > 0 && $wait > 0 ) {
+			usleep( (int) ( $wait * 1000000 ) );
+		}
+		$this->ads_at = microtime( true );
+	}
+
 	/**
 	 * @param array<string,mixed> $params Params.
 	 * @return array<string,mixed>
 	 * @throws ApiException On API errors.
 	 */
 	private function call( string $method, string $path, array $params ): array {
+		if ( false !== strpos( $path, '/ads/' ) ) {
+			$this->pace();
+		}
 		$creds = $this->tokens->valid_credentials( $this->env );
 		try {
 			return $this->client->shop_request( $method, $path, $params, $this->shop_id, (string) $creds['access_token'] );

@@ -88,6 +88,40 @@ final class AdsMetrics {
 	}
 
 	/**
+	 * Days put together so a chart of any length stays readable: by day up to 3 months, by week up to a year, then by
+	 * month.
+	 *
+	 * @param array<string,array<string,int>> $days Y-m-d => FIELDS, oldest first.
+	 * @return array{unit:string,rows:array<int,array{label:string,last:string,sum:array<string,int>}>} unit: day, week or
+	 *         month; label: the day, the Monday of the week, or "12/2026"; last: last day inside.
+	 */
+	public static function buckets( array $days ): array {
+		$count = count( $days );
+		$unit  = $count <= 100 ? 'day' : ( $count <= 370 ? 'week' : 'month' );
+		$rows  = [];
+		foreach ( $days as $day => $row ) {
+			$day = (string) $day;
+			$at  = (int) strtotime( $day . ' 12:00:00 UTC' );
+			$key = 'day' === $unit ? $day : ( 'week' === $unit ? self::shift( $day, 1 - (int) gmdate( 'N', $at ) ) : gmdate( 'm/Y', $at ) );
+			if ( ! isset( $rows[ $key ] ) ) {
+				$rows[ $key ] = [
+					'label' => $key,
+					'last'  => $day,
+					'sum'   => array_fill_keys( self::FIELDS, 0 ),
+				];
+			}
+			$rows[ $key ]['last'] = $day;
+			foreach ( self::FIELDS as $field ) {
+				$rows[ $key ]['sum'][ $field ] += (int) ( $row[ $field ] ?? 0 );
+			}
+		}
+		return [
+			'unit' => $unit,
+			'rows' => array_values( $rows ),
+		];
+	}
+
+	/**
 	 * @param mixed $value "16-12-2026".
 	 * @return string "2026-12-16", '' when it is not a date.
 	 */

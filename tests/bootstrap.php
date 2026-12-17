@@ -181,3 +181,10 @@ if ( ! function_exists( 'admin_url' ) ) {
 		return 'https://example.com/wp-admin/' . $path;
 	}
 }
+
+if ( ! function_exists( 'apply_filters' ) ) {
+	/** Không chờ giữa hai lần hỏi API quảng cáo khi chạy thử. */
+	function apply_filters( $hook_name, $value, ...$args ) {
+		return 'opl_shopee_ads_gap' === $hook_name ? 0 : $value;
+	}
+}
