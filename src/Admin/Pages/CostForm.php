@@ -107,7 +107,7 @@ final class CostForm {
 				'Shopee thực trả sau phí, thuế, voucher' => esc_html( self::per_hundred( $shop['net'] ) ),
 				'Trừ giá vốn'                            => esc_html( null === $shop['cost'] ? 'Chưa đủ giá vốn' : self::per_hundred( $shop['cost'] ) . ( $shop['known'] < 0.995 ? ' (biết giá vốn của ' . number_format_i18n( floor( $shop['known'] * 100 ) ) . '% doanh số)' : '' ) ),
 				'Trừ đóng gói'                           => esc_html( self::per_hundred( $shop['packing'] ) ),
-				'Nhân với phần đơn không bị hủy'         => esc_html( null === $shop['kept'] ? '—' : number_format_i18n( $shop['kept'] * 100, 1 ) . '%' ),
+				'Nhân với phần tiền đơn không bị hủy'    => esc_html( null === $shop['kept'] ? '—' : number_format_i18n( $shop['kept'] * 100, 1 ) . '%' . ( null === $shop['kept_orders'] ? '' : ' (tính theo số đơn: ' . number_format_i18n( $shop['kept_orders'] * 100, 1 ) . '%)' ) ),
 				'Còn lại trước quảng cáo'                => '<strong>' . esc_html( self::per_hundred( $margin ) ) . '</strong>',
 				'ROAS hòa vốn trung bình của shop'       => '<strong>' . esc_html( null === $even ? '—' : ( is_infinite( $even ) ? 'Không có, đang bán lỗ' : number_format_i18n( $even, 2 ) ) ) . '</strong>',
 			]

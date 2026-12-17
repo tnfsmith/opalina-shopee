@@ -226,9 +226,20 @@ final class AdsPage extends BasePage {
 			echo '<div class="notice notice-warning inline"><p>Shop đang bật <strong>' . esc_html( implode( ' và ', $switches ) ) . '</strong> trong Kênh Marketing: có thể tiêu nhiều hơn ngân sách đã đặt.</p></div>';
 		}
 
+		$this->cancelled();
 		$this->charts( AdsRepository::SHOP, $range );
 		$this->hour_charts( AdsRepository::SHOP, $range );
 		echo '<p class="opl-muted">ROAS = doanh số từ quảng cáo ÷ tiền quảng cáo. ROAS hòa vốn tính từ giá vốn, tiền Shopee thực trả và tỷ lệ hủy đơn thật của shop. Số của từng sản phẩm trong GMV Max toàn shop xem ở tab Sản phẩm.</p>';
+	}
+
+	/** Shopee counts orders that get cancelled later: say how much that is, when it is a lot. */
+	private function cancelled(): void {
+		$shop = $this->economics ? $this->economics->shop() : null;
+		if ( ! $shop || null === $shop['kept'] || $shop['kept'] > 0.8 ) {
+			return;
+		}
+		$best = $this->economics->best_margin();
+		echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( ( 1 - $shop['kept'] ) * 100, 0 ) . '% tiền đơn đặt bị hủy' ) . '</strong> trong ' . (int) ShopEconomics::DAYS . ' ngày (' . esc_html( number_format_i18n( ( 1 - (float) $shop['kept_orders'] ) * 100, 0 ) ) . '% số đơn). Shopee vẫn tính các đơn này vào doanh số và ROAS quảng cáo: mỗi 100 ₫ doanh số quảng cáo chỉ còn khoảng ' . esc_html( number_format_i18n( $shop['kept'] * 100, 0 ) ) . ' ₫ đơn thật.' . ( null !== $best && $best > 0 ? ' Vì vậy ROAS dưới <strong>' . esc_html( self::decimal( 1 / $best ) ) . '</strong> là lỗ kể cả khi giá vốn bằng 0.' : '' ) . ' Lý do hủy xem ở tab Đề xuất.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- các phần đã escape.
 	}
 
 	/**
@@ -299,11 +310,19 @@ final class AdsPage extends BasePage {
 		$all   = $this->ads->campaigns( $this->shop_id );
 		$sums  = $this->ads->totals( $this->shop_id, $range['from'], $range['to'] );
 		$only  = self::param( 'status' );
-		$rows  = '' === $only ? $all : array_filter(
+		$old   = 0;
+		$rows  = array_filter(
 			$all,
-			static function ( array $row ) use ( $only ): bool {
-				return $row['status'] === $only;
-			}
+			static function ( array $row, int $id ) use ( $only, $sums, &$old ): bool {
+				if ( '' !== $only ) {
+					return $row['status'] === $only;
+				}
+				// Chiến dịch đã đóng mà không tiêu đồng nào trong khoảng này thì không cần nhìn.
+				$idle = in_array( $row['status'], [ 'ended', 'closed', 'deleted' ], true ) && empty( $sums[ $id ]['expense'] );
+				$old += $idle ? 1 : 0;
+				return ! $idle || '1' === self::param( 'all' );
+			},
+			ARRAY_FILTER_USE_BOTH
 		);
 		uksort(
 			$rows,
@@ -338,6 +357,9 @@ final class AdsPage extends BasePage {
 		}
 		if ( ! $rows ) {
 			echo '<tr><td colspan="9">Không có chiến dịch nào.</td></tr>';
+		}
+		if ( $old && '1' !== self::param( 'all' ) ) {
+			echo '<tr><td colspan="9"><a href="' . esc_url( self::link( $range, 'campaigns', [ 'all' => '1' ] ) ) . '">Hiện thêm ' . (int) $old . ' chiến dịch đã kết thúc hoặc đã đóng, không tiêu đồng nào trong khoảng này</a></td></tr>';
 		}
 		echo '</tbody></table><p class="opl-muted">Nhận định tính trên các ngày Shopee đã chốt số, không theo khoảng ngày đang chọn. Việc nên làm nằm ở tab Đề xuất.</p>';
 	}
@@ -612,7 +634,8 @@ final class AdsPage extends BasePage {
 	private function even( int $item_id ): string {
 		$even = $this->economics ? ShopEconomics::break_even( $this->economics->margin( $item_id ) ) : null;
 		if ( null === $even ) {
-			return 'chưa rõ hòa vốn';
+			$best = $this->economics ? $this->economics->best_margin() : null;
+			return null !== $best && $best > 0 ? 'hòa vốn ≥ ' . self::decimal( 1 / $best ) : 'chưa rõ hòa vốn';
 		}
 		return is_infinite( $even ) ? 'bán lỗ sẵn' : 'hòa vốn ' . self::decimal( $even );
 	}

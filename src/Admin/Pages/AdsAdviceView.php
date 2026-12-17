@@ -86,6 +86,7 @@ final class AdsAdviceView {
 			echo '<div class="opl-card"><p>Không có đề xuất nào chờ quyết định.</p></div>';
 		}
 		$this->fits();
+		$this->cancellations();
 		$this->past( $past, $goods );
 	}
 
@@ -279,6 +280,25 @@ final class AdsAdviceView {
 		}
 		$steps[] = 'Quay lại đây bấm <strong>Tôi đã tự chỉnh</strong> để plugin theo dõi kết quả.';
 		return '<ol><li>' . implode( '</li><li>', $steps ) . '</li></ol>';
+	}
+
+	/** Why orders get cancelled: with many cancellations, fixing that is worth more than any ad. */
+	private function cancellations(): void {
+		$rows = AdsAdvisor::dossier( $this->plugin )->build()['shop']['cancellations_90d'] ?? [];
+		if ( ! $rows ) {
+			return;
+		}
+		$who = [
+			'buyer'   => 'Người mua',
+			'seller'  => 'Shop',
+			'system'  => 'Hệ thống Shopee',
+			'unknown' => 'Không rõ',
+		];
+		echo '<div class="opl-card"><h2>Đơn bị hủy trong 90 ngày</h2><p>Shopee tính cả các đơn này vào doanh số quảng cáo. Biết vì sao khách hủy giúp giảm hủy, đáng tiền hơn tăng quảng cáo.</p><table class="widefat striped"><thead><tr><th>Ai hủy</th><th>Lý do</th><th class="num">Số đơn</th><th class="num">Giá trị</th></tr></thead><tbody>';
+		foreach ( $rows as $row ) {
+			echo '<tr><td>' . esc_html( $who[ $row['by'] ] ?? $row['by'] ) . '</td><td>' . esc_html( $row['reason'] ) . '</td><td class="num">' . (int) $row['orders'] . '</td><td class="num">' . esc_html( AdsEvidence::show( $row['revenue'], '₫' ) ) . '</td></tr>';
+		}
+		echo '</tbody></table></div>';
 	}
 
 	/** Products worth advertising, by fixed rules. */

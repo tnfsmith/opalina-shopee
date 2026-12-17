@@ -455,6 +455,23 @@ $plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, $state );
 foreach ( [ [], [ 'view' => 'campaigns' ], [ 'view' => 'campaign', 'id' => '21' ], [ 'view' => 'products' ], [ 'view' => 'months' ], [ 'view' => 'setup' ] ] as $get ) {
 	opl_smoke_has( '</table>', opl_smoke_page( $page, $get ) . '</table>', 'Trang ' . ( $get['view'] ?? 'tổng quan' ) );
 }
+/* ---------- Đơn hủy, Push Partner Key ---------- */
+
+opl_smoke_has( 'tiền đơn đặt bị hủy', opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] ), 'Tổng quan nói rõ Shopee tính cả đơn hủy' );
+opl_smoke_has( 'Đơn bị hủy trong 90 ngày', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Tab Đề xuất có lý do hủy' );
+opl_smoke_is( true, AdsAdvisor::dossier( $plugin )->build()['shop']['break_even_roas_at_least'] > 1, 'Hồ sơ có ROAS hòa vốn tối thiểu' );
+$creds = $plugin->credentials()->get( 'live' );
+opl_smoke_post( 'save_credentials', [ 'env' => 'live', 'partner_id' => (string) $creds['partner_id'], 'push_key' => 'khoa-push-thu' ] );
+opl_smoke_is( [ 'khoa-push-thu', $creds['partner_key'], $creds['access_token'] ], [ $plugin->credentials()->get( 'live' )['push_key'], $plugin->credentials()->get( 'live' )['partner_key'], $plugin->credentials()->get( 'live' )['access_token'] ], 'Lưu Push Partner Key, không đụng khóa khác' );
+$push    = (string) wp_json_encode( [ 'code' => 3, 'shop_id' => $shop_id, 'data' => [ 'ordersn' => 'ADS00001', 'status' => 'COMPLETED' ] ] );
+$request = new WP_REST_Request( 'POST', '/opalina-shopee/v1/push' );
+$request->set_header( 'Content-Type', 'application/json' );
+$request->set_header( 'Authorization', hash_hmac( 'sha256', \Opalina\ShopeeSync\Push\PushController::url() . '|' . $push, 'khoa-push-thu' ) );
+$request->set_body( $push );
+delete_option( \Opalina\ShopeeSync\Push\PushController::LAST_PUSH_OPTION );
+rest_do_request( $request );
+opl_smoke_is( 3, (int) ( get_option( \Opalina\ShopeeSync\Push\PushController::LAST_PUSH_OPTION )['code'] ?? 0 ), 'Nhận push ký bằng Push Partner Key' );
+
 opl_smoke_post( 'agent_token', [ 'op' => 'revoke' ] );
 opl_smoke_is( 401, opl_smoke_mcp( $key, [ 'id' => 1, 'method' => 'ping' ] )->get_status(), 'Thu hồi khóa thì agent hết đọc được' );
 opl_smoke_is( [], array_values( array_unique( $fake->unknown ) ), 'Không gọi API Shopee nào khác' );

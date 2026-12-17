@@ -155,6 +155,15 @@ final class CostTest extends TestCase {
 		return new ShopEconomics( self::book(), $orders + [ 'orders' => 100, 'cancelled' => 10, 'revenue' => 90 * 100000000, 'paid_out' => 80 * 100000000, 'settled' => 90, 'settled_revenue' => 100 * 100000000 ], $sold );
 	}
 
+	/** Shopee tính doanh số quảng cáo trên cả đơn bị hủy: phần giữ lại phải theo tiền. */
+	public function test_cancelled_orders_count_by_money(): void {
+		$cheap = new ShopEconomics( self::book(), [ 'orders' => 100, 'cancelled' => 50, 'revenue' => 50 * 100000000, 'placed_revenue' => 250 * 100000000, 'paid_out' => 35 * 100000000, 'settled' => 50, 'settled_revenue' => 50 * 100000000 ], [] );
+		$shop  = $cheap->shop();
+		$this->assertSame( [ 0.2, 0.5 ], [ round( (float) $shop['kept'], 3 ), round( (float) $shop['kept_orders'], 3 ) ], 'Đơn hủy là đơn to: theo tiền chỉ giữ 20%.' );
+		$this->assertSame( 7.3, round( 1 / (float) $cheap->best_margin(), 2 ), 'Giá vốn bằng 0 vẫn phải đạt ROAS 7,30 mới hòa: 0,2 × (0,7 − 1,5% đóng gói).' );
+		$this->assertNull( ( new ShopEconomics( self::book(), [ 'orders' => 3, 'cancelled' => 0, 'revenue' => 1, 'paid_out' => 1, 'settled' => 1, 'settled_revenue' => 1 ], [] ) )->best_margin(), 'Ít đơn thì chưa nói.' );
+	}
+
 	public function test_the_break_even_roas(): void {
 		$sold      = [
 			[ 'item_id' => 1, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'units' => 10, 'revenue' => 10 * 200000000 ],
@@ -205,6 +214,8 @@ final class CostTest extends TestCase {
 			[ [ 'recent' => [ 0, 500000, 0.0 ], 'margin' => null, 'missing' => 'x' ], 'Đốt tiền', '' ],
 			[ [ 'week' => [ 0, 1000, 0.0, 50 ] ], 'Ít hiển thị', 'hạ ROAS mục tiêu tối đa 20%' ],
 			[ [ 'margin' => null, 'missing' => 'chưa nhập giá vốn' ], 'Chưa rõ lãi lỗ', 'chưa nhập giá vốn' ],
+			[ [ 'margin' => null, 'best' => 0.125, 'missing' => 'chưa nhập giá vốn' ], 'Đang lỗ', 'mức hòa vốn kể cả khi giá vốn bằng 0' ],
+			[ [ 'margin' => null, 'best' => 0.5, 'missing' => 'chưa nhập giá vốn' ], 'Chưa rõ lãi lỗ', 'Hòa vốn ít nhất 2,00' ],
 			[ [ 'margin' => -0.05 ], 'Không nên chạy', '' ],
 			[ [ 'closed' => [ 2, 400000, 4.0 ] ], 'Chưa đủ dữ liệu', 'Mới có 2 đơn' ],
 			[ [ 'closed' => [ 5, 1000000, 2.0 ], 'target' => 2.0 ], 'Đang lỗ', 'lên 2,40' ],

@@ -85,6 +85,8 @@ Tài khoản này xem được Tổng quan, Đơn hàng, Sản phẩm, Tài chí
 | Live Callback URL | `https://opalina.vn/wp-json/opalina-shopee/v1/push` |
 | Push cần bật | Shop Deauthorization Push, Order Status Push, Order TrackingNo Push, Open API Authorization Expiry Push |
 
+Sau khi lưu Callback URL, Console hiện **Live Push Partner Key**. Đây là khóa riêng Shopee dùng để ký tin push, khác Partner Key. Dán nó vào **Shopee Sync → Cài đặt → Push Partner Key** của môi trường Live (từ 0.20.1), hoặc khai báo `OPL_SHOPEE_LIVE_PUSH_KEY` trong `wp-config.php`. Thiếu khóa này thì Nhật ký báo "Bỏ qua push không có chữ ký hợp lệ".
+
 Push chỉ giúp đơn hàng cập nhật nhanh hơn. Không bật push thì plugin vẫn lấy đủ dữ liệu theo chu kỳ. Nếu Console báo không gọi được Callback URL, kiểm tra tường lửa (Cloudflare, Wordfence, …) có chặn `POST /wp-json/` không.
 
 ### 2.4. Tài khoản Sandbox
@@ -544,7 +546,7 @@ Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển th�
 **Đọc số cho đúng**
 
 - Shopee tính đơn cho quảng cáo trong 7 ngày sau khi khách bấm. Số của 7 ngày gần nhất còn tăng (cột nhạt), đừng kết luận vội.
-- ROAS của Shopee tính cả đơn bị hủy sau đó, và chưa trừ giá vốn, phí sàn. ROAS 3 chưa chắc đã lãi.
+- ROAS của Shopee tính cả đơn bị hủy sau đó, và chưa trừ giá vốn, phí sàn. ROAS 3 chưa chắc đã lãi. Từ 0.20.1 plugin tính phần đơn giữ lại theo tiền, và Tổng quan báo khi hơn 20% tiền đơn đặt bị hủy.
 - Lịch sử thay đổi chỉ có từ ngày bật đồng bộ.
 - Trang mặc định xem 12 tháng, chọn được 3, 6, 12, 24 tháng hoặc ngày tùy ý. Shopee chỉ cho lấy lại 6 tháng, nên lúc đầu chỉ có chừng đó; phần đã lấy được giữ mãi nên lịch sử dài dần ra.
 - Shopee giới hạn số lần hỏi dữ liệu quảng cáo. Bị giới hạn thì plugin giữ phần đã lấy và tự lấy tiếp, tab Thiết lập ghi lúc mấy giờ. Không cần bấm lại.
@@ -589,7 +591,7 @@ Tiền Shopee thực trả và tỷ lệ hủy lấy từ đơn thật của sho
 | Gần hòa vốn | Trên hòa vốn dưới 30% |
 | Có lãi | Trên hòa vốn từ 30%. Tiêu gần hết ngân sách thì gợi ý tăng tối đa 20% |
 | Ít hiển thị | Dưới 200 lượt xem trong 7 ngày |
-| Chưa đủ dữ liệu, Chưa rõ lãi lỗ | Chưa kết luận được, kèm lý do |
+| Chưa đủ dữ liệu, Chưa rõ lãi lỗ | Chưa kết luận được, kèm lý do. Chưa có giá vốn mà ROAS đã dưới mức hòa vốn khi giá vốn bằng 0 thì vẫn là "Đang lỗ" (từ 0.20.1) |
 
 Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang chọn. Chưa tính thuế trên tiền nạp quảng cáo, nếu có.
 

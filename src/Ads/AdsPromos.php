@@ -47,7 +47,11 @@ final class AdsPromos {
 		'exclusiveprice'     => [ 'Giá riêng', false ],
 		'sellerstreaming'    => [ 'Giá livestream của shop', false ],
 		'voucher'            => [ 'Mã giảm giá', false ],
+		'deepdiscount'       => [ 'Giảm giá sâu (Deep Discount)', false ],
 	];
+
+	/** Loại chưa chắc do ai tổ chức: trang ghi "Chưa rõ" thay vì "Shop". */
+	const UNSURE = [ 'deepdiscount' ];
 
 	/** "In ShopFlash Sale" → "inshopflashsale". */
 	public static function kind( string $type ): string {

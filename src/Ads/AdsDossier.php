@@ -201,22 +201,37 @@ final class AdsDossier {
 	 * @return array<string,mixed>
 	 */
 	private function shop( array $sums ): array {
-		$facts  = $this->economics->shop();
-		$margin = $this->economics->margin();
-		$days   = $this->shop_days();
-		$out    = self::known(
+		$facts   = $this->economics->shop();
+		$margin  = $this->economics->margin();
+		$best    = $this->economics->best_margin();
+		$days    = $this->shop_days();
+		$out     = self::known(
 			[
-				'paid_out_share'  => self::round( $facts['net'], 3 ),
-				'kept_share'      => self::round( $facts['kept'], 3 ),
-				'goods_share'     => self::round( $facts['cost'], 3 ),
-				'packing_share'   => self::round( $facts['packing'], 3 ),
-				'margin'          => self::round( $margin, 3 ),
-				'break_even_roas' => self::even( $margin ),
-				'target_roas'     => self::even( $margin, ShopEconomics::TARGET ),
-				'order_value'     => null === $facts['order_value'] ? null : self::dong( $facts['order_value'] ),
-				'profit_unknown'  => '' !== $this->economics->missing() ? $this->economics->missing() : null,
+				'paid_out_share'           => self::round( $facts['net'], 3 ),
+				'kept_share'               => self::round( $facts['kept'], 3 ),
+				'kept_share_by_orders'     => self::round( $facts['kept_orders'], 3 ),
+				'break_even_roas_at_least' => null !== $best && $best > 0 ? round( 1 / $best, 2 ) : null,
+				'goods_share'              => self::round( $facts['cost'], 3 ),
+				'packing_share'            => self::round( $facts['packing'], 3 ),
+				'margin'                   => self::round( $margin, 3 ),
+				'break_even_roas'          => self::even( $margin ),
+				'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
+				'order_value'              => null === $facts['order_value'] ? null : self::dong( $facts['order_value'] ),
+				'profit_unknown'           => '' !== $this->economics->missing() ? $this->economics->missing() : null,
 			]
 		);
+		$cancels = [];
+		foreach ( $this->queries->cancellations( $this->now - 90 * DAY_IN_SECONDS, $this->now ) as $row ) {
+			$cancels[] = [
+				'by'      => '' !== $row['by'] ? $row['by'] : 'unknown',
+				'reason'  => '' !== $row['reason'] ? mb_substr( $row['reason'], 0, 120 ) : 'không ghi',
+				'orders'  => $row['orders'],
+				'revenue' => self::dong( $row['revenue'] ),
+			];
+		}
+		if ( $cancels ) {
+			$out['cancellations_90d'] = $cancels;
+		}
 		foreach ( $sums as $name => $rows ) {
 			$out[ $name ] = $this->numbers( $rows[ AdsRepository::SHOP ] ?? [], 0 );
 		}
@@ -673,7 +688,7 @@ final class AdsDossier {
 			if ( ! isset( $open[ $key ] ) ) {
 				$open[ $key ] = [
 					'name'       => AdsPromos::label( $promo['kind'], $promo['by_shopee'] ) . ( '' !== $promo['name'] ? ' "' . $promo['name'] . '"' : '' ),
-					'by_shopee'  => $promo['by_shopee'],
+					'by_shopee'  => in_array( $promo['kind'], AdsPromos::UNSURE, true ) || ! isset( AdsPromos::KINDS[ $promo['kind'] ] ) ? 'unknown' : $promo['by_shopee'],
 					'state'      => $promo['start_at'] > $this->now ? 'upcoming' : 'running',
 					'from'       => Time::format( $promo['start_at'], 'Y-m-d H:i' ),
 					'to'         => Time::format( $promo['end_at'], 'Y-m-d H:i' ),

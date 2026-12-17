@@ -261,7 +261,8 @@ final class Queries {
 	/**
 	 * What became of the orders of a period: how many were cancelled, and what Shopee paid out for the goods.
 	 *
-	 * @return array{orders:int,cancelled:int,revenue:int,paid_out:int,settled:int,settled_revenue:int} Amounts in minor units; revenue is the price of the goods.
+	 * @return array{orders:int,cancelled:int,revenue:int,placed_revenue:int,paid_out:int,settled:int,settled_revenue:int} Amounts in minor
+	 *         units; revenue is the price of the goods that were not cancelled, placed_revenue of every order.
 	 */
 	public function order_economics( int $from, int $to ): array {
 		global $wpdb;
@@ -274,6 +275,7 @@ final class Queries {
 				"SELECT COUNT(*) AS orders,
 					SUM(CASE WHEN {$gone} THEN 1 ELSE 0 END) AS cancelled,
 					SUM(CASE WHEN {$gone} THEN 0 ELSE COALESCE(x.revenue,0) END) AS revenue,
+					SUM(COALESCE(x.revenue,0)) AS placed_revenue,
 					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE i.escrow_amount END) AS paid_out,
 					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE 1 END) AS settled,
 					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE COALESCE(x.revenue,0) END) AS settled_revenue
@@ -291,10 +293,41 @@ final class Queries {
 			'orders'          => (int) ( $row['orders'] ?? 0 ),
 			'cancelled'       => (int) ( $row['cancelled'] ?? 0 ),
 			'revenue'         => (int) ( $row['revenue'] ?? 0 ),
+			'placed_revenue'  => (int) ( $row['placed_revenue'] ?? 0 ),
 			'paid_out'        => (int) ( $row['paid_out'] ?? 0 ),
 			'settled'         => (int) ( $row['settled'] ?? 0 ),
 			'settled_revenue' => (int) ( $row['settled_revenue'] ?? 0 ),
 		];
+	}
+
+	/**
+	 * Why orders were cancelled: who cancelled and the reason Shopee gives. Nothing about the buyer.
+	 *
+	 * @return array<int,array{by:string,reason:string,orders:int,revenue:int}> Most orders first.
+	 */
+	public function cancellations( int $from, int $to ): array {
+		global $wpdb;
+		$o    = Tables::name( 'orders' );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT cancel_by, COALESCE(NULLIF(cancel_reason,''), buyer_cancel_reason) AS reason, COUNT(*) AS orders, SUM(COALESCE(total_amount,0)) AS revenue
+				FROM {$o} WHERE shop_id = %d AND create_time BETWEEN %d AND %d AND order_status IN ('CANCELLED','IN_CANCEL') GROUP BY cancel_by, reason ORDER BY orders DESC LIMIT 12",
+				$this->shop_id,
+				$from,
+				$to
+			),
+			ARRAY_A
+		);
+		$out  = [];
+		foreach ( (array) $rows as $row ) {
+			$out[] = [
+				'by'      => (string) $row['cancel_by'],
+				'reason'  => (string) $row['reason'],
+				'orders'  => (int) $row['orders'],
+				'revenue' => (int) $row['revenue'],
+			];
+		}
+		return $out;
 	}
 
 	/**
