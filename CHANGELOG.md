@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.19.0] – chờ phát hành
+## [0.19.0] – beta
 
 Giai đoạn 2 của `docs/PLAN-QUANG-CAO.md`: biết chiến dịch nào lãi, chiến dịch nào lỗ. Vẫn chỉ đọc.
 
