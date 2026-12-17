@@ -45,6 +45,12 @@ final class ShopEconomics {
 	/** @var array{accounts:int,orders:int,revenue:int} Orders left out of the shares, see Queries::repeat_cancellers(). */
 	private $skipped;
 
+	/** @var array{from:int,to:int} Days the shares were taken from; zero when built by hand. */
+	private $window = [
+		'from' => 0,
+		'to'   => 0,
+	];
+
 	/**
 	 * @param array{orders:int,cancelled:int,revenue:int,placed_revenue?:int,paid_out:int,settled:int,settled_revenue:int} $orders Queries::order_economics().
 	 * @param array<int,array<string,mixed>>                                                            $sold   Queries::models_sold(): item_id, sku, item_name, model_name, units, revenue.
@@ -96,7 +102,22 @@ final class ShopEconomics {
 		$to   = $now - self::SKIP_DAYS * DAY_IN_SECONDS;
 		$from = $to - self::DAYS * DAY_IN_SECONDS;
 		$skip = $queries->repeat_cancellers( $from, $to );
-		return new self( $book, $queries->order_economics( $from, $to, array_keys( $skip ) ), $queries->models_sold( $from, $to ), $skip );
+		$self = new self( $book, $queries->order_economics( $from, $to, array_keys( $skip ) ), $queries->models_sold( $from, $to ), $skip );
+
+		$self->window = [
+			'from' => $from,
+			'to'   => $to,
+		];
+		return $self;
+	}
+
+	/**
+	 * Days the shares were taken from, so a page can name them.
+	 *
+	 * @return array{from:int,to:int} Unix times, zero when unknown.
+	 */
+	public function window(): array {
+		return $this->window;
 	}
 
 	/**

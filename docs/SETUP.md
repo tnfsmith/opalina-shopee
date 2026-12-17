@@ -548,7 +548,8 @@ Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển th�
 - Shopee tính đơn cho quảng cáo trong 7 ngày sau khi khách bấm. Số của 7 ngày gần nhất còn tăng (cột nhạt), đừng kết luận vội.
 - ROAS của Shopee tính cả đơn bị hủy sau đó, và chưa trừ giá vốn, phí sàn. ROAS 3 chưa chắc đã lãi. Từ 0.20.1 plugin tính phần đơn giữ lại theo tiền, và Tổng quan báo khi hơn 20% tiền đơn đặt bị hủy.
 - Tài khoản hủy từ 3 đơn trở lên mà chưa có đơn nào không hủy thì không phải khách thật: từ 0.20.2 plugin không tính chúng vào tỷ lệ hủy, và liệt kê mã đơn ở tab Đề xuất để gửi Shopee.
-- Phép so chắc nhất: tiền quảng cáo với tiền Shopee trả về cho cả shop trong cùng những ngày. Quảng cáo tiêu nhiều hơn thì lỗ, dù đơn nào nhờ quảng cáo.
+- Phép so chắc nhất: tiền quảng cáo với tiền Shopee trả về cho cả shop trong cùng những ngày. Quảng cáo tiêu nhiều hơn thì lỗ, dù đơn nào nhờ quảng cáo. Từ 0.20.3, tiền Shopee trả về lấy theo các đơn đã quyết toán: cứ 100 ₫ người mua trả thì shop nhận bao nhiêu sau phí sàn và hàng bị trả.
+- Tỷ lệ hủy tính 90 ngày, bỏ 14 ngày gần nhất vì đơn mới chưa biết có bị hủy không. Bảng mã đơn ở tab Đề xuất tính đến hôm nay, nên có thể nhiều đơn hơn số ở Tổng quan.
 - Lịch sử thay đổi chỉ có từ ngày bật đồng bộ.
 - Trang mặc định xem 12 tháng, chọn được 3, 6, 12, 24 tháng hoặc ngày tùy ý. Shopee chỉ cho lấy lại 6 tháng, nên lúc đầu chỉ có chừng đó; phần đã lấy được giữ mãi nên lịch sử dài dần ra.
 - Shopee giới hạn số lần hỏi dữ liệu quảng cáo. Bị giới hạn thì plugin giữ phần đã lấy và tự lấy tiếp, tab Thiết lập ghi lúc mấy giờ. Không cần bấm lại.

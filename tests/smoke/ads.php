@@ -484,7 +484,12 @@ opl_smoke_is(
 );
 opl_smoke_is( [ 2, 7, 64750000 ], array_map( 'intval', array_values( AdsAdvisor::dossier( $plugin )->build()['shop']['repeat_cancellers'] ?? [] ) ), 'Hồ sơ cho AI chỉ có tổng, không tỷ lệ hủy nào tính các đơn này' );
 opl_smoke_has( 'PHA7770', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Tab Đề xuất có mã đơn để báo Shopee' );
-opl_smoke_has( 'tài khoản đặt rồi hủy liên tục', opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] ), 'Tổng quan nói đã bỏ các đơn này' );
+$overview = opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] );
+opl_smoke_has( 'tài khoản đặt rồi hủy liên tục', $overview, 'Tổng quan nói đã bỏ các đơn này' );
+opl_smoke_has( '7 đơn, ' . \Opalina\ShopeeSync\Support\Money::format( 7 * 925000000 ) . ' từ ' . Time::format( time() - 104 * DAY_IN_SECONDS, 'd/m/Y' ) . ' đến ' . Time::format( time() - 14 * DAY_IN_SECONDS, 'd/m/Y' ), $overview, 'Tổng quan ghi rõ khoảng ngày tính tỷ lệ hủy' );
+opl_smoke_has( 'đến hôm nay', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Bảng mã đơn ghi rõ khoảng ngày' );
+$whole = ( new \Opalina\ShopeeSync\Reports\Queries( $shop_id ) )->summary( time() - 100 * DAY_IN_SECONDS, time() );
+opl_smoke_is( 85, (int) round( 100 * $whole['escrow'] / $whole['gross_settled'] ), 'Phần Shopee trả tính trên tiền người mua trả của chính các đơn đã quyết toán' );
 $creds = $plugin->credentials()->get( 'live' );
 opl_smoke_post( 'save_credentials', [ 'env' => 'live', 'partner_id' => (string) $creds['partner_id'], 'push_key' => 'khoa-push-thu' ] );
 opl_smoke_is( [ 'khoa-push-thu', $creds['partner_key'], $creds['access_token'] ], [ $plugin->credentials()->get( 'live' )['push_key'], $plugin->credentials()->get( 'live' )['partner_key'], $plugin->credentials()->get( 'live' )['access_token'] ], 'Lưu Push Partner Key, không đụng khóa khác' );

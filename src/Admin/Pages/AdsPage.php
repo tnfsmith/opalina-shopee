@@ -199,7 +199,8 @@ final class AdsPage extends BasePage {
 		$sum     = $this->ads->totals( $this->shop_id, $range['from'], $range['to'] )[ AdsRepository::SHOP ] ?? [];
 		$rates   = AdsMetrics::rates( $sum );
 		$since   = $this->ads->coverage( $this->shop_id )['from'];
-		$gross   = (int) $this->queries()->summary( ...( $since > $range['from'] && $since <= $range['to'] ? Time::day_range( $since, $range['to'] ) : [ $range['from_ts'], $range['to_ts'] ] ) )['gross']; // Cả shop chỉ so trong những ngày có số quảng cáo.
+		$shop    = $this->queries()->summary( ...( $since > $range['from'] && $since <= $range['to'] ? Time::day_range( $since, $range['to'] ) : [ $range['from_ts'], $range['to_ts'] ] ) ); // Cả shop chỉ so trong những ngày có số quảng cáo.
+		$gross   = (int) $shop['gross'];
 		$spent   = (int) ( $sum['expense'] ?? 0 );
 		$today   = Time::format( time(), 'Y-m-d' );
 		$week    = ( $this->ads->totals( $this->shop_id, AdsMetrics::shift( $today, -7 ), AdsMetrics::shift( $today, -1 ) )[ AdsRepository::SHOP ]['expense'] ?? 0 ) / 7;
@@ -227,7 +228,7 @@ final class AdsPage extends BasePage {
 			echo '<div class="notice notice-warning inline"><p>Shop đang bật <strong>' . esc_html( implode( ' và ', $switches ) ) . '</strong> trong Kênh Marketing: có thể tiêu nhiều hơn ngân sách đã đặt.</p></div>';
 		}
 
-		$this->outspent( $spent, $gross );
+		$this->outspent( $spent, $shop );
 		$this->cancelled();
 		$this->charts( AdsRepository::SHOP, $range );
 		$this->hour_charts( AdsRepository::SHOP, $range );
@@ -235,18 +236,35 @@ final class AdsPage extends BasePage {
 	}
 
 	/**
-	 * The check that needs no guess about which orders an ad brought: the ads cost more than Shopee paid out for
-	 * everything the shop sold in the same days.
+	 * Ads that cost more than Shopee pays for everything the shop sold in those days lose money whatever the attribution.
+	 * The payout is what Shopee paid on settled orders per đồng the buyers paid, the same base as the shop's sales.
 	 *
-	 * @param int $spent Ad money, minor units.
-	 * @param int $gross What the whole shop sold, cancelled orders left out, same days.
+	 * @param array<string,int|float> $shop Queries::summary() for the days with ads numbers.
 	 */
-	private function outspent( int $spent, int $gross ): void {
-		$net = $this->economics ? $this->economics->shop()['net'] : null;
-		if ( null === $net || $gross <= 0 || $spent < $gross * $net ) {
+	private function outspent( int $spent, array $shop ): void {
+		$gross   = (int) ( $shop['gross'] ?? 0 );
+		$settled = (int) ( $shop['gross_settled'] ?? 0 );
+		if ( $gross <= 0 || $settled <= 0 ) {
 			return;
 		}
-		echo '<div class="notice notice-error inline"><p><strong>Tiền quảng cáo nhiều hơn tiền Shopee trả về cho cả shop.</strong> Trong những ngày này cả shop bán được ' . esc_html( Money::format( $gross ) ) . ' (không tính đơn hủy), Shopee trả về khoảng ' . esc_html( Money::format( (int) round( $gross * $net ) ) ) . ', còn quảng cáo đã tiêu ' . esc_html( Money::format( $spent ) ) . '. Kể cả khi mọi đơn đều nhờ quảng cáo và hàng không mất tiền vốn, quảng cáo vẫn lỗ.</p></div>';
+		$share = (int) ( $shop['escrow'] ?? 0 ) / $settled;
+		$paid  = (int) round( $gross * $share );
+		if ( $spent < $paid ) {
+			return;
+		}
+		echo '<div class="notice notice-error inline"><p><strong>Tiền quảng cáo nhiều hơn tiền Shopee trả về cho cả shop.</strong> Trong những ngày này người mua trả cho cả shop ' . esc_html( Money::format( $gross ) ) . ' (không tính đơn hủy). Ở các đơn Shopee đã quyết toán, cứ 100 ₫ người mua trả thì shop nhận khoảng ' . esc_html( number_format_i18n( $share * 100, 0 ) ) . ' ₫ sau phí sàn và trả hàng, nên cả shop nhận khoảng ' . esc_html( Money::format( $paid ) ) . ', còn quảng cáo đã tiêu ' . esc_html( Money::format( $spent ) ) . '. Kể cả khi mọi đơn đều nhờ quảng cáo và hàng không mất tiền vốn, quảng cáo vẫn lỗ.</p></div>';
+	}
+
+	/** Days the shop's shares come from, as words: "từ 04/09/2026 đến 03/12/2026". */
+	private function period(): string {
+		$window = $this->economics ? $this->economics->window() : [
+			'from' => 0,
+			'to'   => 0,
+		];
+		if ( $window['from'] <= 0 ) {
+			return 'trong ' . (int) ShopEconomics::DAYS . ' ngày';
+		}
+		return 'từ ' . Time::format( $window['from'], 'd/m/Y' ) . ' đến ' . Time::format( $window['to'], 'd/m/Y' );
 	}
 
 	/** Shopee counts orders that get cancelled later: say how much that is, when it is a lot. */
@@ -257,13 +275,13 @@ final class AdsPage extends BasePage {
 		}
 		$skip = $this->economics->skipped();
 		if ( $skip['orders'] > 0 ) {
-			echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( $skip['accounts'] ) ) . ' tài khoản đặt rồi hủy liên tục</strong>: ' . esc_html( number_format_i18n( $skip['orders'] ) ) . ' đơn, ' . esc_html( Money::format( $skip['revenue'] ) ) . ' trong ' . (int) ShopEconomics::DAYS . ' ngày, không nhận đơn nào. Đây không giống khách thật nên plugin không tính vào tỷ lệ hủy dưới đây. Mã đơn xem ở tab Đề xuất, để báo Shopee.</p></div>';
+			echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( $skip['accounts'] ) ) . ' tài khoản đặt rồi hủy liên tục</strong>: ' . esc_html( number_format_i18n( $skip['orders'] ) ) . ' đơn, ' . esc_html( Money::format( $skip['revenue'] ) ) . ' ' . esc_html( $this->period() ) . ', không nhận đơn nào. Đây không giống khách thật nên plugin không tính vào tỷ lệ hủy dưới đây. Mã đơn của các tài khoản này, tính cả những ngày gần đây, xem ở tab Đề xuất trên trang này, để báo Shopee.</p></div>';
 		}
 		if ( null === $shop['kept'] || $shop['kept'] > 0.8 ) {
 			return;
 		}
 		$best = $this->economics->best_margin();
-		echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( ( 1 - $shop['kept'] ) * 100, 0 ) . '% tiền đơn đặt bị hủy' ) . '</strong> trong ' . (int) ShopEconomics::DAYS . ' ngày (' . esc_html( number_format_i18n( ( 1 - (float) $shop['kept_orders'] ) * 100, 0 ) ) . '% số đơn)' . ( $skip['orders'] > 0 ? ', không tính các tài khoản trên' : '' ) . '. Shopee vẫn tính các đơn này vào doanh số và ROAS quảng cáo: mỗi 100 ₫ doanh số quảng cáo chỉ còn khoảng ' . esc_html( number_format_i18n( $shop['kept'] * 100, 0 ) ) . ' ₫ đơn thật.' . ( null !== $best && $best > 0 ? ' Vì vậy ROAS dưới <strong>' . esc_html( self::decimal( 1 / $best ) ) . '</strong> là lỗ kể cả khi giá vốn bằng 0.' : '' ) . ' Lý do hủy xem ở tab Đề xuất.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- các phần đã escape.
+		echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( ( 1 - $shop['kept'] ) * 100, 0 ) . '% tiền đơn đặt bị hủy' ) . '</strong> ' . esc_html( $this->period() ) . ' (' . esc_html( number_format_i18n( ( 1 - (float) $shop['kept_orders'] ) * 100, 0 ) ) . '% số đơn)' . ( $skip['orders'] > 0 ? ', không tính các tài khoản trên' : '' ) . '. Plugin bỏ ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất vì đơn mới chưa biết có bị hủy không. Shopee vẫn tính các đơn này vào doanh số và ROAS quảng cáo: mỗi 100 ₫ doanh số quảng cáo chỉ còn khoảng ' . esc_html( number_format_i18n( $shop['kept'] * 100, 0 ) ) . ' ₫ đơn thật.' . ( null !== $best && $best > 0 ? ' Vì vậy ROAS dưới <strong>' . esc_html( self::decimal( 1 / $best ) ) . '</strong> là lỗ kể cả khi giá vốn bằng 0.' : '' ) . ' Lý do hủy xem ở tab Đề xuất trên trang này.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- các phần đã escape.
 	}
 
 	/**

@@ -163,6 +163,7 @@ final class CostTest extends TestCase {
 		$this->assertSame( 7.3, round( 1 / (float) $cheap->best_margin(), 2 ), 'Giá vốn bằng 0 vẫn phải đạt ROAS 7,30 mới hòa: 0,2 × (0,7 − 1,5% đóng gói).' );
 		$this->assertNull( ( new ShopEconomics( self::book(), [ 'orders' => 3, 'cancelled' => 0, 'revenue' => 1, 'paid_out' => 1, 'settled' => 1, 'settled_revenue' => 1 ], [] ) )->best_margin(), 'Ít đơn thì chưa nói.' );
 		$this->assertSame( [ 'accounts' => 0, 'orders' => 0, 'revenue' => 0 ], $cheap->skipped() );
+		$this->assertSame( [ 'from' => 0, 'to' => 0 ], $cheap->window(), 'Dựng tay thì không biết khoảng ngày, trang tự nói "trong 90 ngày"' );
 	}
 
 	/** Tài khoản chỉ đặt rồi hủy được kể riêng; số đơn của chúng đã bị Queries bỏ ra trước. */
