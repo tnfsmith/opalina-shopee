@@ -2,6 +2,23 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.19.1] – chờ phát hành
+
+Lần chạy đầu trên shop thật: Shopee giới hạn số lần hỏi dữ liệu quảng cáo chặt hơn tài liệu nói, nên đồng bộ dừng giữa chừng.
+
+### Fixed
+
+- Lỗi `ads_rate_limit_shop_api`: plugin không nhận ra đây là giới hạn số lần hỏi (tài liệu ghi tên khác) nên mỗi giờ lại làm từ đầu rồi dừng ở cùng một chỗ. Số dư, lần lấy gần nhất, GMV Max và lịch sử 6 tháng vì vậy không bao giờ xong. Giờ các câu hỏi cách nhau ít nhất 1 giây; bị giới hạn thì giữ phần đã lấy, chờ 1 phút rồi đi tiếp, bị nữa thì chờ lâu gấp đôi, tối đa 30 phút. Trang Thiết lập ghi lúc sẽ lấy tiếp.
+
+### Added
+
+- Ảnh sản phẩm ở danh sách chiến dịch, trang từng chiến dịch và tab Sản phẩm. Chiến dịch nhiều sản phẩm hiện ảnh món đầu và số món còn lại.
+- Khoảng ngày 3, 6, 12, 24 tháng ở trang Quảng cáo, vẫn chọn được ngày tùy ý.
+
+### Changed
+
+- Trang Quảng cáo mặc định xem **12 tháng** gần nhất. Biểu đồ gộp theo tuần khi xem quá 100 ngày, theo tháng khi xem quá 1 năm, và nói rõ số liệu có từ ngày nào.
+
 ## [0.19.0] – beta
 
 Giai đoạn 2 của `docs/PLAN-QUANG-CAO.md`: biết chiến dịch nào lãi, chiến dịch nào lỗ. Vẫn chỉ đọc.

@@ -136,6 +136,10 @@ final class AdsActions extends FormHandler {
 		if ( null === $done ) {
 			$this->back_to( 'error', 'Chưa lấy được số mới: ' . ( $status['message'] ?? 'không rõ lý do.' ), self::setup_url() );
 		}
+		if ( ! $done ) {
+			$pause = $this->plugin->scheduler()->pause();
+			$this->back_to( 'success', $pause > 0 ? 'Shopee đang giới hạn số lần hỏi. Plugin giữ phần đã lấy và tự lấy tiếp sau khoảng ' . max( 1, (int) round( $pause / 60 ) ) . ' phút.' : 'Đã lấy một phần, phần còn lại đang lấy ở nền.', self::setup_url() );
+		}
 		$this->back_to( 'success', 'Đã lấy số mới nhất từ Shopee.', Html::url( AdsPage::SLUG ) );
 	}
 }

@@ -100,11 +100,14 @@ final class Command {
 			if ( null === $result ) {
 				\WP_CLI::error( Scheduler::LABELS[ $hook ] . ': ' . ( $status['message'] ?? 'không chạy được.' ) );
 			}
+			if ( false === $result && $this->plugin->scheduler()->pause() > 0 ) {
+				sleep( max( 0, min( $this->plugin->scheduler()->pause(), $until - time() ) ) );
+			}
 		} while ( false === $result && time() < $until );
 		if ( true === $result ) {
 			\WP_CLI::success( Scheduler::LABELS[ $hook ] . ': xong.' );
 		} else {
-			$this->plugin->scheduler()->continue_later( $hook, 5 );
+			$this->plugin->scheduler()->continue_later( $hook, max( 5, $this->plugin->scheduler()->pause() ) );
 			\WP_CLI::warning( 'Hết thời gian; phần còn lại sẽ chạy nền.' );
 		}
 	}

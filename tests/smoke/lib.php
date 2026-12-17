@@ -112,3 +112,4 @@ add_filter(
 	},
 	1 // Trước bộ lọc của WP-CLI, vốn in cả backtrace.
 );
+add_filter( 'opl_shopee_ads_gap', '__return_zero' ); // Không chờ giữa hai lần hỏi API quảng cáo giả.

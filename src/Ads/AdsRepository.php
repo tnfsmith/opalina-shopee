@@ -283,7 +283,7 @@ final class AdsRepository {
 		$table = Tables::name( 'ads_daily' );
 		$rows  = array_column( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE shop_id = %d AND campaign_id = %d AND day BETWEEN %s AND %s", $shop_id, $campaign_id, $from, $to ), ARRAY_A ), null, 'day' );
 		$out   = [];
-		for ( $day = $from, $i = 0; $day <= $to && $i < 800; $day = AdsMetrics::shift( $day, 1 ), $i++ ) {
+		for ( $day = $from, $i = 0; $day <= $to && $i < 1500; $day = AdsMetrics::shift( $day, 1 ), $i++ ) {
 			foreach ( AdsMetrics::FIELDS as $field ) {
 				$out[ $day ][ $field ] = (int) ( $rows[ $day ][ $field ] ?? 0 );
 			}
@@ -342,7 +342,7 @@ final class AdsRepository {
 
 	/**
 	 * @param int[] $item_ids Items.
-	 * @return array<int,array<string,mixed>> item_id => item_name, stock_total, price_min.
+	 * @return array<int,array<string,mixed>> item_id => item_name, image_url, stock_total, price_min.
 	 */
 	public function products( int $shop_id, array $item_ids ): array {
 		global $wpdb;
@@ -351,7 +351,7 @@ final class AdsRepository {
 		}
 		$table = Tables::name( 'items' );
 		$in    = Db::placeholders( $item_ids, '%d' );
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, item_name, stock_total, price_min FROM {$table} WHERE shop_id = %d AND item_id IN ({$in})", array_merge( [ $shop_id ], array_values( $item_ids ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, item_name, image_url, stock_total, price_min FROM {$table} WHERE shop_id = %d AND item_id IN ({$in})", array_merge( [ $shop_id ], array_values( $item_ids ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
 		return array_column( (array) $rows, null, 'item_id' );
 	}
 

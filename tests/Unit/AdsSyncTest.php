@@ -41,6 +41,9 @@ final class AdsSyncTest extends TestCase {
 	/** @var float */
 	private $balance = 500000.0;
 
+	/** @var int Số lần hỏi còn được trả lời, -1 = không giới hạn. */
+	private $quota = -1;
+
 	protected function setUp(): void {
 		if ( ! extension_loaded( 'pdo_sqlite' ) ) {
 			$this->markTestSkipped( 'Cần pdo_sqlite.' );
@@ -87,6 +90,10 @@ final class AdsSyncTest extends TestCase {
 				if ( $this->denied ) {
 					return [ 'error' => 'error_permission', 'message' => 'no permission' ];
 				}
+				if ( 0 === $this->quota ) {
+					return [ 'error' => 'ads_rate_limit_shop_api', 'message' => '' ];
+				}
+				--$this->quota;
 				$response = $this->answer( basename( $path ), $params );
 				return isset( $response['error'] ) ? $response : [ 'error' => '', 'response' => $response ];
 			}
@@ -230,6 +237,66 @@ final class AdsSyncTest extends TestCase {
 		$this->assertSame( 181 * 400000, $ads->hours( 1, 0, '2026-01-01', '2026-12-31' )[9]['expense'], 'Giờ của cả shop giữ mãi.' );
 	}
 
+	/** Shopee chỉ trả lời vài câu rồi chặn: phần đã lấy được giữ, lượt sau đi tiếp, không làm lại từ đầu. */
+	public function test_a_limit_on_questions_only_slows_it_down(): void {
+		$shopee   = $this->shopee();
+		$ctx      = $shopee->context();
+		$settings = self::settings();
+		$ads      = new AdsRepository();
+		$pauses   = [];
+		$runs     = 0;
+		do {
+			$this->quota = 4;
+			$sync        = new AdsSync( $ctx, $settings, self::NOW + 60 * $runs );
+			$done        = $sync->run();
+			$pauses[]    = $sync->pause();
+			$this->assertLessThan( 20, ++$runs );
+		} while ( ! $done );
+		$state = $ctx->state( AdsSync::STATE );
+		$this->assertSame( [ '2026-12-16', true, 9 * 1000000 ], [ $state['full_day'], $state['gmv_max'], $ads->totals( 1, '2026-12-01', '2026-12-16' )[11]['expense'] ] );
+		$this->assertArrayNotHasKey( 'resume_at', $state, 'Đã đi tiếp được thì thôi báo đang chờ.' );
+		$this->assertSame( 0, end( $pauses ) );
+		$this->assertCount( 1, $shopee->calls_to( '/api/v2/ads/get_total_balance' ), 'Bước đã xong không làm lại.' );
+
+		// Chặn hẳn: mỗi lần chờ lâu gấp đôi, tối đa 30 phút.
+		$this->quota = 0;
+		$waits       = [];
+		for ( $i = 0; $i < 7; $i++ ) {
+			$sync = new AdsSync( $ctx, $settings, self::NOW + 86400 );
+			$this->assertFalse( $sync->run() );
+			$waits[] = $sync->pause();
+		}
+		$this->assertSame( [ 60, 120, 240, 480, 960, 1800, 1800 ], $waits );
+		$this->assertGreaterThan( time(), $ctx->state( AdsSync::STATE )['resume_at'] );
+
+		$sync = new AdsSync( $ctx, $settings, self::NOW );
+		$this->assertFalse( $sync->backfill( time() + 60 ) );
+		$this->assertSame( 60, $sync->pause(), 'Lịch sử cũng chờ rồi đi tiếp.' );
+		$this->quota = -1;
+		$this->assertTrue( ( new AdsSync( $ctx, $settings, self::NOW ) )->backfill( time() + 60 ) );
+		$this->assertSame( 181 * 1000000, $ads->totals( 1, '2026-01-01', '2026-12-31' )[0]['expense'] );
+	}
+
+	public function test_long_ranges_become_weeks_and_months(): void {
+		$days = static function ( int $count ): array {
+			$out = [];
+			for ( $i = $count - 1; $i >= 0; $i-- ) {
+				$out[ AdsMetrics::shift( '2026-12-16', -$i ) ] = [ 'expense' => 100, 'orders' => 1 ];
+			}
+			return $out;
+		};
+		$this->assertSame( [ 'day', 90 ], [ AdsMetrics::buckets( $days( 90 ) )['unit'], count( AdsMetrics::buckets( $days( 90 ) )['rows'] ) ] );
+		$weeks = AdsMetrics::buckets( $days( 365 ) );
+		$last  = end( $weeks['rows'] );
+		$this->assertSame( [ 'week', '2026-12-14', '2026-12-16', 300 ], [ $weeks['unit'], $last['label'], $last['last'], $last['sum']['expense'] ], 'Tuần bắt đầu từ thứ Hai.' );
+		$months = AdsMetrics::buckets( $days( 730 ) );
+		$this->assertSame( [ 'month', '12/2024', '12/2026' ], [ $months['unit'], $months['rows'][0]['label'], end( $months['rows'] )['label'] ] );
+		foreach ( [ $weeks, $months ] as $i => $set ) {
+			$this->assertSame( [ 36500, 73000 ][ $i ], array_sum( array_column( array_column( $set['rows'], 'sum' ), 'expense' ) ), 'Không mất ngày nào.' );
+		}
+		$this->assertSame( [], AdsMetrics::buckets( [] )['rows'] );
+	}
+
 	public function test_without_permission_it_switches_itself_off(): void {
 		$this->denied = true;
 		$settings     = self::settings();
@@ -264,6 +331,9 @@ final class AdsSyncTest extends TestCase {
 	public function test_no_ads_api_can_write(): void {
 		$paths = array_merge( Client::READ_GET_PATHS, Client::READ_POST_PATHS, Client::WRITE_PATHS, array_keys( Client::CATALOG_PATHS ) );
 		$this->assertSame( [], preg_grep( '#/ads/(?!get_)#', $paths ) );
-		$this->assertTrue( ( new ApiException( 'ads.rate_limit.exceed_shop_api', '' ) )->is_rate_limited() );
+		foreach ( [ 'ads.rate_limit.exceed_shop_api', 'ads_rate_limit_shop_api', 'error_too_many_request' ] as $code ) {
+			$this->assertTrue( ( new ApiException( $code, '' ) )->is_rate_limited(), $code );
+		}
+		$this->assertFalse( ( new ApiException( 'ads.campaign.error_daily_budget_range', '' ) )->is_rate_limited() );
 	}
 }
