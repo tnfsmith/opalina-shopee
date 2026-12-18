@@ -619,7 +619,7 @@ Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối b�
 
 Đề xuất quá 3 ngày chưa quyết định thì hết hạn. Bài phân tích mới thay các đề xuất chưa quyết định của bài cũ.
 
-AI nhận số liệu quảng cáo, doanh số, giá vốn, tồn kho, khuyến mãi. **Không** nhận đơn hàng hay thông tin người mua. Sửa lời dặn ở Cấu hình AI → Sửa lời dặn → **Phân tích quảng cáo**. WP-CLI: `wp opalina-shopee sync ads-advice`.
+AI nhận số liệu quảng cáo cả đời từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi, trang bán trên Shopee, và kết quả tìm kiếm web nếu bật (mục 19.8). **Không** nhận đơn hàng hay thông tin người mua. Sửa lời dặn ở Cấu hình AI → Sửa lời dặn → **Phân tích quảng cáo**. WP-CLI: `wp opalina-shopee sync ads-advice`.
 
 ### 19.4. Ghi lên Dịch vụ Hiển thị Shopee (từ 0.20.0)
 
@@ -691,3 +691,37 @@ Mỗi ngày một lần plugin hỏi Shopee từng sản phẩm đang nằm tron
 Bảng **Trong chương trình của Shopee có cần chạy quảng cáo không?** so những ngày sản phẩm ở trong chương trình với những ngày khác trong 60 ngày: đơn tự nhiên tăng mà ROAS quảng cáo dưới hòa vốn thì khuyên nghỉ quảng cáo tới hết chương trình. Cần ít nhất 3 ngày trong chương trình.
 
 Shopee không có API cho biết các chương trình đang mở đăng ký, nên plugin không nhắc được việc đăng ký.
+
+### 19.8. Phân tích sâu, tra cứu thị trường, đơn nghi phá (từ 0.21.0)
+
+**Bật tra cứu thị trường.**
+
+1. Trong 9Router → Media Providers → Web Fetch & Search, bật một công cụ tìm kiếm (Tavily, Exa, TinyFish hoặc SearXNG) và nhập khóa của công cụ đó ngay trong 9Router.
+2. Mở **Shopee Sync → Cấu hình AI**, ô **Tra cứu thị trường**, nhập tên công cụ, ví dụ `tavily`, hoặc tên combo đã tạo trong 9Router. Bấm **Lưu và kiểm tra**.
+3. Mở **Shopee Sync → Quảng cáo → Đề xuất**, bấm **Phân tích ngay**.
+
+Plugin dùng cùng khóa 9Router của Cấu hình AI, gọi `/v1/search`. Mỗi ngày tìm một lần, tối đa 11 câu: giá của tối đa 4 sản phẩm (những món tốn tiền quảng cáo nhất, rồi món điểm cao), xu hướng trang sức năm nay, năm sau và 2 dòng hàng bán nhiều nhất, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Câu tìm chỉ có tên sản phẩm và từ khóa thị trường; trang của chính shop bị bỏ. Giá lấy từ đoạn trích của kết quả tìm, nên chỉ để tham khảo. Nguồn AI dẫn chỉ giữ được khi đúng là trang công cụ tìm đã trả về. Hermes đọc được kết quả tìm của ngày hôm đó qua `get_dossier` (phần `market`).
+
+**Điểm "nên chạy quảng cáo"** ở bảng Sản phẩm nên chạy bắt đầu từ 50 rồi cộng trừ theo từng lý do, ghi ngay trong bảng:
+
+| Lý do | Điểm |
+|---|---|
+| Quảng cáo của chính món đó: ROAS dưới nửa mức hòa vốn | −30 |
+| ROAS dưới hòa vốn, hoặc trên hòa vốn | −20 hoặc +20 (ít đơn thì −10, +5) |
+| Tiêu từ 200.000 ₫ mà không ra đơn | −20 |
+| Tỷ lệ mua trên lượt bấm thấp hoặc cao hơn cả shop (từ 100 lượt bấm) | −10 hoặc +8 |
+| Mỗi chỗ trang bán còn thiếu (tên dưới 50 ký tự, dưới 5 ảnh, không video, mô tả dưới 300 ký tự, dưới 3 thuộc tính) | −4 |
+| Trang bán đủ | +5 |
+| ROAS hòa vốn so với mức Shopee gợi ý; số bán 90 ngày; đánh giá; tồn kho; nhãn nên chạy của Shopee | cộng trừ như trước |
+
+Chưa có giá vốn thì hòa vốn lấy mức của shop khi giá vốn bằng 0. **Độ tin cậy** Cao khi đã có giá vốn và đủ số (ít nhất 3 đơn quảng cáo, hoặc 10 món bán trong 90 ngày); Vừa khi có một trong hai; Thấp khi thiếu cả hai. Điểm Thấp chỉ nên dùng để chọn món chạy thử với ngân sách nhỏ.
+
+**Đơn nghi đặt để phá.** Bảng ở cuối tab Đề xuất xếp các tài khoản chỉ đặt rồi hủy, chưa nhận đơn nào:
+
+| Mức | Khi nào |
+|---|---|
+| Cao | Hủy từ 3 đơn; hoặc tên gần giống tài khoản khác và có từ 2 đơn; hoặc vừa đặt dồn vừa có tên gần giống |
+| Vừa | Tên gần giống và đơn lớn; hoặc từ 2 đơn, trong đó từ 2 đơn lớn |
+| Thấp, cần xem thêm | Một đơn COD lớn |
+
+Đơn lớn là từ gấp đôi giá trị trung bình của đơn được nhận. Đặt dồn là từ 3 đơn cách nhau dưới 20 phút. Tên gần giống là hai tài khoản trở lên còn giống hệt nhau sau khi bỏ số, dấu chấm, gạch dưới, và phần còn lại dài từ 4 chữ cái. Shopee không cho app biết lượt bấm quảng cáo của ai, nên plugin không tìm được bấm ảo. **Thư soạn sẵn gửi Shopee** chỉ có tài khoản mức Cao và Vừa; đọc lại trước khi gửi qua Kênh Người Bán → Hỗ trợ. Tên tài khoản chỉ hiện với người có quyền xem người mua; không có quyền thì thư chỉ có mã đơn.
