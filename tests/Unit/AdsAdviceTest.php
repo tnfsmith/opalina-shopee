@@ -200,6 +200,139 @@ final class AdsAdviceTest extends TestCase {
 		AdsAdvisor::take( 1, [ 'actions' => [] ], self::dossier(), AdsAdvisor::AI, '', self::NOW );
 	}
 
+	public function test_the_deeper_parts_are_kept(): void {
+		if ( ! extension_loaded( 'pdo_sqlite' ) ) {
+			$this->markTestSkipped( 'Cần pdo_sqlite.' );
+		}
+		$db              = new SqliteWpdb();
+		$GLOBALS['wpdb'] = $db;
+		$db->create_tables( [ 'ads_reports', 'ads_advice', 'ads_daily', 'ads_campaigns' ] );
+		$dossier           = self::dossier();
+		$dossier['market'] = [
+			'products' => [
+				'900' => [
+					'query'   => 'Nhẫn Garnet giá bao nhiêu shopee',
+					'sources' => [
+						[
+							'title'   => 'Nhẫn Garnet bạc',
+							'url'     => 'https://shopee.vn/nhan-garnet',
+							'snippet' => '₫350.000',
+						],
+					],
+					'prices'  => [
+						'count'  => 1,
+						'min'    => 350000,
+						'median' => 350000,
+						'max'    => 350000,
+					],
+				],
+			],
+			'trends'   => [
+				'now' => [
+					'query'   => 'xu hướng',
+					'sources' => [
+						[
+							'title' => 'Xu hướng 2026',
+							'url'   => 'https://example.vn/xu-huong',
+						],
+					],
+				],
+			],
+		];
+		$pause  = [
+			'action'     => 'pause',
+			'campaign_id' => 2,
+			'title'      => 'Tạm dừng Bông tai',
+			'why'        => 'ROAS 0,59 dưới hòa vốn 2,75.',
+			'steps'      => [ 'Tạm dừng chiến dịch', 'Sửa ảnh bìa', '' ],
+			'confidence' => 'Cao',
+			'evidence'   => [ 'campaigns.2.closed14.roas' ],
+		];
+		$answer = [
+			'headline'         => 'Bông tai đang đốt tiền',
+			'root_causes'      => [
+				[
+					'problem'  => 'Trang bán Bông tai yếu nên khách bấm mà không mua',
+					'detail'   => 'Tiêu 892.446 ₫ trong 14 ngày mà chỉ ra 1 đơn.',
+					'fix'      => 'Sửa trang trước, rồi mới chạy lại.',
+					'evidence' => [ 'campaigns.2.closed14.spent' ],
+				],
+				[ 'detail' => 'Không có vấn đề thì bỏ.' ],
+			],
+			'campaign_reviews' => [
+				[
+					'campaign_id' => 2,
+					'story'       => 'Mở với ROAS 5, càng chạy càng lỗ.',
+					'verdict'     => 'dừng',
+					'evidence'    => [ 'campaigns.2.closed14.roas' ],
+				],
+				[
+					'campaign_id' => 2,
+					'story'       => 'Lặp lại thì bỏ.',
+				],
+				[
+					'campaign_id' => 77,
+					'story'       => 'Chiến dịch không có thật.',
+				],
+			],
+			'product_reviews'  => [
+				[
+					'item_id' => 900,
+					'listing' => 'Chỉ có 3 ảnh, không video.',
+					'market'  => 'Món tương tự bán khoảng 350.000 ₫.',
+					'fix'     => 'Thêm ảnh đeo thật.',
+					'sources' => [ 'https://shopee.vn/nhan-garnet', 'https://lừa-đảo.example/x', 'javascript:alert(1)' ],
+				],
+				[
+					'item_id' => 999,
+					'listing' => 'Món không có trong hồ sơ.',
+				],
+			],
+			'market'           => [
+				'now'       => 'Khách chuộng trang sức tối giản.',
+				'next_year' => 'Ngọc trai tiếp tục được ưa chuộng.',
+				'sources'   => [ [ 'url' => 'https://example.vn/xu-huong' ], 'https://khong-co.example' ],
+			],
+			'events'           => [
+				[
+					'name'       => 'Tết',
+					'from'       => '2027-01-20',
+					'to'         => '24/01/2027',
+					'items'      => [ 900, 999, 900 ],
+					'budget'     => 150000,
+					'advice'     => 'Chạy nhẫn Garnet.',
+					'confidence' => 'thấp',
+					'sources'    => [ 'https://shopee.vn/nhan-garnet' ],
+				],
+			],
+			'actions'          => [ $pause ],
+		];
+		AdsAdvisor::take( 1, $answer, $dossier, AdsAdvisor::AI, 'model-x', self::NOW );
+		$store  = new AdviceRepository();
+		$body   = $store->reports( 1 )[0]['body'];
+		$this->assertSame( [ 'Trang bán Bông tai yếu nên khách bấm mà không mua' ], array_column( $body['root_causes'], 'problem' ) );
+		$this->assertSame( [ [ 2, 'Bông tai', 'dừng' ] ], array_map( null, array_column( $body['campaigns'], 'campaign_id' ), array_column( $body['campaigns'], 'name' ), array_column( $body['campaigns'], 'verdict' ) ) );
+		$this->assertSame( [ 900 ], array_column( $body['products'], 'item_id' ) );
+		$this->assertSame(
+			[
+				[
+					'url'   => 'https://shopee.vn/nhan-garnet',
+					'title' => 'Nhẫn Garnet bạc',
+				],
+			],
+			$body['products'][0]['sources'],
+			'Chỉ giữ trang mà công cụ tìm thật sự trả về.'
+		);
+		$this->assertSame( [ 'https://example.vn/xu-huong' ], array_column( $body['market']['sources'], 'url' ) );
+		$this->assertSame( 'Ngọc trai tiếp tục được ưa chuộng.', $body['market']['next_year'] );
+		$event = $body['events'][0];
+		$this->assertSame( [ '2027-01-20', '', [ 900 ], 150000, AdsFit::LOW ], [ $event['from'], $event['to'], $event['items'], $event['budget'], $event['confidence'] ] );
+		$this->assertSame( [], $body['doubts'], 'Số trong phần gốc rễ và trang bán đều có trong dữ liệu.' );
+
+		$advice = $store->with_status( 1, [ AdviceRepository::FRESH ] )[0]['body'];
+		$this->assertSame( [ [ 'Tạm dừng chiến dịch', 'Sửa ảnh bìa' ], AdsFit::HIGH ], [ $advice['steps'], $advice['confidence'] ] );
+	}
+
 	public function test_old_advice_expires(): void {
 		if ( ! extension_loaded( 'pdo_sqlite' ) ) {
 			$this->markTestSkipped( 'Cần pdo_sqlite.' );

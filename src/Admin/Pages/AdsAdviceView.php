@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsCalendar;
 use Opalina\ShopeeSync\Ads\AdsEvidence;
 use Opalina\ShopeeSync\Ads\AdsFit;
+use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsProse;
 use Opalina\ShopeeSync\Ads\AdsRepository;
@@ -158,7 +159,8 @@ final class AdsAdviceView {
 			Html::form_start( 'opl_shopee_ads_analyze', 'opl-inline opl-ai-bar__go' );
 			echo '<button type="submit" class="button opl-ai">Phân tích ngay</button></form></span>';
 		}
-		echo '<p class="description">AI đọc toàn bộ số liệu quảng cáo, doanh số, giá vốn, tồn kho và khuyến mãi của shop, không đọc đơn hàng hay thông tin người mua. Mọi đề xuất phải có căn cứ và được plugin kiểm lại; không đề xuất nào tự áp dụng.';
+		$web = '' !== AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
+		echo '<p class="description">AI đọc toàn bộ số liệu quảng cáo từ ngày đầu của từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi và trang bán trên Shopee, không đọc đơn hàng hay thông tin người mua. ' . ( $web ? 'AI còn đọc giá món tương tự, xu hướng và các dịp sắp tới tìm trên web. ' : 'Muốn AI so với đối thủ và xu hướng trên web thì bật "Tra cứu thị trường" ở Shopee Sync → Cấu hình AI. ' ) . 'Mọi đề xuất phải có căn cứ và được plugin kiểm lại; không đề xuất nào tự áp dụng.';
 		echo '</p><p class="opl-bad opl-ai-bar__error"' . ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ? '>Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] ) : ' hidden>' ) . '</p></div>';
 	}
 
@@ -172,13 +174,67 @@ final class AdsAdviceView {
 		if ( ! empty( $body['summary'] ) ) {
 			echo '<ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', array_map( [ $this, 'prose' ], (array) $body['summary'] ) ) ) . '</li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
 		}
+		foreach ( (array) ( $body['root_causes'] ?? [] ) as $i => $cause ) {
+			echo 0 === $i ? '<h3>Gốc rễ của vấn đề</h3>' : '';
+			echo '<div class="opl-report__event"><strong>' . esc_html( $this->prose( $cause['problem'] ?? '' ) ) . '</strong>';
+			echo '' !== (string) ( $cause['detail'] ?? '' ) ? '<p>' . esc_html( $this->prose( $cause['detail'] ) ) . '</p>' : '';
+			echo '' !== (string) ( $cause['fix'] ?? '' ) ? '<p><strong>Cách xử lý:</strong> ' . esc_html( $this->prose( $cause['fix'] ) ) . '</p>' : '';
+			self::evidence( (array) ( $cause['evidence'] ?? [] ) );
+			echo '</div>';
+		}
+		foreach ( (array) ( $body['campaigns'] ?? [] ) as $i => $review ) {
+			echo 0 === $i ? '<h3>Từng chiến dịch, từ lúc mở tới nay</h3>' : '';
+			echo '<div class="opl-report__event"><strong>' . esc_html( (string) ( $review['name'] ?? '' ) ) . '</strong> ' . wp_kses_post( self::verdict( (string) ( $review['verdict'] ?? '' ) ) );
+			echo '<p>' . esc_html( $this->prose( $review['story'] ?? '' ) ) . '</p>';
+			self::evidence( (array) ( $review['evidence'] ?? [] ) );
+			echo '</div>';
+		}
+		foreach ( (array) ( $body['products'] ?? [] ) as $i => $review ) {
+			echo 0 === $i ? '<h3>Trang bán và đối thủ</h3>' : '';
+			echo '<div class="opl-report__event"><strong>' . esc_html( (string) ( $review['name'] ?? '' ) ) . '</strong>';
+			foreach ( [
+				'listing' => 'Trang bán',
+				'market'  => 'So với món tương tự',
+				'fix'     => 'Sửa trước',
+			] as $key => $label ) {
+				echo '' !== (string) ( $review[ $key ] ?? '' ) ? '<p><strong>' . esc_html( $label ) . ':</strong> ' . esc_html( $this->prose( $review[ $key ] ) ) . '</p>' : '';
+			}
+			self::evidence( (array) ( $review['evidence'] ?? [] ) );
+			self::sources( (array) ( $review['sources'] ?? [] ) );
+			echo '</div>';
+		}
+		$market = (array) ( $body['market'] ?? [] );
+		if ( ! empty( $market['now'] ) || ! empty( $market['next_year'] ) ) {
+			echo '<h3>Thị trường trang sức</h3>';
+			echo ! empty( $market['now'] ) ? '<p><strong>Năm nay:</strong> ' . esc_html( $this->prose( $market['now'] ) ) . '</p>' : '';
+			echo ! empty( $market['next_year'] ) ? '<p><strong>Năm sau:</strong> ' . esc_html( $this->prose( $market['next_year'] ) ) . '</p>' : '';
+			self::sources( (array) ( $market['sources'] ?? [] ) );
+		}
 		if ( ! empty( $body['strategy'] ) ) {
 			echo '<h3>Chiến lược 30 ngày tới</h3>' . wp_kses_post( wpautop( esc_html( $this->prose( $body['strategy'] ) ) ) );
 		}
+		$products = (array) ( $this->dossier()['products'] ?? [] );
 		foreach ( (array) ( $body['events'] ?? [] ) as $i => $event ) {
 			echo 0 === $i ? '<h3>Sự kiện và dịp sắp tới</h3>' : '';
-			echo '<div class="opl-report__event"><strong>' . esc_html( $this->prose( $event['name'] ?? '' ) ) . '</strong><br>' . esc_html( $this->prose( $event['advice'] ?? '' ) );
+			echo '<div class="opl-report__event"><strong>' . esc_html( $this->prose( $event['name'] ?? '' ) ) . '</strong> ' . wp_kses_post( self::confidence( (string) ( $event['confidence'] ?? '' ) ) );
+			$plan = [];
+			if ( ! empty( $event['from'] ) ) {
+				$plan[] = 'Từ ' . self::day( (string) $event['from'] ) . ( ! empty( $event['to'] ) ? ' đến ' . self::day( (string) $event['to'] ) : '' );
+			}
+			if ( ! empty( $event['budget'] ) ) {
+				$plan[] = 'Ngân sách ' . Money::number( (int) $event['budget'] ) . ' ₫ mỗi ngày';
+			}
+			$names = [];
+			foreach ( (array) ( $event['items'] ?? [] ) as $id ) {
+				$names[] = (string) ( $products[ $id ]['name'] ?? $id );
+			}
+			if ( $names ) {
+				$plan[] = 'Món: ' . implode( '; ', $names );
+			}
+			echo $plan ? '<ul class="opl-report__plan"><li>' . implode( '</li><li>', array_map( 'esc_html', $plan ) ) . '</li></ul>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
+			echo '<p>' . esc_html( $this->prose( $event['advice'] ?? '' ) ) . '</p>';
 			self::evidence( (array) ( $event['evidence'] ?? [] ) );
+			self::sources( (array) ( $event['sources'] ?? [] ) );
 			echo '</div>';
 		}
 		if ( ! empty( $body['doubts'] ) ) {
@@ -195,6 +251,38 @@ final class AdsAdviceView {
 			echo '</ul></details>';
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Web pages the AI cited, all of them found by the search.
+	 *
+	 * @param array<int,array{url:string,title:string}> $rows Sources.
+	 */
+	private static function sources( array $rows ): void {
+		if ( $rows ) {
+			echo '<p class="opl-sources">Nguồn: ';
+			foreach ( array_values( $rows ) as $i => $row ) {
+				$host = (string) wp_parse_url( (string) $row['url'], PHP_URL_HOST );
+				echo ( $i ? ' · ' : '' ) . '<a href="' . esc_url( (string) $row['url'] ) . '" target="_blank" rel="noopener noreferrer nofollow" title="' . esc_attr( (string) $row['title'] ) . '">' . esc_html( '' !== $host ? preg_replace( '/^www\./', '', $host ) : (string) $row['title'] ) . '</a>';
+			}
+			echo '</p>';
+		}
+	}
+
+	/** Badge of how sure the AI is. */
+	private static function confidence( string $level ): string {
+		$known = AdsFit::CONFIDENCE[ $level ] ?? null;
+		return $known ? Html::badge( 'Độ tin cậy: ' . $known[0], $known[1] ) : '';
+	}
+
+	/** Badge of what to do with a campaign. */
+	private static function verdict( string $verdict ): string {
+		if ( '' === $verdict ) {
+			return '';
+		}
+		$word = mb_strtolower( $verdict );
+		$tone = false !== strpos( $word, 'dừng' ) ? 'bad' : ( false !== strpos( $word, 'sửa' ) ? 'warn' : ( false !== strpos( $word, 'giữ' ) || false !== strpos( $word, 'thêm' ) ? 'ok' : 'muted' ) );
+		return Html::badge( $verdict, $tone );
 	}
 
 	/**
@@ -223,12 +311,18 @@ final class AdsAdviceView {
 		echo ' <h3>' . esc_html( $this->prose( $body['title'] ?? '' ) ) . '</h3><p class="opl-muted">' . esc_html( (string) ( $body['name'] ?? '' ) ) . '</p></div>';
 		$this->settings_table( $action, $body );
 		echo '<p>' . esc_html( $this->prose( $body['why'] ?? '' ) ) . '</p>';
+		if ( ! empty( $body['steps'] ) ) {
+			echo '<ol class="opl-advice__steps"><li>' . implode( '</li><li>', array_map( 'esc_html', array_map( [ $this, 'prose' ], (array) $body['steps'] ) ) ) . '</li></ol>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
+		}
 		if ( ! empty( $body['evidence'] ) ) {
 			echo '<h4>Căn cứ</h4>';
 			self::evidence( (array) $body['evidence'] );
 		}
 		if ( ! empty( $body['risk'] ) ) {
 			echo '<p><strong>Rủi ro:</strong> ' . esc_html( $this->prose( $body['risk'] ) ) . '</p>';
+		}
+		if ( ! empty( $body['confidence'] ) ) {
+			echo '<p>' . wp_kses_post( self::confidence( (string) $body['confidence'] ) ) . '</p>';
 		}
 		foreach ( (array) ( $body['warnings'] ?? [] ) as $warning ) {
 			echo '<p class="opl-advice__warn">' . esc_html( (string) $warning ) . '</p>';

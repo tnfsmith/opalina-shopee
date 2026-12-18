@@ -30,8 +30,16 @@ final class AdsAdvisor {
 	const AGENT = 'agent';
 	const OWNER = 'owner';
 
-	/** Câu trả lời đầy đủ dài khoảng 3.000–5.000 token. */
-	const ANSWER_TOKENS = 9000;
+	/** Câu trả lời đầy đủ, có gốc rễ, đời từng chiến dịch và trang bán, dài khoảng 6.000–10.000 token. */
+	const ANSWER_TOKENS = 16000;
+
+	/** Viết dài hơn một bài đăng nên được chờ thêm, giây. */
+	const MORE_SECONDS = 180;
+
+	/** Số mục tối đa giữ lại của từng phần trong câu trả lời. */
+	const MAX_CAUSES   = 5;
+	const MAX_CAMPAIGN = 8;
+	const MAX_PRODUCT  = 6;
 
 	const MAX_ACTIONS = 12;
 
@@ -135,7 +143,7 @@ final class AdsAdvisor {
 
 	/** Seconds the AI may need: the web search, then the gateway asked up to three times. */
 	public static function longest( Plugin $plugin ): int {
-		return AdsMarket::SECONDS + 3 * AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout();
+		return AdsMarket::SECONDS + 3 * ( self::MORE_SECONDS + AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout() );
 	}
 
 	/** Tell the owner the analysis is ready; an email only when there is something to decide. */
@@ -163,7 +171,7 @@ final class AdsAdvisor {
 		$system = self::instructions();
 		$room   = $client->budget()->context() - $client->budget()->thinking() - self::ANSWER_TOKENS - AiBudget::RESERVE - AiBudget::tokens( $system );
 		$ask    = "Phân tích quảng cáo của shop theo hồ sơ dưới đây rồi trả về JSON đúng cấu trúc.\n\n<du_lieu>\n" . self::pack( $dossier, $room ) . "\n</du_lieu>";
-		return AiWriter::json( $client->chat( $system, $ask, self::ANSWER_TOKENS ) );
+		return AiWriter::json( $client->chat( $system, $ask, self::ANSWER_TOKENS, $client->budget()->timeout() + self::MORE_SECONDS ) );
 	}
 
 	/**
@@ -266,27 +274,58 @@ final class AdsAdvisor {
 				$accepted[]   = $made;
 			}
 		}
+		$web    = AdsMarket::urls( is_array( $dossier['market'] ?? null ) ? $dossier['market'] : [] );
 		$events = [];
 		foreach ( array_slice( self::rows( $answer['events'] ?? null ), 0, 8 ) as $row ) {
 			$events[] = [
-				'name'     => self::text( $row['name'] ?? '', 160 ),
-				'advice'   => self::text( $row['advice'] ?? '', 800 ),
-				'evidence' => AdsEvidence::collect( $dossier, $row['evidence'] ?? null ),
+				'name'       => self::text( $row['name'] ?? '', 160 ),
+				'from'       => self::day( $row['from'] ?? null ),
+				'to'         => self::day( $row['to'] ?? null ),
+				'items'      => self::items( $row['items'] ?? null, $dossier ),
+				'budget'     => is_numeric( $row['budget'] ?? null ) ? max( 0, (int) $row['budget'] ) : 0,
+				'advice'     => self::text( $row['advice'] ?? '', 1200 ),
+				'confidence' => self::confidence( $row['confidence'] ?? null ),
+				'evidence'   => AdsEvidence::collect( $dossier, $row['evidence'] ?? null ),
+				'sources'    => self::sources( $row['sources'] ?? null, $web ),
 			];
 		}
-		$body = [
-			'headline' => self::text( $answer['headline'] ?? '', 300 ),
-			'summary'  => self::texts( $answer['summary'] ?? null, 6, 500 ),
-			'strategy' => self::text( $answer['strategy'] ?? '', 3000 ),
-			'events'   => $events,
-			'missing'  => self::texts( $answer['missing'] ?? null, 8, 300 ),
-			'rejected' => $rejected,
-			'coverage' => $dossier['coverage'] ?? [],
+		$market = is_array( $answer['market'] ?? null ) ? $answer['market'] : [];
+		$body   = [
+			'headline'    => self::text( $answer['headline'] ?? '', 300 ),
+			'summary'     => self::texts( $answer['summary'] ?? null, 6, 500 ),
+			'root_causes' => self::causes( $answer['root_causes'] ?? null, $dossier ),
+			'campaigns'   => self::campaign_reviews( $answer['campaign_reviews'] ?? null, $dossier ),
+			'products'    => self::product_reviews( $answer['product_reviews'] ?? null, $dossier, $web ),
+			'market'      => array_filter(
+				[
+					'now'       => self::text( $market['now'] ?? '', 1000 ),
+					'next_year' => self::text( $market['next_year'] ?? '', 1000 ),
+					'sources'   => self::sources( $market['sources'] ?? null, $web ),
+				]
+			),
+			'strategy'    => self::text( $answer['strategy'] ?? '', 3000 ),
+			'events'      => $events,
+			'missing'     => self::texts( $answer['missing'] ?? null, 8, 300 ),
+			'rejected'    => $rejected,
+			'coverage'    => $dossier['coverage'] ?? [],
 		];
-		if ( '' === $body['headline'] && ! $body['summary'] && '' === $body['strategy'] && ! $accepted ) {
+		if ( '' === $body['headline'] && ! $body['summary'] && '' === $body['strategy'] && ! $body['root_causes'] && ! $accepted ) {
 			throw new SyncException( 'Bản phân tích trống: không có nhận xét và không có đề xuất nào dùng được.' . ( $rejected ? ' Lý do đầu tiên: ' . $rejected[0]['problem'] : '' ) );
 		}
-		$body['doubts'] = AdsEvidence::unknown_numbers( implode( ' ', array_merge( [ $body['headline'], $body['strategy'] ], $body['summary'] ) ), $dossier );
+		$prose = array_merge( [ $body['headline'], $body['strategy'] ], $body['summary'] );
+		foreach ( $body['root_causes'] as $cause ) {
+			$prose[] = $cause['problem'] . ' ' . $cause['detail'] . ' ' . $cause['fix'];
+		}
+		foreach ( $body['campaigns'] as $review ) {
+			$prose[] = $review['story'];
+		}
+		foreach ( $body['products'] as $review ) {
+			$prose[] = $review['listing'] . ' ' . $review['market'] . ' ' . $review['fix'];
+		}
+		foreach ( $events as $event ) {
+			$prose[] = $event['advice'];
+		}
+		$body['doubts'] = AdsEvidence::unknown_numbers( implode( ' ', $prose ), $dossier );
 
 		$store     = new AdviceRepository();
 		$report_id = $store->add_report( $shop_id, $source, $author, $body, $now );
@@ -341,7 +380,9 @@ final class AdsAdvisor {
 				'title'      => $title,
 				'name'       => (string) $name,
 				'why'        => $why,
+				'steps'      => self::texts( $row['steps'] ?? null, 6, 300 ),
 				'risk'       => self::text( $row['risk'] ?? '', 600 ),
+				'confidence' => self::confidence( $row['confidence'] ?? null ),
 				'check_days' => max( 1, min( 30, (int) ( is_numeric( $row['check_days'] ?? null ) ? $row['check_days'] : 7 ) ) ),
 				'old'        => $checked['old'],
 				'new'        => $checked['new'],
@@ -349,6 +390,156 @@ final class AdsAdvisor {
 				'warnings'   => $warnings,
 			],
 		];
+	}
+
+	/**
+	 * Root causes: what is really wrong, with the numbers that show it.
+	 *
+	 * @param mixed               $value   Answer.
+	 * @param array<string,mixed> $dossier Dossier.
+	 * @return array<int,array{problem:string,detail:string,fix:string,evidence:array<int,array{path:string,text:string}>}>
+	 */
+	private static function causes( $value, array $dossier ): array {
+		$out = [];
+		foreach ( self::rows( $value ) as $row ) {
+			$problem = self::text( $row['problem'] ?? '', 300 );
+			if ( '' === $problem || count( $out ) >= self::MAX_CAUSES ) {
+				continue;
+			}
+			$out[] = [
+				'problem'  => $problem,
+				'detail'   => self::text( $row['detail'] ?? '', 1200 ),
+				'fix'      => self::text( $row['fix'] ?? '', 800 ),
+				'evidence' => AdsEvidence::collect( $dossier, $row['evidence'] ?? null ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * The story of each campaign, only of campaigns in the dossier.
+	 *
+	 * @param mixed               $value   Answer.
+	 * @param array<string,mixed> $dossier Dossier.
+	 * @return array<int,array{campaign_id:int,name:string,story:string,verdict:string,evidence:array<int,array{path:string,text:string}>}>
+	 */
+	private static function campaign_reviews( $value, array $dossier ): array {
+		$out  = [];
+		$seen = [];
+		foreach ( self::rows( $value ) as $row ) {
+			$id    = self::id( $row['campaign_id'] ?? 0 );
+			$story = self::text( $row['story'] ?? '', 1500 );
+			if ( ! isset( $dossier['campaigns'][ $id ] ) || isset( $seen[ $id ] ) || '' === $story || count( $out ) >= self::MAX_CAMPAIGN ) {
+				continue;
+			}
+			$seen[ $id ] = true;
+			$out[]       = [
+				'campaign_id' => $id,
+				'name'        => (string) ( $dossier['campaigns'][ $id ]['name'] ?? '' ),
+				'story'       => $story,
+				'verdict'     => self::text( $row['verdict'] ?? '', 40 ),
+				'evidence'    => AdsEvidence::collect( $dossier, $row['evidence'] ?? null, [ $id ] ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * The listing of each product next to the market, only of products in the dossier.
+	 *
+	 * @param mixed                $value   Answer.
+	 * @param array<string,mixed>  $dossier Dossier.
+	 * @param array<string,string> $web     AdsMarket::urls().
+	 * @return array<int,array{item_id:int,name:string,listing:string,market:string,fix:string,evidence:array<int,array{path:string,text:string}>,sources:array<int,array{url:string,title:string}>}>
+	 */
+	private static function product_reviews( $value, array $dossier, array $web ): array {
+		$out  = [];
+		$seen = [];
+		foreach ( self::rows( $value ) as $row ) {
+			$id   = self::id( $row['item_id'] ?? 0 );
+			$text = [
+				'listing' => self::text( $row['listing'] ?? '', 800 ),
+				'market'  => self::text( $row['market'] ?? '', 800 ),
+				'fix'     => self::text( $row['fix'] ?? '', 800 ),
+			];
+			if ( ! isset( $dossier['products'][ $id ] ) || isset( $seen[ $id ] ) || ! array_filter( $text ) || count( $out ) >= self::MAX_PRODUCT ) {
+				continue;
+			}
+			$seen[ $id ] = true;
+			$out[]       = [
+				'item_id' => $id,
+				'name'    => (string) ( $dossier['products'][ $id ]['name'] ?? '' ),
+			] + $text + [
+				'evidence' => AdsEvidence::collect( $dossier, $row['evidence'] ?? null, [ $id ] ),
+				'sources'  => self::sources( $row['sources'] ?? null, $web ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * Web pages cited: only those the search found, so the AI cannot send the owner anywhere else.
+	 *
+	 * @param mixed                $value List of addresses.
+	 * @param array<string,string> $web   AdsMarket::urls().
+	 * @return array<int,array{url:string,title:string}>
+	 */
+	private static function sources( $value, array $web ): array {
+		$out = [];
+		foreach ( is_array( $value ) ? $value : [ $value ] as $url ) {
+			$url = is_array( $url ) ? ( $url['url'] ?? '' ) : $url;
+			$url = is_string( $url ) ? trim( $url ) : '';
+			if ( isset( $web[ $url ] ) && ! isset( $out[ $url ] ) && count( $out ) < 5 ) {
+				$out[ $url ] = [
+					'url'   => $url,
+					'title' => $web[ $url ],
+				];
+			}
+		}
+		return array_values( $out );
+	}
+
+	/**
+	 * @param mixed $value cao | vừa | thấp, or high | mid | low.
+	 * @return string AdsFit::HIGH, MID, LOW or ''.
+	 */
+	private static function confidence( $value ): string {
+		$value = is_string( $value ) ? mb_strtolower( trim( $value ) ) : '';
+		$map   = [
+			'cao'        => AdsFit::HIGH,
+			'high'       => AdsFit::HIGH,
+			'vừa'        => AdsFit::MID,
+			'trung bình' => AdsFit::MID,
+			'mid'        => AdsFit::MID,
+			'medium'     => AdsFit::MID,
+			'thấp'       => AdsFit::LOW,
+			'low'        => AdsFit::LOW,
+		];
+		return $map[ $value ] ?? '';
+	}
+
+	/**
+	 * @param mixed $value YYYY-MM-DD.
+	 */
+	private static function day( $value ): string {
+		$value = is_string( $value ) ? trim( $value ) : '';
+		return 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ? $value : '';
+	}
+
+	/**
+	 * @param mixed               $value   Item ids.
+	 * @param array<string,mixed> $dossier Dossier.
+	 * @return int[] Only products in the dossier.
+	 */
+	private static function items( $value, array $dossier ): array {
+		$out = [];
+		foreach ( is_array( $value ) ? $value : [] as $id ) {
+			$id = self::id( $id );
+			if ( isset( $dossier['products'][ $id ] ) && ! in_array( $id, $out, true ) && count( $out ) < 10 ) {
+				$out[] = $id;
+			}
+		}
+		return $out;
 	}
 
 	/**
