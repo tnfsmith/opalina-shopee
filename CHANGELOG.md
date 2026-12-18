@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.22.0] – chờ phát hành
+## [0.22.0] – beta
 
 Biết rõ AI đang đọc web từ đâu, thêm mức nghiên cứu sâu bằng Tavily Research, và sửa các lỗi thấy trên shop thật sau khi lên 0.21.0.
 
