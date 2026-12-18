@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Support;
 
 use Opalina\ShopeeSync\Accounting\CloseWebhook;
+use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Api\Environment;
@@ -47,6 +48,7 @@ final class Settings {
 		'ai_model'                 => '',
 		'ai_context'               => 0,
 		'ai_reasoning'             => AiBudget::AUTO,
+		'ai_search'                => '',
 		'ads_sync'                 => false,
 		'ads_cap_day'              => 0,
 		'ads_cap_month'            => 0,
@@ -142,6 +144,7 @@ final class Settings {
 		$out['ai_model']     = AiConfig::sanitize_model( $v['ai_model'] ?? '' );
 		$out['ai_context']   = in_array( $context, AiBudget::CONTEXTS, true ) ? $context : 0;
 		$out['ai_reasoning'] = isset( AiBudget::LEVELS[ $reasoning ] ) ? $reasoning : AiBudget::AUTO;
+		$out['ai_search']    = AdsMarket::provider( $v['ai_search'] ?? '' );
 		return $out;
 	}
 

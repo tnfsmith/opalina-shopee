@@ -14,8 +14,10 @@ use Opalina\ShopeeSync\Ads\AdsFit;
 use Opalina\ShopeeSync\Ads\AdsImport;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsPromos;
+use Opalina\ShopeeSync\Ads\AdsProse;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
+use Opalina\ShopeeSync\Ads\ListingAudit;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Ai\AiPrompts;
@@ -198,6 +200,139 @@ final class AdsAdviceTest extends TestCase {
 		AdsAdvisor::take( 1, [ 'actions' => [] ], self::dossier(), AdsAdvisor::AI, '', self::NOW );
 	}
 
+	public function test_the_deeper_parts_are_kept(): void {
+		if ( ! extension_loaded( 'pdo_sqlite' ) ) {
+			$this->markTestSkipped( 'Cần pdo_sqlite.' );
+		}
+		$db              = new SqliteWpdb();
+		$GLOBALS['wpdb'] = $db;
+		$db->create_tables( [ 'ads_reports', 'ads_advice', 'ads_daily', 'ads_campaigns' ] );
+		$dossier           = self::dossier();
+		$dossier['market'] = [
+			'products' => [
+				'900' => [
+					'query'   => 'Nhẫn Garnet giá bao nhiêu shopee',
+					'sources' => [
+						[
+							'title'   => 'Nhẫn Garnet bạc',
+							'url'     => 'https://shopee.vn/nhan-garnet',
+							'snippet' => '₫350.000',
+						],
+					],
+					'prices'  => [
+						'count'  => 1,
+						'min'    => 350000,
+						'median' => 350000,
+						'max'    => 350000,
+					],
+				],
+			],
+			'trends'   => [
+				'now' => [
+					'query'   => 'xu hướng',
+					'sources' => [
+						[
+							'title' => 'Xu hướng 2026',
+							'url'   => 'https://example.vn/xu-huong',
+						],
+					],
+				],
+			],
+		];
+		$pause  = [
+			'action'     => 'pause',
+			'campaign_id' => 2,
+			'title'      => 'Tạm dừng Bông tai',
+			'why'        => 'ROAS 0,59 dưới hòa vốn 2,75.',
+			'steps'      => [ 'Tạm dừng chiến dịch', 'Sửa ảnh bìa', '' ],
+			'confidence' => 'Cao',
+			'evidence'   => [ 'campaigns.2.closed14.roas' ],
+		];
+		$answer = [
+			'headline'         => 'Bông tai đang đốt tiền',
+			'root_causes'      => [
+				[
+					'problem'  => 'Trang bán Bông tai yếu nên khách bấm mà không mua',
+					'detail'   => 'Tiêu 892.446 ₫ trong 14 ngày mà chỉ ra 1 đơn.',
+					'fix'      => 'Sửa trang trước, rồi mới chạy lại.',
+					'evidence' => [ 'campaigns.2.closed14.spent' ],
+				],
+				[ 'detail' => 'Không có vấn đề thì bỏ.' ],
+			],
+			'campaign_reviews' => [
+				[
+					'campaign_id' => 2,
+					'story'       => 'Mở với ROAS 5, càng chạy càng lỗ.',
+					'verdict'     => 'dừng',
+					'evidence'    => [ 'campaigns.2.closed14.roas' ],
+				],
+				[
+					'campaign_id' => 2,
+					'story'       => 'Lặp lại thì bỏ.',
+				],
+				[
+					'campaign_id' => 77,
+					'story'       => 'Chiến dịch không có thật.',
+				],
+			],
+			'product_reviews'  => [
+				[
+					'item_id' => 900,
+					'listing' => 'Chỉ có 3 ảnh, không video.',
+					'market'  => 'Món tương tự bán khoảng 350.000 ₫.',
+					'fix'     => 'Thêm ảnh đeo thật.',
+					'sources' => [ 'https://shopee.vn/nhan-garnet', 'https://lừa-đảo.example/x', 'javascript:alert(1)' ],
+				],
+				[
+					'item_id' => 999,
+					'listing' => 'Món không có trong hồ sơ.',
+				],
+			],
+			'market'           => [
+				'now'       => 'Khách chuộng trang sức tối giản.',
+				'next_year' => 'Ngọc trai tiếp tục được ưa chuộng.',
+				'sources'   => [ [ 'url' => 'https://example.vn/xu-huong' ], 'https://khong-co.example' ],
+			],
+			'events'           => [
+				[
+					'name'       => 'Tết',
+					'from'       => '2027-01-20',
+					'to'         => '24/01/2027',
+					'items'      => [ 900, 999, 900 ],
+					'budget'     => 150000,
+					'advice'     => 'Chạy nhẫn Garnet.',
+					'confidence' => 'thấp',
+					'sources'    => [ 'https://shopee.vn/nhan-garnet' ],
+				],
+			],
+			'actions'          => [ $pause ],
+		];
+		AdsAdvisor::take( 1, $answer, $dossier, AdsAdvisor::AI, 'model-x', self::NOW );
+		$store  = new AdviceRepository();
+		$body   = $store->reports( 1 )[0]['body'];
+		$this->assertSame( [ 'Trang bán Bông tai yếu nên khách bấm mà không mua' ], array_column( $body['root_causes'], 'problem' ) );
+		$this->assertSame( [ [ 2, 'Bông tai', 'dừng' ] ], array_map( null, array_column( $body['campaigns'], 'campaign_id' ), array_column( $body['campaigns'], 'name' ), array_column( $body['campaigns'], 'verdict' ) ) );
+		$this->assertSame( [ 900 ], array_column( $body['products'], 'item_id' ) );
+		$this->assertSame(
+			[
+				[
+					'url'   => 'https://shopee.vn/nhan-garnet',
+					'title' => 'Nhẫn Garnet bạc',
+				],
+			],
+			$body['products'][0]['sources'],
+			'Chỉ giữ trang mà công cụ tìm thật sự trả về.'
+		);
+		$this->assertSame( [ 'https://example.vn/xu-huong' ], array_column( $body['market']['sources'], 'url' ) );
+		$this->assertSame( 'Ngọc trai tiếp tục được ưa chuộng.', $body['market']['next_year'] );
+		$event = $body['events'][0];
+		$this->assertSame( [ '2027-01-20', '', [ 900 ], 150000, AdsFit::LOW ], [ $event['from'], $event['to'], $event['items'], $event['budget'], $event['confidence'] ] );
+		$this->assertSame( [], $body['doubts'], 'Số trong phần gốc rễ và trang bán đều có trong dữ liệu.' );
+
+		$advice = $store->with_status( 1, [ AdviceRepository::FRESH ] )[0]['body'];
+		$this->assertSame( [ [ 'Tạm dừng chiến dịch', 'Sửa ảnh bìa' ], AdsFit::HIGH ], [ $advice['steps'], $advice['confidence'] ] );
+	}
+
 	public function test_old_advice_expires(): void {
 		if ( ! extension_loaded( 'pdo_sqlite' ) ) {
 			$this->markTestSkipped( 'Cần pdo_sqlite.' );
@@ -347,12 +482,102 @@ final class AdsAdviceTest extends TestCase {
 	}
 
 	public function test_products_worth_advertising(): void {
-		$good = AdsFit::score( [ 'stock' => 20, 'break_even_roas' => 2.5, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 14, 'reviews' => 25, 'rating' => 4.9, 'shopee_tags' => [ 'best selling' ], 'ads_90' => [ 'orders' => 5, 'roas' => 4.0 ] ] );
-		$poor = AdsFit::score( [ 'stock' => 3, 'break_even_roas' => 12.0, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 0, 'reviews' => 0 ] );
-		$this->assertSame( [ 100, [] ], [ $good['score'], $good['against'] ] );
+		$minus = static function ( array $fit ): array {
+			return array_values(
+				array_filter(
+					$fit['points'],
+					static function ( array $point ): bool {
+						return $point[0] < 0;
+					}
+				)
+			);
+		};
+		$good  = AdsFit::score( [ 'stock' => 20, 'break_even_roas' => 2.5, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 14, 'reviews' => 25, 'rating' => 4.9, 'shopee_tags' => [ 'best selling' ], 'ads_90' => [ 'spent' => 900000, 'orders' => 5, 'roas' => 4.0 ] ] );
+		$poor  = AdsFit::score( [ 'stock' => 3, 'break_even_roas' => 12.0, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 0, 'reviews' => 0 ] );
+		$this->assertSame( [ 100, [], AdsFit::HIGH ], [ $good['score'], $minus( $good ), $good['confidence'] ] );
 		$this->assertSame( 0, $poor['score'] );
-		$this->assertSame( [ 0, [ 'Hết hàng' ] ], [ AdsFit::score( [ 'stock' => 0 ] )['score'], AdsFit::score( [ 'stock' => 0 ] )['against'] ] );
+		$this->assertSame( [ 0, [ [ -50, 'Hết hàng' ] ] ], [ AdsFit::score( [ 'stock' => 0 ] )['score'], AdsFit::score( [ 'stock' => 0 ] )['points'] ] );
 		$this->assertLessThan( 50, AdsFit::score( [ 'loses_without_ads' => true, 'sold_90' => 50, 'stock' => 9, 'reviews' => 30, 'rating' => 5 ] )['score'] );
+
+		// Như shop thật: chưa nhập giá vốn, đã tiêu gần 12 triệu cho ROAS 0,80, trong khi lỗ kể cả vốn bằng 0 nếu ROAS dưới 4,29.
+		$shop  = [
+			'floor'      => 4.29,
+			'order_rate' => 2.0,
+		];
+		$stud  = AdsFit::score( [ 'stock' => 40, 'sold_90' => 6, 'reviews' => 12, 'rating' => 4.8, 'ads_all' => [ 'spent' => 11690005, 'orders' => 12, 'roas' => 0.8, 'clicks' => 1500, 'order_rate' => 0.8 ] ], $shop );
+		$this->assertLessThan( 30, $stud['score'], 'Quảng cáo cũ lỗ nặng thì không được điểm cao chỉ vì chưa có giá vốn.' );
+		$this->assertSame( AdsFit::MID, $stud['confidence'] );
+		$this->assertStringContainsString( 'chưa bằng nửa mức hòa vốn 4,29', $minus( $stud )[0][1] );
+		$this->assertStringContainsString( 'ít mua', $minus( $stud )[1][1] );
+		$this->assertStringContainsString( 'tạm lấy mức hòa vốn thấp nhất của shop: ROAS 4,29', $stud['points'][0][1] );
+
+		$waste = AdsFit::score( [ 'stock' => 40, 'sold_90' => 0, 'reviews' => 0, 'ads_all' => [ 'spent' => 450000, 'orders' => 0, 'roas' => 0 ] ], $shop );
+		$this->assertSame( -20, $minus( $waste )[0][0], 'Tiêu tiền mà chưa ra đơn nào bị trừ điểm.' );
+
+		$page = AdsFit::score( [ 'stock' => 40, 'sold_90' => 4, 'reviews' => 5, 'rating' => 4.6, 'listing' => [ 'problems' => [ 'chưa có video', 'ít ảnh (3/9)' ] ] ], $shop );
+		$this->assertSame( [ [ -4, 'Trang bán: chưa có video' ], [ -4, 'Trang bán: ít ảnh (3/9)' ] ], $minus( $page ) );
+		$this->assertSame( AdsFit::LOW, $page['confidence'], 'Chưa giá vốn, chưa đủ đơn thì độ tin cậy thấp.' );
+	}
+
+	public function test_the_whole_life_of_a_campaign(): void {
+		$days = [];
+		for ( $i = 0; $i < 70; $i++ ) {
+			$day          = AdsMetrics::shift( '2026-09-07', $i ); // Thứ Hai.
+			$late         = $i >= 35; // Sau khi tăng ngân sách: tiêu gấp đôi, bán kém đi.
+			$days[ $day ] = array_fill_keys( AdsMetrics::FIELDS, 0 );
+			$days[ $day ] = [
+				'views'   => 1000,
+				'clicks'  => 20,
+				'expense' => ( $late ? 200000 : 100000 ) * 100,
+				'gmv'     => ( $late ? 160000 : 400000 ) * 100,
+				'orders'  => $late ? 0 : 1,
+			] + $days[ $day ];
+		}
+		$days['2026-12-30'] = array_fill_keys( AdsMetrics::FIELDS, 0 ); // Ngày không tiêu không tính.
+		$changes            = [
+			[
+				'changed_at' => strtotime( '2026-10-12 09:00:00 +07:00' ),
+				'field'      => 'budget',
+				'old_value'  => 10000000,
+				'new_value'  => 20000000,
+			],
+		];
+		$life               = \Opalina\ShopeeSync\Ads\AdsLifecycle::read( $days, $changes );
+		$this->assertSame( [ '2026-09-07', '2026-11-15', 70, 10 ], [ $life['lifetime']['first_day'], $life['lifetime']['last_day'], $life['lifetime']['days_with_spend'], $life['lifetime']['weeks_run'] ] );
+		$this->assertSame( [ 4.0, 0.8 ], [ $life['lifetime']['first_4_weeks']['roas'], $life['lifetime']['last_4_weeks']['roas'] ], 'Thấy được chiến dịch tụt từ lúc nào.' );
+		$this->assertSame( [ '2026-09-07', '2026-11-09' ], [ $life['lifetime']['best_week']['week'], $life['lifetime']['worst_week']['week'] ] );
+		$this->assertSame( 10, count( $life['weeks'] ) );
+		$this->assertCount( 2, $life['phases'] );
+		$this->assertSame( [ 'bắt đầu', '2026-10-11', 4.0 ], [ $life['phases'][0]['started'], $life['phases'][0]['to'], $life['phases'][0]['roas'] ] );
+		$this->assertSame( [ 'budget 100.000 → 200.000', '2026-10-12', 0.8 ], [ $life['phases'][1]['started'], $life['phases'][1]['from'], $life['phases'][1]['roas'] ] );
+		$this->assertArrayHasKey( 'sale_days', $life['lifetime'], '10/10 và 11/11 nằm trong đời chiến dịch.' );
+		$this->assertSame( [], \Opalina\ShopeeSync\Ads\AdsLifecycle::read( [] )['lifetime'] );
+	}
+
+	public function test_listing_audit(): void {
+		$full = ListingAudit::read(
+			[
+				'base' => [
+					'item_name'      => str_repeat( 'Bông tai Moissanite bạc 925 ', 3 ),
+					'image'          => [ 'image_url_list' => array_fill( 0, 9, 'x' ) ],
+					'video_info'     => [ [ 'video_url' => 'x' ] ],
+					'description'    => str_repeat( 'Đá Moissanite kiểm định GRA. ', 20 ),
+					'attribute_list' => [ [ 'attribute_value_list' => [ 1 ] ], [ 'attribute_value_list' => [ 2 ] ], [ 'attribute_value_list' => [ 3 ] ] ],
+				],
+			]
+		);
+		$this->assertSame( [], $full['problems'] );
+		$thin = ListingAudit::read(
+			[
+				'base' => [
+					'item_name'        => 'Bông tai',
+					'image'            => [ 'image_url_list' => [ 'a', 'b' ] ],
+					'description_info' => [ 'extended_description' => [ 'field_list' => [ [ 'field_type' => 'text', 'text' => 'Đẹp' ], [ 'field_type' => 'image' ] ] ] ],
+				],
+			]
+		);
+		$this->assertSame( [ 'tên ngắn (8 ký tự, Shopee cho tới 120)', 'ít ảnh (2/9)', 'chưa có video', 'mô tả ngắn (3 ký tự)', 'thiếu thuộc tính (0 mục có giá trị)' ], $thin['problems'] );
+		$this->assertSame( 'Đẹp', $thin['description_start'] );
 	}
 
 	public function test_a_long_dossier_is_shortened_to_fit(): void {
@@ -367,6 +592,67 @@ final class AdsAdviceTest extends TestCase {
 		$short = AdsAdvisor::pack( $dossier, 6000 );
 		$this->assertLessThanOrEqual( 12000, mb_strlen( $short ) );
 		$this->assertArrayHasKey( '900', json_decode( $short, true )['products'], 'Sản phẩm có chiến dịch luôn được giữ.' );
+	}
+
+	public function test_evidence_reads_like_words(): void {
+		$dossier = [
+			'shop'     => [
+				'kept_share'        => 0.405,
+				'd28'               => [ 'orders' => 7 ],
+				'cancellations_90d' => [
+					[
+						'by'      => 'buyer',
+						'reason'  => 'Need to Modify Order',
+						'orders'  => 41,
+						'revenue' => 203464657,
+					],
+				],
+				'repeat_cancellers' => [
+					'accounts' => 9,
+					'orders'   => 44,
+					'revenue'  => 155486375,
+				],
+			],
+			'products' => [
+				900 => [
+					'name'   => 'Nhẫn Garnet',
+					'ads_28' => [ 'orders' => 3 ],
+				],
+			],
+		];
+		$this->assertSame( 'Cả shop · Đơn bị hủy 90 ngày · lý do "Need to Modify Order" · số đơn: 41', AdsEvidence::explain( $dossier, 'shop.cancellations_90d.0.orders' ) );
+		$this->assertSame( 'Cả shop · Đơn bị hủy 90 ngày · lý do "Need to Modify Order" · giá trị: 203.464.657 ₫', AdsEvidence::explain( $dossier, 'shop.cancellations_90d.0.revenue' ) );
+		$this->assertSame( 'Cả shop · Tài khoản đặt rồi hủy liên tục · số đơn: 44', AdsEvidence::explain( $dossier, 'shop.repeat_cancellers.orders' ) );
+		$this->assertSame( 'Cả shop · 28 ngày qua · đơn từ quảng cáo: 7', AdsEvidence::explain( $dossier, 'shop.d28.orders' ) );
+		$this->assertSame( 'Sản phẩm "Nhẫn Garnet" · quảng cáo 28 ngày · đơn từ quảng cáo: 3', AdsEvidence::explain( $dossier, 'products.900.ads_28.orders' ) );
+		$this->assertSame( 'Cả shop · phần tiền đơn không bị hủy: 0,41', AdsEvidence::explain( $dossier, 'shop.kept_share' ) );
+		$this->assertSame( '3.271.428 ₫', AdsEvidence::show( 3271428, '₫' ) );
+	}
+
+	public function test_ai_prose_is_tidied(): void {
+		$names = [
+			200837424  => 'Bông tai Moissanite 4li',
+			2456789012 => 'Dây chuyền ngọc trai',
+		];
+		$this->assertSame(
+			'Dừng chiến dịch “Bông tai Moissanite 4li” vì đã tiêu 11.690.005 đồng, trước 24/12/2026.',
+			AdsProse::tidy( 'Dừng chiến dịch 200837424 vì đã tiêu 11690005 đồng, trước 2026-12-24.', $names )
+		);
+		$this->assertSame( 'Sản phẩm 200837424 (Bông tai) bán 1.250.000₫.', AdsProse::tidy( 'Sản phẩm 200837424 (Bông tai) bán 1250000₫.', $names ), 'Đã có tên trong ngoặc thì giữ số.' );
+		$this->assertSame( 'Còn phần tiền đơn không bị hủy 0,405, ROAS hòa vốn thấp nhất có thể (kể cả giá vốn bằng 0) 4,29.', AdsProse::tidy( 'Còn kept_share 0,405, break_even_roas_at_least 4,29.', $names ) );
+		$this->assertSame( 'Đơn 2512047ABCDEF và năm 2027 giữ nguyên, 99 đồng cũng vậy, unknown_key cũng vậy.', AdsProse::tidy( 'Đơn 2512047ABCDEF và năm 2027 giữ nguyên, 99 đồng cũng vậy, unknown_key cũng vậy.', $names ) );
+		$this->assertSame(
+			[
+				900       => 'Nhẫn',
+				200837424 => 'Bông tai',
+			],
+			AdsProse::names(
+				[
+					'products'  => [ 900 => [ 'name' => 'Nhẫn' ] ],
+					'campaigns' => [ 200837424 => [ 'name' => 'Bông tai' ] ],
+				]
+			)
+		);
 	}
 
 	public function test_the_instructions_name_every_action(): void {

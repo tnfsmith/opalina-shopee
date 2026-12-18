@@ -87,6 +87,27 @@ final class AiClient {
 	}
 
 	/**
+	 * Search the web through the gateway (9Router /v1/search). A gateway that wants the tool named "model" instead of
+	 * "provider" is asked once more that way.
+	 *
+	 * @param array<string,mixed> $request query, provider, max_results, search_type, country, language, time_range.
+	 * @return array<string,mixed> results, answer.
+	 * @throws SyncException When the gateway cannot search.
+	 */
+	public function search( array $request, int $timeout = 40 ): array {
+		try {
+			return self::decode( $this->send( 'POST', '/search', (string) wp_json_encode( $request, JSON_UNESCAPED_UNICODE ), $timeout ) );
+		} catch ( SyncException $e ) {
+			if ( ! in_array( $this->status, self::REFUSED, true ) || ! isset( $request['provider'] ) ) {
+				throw $e;
+			}
+			$request['model'] = $request['provider'];
+			unset( $request['provider'] );
+			return self::decode( $this->send( 'POST', '/search', (string) wp_json_encode( $request, JSON_UNESCAPED_UNICODE ), $timeout ) );
+		}
+	}
+
+	/**
 	 * @return array<string,array{context:int,output:int}> The models the key may use: how much they read and how much
 	 *                                                     they write in tokens, 0 = the gateway does not say.
 	 * @throws SyncException When the gateway does not answer.

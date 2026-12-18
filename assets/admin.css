@@ -1,5 +1,6 @@
 /* Opalina Shopee Sync – admin */
 .opl-shopee {
+	--opl-fs: 15px;
 	--opl-surface: #ffffff;
 	--opl-text: #191919;
 	--opl-text-2: #666666;
@@ -10,6 +11,17 @@
 	--opl-bad: #c62828;
 	--opl-info: #1d5fae;
 }
+/* Cỡ chữ chỉnh được bằng A−/A+ (biến --opl-fs); chữ phụ nhỏ hơn 1–2px theo đó. */
+.opl-shopee p, .opl-shopee li, .opl-shopee td, .opl-shopee th, .opl-shopee dd, .opl-shopee dt, .opl-shopee label,
+.opl-shopee summary, .opl-shopee .description, .opl-shopee .notice p, .opl-shopee input, .opl-shopee select,
+.opl-shopee textarea, .opl-shopee .button, .opl-shopee .nav-tab { font-size: var(--opl-fs); }
+.opl-shopee p, .opl-shopee li, .opl-shopee td { line-height: 1.6; }
+.opl-shopee h2 { font-size: calc(var(--opl-fs) + 4px); }
+.opl-shopee h3 { font-size: calc(var(--opl-fs) + 2px); }
+.opl-shopee h4 { font-size: calc(var(--opl-fs) + 1px); }
+.opl-shopee .button-small { font-size: calc(var(--opl-fs) - 2px); }
+.opl-font { display: inline-flex; gap: 2px; margin-left: 12px; vertical-align: 4px; }
+.opl-font .button-small { min-width: 32px; font-size: 12px; }
 .opl-shopee .opl-subtitle { color: var(--opl-text-2); font-size: 14px; margin-left: 8px; }
 .opl-shopee .opl-muted { color: var(--opl-text-2); }
 .opl-shopee .opl-bad { color: var(--opl-bad); }
@@ -25,7 +37,7 @@
 .opl-kpi__hint { color: var(--opl-text-2); font-size: 12px; margin-top: 4px; }
 
 .opl-card { background: var(--opl-surface); border: 1px solid #dcdcde; border-radius: 8px; padding: 12px 16px 16px; margin: 0 0 16px; }
-.opl-card h2 { font-size: 15px; margin: 4px 0 12px; }
+.opl-card h2 { font-size: calc(var(--opl-fs) + 2px); margin: 4px 0 12px; }
 .opl-card--active { border-color: var(--opl-series-1); }
 .opl-card--danger { border-color: #e0a0a0; }
 details.opl-card > summary { cursor: pointer; padding: 4px 0; }
@@ -106,11 +118,17 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ads__title::after { content: ""; display: block; clear: both; }
 .opl-actions + details, .opl-advice details { margin-top: 12px; }
 .opl-report h2 { margin-top: 4px; line-height: 1.4; }
-.opl-report__event { margin: 0 0 14px; }
+.opl-report__meta { margin: 0 0 4px; font-weight: 600; color: var(--opl-text); }
+.opl-report__event { margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid #eef0f2; }
+.opl-report__event:last-of-type { border-bottom: 0; }
+.opl-report__event p { margin: 6px 0; }
+.opl-report__plan, .opl-advice__steps { margin: 6px 0 6px 22px; }
+.opl-report__plan { list-style: disc; }
+.opl-sources { color: #50575e; font-size: calc(var(--opl-fs) - 2px); }
 .opl-evidence { margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 6px; }
-.opl-evidence li { margin: 0; padding: 3px 10px; border: 1px solid #c5d9f1; border-radius: 12px; background: #f3f8fe; font-size: 12px; line-height: 18px; }
+.opl-evidence li { margin: 0; padding: 3px 10px; border: 1px solid #c5d9f1; border-radius: 12px; background: #f3f8fe; font-size: calc(var(--opl-fs) - 2px); line-height: 1.5; }
 .opl-advice { border-left: 4px solid var(--opl-series-1); }
-.opl-advice__head h3 { display: inline; margin: 0 0 0 6px; font-size: 15px; line-height: 1.5; }
+.opl-advice__head h3 { display: inline; margin: 0 0 0 6px; font-size: calc(var(--opl-fs) + 1px); line-height: 1.5; }
 .opl-advice__head p { margin: 4px 0 10px; }
 .opl-advice__head::after { content: ""; display: block; clear: both; }
 .opl-advice__set { width: auto; min-width: 420px; margin-bottom: 12px; }
@@ -118,13 +136,19 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-advice__warn { padding: 6px 12px; border-left: 3px solid #dba617; background: #fcf9e8; }
 .opl-advice__go { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opl-fit { margin: 0; }
-.opl-fit li { margin: 0 0 3px; padding-left: 16px; position: relative; }
-.opl-fit li::before { position: absolute; left: 0; font-weight: 700; }
-.opl-fit .is-for::before { content: "+"; color: #1a7f37; }
-.opl-fit .is-against::before { content: "−"; color: var(--opl-bad); }
+.opl-fit li { margin: 0 0 3px; padding-left: 34px; position: relative; }
+.opl-fit__points { position: absolute; left: 0; min-width: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.opl-fit .is-for .opl-fit__points { color: #1a7f37; }
+.opl-fit .is-against .opl-fit__points { color: var(--opl-bad); }
+.opl-fit .is-note .opl-fit__points { color: var(--opl-text-2); }
+.opl-fit-basis { margin: 0 0 12px; }
+.opl-fit-basis summary { cursor: pointer; font-weight: 600; }
 .opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
+.opl-fraud__codes { max-width: 340px; word-break: break-word; }
+.opl-fraud__letter { font-family: inherit; font-size: var(--opl-fs); line-height: 1.6; }
+.opl-ai-bar__clock { font-variant-numeric: tabular-nums; font-weight: 600; }
 .opl-catalog .opl-todo { width: 190px; }
 .opl-catalog .opl-todo .button { margin-bottom: 6px; white-space: normal; }
 .opl-units, .opl-issues { margin: 6px 0 0; clear: both; }

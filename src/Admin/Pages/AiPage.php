@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
@@ -50,6 +51,14 @@ final class AiPage extends BasePage {
 		echo '</datalist> <button type="button" class="button opl-ai" data-opl-ai-test="opl-ai-result">Test model</button>';
 		echo '<p class="description">' . ( $models ? 'Bấm vào ô để chọn trong ' . count( $models ) . ' model của cổng. Nên chọn model viết tiếng Việt tốt.' : 'Nhập khóa rồi bấm "Test model" để tải danh sách model.' ) . ' "Test model" thử đúng các giá trị đang điền trên trang này, chưa cần lưu.</p><div id="opl-ai-result" class="opl-ai-result" role="status" hidden></div></td></tr>';
 		self::limits( $config, $models[ $config->model() ] ?? null );
+		$search = AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
+		echo '<tr><th scope="row"><label for="opl-ai-search">Tra cứu thị trường</label></th><td><input type="text" class="regular-text code" id="opl-ai-search" name="ai_search" list="opl-ai-searches" value="' . esc_attr( $search ) . '" placeholder="Để trống là tắt"><datalist id="opl-ai-searches">';
+		foreach ( AdsMarket::PROVIDERS as $value => $label ) {
+			if ( '' !== $value ) {
+				echo '<option value="' . esc_attr( $value ) . '">' . esc_html( $label ) . '</option>';
+			}
+		}
+		echo '</datalist><p class="description">Khi AI phân tích quảng cáo, plugin tìm trên web qua công cụ tìm kiếm của 9Router (<code>/v1/search</code>): giá các món tương tự trên Shopee và sàn khác, xu hướng trang sức năm nay và năm sau, các dịp sale và tặng quà sắp tới. Nhập tên công cụ đã bật trong 9Router → Media Providers → Web Fetch &amp; Search, ví dụ <code>tavily</code>, <code>exa</code>, <code>tinyfish</code>, <code>searxng</code>, hoặc tên combo. Câu tìm chỉ có tên sản phẩm của shop và từ khóa thị trường, không có gì về đơn hàng hay người mua. Mỗi ngày tìm một lần, tối đa 11 câu, dùng lại cho cả agent.</p></td></tr>';
 		echo '</tbody></table><p>';
 		submit_button( 'Lưu và kiểm tra', 'primary', 'test', false );
 		echo ' ';

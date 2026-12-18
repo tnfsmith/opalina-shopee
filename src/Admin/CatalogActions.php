@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
@@ -454,6 +455,7 @@ final class CatalogActions extends FormHandler {
 					'ai_model'     => $typed['model'],
 					'ai_context'   => $typed['context'],
 					'ai_reasoning' => $typed['reasoning'],
+					'ai_search'    => AdsMarket::provider( $post['ai_search'] ?? '' ),
 				]
 			);
 			if ( '' !== $typed['key'] ) {

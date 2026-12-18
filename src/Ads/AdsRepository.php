@@ -384,6 +384,56 @@ final class AdsRepository {
 	}
 
 	/**
+	 * How complete the Shopee pages of some products are, ListingAudit::read(). Kept for a day and read again only for
+	 * products that changed, since the stored item data is large.
+	 *
+	 * @param int[] $ids Item ids.
+	 * @return array<int,array<string,mixed>> item_id => audit.
+	 */
+	public function listings( int $shop_id, array $ids ): array {
+		global $wpdb;
+		$ids = array_values( array_filter( array_map( 'intval', $ids ) ) );
+		if ( ! $ids ) {
+			return [];
+		}
+		$table = Tables::name( 'items' );
+		$in    = Db::placeholders( $ids, '%d' );
+		$times = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, COALESCE(update_time,0) AS changed, synced_at FROM {$table} WHERE shop_id = %d AND item_id IN ({$in})", array_merge( [ $shop_id ], $ids ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
+		$key   = 'opl_shopee_listings_' . $shop_id;
+		$kept  = get_transient( $key );
+		$kept  = is_array( $kept ) ? $kept : [];
+		$stale = [];
+		foreach ( (array) $times as $row ) {
+			$id    = (int) $row['item_id'];
+			$stamp = (int) $row['changed'] . '/' . (int) $row['synced_at'];
+			if ( ( $kept[ $id ]['stamp'] ?? '' ) !== $stamp ) {
+				$stale[ $id ] = $stamp;
+			}
+		}
+		foreach ( array_chunk( array_keys( $stale ), 20 ) as $chunk ) {
+			$in   = Db::placeholders( $chunk, '%d' );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, raw FROM {$table} WHERE shop_id = %d AND item_id IN ({$in})", array_merge( [ $shop_id ], $chunk ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
+			foreach ( (array) $rows as $row ) {
+				$raw                           = json_decode( (string) $row['raw'], true );
+				$kept[ (int) $row['item_id'] ] = [
+					'stamp' => $stale[ (int) $row['item_id'] ],
+					'audit' => ListingAudit::read( is_array( $raw ) ? $raw : [] ),
+				];
+			}
+		}
+		if ( $stale ) {
+			set_transient( $key, $kept, DAY_IN_SECONDS );
+		}
+		$out = [];
+		foreach ( $ids as $id ) {
+			if ( isset( $kept[ $id ]['audit'] ) ) {
+				$out[ $id ] = $kept[ $id ]['audit'];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Files the owner imported, as totals of their period.
 	 *
 	 * @return array<int,array<string,int|string>> day_from, day_to, campaigns, imported_at, FIELDS; oldest first.

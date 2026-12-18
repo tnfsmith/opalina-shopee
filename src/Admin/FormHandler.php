@@ -28,6 +28,28 @@ abstract class FormHandler {
 		check_admin_referer( $action );
 	}
 
+	/** The same check for a call from the page script: the answer is JSON, never a page. */
+	protected function ajax_guard( string $action ): void {
+		if ( ! Caps::can_manage() ) {
+			wp_send_json(
+				[
+					'ok'      => false,
+					'message' => 'Bạn không có quyền thực hiện thao tác này.',
+				],
+				403
+			);
+		}
+		if ( false === check_ajax_referer( $action, '_wpnonce', false ) ) {
+			wp_send_json(
+				[
+					'ok'      => false,
+					'message' => 'Phiên làm việc đã hết hạn. Tải lại trang rồi thử lại.',
+				],
+				403
+			);
+		}
+	}
+
 	/**
 	 * @return never
 	 */

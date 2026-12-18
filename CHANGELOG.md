@@ -2,6 +2,29 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.21.0] – beta
+
+Đọc kỹ hơn trước khi đề xuất: cả đời từng chiến dịch, trang bán, giá món tương tự trên web; tìm tài khoản đặt đơn để phá; trang Quảng cáo dễ đọc hơn.
+
+### Added
+
+- **AI tìm gốc rễ, không chỉ đọc số hiện tại.** AI nhận cả đời từng chiến dịch: ngày mở, 4 tuần đầu so với 4 tuần gần nhất, tuần tốt nhất và tệ nhất, ngày sale so với ngày thường, từng giai đoạn giữa hai lần đổi ngân sách hay ROAS. Bản phân tích ở Quảng cáo → Đề xuất có thêm các phần **Gốc rễ của vấn đề**, **Từng chiến dịch, từ lúc mở tới nay**, **Trang bán và đối thủ**, **Thị trường trang sức** (năm nay, năm sau). Mỗi dịp sắp tới có ngày bắt đầu, ngày kết thúc, món nào, ngân sách mỗi ngày và độ tin cậy. Mỗi đề xuất có các bước làm và độ tin cậy.
+- **Tra cứu thị trường qua 9Router.** Ô mới **Tra cứu thị trường** ở Cấu hình AI (tavily, exa, tinyfish, searxng hoặc tên combo; để trống là tắt). Trước khi AI phân tích, plugin tìm trên web giá các món tương tự, xu hướng trang sức năm nay và năm sau, các dịp sale và tặng quà sắp tới. Câu tìm chỉ có tên sản phẩm của shop và từ khóa thị trường. Mỗi ngày tìm một lần, tối đa 11 câu. Nguồn AI dẫn được kiểm: chỉ giữ trang mà công cụ tìm thật sự trả về.
+- **Trang bán trên Shopee** của từng sản phẩm được chấm: độ dài tên, số ảnh, có video, độ dài mô tả, số thuộc tính. AI nhận chỗ còn thiếu và đoạn đầu mô tả.
+- **Nghi đặt đơn để phá.** Quảng cáo → Đề xuất có bảng các tài khoản chỉ đặt rồi hủy, chưa nhận đơn nào, với mức nghi ngờ Cao, Vừa, Thấp theo dấu hiệu: hủy liên tục, đặt dồn vài đơn trong 20 phút, tên tài khoản gần giống nhau, đơn COD lớn gấp đôi đơn thường. Kèm **thư soạn sẵn gửi Shopee** và nút chép thư. Thư chỉ có tài khoản mức Cao và Vừa. AI chỉ nhận tổng số, không nhận tên hay mã đơn.
+- Nút **A−, A, A+** ở góc mỗi trang của plugin để đổi cỡ chữ; mặc định to hơn trước. Trình duyệt nhớ cỡ đã chọn.
+- **Phân tích ngay** chạy nền: trang tự chờ, có đồng hồ, xong thì tự hiện kết quả, không phải tải lại.
+- **Số việc mới cạnh menu** Shopee Sync: đơn mới, trả hàng mới, nhật ký đồng bộ mới từ lần xem trước, đề xuất quảng cáo chờ duyệt, bản nháp chờ xem, và các cảnh báo.
+- Thông báo của plugin có nút **Xem** mở đúng trang. Phân tích AI xong luôn có thông báo, kể cả khi không có đề xuất mới.
+
+### Changed
+
+- **Điểm "nên chạy quảng cáo" dựa trên kết quả thật.** Bản trước cộng điểm theo số bán, đánh giá, tồn kho nên một món đang lỗ quảng cáo vẫn được 65 điểm. Giờ điểm trừ mạnh khi quảng cáo của chính món đó lỗ (ROAS dưới hòa vốn, hoặc tiêu từ 200.000 ₫ mà không ra đơn), cộng khi có lãi; so tỷ lệ mua với cả shop; trừ khi trang bán còn thiếu. Chưa có giá vốn thì so với mức hòa vốn của shop khi giá vốn bằng 0. Bảng ghi từng lý do cộng trừ điểm và **độ tin cậy** của điểm.
+- Tiền viết có dấu chấm ngăn nghìn, số lẻ có dấu phẩy, ở mọi trang của plugin, dù ngôn ngữ của tài khoản là gì. Ngày trong bài AI viết đổi thành dd/mm/yyyy; mã chiến dịch, mã sản phẩm đổi thành tên; tên khóa kỹ thuật đổi thành chữ.
+- Dòng "AI của plugin · model · ngày giờ" in đậm.
+- Lời dặn AI phân tích quảng cáo viết lại theo các phần mới. Ai đã sửa lời dặn này thì trang Cấu hình AI báo có bản mới của plugin.
+- Câu trả lời của AI được dài tới 16.000 token và chờ thêm 3 phút.
+
 ## [0.20.3] – beta
 
 Kiểm tra trên shop thật sau khi lên 0.20.2.

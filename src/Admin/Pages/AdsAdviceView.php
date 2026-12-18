@@ -10,15 +10,21 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
+use Opalina\ShopeeSync\Ads\AdsCalendar;
 use Opalina\ShopeeSync\Ads\AdsEvidence;
+use Opalina\ShopeeSync\Ads\AdsFit;
+use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Ads\AdsProse;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
+use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Reports\FraudReport;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\Time;
@@ -62,6 +68,12 @@ final class AdsAdviceView {
 	/** @var AdsRepository */
 	private $ads;
 
+	/** @var array<string,mixed>|null */
+	private $dossier;
+
+	/** @var array<int|string,string>|null */
+	private $names;
+
 	public function __construct( Plugin $plugin ) {
 		$this->plugin  = $plugin;
 		$this->shop_id = $plugin->report_shop_id();
@@ -78,6 +90,7 @@ final class AdsAdviceView {
 		if ( ! array_filter( $open, [ self::class, 'waits' ] ) ) {
 			$this->plugin->notifier()->clear( 'ads_advice' );
 		}
+		echo '<div class="opl-advice-view" data-opl-ads="' . esc_attr( wp_create_nonce( 'opl_shopee_ads_status' ) ) . '" data-report="' . (int) ( $report['id'] ?? 0 ) . '">';
 		$this->bar( $report );
 		if ( $report ) {
 			$this->report( $report );
@@ -93,6 +106,31 @@ final class AdsAdviceView {
 		$this->fits();
 		$this->cancellations();
 		$this->past( $past, $goods );
+		echo '</div>';
+	}
+
+	/**
+	 * The dossier, built once for the page.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function dossier(): array {
+		if ( null === $this->dossier ) {
+			$this->dossier = AdsAdvisor::dossier( $this->plugin )->build();
+		}
+		return $this->dossier;
+	}
+
+	/**
+	 * What the AI wrote, tidied: money with dots, dates as 24/12/2026, names instead of numbers.
+	 *
+	 * @param mixed $text Text.
+	 */
+	private function prose( $text ): string {
+		if ( null === $this->names ) {
+			$this->names = AdsProse::names( $this->dossier() );
+		}
+		return AdsProse::tidy( is_scalar( $text ) ? (string) $text : '', $this->names );
 	}
 
 	/**
@@ -109,22 +147,21 @@ final class AdsAdviceView {
 		$shop  = $this->plugin->connected_shop();
 		$state = $shop ? $this->plugin->state()->get( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE ) : [];
 		$ready = $this->plugin->ai()->ready();
-		$busy  = AdsAdvisor::busy( $this->plugin, $state, time() );
-		echo '<div class="opl-ai-bar"><strong class="opl-ai">AI phân tích quảng cáo</strong> ';
+		$now   = time();
+		$busy  = AdsAdvisor::busy( $this->plugin, $state, $now );
+		$since = max( (int) ( $state['started_at'] ?? 0 ), (int) ( $state['asked_at'] ?? 0 ) );
+		echo '<div class="opl-ai-bar" data-busy="' . ( $busy ? '1' : '0' ) . '" data-elapsed="' . (int) ( $busy && $since > 0 ? max( 0, $now - $since ) : 0 ) . '"><strong class="opl-ai">AI phân tích quảng cáo</strong> ';
 		if ( ! $ready ) {
 			echo 'Chưa có kết nối AI. Mở <a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '">Cấu hình AI</a> để bật.';
-		} elseif ( $busy ) {
-			echo wp_kses_post( Html::badge( 'Đang phân tích', 'info' ) ) . ' Thường mất 1–5 phút, tải lại trang để xem kết quả.';
 		} else {
-			echo wp_kses_post( Html::badge( $this->plugin->settings()->get( 'ads_ai' ) ? 'Tự chạy mỗi sáng' : 'Chỉ chạy khi bấm', $this->plugin->settings()->get( 'ads_ai' ) ? 'ok' : 'muted' ) ) . ' ';
-			Html::form_start( 'opl_shopee_ads_analyze', 'opl-inline' );
-			echo '<button type="submit" class="button opl-ai">Phân tích ngay</button></form>';
+			echo '<span class="opl-ai-bar__wait"' . ( $busy ? '' : ' hidden' ) . '>' . wp_kses_post( Html::badge( 'Đang phân tích', 'info' ) ) . ' <span class="opl-ai-bar__clock"></span> Thường mất 1–5 phút. Trang tự hiện kết quả khi xong, không cần tải lại.</span>';
+			echo '<span class="opl-ai-bar__idle"' . ( $busy ? ' hidden' : '' ) . '>' . wp_kses_post( Html::badge( $this->plugin->settings()->get( 'ads_ai' ) ? 'Tự chạy mỗi sáng' : 'Chỉ chạy khi bấm', $this->plugin->settings()->get( 'ads_ai' ) ? 'ok' : 'muted' ) ) . ' ';
+			Html::form_start( 'opl_shopee_ads_analyze', 'opl-inline opl-ai-bar__go' );
+			echo '<button type="submit" class="button opl-ai">Phân tích ngay</button></form></span>';
 		}
-		echo '<p class="description">AI đọc toàn bộ số liệu quảng cáo, doanh số, giá vốn, tồn kho và khuyến mãi của shop, không đọc đơn hàng hay thông tin người mua. Mọi đề xuất phải có căn cứ và được plugin kiểm lại; không đề xuất nào tự áp dụng.';
-		if ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ) {
-			echo '</p><p class="opl-bad">Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] );
-		}
-		echo '</p></div>';
+		$web = '' !== AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
+		echo '<p class="description">AI đọc toàn bộ số liệu quảng cáo từ ngày đầu của từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi và trang bán trên Shopee, không đọc đơn hàng hay thông tin người mua. ' . ( $web ? 'AI còn đọc giá món tương tự, xu hướng và các dịp sắp tới tìm trên web. ' : 'Muốn AI so với đối thủ và xu hướng trên web thì bật "Tra cứu thị trường" ở Shopee Sync → Cấu hình AI. ' ) . 'Mọi đề xuất phải có căn cứ và được plugin kiểm lại; không đề xuất nào tự áp dụng.';
+		echo '</p><p class="opl-bad opl-ai-bar__error"' . ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ? '>Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] ) : ' hidden>' ) . '</p></div>';
 	}
 
 	/**
@@ -132,34 +169,120 @@ final class AdsAdviceView {
 	 */
 	private function report( array $report ): void {
 		$body = $report['body'];
-		echo '<div class="opl-card opl-report"><p class="opl-muted">' . esc_html( self::SOURCES[ $report['source'] ] ?? $report['source'] ) . ( '' !== $report['author'] ? ' · ' . esc_html( $report['author'] ) : '' ) . ' · ' . Html::date( $report['created_at'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
-		echo '<h2>' . esc_html( (string) ( $body['headline'] ?? '' ) ) . '</h2>';
+		echo '<div class="opl-card opl-report"><p class="opl-report__meta">' . esc_html( self::SOURCES[ $report['source'] ] ?? $report['source'] ) . ( '' !== $report['author'] ? ' · ' . esc_html( $report['author'] ) : '' ) . ' · ' . Html::date( $report['created_at'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
+		echo '<h2>' . esc_html( $this->prose( $body['headline'] ?? '' ) ) . '</h2>';
 		if ( ! empty( $body['summary'] ) ) {
-			echo '<ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', (array) $body['summary'] ) ) . '</li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
+			echo '<ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', array_map( [ $this, 'prose' ], (array) $body['summary'] ) ) ) . '</li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
+		}
+		foreach ( (array) ( $body['root_causes'] ?? [] ) as $i => $cause ) {
+			echo 0 === $i ? '<h3>Gốc rễ của vấn đề</h3>' : '';
+			echo '<div class="opl-report__event"><strong>' . esc_html( $this->prose( $cause['problem'] ?? '' ) ) . '</strong>';
+			echo '' !== (string) ( $cause['detail'] ?? '' ) ? '<p>' . esc_html( $this->prose( $cause['detail'] ) ) . '</p>' : '';
+			echo '' !== (string) ( $cause['fix'] ?? '' ) ? '<p><strong>Cách xử lý:</strong> ' . esc_html( $this->prose( $cause['fix'] ) ) . '</p>' : '';
+			self::evidence( (array) ( $cause['evidence'] ?? [] ) );
+			echo '</div>';
+		}
+		foreach ( (array) ( $body['campaigns'] ?? [] ) as $i => $review ) {
+			echo 0 === $i ? '<h3>Từng chiến dịch, từ lúc mở tới nay</h3>' : '';
+			echo '<div class="opl-report__event"><strong>' . esc_html( (string) ( $review['name'] ?? '' ) ) . '</strong> ' . wp_kses_post( self::verdict( (string) ( $review['verdict'] ?? '' ) ) );
+			echo '<p>' . esc_html( $this->prose( $review['story'] ?? '' ) ) . '</p>';
+			self::evidence( (array) ( $review['evidence'] ?? [] ) );
+			echo '</div>';
+		}
+		foreach ( (array) ( $body['products'] ?? [] ) as $i => $review ) {
+			echo 0 === $i ? '<h3>Trang bán và đối thủ</h3>' : '';
+			echo '<div class="opl-report__event"><strong>' . esc_html( (string) ( $review['name'] ?? '' ) ) . '</strong>';
+			foreach ( [
+				'listing' => 'Trang bán',
+				'market'  => 'So với món tương tự',
+				'fix'     => 'Sửa trước',
+			] as $key => $label ) {
+				echo '' !== (string) ( $review[ $key ] ?? '' ) ? '<p><strong>' . esc_html( $label ) . ':</strong> ' . esc_html( $this->prose( $review[ $key ] ) ) . '</p>' : '';
+			}
+			self::evidence( (array) ( $review['evidence'] ?? [] ) );
+			self::sources( (array) ( $review['sources'] ?? [] ) );
+			echo '</div>';
+		}
+		$market = (array) ( $body['market'] ?? [] );
+		if ( ! empty( $market['now'] ) || ! empty( $market['next_year'] ) ) {
+			echo '<h3>Thị trường trang sức</h3>';
+			echo ! empty( $market['now'] ) ? '<p><strong>Năm nay:</strong> ' . esc_html( $this->prose( $market['now'] ) ) . '</p>' : '';
+			echo ! empty( $market['next_year'] ) ? '<p><strong>Năm sau:</strong> ' . esc_html( $this->prose( $market['next_year'] ) ) . '</p>' : '';
+			self::sources( (array) ( $market['sources'] ?? [] ) );
 		}
 		if ( ! empty( $body['strategy'] ) ) {
-			echo '<h3>Chiến lược 30 ngày tới</h3>' . wp_kses_post( wpautop( esc_html( (string) $body['strategy'] ) ) );
+			echo '<h3>Chiến lược 30 ngày tới</h3>' . wp_kses_post( wpautop( esc_html( $this->prose( $body['strategy'] ) ) ) );
 		}
+		$products = (array) ( $this->dossier()['products'] ?? [] );
 		foreach ( (array) ( $body['events'] ?? [] ) as $i => $event ) {
 			echo 0 === $i ? '<h3>Sự kiện và dịp sắp tới</h3>' : '';
-			echo '<div class="opl-report__event"><strong>' . esc_html( (string) $event['name'] ) . '</strong><br>' . esc_html( (string) $event['advice'] );
+			echo '<div class="opl-report__event"><strong>' . esc_html( $this->prose( $event['name'] ?? '' ) ) . '</strong> ' . wp_kses_post( self::confidence( (string) ( $event['confidence'] ?? '' ) ) );
+			$plan = [];
+			if ( ! empty( $event['from'] ) ) {
+				$plan[] = 'Từ ' . self::day( (string) $event['from'] ) . ( ! empty( $event['to'] ) ? ' đến ' . self::day( (string) $event['to'] ) : '' );
+			}
+			if ( ! empty( $event['budget'] ) ) {
+				$plan[] = 'Ngân sách ' . Money::number( (int) $event['budget'] ) . ' ₫ mỗi ngày';
+			}
+			$names = [];
+			foreach ( (array) ( $event['items'] ?? [] ) as $id ) {
+				$names[] = (string) ( $products[ $id ]['name'] ?? $id );
+			}
+			if ( $names ) {
+				$plan[] = 'Món: ' . implode( '; ', $names );
+			}
+			echo $plan ? '<ul class="opl-report__plan"><li>' . implode( '</li><li>', array_map( 'esc_html', $plan ) ) . '</li></ul>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
+			echo '<p>' . esc_html( $this->prose( $event['advice'] ?? '' ) ) . '</p>';
 			self::evidence( (array) ( $event['evidence'] ?? [] ) );
+			self::sources( (array) ( $event['sources'] ?? [] ) );
 			echo '</div>';
 		}
 		if ( ! empty( $body['doubts'] ) ) {
 			echo '<p class="opl-bad">Phần nhận xét có số không thấy trong dữ liệu: ' . esc_html( implode( ', ', (array) $body['doubts'] ) ) . '. Hãy kiểm tra trước khi tin.</p>';
 		}
 		if ( ! empty( $body['missing'] ) ) {
-			echo '<h3>Còn thiếu dữ liệu</h3><ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', (array) $body['missing'] ) ) . '</li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
+			echo '<h3>Còn thiếu dữ liệu</h3><ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', array_map( [ $this, 'prose' ], (array) $body['missing'] ) ) ) . '</li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
 		}
 		if ( ! empty( $body['rejected'] ) ) {
 			echo '<details><summary>' . count( $body['rejected'] ) . ' đề xuất bị plugin loại</summary><ul class="ul-disc">';
 			foreach ( $body['rejected'] as $row ) {
-				echo '<li>' . esc_html( $row['title'] . ': ' . $row['problem'] ) . '</li>';
+				echo '<li>' . esc_html( $this->prose( $row['title'] ) . ': ' . $row['problem'] ) . '</li>';
 			}
 			echo '</ul></details>';
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Web pages the AI cited, all of them found by the search.
+	 *
+	 * @param array<int,array{url:string,title:string}> $rows Sources.
+	 */
+	private static function sources( array $rows ): void {
+		if ( $rows ) {
+			echo '<p class="opl-sources">Nguồn: ';
+			foreach ( array_values( $rows ) as $i => $row ) {
+				$host = (string) wp_parse_url( (string) $row['url'], PHP_URL_HOST );
+				echo ( $i ? ' · ' : '' ) . '<a href="' . esc_url( (string) $row['url'] ) . '" target="_blank" rel="noopener noreferrer nofollow" title="' . esc_attr( (string) $row['title'] ) . '">' . esc_html( '' !== $host ? preg_replace( '/^www\./', '', $host ) : (string) $row['title'] ) . '</a>';
+			}
+			echo '</p>';
+		}
+	}
+
+	/** Badge of how sure the AI is. */
+	private static function confidence( string $level ): string {
+		$known = AdsFit::CONFIDENCE[ $level ] ?? null;
+		return $known ? Html::badge( 'Độ tin cậy: ' . $known[0], $known[1] ) : '';
+	}
+
+	/** Badge of what to do with a campaign. */
+	private static function verdict( string $verdict ): string {
+		if ( '' === $verdict ) {
+			return '';
+		}
+		$word = mb_strtolower( $verdict );
+		$tone = false !== strpos( $word, 'dừng' ) ? 'bad' : ( false !== strpos( $word, 'sửa' ) ? 'warn' : ( false !== strpos( $word, 'giữ' ) || false !== strpos( $word, 'thêm' ) ? 'ok' : 'muted' ) );
+		return Html::badge( $verdict, $tone );
 	}
 
 	/**
@@ -185,15 +308,21 @@ final class AdsAdviceView {
 		$body   = $advice['body'];
 		$action = (string) $advice['action'];
 		echo '<div class="opl-card opl-advice"><div class="opl-advice__head">' . Html::thumb( $goods[ $advice['item_id'] ]['image_url'] ?? '' ) . wp_kses_post( Html::badge( AdviceGuard::ACTIONS[ $action ] ?? $action, self::TONES[ $action ] ?? 'muted' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
-		echo ' <h3>' . esc_html( (string) ( $body['title'] ?? '' ) ) . '</h3><p class="opl-muted">' . esc_html( (string) ( $body['name'] ?? '' ) ) . '</p></div>';
+		echo ' <h3>' . esc_html( $this->prose( $body['title'] ?? '' ) ) . '</h3><p class="opl-muted">' . esc_html( (string) ( $body['name'] ?? '' ) ) . '</p></div>';
 		$this->settings_table( $action, $body );
-		echo '<p>' . esc_html( (string) ( $body['why'] ?? '' ) ) . '</p>';
+		echo '<p>' . esc_html( $this->prose( $body['why'] ?? '' ) ) . '</p>';
+		if ( ! empty( $body['steps'] ) ) {
+			echo '<ol class="opl-advice__steps"><li>' . implode( '</li><li>', array_map( 'esc_html', array_map( [ $this, 'prose' ], (array) $body['steps'] ) ) ) . '</li></ol>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
+		}
 		if ( ! empty( $body['evidence'] ) ) {
 			echo '<h4>Căn cứ</h4>';
 			self::evidence( (array) $body['evidence'] );
 		}
 		if ( ! empty( $body['risk'] ) ) {
-			echo '<p><strong>Rủi ro:</strong> ' . esc_html( (string) $body['risk'] ) . '</p>';
+			echo '<p><strong>Rủi ro:</strong> ' . esc_html( $this->prose( $body['risk'] ) ) . '</p>';
+		}
+		if ( ! empty( $body['confidence'] ) ) {
+			echo '<p>' . wp_kses_post( self::confidence( (string) $body['confidence'] ) ) . '</p>';
 		}
 		foreach ( (array) ( $body['warnings'] ?? [] ) as $warning ) {
 			echo '<p class="opl-advice__warn">' . esc_html( (string) $warning ) . '</p>';
@@ -289,7 +418,7 @@ final class AdsAdviceView {
 
 	/** Why orders get cancelled: with many cancellations, fixing that is worth more than any ad. */
 	private function cancellations(): void {
-		$rows = AdsAdvisor::dossier( $this->plugin )->build()['shop']['cancellations_90d'] ?? [];
+		$rows = $this->dossier()['shop']['cancellations_90d'] ?? [];
 		if ( ! $rows ) {
 			return;
 		}
@@ -301,35 +430,63 @@ final class AdsAdviceView {
 		];
 		echo '<div class="opl-card"><h2>Đơn bị hủy trong 90 ngày</h2><p>Đơn bị hủy mà khách đến từ quảng cáo thì Shopee vẫn tính vào doanh số quảng cáo. Biết vì sao khách hủy giúp giảm hủy, đáng tiền hơn tăng quảng cáo.</p><table class="widefat striped"><thead><tr><th>Ai hủy</th><th>Lý do</th><th class="num">Số đơn</th><th class="num">Giá trị</th></tr></thead><tbody>';
 		foreach ( $rows as $row ) {
-			echo '<tr><td>' . esc_html( $who[ $row['by'] ] ?? $row['by'] ) . '</td><td>' . esc_html( $row['reason'] ) . '</td><td class="num">' . (int) $row['orders'] . '</td><td class="num">' . esc_html( AdsEvidence::show( $row['revenue'], '₫' ) ) . '</td></tr>';
+			echo '<tr><td>' . esc_html( $who[ $row['by'] ] ?? $row['by'] ) . '</td><td>' . esc_html( $row['reason'] ) . '</td><td class="num">' . esc_html( Money::number( $row['orders'] ) ) . '</td><td class="num">' . esc_html( AdsEvidence::show( $row['revenue'], '₫' ) ) . '</td></tr>';
 		}
-		echo '</tbody></table>';
-		$this->repeat_cancellers();
-		echo '</div>';
+		echo '</tbody></table></div>';
+		$this->fraud();
 	}
 
-	/** Accounts that order and cancel again and again: their order codes, for a report to Shopee. */
-	private function repeat_cancellers(): void {
-		$now  = time();
-		$from = $now - ( ShopEconomics::DAYS + ShopEconomics::SKIP_DAYS ) * DAY_IN_SECONDS; // Từ cùng ngày đầu với tab Tổng quan, nên mọi tài khoản ở đó đều có ở đây.
-		$rows = ( new Queries( $this->plugin->report_shop_id() ) )->repeat_cancellers( $from, $now );
-		if ( ! $rows ) {
+	/**
+	 * Accounts that look like they order only to cancel, with a ready letter to Shopee. Read from the orders on this
+	 * website; none of it goes to the AI.
+	 */
+	private function fraud(): void {
+		$now     = time();
+		$from    = $now - ( ShopEconomics::DAYS + ShopEconomics::SKIP_DAYS ) * DAY_IN_SECONDS; // Từ cùng ngày đầu với tab Tổng quan, nên mọi tài khoản ở đó đều có ở đây.
+		$queries = new Queries( $this->shop_id );
+		$typical = $queries->kept_order_value( $from, $now );
+		$found   = FraudReport::find( $queries->cancel_only( $from, $now ), $typical, AdsCalendar::sales( Time::format( $from, 'Y-m-d' ), Time::format( $now, 'Y-m-d' ) ) );
+		if ( ! $found['accounts'] ) {
 			return;
 		}
-		$name = Caps::can_view_buyer();
-		echo '<h3>Tài khoản đặt rồi hủy liên tục, từ ' . esc_html( Time::format( $from, 'd/m/Y' ) ) . ' đến hôm nay</h3><p>Mỗi tài khoản dưới đây hủy từ ' . (int) Queries::REPEAT_CANCELS . ' đơn trở lên và không nhận đơn nào. Plugin không tính các đơn này vào tỷ lệ hủy và ROAS hòa vốn. Bảng này tính cả ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất nên có thể nhiều đơn hơn số ở tab Tổng quan, vì tỷ lệ hủy chưa tính những ngày đó. Nếu nghi bị phá, gửi các mã đơn này cho Shopee qua kênh hỗ trợ người bán.</p><table class="widefat striped"><thead><tr><th>Tài khoản</th><th class="num">Số đơn</th><th class="num">Giá trị</th><th>Từ ngày</th><th>Đến ngày</th><th>Mã đơn</th></tr></thead><tbody>';
-		$n = 0;
-		foreach ( $rows as $row ) {
-			++$n;
-			echo '<tr><td>' . esc_html( $name && '' !== $row['username'] ? $row['username'] : 'Tài khoản ' . $n ) . '</td><td class="num">' . (int) $row['orders'] . '</td><td class="num">' . esc_html( Money::format( $row['revenue'] ) ) . '</td><td>' . esc_html( Time::format( $row['first'], 'd/m/Y' ) ) . '</td><td>' . esc_html( Time::format( $row['last'], 'd/m/Y' ) ) . '</td><td class="opl-muted">' . esc_html( implode( ', ', $row['order_sns'] ) ) . '</td></tr>';
+		$names  = Caps::can_view_buyer();
+		$labels = FraudReport::labels( $found['accounts'], $names );
+		$sum    = FraudReport::totals( $found );
+		echo '<div class="opl-card opl-card--danger"><h2>Nghi ngờ đặt đơn để phá, từ ' . esc_html( Time::format( $from, 'd/m/Y' ) ) . ' đến hôm nay</h2>';
+		echo '<p>Plugin xét các tài khoản chỉ đặt rồi hủy, chưa nhận đơn nào của shop (không tính đơn shop tự hủy), và tìm bốn dấu hiệu: hủy từ ' . (int) Queries::REPEAT_CANCELS . ' đơn trở lên; nhiều tài khoản đặt dồn trong vài phút; tên tài khoản gần giống nhau, chỉ khác số; đơn COD giá trị từ ' . esc_html( Money::number( FraudReport::BIG ) ) . ' lần đơn thật trung bình' . ( $typical > 0 ? ' (' . esc_html( Money::format( $typical ) ) . ')' : '' ) . '. Mức <strong>Cao</strong> và <strong>Vừa</strong> được đưa vào thư gửi Shopee; mức <strong>Thấp</strong> có thể chỉ là khách đổi ý nên chỉ ghi ở đây. Plugin không tính các tài khoản hủy từ ' . (int) Queries::REPEAT_CANCELS . ' đơn vào tỷ lệ hủy và ROAS hòa vốn. Bảng tính cả ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất nên có thể nhiều đơn hơn số ở tab Tổng quan.</p>';
+		echo '<table class="widefat striped opl-fraud"><thead><tr><th>Tài khoản</th><th>Mức nghi ngờ</th><th class="num">Số đơn</th><th class="num">Giá trị</th><th class="num">COD</th><th>Từ ngày</th><th>Đến ngày</th><th>Dấu hiệu</th><th>Mã đơn</th></tr></thead><tbody>';
+		foreach ( $found['accounts'] as $id => $row ) {
+			[ $level, $tone ] = FraudReport::LEVELS[ $row['level'] ];
+			echo '<tr><td>' . esc_html( $labels[ $id ] ) . '</td><td>' . wp_kses_post( Html::badge( $level, $tone ) ) . '</td><td class="num">' . esc_html( Money::number( $row['orders'] ) ) . '</td><td class="num">' . esc_html( Money::format( $row['revenue'] ) ) . '</td><td class="num">' . esc_html( Money::number( $row['cod'] ) ) . '</td><td>' . esc_html( Time::format( $row['first'], 'd/m/Y' ) ) . '</td><td>' . esc_html( Time::format( $row['last'], 'd/m/Y' ) ) . '</td><td>' . esc_html( implode( '; ', $row['signals'] ) ) . '</td><td class="opl-muted opl-fraud__codes">' . esc_html( implode( ', ', $row['order_sns'] ) ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
+		if ( $found['bursts'] ) {
+			echo '<h3>Đặt dồn trong vài phút</h3><ul class="ul-disc">';
+			foreach ( $found['bursts'] as $burst ) {
+				$who = array_map(
+					static function ( int $id ) use ( $labels ): string {
+						return $labels[ $id ] ?? 'tài khoản khác';
+					},
+					$burst['accounts']
+				);
+				echo '<li>' . esc_html( Time::format( $burst['from'], 'd/m/Y H:i' ) . '–' . Time::format( $burst['to'], 'H:i' ) . ( '' !== $burst['sale'] ? ' (' . $burst['sale'] . ')' : '' ) . ': ' . $burst['orders'] . ' đơn, ' . Money::format( $burst['revenue'] ) . ', của ' . implode( ', ', array_unique( $who ) ) ) . '</li>';
+			}
+			echo '</ul>';
+		}
+		if ( $sum['accounts'] > 0 ) {
+			$shop   = ( new ShopRepository() )->get( $this->shop_id ) ?? [ 'shop_id' => $this->shop_id ];
+			$letter = FraudReport::letter( $found, $shop, $from, $now, $names, $typical );
+			echo '<h3>Thư soạn sẵn gửi Shopee</h3><p>Chép thư này, gửi trong Kênh Người Bán ở mục hỗ trợ người bán (chat với Shopee hoặc gửi yêu cầu hỗ trợ). Shopee cần mã đơn để tra; tên tài khoản chỉ hiện với người được xem thông tin người mua. Đọc lại trước khi gửi.</p>';
+			echo '<textarea class="large-text code opl-fraud__letter" rows="16" readonly id="opl-fraud-letter">' . esc_textarea( $letter ) . '</textarea>';
+			echo '<p><button type="button" class="button button-primary" data-opl-copy="opl-fraud-letter">Chép thư</button> <span class="opl-muted" data-opl-copied hidden>Đã chép.</span></p>';
+		}
+		echo '</div>';
 	}
 
 	/** Products worth advertising, by fixed rules. */
 	private function fits(): void {
 		$rows = array_filter(
-			AdsAdvisor::dossier( $this->plugin )->build()['products'],
+			$this->dossier()['products'],
 			static function ( array $row ): bool {
 				return $row['fit']['score'] > 0;
 			}
@@ -345,20 +502,27 @@ final class AdsAdviceView {
 		if ( ! $rows ) {
 			return;
 		}
-		echo '<div class="opl-card"><h2>Sản phẩm nên chạy</h2><p>Chấm theo quy tắc cố định: lãi, kết quả quảng cáo cũ, sức bán, đánh giá, tồn kho, gợi ý của Shopee. Không phụ thuộc AI.</p>';
-		echo '<table class="widefat striped opl-ads"><thead><tr><th>Sản phẩm</th><th class="num">Điểm</th><th>Vì sao</th><th class="num">ROAS hòa vốn</th><th class="num">Shopee gợi ý ROAS</th><th class="num">Shopee gợi ý ngân sách</th></tr></thead><tbody>';
+		$floor = $this->dossier()['shop']['break_even_roas_at_least'] ?? null;
+		echo '<div class="opl-card"><h2>Sản phẩm nên chạy</h2>';
+		echo '<details class="opl-fit-basis"><summary>Điểm này chấm theo gì, tin được tới đâu</summary><ul class="ul-disc">';
+		echo '<li>Bắt đầu 50 điểm, cộng trừ theo từng lý do ghi ở cột "Vì sao". Không dùng AI, nên lần nào chấm cũng ra cùng kết quả.</li>';
+		echo '<li>Nặng nhất là <strong>lãi</strong> và <strong>kết quả quảng cáo đã chạy</strong> của chính sản phẩm (cộng trừ 15 đến 50 điểm): ROAS đã đạt so với ROAS hòa vốn. Chưa nhập giá vốn thì plugin so với mức hòa vốn thấp nhất của shop' . ( null !== $floor ? ' (ROAS ' . esc_html( AdsEvidence::show( $floor ) ) . ', là mức lỗ kể cả khi hàng không tốn tiền vốn)' : '' ) . '.</li>';
+		echo '<li>Nhẹ hơn: số bán 90 ngày từ mọi nguồn, đánh giá, tồn kho, tỷ lệ mua trên lượt bấm so với cả shop, trang bán trên Shopee (tên, ảnh, video, mô tả, thuộc tính).</li>';
+		echo '<li>Nhãn "nên chạy" của Shopee chỉ cộng 4 điểm, vì Shopee hưởng tiền quảng cáo.</li>';
+		echo '<li><strong>Độ tin cậy</strong>: Cao khi đã biết giá vốn và có đủ đơn để so; Vừa khi có một trong hai; Thấp khi thiếu cả hai. Nhập giá vốn ở tab Giá vốn trên trang này để điểm đáng tin hơn.</li>';
+		echo '<li>Điểm không biết đối thủ bán giá bao nhiêu hay khách đang tìm gì; phần đó AI đọc thêm khi bật tra cứu thị trường ở trang Cấu hình AI.</li></ul></details>';
+		echo '<table class="widefat striped opl-ads"><thead><tr><th>Sản phẩm</th><th class="num">Điểm</th><th>Độ tin cậy</th><th>Vì sao</th><th class="num">ROAS hòa vốn</th><th class="num">ROAS đã đạt</th><th class="num">Shopee gợi ý ROAS</th><th class="num">Shopee gợi ý ngân sách</th></tr></thead><tbody>';
 		foreach ( $rows as $id => $row ) {
-			$hint   = $row['shopee_roas'] ?? [];
-			$budget = $row['shopee_budget'] ?? [];
+			$hint             = $row['shopee_roas'] ?? [];
+			$budget           = $row['shopee_budget'] ?? [];
+			$past             = $row['ads_all'] ?? $row['ads_90'] ?? [];
+			[ $trust, $tone ] = AdsFit::CONFIDENCE[ $row['fit']['confidence'] ?? AdsFit::LOW ];
 			echo '<tr><td class="opl-ads__name">' . Html::thumb( $goods[ $id ]['image_url'] ?? '' ) . '<strong>' . esc_html( $row['name'] ) . '</strong><br><span class="opl-muted">' . esc_html( $row['line'] ) . ( ! empty( $row['campaigns'] ) ? ' · đã có chiến dịch' : '' ) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
-			echo '<td class="num"><strong>' . (int) $row['fit']['score'] . '</strong></td><td><ul class="opl-fit">';
-			foreach ( $row['fit']['for'] as $why ) {
-				echo '<li class="is-for">' . esc_html( $why ) . '</li>';
+			echo '<td class="num"><strong>' . (int) $row['fit']['score'] . '</strong></td><td>' . wp_kses_post( Html::badge( $trust, $tone ) ) . '</td><td><ul class="opl-fit">';
+			foreach ( (array) ( $row['fit']['points'] ?? [] ) as [ $worth, $why ] ) {
+				echo '<li class="' . ( $worth > 0 ? 'is-for' : ( $worth < 0 ? 'is-against' : 'is-note' ) ) . '"><span class="opl-fit__points">' . esc_html( ( $worth > 0 ? '+' : ( $worth < 0 ? '−' : '' ) ) . ( 0 !== $worth ? (string) abs( $worth ) : '·' ) ) . '</span> ' . esc_html( $why ) . '</li>';
 			}
-			foreach ( $row['fit']['against'] as $why ) {
-				echo '<li class="is-against">' . esc_html( $why ) . '</li>';
-			}
-			echo '</ul></td><td class="num">' . esc_html( AdsEvidence::show( $row['break_even_roas'] ?? null ) ) . '</td><td class="num">' . esc_html( $hint ? implode( ' – ', array_map( [ AdsEvidence::class, 'show' ], array_values( array_unique( [ $hint['low'] ?? $hint['mid'] ?? 0, $hint['high'] ?? $hint['mid'] ?? 0 ] ) ) ) ) : '—' ) . '</td><td class="num">' . esc_html( AdsEvidence::show( $budget['suggested'] ?? null, '₫' ) ) . '</td></tr>';
+			echo '</ul></td><td class="num">' . esc_html( AdsEvidence::show( $row['break_even_roas'] ?? null ) ) . '</td><td class="num">' . ( $past ? esc_html( AdsEvidence::show( $past['roas'] ?? null ) ) . '<br><span class="opl-muted">' . esc_html( (int) ( $past['orders'] ?? 0 ) . ' đơn' ) . '</span>' : '—' ) . '</td><td class="num">' . esc_html( $hint ? implode( ' – ', array_map( [ AdsEvidence::class, 'show' ], array_values( array_unique( [ $hint['low'] ?? $hint['mid'] ?? 0, $hint['high'] ?? $hint['mid'] ?? 0 ] ) ) ) ) : '—' ) . '</td><td class="num">' . esc_html( AdsEvidence::show( $budget['suggested'] ?? null, '₫' ) ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
 	}

@@ -93,6 +93,22 @@ final class Money {
 	}
 
 	/**
+	 * A number the Vietnamese way, whatever the language of the user: "1.234.567" and "4,25". Text that is kept, such as
+	 * the reasons of an advice, reads the same for everyone.
+	 *
+	 * @param int|float $value    Number.
+	 * @param int|null  $decimals null = two places for a fraction, none for a whole number.
+	 */
+	public static function number( $value, ?int $decimals = null ): string {
+		$value = (float) $value;
+		if ( null === $decimals ) {
+			$decimals = floor( $value ) !== $value ? 2 : 0;
+		}
+		$text = number_format( $value, max( 0, $decimals ), ',', '.' );
+		return '-0' === $text ? '0' : $text;
+	}
+
+	/**
 	 * Major-unit number for exports / REST (float with at most 2 decimals).
 	 */
 	public static function major( ?int $minor ) {

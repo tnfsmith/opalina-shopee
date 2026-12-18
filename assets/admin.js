@@ -196,6 +196,9 @@
 	}
 
 	function init() {
+		fontSize();
+		copyButtons();
+		adsAnalyze();
 		autoRefresh();
 		counters();
 		submitOnChange();
@@ -347,6 +350,184 @@
 			field.addEventListener( 'input', show );
 			show();
 		} );
+	}
+
+	/**
+	 * "Phân tích ngay" chạy nền: bấm thì trang tự chờ, hỏi máy chủ mỗi 10 giây, có kết quả mới thì tự thay phần
+	 * Đề xuất bằng bản mới, không phải tải lại cả trang.
+	 */
+	function adsAnalyze() {
+		var view = document.querySelector( '.opl-advice-view[data-opl-ads]' );
+		var bar = view && view.querySelector( '.opl-ai-bar' );
+		if ( ! bar || ! window.fetch || ! window.ajaxurl || ! window.DOMParser ) {
+			return;
+		}
+		var form = bar.querySelector( '.opl-ai-bar__go' );
+		var wait = bar.querySelector( '.opl-ai-bar__wait' );
+		var idle = bar.querySelector( '.opl-ai-bar__idle' );
+		var clock = bar.querySelector( '.opl-ai-bar__clock' );
+		var error = bar.querySelector( '.opl-ai-bar__error' );
+		var report = view.getAttribute( 'data-report' );
+		var started = Date.now() - 1000 * ( parseInt( bar.getAttribute( 'data-elapsed' ), 10 ) || 0 );
+		var ticker = null;
+		var poller = null;
+
+		function tick() {
+			var seconds = Math.max( 0, Math.round( ( Date.now() - started ) / 1000 ) );
+			clock.textContent = Math.floor( seconds / 60 ) + ':' + ( '0' + ( seconds % 60 ) ).slice( -2 );
+		}
+		function waiting( on ) {
+			if ( ! wait || ! idle ) {
+				return;
+			}
+			wait.hidden = ! on;
+			idle.hidden = on;
+			clearInterval( ticker );
+			clearInterval( poller );
+			if ( on ) {
+				tick();
+				ticker = setInterval( tick, 1000 );
+				poller = setInterval( check, 10000 );
+			}
+		}
+		function fail( text ) {
+			waiting( false );
+			error.textContent = text;
+			error.hidden = false;
+		}
+		function json( response ) {
+			return response.json().catch( function () {
+				throw new Error( 'Máy chủ website trả lời không đọc được (HTTP ' + response.status + '). Tải lại trang rồi thử lại.' );
+			} );
+		}
+		/** Lấy lại trang này và thay phần Đề xuất, giữ nguyên chỗ đang cuộn. */
+		function refresh() {
+			return fetch( window.location.href, { credentials: 'same-origin' } ).then( function ( response ) {
+				return response.text();
+			} ).then( function ( html ) {
+				var fresh = new DOMParser().parseFromString( html, 'text/html' ).querySelector( '.opl-advice-view' );
+				if ( ! fresh ) {
+					throw new Error( 'Không đọc được trang mới.' );
+				}
+				view.replaceWith( document.importNode( fresh, true ) );
+				adsAnalyze();
+			} );
+		}
+		function check() {
+			if ( document.hidden ) {
+				return;
+			}
+			var url = window.ajaxurl + '?action=opl_shopee_ads_status&_wpnonce=' + encodeURIComponent( view.getAttribute( 'data-opl-ads' ) );
+			fetch( url, { credentials: 'same-origin' } ).then( json ).then( function ( state ) {
+				if ( ! state.ok ) {
+					throw new Error( state.message || 'Không hỏi được trạng thái.' );
+				}
+				if ( String( state.report ) !== report ) {
+					waiting( false );
+					return refresh();
+				}
+				if ( ! state.busy ) {
+					if ( state.error ) {
+						fail( 'Lần phân tích gần nhất chưa được: ' + state.error );
+					} else {
+						waiting( false );
+					}
+				}
+			} ).catch( function ( problem ) {
+				fail( problem.message );
+			} );
+		}
+		if ( form ) {
+			form.addEventListener( 'submit', function ( event ) {
+				event.preventDefault();
+				var data = new FormData( form );
+				data.set( 'action', 'opl_shopee_ads_analyze' );
+				error.hidden = true;
+				started = Date.now();
+				waiting( true );
+				fetch( window.ajaxurl, { method: 'POST', body: data, credentials: 'same-origin' } ).then( json ).then( function ( state ) {
+					if ( ! state.ok ) {
+						fail( state.message );
+					}
+				} ).catch( function ( problem ) {
+					fail( problem.message );
+				} );
+			} );
+		}
+		if ( '1' === bar.getAttribute( 'data-busy' ) ) {
+			waiting( true );
+		}
+	}
+
+	/** Nút "Chép": chép chữ trong một ô vào bộ nhớ tạm. */
+	function copyButtons() {
+		document.addEventListener( 'click', function ( event ) {
+			var button = event.target.closest( '[data-opl-copy]' );
+			if ( ! button ) {
+				return;
+			}
+			var field = document.getElementById( button.getAttribute( 'data-opl-copy' ) );
+			var done = button.parentNode.querySelector( '[data-opl-copied]' );
+			if ( ! field ) {
+				return;
+			}
+			function shown() {
+				if ( done ) {
+					done.hidden = false;
+					setTimeout( function () {
+						done.hidden = true;
+					}, 3000 );
+				}
+			}
+			if ( navigator.clipboard && window.isSecureContext ) {
+				navigator.clipboard.writeText( field.value ).then( shown );
+				return;
+			}
+			field.focus();
+			field.select();
+			try {
+				document.execCommand( 'copy' );
+				shown();
+			} catch ( e ) {}
+		} );
+	}
+
+	/** Nút A−/A+: cỡ chữ của các trang plugin, nhớ trong trình duyệt này. */
+	function fontSize() {
+		var box = document.querySelector( '[data-opl-font]' );
+		var wrap = document.querySelector( '.opl-shopee' );
+		if ( ! box || ! wrap ) {
+			return;
+		}
+		var sizes = box.getAttribute( 'data-opl-font' ).split( ',' ).map( Number );
+		var base = parseInt( box.getAttribute( 'data-opl-font-default' ), 10 );
+		function current() {
+			var size = parseInt( getComputedStyle( wrap ).getPropertyValue( '--opl-fs' ), 10 );
+			return sizes.indexOf( size ) >= 0 ? size : base;
+		}
+		function apply( size ) {
+			wrap.style.setProperty( '--opl-fs', size + 'px' );
+			try {
+				if ( size === base ) {
+					localStorage.removeItem( 'oplShopeeFont' );
+				} else {
+					localStorage.setItem( 'oplShopeeFont', String( size ) );
+				}
+			} catch ( e ) {}
+			box.querySelector( '[data-opl-font-step="-1"]' ).disabled = size <= sizes[ 0 ];
+			box.querySelector( '[data-opl-font-step="1"]' ).disabled = size >= sizes[ sizes.length - 1 ];
+		}
+		box.addEventListener( 'click', function ( event ) {
+			var button = event.target.closest( '[data-opl-font-step]' );
+			if ( ! button ) {
+				return;
+			}
+			var step = parseInt( button.getAttribute( 'data-opl-font-step' ), 10 );
+			var at = sizes.indexOf( current() );
+			apply( 0 === step ? base : sizes[ Math.min( sizes.length - 1, Math.max( 0, ( at < 0 ? sizes.indexOf( base ) : at ) + step ) ) ] );
+		} );
+		box.hidden = false;
+		apply( current() );
 	}
 
 	if ( document.readyState === 'loading' ) {
