@@ -138,6 +138,8 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
+.opl-fraud__codes { max-width: 340px; word-break: break-word; }
+.opl-fraud__letter { font-family: inherit; font-size: var(--opl-fs); line-height: 1.6; }
 .opl-ai-bar__clock { font-variant-numeric: tabular-nums; font-weight: 600; }
 .opl-catalog .opl-todo { width: 190px; }
 .opl-catalog .opl-todo .button { margin-bottom: 6px; white-space: normal; }

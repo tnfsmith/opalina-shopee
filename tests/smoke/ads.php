@@ -490,7 +490,11 @@ opl_smoke_is(
 	'Chỉ tài khoản hủy từ 3 đơn và chưa mua đơn nào mới bị coi là phá'
 );
 opl_smoke_is( [ 2, 7, 64750000 ], array_map( 'intval', array_values( AdsAdvisor::dossier( $plugin )->build()['shop']['repeat_cancellers'] ?? [] ) ), 'Hồ sơ cho AI chỉ có tổng, không tỷ lệ hủy nào tính các đơn này' );
-opl_smoke_has( 'PHA7770', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Tab Đề xuất có mã đơn để báo Shopee' );
+$advice_html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
+opl_smoke_has( 'PHA7770', $advice_html, 'Tab Đề xuất có mã đơn để báo Shopee' );
+opl_smoke_has( 'Thư soạn sẵn gửi Shopee', $advice_html, 'Có thư soạn sẵn gửi Shopee' );
+opl_smoke_has( 'PHA7773, PHA7772, PHA7771, PHA7770', $advice_html, 'Thư liệt kê mã đơn của từng tài khoản' );
+opl_smoke_is( false, strpos( $advice_html, 'PHA7800' ), 'Khách hủy 2 đơn bình thường không bị đưa vào thư' );
 $overview = opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] );
 opl_smoke_has( 'tài khoản đặt rồi hủy liên tục', $overview, 'Tổng quan nói đã bỏ các đơn này' );
 opl_smoke_has( '7 đơn, ' . \Opalina\ShopeeSync\Support\Money::format( 7 * 925000000 ) . ' từ ' . Time::format( time() - 104 * DAY_IN_SECONDS, 'd/m/Y' ) . ' đến ' . Time::format( time() - 14 * DAY_IN_SECONDS, 'd/m/Y' ), $overview, 'Tổng quan ghi rõ khoảng ngày tính tỷ lệ hủy' );

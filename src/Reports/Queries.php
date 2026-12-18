@@ -368,6 +368,50 @@ final class Queries {
 	}
 
 	/**
+	 * Cancelled orders of accounts that never took an order from the shop, oldest first. The shop's own cancellations
+	 * (out of stock and such) are left out: they say nothing about the buyer. For FraudReport only; never for the AI.
+	 *
+	 * @return array<int,array{buyer:int,username:string,order_sn:string,total:int,time:int,cod:bool,reason:string}>
+	 */
+	public function cancel_only( int $from, int $to ): array {
+		global $wpdb;
+		$o    = Tables::name( 'orders' );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT buyer_user_id, buyer_username, order_sn, COALESCE(total_amount,0) AS total, create_time, cod, COALESCE(NULLIF(cancel_reason,''), buyer_cancel_reason) AS reason
+				FROM {$o} WHERE shop_id = %d AND create_time BETWEEN %d AND %d AND order_status IN ('CANCELLED','IN_CANCEL') AND buyer_user_id > 0 AND cancel_by <> 'seller'
+				AND buyer_user_id NOT IN ( SELECT buyer_user_id FROM {$o} WHERE shop_id = %d AND buyer_user_id > 0 AND order_status NOT IN ('CANCELLED','IN_CANCEL','UNPAID') )
+				ORDER BY create_time, id",
+				$this->shop_id,
+				$from,
+				$to,
+				$this->shop_id
+			),
+			ARRAY_A
+		);
+		$out  = [];
+		foreach ( (array) $rows as $row ) {
+			$out[] = [
+				'buyer'    => (int) $row['buyer_user_id'],
+				'username' => (string) $row['buyer_username'],
+				'order_sn' => (string) $row['order_sn'],
+				'total'    => (int) $row['total'],
+				'time'     => (int) $row['create_time'],
+				'cod'      => ! empty( $row['cod'] ),
+				'reason'   => (string) $row['reason'],
+			];
+		}
+		return $out;
+	}
+
+	/** Average value of the orders that were not cancelled, in minor units; 0 = none. */
+	public function kept_order_value( int $from, int $to ): int {
+		global $wpdb;
+		$o = Tables::name( 'orders' );
+		return (int) round( (float) $wpdb->get_var( $wpdb->prepare( "SELECT AVG(total_amount) FROM {$o} WHERE shop_id = %d AND create_time BETWEEN %d AND %d AND total_amount > 0 AND order_status NOT IN ('CANCELLED','IN_CANCEL','UNPAID')", $this->shop_id, $from, $to ) ) );
+	}
+
+	/**
 	 * Why orders were cancelled: who cancelled and the reason Shopee gives. Nothing about the buyer.
 	 *
 	 * @return array<int,array{by:string,reason:string,orders:int,revenue:int}> Most orders first.

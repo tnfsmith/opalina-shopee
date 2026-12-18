@@ -197,6 +197,7 @@
 
 	function init() {
 		fontSize();
+		copyButtons();
 		adsAnalyze();
 		autoRefresh();
 		counters();
@@ -456,6 +457,39 @@
 		if ( '1' === bar.getAttribute( 'data-busy' ) ) {
 			waiting( true );
 		}
+	}
+
+	/** Nút "Chép": chép chữ trong một ô vào bộ nhớ tạm. */
+	function copyButtons() {
+		document.addEventListener( 'click', function ( event ) {
+			var button = event.target.closest( '[data-opl-copy]' );
+			if ( ! button ) {
+				return;
+			}
+			var field = document.getElementById( button.getAttribute( 'data-opl-copy' ) );
+			var done = button.parentNode.querySelector( '[data-opl-copied]' );
+			if ( ! field ) {
+				return;
+			}
+			function shown() {
+				if ( done ) {
+					done.hidden = false;
+					setTimeout( function () {
+						done.hidden = true;
+					}, 3000 );
+				}
+			}
+			if ( navigator.clipboard && window.isSecureContext ) {
+				navigator.clipboard.writeText( field.value ).then( shown );
+				return;
+			}
+			field.focus();
+			field.select();
+			try {
+				document.execCommand( 'copy' );
+				shown();
+			} catch ( e ) {}
+		} );
 	}
 
 	/** Nút A−/A+: cỡ chữ của các trang plugin, nhớ trong trình duyệt này. */
