@@ -205,7 +205,7 @@ final class AgentController {
 						'type'        => 'array',
 						'items'       => [
 							'type' => 'string',
-							'enum' => AdsDossier::SECTIONS,
+							'enum' => array_merge( AdsDossier::SECTIONS, [ 'market' ] ),
 						],
 						'description' => 'Các phần cần lấy, bỏ trống là lấy hết',
 					],
@@ -360,8 +360,8 @@ final class AgentController {
 			case 'get_guide':
 				return AdsAdvisor::instructions() . "\n\nBạn làm việc qua MCP nên không trả JSON ra ngoài: nộp đúng cấu trúc trên bằng công cụ submit_analysis. Bị loại đề xuất nào thì đọc lý do, sửa rồi nộp lại cả bài.";
 			case 'get_dossier':
-				$all  = AdsAdvisor::dossier( $this->plugin )->build();
-				$want = array_intersect( AdsDossier::SECTIONS, is_array( $args['sections'] ?? null ) ? $args['sections'] : [] );
+				$all  = AdsAdvisor::full( $this->plugin, time() );
+				$want = array_intersect( array_merge( AdsDossier::SECTIONS, [ 'market' ] ), is_array( $args['sections'] ?? null ) ? $args['sections'] : [] );
 				return $want ? array_intersect_key( $all, array_flip( $want ) ) : $all;
 			case 'get_daily':
 				return $this->daily( $shop_id, $args );
@@ -497,7 +497,7 @@ final class AgentController {
 	private function submit( int $shop_id, array $args ): array {
 		$now    = time();
 		$agent  = is_string( $args['agent'] ?? null ) ? sanitize_text_field( $args['agent'] ) : '';
-		$taken  = AdsAdvisor::take( $shop_id, $args, AdsAdvisor::dossier( $this->plugin, $now )->build(), AdsAdvisor::AGENT, '' !== $agent ? $agent : 'Agent', $now );
+		$taken  = AdsAdvisor::take( $shop_id, $args, AdsAdvisor::full( $this->plugin, $now ), AdsAdvisor::AGENT, '' !== $agent ? $agent : 'Agent', $now );
 		$result = [
 			'accepted' => $taken['accepted'],
 			'rejected' => $taken['rejected'],

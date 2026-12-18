@@ -97,7 +97,7 @@ final class AdsAdvisor {
 		$ctx->save_state( self::STATE, $state );
 		try {
 			$client  = $plugin->ai()->client();
-			$dossier = self::dossier( $plugin, $now )->build();
+			$dossier = self::full( $plugin, $now, $client );
 			$answer  = self::ask( $client, $dossier );
 			$report  = $client->report();
 			$taken   = self::take( $ctx->shop_id, $answer, $dossier, self::AI, '' !== $report['model'] ? $report['model'] : $plugin->ai()->model(), $now );
@@ -119,9 +119,23 @@ final class AdsAdvisor {
 		$ctx->save_state( self::STATE, $state );
 	}
 
-	/** Seconds the AI may need: the gateway is asked up to three times. */
+	/**
+	 * The dossier with the look at the market: searched now when a client is given, else today's search if there was one.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function full( Plugin $plugin, int $now, ?AiClient $client = null ): array {
+		$dossier = self::dossier( $plugin, $now )->build();
+		$market  = $client ? AdsMarket::for_dossier( $plugin, $client, $dossier, $now ) : AdsMarket::kept( $plugin, $now );
+		if ( $market ) {
+			$dossier['market'] = $market;
+		}
+		return $dossier;
+	}
+
+	/** Seconds the AI may need: the web search, then the gateway asked up to three times. */
 	public static function longest( Plugin $plugin ): int {
-		return 3 * AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout();
+		return AdsMarket::SECONDS + 3 * AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout();
 	}
 
 	/** Tell the owner the analysis is ready; an email only when there is something to decide. */
@@ -196,6 +210,14 @@ final class AdsAdvisor {
 					}
 				}
 				unset( $dossier['hours'], $dossier['weekdays'] );
+				return $dossier;
+			},
+			static function ( array $dossier ): array {
+				foreach ( [ 'products', 'trends', 'events' ] as $kind ) {
+					foreach ( (array) ( $dossier['market'][ $kind ] ?? [] ) as $key => $row ) {
+						$dossier['market'][ $kind ][ $key ]['sources'] = array_slice( (array) ( $row['sources'] ?? [] ), 0, 2 );
+					}
+				}
 				return $dossier;
 			},
 		];
