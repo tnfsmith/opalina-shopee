@@ -619,7 +619,7 @@ Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối b�
 
 Đề xuất quá 3 ngày chưa quyết định thì hết hạn. Bài phân tích mới thay các đề xuất chưa quyết định của bài cũ.
 
-AI nhận số liệu quảng cáo cả đời từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi, trang bán trên Shopee, và kết quả tìm kiếm web nếu bật (mục 19.8). **Không** nhận đơn hàng hay thông tin người mua. Sửa lời dặn ở Cấu hình AI → Sửa lời dặn → **Phân tích quảng cáo**. WP-CLI: `wp opalina-shopee sync ads-advice`.
+AI nhận số liệu quảng cáo cả đời từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi, trang bán trên Shopee, và kết quả tìm kiếm web nếu bật (mục 19.8 và 19.9). **Không** nhận đơn hàng hay thông tin người mua. Sửa lời dặn ở Cấu hình AI → Sửa lời dặn → **Phân tích quảng cáo**. WP-CLI: `wp opalina-shopee sync ads-advice`.
 
 ### 19.4. Ghi lên Dịch vụ Hiển thị Shopee (từ 0.20.0)
 
@@ -725,3 +725,34 @@ Chưa có giá vốn thì hòa vốn lấy mức của shop khi giá vốn bằn
 | Thấp, cần xem thêm | Một đơn COD lớn |
 
 Đơn lớn là từ gấp đôi giá trị trung bình của đơn được nhận. Đặt dồn là từ 3 đơn cách nhau dưới 20 phút. Tên gần giống là hai tài khoản trở lên còn giống hệt nhau sau khi bỏ số, dấu chấm, gạch dưới, và phần còn lại dài từ 4 chữ cái. Shopee không cho app biết lượt bấm quảng cáo của ai, nên plugin không tìm được bấm ảo. **Thư soạn sẵn gửi Shopee** chỉ có tài khoản mức Cao và Vừa; đọc lại trước khi gửi qua Kênh Người Bán → Hỗ trợ. Tên tài khoản chỉ hiện với người có quyền xem người mua; không có quyền thì thư chỉ có mã đơn.
+
+### 19.9. Nguồn web của AI và nghiên cứu nâng cao (từ 0.22.0)
+
+Dưới nút **Phân tích ngay** ở Shopee Sync → Quảng cáo → Đề xuất có hai dòng cho biết AI đang đọc web từ đâu.
+
+| Dòng | Cho biết |
+|---|---|
+| Tìm kiếm web qua 9Router | Công cụ đang chọn ở ô Tra cứu thị trường; 9Router đang có công cụ nào (plugin tự dò qua `/v1/models/web`, nhớ 6 giờ); lần tìm gần nhất được mấy câu, lỗi gì. Chọn công cụ mà 9Router chưa có kết nối thì báo **Chưa dùng được**. |
+| Nghiên cứu nâng cao (Tavily Research) | Tắt hay mức nào; báo cáo gần nhất ngày nào, bao nhiêu nguồn, tốn bao nhiêu credit; báo cáo mới từ ngày nào; Tavily đã dùng bao nhiêu credit của gói. |
+
+**Hai mức đọc web khác nhau thế nào.**
+
+| | Tìm kiếm (9Router) | Nghiên cứu nâng cao (Tavily Research) |
+|---|---|---|
+| Cách làm | Plugin hỏi tối đa 11 câu, giữ vài đoạn trích của mỗi câu | Tavily tự đặt nhiều câu tìm, đọc cả trang, so các nguồn rồi viết báo cáo có số nguồn |
+| Bao lâu một lần | Mỗi ngày | Mỗi tuần |
+| Đi qua | 9Router, khóa 9Router | Thẳng api.tavily.com, khóa Tavily |
+| Credit Tavily | 1 credit mỗi câu (nếu công cụ là Tavily) | mini 4–110, pro 15–250 credit mỗi lần |
+
+Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm tiền) dựa trên số của chính shop, nên không cần web. Web giúp phần so giá với đối thủ, xu hướng và kế hoạch cho các dịp. Nên bật cả hai, nghiên cứu ở mức **mini**: câu hỏi của shop có phạm vi rõ, đúng loại mà Tavily khuyên dùng mini. Gói miễn phí của Tavily có 1.000 credit mỗi tháng, đủ cho mini mỗi tuần cùng phần tìm kiếm hằng ngày.
+
+**Bật nghiên cứu nâng cao.**
+
+1. Lấy khóa ở app.tavily.com → API Keys (bắt đầu bằng `tvly-`). Có thể dùng chung khóa đã nhập trong 9Router.
+2. Mở **Shopee Sync → Cấu hình AI**, ô **Nghiên cứu nâng cao**, chọn **Tavily Research mini**, dán khóa vào ô **Khóa Tavily**. Hoặc khai báo trong wp-config.php: `define( 'OPL_SHOPEE_TAVILY_KEY', 'tvly-...' );`.
+3. Bấm **Lưu và kiểm tra**: plugin dò công cụ của 9Router, thử một câu tìm qua công cụ đã chọn, kiểm khóa Tavily và số credit.
+4. Mở **Shopee Sync → Quảng cáo → Đề xuất**, bấm **Phân tích ngay**. Lần đầu chờ thêm tối đa 4 phút (pro: 7 phút) để Tavily viết xong. Chưa xong thì lần phân tích sau lấy báo cáo, không tốn thêm credit.
+
+Câu hỏi gửi Tavily có tên rút gọn của tối đa 6 sản phẩm (những món tốn tiền quảng cáo nhất, rồi món điểm cao) cùng giá đang bán, các dòng hàng chính, năm nay và năm sau, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Không có tên shop, đơn hàng hay người mua. Báo cáo hiện ở tab Đề xuất, dưới phần Thị trường trang sức, bấm để mở. Lỗi (hết credit, khóa sai) thì 6 giờ sau mới thử lại. Hermes đọc được báo cáo trong tuần qua `get_dossier` (phần `market.research`).
+
+**Điểm "nên chạy" tính theo hàng bán thật.** Shopee tính cho quảng cáo mọi đơn đặt trong vài ngày sau lượt bấm, kể cả đơn mua món khác và đơn bị hủy sau đó. Khi số đơn quảng cáo báo nhiều hơn số món chính món đó bán được cùng kỳ (không tính đơn hủy), plugin thu số đơn, ROAS và tỷ lệ mua lại theo tỷ lệ đó rồi mới chấm, và ghi rõ trong bảng.
