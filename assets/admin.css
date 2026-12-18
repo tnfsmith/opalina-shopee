@@ -131,10 +131,13 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-advice__warn { padding: 6px 12px; border-left: 3px solid #dba617; background: #fcf9e8; }
 .opl-advice__go { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opl-fit { margin: 0; }
-.opl-fit li { margin: 0 0 3px; padding-left: 16px; position: relative; }
-.opl-fit li::before { position: absolute; left: 0; font-weight: 700; }
-.opl-fit .is-for::before { content: "+"; color: #1a7f37; }
-.opl-fit .is-against::before { content: "−"; color: var(--opl-bad); }
+.opl-fit li { margin: 0 0 3px; padding-left: 34px; position: relative; }
+.opl-fit__points { position: absolute; left: 0; min-width: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.opl-fit .is-for .opl-fit__points { color: #1a7f37; }
+.opl-fit .is-against .opl-fit__points { color: var(--opl-bad); }
+.opl-fit .is-note .opl-fit__points { color: var(--opl-text-2); }
+.opl-fit-basis { margin: 0 0 12px; }
+.opl-fit-basis summary { cursor: pointer; font-weight: 600; }
 .opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }

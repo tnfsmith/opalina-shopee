@@ -408,7 +408,19 @@ final class AdsDossier {
 				}
 			}
 		}
-		$older   = $this->ads->period_items( $this->shop_id );
+		$older  = $this->ads->period_items( $this->shop_id );
+		$chosen = [];
+		foreach ( array_keys( $goods ) as $id ) {
+			if ( count( $chosen ) < self::MAX_PRODUCTS || ! empty( $ids[ $id ] ) ) {
+				$chosen[] = (int) $id;
+			}
+		}
+		$pages   = $this->ads->listings( $this->shop_id, $chosen );
+		$best    = $this->economics->best_margin();
+		$context = [
+			'floor'      => null !== $best && $best > 0 ? round( 1 / $best, 2 ) : null,
+			'order_rate' => AdsMetrics::rates( $sums['d90'][ AdsRepository::SHOP ] ?? [] )['cr'],
+		];
 		$sold28  = $this->queries->sales_by_item( $this->now - 28 * DAY_IN_SECONDS, $this->now );
 		$sold90  = $this->queries->sales_by_item( $this->now - 90 * DAY_IN_SECONDS, $this->now );
 		$sold365 = $this->queries->sales_by_item( $this->now - 365 * DAY_IN_SECONDS, $this->now );
@@ -465,7 +477,10 @@ final class AdsDossier {
 			if ( $in ) {
 				$entry['promotions'] = $in;
 			}
-			$entry['fit'] = AdsFit::score( $entry );
+			if ( isset( $pages[ $id ] ) ) {
+				$entry['listing'] = $pages[ $id ];
+			}
+			$entry['fit'] = AdsFit::score( $entry, $context );
 			$out[ $id ]   = $entry;
 		}
 		return $out;

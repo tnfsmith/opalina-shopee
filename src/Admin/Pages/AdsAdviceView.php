@@ -12,6 +12,7 @@ use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsCalendar;
 use Opalina\ShopeeSync\Ads\AdsEvidence;
+use Opalina\ShopeeSync\Ads\AdsFit;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsProse;
 use Opalina\ShopeeSync\Ads\AdsRepository;
@@ -407,20 +408,27 @@ final class AdsAdviceView {
 		if ( ! $rows ) {
 			return;
 		}
-		echo '<div class="opl-card"><h2>Sản phẩm nên chạy</h2><p>Chấm theo quy tắc cố định: lãi, kết quả quảng cáo cũ, sức bán, đánh giá, tồn kho, gợi ý của Shopee. Không phụ thuộc AI.</p>';
-		echo '<table class="widefat striped opl-ads"><thead><tr><th>Sản phẩm</th><th class="num">Điểm</th><th>Vì sao</th><th class="num">ROAS hòa vốn</th><th class="num">Shopee gợi ý ROAS</th><th class="num">Shopee gợi ý ngân sách</th></tr></thead><tbody>';
+		$floor = $this->dossier()['shop']['break_even_roas_at_least'] ?? null;
+		echo '<div class="opl-card"><h2>Sản phẩm nên chạy</h2>';
+		echo '<details class="opl-fit-basis"><summary>Điểm này chấm theo gì, tin được tới đâu</summary><ul class="ul-disc">';
+		echo '<li>Bắt đầu 50 điểm, cộng trừ theo từng lý do ghi ở cột "Vì sao". Không dùng AI, nên lần nào chấm cũng ra cùng kết quả.</li>';
+		echo '<li>Nặng nhất là <strong>lãi</strong> và <strong>kết quả quảng cáo đã chạy</strong> của chính sản phẩm (cộng trừ 15 đến 50 điểm): ROAS đã đạt so với ROAS hòa vốn. Chưa nhập giá vốn thì plugin so với mức hòa vốn thấp nhất của shop' . ( null !== $floor ? ' (ROAS ' . esc_html( AdsEvidence::show( $floor ) ) . ', là mức lỗ kể cả khi hàng không tốn tiền vốn)' : '' ) . '.</li>';
+		echo '<li>Nhẹ hơn: số bán 90 ngày từ mọi nguồn, đánh giá, tồn kho, tỷ lệ mua trên lượt bấm so với cả shop, trang bán trên Shopee (tên, ảnh, video, mô tả, thuộc tính).</li>';
+		echo '<li>Nhãn "nên chạy" của Shopee chỉ cộng 4 điểm, vì Shopee hưởng tiền quảng cáo.</li>';
+		echo '<li><strong>Độ tin cậy</strong>: Cao khi đã biết giá vốn và có đủ đơn để so; Vừa khi có một trong hai; Thấp khi thiếu cả hai. Nhập giá vốn ở tab Giá vốn trên trang này để điểm đáng tin hơn.</li>';
+		echo '<li>Điểm không biết đối thủ bán giá bao nhiêu hay khách đang tìm gì; phần đó AI đọc thêm khi bật tra cứu thị trường ở trang Cấu hình AI.</li></ul></details>';
+		echo '<table class="widefat striped opl-ads"><thead><tr><th>Sản phẩm</th><th class="num">Điểm</th><th>Độ tin cậy</th><th>Vì sao</th><th class="num">ROAS hòa vốn</th><th class="num">ROAS đã đạt</th><th class="num">Shopee gợi ý ROAS</th><th class="num">Shopee gợi ý ngân sách</th></tr></thead><tbody>';
 		foreach ( $rows as $id => $row ) {
-			$hint   = $row['shopee_roas'] ?? [];
-			$budget = $row['shopee_budget'] ?? [];
+			$hint             = $row['shopee_roas'] ?? [];
+			$budget           = $row['shopee_budget'] ?? [];
+			$past             = $row['ads_all'] ?? $row['ads_90'] ?? [];
+			[ $trust, $tone ] = AdsFit::CONFIDENCE[ $row['fit']['confidence'] ?? AdsFit::LOW ];
 			echo '<tr><td class="opl-ads__name">' . Html::thumb( $goods[ $id ]['image_url'] ?? '' ) . '<strong>' . esc_html( $row['name'] ) . '</strong><br><span class="opl-muted">' . esc_html( $row['line'] ) . ( ! empty( $row['campaigns'] ) ? ' · đã có chiến dịch' : '' ) . '</span></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
-			echo '<td class="num"><strong>' . (int) $row['fit']['score'] . '</strong></td><td><ul class="opl-fit">';
-			foreach ( $row['fit']['for'] as $why ) {
-				echo '<li class="is-for">' . esc_html( $why ) . '</li>';
+			echo '<td class="num"><strong>' . (int) $row['fit']['score'] . '</strong></td><td>' . wp_kses_post( Html::badge( $trust, $tone ) ) . '</td><td><ul class="opl-fit">';
+			foreach ( (array) ( $row['fit']['points'] ?? [] ) as [ $worth, $why ] ) {
+				echo '<li class="' . ( $worth > 0 ? 'is-for' : ( $worth < 0 ? 'is-against' : 'is-note' ) ) . '"><span class="opl-fit__points">' . esc_html( ( $worth > 0 ? '+' : ( $worth < 0 ? '−' : '' ) ) . ( 0 !== $worth ? (string) abs( $worth ) : '·' ) ) . '</span> ' . esc_html( $why ) . '</li>';
 			}
-			foreach ( $row['fit']['against'] as $why ) {
-				echo '<li class="is-against">' . esc_html( $why ) . '</li>';
-			}
-			echo '</ul></td><td class="num">' . esc_html( AdsEvidence::show( $row['break_even_roas'] ?? null ) ) . '</td><td class="num">' . esc_html( $hint ? implode( ' – ', array_map( [ AdsEvidence::class, 'show' ], array_values( array_unique( [ $hint['low'] ?? $hint['mid'] ?? 0, $hint['high'] ?? $hint['mid'] ?? 0 ] ) ) ) ) : '—' ) . '</td><td class="num">' . esc_html( AdsEvidence::show( $budget['suggested'] ?? null, '₫' ) ) . '</td></tr>';
+			echo '</ul></td><td class="num">' . esc_html( AdsEvidence::show( $row['break_even_roas'] ?? null ) ) . '</td><td class="num">' . ( $past ? esc_html( AdsEvidence::show( $past['roas'] ?? null ) ) . '<br><span class="opl-muted">' . esc_html( (int) ( $past['orders'] ?? 0 ) . ' đơn' ) . '</span>' : '—' ) . '</td><td class="num">' . esc_html( $hint ? implode( ' – ', array_map( [ AdsEvidence::class, 'show' ], array_values( array_unique( [ $hint['low'] ?? $hint['mid'] ?? 0, $hint['high'] ?? $hint['mid'] ?? 0 ] ) ) ) ) : '—' ) . '</td><td class="num">' . esc_html( AdsEvidence::show( $budget['suggested'] ?? null, '₫' ) ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
 	}

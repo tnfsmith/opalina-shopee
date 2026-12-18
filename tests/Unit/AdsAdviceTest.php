@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Ads\AdsPromos;
 use Opalina\ShopeeSync\Ads\AdsProse;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
+use Opalina\ShopeeSync\Ads\ListingAudit;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Ai\AiPrompts;
@@ -348,12 +349,67 @@ final class AdsAdviceTest extends TestCase {
 	}
 
 	public function test_products_worth_advertising(): void {
-		$good = AdsFit::score( [ 'stock' => 20, 'break_even_roas' => 2.5, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 14, 'reviews' => 25, 'rating' => 4.9, 'shopee_tags' => [ 'best selling' ], 'ads_90' => [ 'orders' => 5, 'roas' => 4.0 ] ] );
-		$poor = AdsFit::score( [ 'stock' => 3, 'break_even_roas' => 12.0, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 0, 'reviews' => 0 ] );
-		$this->assertSame( [ 100, [] ], [ $good['score'], $good['against'] ] );
+		$minus = static function ( array $fit ): array {
+			return array_values(
+				array_filter(
+					$fit['points'],
+					static function ( array $point ): bool {
+						return $point[0] < 0;
+					}
+				)
+			);
+		};
+		$good  = AdsFit::score( [ 'stock' => 20, 'break_even_roas' => 2.5, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 14, 'reviews' => 25, 'rating' => 4.9, 'shopee_tags' => [ 'best selling' ], 'ads_90' => [ 'spent' => 900000, 'orders' => 5, 'roas' => 4.0 ] ] );
+		$poor  = AdsFit::score( [ 'stock' => 3, 'break_even_roas' => 12.0, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 0, 'reviews' => 0 ] );
+		$this->assertSame( [ 100, [], AdsFit::HIGH ], [ $good['score'], $minus( $good ), $good['confidence'] ] );
 		$this->assertSame( 0, $poor['score'] );
-		$this->assertSame( [ 0, [ 'Hết hàng' ] ], [ AdsFit::score( [ 'stock' => 0 ] )['score'], AdsFit::score( [ 'stock' => 0 ] )['against'] ] );
+		$this->assertSame( [ 0, [ [ -50, 'Hết hàng' ] ] ], [ AdsFit::score( [ 'stock' => 0 ] )['score'], AdsFit::score( [ 'stock' => 0 ] )['points'] ] );
 		$this->assertLessThan( 50, AdsFit::score( [ 'loses_without_ads' => true, 'sold_90' => 50, 'stock' => 9, 'reviews' => 30, 'rating' => 5 ] )['score'] );
+
+		// Như shop thật: chưa nhập giá vốn, đã tiêu gần 12 triệu cho ROAS 0,80, trong khi lỗ kể cả vốn bằng 0 nếu ROAS dưới 4,29.
+		$shop  = [
+			'floor'      => 4.29,
+			'order_rate' => 2.0,
+		];
+		$stud  = AdsFit::score( [ 'stock' => 40, 'sold_90' => 6, 'reviews' => 12, 'rating' => 4.8, 'ads_all' => [ 'spent' => 11690005, 'orders' => 12, 'roas' => 0.8, 'clicks' => 1500, 'order_rate' => 0.8 ] ], $shop );
+		$this->assertLessThan( 30, $stud['score'], 'Quảng cáo cũ lỗ nặng thì không được điểm cao chỉ vì chưa có giá vốn.' );
+		$this->assertSame( AdsFit::MID, $stud['confidence'] );
+		$this->assertStringContainsString( 'chưa bằng nửa mức hòa vốn 4,29', $minus( $stud )[0][1] );
+		$this->assertStringContainsString( 'ít mua', $minus( $stud )[1][1] );
+		$this->assertStringContainsString( 'tạm lấy mức hòa vốn thấp nhất của shop: ROAS 4,29', $stud['points'][0][1] );
+
+		$waste = AdsFit::score( [ 'stock' => 40, 'sold_90' => 0, 'reviews' => 0, 'ads_all' => [ 'spent' => 450000, 'orders' => 0, 'roas' => 0 ] ], $shop );
+		$this->assertSame( -20, $minus( $waste )[0][0], 'Tiêu tiền mà chưa ra đơn nào bị trừ điểm.' );
+
+		$page = AdsFit::score( [ 'stock' => 40, 'sold_90' => 4, 'reviews' => 5, 'rating' => 4.6, 'listing' => [ 'problems' => [ 'chưa có video', 'ít ảnh (3/9)' ] ] ], $shop );
+		$this->assertSame( [ [ -4, 'Trang bán: chưa có video' ], [ -4, 'Trang bán: ít ảnh (3/9)' ] ], $minus( $page ) );
+		$this->assertSame( AdsFit::LOW, $page['confidence'], 'Chưa giá vốn, chưa đủ đơn thì độ tin cậy thấp.' );
+	}
+
+	public function test_listing_audit(): void {
+		$full = ListingAudit::read(
+			[
+				'base' => [
+					'item_name'      => str_repeat( 'Bông tai Moissanite bạc 925 ', 3 ),
+					'image'          => [ 'image_url_list' => array_fill( 0, 9, 'x' ) ],
+					'video_info'     => [ [ 'video_url' => 'x' ] ],
+					'description'    => str_repeat( 'Đá Moissanite kiểm định GRA. ', 20 ),
+					'attribute_list' => [ [ 'attribute_value_list' => [ 1 ] ], [ 'attribute_value_list' => [ 2 ] ], [ 'attribute_value_list' => [ 3 ] ] ],
+				],
+			]
+		);
+		$this->assertSame( [], $full['problems'] );
+		$thin = ListingAudit::read(
+			[
+				'base' => [
+					'item_name'        => 'Bông tai',
+					'image'            => [ 'image_url_list' => [ 'a', 'b' ] ],
+					'description_info' => [ 'extended_description' => [ 'field_list' => [ [ 'field_type' => 'text', 'text' => 'Đẹp' ], [ 'field_type' => 'image' ] ] ] ],
+				],
+			]
+		);
+		$this->assertSame( [ 'tên ngắn (8 ký tự, Shopee cho tới 120)', 'ít ảnh (2/9)', 'chưa có video', 'mô tả ngắn (3 ký tự)', 'thiếu thuộc tính (0 mục có giá trị)' ], $thin['problems'] );
+		$this->assertSame( 'Đẹp', $thin['description_start'] );
 	}
 
 	public function test_a_long_dossier_is_shortened_to_fit(): void {
