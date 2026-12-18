@@ -190,7 +190,9 @@ final class AdsMarketTest extends TestCase {
 		$found   = AdsMarket::research( $queries, $search, 'tavily', time() + 60 );
 
 		$this->assertSame( 'tavily', $sent[0]['provider'] );
-		$this->assertSame( 'VN', $sent[0]['country'] );
+		$this->assertSame( 'vietnam', $sent[0]['country'], 'Tavily chỉ nhận tên nước viết thường.' );
+		AdsMarket::research( array_slice( $queries, 0, 1 ), $search, 'exa', time() + 60 );
+		$this->assertArrayNotHasKey( 'country', $sent[ count( $sent ) - 1 ], 'Công cụ khác không gửi tên nước.' );
 		$this->assertSame( 'year', $sent[1]['time_range'] );
 		$this->assertArrayNotHasKey( 'time_range', $sent[0] );
 

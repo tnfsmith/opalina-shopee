@@ -28,6 +28,12 @@ final class AdsMarket {
 		'searxng'  => 'SearXNG',
 	];
 
+	/**
+	 * Cách gọi Việt Nam của từng công cụ. Tavily chỉ nhận tên nước viết thường ("vietnam"): gửi "VN" thì mọi câu tìm bị
+	 * từ chối. Công cụ khác không gửi, vì mỗi nơi một kiểu; câu tìm bằng tiếng Việt đã đủ.
+	 */
+	const COUNTRY = [ 'tavily' => 'vietnam' ];
+
 	/** Số sản phẩm tra giá đối thủ: những món tốn tiền quảng cáo nhất, rồi những món điểm cao. */
 	const PRODUCTS = 4;
 
@@ -244,9 +250,9 @@ final class AdsMarket {
 				'query'       => $asked['query'],
 				'max_results' => self::RESULTS,
 				'search_type' => 'web',
-				'country'     => 'VN',
 				'language'    => 'vi',
-			] + ( isset( $asked['time_range'] ) ? [ 'time_range' => $asked['time_range'] ] : [] );
+			] + ( isset( self::COUNTRY[ $provider ] ) ? [ 'country' => self::COUNTRY[ $provider ] ] : [] )
+				+ ( isset( $asked['time_range'] ) ? [ 'time_range' => $asked['time_range'] ] : [] );
 			try {
 				$answer = $search( $request );
 			} catch ( SyncException $e ) {
@@ -293,7 +299,7 @@ final class AdsMarket {
 			$sources[] = [
 				'title'     => self::clean( $result['title'] ?? '', 160 ),
 				'url'       => mb_substr( $url, 0, 300 ),
-				'snippet'   => self::clean( $result['snippet'] ?? $result['content'] ?? '', 300 ),
+				'snippet'   => self::clean( self::snippet( $result ), 300 ),
 				'published' => self::clean( $result['published_at'] ?? '', 25 ),
 			];
 		}
@@ -301,6 +307,21 @@ final class AdsMarket {
 			'answer'  => self::clean( $answer['answer'] ?? '', 600 ),
 			'sources' => $sources,
 		];
+	}
+
+	/**
+	 * The short text of a result. 9Router gives the page text as { format, text, length } when it read the page.
+	 *
+	 * @param array<string,mixed> $result One result.
+	 * @return mixed
+	 */
+	private static function snippet( array $result ) {
+		$snippet = $result['snippet'] ?? '';
+		if ( is_scalar( $snippet ) && '' !== trim( (string) $snippet ) ) {
+			return $snippet;
+		}
+		$content = $result['content'] ?? '';
+		return is_array( $content ) ? ( $content['text'] ?? '' ) : $content;
 	}
 
 	/**

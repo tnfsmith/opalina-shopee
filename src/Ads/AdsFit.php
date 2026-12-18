@@ -68,7 +68,7 @@ final class AdsFit {
 			$points[] = [ 15, 'ROAS hòa vốn ' . self::number( $even ) . ' nằm trong tầm Shopee gợi ý' ];
 		}
 
-		$past = self::past( $product );
+		$past = self::real( self::past( $product ), $product );
 		if ( $past ) {
 			$points[] = self::past_points( $past, $bar );
 			$rate     = $past['order_rate'] ?? null;
@@ -126,10 +126,40 @@ final class AdsFit {
 	private static function past( array $product ): array {
 		foreach ( [ 'ads_all', 'ads_90' ] as $key ) {
 			if ( ! empty( $product[ $key ]['spent'] ) ) {
-				return (array) $product[ $key ];
+				return [ 'period' => $key ] + (array) $product[ $key ];
 			}
 		}
 		return [];
+	}
+
+	/**
+	 * The ad orders the product really sold. Shopee gives an ad every order placed within days of a click, whatever was
+	 * bought in the shop and even when it was cancelled later, so an ad can show orders for a product that never sold.
+	 * The product's own sales of the same stretch (every source, cancelled orders left out) are the most it can have sold
+	 * through the ad: the orders, the ROAS and the order rate are cut to that share.
+	 *
+	 * @param array<string,mixed> $past    past().
+	 * @param array<string,mixed> $product Product.
+	 * @return array<string,mixed> With "reported" and "reported_roas" when cut.
+	 */
+	private static function real( array $past, array $product ): array {
+		$orders = (int) ( $past['orders'] ?? 0 );
+		$name   = 'ads_90' === ( $past['period'] ?? '' ) ? 'sold_90' : 'sold_365';
+		if ( $orders < 1 || ! isset( $product[ $name ] ) || (int) $product[ $name ] >= $orders ) {
+			return $past;
+		}
+		$sold  = max( 0, (int) $product[ $name ] );
+		$share = $sold / $orders;
+		$past  = [
+			'reported'      => $orders,
+			'reported_roas' => (float) ( $past['roas'] ?? 0 ),
+			'orders'        => $sold,
+			'roas'          => round( (float) ( $past['roas'] ?? 0 ) * $share, 2 ),
+		] + $past;
+		if ( isset( $past['order_rate'] ) ) {
+			$past['order_rate'] = round( (float) $past['order_rate'] * $share, 2 );
+		}
+		return $past;
 	}
 
 	/**
@@ -144,8 +174,13 @@ final class AdsFit {
 		$spent  = (int) ( $past['spent'] ?? 0 );
 		$roas   = (float) ( $past['roas'] ?? 0 );
 		$said   = 'Đã chạy: tiêu ' . Money::number( $spent ) . ' ₫, ' . $orders . ' đơn, ROAS ' . self::number( $roas );
+		if ( isset( $past['reported'] ) ) {
+			$said = 'Đã chạy: tiêu ' . Money::number( $spent ) . ' ₫, Shopee báo ' . (int) $past['reported'] . ' đơn, ROAS ' . self::number( (float) $past['reported_roas'] )
+				. ', nhưng ' . ( 'ads_90' === ( $past['period'] ?? '' ) ? '90 ngày qua' : 'cả năm' ) . ' món này chỉ bán được ' . $orders . ' món (không tính đơn hủy): số đơn còn lại là món khác trong shop hoặc đơn đã hủy. Tính lại: '
+				. $orders . ' đơn, ROAS khoảng ' . self::number( $roas );
+		}
 		if ( 0 === $orders ) {
-			return $spent >= self::WASTED ? [ -20, $said . ', chưa ra đơn nào' ] : [ 0, $said . ', còn ít để kết luận' ];
+			return $spent >= self::WASTED ? [ -20, $said . ( isset( $past['reported'] ) ? '' : ', chưa ra đơn nào' ) ] : [ 0, $said . ', còn ít để kết luận' ];
 		}
 		$line = null === $bar ? 'mức doanh số bằng tiền quảng cáo (ROAS 1)' : 'mức hòa vốn ' . self::number( $bar );
 		$bar  = $bar ?? 1.0; // Không biết gì thêm thì ít nhất doanh số phải bằng tiền quảng cáo.
