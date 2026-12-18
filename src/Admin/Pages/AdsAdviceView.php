@@ -16,10 +16,12 @@ use Opalina\ShopeeSync\Ads\AdsFit;
 use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsProse;
+use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
+use Opalina\ShopeeSync\Ai\WebTools;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
 use Opalina\ShopeeSync\Db\ShopRepository;
@@ -159,9 +161,100 @@ final class AdsAdviceView {
 			Html::form_start( 'opl_shopee_ads_analyze', 'opl-inline opl-ai-bar__go' );
 			echo '<button type="submit" class="button opl-ai">Phân tích ngay</button></form></span>';
 		}
-		$web = '' !== AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
-		echo '<p class="description">AI đọc toàn bộ số liệu quảng cáo từ ngày đầu của từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi và trang bán trên Shopee, không đọc đơn hàng hay thông tin người mua. ' . ( $web ? 'AI còn đọc giá món tương tự, xu hướng và các dịp sắp tới tìm trên web. ' : 'Muốn AI so với đối thủ và xu hướng trên web thì bật "Tra cứu thị trường" ở Shopee Sync → Cấu hình AI. ' ) . 'Mọi đề xuất phải có căn cứ và được plugin kiểm lại; không đề xuất nào tự áp dụng.';
-		echo '</p><p class="opl-bad opl-ai-bar__error"' . ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ? '>Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] ) : ' hidden>' ) . '</p></div>';
+		echo '<p class="description">AI đọc toàn bộ số liệu quảng cáo từ ngày đầu của từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi và trang bán trên Shopee, không đọc đơn hàng hay thông tin người mua. Mọi đề xuất phải có căn cứ và được plugin kiểm lại; không đề xuất nào tự áp dụng.</p>';
+		if ( $ready ) {
+			$this->web_status( $now );
+		}
+		echo '<p class="opl-bad opl-ai-bar__error"' . ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ? '>Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] ) : ' hidden>' ) . '</p></div>';
+	}
+
+	/**
+	 * Where the AI's look at the market comes from: the search tool of 9Router and Tavily Research, what is set up, how
+	 * the last run went, and what to set up for the analysis to be more accurate.
+	 */
+	private function web_status( int $now ): void {
+		$config   = $this->plugin->ai();
+		$provider = AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
+		$tools    = WebTools::known( $config, $now, true );
+		$setup    = '<a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '">Shopee Sync → Cấu hình AI</a>';
+		$list     = $tools && '' === $tools['error'] ? $tools['search'] : null; // null = chưa biết 9Router có gì.
+		$found    = null === $list ? '' : ( $list ? '9Router đang có: ' . implode( ', ', $list ) . '.' : '9Router chưa bật công cụ tìm kiếm nào: mở trang quản lý 9Router → Media Providers → Web Fetch & Search, thêm Tavily (có 1.000 credit miễn phí mỗi tháng), Exa hoặc SearXNG.' );
+		$unknown  = ! $tools ? 'Chưa dò được công cụ của 9Router.' : ( '' !== $tools['error'] ? 'Không dò được công cụ của 9Router: ' . $tools['error'] : '' );
+
+		echo '<ul class="opl-ai-web"><li><strong>Tìm kiếm web qua 9Router:</strong> ';
+		if ( '' === $provider ) {
+			echo wp_kses_post( Html::badge( 'Chưa bật', 'warn' ) ) . ' ' . esc_html( 'Nên bật để AI so giá với món tương tự, xem xu hướng và các dịp sắp tới; chưa bật thì AI chỉ dựa vào số của shop. ' . ( '' !== $found ? $found : $unknown ) . ' Chọn công cụ ở ' );
+			echo $setup . esc_html( ' → Tra cứu thị trường.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
+		} elseif ( is_array( $list ) && ! in_array( $provider, $list, true ) ) {
+			echo wp_kses_post( Html::badge( 'Chưa dùng được', 'bad' ) ) . ' ' . esc_html( '9Router chưa có công cụ "' . $provider . '" đang kết nối, nên mọi câu tìm sẽ lỗi. ' . ( $list ? $found . ' Chọn một tên trong đó ở ' : $found . ' Hoặc đổi công cụ ở ' ) );
+			echo $setup . esc_html( ' → Tra cứu thị trường.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
+		} else {
+			$last = AdsMarket::last( $this->plugin );
+			echo wp_kses_post( Html::badge( 'Đang bật: ' . $provider, null === $list ? 'info' : 'ok' ) ) . ' ';
+			if ( $last ) {
+				echo esc_html( 'Lần tìm gần nhất ' . Time::format( $last['at'], 'H:i d/m/Y' ) . ' qua ' . $last['provider'] . ': ' . $last['asked'] . ' câu' . ( $last['failed'] > 0 ? ', ' . $last['failed'] . ' câu lỗi (' . $last['error'] . ')' : ', không câu nào lỗi' ) . '. Mỗi ngày tìm một lần.' );
+			} else {
+				echo esc_html( 'Chưa tìm lần nào: lần phân tích tới sẽ tìm.' );
+			}
+			echo '' !== $unknown ? ' ' . esc_html( $unknown ) : '';
+		}
+		echo '</li><li><strong>Nghiên cứu nâng cao (Tavily Research):</strong> ';
+		$level = $config->research();
+		if ( '' === $level ) {
+			echo wp_kses_post( Html::badge( 'Chưa bật', 'warn' ) ) . ' ' . esc_html( 'Nên bật mức mini: mỗi tuần Tavily tự tìm và đọc nhiều trang rồi viết một báo cáo có nguồn về giá đối thủ của các món đang chạy, xu hướng năm nay và năm sau, các dịp sắp tới. AI nhận định chính xác hơn so với chỉ đọc vài đoạn trích tìm kiếm. Mức mini tốn khoảng 4–110 credit mỗi lần, nằm trong 1.000 credit miễn phí mỗi tháng của Tavily. Bật ở ' );
+			echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
+		} elseif ( '' === $config->tavily_key() ) {
+			echo wp_kses_post( Html::badge( 'Thiếu khóa Tavily', 'bad' ) ) . ' ' . esc_html( 'Lấy khóa ở app.tavily.com → API Keys rồi nhập ở ' );
+			echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
+		} else {
+			$state  = AdsResearch::state( $this->plugin );
+			$report = (array) ( $state['report'] ?? [] );
+			$text   = [];
+			if ( ! empty( $state['pending']['at'] ) ) {
+				$text[] = 'Tavily đang viết báo cáo (bắt đầu ' . Time::format( (int) $state['pending']['at'], 'H:i d/m/Y' ) . '); lần phân tích sau sẽ lấy, không tốn thêm credit.';
+			}
+			if ( ! empty( $report['at'] ) ) {
+				$text[] = 'Báo cáo gần nhất ' . Time::format( (int) $report['at'], 'd/m/Y' ) . ': ' . count( (array) ( $report['sources'] ?? [] ) ) . ' nguồn' . ( ! empty( $report['credits'] ) ? ', ' . (int) $report['credits'] . ' credit' : '' ) . '. Báo cáo mới từ ' . Time::format( (int) $report['at'] + AdsResearch::EVERY, 'd/m/Y' ) . '.';
+			} elseif ( empty( $state['pending'] ) ) {
+				$text[] = 'Chưa có báo cáo: lần phân tích tới sẽ nghiên cứu, chờ thêm tối đa ' . (int) round( AdsResearch::WAIT[ $level ] / 60 ) . ' phút.';
+			}
+			if ( ! empty( $state['error'] ) && ! empty( $state['error_at'] ) ) {
+				$text[] = 'Lần gần nhất chưa được (' . Time::format( (int) $state['error_at'], 'H:i d/m/Y' ) . '): ' . (string) $state['error'];
+			}
+			$usage = (array) ( $state['usage'] ?? [] );
+			if ( ! empty( $usage['limit'] ) ) {
+				$text[] = 'Tavily: đã dùng ' . Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) . ' credit' . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' của gói ' . $usage['plan'] : '' ) . ' (số lúc ' . Time::format( (int) $usage['at'], 'H:i d/m' ) . ').';
+			}
+			echo wp_kses_post( Html::badge( 'Đang bật: ' . $level, empty( $state['error'] ) ? 'ok' : 'warn' ) ) . ' ' . esc_html( implode( ' ', $text ) );
+		}
+		echo '</li></ul>';
+	}
+
+	/**
+	 * The last report of Tavily Research, folded: the parts in plain text and the sources by number, as the report cites
+	 * them.
+	 */
+	private function research(): void {
+		$state  = AdsResearch::state( $this->plugin );
+		$report = (array) ( $state['report'] ?? [] );
+		if ( '' === $this->plugin->ai()->research() || empty( $report['parts'] ) ) {
+			return;
+		}
+		echo '<details class="opl-research"><summary>Báo cáo nghiên cứu của Tavily Research ' . esc_html( (string) ( $report['model'] ?? '' ) ) . ', ngày ' . Html::date( (int) $report['at'], 'd/m/Y' ) . ' (' . count( (array) ( $report['sources'] ?? [] ) ) . ' nguồn)</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
+		foreach ( AdsResearch::PARTS as $key => $label ) {
+			if ( ! empty( $report['parts'][ $key ] ) ) {
+				echo '<h4>' . esc_html( $label ) . '</h4>' . wp_kses_post( wpautop( esc_html( (string) $report['parts'][ $key ] ) ) );
+			}
+		}
+		if ( ! empty( $report['sources'] ) ) {
+			echo '<h4>Nguồn</h4><ol class="opl-research__sources">';
+			foreach ( (array) $report['sources'] as $source ) {
+				$host = (string) wp_parse_url( (string) $source['url'], PHP_URL_HOST );
+				echo '<li><a href="' . esc_url( (string) $source['url'] ) . '" target="_blank" rel="noopener noreferrer nofollow">' . esc_html( '' !== (string) $source['title'] ? (string) $source['title'] : $host ) . '</a> <span class="opl-muted">' . esc_html( (string) preg_replace( '/^www\./', '', $host ) ) . '</span></li>';
+			}
+			echo '</ol>';
+		}
+		echo '<p class="opl-muted">Tư liệu từ web, có thể cũ hoặc sai. Plugin không gửi tên shop, đơn hàng hay người mua cho Tavily.</p></details>';
 	}
 
 	/**
@@ -210,6 +303,7 @@ final class AdsAdviceView {
 			echo ! empty( $market['next_year'] ) ? '<p><strong>Năm sau:</strong> ' . esc_html( $this->prose( $market['next_year'] ) ) . '</p>' : '';
 			self::sources( (array) ( $market['sources'] ?? [] ) );
 		}
+		$this->research();
 		if ( ! empty( $body['strategy'] ) ) {
 			echo '<h3>Chiến lược 30 ngày tới</h3>' . wp_kses_post( wpautop( esc_html( $this->prose( $body['strategy'] ) ) ) );
 		}

@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Ai\AiClient;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Ai\AiWriter;
+use Opalina\ShopeeSync\Ai\WebTools;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
@@ -134,16 +135,23 @@ final class AdsAdvisor {
 	 */
 	public static function full( Plugin $plugin, int $now, ?AiClient $client = null ): array {
 		$dossier = self::dossier( $plugin, $now )->build();
-		$market  = $client ? AdsMarket::for_dossier( $plugin, $client, $dossier, $now ) : AdsMarket::kept( $plugin, $now );
+		if ( $client ) {
+			WebTools::detect( $client, $plugin->ai()->url(), $now );
+		}
+		$market   = $client ? AdsMarket::for_dossier( $plugin, $client, $dossier, $now ) : AdsMarket::kept( $plugin, $now );
+		$research = $client ? AdsResearch::for_dossier( $plugin, $dossier, $now ) : AdsResearch::kept( $plugin, $now );
+		if ( $research ) {
+			$market['research'] = $research;
+		}
 		if ( $market ) {
 			$dossier['market'] = $market;
 		}
 		return $dossier;
 	}
 
-	/** Seconds the AI may need: the web search, then the gateway asked up to three times. */
+	/** Seconds the AI may need: the web search and the research, then the gateway asked up to three times. */
 	public static function longest( Plugin $plugin ): int {
-		return AdsMarket::SECONDS + 3 * ( self::MORE_SECONDS + AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout() );
+		return AdsMarket::SECONDS + AdsResearch::wait( $plugin ) + 3 * ( self::MORE_SECONDS + AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout() );
 	}
 
 	/** Tell the owner the analysis is ready; an email only when there is something to decide. */

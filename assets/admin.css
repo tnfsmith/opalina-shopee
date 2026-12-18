@@ -146,6 +146,12 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
+.opl-ai-web { margin: 6px 0 0; padding: 0; list-style: none; }
+.opl-ai-web li { margin: 4px 0 0; line-height: 1.6; }
+.opl-research { margin: 12px 0; padding: 8px 12px; border: 1px solid #dcdcde; border-radius: 6px; background: #fff; }
+.opl-research summary { cursor: pointer; font-weight: 600; }
+.opl-research h4 { margin: 12px 0 4px; }
+.opl-research__sources { margin-left: 1.6em; }
 .opl-fraud__codes { max-width: 340px; word-break: break-word; }
 .opl-fraud__letter { font-family: inherit; font-size: var(--opl-fs); line-height: 1.6; }
 .opl-ai-bar__clock { font-variant-numeric: tabular-nums; font-weight: 600; }

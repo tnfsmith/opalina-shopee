@@ -161,7 +161,15 @@ final class AdsEvidence {
 		'conversion'                 => [ 'tỷ lệ mua trên lượt xem', '%' ],
 		'shop_conversion'            => [ 'tỷ lệ mua trung bình của shop', '%' ],
 		'price_median'               => [ 'giá giữa của đối thủ', '₫' ],
+		'attributes'                 => [ 'số thuộc tính', '' ],
+		'day'                        => [ 'ngày', '' ],
+		'from'                       => [ 'từ ngày', '' ],
+		'to'                         => [ 'đến ngày', '' ],
+		'units'                      => [ 'số món', '' ],
 	];
+
+	/** Số ngày của các kỳ số liệu: không phải con số AI tự bịa. */
+	const PERIODS = [ 45, 60, 90, 120, 180, 365 ];
 
 	/** Số nhỏ hơn chừng này thường là số ngày, số bước, không phải số liệu. */
 	const SMALL = 31;
@@ -241,7 +249,7 @@ final class AdsEvidence {
 				$name  = self::at( $dossier, $here . '.name' );
 				$out[] = ( 'campaigns' === $above ? 'Chiến dịch' : 'Sản phẩm' ) . ' "' . mb_strimwidth( (string) $name, 0, 60, '…' ) . '"';
 			} elseif ( ! in_array( $key, self::SILENT, true ) ) {
-				$out[] = self::PLACES[ $key ] ?? $key;
+				$out[] = self::PLACES[ $key ] ?? self::date( $key );
 			}
 			$above = $key;
 		}
@@ -262,9 +270,22 @@ final class AdsEvidence {
 			return '—';
 		}
 		if ( is_string( $value ) ) {
-			return $value;
+			return self::date( $value );
 		}
 		return Money::number( $value ) . ( '₫' === $unit ? ' ₫' : $unit );
+	}
+
+	/**
+	 * "2027-02-06" → "06/02/2027", "2026-11" → "11/2026"; anything else as it is.
+	 */
+	public static function date( string $text ): string {
+		if ( 1 === preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $text, $m ) ) {
+			return $m[3] . '/' . $m[2] . '/' . $m[1];
+		}
+		if ( 1 === preg_match( '/^(\d{4})-(\d{2})$/D', $text, $m ) ) {
+			return $m[2] . '/' . $m[1];
+		}
+		return $text;
 	}
 
 	/**
@@ -295,7 +316,7 @@ final class AdsEvidence {
 			$scale = mb_strtolower( $m[2] ?? '' );
 			$value = in_array( $scale, [ 'triệu', 'tr' ], true ) ? (float) str_replace( ',', '.', $m[1] ) * 1000000 : ( '' !== $scale ? $value * 1000 : $value );
 			$whole = floor( $value ) === $value;
-			if ( ( $whole && $value <= self::SMALL ) || ( $whole && $value >= 2020 && $value <= 2040 && '' === $scale ) || self::near( $known, $value ) ) {
+			if ( ( $whole && $value <= self::SMALL ) || ( $whole && '' === $scale && ( ( $value >= 2020 && $value <= 2040 ) || in_array( (int) $value, self::PERIODS, true ) ) ) || self::near( $known, $value ) ) {
 				continue;
 			}
 			$out[] = trim( $m[0] );

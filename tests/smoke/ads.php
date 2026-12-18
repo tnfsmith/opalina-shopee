@@ -54,6 +54,12 @@ final class Opl_Smoke_Ads {
 	/** @var array<int,array<string,mixed>> Web searches asked. */
 	public $searched = [];
 
+	/** @var array<int,array<string,mixed>> Questions sent to Tavily Research. */
+	public $researched = [];
+
+	/** @var string[] Keys sent to Tavily. */
+	public $tavily_keys = [];
+
 	/**
 	 * @param mixed               $short Short-circuit value.
 	 * @param array<string,mixed> $args  Request.
@@ -62,6 +68,35 @@ final class Opl_Smoke_Ads {
 	public function http( $short, $args, $url ) {
 		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
 		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		if ( 'api.tavily.com' === $host ) {
+			$this->tavily_keys[] = (string) ( $args['headers']['Authorization'] ?? '' );
+			if ( '/research' === $path && 'POST' === $args['method'] ) {
+				$this->researched[] = (array) json_decode( (string) ( $args['body'] ?? '' ), true );
+				return self::answer( [ 'request_id' => '123e4567-e89b-12d3-a456-426614174111', 'status' => 'pending' ] );
+			}
+			if ( '/usage' === $path ) {
+				return self::answer( [ 'account' => [ 'current_plan' => 'Researcher', 'plan_usage' => 40, 'plan_limit' => 1000 ] ] );
+			}
+			return self::answer(
+				[
+					'status'  => 'completed',
+					'content' => [
+						'competitor_prices' => 'Bông tai Moissanite 4 li bán 250.000–400.000 ₫ [1].',
+						'trends_now'        => 'Bạc tối giản và ngọc trai [2].',
+						'trends_next_year'  => 'Đá màu tự nhiên [2].',
+						'events'            => 'Valentine: nhẫn đôi, 300.000–600.000 ₫ [1].',
+					],
+					'sources' => [
+						[ 'title' => 'Bông tai Moissanite', 'url' => 'https://shopee.vn/nghien-cuu-bong-tai' ],
+						[ 'title' => 'Xu hướng 2027', 'url' => 'https://bao.example.vn/xu-huong-2027' ],
+					],
+					'usage'   => [ 'credits' => 18 ],
+				]
+			);
+		}
+		if ( '9router.aivnd.com' === $host && '/v1/models/web' === $path ) {
+			return self::answer( [ 'data' => [ [ 'id' => 'tavily/search', 'kind' => 'webSearch' ], [ 'id' => 'jina/fetch', 'kind' => 'webFetch' ] ] ] );
+		}
 		if ( '9router.aivnd.com' === $host && '/v1/search' === $path ) {
 			$this->searched[] = (array) json_decode( (string) ( $args['body'] ?? '' ), true );
 			return self::answer(
@@ -335,6 +370,15 @@ opl_smoke_has( 'từ tệp', opl_smoke_page( $page, [ 'view' => 'months' ] ), 'B
 
 $plugin->settings()->update( [ 'ai_enabled' => true, 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_lan' => false, 'ai_model' => 'cc/claude-opus-5-5', 'ai_search' => 'tavily' ] );
 $plugin->ai()->save_key( 'sk-thu-nghiem' );
+$bar = opl_smoke_page( $page, [ 'view' => 'advice' ] );
+opl_smoke_has( 'Đang bật: tavily', $bar, 'Thanh Phân tích ngay cho biết công cụ tìm kiếm đang dùng' );
+opl_smoke_has( 'Nghiên cứu nâng cao (Tavily Research):', $bar, 'Thanh Phân tích ngay cho biết mức nghiên cứu' );
+opl_smoke_has( 'Nên bật mức mini', $bar, 'Chưa bật nghiên cứu thì khuyên bật' );
+$plugin->settings()->update( [ 'ai_search' => 'exa' ] );
+opl_smoke_has( '9Router chưa có công cụ &quot;exa&quot;', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Chọn công cụ 9Router chưa có thì báo ngay' );
+$plugin->settings()->update( [ 'ai_search' => 'tavily', 'ai_research' => 'mini' ] );
+opl_smoke_has( 'Thiếu khóa Tavily', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Bật nghiên cứu mà chưa có khóa thì báo' );
+$plugin->ai()->save_tavily_key( 'tvly-thu-nghiem-12345' );
 opl_smoke_has( 'Phân tích quảng cáo', opl_smoke_page( new AiPage( $plugin ) ), 'Sửa được lời dặn phân tích quảng cáo' );
 $fake->reply = (string) wp_json_encode(
 	[
@@ -403,7 +447,7 @@ opl_smoke_has( 'AI đã phân tích xong', $plugin->notifier()->all()['ads_advic
 opl_smoke_has( 'view=advice', Admin::alert_url( 'ads_advice' ), 'Nút Xem trên thông báo mở tab Đề xuất' );
 opl_smoke_has( 'class="opl-report__meta"', $html, 'Dòng AI nào, lúc nào được in đậm' );
 $queries = implode( ' | ', array_column( $fake->searched, 'query' ) );
-opl_smoke_is( [ true, 'tavily', 'VN' ], [ count( $fake->searched ) >= 3, $fake->searched[0]['provider'] ?? '', $fake->searched[0]['country'] ?? '' ], 'Tra cứu thị trường qua công cụ tìm của 9Router' );
+opl_smoke_is( [ true, 'tavily', 'vietnam' ], [ count( $fake->searched ) >= 3, $fake->searched[0]['provider'] ?? '', $fake->searched[0]['country'] ?? '' ], 'Tra cứu thị trường qua công cụ tìm của 9Router' );
 opl_smoke_is( [ true, false, false ], [ false !== strpos( $queries, 'xu hướng trang sức' ), strpos( $queries, 'khach_bi_mat' ), strpos( $queries, 'ADS00001' ) ], 'Câu tìm chỉ có sản phẩm và thị trường, không có người mua hay mã đơn' );
 $said = implode( ' ', array_column( (array) ( json_decode( $asked, true )['messages'] ?? [] ), 'content' ) );
 opl_smoke_is( [ true, true ], [ false !== strpos( $said, '"market":{' ), false !== strpos( $said, 'https://shopee.vn/bong-tai-moissanite-4li' ) ], 'AI nhận kết quả tìm kiếm cùng hồ sơ' );
@@ -413,9 +457,19 @@ opl_smoke_has( 'Trang bán và đối thủ', $html, 'Có phần trang bán so v
 opl_smoke_has( 'href="https://shopee.vn/bong-tai-moissanite-4li"', $html, 'Ghi nguồn tìm được' );
 opl_smoke_is( false, strpos( $html, 'lua-dao.example' ), 'Nguồn không có trong kết quả tìm kiếm bị bỏ' );
 opl_smoke_has( 'Ngân sách 150.000 ₫ mỗi ngày', $html, 'Kế hoạch cho dịp có ngân sách cụ thể' );
+$researched = (string) ( $fake->researched[0]['input'] ?? '' );
+opl_smoke_is( [ 1, 'mini', true ], [ count( $fake->researched ), $fake->researched[0]['model'] ?? '', isset( $fake->researched[0]['output_schema']['properties']['competitor_prices'] ) ], 'Nghiên cứu nâng cao gửi Tavily một câu hỏi mức mini' );
+opl_smoke_is( [ true, false, false ], [ false !== strpos( $researched, 'Giá đối thủ' ), strpos( $researched, 'khach_bi_mat' ), strpos( $researched, 'ADS00001' ) ], 'Câu hỏi nghiên cứu không có người mua hay mã đơn' );
+opl_smoke_is( [ 'Bearer tvly-thu-nghiem-12345' ], array_values( array_unique( $fake->tavily_keys ) ), 'Khóa Tavily chỉ đi tới Tavily' );
+opl_smoke_is( false, strpos( implode( ' ', $fake->asked ), 'tvly-thu-nghiem' ), 'Khóa Tavily không đi tới 9Router' );
+opl_smoke_is( [ true, true ], [ false !== strpos( $said, '"research":{' ), false !== strpos( $said, 'https://shopee.vn/nghien-cuu-bong-tai' ) ], 'AI nhận báo cáo nghiên cứu cùng hồ sơ' );
+opl_smoke_has( 'Báo cáo nghiên cứu của Tavily Research mini', $html, 'Trang Đề xuất có báo cáo nghiên cứu' );
+opl_smoke_has( 'Báo cáo gần nhất', $html, 'Thanh Phân tích ngay cho biết báo cáo gần nhất' );
+opl_smoke_has( 'đã dùng 40/1.000 credit', $html, 'Thanh Phân tích ngay cho biết credit Tavily' );
 $searched = count( $fake->searched );
 AdsAdvisor::full( $plugin, time(), $plugin->ai()->client() );
 opl_smoke_is( $searched, count( $fake->searched ), 'Trong ngày dùng lại kết quả tìm, không tìm lại' );
+opl_smoke_is( 1, count( $fake->researched ), 'Trong tuần dùng lại báo cáo nghiên cứu, không tốn thêm credit' );
 
 $store = new AdviceRepository();
 $open  = array_column( $store->with_status( $shop_id, [ AdviceRepository::FRESH ] ), null, 'action' );

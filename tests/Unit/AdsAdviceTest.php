@@ -137,7 +137,7 @@ final class AdsAdviceTest extends TestCase {
 		$this->assertSame( 0.59, AdsEvidence::at( $dossier, 'campaigns.2.closed14.roas' ) );
 		$this->assertNull( AdsEvidence::at( $dossier, 'campaigns.2.closed14' ), 'Một nhóm số không phải là một con số.' );
 		$found = AdsEvidence::collect( $dossier, [ 'campaigns.2.closed14.roas', 'campaigns.2.closed14.roas', 'campaigns.77.d7.roas', [ 'path' => 'months.2026-11.shop_orders' ], 5, 'limits.day_cap' ] );
-		$this->assertSame( [ 'Chiến dịch "Bông tai" · 14 ngày đã chốt số · ROAS: 0,59', 'Tháng · 2026-11 · đơn cả shop: 41' ], array_column( $found, 'text' ) );
+		$this->assertSame( [ 'Chiến dịch "Bông tai" · 14 ngày đã chốt số · ROAS: 0,59', 'Tháng · 11/2026 · đơn cả shop: 41' ], array_column( $found, 'text' ) );
 		$this->assertSame( 'Sản phẩm "Nhẫn Garnet" · ngân sách Shopee gợi ý · thấp nhất: 60.000 ₫', AdsEvidence::explain( $dossier, 'products.900.shopee_budget.min' ) );
 		$this->assertSame( '14 ngày đã chốt số · ROAS: 0,59', AdsEvidence::explain( $dossier, 'campaigns.2.closed14.roas', [ 2 ] ), 'Đề xuất về chính chiến dịch này thì khỏi lặp tên.' );
 		$this->assertSame( 'ROAS hòa vốn: 2,75', AdsEvidence::explain( $dossier, 'campaigns.2.break_even_roas', [ 2 ] ) );
@@ -514,6 +514,20 @@ final class AdsAdviceTest extends TestCase {
 		$waste = AdsFit::score( [ 'stock' => 40, 'sold_90' => 0, 'reviews' => 0, 'ads_all' => [ 'spent' => 450000, 'orders' => 0, 'roas' => 0 ] ], $shop );
 		$this->assertSame( -20, $minus( $waste )[0][0], 'Tiêu tiền mà chưa ra đơn nào bị trừ điểm.' );
 
+		// Như shop thật: quảng cáo báo 6 đơn, ROAS 9,87, nhưng cả năm món này chưa bán được món nào.
+		$ghost = AdsFit::score( [ 'stock' => 40, 'sold_90' => 0, 'sold_365' => 0, 'reviews' => 0, 'ads_all' => [ 'spent' => 450000, 'orders' => 6, 'roas' => 9.87, 'clicks' => 300, 'order_rate' => 2.0 ] ], $shop );
+		$this->assertSame( -20, $minus( $ghost )[0][0], 'Đơn quảng cáo không thành món bán ra thì không được cộng điểm.' );
+		$this->assertStringContainsString( 'Shopee báo 6 đơn, ROAS 9,87, nhưng cả năm món này chỉ bán được 0 món', $minus( $ghost )[0][1] );
+		$this->assertStringContainsString( 'ít mua: 0,00 đơn mỗi 100 lượt bấm', $minus( $ghost )[1][1] );
+		$this->assertLessThan( 30, $ghost['score'] );
+
+		$half = AdsFit::score( [ 'stock' => 40, 'sold_90' => 3, 'sold_365' => 4, 'ads_all' => [ 'spent' => 900000, 'orders' => 8, 'roas' => 9.0 ] ], $shop );
+		$this->assertStringContainsString( 'Tính lại: 4 đơn, ROAS khoảng 4,50', $half['points'][1][1] );
+		$this->assertSame( 20, $half['points'][1][0], 'Còn trên mức hòa vốn sau khi tính lại thì vẫn được cộng.' );
+
+		$same = AdsFit::score( [ 'stock' => 40, 'sold_365' => 30, 'ads_all' => [ 'spent' => 900000, 'orders' => 8, 'roas' => 9.0 ] ], $shop );
+		$this->assertStringNotContainsString( 'Shopee báo', $same['points'][1][1], 'Bán đủ số đơn quảng cáo báo thì giữ nguyên.' );
+
 		$page = AdsFit::score( [ 'stock' => 40, 'sold_90' => 4, 'reviews' => 5, 'rating' => 4.6, 'listing' => [ 'problems' => [ 'chưa có video', 'ít ảnh (3/9)' ] ] ], $shop );
 		$this->assertSame( [ [ -4, 'Trang bán: chưa có video' ], [ -4, 'Trang bán: ít ảnh (3/9)' ] ], $minus( $page ) );
 		$this->assertSame( AdsFit::LOW, $page['confidence'], 'Chưa giá vốn, chưa đủ đơn thì độ tin cậy thấp.' );
@@ -626,6 +640,16 @@ final class AdsAdviceTest extends TestCase {
 		$this->assertSame( 'Cả shop · 28 ngày qua · đơn từ quảng cáo: 7', AdsEvidence::explain( $dossier, 'shop.d28.orders' ) );
 		$this->assertSame( 'Sản phẩm "Nhẫn Garnet" · quảng cáo 28 ngày · đơn từ quảng cáo: 3', AdsEvidence::explain( $dossier, 'products.900.ads_28.orders' ) );
 		$this->assertSame( 'Cả shop · phần tiền đơn không bị hủy: 0,41', AdsEvidence::explain( $dossier, 'shop.kept_share' ) );
+
+		$dossier['months']    = [ '2026-11' => [ 'orders' => 12 ] ];
+		$dossier['sale_days'] = [ '2026-11-11' => [ 'spent' => 250000 ] ];
+		$dossier['events']    = [ 'gift_days' => [ [ 'name' => 'Valentine', 'day' => '2027-02-14' ] ] ];
+		$dossier['products'][900]['listing'] = [ 'attributes' => 6 ];
+		$this->assertSame( 'Tháng · 11/2026 · số đơn: 12', AdsEvidence::explain( $dossier, 'months.2026-11.orders' ) );
+		$this->assertSame( 'Theo ngày sale của sàn · 11/11/2026 · đã tiêu: 250.000 ₫', AdsEvidence::explain( $dossier, 'sale_days.2026-11-11.spent' ) );
+		$this->assertSame( 'Dịp tặng quà · "Valentine" · ngày: 14/02/2027', AdsEvidence::explain( $dossier, 'events.gift_days.0.day' ) );
+		$this->assertSame( 'Sản phẩm "Nhẫn Garnet" · Trang bán trên Shopee · số thuộc tính: 6', AdsEvidence::explain( $dossier, 'products.900.listing.attributes' ) );
+		$this->assertSame( [], AdsEvidence::unknown_numbers( 'Cả năm (365 ngày) và 180 ngày qua không bán được món nào, 90 ngày gần đây cũng vậy.', $dossier ) );
 		$this->assertSame( '3.271.428 ₫', AdsEvidence::show( 3271428, '₫' ) );
 	}
 

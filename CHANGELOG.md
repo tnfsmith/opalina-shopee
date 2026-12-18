@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.22.0] – beta
+
+Biết rõ AI đang đọc web từ đâu, thêm mức nghiên cứu sâu bằng Tavily Research, và sửa các lỗi thấy trên shop thật sau khi lên 0.21.0.
+
+### Added
+
+- **Thanh "Phân tích ngay" cho biết nguồn web.** Ở Shopee Sync → Quảng cáo → Đề xuất, ngay dưới nút có hai dòng. **Tìm kiếm web qua 9Router**: công cụ đang chọn, công cụ nào 9Router đang có, lần tìm gần nhất được mấy câu, lỗi gì; chưa bật hoặc chọn công cụ mà 9Router chưa có thì nói rõ và chỉ chỗ bật. **Nghiên cứu nâng cao (Tavily Research)**: đang tắt thì khuyên bật mức mini; đang bật thì báo cáo gần nhất ngày nào, bao nhiêu nguồn và credit, báo cáo mới từ ngày nào, Tavily còn bao nhiêu credit.
+- **Plugin tự dò công cụ web của 9Router** (`/v1/models/web`): chỉ những công cụ đã có kết nối, kể cả combo. Ô **Tra cứu thị trường** ở Shopee Sync → Cấu hình AI gợi ý đúng các tên đó và báo khi tên đã chọn không có trong 9Router.
+- **Nghiên cứu nâng cao bằng Tavily Research.** Ô mới ở Shopee Sync → Cấu hình AI: Tắt, mini (nên dùng) hoặc pro, cùng ô khóa Tavily. Mỗi tuần một lần, trước khi AI phân tích, plugin gửi Tavily một câu hỏi về giá đối thủ của các món đang chạy quảng cáo, xu hướng năm nay và năm sau, các dịp sắp tới. Tavily tự tìm, đọc nhiều trang và viết báo cáo có nguồn; AI đọc báo cáo cùng hồ sơ và chỉ được dẫn những nguồn có trong đó. Báo cáo hiện ở tab Đề xuất, dưới phần Thị trường trang sức. 9Router chưa có phần nghiên cứu nên plugin gọi thẳng api.tavily.com. Khóa được mã hóa khi lưu, hoặc khai báo `OPL_SHOPEE_TAVILY_KEY` trong wp-config.php, và chỉ được gửi tới api.tavily.com. Câu hỏi chỉ có tên sản phẩm, dòng hàng, giá đang bán và các dịp; không có tên shop, đơn hàng hay người mua.
+- **Lưu và kiểm tra** ở Cấu hình AI giờ dò công cụ web của 9Router, thử một câu tìm qua công cụ đã chọn (tốn nhiều nhất 1 credit), và kiểm khóa Tavily cùng số credit đã dùng. Không thử nghiên cứu vì mỗi lần tốn vài credit trở lên.
+
+### Fixed
+
+- **Tavily qua 9Router từ chối mọi câu tìm.** Bản 0.21.0 gửi tên nước là `VN`, trong khi Tavily chỉ nhận tên viết thường (`vietnam`). Giờ chỉ gửi tên nước cho Tavily, đúng cách Tavily nhận; công cụ khác không gửi. Đọc thêm được nội dung trang khi 9Router trả kèm.
+- **Điểm "nên chạy" tin cả đơn quảng cáo chưa bao giờ thành hàng bán.** Shopee tính cho quảng cáo mọi đơn đặt trong vài ngày sau lượt bấm, kể cả đơn mua món khác trong shop và đơn bị hủy sau đó. Một món quảng cáo báo 6 đơn, ROAS 9,87, mà cả năm chưa bán được món nào vẫn được 65 điểm. Giờ số đơn, ROAS và tỷ lệ mua của quảng cáo được thu lại theo số món chính món đó bán được (không tính đơn hủy), và bảng ghi rõ "Shopee báo N đơn nhưng cả năm món này chỉ bán được M món". AI cũng được dặn so số đơn quảng cáo với số bán cả năm.
+- Số của kỳ như 90, 180, 365 ngày trong bài AI viết không còn bị gắn là "số không có trong dữ liệu".
+- Căn cứ của đề xuất ghi tên dễ đọc thay cho tên khóa (`attributes` → số thuộc tính, `day` → ngày), và ngày, tháng viết dd/mm/yyyy, mm/yyyy thay cho 2026-11-23, 2026-11.
+
 ## [0.21.0] – beta
 
 Đọc kỹ hơn trước khi đề xuất: cả đời từng chiến dịch, trang bán, giá món tương tự trên web; tìm tài khoản đặt đơn để phá; trang Quảng cáo dễ đọc hơn.

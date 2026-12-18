@@ -108,6 +108,49 @@ final class AiClient {
 	}
 
 	/**
+	 * The web tools turned on in the gateway (9Router GET /v1/models/web): only tools with a working connection, and the
+	 * combos the owner made of them.
+	 *
+	 * @return array{search:string[],fetch:string[]} Names to put in "provider".
+	 * @throws SyncException When the gateway has no such list.
+	 */
+	public function web_tools( int $timeout = 10 ): array {
+		return self::tools( self::decode( $this->send( 'GET', '/models/web', null, $timeout ) ) );
+	}
+
+	/**
+	 * Read the list of web tools (pure): "tavily/search" → search "tavily", "jina/fetch" → page reader "jina".
+	 *
+	 * @param array<string,mixed> $data Answer of /v1/models/web.
+	 * @return array{search:string[],fetch:string[]}
+	 */
+	public static function tools( array $data ): array {
+		$out = [
+			'search' => [],
+			'fetch'  => [],
+		];
+		foreach ( is_array( $data['data'] ?? null ) ? $data['data'] : [] as $row ) {
+			$id    = is_array( $row ) && is_string( $row['id'] ?? null ) ? strtolower( trim( $row['id'] ) ) : '';
+			$kind  = is_array( $row ) && is_string( $row['kind'] ?? null ) ? strtolower( $row['kind'] ) : '';
+			$combo = is_array( $row ) && 'combo' === ( $row['owned_by'] ?? '' );
+			$fetch = 'webfetch' === $kind || ( '' === $kind && '/fetch' === substr( $id, -6 ) );
+			if ( ! $fetch && 'websearch' !== $kind && '/search' !== substr( $id, -7 ) && ! $combo ) {
+				continue; // Không phải công cụ web.
+			}
+			$name = (string) preg_replace( '#/(?:search|fetch)$#', '', $id );
+			if ( 1 === preg_match( '/^[a-z0-9][a-z0-9_-]{0,39}$/', $name ) ) {
+				$out[ $fetch ? 'fetch' : 'search' ][] = $name;
+			}
+		}
+		foreach ( $out as $kind => $names ) {
+			$names = array_values( array_unique( $names ) );
+			sort( $names );
+			$out[ $kind ] = $names;
+		}
+		return $out;
+	}
+
+	/**
 	 * @return array<string,array{context:int,output:int}> The models the key may use: how much they read and how much
 	 *                                                     they write in tokens, 0 = the gateway does not say.
 	 * @throws SyncException When the gateway does not answer.

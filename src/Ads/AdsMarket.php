@@ -28,6 +28,12 @@ final class AdsMarket {
 		'searxng'  => 'SearXNG',
 	];
 
+	/**
+	 * Cách gọi Việt Nam của từng công cụ. Tavily chỉ nhận tên nước viết thường ("vietnam"): gửi "VN" thì mọi câu tìm bị
+	 * từ chối. Công cụ khác không gửi, vì mỗi nơi một kiểu; câu tìm bằng tiếng Việt đã đủ.
+	 */
+	const COUNTRY = [ 'tavily' => 'vietnam' ];
+
 	/** Số sản phẩm tra giá đối thủ: những món tốn tiền quảng cáo nhất, rồi những món điểm cao. */
 	const PRODUCTS = 4;
 
@@ -47,6 +53,9 @@ final class AdsMarket {
 
 	/** Kết quả dùng lại trong ngày. */
 	const CACHE = 'opl_shopee_market_';
+
+	/** Lần tìm gần nhất, để trang Đề xuất cho biết. */
+	const LAST = 'opl_shopee_market_last_';
 
 	/** Giá hợp lý của một món trang sức, đồng. */
 	const PRICE_MIN = 20000;
@@ -106,7 +115,37 @@ final class AdsMarket {
 			);
 		}
 		$plugin->logger()->info( 'ads', 'Đã tra cứu thị trường qua ' . $provider . ': ' . count( $asked ) . ' câu tìm' . ( empty( $market['errors'] ) ? '.' : ', ' . count( $market['errors'] ) . ' câu lỗi: ' . implode( ' | ', array_slice( (array) $market['errors'], 0, 2 ) ) ) );
+		update_option(
+			self::LAST . $plugin->report_shop_id(),
+			[
+				'at'       => $now,
+				'provider' => $provider,
+				'asked'    => count( $asked ),
+				'failed'   => count( (array) ( $market['errors'] ?? [] ) ),
+				'error'    => mb_substr( (string) ( ( (array) ( $market['errors'] ?? [] ) )[0] ?? '' ), 0, 300 ),
+			],
+			false
+		);
 		return $market;
+	}
+
+	/**
+	 * How the last search went, for the page.
+	 *
+	 * @return array{at:int,provider:string,asked:int,failed:int,error:string}|array{}
+	 */
+	public static function last( Plugin $plugin ): array {
+		$last = get_option( self::LAST . $plugin->report_shop_id(), [] );
+		if ( ! is_array( $last ) || empty( $last['at'] ) ) {
+			return [];
+		}
+		return [
+			'at'       => (int) $last['at'],
+			'provider' => (string) ( $last['provider'] ?? '' ),
+			'asked'    => (int) ( $last['asked'] ?? 0 ),
+			'failed'   => (int) ( $last['failed'] ?? 0 ),
+			'error'    => (string) ( $last['error'] ?? '' ),
+		];
 	}
 
 	/**
@@ -140,6 +179,11 @@ final class AdsMarket {
 				}
 			}
 		}
+		foreach ( (array) ( $market['research']['sources'] ?? [] ) as $source ) {
+			if ( is_array( $source ) && '' !== (string) ( $source['url'] ?? '' ) ) {
+				$out[ (string) $source['url'] ] = (string) ( $source['title'] ?? '' );
+			}
+		}
 		return $out;
 	}
 
@@ -153,29 +197,8 @@ final class AdsMarket {
 	public static function queries( array $dossier, string $today ): array {
 		$year     = (int) substr( $today, 0, 4 );
 		$products = (array) ( $dossier['products'] ?? [] );
-		$spent    = [];
-		foreach ( $products as $id => $product ) {
-			$spent[ $id ] = (int) ( $product['ads_all']['spent'] ?? $product['ads_90']['spent'] ?? 0 );
-		}
-		arsort( $spent );
-		$picked = array_slice( array_keys( array_filter( $spent ) ), 0, self::PRODUCTS - 1 );
-		$best   = $products;
-		uasort(
-			$best,
-			static function ( array $a, array $b ): int {
-				return (int) ( $b['fit']['score'] ?? 0 ) <=> (int) ( $a['fit']['score'] ?? 0 );
-			}
-		);
-		foreach ( $best as $id => $product ) {
-			if ( count( $picked ) >= self::PRODUCTS || (int) ( $product['fit']['score'] ?? 0 ) < self::WORTH ) {
-				break;
-			}
-			if ( ! in_array( $id, $picked, true ) ) {
-				$picked[] = $id;
-			}
-		}
-		$out = [];
-		foreach ( $picked as $id ) {
+		$out      = [];
+		foreach ( self::picked( $dossier, self::PRODUCTS ) as $id ) {
 			$name = self::short( (string) ( $products[ $id ]['name'] ?? '' ) );
 			if ( '' !== $name ) {
 				$out[] = [
@@ -197,15 +220,7 @@ final class AdsMarket {
 			'query'      => 'xu hướng trang sức ' . ( $year + 1 ) . ' dự báo',
 			'time_range' => 'year',
 		];
-		$lines = [];
-		foreach ( (array) ( $dossier['lines'] ?? [] ) as $line => $row ) {
-			$line = (string) $line;
-			if ( 'Khác' !== $line && false === strpos( $line, 'Nhiều loại' ) ) {
-				$lines[ $line ] = (int) ( $row['revenue_365'] ?? 0 ) + (int) ( $row['ads_spent'] ?? 0 );
-			}
-		}
-		arsort( $lines );
-		foreach ( array_slice( array_keys( $lines ), 0, 2 ) as $line ) {
+		foreach ( self::lines( $dossier, 2 ) as $line ) {
 			$out[] = [
 				'kind'       => 'trends',
 				'key'        => (string) $line,
@@ -225,6 +240,72 @@ final class AdsMarket {
 	}
 
 	/**
+	 * The products worth a look at the market (pure): those the ads money went to most, then those with a good score.
+	 *
+	 * @param array<string,mixed> $dossier AdsDossier::build().
+	 * @return array<int,int|string> Product ids.
+	 */
+	public static function picked( array $dossier, int $count ): array {
+		$products = (array) ( $dossier['products'] ?? [] );
+		$spent    = [];
+		foreach ( $products as $id => $product ) {
+			$spent[ $id ] = (int) ( $product['ads_all']['spent'] ?? $product['ads_90']['spent'] ?? 0 );
+		}
+		arsort( $spent );
+		$picked = array_slice( array_keys( array_filter( $spent ) ), 0, max( 1, $count - 1 ) );
+		$best   = $products;
+		uasort(
+			$best,
+			static function ( array $a, array $b ): int {
+				return (int) ( $b['fit']['score'] ?? 0 ) <=> (int) ( $a['fit']['score'] ?? 0 );
+			}
+		);
+		foreach ( $best as $id => $product ) {
+			if ( count( $picked ) >= $count || (int) ( $product['fit']['score'] ?? 0 ) < self::WORTH ) {
+				break;
+			}
+			if ( ! in_array( $id, $picked, true ) ) {
+				$picked[] = $id;
+			}
+		}
+		return $picked;
+	}
+
+	/**
+	 * The shop's main lines of goods (pure): most sales and ads money first; "Khác" and mixed sets left out.
+	 *
+	 * @param array<string,mixed> $dossier AdsDossier::build().
+	 * @return string[]
+	 */
+	public static function lines( array $dossier, int $count ): array {
+		$lines = [];
+		foreach ( (array) ( $dossier['lines'] ?? [] ) as $line => $row ) {
+			$line = (string) $line;
+			if ( 'Khác' !== $line && false === strpos( $line, 'Nhiều loại' ) ) {
+				$lines[ $line ] = (int) ( $row['revenue_365'] ?? 0 ) + (int) ( $row['ads_spent'] ?? 0 );
+			}
+		}
+		arsort( $lines );
+		return array_map( 'strval', array_slice( array_keys( $lines ), 0, $count ) );
+	}
+
+	/**
+	 * One question for /v1/search (pure).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function request( string $provider, string $query, string $time_range = '', int $results = self::RESULTS ): array {
+		return [
+			'provider'    => $provider,
+			'query'       => $query,
+			'max_results' => $results,
+			'search_type' => 'web',
+			'language'    => 'vi',
+		] + ( isset( self::COUNTRY[ $provider ] ) ? [ 'country' => self::COUNTRY[ $provider ] ] : [] )
+			+ ( '' !== $time_range ? [ 'time_range' => $time_range ] : [] );
+	}
+
+	/**
 	 * Ask every question, within the time allowed (pure apart from $search).
 	 *
 	 * @param array<int,array{kind:string,key:string,query:string,time_range?:string}> $queries  queries().
@@ -239,16 +320,8 @@ final class AdsMarket {
 				$out['errors'][] = 'Hết thời gian, bỏ các câu tìm còn lại.';
 				break;
 			}
-			$request = [
-				'provider'    => $provider,
-				'query'       => $asked['query'],
-				'max_results' => self::RESULTS,
-				'search_type' => 'web',
-				'country'     => 'VN',
-				'language'    => 'vi',
-			] + ( isset( $asked['time_range'] ) ? [ 'time_range' => $asked['time_range'] ] : [] );
 			try {
-				$answer = $search( $request );
+				$answer = $search( self::request( $provider, $asked['query'], $asked['time_range'] ?? '' ) );
 			} catch ( SyncException $e ) {
 				$out['errors'][] = $asked['query'] . ': ' . $e->getMessage();
 				continue;
@@ -293,7 +366,7 @@ final class AdsMarket {
 			$sources[] = [
 				'title'     => self::clean( $result['title'] ?? '', 160 ),
 				'url'       => mb_substr( $url, 0, 300 ),
-				'snippet'   => self::clean( $result['snippet'] ?? $result['content'] ?? '', 300 ),
+				'snippet'   => self::clean( self::snippet( $result ), 300 ),
 				'published' => self::clean( $result['published_at'] ?? '', 25 ),
 			];
 		}
@@ -301,6 +374,21 @@ final class AdsMarket {
 			'answer'  => self::clean( $answer['answer'] ?? '', 600 ),
 			'sources' => $sources,
 		];
+	}
+
+	/**
+	 * The short text of a result. 9Router gives the page text as { format, text, length } when it read the page.
+	 *
+	 * @param array<string,mixed> $result One result.
+	 * @return mixed
+	 */
+	private static function snippet( array $result ) {
+		$snippet = $result['snippet'] ?? '';
+		if ( is_scalar( $snippet ) && '' !== trim( (string) $snippet ) ) {
+			return $snippet;
+		}
+		$content = $result['content'] ?? '';
+		return is_array( $content ) ? ( $content['text'] ?? '' ) : $content;
 	}
 
 	/**
@@ -358,7 +446,7 @@ final class AdsMarket {
 	 * @param array<string,mixed> $dossier Dossier.
 	 * @return array<int,array{day:string,name:string,sale:bool}>
 	 */
-	private static function coming( array $dossier ): array {
+	public static function coming( array $dossier ): array {
 		$sales = [];
 		foreach ( (array) ( $dossier['events']['sale_days'] ?? [] ) as $sale ) {
 			if ( is_array( $sale ) && '' !== (string) ( $sale['day'] ?? '' ) && '' !== (string) ( $sale['name'] ?? '' ) ) {
