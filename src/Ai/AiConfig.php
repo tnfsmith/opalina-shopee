@@ -21,6 +21,9 @@ final class AiConfig {
 
 	const KEY_OPTION = 'opl_shopee_ai_key';
 
+	/** Khóa Tavily cho phần nghiên cứu nâng cao, mã hóa như khóa AI. */
+	const TAVILY_OPTION = 'opl_shopee_tavily_key';
+
 	/** Danh sách model của lần kiểm tra gần nhất: tên => context và độ dài trả lời. */
 	const MODELS_OPTION = 'opl_shopee_ai_models';
 
@@ -217,6 +220,58 @@ final class AiConfig {
 		}
 		self::check_key( $key );
 		update_option( self::KEY_OPTION, $this->vault->seal( [ 'key' => $key ] ), false );
+	}
+
+	/** "Nghiên cứu nâng cao" through Tavily Research: '' = off, mini or pro. */
+	public function research(): string {
+		return TavilyResearch::level( $this->settings->get( 'ai_research' ) );
+	}
+
+	public static function tavily_in_config(): bool {
+		return defined( 'OPL_SHOPEE_TAVILY_KEY' ) && '' !== trim( (string) constant( 'OPL_SHOPEE_TAVILY_KEY' ) );
+	}
+
+	/** The Tavily key: it goes only to api.tavily.com. '' when there is none. */
+	public function tavily_key(): string {
+		if ( self::tavily_in_config() ) {
+			return trim( (string) constant( 'OPL_SHOPEE_TAVILY_KEY' ) );
+		}
+		$sealed = get_option( self::TAVILY_OPTION, '' );
+		if ( ! is_string( $sealed ) || '' === $sealed ) {
+			return '';
+		}
+		try {
+			return (string) ( $this->vault->unseal( $sealed )['tavily'] ?? '' );
+		} catch ( SyncException $e ) {
+			return '';
+		}
+	}
+
+	/**
+	 * @param string $key New key, '' = forget it.
+	 * @throws SyncException When it is not a Tavily key.
+	 */
+	public function save_tavily_key( string $key ): void {
+		$key = trim( $key );
+		if ( '' === $key ) {
+			delete_option( self::TAVILY_OPTION );
+			return;
+		}
+		if ( 1 !== preg_match( '/^tvly-[A-Za-z0-9_-]{8,200}$/D', $key ) ) {
+			throw new SyncException( 'Khóa Tavily không hợp lệ: khóa của Tavily bắt đầu bằng "tvly-" (lấy ở app.tavily.com → API Keys). Không dán khóa 9Router vào ô này.' );
+		}
+		update_option( self::TAVILY_OPTION, $this->vault->seal( [ 'tavily' => $key ] ), false );
+	}
+
+	/**
+	 * @throws SyncException When there is no key.
+	 */
+	public function tavily(): TavilyResearch {
+		$key = $this->tavily_key();
+		if ( '' === $key ) {
+			throw new SyncException( 'Chưa có khóa Tavily. Vào Shopee Sync → Cấu hình AI → Nghiên cứu nâng cao để nhập.' );
+		}
+		return new TavilyResearch( $key );
 	}
 
 	/**

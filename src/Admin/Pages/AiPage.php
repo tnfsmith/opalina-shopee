@@ -9,12 +9,17 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Ads\AdsMarket;
+use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
+use Opalina\ShopeeSync\Ai\TavilyResearch;
+use Opalina\ShopeeSync\Ai\WebTools;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\ShopeeStandard;
+use Opalina\ShopeeSync\Support\Money;
+use Opalina\ShopeeSync\Support\Time;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -51,14 +56,7 @@ final class AiPage extends BasePage {
 		echo '</datalist> <button type="button" class="button opl-ai" data-opl-ai-test="opl-ai-result">Test model</button>';
 		echo '<p class="description">' . ( $models ? 'Bấm vào ô để chọn trong ' . count( $models ) . ' model của cổng. Nên chọn model viết tiếng Việt tốt.' : 'Nhập khóa rồi bấm "Test model" để tải danh sách model.' ) . ' "Test model" thử đúng các giá trị đang điền trên trang này, chưa cần lưu.</p><div id="opl-ai-result" class="opl-ai-result" role="status" hidden></div></td></tr>';
 		self::limits( $config, $models[ $config->model() ] ?? null );
-		$search = AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
-		echo '<tr><th scope="row"><label for="opl-ai-search">Tra cứu thị trường</label></th><td><input type="text" class="regular-text code" id="opl-ai-search" name="ai_search" list="opl-ai-searches" value="' . esc_attr( $search ) . '" placeholder="Để trống là tắt"><datalist id="opl-ai-searches">';
-		foreach ( AdsMarket::PROVIDERS as $value => $label ) {
-			if ( '' !== $value ) {
-				echo '<option value="' . esc_attr( $value ) . '">' . esc_html( $label ) . '</option>';
-			}
-		}
-		echo '</datalist><p class="description">Khi AI phân tích quảng cáo, plugin tìm trên web qua công cụ tìm kiếm của 9Router (<code>/v1/search</code>): giá các món tương tự trên Shopee và sàn khác, xu hướng trang sức năm nay và năm sau, các dịp sale và tặng quà sắp tới. Nhập tên công cụ đã bật trong 9Router → Media Providers → Web Fetch &amp; Search, ví dụ <code>tavily</code>, <code>exa</code>, <code>tinyfish</code>, <code>searxng</code>, hoặc tên combo. Câu tìm chỉ có tên sản phẩm của shop và từ khóa thị trường, không có gì về đơn hàng hay người mua. Mỗi ngày tìm một lần, tối đa 11 câu, dùng lại cho cả agent.</p></td></tr>';
+		$this->web_rows( $config );
 		echo '</tbody></table><p>';
 		submit_button( 'Lưu và kiểm tra', 'primary', 'test', false );
 		echo ' ';
@@ -74,6 +72,58 @@ final class AiPage extends BasePage {
 		echo '<p>AI viết chữ và đề xuất SKU. Giá, tồn kho và ảnh luôn lấy từ dữ liệu thật. SKU đề xuất được kiểm tra trùng, và mọi bài AI viết đều dừng ở bản nháp để người duyệt. Plugin chỉ gửi nội dung sản phẩm, <strong>không gửi đơn hàng hay thông tin người mua</strong>.</p>';
 		echo '<p class="opl-muted">Hermes agent cũng dùng được nếu mở API server: điền địa chỉ, khóa và model <code>hermes-agent</code> vào ô trên. Với việc viết bài, 9Router phù hợp hơn vì gọi thẳng model, nhanh và không kèm công cụ điều khiển máy.</p></div>';
 		Html::page_end();
+	}
+
+	/**
+	 * Market search through 9Router, and the weekly research through Tavily.
+	 */
+	private function web_rows( AiConfig $config ): void {
+		$search = AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
+		$tools  = WebTools::known( $config, time(), true );
+		$names  = $tools && '' === $tools['error'] ? $tools['search'] : [];
+		echo '<tr><th scope="row"><label for="opl-ai-search">Tra cứu thị trường</label></th><td><input type="text" class="regular-text code" id="opl-ai-search" name="ai_search" list="opl-ai-searches" value="' . esc_attr( $search ) . '" placeholder="Để trống là tắt"><datalist id="opl-ai-searches">';
+		foreach ( $names ? array_combine( $names, $names ) : array_diff_key( AdsMarket::PROVIDERS, [ '' => '' ] ) as $value => $label ) {
+			echo '<option value="' . esc_attr( (string) $value ) . '">' . esc_html( (string) $label ) . '</option>';
+		}
+		echo '</datalist>';
+		if ( ! $tools ) {
+			$seen = 'Chưa dò được công cụ của 9Router: lưu kết nối AI rồi bấm "Lưu và kiểm tra".';
+		} elseif ( '' !== $tools['error'] ) {
+			$seen = 'Không dò được công cụ của 9Router (' . $tools['error'] . ').';
+		} else {
+			$seen = ( $names ? '9Router đang có công cụ tìm kiếm: ' . implode( ', ', $names ) : '9Router chưa bật công cụ tìm kiếm nào' ) . ( $tools['fetch'] ? '; công cụ đọc trang: ' . implode( ', ', $tools['fetch'] ) : '' ) . ' (dò lúc ' . Time::format( $tools['at'], 'H:i d/m/Y' ) . ').';
+			if ( '' !== $search && ! in_array( $search, $names, true ) ) {
+				$seen .= ' Công cụ "' . $search . '" chưa có trong 9Router nên câu tìm sẽ lỗi.';
+			}
+		}
+		echo '<p class="description"><strong>' . esc_html( $seen ) . '</strong></p>';
+		echo '<p class="description">Khi AI phân tích quảng cáo, plugin tìm trên web qua công cụ tìm kiếm của 9Router (<code>/v1/search</code>): giá các món tương tự trên Shopee và sàn khác, xu hướng trang sức năm nay và năm sau, các dịp sale và tặng quà sắp tới. Thêm công cụ ở trang quản lý 9Router → Media Providers → Web Fetch &amp; Search (Tavily có 1.000 credit miễn phí mỗi tháng), rồi chọn tên ở ô này, kể cả tên combo. Câu tìm chỉ có tên sản phẩm của shop và từ khóa thị trường, không có gì về đơn hàng hay người mua. Mỗi ngày tìm một lần, tối đa 11 câu, dùng lại cho cả agent.</p></td></tr>';
+
+		$level  = $config->research();
+		$in_cfg = AiConfig::tavily_in_config();
+		$stored = '' !== $config->tavily_key();
+		echo '<tr><th scope="row"><label for="opl-ai-research">Nghiên cứu nâng cao</label></th><td><select id="opl-ai-research" name="ai_research">';
+		foreach ( TavilyResearch::LEVELS as $value => $label ) {
+			$cost = TavilyResearch::CREDITS[ $value ] ?? null;
+			echo '<option value="' . esc_attr( $value ) . '"' . selected( $level, $value, false ) . '>' . esc_html( $label . ( $cost ? ' – ' . $cost[0] . '–' . $cost[1] . ' credit mỗi tuần' : '' ) ) . '</option>';
+		}
+		echo '</select><p class="description">Tìm kiếm chỉ lấy vài đoạn trích. Nghiên cứu nâng cao gửi Tavily Research một câu hỏi mỗi tuần: giá đối thủ của các món đang chạy quảng cáo, xu hướng năm nay và năm sau, các dịp sắp tới. Tavily tự tìm, đọc nhiều trang và viết báo cáo có nguồn; AI đọc báo cáo cùng hồ sơ nên nhận định về thị trường chính xác hơn. 9Router chưa có phần này nên plugin gọi thẳng <code>api.tavily.com</code>. Mức mini hợp với câu hỏi rõ phạm vi như của shop (nên dùng); pro đọc rộng hơn, chậm hơn, tốn credit hơn. Gói miễn phí của Tavily có 1.000 credit mỗi tháng, đủ cho mini mỗi tuần cùng phần tìm kiếm. Câu hỏi chỉ có tên sản phẩm, dòng hàng, giá đang bán và các dịp; không có tên shop, đơn hàng hay người mua.</p>';
+		if ( $in_cfg ) {
+			echo '<p>Đang dùng khóa Tavily khai báo trong <code>wp-config.php</code> (<code>OPL_SHOPEE_TAVILY_KEY</code>).</p>';
+		} else {
+			echo '<p><label for="opl-tavily-key">Khóa Tavily</label><br><input type="password" class="regular-text code" id="opl-tavily-key" name="tavily_key" autocomplete="new-password" placeholder="' . esc_attr( $stored ? 'Đã lưu, để trống nếu không đổi' : 'tvly-…' ) . '"></p>';
+			echo '<p class="description">Lấy ở app.tavily.com → API Keys (bắt đầu bằng <code>tvly-</code>); dùng chung khóa đã nhập trong 9Router cũng được. Khóa được mã hóa khi lưu, không hiện lại và chỉ được gửi tới api.tavily.com.</p>';
+		}
+		$usage = (array) ( AdsResearch::state( $this->plugin )['usage'] ?? [] );
+		if ( ! empty( $usage['limit'] ) ) {
+			echo '<p class="description">Tavily: đã dùng ' . esc_html( Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) ) . ' credit' . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' của gói ' . esc_html( (string) $usage['plan'] ) : '' ) . ' (số lúc ' . Html::date( (int) $usage['at'], 'H:i d/m/Y' ) . ').</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
+		}
+		if ( $stored && ! $in_cfg ) {
+			echo '<p>';
+			submit_button( 'Xóa khóa Tavily', 'delete', 'forget_tavily', false, [ 'onclick' => "return confirm('Xóa khóa Tavily đã lưu và tắt nghiên cứu nâng cao?');" ] );
+			echo '</p>';
+		}
+		echo '</td></tr>';
 	}
 
 	/**

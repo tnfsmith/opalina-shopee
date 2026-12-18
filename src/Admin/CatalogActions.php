@@ -10,9 +10,12 @@ namespace Opalina\ShopeeSync\Admin;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
 use Opalina\ShopeeSync\Ads\AdsMarket;
+use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
+use Opalina\ShopeeSync\Ai\TavilyResearch;
+use Opalina\ShopeeSync\Ai\WebTools;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\Drafter;
 use Opalina\ShopeeSync\Catalog\DraftInput;
@@ -23,6 +26,7 @@ use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\SkuMerge;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Catalog\WooDraft;
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -439,6 +443,12 @@ final class CatalogActions extends FormHandler {
 				$this->plugin->logger()->warning( 'ai', self::user() . ' đã xóa khóa AI.' );
 				$this->back( 'success', 'Đã xóa khóa AI và tắt AI.', 'ai' );
 			}
+			if ( isset( $post['forget_tavily'] ) ) {
+				$config->save_tavily_key( '' );
+				$this->plugin->settings()->update( [ 'ai_research' => '' ] );
+				$this->plugin->logger()->warning( 'ai', self::user() . ' đã xóa khóa Tavily.' );
+				$this->back( 'success', 'Đã xóa khóa Tavily và tắt nghiên cứu nâng cao.', 'ai' );
+			}
 			$typed   = self::typed_ai( $post );
 			$problem = AiConfig::problem( $typed['url'], $typed['lan'] );
 			if ( '' !== $problem ) {
@@ -446,6 +456,11 @@ final class CatalogActions extends FormHandler {
 			}
 			if ( wp_parse_url( $config->url(), PHP_URL_HOST ) !== wp_parse_url( AiConfig::sanitize_url( $typed['url'], $typed['lan'] ), PHP_URL_HOST ) ) {
 				$config->save_key( '' ); // Khóa của máy chủ cũ không được gửi sang máy chủ mới. Xóa trước khi đổi địa chỉ.
+				WebTools::forget();
+			}
+			$tavily = is_scalar( $post['tavily_key'] ?? null ) ? trim( (string) $post['tavily_key'] ) : ''; // Không làm sạch: chỉ đi trong tiêu đề Authorization tới Tavily.
+			if ( '' !== $tavily && ! AiConfig::tavily_in_config() ) {
+				$config->save_tavily_key( $tavily );
 			}
 			$this->plugin->settings()->update(
 				[
@@ -456,6 +471,7 @@ final class CatalogActions extends FormHandler {
 					'ai_context'   => $typed['context'],
 					'ai_reasoning' => $typed['reasoning'],
 					'ai_search'    => AdsMarket::provider( $post['ai_search'] ?? '' ),
+					'ai_research'  => TavilyResearch::level( $post['ai_research'] ?? '' ),
 				]
 			);
 			if ( '' !== $typed['key'] ) {
@@ -467,12 +483,56 @@ final class CatalogActions extends FormHandler {
 				foreach ( AiCheck::run( $config, array_merge( $typed, [ 'key' => '' ] ) ) as $row ) {
 					$result[] = $row['label'] . ': ' . $row['text'];
 				}
+				foreach ( $this->web_check() as $row ) {
+					$result[] = $row;
+				}
 				$this->back( 'success', 'Đã lưu. ' . implode( ' ', $result ), 'ai' );
 			}
 		} catch ( SyncException $e ) {
 			$this->back( 'error', $e->getMessage(), 'ai' );
 		}
 		$this->back( 'success', 'Đã lưu cấu hình AI.', 'ai' );
+	}
+
+	/**
+	 * What "Lưu và kiểm tra" says about the web: the tools 9Router has, one real search with the tool chosen (one credit
+	 * at most), and the Tavily key with its credits. Research itself is not tried: it costs several credits.
+	 *
+	 * @return string[]
+	 */
+	private function web_check(): array {
+		$config = $this->plugin->ai();
+		$out    = [];
+		try {
+			$client = $config->client();
+		} catch ( SyncException $e ) {
+			return [ 'Công cụ web: ' . $e->getMessage() ];
+		}
+		$tools    = WebTools::detect( $client, $config->url(), time() );
+		$provider = AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
+		if ( '' !== $tools['error'] ) {
+			$out[] = 'Công cụ web: không dò được (' . $tools['error'] . ').';
+		} else {
+			$out[] = 'Công cụ tìm kiếm của 9Router: ' . ( $tools['search'] ? implode( ', ', $tools['search'] ) : 'chưa có, thêm ở 9Router → Media Providers → Web Fetch & Search' ) . '.';
+		}
+		if ( '' !== $provider ) {
+			try {
+				$found = AdsMarket::read( $client->search( AdsMarket::request( $provider, 'xu hướng trang sức bạc', '', 1 ), 30 ) );
+				$out[] = 'Thử tìm qua ' . $provider . ': được' . ( $found['sources'] ? ' ("' . $found['sources'][0]['title'] . '").' : ', nhưng không có kết quả.' );
+			} catch ( SyncException $e ) {
+				$out[] = 'Thử tìm qua ' . $provider . ': lỗi, ' . $e->getMessage();
+			}
+		}
+		if ( '' !== $config->research() ) {
+			try {
+				$usage = $config->tavily()->usage();
+				AdsResearch::note_usage( $this->plugin, $usage, time() );
+				$out[] = 'Tavily: khóa dùng được' . ( $usage['limit'] > 0 ? ', đã dùng ' . Money::number( $usage['used'] ) . '/' . Money::number( $usage['limit'] ) . ' credit' : '' ) . '.';
+			} catch ( SyncException $e ) {
+				$out[] = 'Tavily: ' . $e->getMessage();
+			}
+		}
+		return $out;
 	}
 
 	/**

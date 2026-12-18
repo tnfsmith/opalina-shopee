@@ -11,6 +11,7 @@ use Opalina\ShopeeSync\Accounting\CloseWebhook;
 use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Ai\TavilyResearch;
 use Opalina\ShopeeSync\Api\Environment;
 
 defined( 'ABSPATH' ) || exit;
@@ -49,6 +50,7 @@ final class Settings {
 		'ai_context'               => 0,
 		'ai_reasoning'             => AiBudget::AUTO,
 		'ai_search'                => '',
+		'ai_research'              => '',
 		'ads_sync'                 => false,
 		'ads_cap_day'              => 0,
 		'ads_cap_month'            => 0,
@@ -145,6 +147,7 @@ final class Settings {
 		$out['ai_context']   = in_array( $context, AiBudget::CONTEXTS, true ) ? $context : 0;
 		$out['ai_reasoning'] = isset( AiBudget::LEVELS[ $reasoning ] ) ? $reasoning : AiBudget::AUTO;
 		$out['ai_search']    = AdsMarket::provider( $v['ai_search'] ?? '' );
+		$out['ai_research']  = TavilyResearch::level( $v['ai_research'] ?? '' );
 		return $out;
 	}
 
