@@ -405,7 +405,8 @@ opl_smoke_has( 'class="opl-report__meta"', $html, 'Dòng AI nào, lúc nào đư
 $queries = implode( ' | ', array_column( $fake->searched, 'query' ) );
 opl_smoke_is( [ true, 'tavily', 'VN' ], [ count( $fake->searched ) >= 3, $fake->searched[0]['provider'] ?? '', $fake->searched[0]['country'] ?? '' ], 'Tra cứu thị trường qua công cụ tìm của 9Router' );
 opl_smoke_is( [ true, false, false ], [ false !== strpos( $queries, 'xu hướng trang sức' ), strpos( $queries, 'khach_bi_mat' ), strpos( $queries, 'ADS00001' ) ], 'Câu tìm chỉ có sản phẩm và thị trường, không có người mua hay mã đơn' );
-opl_smoke_is( true, false !== strpos( $asked, '"market"' ) && false !== strpos( $asked, 'shopee.vn/bong-tai-moissanite-4li' ), 'AI nhận kết quả tìm kiếm cùng hồ sơ' );
+$said = implode( ' ', array_column( (array) ( json_decode( $asked, true )['messages'] ?? [] ), 'content' ) );
+opl_smoke_is( [ true, true ], [ false !== strpos( $said, '"market":{' ), false !== strpos( $said, 'https://shopee.vn/bong-tai-moissanite-4li' ) ], 'AI nhận kết quả tìm kiếm cùng hồ sơ' );
 opl_smoke_has( 'Gốc rễ của vấn đề', $html, 'Có phần gốc rễ' );
 opl_smoke_has( 'Từng chiến dịch, từ lúc mở tới nay', $html, 'Có phần kể đời từng chiến dịch' );
 opl_smoke_has( 'Trang bán và đối thủ', $html, 'Có phần trang bán so với đối thủ' );
