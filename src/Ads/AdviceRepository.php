@@ -116,6 +116,13 @@ final class AdviceRepository {
 		return array_map( [ self::class, 'row' ], (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE shop_id = %d ORDER BY id DESC LIMIT %d", $shop_id, $limit ), ARRAY_A ) );
 	}
 
+	/** Id of the newest analysis, 0 = none yet. */
+	public function latest_report( int $shop_id ): int {
+		global $wpdb;
+		$table = Tables::name( 'ads_reports' );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(id) FROM {$table} WHERE shop_id = %d", $shop_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+	}
+
 	/**
 	 * @param string[] $statuses Statuses.
 	 * @return array<int,array<string,mixed>> Newest first.

@@ -197,6 +197,7 @@
 
 	function init() {
 		fontSize();
+		adsAnalyze();
 		autoRefresh();
 		counters();
 		submitOnChange();
@@ -348,6 +349,113 @@
 			field.addEventListener( 'input', show );
 			show();
 		} );
+	}
+
+	/**
+	 * "Phân tích ngay" chạy nền: bấm thì trang tự chờ, hỏi máy chủ mỗi 10 giây, có kết quả mới thì tự thay phần
+	 * Đề xuất bằng bản mới, không phải tải lại cả trang.
+	 */
+	function adsAnalyze() {
+		var view = document.querySelector( '.opl-advice-view[data-opl-ads]' );
+		var bar = view && view.querySelector( '.opl-ai-bar' );
+		if ( ! bar || ! window.fetch || ! window.ajaxurl || ! window.DOMParser ) {
+			return;
+		}
+		var form = bar.querySelector( '.opl-ai-bar__go' );
+		var wait = bar.querySelector( '.opl-ai-bar__wait' );
+		var idle = bar.querySelector( '.opl-ai-bar__idle' );
+		var clock = bar.querySelector( '.opl-ai-bar__clock' );
+		var error = bar.querySelector( '.opl-ai-bar__error' );
+		var report = view.getAttribute( 'data-report' );
+		var started = Date.now() - 1000 * ( parseInt( bar.getAttribute( 'data-elapsed' ), 10 ) || 0 );
+		var ticker = null;
+		var poller = null;
+
+		function tick() {
+			var seconds = Math.max( 0, Math.round( ( Date.now() - started ) / 1000 ) );
+			clock.textContent = Math.floor( seconds / 60 ) + ':' + ( '0' + ( seconds % 60 ) ).slice( -2 );
+		}
+		function waiting( on ) {
+			if ( ! wait || ! idle ) {
+				return;
+			}
+			wait.hidden = ! on;
+			idle.hidden = on;
+			clearInterval( ticker );
+			clearInterval( poller );
+			if ( on ) {
+				tick();
+				ticker = setInterval( tick, 1000 );
+				poller = setInterval( check, 10000 );
+			}
+		}
+		function fail( text ) {
+			waiting( false );
+			error.textContent = text;
+			error.hidden = false;
+		}
+		function json( response ) {
+			return response.json().catch( function () {
+				throw new Error( 'Máy chủ website trả lời không đọc được (HTTP ' + response.status + '). Tải lại trang rồi thử lại.' );
+			} );
+		}
+		/** Lấy lại trang này và thay phần Đề xuất, giữ nguyên chỗ đang cuộn. */
+		function refresh() {
+			return fetch( window.location.href, { credentials: 'same-origin' } ).then( function ( response ) {
+				return response.text();
+			} ).then( function ( html ) {
+				var fresh = new DOMParser().parseFromString( html, 'text/html' ).querySelector( '.opl-advice-view' );
+				if ( ! fresh ) {
+					throw new Error( 'Không đọc được trang mới.' );
+				}
+				view.replaceWith( document.importNode( fresh, true ) );
+				adsAnalyze();
+			} );
+		}
+		function check() {
+			if ( document.hidden ) {
+				return;
+			}
+			var url = window.ajaxurl + '?action=opl_shopee_ads_status&_wpnonce=' + encodeURIComponent( view.getAttribute( 'data-opl-ads' ) );
+			fetch( url, { credentials: 'same-origin' } ).then( json ).then( function ( state ) {
+				if ( ! state.ok ) {
+					throw new Error( state.message || 'Không hỏi được trạng thái.' );
+				}
+				if ( String( state.report ) !== report ) {
+					waiting( false );
+					return refresh();
+				}
+				if ( ! state.busy ) {
+					if ( state.error ) {
+						fail( 'Lần phân tích gần nhất chưa được: ' + state.error );
+					} else {
+						waiting( false );
+					}
+				}
+			} ).catch( function ( problem ) {
+				fail( problem.message );
+			} );
+		}
+		if ( form ) {
+			form.addEventListener( 'submit', function ( event ) {
+				event.preventDefault();
+				var data = new FormData( form );
+				data.set( 'action', 'opl_shopee_ads_analyze' );
+				error.hidden = true;
+				started = Date.now();
+				waiting( true );
+				fetch( window.ajaxurl, { method: 'POST', body: data, credentials: 'same-origin' } ).then( json ).then( function ( state ) {
+					if ( ! state.ok ) {
+						fail( state.message );
+					}
+				} ).catch( function ( problem ) {
+					fail( problem.message );
+				} );
+			} );
+		}
+		if ( '1' === bar.getAttribute( 'data-busy' ) ) {
+			waiting( true );
+		}
 	}
 
 	/** Nút A−/A+: cỡ chữ của các trang plugin, nhớ trong trình duyệt này. */

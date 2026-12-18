@@ -138,6 +138,7 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
+.opl-ai-bar__clock { font-variant-numeric: tabular-nums; font-weight: 600; }
 .opl-catalog .opl-todo { width: 190px; }
 .opl-catalog .opl-todo .button { margin-bottom: 6px; white-space: normal; }
 .opl-units, .opl-issues { margin: 6px 0 0; clear: both; }

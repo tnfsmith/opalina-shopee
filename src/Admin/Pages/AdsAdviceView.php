@@ -85,6 +85,7 @@ final class AdsAdviceView {
 		if ( ! array_filter( $open, [ self::class, 'waits' ] ) ) {
 			$this->plugin->notifier()->clear( 'ads_advice' );
 		}
+		echo '<div class="opl-advice-view" data-opl-ads="' . esc_attr( wp_create_nonce( 'opl_shopee_ads_status' ) ) . '" data-report="' . (int) ( $report['id'] ?? 0 ) . '">';
 		$this->bar( $report );
 		if ( $report ) {
 			$this->report( $report );
@@ -100,6 +101,7 @@ final class AdsAdviceView {
 		$this->fits();
 		$this->cancellations();
 		$this->past( $past, $goods );
+		echo '</div>';
 	}
 
 	/**
@@ -140,22 +142,20 @@ final class AdsAdviceView {
 		$shop  = $this->plugin->connected_shop();
 		$state = $shop ? $this->plugin->state()->get( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE ) : [];
 		$ready = $this->plugin->ai()->ready();
-		$busy  = AdsAdvisor::busy( $this->plugin, $state, time() );
-		echo '<div class="opl-ai-bar"><strong class="opl-ai">AI phân tích quảng cáo</strong> ';
+		$now   = time();
+		$busy  = AdsAdvisor::busy( $this->plugin, $state, $now );
+		$since = max( (int) ( $state['started_at'] ?? 0 ), (int) ( $state['asked_at'] ?? 0 ) );
+		echo '<div class="opl-ai-bar" data-busy="' . ( $busy ? '1' : '0' ) . '" data-elapsed="' . (int) ( $busy && $since > 0 ? max( 0, $now - $since ) : 0 ) . '"><strong class="opl-ai">AI phân tích quảng cáo</strong> ';
 		if ( ! $ready ) {
 			echo 'Chưa có kết nối AI. Mở <a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '">Cấu hình AI</a> để bật.';
-		} elseif ( $busy ) {
-			echo wp_kses_post( Html::badge( 'Đang phân tích', 'info' ) ) . ' Thường mất 1–5 phút, tải lại trang để xem kết quả.';
 		} else {
-			echo wp_kses_post( Html::badge( $this->plugin->settings()->get( 'ads_ai' ) ? 'Tự chạy mỗi sáng' : 'Chỉ chạy khi bấm', $this->plugin->settings()->get( 'ads_ai' ) ? 'ok' : 'muted' ) ) . ' ';
-			Html::form_start( 'opl_shopee_ads_analyze', 'opl-inline' );
-			echo '<button type="submit" class="button opl-ai">Phân tích ngay</button></form>';
+			echo '<span class="opl-ai-bar__wait"' . ( $busy ? '' : ' hidden' ) . '>' . wp_kses_post( Html::badge( 'Đang phân tích', 'info' ) ) . ' <span class="opl-ai-bar__clock"></span> Thường mất 1–5 phút. Trang tự hiện kết quả khi xong, không cần tải lại.</span>';
+			echo '<span class="opl-ai-bar__idle"' . ( $busy ? ' hidden' : '' ) . '>' . wp_kses_post( Html::badge( $this->plugin->settings()->get( 'ads_ai' ) ? 'Tự chạy mỗi sáng' : 'Chỉ chạy khi bấm', $this->plugin->settings()->get( 'ads_ai' ) ? 'ok' : 'muted' ) ) . ' ';
+			Html::form_start( 'opl_shopee_ads_analyze', 'opl-inline opl-ai-bar__go' );
+			echo '<button type="submit" class="button opl-ai">Phân tích ngay</button></form></span>';
 		}
 		echo '<p class="description">AI đọc toàn bộ số liệu quảng cáo, doanh số, giá vốn, tồn kho và khuyến mãi của shop, không đọc đơn hàng hay thông tin người mua. Mọi đề xuất phải có căn cứ và được plugin kiểm lại; không đề xuất nào tự áp dụng.';
-		if ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ) {
-			echo '</p><p class="opl-bad">Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] );
-		}
-		echo '</p></div>';
+		echo '</p><p class="opl-bad opl-ai-bar__error"' . ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ? '>Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] ) : ' hidden>' ) . '</p></div>';
 	}
 
 	/**

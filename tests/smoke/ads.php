@@ -329,19 +329,26 @@ $fake->reply = (string) wp_json_encode(
 		'missing'  => [ 'Chưa có giá vốn chính xác từng mẫu.' ],
 	]
 );
-opl_smoke_post( 'ads_analyze', [] );
-opl_smoke_has( 'Đang phân tích', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Bấm phân tích thì chạy ở nền' );
+$asked_ajax = opl_smoke_ajax( 'ads_analyze', 'ads_analyze', [] );
+opl_smoke_is( [ true, true ], [ $asked_ajax['ok'] ?? null, $asked_ajax['busy'] ?? null ], 'Bấm phân tích từ trang thì chạy ở nền, trang biết đang chạy' );
+opl_smoke_has( 'data-busy="1"', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Tải lại giữa chừng vẫn thấy đang phân tích' );
+$before_report = (int) ( $asked_ajax['report'] ?? 0 );
 $run( Scheduler::H_ADS_ADVICE );
+$status = opl_smoke_ajax( 'ads_status', 'ads_status', [] );
+opl_smoke_is( [ false, true ], [ $status['busy'] ?? null, ( $status['report'] ?? 0 ) > $before_report ], 'Phân tích xong thì trang thấy báo cáo mới để tự hiện' );
 $asked = (string) end( $fake->asked );
 opl_smoke_is( [ true, false, false ], [ false !== strpos( $asked, 'shopee_roas' ), strpos( $asked, 'khach_bi_mat' ), strpos( $asked, 'ADS00001' ) ], 'AI nhận hồ sơ, không nhận người mua hay mã đơn' );
 $html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Tạm dừng Bông Tai Nụ Moissanite', $html, 'Hiện đề xuất' );
-opl_smoke_has( '>14 ngày đã chốt số · ROAS: 0.60<', $html, 'Đề xuất có căn cứ với số thật' );
+opl_smoke_has( '>14 ngày đã chốt số · ROAS: 0,60<', $html, 'Đề xuất có căn cứ với số thật' );
 opl_smoke_has( 'ROAS quá đà: Mỗi lần chỉ đổi tối đa 20%', $html, 'Đề xuất sai quy tắc bị loại, có lý do' );
 opl_smoke_has( 'Cách làm trong Kênh Marketing', $html, 'Chưa cho ghi thì chỉ cách tự làm' );
 opl_smoke_is( false, strpos( $html, 'Duyệt và áp dụng' ), 'Chưa cho ghi thì không có nút áp dụng' );
 opl_smoke_has( 'Sản phẩm nên chạy', $html, 'Có bảng sản phẩm nên chạy theo quy tắc' );
 opl_smoke_is( true, isset( $plugin->notifier()->all()['ads_advice'] ), 'Báo cho chủ shop có đề xuất mới' );
+opl_smoke_has( 'AI đã phân tích xong', $plugin->notifier()->all()['ads_advice']['message'] ?? '', 'Thông báo nói AI đã phân tích xong' );
+opl_smoke_has( 'view=advice', Admin::alert_url( 'ads_advice' ), 'Nút Xem trên thông báo mở tab Đề xuất' );
+opl_smoke_has( 'class="opl-report__meta"', $html, 'Dòng AI nào, lúc nào được in đậm' );
 
 $store = new AdviceRepository();
 $open  = array_column( $store->with_status( $shop_id, [ AdviceRepository::FRESH ] ), null, 'action' );

@@ -29,6 +29,8 @@ final class AdsActions extends FormHandler {
 		foreach ( [ 'ads_probe', 'ads_settings', 'ads_refresh', 'costs', 'ads_analyze', 'ads_advice', 'ads_import', 'agent_token' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
+		add_action( 'wp_ajax_opl_shopee_ads_analyze', [ $this, 'ads_analyze_ajax' ] );
+		add_action( 'wp_ajax_opl_shopee_ads_status', [ $this, 'ads_status' ] );
 	}
 
 	private static function setup_url(): string {
@@ -160,19 +162,61 @@ final class AdsActions extends FormHandler {
 	/** Ask the AI now, in the background: an answer may take minutes. */
 	public function ads_analyze(): void {
 		$this->guard( 'opl_shopee_ads_analyze' );
+		[ $type, $message ] = $this->analyze();
+		$this->back_to( $type, $message, self::advice_url() );
+	}
+
+	/** The same from the page script, which then waits for the answer and shows it without reloading. */
+	public function ads_analyze_ajax(): void {
+		$this->ajax_guard( 'opl_shopee_ads_analyze' );
+		[ $type, $message ] = $this->analyze();
+		wp_send_json(
+			[
+				'ok'      => 'error' !== $type,
+				'message' => $message,
+			] + $this->status()
+		);
+	}
+
+	/** Is the analysis still running? Asked by the page every few seconds. */
+	public function ads_status(): void {
+		$this->ajax_guard( 'opl_shopee_ads_status' );
+		wp_send_json( [ 'ok' => true ] + $this->status() );
+	}
+
+	/**
+	 * @return array{0:string,1:string} Notice type and message.
+	 */
+	private function analyze(): array {
 		$shop = $this->plugin->connected_shop();
 		if ( ! $shop || ! $this->plugin->ai()->ready() ) {
-			$this->back_to( 'error', 'Chưa phân tích được: cần kết nối shop và bật AI ở trang Cấu hình AI.', self::advice_url() );
+			return [ 'error', 'Chưa phân tích được: cần kết nối shop và bật AI ở trang Cấu hình AI.' ];
 		}
 		$state = $this->plugin->state()->get( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE );
 		if ( AdsAdvisor::busy( $this->plugin, $state, time() ) ) {
-			$this->back_to( 'success', 'AI đang phân tích rồi, tải lại trang sau ít phút.', self::advice_url() );
+			return [ 'success', 'AI đang phân tích rồi. Trang tự hiện kết quả khi xong.' ];
 		}
 		if ( ! $this->plugin->scheduler()->run_soon( Scheduler::H_ADS_ADVICE ) ) {
-			$this->back_to( 'error', 'Chưa xếp được tác vụ chạy nền. Thử lại sau ít phút.', self::advice_url() );
+			return [ 'error', 'Chưa xếp được tác vụ chạy nền. Thử lại sau ít phút.' ];
 		}
 		$this->plugin->state()->set( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE, [ 'asked_at' => time() ] + $state );
-		$this->back_to( 'success', 'AI bắt đầu phân tích. Thường mất 1–5 phút, tải lại trang để xem kết quả.', self::advice_url() );
+		return [ 'success', 'AI bắt đầu phân tích. Thường mất 1–5 phút; trang tự hiện kết quả khi xong, không cần tải lại.' ];
+	}
+
+	/**
+	 * @return array{busy:bool,report:int,error:string,since:int,now:int}
+	 */
+	private function status(): array {
+		$shop  = $this->plugin->connected_shop();
+		$state = $shop ? $this->plugin->state()->get( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE ) : [];
+		$now   = time();
+		return [
+			'busy'   => AdsAdvisor::busy( $this->plugin, $state, $now ),
+			'report' => ( new AdviceRepository() )->latest_report( $this->plugin->report_shop_id() ),
+			'error'  => (string) ( $state['error'] ?? '' ),
+			'since'  => max( (int) ( $state['started_at'] ?? 0 ), (int) ( $state['asked_at'] ?? 0 ) ),
+			'now'    => $now,
+		];
 	}
 
 	/** What the owner decides about one proposal. */
