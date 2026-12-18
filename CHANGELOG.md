@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.21.0] – chờ phát hành
+## [0.21.0] – beta
 
 Đọc kỹ hơn trước khi đề xuất: cả đời từng chiến dịch, trang bán, giá món tương tự trên web; tìm tài khoản đặt đơn để phá; trang Quảng cáo dễ đọc hơn.
 
