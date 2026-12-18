@@ -175,14 +175,38 @@ final class AdsAdvisor {
 				return $text;
 			}
 		}
-		foreach ( $dossier['campaigns'] as $id => $campaign ) {
-			unset( $dossier['campaigns'][ $id ]['weeks'] );
-			if ( ! in_array( $campaign['status'], [ 'ongoing', 'paused' ], true ) ) {
-				unset( $dossier['campaigns'][ $id ]['changes'], $dossier['campaigns'][ $id ]['d90'] );
+		// Bớt tiếp, phần ít cần trước: dãy tuần, rồi chi tiết của chiến dịch đã dừng, rồi đoạn đầu mô tả sản phẩm.
+		$steps = [
+			static function ( array $dossier ): array {
+				foreach ( $dossier['campaigns'] as $id => $campaign ) {
+					unset( $dossier['campaigns'][ $id ]['weeks'] );
+					if ( ! in_array( $campaign['status'], [ 'ongoing', 'paused' ], true ) ) {
+						unset( $dossier['campaigns'][ $id ]['changes'], $dossier['campaigns'][ $id ]['d90'], $dossier['campaigns'][ $id ]['phases'] );
+					}
+				}
+				return $dossier;
+			},
+			static function ( array $dossier ): array {
+				foreach ( $dossier['products'] as $id => $product ) {
+					unset( $dossier['products'][ $id ]['listing']['description_start'] );
+				}
+				foreach ( $dossier['campaigns'] as $id => $campaign ) {
+					if ( ! in_array( $campaign['status'], [ 'ongoing', 'paused' ], true ) ) {
+						$dossier['campaigns'][ $id ]['lifetime'] = array_diff_key( (array) ( $campaign['lifetime'] ?? [] ), array_flip( [ 'best_week', 'worst_week', 'first_4_weeks', 'last_4_weeks' ] ) );
+					}
+				}
+				unset( $dossier['hours'], $dossier['weekdays'] );
+				return $dossier;
+			},
+		];
+		foreach ( $steps as $step ) {
+			$dossier = $step( $dossier );
+			$text    = self::json( $dossier );
+			if ( AiBudget::tokens( $text ) <= $tokens ) {
+				return $text;
 			}
 		}
-		unset( $dossier['hours'], $dossier['weekdays'] );
-		return self::json( $dossier ); // Vẫn dài quá thì AiBudget báo chọn context lớn hơn.
+		return $text; // Vẫn dài quá thì AiBudget báo chọn context lớn hơn.
 	}
 
 	/**

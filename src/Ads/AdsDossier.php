@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Catalog\Text;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Costs\CostParts;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
+use Opalina\ShopeeSync\Reports\FraudReport;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\Settings;
@@ -38,9 +39,6 @@ final class AdsDossier {
 	];
 
 	const MAX_PRODUCTS = 60;
-
-	/** Số tuần trong dãy số của mỗi chiến dịch. */
-	const WEEKS = 12;
 
 	/** Loại đá trong khóa giá vốn => dòng hàng của Opalina. */
 	const LINES = [
@@ -232,6 +230,20 @@ final class AdsDossier {
 		if ( $cancels ) {
 			$out['cancellations_90d'] = $cancels;
 		}
+		$from  = $this->now - ( ShopEconomics::DAYS + ShopEconomics::SKIP_DAYS ) * DAY_IN_SECONDS;
+		$found = FraudReport::find( $this->queries->cancel_only( $from, $this->now ), $this->queries->kept_order_value( $from, $this->now ), AdsCalendar::sales( Time::format( $from, 'Y-m-d' ), $this->today ) );
+		$fake  = FraudReport::totals( $found );
+		if ( $fake['orders'] > 0 ) {
+			// Chỉ có tổng: tên tài khoản và mã đơn không bao giờ đến AI.
+			$out['suspected_fake_orders'] = [
+				'from'     => Time::format( $from, 'Y-m-d' ),
+				'accounts' => $fake['accounts'],
+				'orders'   => $fake['orders'],
+				'revenue'  => self::dong( $fake['revenue'] ),
+				'cod'      => $fake['cod'],
+				'bursts'   => count( $found['bursts'] ),
+			];
+		}
 		$skip = $this->economics->skipped();
 		if ( $skip['orders'] > 0 ) {
 			$out['repeat_cancellers'] = [
@@ -323,8 +335,13 @@ final class AdsDossier {
 					$entry[ $name ] = $this->numbers( $rows[ $id ], $item );
 				}
 			}
-			if ( $runs || ! empty( $sums['d90'][ $id ]['expense'] ) ) {
-				$entry['weeks'] = $this->weeks( $id );
+			if ( isset( $started[ $id ] ) ) {
+				$life = AdsLifecycle::read( $this->ads->days( $this->shop_id, $id, (string) $started[ $id ], $this->today ), $this->ads->changes( $this->shop_id, $id, 30 ) );
+				foreach ( [ 'lifetime', 'weeks', 'phases' ] as $part ) {
+					if ( $life[ $part ] ) {
+						$entry[ $part ] = $life[ $part ];
+					}
+				}
 			}
 			$changes = $this->changes( $id );
 			if ( $changes ) {
@@ -352,30 +369,6 @@ final class AdsDossier {
 				'old'  => $money ? self::dong( $change['old_value'] ) : (string) $change['old_value'],
 				'new'  => $money ? self::dong( $change['new_value'] ) : (string) $change['new_value'],
 			];
-		}
-		return $out;
-	}
-
-	/**
-	 * Spent, sales and orders per week, oldest first.
-	 *
-	 * @return array<string,array<string,int>> Monday => spent, sales, orders.
-	 */
-	private function weeks( int $campaign_id ): array {
-		$monday = AdsMetrics::shift( $this->today, 1 - self::weekday( $this->today ) );
-		$sums   = [];
-		foreach ( $this->ads->days( $this->shop_id, $campaign_id, AdsMetrics::shift( $monday, -7 * ( self::WEEKS - 1 ) ), $this->today ) as $day => $row ) {
-			self::add( $sums, AdsMetrics::shift( $day, 1 - self::weekday( $day ) ), $row );
-		}
-		$out = [];
-		foreach ( $sums as $week => $sum ) {
-			if ( $sum['expense'] > 0 || $sum['orders'] > 0 ) {
-				$out[ $week ] = [
-					'spent'  => self::dong( $sum['expense'] ),
-					'sales'  => self::dong( $sum['gmv'] ),
-					'orders' => $sum['orders'],
-				];
-			}
 		}
 		return $out;
 	}

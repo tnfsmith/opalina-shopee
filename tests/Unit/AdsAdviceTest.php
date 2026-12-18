@@ -386,6 +386,41 @@ final class AdsAdviceTest extends TestCase {
 		$this->assertSame( AdsFit::LOW, $page['confidence'], 'Chưa giá vốn, chưa đủ đơn thì độ tin cậy thấp.' );
 	}
 
+	public function test_the_whole_life_of_a_campaign(): void {
+		$days = [];
+		for ( $i = 0; $i < 70; $i++ ) {
+			$day          = AdsMetrics::shift( '2026-09-07', $i ); // Thứ Hai.
+			$late         = $i >= 35; // Sau khi tăng ngân sách: tiêu gấp đôi, bán kém đi.
+			$days[ $day ] = array_fill_keys( AdsMetrics::FIELDS, 0 );
+			$days[ $day ] = [
+				'views'   => 1000,
+				'clicks'  => 20,
+				'expense' => ( $late ? 200000 : 100000 ) * 100,
+				'gmv'     => ( $late ? 160000 : 400000 ) * 100,
+				'orders'  => $late ? 0 : 1,
+			] + $days[ $day ];
+		}
+		$days['2026-12-30'] = array_fill_keys( AdsMetrics::FIELDS, 0 ); // Ngày không tiêu không tính.
+		$changes            = [
+			[
+				'changed_at' => strtotime( '2026-10-12 09:00:00 +07:00' ),
+				'field'      => 'budget',
+				'old_value'  => 10000000,
+				'new_value'  => 20000000,
+			],
+		];
+		$life               = \Opalina\ShopeeSync\Ads\AdsLifecycle::read( $days, $changes );
+		$this->assertSame( [ '2026-09-07', '2026-11-15', 70, 10 ], [ $life['lifetime']['first_day'], $life['lifetime']['last_day'], $life['lifetime']['days_with_spend'], $life['lifetime']['weeks_run'] ] );
+		$this->assertSame( [ 4.0, 0.8 ], [ $life['lifetime']['first_4_weeks']['roas'], $life['lifetime']['last_4_weeks']['roas'] ], 'Thấy được chiến dịch tụt từ lúc nào.' );
+		$this->assertSame( [ '2026-09-07', '2026-11-09' ], [ $life['lifetime']['best_week']['week'], $life['lifetime']['worst_week']['week'] ] );
+		$this->assertSame( 10, count( $life['weeks'] ) );
+		$this->assertCount( 2, $life['phases'] );
+		$this->assertSame( [ 'bắt đầu', '2026-10-11', 4.0 ], [ $life['phases'][0]['started'], $life['phases'][0]['to'], $life['phases'][0]['roas'] ] );
+		$this->assertSame( [ 'budget 100.000 → 200.000', '2026-10-12', 0.8 ], [ $life['phases'][1]['started'], $life['phases'][1]['from'], $life['phases'][1]['roas'] ] );
+		$this->assertArrayHasKey( 'sale_days', $life['lifetime'], '10/10 và 11/11 nằm trong đời chiến dịch.' );
+		$this->assertSame( [], \Opalina\ShopeeSync\Ads\AdsLifecycle::read( [] )['lifetime'] );
+	}
+
 	public function test_listing_audit(): void {
 		$full = ListingAudit::read(
 			[
