@@ -82,6 +82,17 @@ final class AdsResearch {
 	}
 
 	/**
+	 * Try again at the next analysis, as after a new key: the wait after an error is for the same key only.
+	 */
+	public static function forget_error( Plugin $plugin ): void {
+		$state = self::state( $plugin );
+		if ( isset( $state['error'] ) || isset( $state['error_at'] ) ) {
+			unset( $state['error'], $state['error_at'] );
+			self::save( $plugin, $state );
+		}
+	}
+
+	/**
 	 * Keep the credits Tavily reported, for the page.
 	 *
 	 * @param array{plan:string,used:int,limit:int,research:int} $usage TavilyResearch::usage().
@@ -115,8 +126,8 @@ final class AdsResearch {
 	 */
 	public static function for_dossier( Plugin $plugin, array $dossier, int $now, ?TavilyResearch $client = null, ?callable $sleep = null ): array {
 		$level = $plugin->ai()->research();
-		if ( '' === $level ) {
-			return [];
+		if ( '' === $level || ( null === $client && '' === $plugin->ai()->tavily_key() ) ) {
+			return []; // Chưa có khóa thì trang đã báo; không ghi lỗi để có khóa là chạy được ngay.
 		}
 		$state  = self::state( $plugin );
 		$report = (array) ( $state['report'] ?? [] );

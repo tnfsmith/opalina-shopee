@@ -39,7 +39,9 @@ final class WebTools {
 		try {
 			$found = array_merge( $found, $client->web_tools( $timeout ) );
 		} catch ( SyncException $e ) {
-			$found['error'] = $e->getMessage();
+			$found['error'] = false !== strpos( $e->getMessage(), 'HTTP 404' )
+				? 'cổng AI không có danh sách công cụ web (/v1/models/web): 9Router bản cũ hoặc không phải 9Router. Vẫn nhập tay tên công cụ được.'
+				: $e->getMessage();
 		}
 		set_transient( self::CACHE, $found, '' === $found['error'] ? self::FRESH : self::FAILED );
 		return $found;

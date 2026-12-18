@@ -461,6 +461,7 @@ final class CatalogActions extends FormHandler {
 			$tavily = is_scalar( $post['tavily_key'] ?? null ) ? trim( (string) $post['tavily_key'] ) : ''; // Không làm sạch: chỉ đi trong tiêu đề Authorization tới Tavily.
 			if ( '' !== $tavily && ! AiConfig::tavily_in_config() ) {
 				$config->save_tavily_key( $tavily );
+				AdsResearch::forget_error( $this->plugin );
 			}
 			$this->plugin->settings()->update(
 				[
