@@ -196,6 +196,7 @@
 	}
 
 	function init() {
+		fontSize();
 		autoRefresh();
 		counters();
 		submitOnChange();
@@ -347,6 +348,44 @@
 			field.addEventListener( 'input', show );
 			show();
 		} );
+	}
+
+	/** Nút A−/A+: cỡ chữ của các trang plugin, nhớ trong trình duyệt này. */
+	function fontSize() {
+		var box = document.querySelector( '[data-opl-font]' );
+		var wrap = document.querySelector( '.opl-shopee' );
+		if ( ! box || ! wrap ) {
+			return;
+		}
+		var sizes = box.getAttribute( 'data-opl-font' ).split( ',' ).map( Number );
+		var base = parseInt( box.getAttribute( 'data-opl-font-default' ), 10 );
+		function current() {
+			var size = parseInt( getComputedStyle( wrap ).getPropertyValue( '--opl-fs' ), 10 );
+			return sizes.indexOf( size ) >= 0 ? size : base;
+		}
+		function apply( size ) {
+			wrap.style.setProperty( '--opl-fs', size + 'px' );
+			try {
+				if ( size === base ) {
+					localStorage.removeItem( 'oplShopeeFont' );
+				} else {
+					localStorage.setItem( 'oplShopeeFont', String( size ) );
+				}
+			} catch ( e ) {}
+			box.querySelector( '[data-opl-font-step="-1"]' ).disabled = size <= sizes[ 0 ];
+			box.querySelector( '[data-opl-font-step="1"]' ).disabled = size >= sizes[ sizes.length - 1 ];
+		}
+		box.addEventListener( 'click', function ( event ) {
+			var button = event.target.closest( '[data-opl-font-step]' );
+			if ( ! button ) {
+				return;
+			}
+			var step = parseInt( button.getAttribute( 'data-opl-font-step' ), 10 );
+			var at = sizes.indexOf( current() );
+			apply( 0 === step ? base : sizes[ Math.min( sizes.length - 1, Math.max( 0, ( at < 0 ? sizes.indexOf( base ) : at ) + step ) ) ] );
+		} );
+		box.hidden = false;
+		apply( current() );
 	}
 
 	if ( document.readyState === 'loading' ) {

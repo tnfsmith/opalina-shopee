@@ -21,6 +21,7 @@ use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Support\Money;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -63,10 +64,41 @@ final class Admin {
 			AiPage::SLUG             => [ 'Cấu hình AI', Caps::MANAGE, [ new AiPage( $this->plugin ), 'render' ] ],
 			self::SLUG . '-settings' => [ 'Cài đặt', Caps::MANAGE, [ new SettingsPage( $this->plugin ), 'render' ] ],
 		];
+		$open          = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
+		$counts        = ( new MenuBadges( $this->plugin ) )->counts( $open );
 		$this->hooks[] = (string) add_menu_page( 'Shopee Sync', 'Shopee Sync', Caps::VIEW_REPORTS, self::SLUG, $pages[ self::SLUG ][2], 'dashicons-store', 56 );
 		foreach ( $pages as $slug => $page ) {
-			$this->hooks[] = (string) add_submenu_page( self::SLUG, $page[0] . ' – Shopee Sync', $page[0], $page[1], $slug, $page[2] );
+			$this->hooks[] = (string) add_submenu_page( self::SLUG, $page[0] . ' – Shopee Sync', $page[0] . MenuBadges::bubble( $counts[ $slug ] ?? 0 ), $page[1], $slug, $page[2] );
 		}
+		self::top_bubble( (int) array_sum( $counts ) );
+		foreach ( $this->hooks as $hook ) {
+			add_action( 'load-' . $hook, [ $this, 'load' ] );
+		}
+	}
+
+	/**
+	 * The count on the top menu item. Added after the item exists: WordPress names the hooks of the pages after the
+	 * title of the top item, so the title itself must not change with the count.
+	 */
+	private static function top_bubble( int $count ): void {
+		global $menu;
+		foreach ( is_array( $menu ) && $count > 0 ? $menu : [] as $i => $item ) {
+			if ( isset( $item[2] ) && self::SLUG === $item[2] ) {
+				$menu[ $i ][0] .= MenuBadges::bubble( $count ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- thêm số vào menu, như WordPress làm với bình luận.
+			}
+		}
+	}
+
+	/** On the plugin's own pages numbers read the Vietnamese way, whatever the language of the user. */
+	public function load(): void {
+		add_filter(
+			'number_format_i18n',
+			static function ( $formatted, $number, $decimals ) {
+				return Money::number( (float) $number, (int) $decimals );
+			},
+			10,
+			3
+		);
 	}
 
 	public function assets( string $hook ): void {
@@ -83,8 +115,10 @@ final class Admin {
 		}
 		foreach ( $this->plugin->notifier()->all() as $type => $alert ) {
 			printf(
-				'<div class="notice notice-warning"><p><strong>Opalina Shopee Sync:</strong> %1$s <a href="%2$s">Ẩn</a></p></div>',
+				'<div class="notice notice-%1$s opl-notice"><p><strong>Opalina Shopee Sync:</strong> %2$s</p><p><a class="button button-primary button-small" href="%3$s">Xem</a> <a class="button button-small" href="%4$s">Ẩn</a></p></div>',
+				'ads_advice' === $type ? 'info' : 'warning',
 				esc_html( $alert['message'] ),
+				esc_url( self::alert_url( (string) $type ) ),
 				esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=opl_shopee_dismiss_alert&type=' . rawurlencode( (string) $type ) ), 'opl_shopee_dismiss_alert' ) )
 			);
 		}
@@ -92,6 +126,17 @@ final class Admin {
 		if ( Plugin::legacy_active() && ( ! $screen || false !== strpos( (string) $screen->id, self::SLUG ) || 'plugins' === $screen->id ) ) {
 			echo '<div class="notice notice-error"><p><strong>Opalina Shopee Sync:</strong> snippet cũ "Opalina Shopee Reports" vẫn đang bật. Hãy tắt snippet đó (Code Snippets / functions.php). Đồng bộ đang tạm dừng để hai bên không cùng làm mới token Shopee.</p></div>';
 		}
+	}
+
+	/** The page an alert is about. */
+	public static function alert_url( string $type ): string {
+		if ( in_array( $type, [ 'ads_advice', 'ads_write' ], true ) ) {
+			return Html::url( AdsPage::SLUG, [ 'view' => 'advice' ] );
+		}
+		if ( 0 === strpos( $type, 'job_' ) ) {
+			return Html::url( self::SLUG . '-sync' );
+		}
+		return Html::url( MenuBadges::ALERTS[ $type ] ?? self::SLUG . '-sync' );
 	}
 
 	/**

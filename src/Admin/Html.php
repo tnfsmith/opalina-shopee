@@ -93,11 +93,17 @@ final class Html {
 		return add_query_arg( array_merge( [ 'page' => $page ], $args ), admin_url( 'admin.php' ) );
 	}
 
+	/** Cỡ chữ mặc định và các mức người dùng chọn được, tính bằng px. */
+	const FONT_SIZES = [ 13, 14, 15, 16, 18, 20 ];
+	const FONT_SIZE  = 15;
+
 	public static function page_start( string $title, string $subtitle = '' ): void {
-		echo '<div class="wrap opl-shopee"><h1 class="wp-heading-inline">' . esc_html( $title ) . '</h1>';
+		echo '<div class="wrap opl-shopee"><script>try{var s=parseInt(localStorage.getItem("oplShopeeFont"),10);if(s>=12&&s<=24){document.currentScript.parentNode.style.setProperty("--opl-fs",s+"px")}}catch(e){}</script>';
+		echo '<h1 class="wp-heading-inline">' . esc_html( $title ) . '</h1>';
 		if ( '' !== $subtitle ) {
 			echo ' <span class="opl-subtitle">' . esc_html( $subtitle ) . '</span>';
 		}
+		echo '<span class="opl-font" role="group" aria-label="Cỡ chữ" data-opl-font="' . esc_attr( implode( ',', self::FONT_SIZES ) ) . '" data-opl-font-default="' . (int) self::FONT_SIZE . '" hidden><button type="button" class="button button-small" data-opl-font-step="-1" title="Chữ nhỏ hơn">A−</button><button type="button" class="button button-small" data-opl-font-step="0" title="Cỡ chữ mặc định">A</button><button type="button" class="button button-small" data-opl-font-step="1" title="Chữ to hơn">A+</button></span>';
 		echo '<hr class="wp-header-end">';
 		Notice::render();
 	}

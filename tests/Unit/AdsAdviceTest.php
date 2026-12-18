@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Ads\AdsFit;
 use Opalina\ShopeeSync\Ads\AdsImport;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsPromos;
+use Opalina\ShopeeSync\Ads\AdsProse;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
@@ -367,6 +368,67 @@ final class AdsAdviceTest extends TestCase {
 		$short = AdsAdvisor::pack( $dossier, 6000 );
 		$this->assertLessThanOrEqual( 12000, mb_strlen( $short ) );
 		$this->assertArrayHasKey( '900', json_decode( $short, true )['products'], 'Sản phẩm có chiến dịch luôn được giữ.' );
+	}
+
+	public function test_evidence_reads_like_words(): void {
+		$dossier = [
+			'shop'     => [
+				'kept_share'        => 0.405,
+				'd28'               => [ 'orders' => 7 ],
+				'cancellations_90d' => [
+					[
+						'by'      => 'buyer',
+						'reason'  => 'Need to Modify Order',
+						'orders'  => 41,
+						'revenue' => 203464657,
+					],
+				],
+				'repeat_cancellers' => [
+					'accounts' => 9,
+					'orders'   => 44,
+					'revenue'  => 155486375,
+				],
+			],
+			'products' => [
+				900 => [
+					'name'   => 'Nhẫn Garnet',
+					'ads_28' => [ 'orders' => 3 ],
+				],
+			],
+		];
+		$this->assertSame( 'Cả shop · Đơn bị hủy 90 ngày · lý do "Need to Modify Order" · số đơn: 41', AdsEvidence::explain( $dossier, 'shop.cancellations_90d.0.orders' ) );
+		$this->assertSame( 'Cả shop · Đơn bị hủy 90 ngày · lý do "Need to Modify Order" · giá trị: 203.464.657 ₫', AdsEvidence::explain( $dossier, 'shop.cancellations_90d.0.revenue' ) );
+		$this->assertSame( 'Cả shop · Tài khoản đặt rồi hủy liên tục · số đơn: 44', AdsEvidence::explain( $dossier, 'shop.repeat_cancellers.orders' ) );
+		$this->assertSame( 'Cả shop · 28 ngày qua · đơn từ quảng cáo: 7', AdsEvidence::explain( $dossier, 'shop.d28.orders' ) );
+		$this->assertSame( 'Sản phẩm "Nhẫn Garnet" · quảng cáo 28 ngày · đơn từ quảng cáo: 3', AdsEvidence::explain( $dossier, 'products.900.ads_28.orders' ) );
+		$this->assertSame( 'Cả shop · phần tiền đơn không bị hủy: 0,41', AdsEvidence::explain( $dossier, 'shop.kept_share' ) );
+		$this->assertSame( '3.271.428 ₫', AdsEvidence::show( 3271428, '₫' ) );
+	}
+
+	public function test_ai_prose_is_tidied(): void {
+		$names = [
+			200837424  => 'Bông tai Moissanite 4li',
+			2456789012 => 'Dây chuyền ngọc trai',
+		];
+		$this->assertSame(
+			'Dừng chiến dịch “Bông tai Moissanite 4li” vì đã tiêu 11.690.005 đồng, trước 24/12/2026.',
+			AdsProse::tidy( 'Dừng chiến dịch 200837424 vì đã tiêu 11690005 đồng, trước 2026-12-24.', $names )
+		);
+		$this->assertSame( 'Sản phẩm 200837424 (Bông tai) bán 1.250.000₫.', AdsProse::tidy( 'Sản phẩm 200837424 (Bông tai) bán 1250000₫.', $names ), 'Đã có tên trong ngoặc thì giữ số.' );
+		$this->assertSame( 'Còn phần tiền đơn không bị hủy 0,405, ROAS hòa vốn thấp nhất có thể (kể cả giá vốn bằng 0) 4,29.', AdsProse::tidy( 'Còn kept_share 0,405, break_even_roas_at_least 4,29.', $names ) );
+		$this->assertSame( 'Đơn 2512047ABCDEF và năm 2027 giữ nguyên, 99 đồng cũng vậy, unknown_key cũng vậy.', AdsProse::tidy( 'Đơn 2512047ABCDEF và năm 2027 giữ nguyên, 99 đồng cũng vậy, unknown_key cũng vậy.', $names ) );
+		$this->assertSame(
+			[
+				900       => 'Nhẫn',
+				200837424 => 'Bông tai',
+			],
+			AdsProse::names(
+				[
+					'products'  => [ 900 => [ 'name' => 'Nhẫn' ] ],
+					'campaigns' => [ 200837424 => [ 'name' => 'Bông tai' ] ],
+				]
+			)
+		);
 	}
 
 	public function test_the_instructions_name_every_action(): void {

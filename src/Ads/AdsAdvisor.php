@@ -124,11 +124,13 @@ final class AdsAdvisor {
 		return 3 * AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout();
 	}
 
-	/** Tell the owner once a day that there is something to decide. */
+	/** Tell the owner the analysis is ready; an email only when there is something to decide. */
 	public static function announce( Plugin $plugin, int $count, int $now ): void {
-		if ( $count > 0 ) {
-			$plugin->notifier()->alert( 'ads_advice', 'Có đề xuất quảng cáo Shopee mới ngày ' . Time::format( $now, 'd/m/Y' ) . '. Xem và duyệt ở Shopee Sync → Quảng cáo → Đề xuất.' );
-		}
+		$plugin->notifier()->alert(
+			'ads_advice',
+			'AI đã phân tích xong quảng cáo Shopee lúc ' . Time::format( $now, 'H:i d/m/Y' ) . ( $count > 0 ? ': ' . $count . ' đề xuất mới chờ duyệt' : ': không có đề xuất mới, xem nhận xét' ) . ' ở Shopee Sync → Quảng cáo → Đề xuất.',
+			$count > 0
+		);
 	}
 
 	/** What the AI is told before the data. */

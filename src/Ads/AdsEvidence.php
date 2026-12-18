@@ -9,6 +9,8 @@
 
 namespace Opalina\ShopeeSync\Ads;
 
+use Opalina\ShopeeSync\Support\Money;
+
 defined( 'ABSPATH' ) || exit;
 
 final class AdsEvidence {
@@ -17,28 +19,46 @@ final class AdsEvidence {
 
 	/** Phần của hồ sơ, hoặc kỳ số liệu => cách gọi. */
 	const PLACES = [
-		'shop'          => 'Cả shop',
-		'account'       => 'Tài khoản quảng cáo',
-		'limits'        => 'Hạn mức',
-		'months'        => 'Tháng',
-		'weekdays'      => 'Theo thứ trong tuần',
-		'sale_days'     => 'Theo ngày sale của sàn',
-		'hours'         => 'Khung giờ',
-		'lines'         => 'Dòng hàng',
-		'd7'            => '7 ngày qua',
-		'd28'           => '28 ngày qua',
-		'closed14'      => '14 ngày đã chốt số',
-		'd90'           => '90 ngày qua',
-		'all'           => 'từ đầu',
-		'ads_28'        => 'quảng cáo 28 ngày',
-		'ads_90'        => 'quảng cáo 90 ngày',
-		'ads_all'       => 'quảng cáo từ đầu',
-		'ads_old'       => 'quảng cáo trước đó (từ tệp)',
-		'inside'        => 'trong chương trình của Shopee',
-		'outside'       => 'ngoài chương trình',
-		'weeks'         => 'tuần từ',
-		'shopee_roas'   => 'ROAS Shopee gợi ý',
-		'shopee_budget' => 'ngân sách Shopee gợi ý',
+		'shop'              => 'Cả shop',
+		'account'           => 'Tài khoản quảng cáo',
+		'limits'            => 'Hạn mức',
+		'months'            => 'Tháng',
+		'weekdays'          => 'Theo thứ trong tuần',
+		'sale_days'         => 'Theo ngày sale của sàn',
+		'hours'             => 'Khung giờ',
+		'lines'             => 'Dòng hàng',
+		'd7'                => '7 ngày qua',
+		'd28'               => '28 ngày qua',
+		'closed14'          => '14 ngày đã chốt số',
+		'd90'               => '90 ngày qua',
+		'all'               => 'từ đầu',
+		'ads_28'            => 'quảng cáo 28 ngày',
+		'ads_90'            => 'quảng cáo 90 ngày',
+		'ads_all'           => 'quảng cáo từ đầu',
+		'ads_old'           => 'quảng cáo trước đó (từ tệp)',
+		'inside'            => 'trong chương trình của Shopee',
+		'outside'           => 'ngoài chương trình',
+		'weeks'             => 'tuần từ',
+		'shopee_roas'       => 'ROAS Shopee gợi ý',
+		'shopee_budget'     => 'ngân sách Shopee gợi ý',
+		'cancellations_90d' => 'Đơn bị hủy 90 ngày',
+		'repeat_cancellers' => 'Tài khoản đặt rồi hủy liên tục',
+		'promotions'        => 'Khuyến mãi',
+		'gift_days'         => 'Dịp tặng quà',
+		'listing'           => 'Trang bán trên Shopee',
+		'lifetime'          => 'cả đời chiến dịch',
+		'phases'            => 'giai đoạn',
+		'market'            => 'Thị trường',
+	];
+
+	/** Các kỳ số liệu quảng cáo: ở đó "orders" là đơn từ quảng cáo, ngoài đó chỉ là số đơn. */
+	const AD_PERIODS = [ 'd7', 'd28', 'closed14', 'd90', 'all', 'ads_28', 'ads_90', 'ads_all', 'ads_old', 'weeks', 'inside', 'outside', 'lifetime', 'phases' ];
+
+	/** Tên của một con số khi không nằm trong kỳ số liệu quảng cáo. */
+	const PLAIN_NAMES = [
+		'orders'  => [ 'số đơn', '' ],
+		'revenue' => [ 'giá trị', '₫' ],
+		'sales'   => [ 'doanh số', '₫' ],
 	];
 
 	/** Không cần nói ra. */
@@ -103,6 +123,34 @@ final class AdsEvidence {
 		'min'                        => [ 'thấp nhất', '₫' ],
 		'suggested'                  => [ 'nên dùng', '₫' ],
 		'max'                        => [ 'cao nhất', '₫' ],
+		'accounts'                   => [ 'số tài khoản', '' ],
+		'revenue'                    => [ 'giá trị', '₫' ],
+		'reason'                     => [ 'lý do', '' ],
+		'kept_share'                 => [ 'phần tiền đơn không bị hủy', '' ],
+		'kept_share_by_orders'       => [ 'phần số đơn không bị hủy', '' ],
+		'paid_out_share'             => [ 'phần Shopee trả về trên giá bán', '' ],
+		'break_even_roas_at_least'   => [ 'ROAS hòa vốn thấp nhất có thể (kể cả giá vốn bằng 0)', '' ],
+		'goods_share'                => [ 'phần giá vốn trên giá bán', '' ],
+		'packing_share'              => [ 'phần đóng gói trên giá bán', '' ],
+		'margin'                     => [ 'phần lãi trên giá bán', '' ],
+		'loses_without_ads'          => [ 'lỗ kể cả không quảng cáo', '' ],
+		'auto_raise_on_sale_days'    => [ 'Shopee tự tăng ngân sách ngày sale', '' ],
+		'auto_top_up'                => [ 'tự nạp tiền', '' ],
+		'shop_wide_gmv_max'          => [ 'GMV Max toàn shop', '' ],
+		'first_day'                  => [ 'ngày đầu chạy', '' ],
+		'last_day'                   => [ 'ngày cuối có số', '' ],
+		'learning_days'              => [ 'số ngày học của Shopee', '' ],
+		'max_change_percent'         => [ 'mức đổi tối đa mỗi lần (%)', '' ],
+		'likes'                      => [ 'lượt thích', '' ],
+		'item_count'                 => [ 'số sản phẩm', '' ],
+		'status'                     => [ 'trạng thái', '' ],
+		'images'                     => [ 'số ảnh', '' ],
+		'has_video'                  => [ 'có video', '' ],
+		'title_length'               => [ 'độ dài tên (ký tự)', '' ],
+		'description_length'         => [ 'độ dài mô tả (ký tự)', '' ],
+		'conversion'                 => [ 'tỷ lệ mua trên lượt xem', '%' ],
+		'shop_conversion'            => [ 'tỷ lệ mua trung bình của shop', '%' ],
+		'price_median'               => [ 'giá giữa của đối thủ', '₫' ],
 	];
 
 	/** Số nhỏ hơn chừng này thường là số ngày, số bước, không phải số liệu. */
@@ -165,19 +213,30 @@ final class AdsEvidence {
 		$out   = [];
 		$above = '';
 		foreach ( $keys as $i => $key ) {
+			$here = implode( '.', array_slice( $keys, 0, $i + 1 ) );
+			if ( ctype_digit( (string) $key ) && ! in_array( $above, [ 'campaigns', 'products', 'effect' ], true ) ) {
+				// Một dòng trong danh sách: gọi bằng tên hay lý do của dòng đó, không bằng số thứ tự.
+				$label = self::at( $dossier, $here . '.name' ) ?? self::at( $dossier, $here . '.reason' ) ?? self::at( $dossier, $here . '.day' );
+				if ( null !== $label ) {
+					$out[] = ( null !== self::at( $dossier, $here . '.reason' ) ? 'lý do ' : '' ) . '"' . mb_strimwidth( (string) $label, 0, 60, '…' ) . '"';
+				}
+				$above = $key;
+				continue;
+			}
 			if ( in_array( $above, [ 'campaigns', 'products', 'effect' ], true ) ) {
 				if ( in_array( (int) $key, $own, true ) ) {
 					$above = $key;
 					continue;
 				}
-				$name  = self::at( $dossier, implode( '.', array_slice( $keys, 0, $i + 1 ) ) . '.name' );
+				$name  = self::at( $dossier, $here . '.name' );
 				$out[] = ( 'campaigns' === $above ? 'Chiến dịch' : 'Sản phẩm' ) . ' "' . mb_strimwidth( (string) $name, 0, 60, '…' ) . '"';
 			} elseif ( ! in_array( $key, self::SILENT, true ) ) {
 				$out[] = self::PLACES[ $key ] ?? $key;
 			}
 			$above = $key;
 		}
-		[ $name, $unit ] = self::NAMES[ $last ] ?? [ str_replace( '_', ' ', $last ), '' ];
+		$ads             = (bool) array_intersect( $keys, self::AD_PERIODS );
+		[ $name, $unit ] = ( $ads ? null : self::PLAIN_NAMES[ $last ] ?? null ) ?? self::NAMES[ $last ] ?? [ str_replace( '_', ' ', $last ), '' ];
 		$text            = implode( ' · ', array_merge( $out, [ $name . ': ' . self::show( self::at( $dossier, $path ), $unit ) ] ) );
 		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
 	}
@@ -195,7 +254,7 @@ final class AdsEvidence {
 		if ( is_string( $value ) ) {
 			return $value;
 		}
-		return number_format_i18n( $value, is_float( $value ) && floor( $value ) !== $value ? 2 : 0 ) . ( '₫' === $unit ? ' ₫' : $unit );
+		return Money::number( $value ) . ( '₫' === $unit ? ' ₫' : $unit );
 	}
 
 	/**
