@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.24.0] – chờ phát hành
+## [0.24.0] – beta
 
 Tab Đề xuất của quảng cáo nói rõ làm gì với từng chiến dịch, nên chạy món nào; lấy phiếu gửi hàng của đơn Shopee về website.
 
