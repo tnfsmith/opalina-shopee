@@ -11,9 +11,11 @@
  */
 
 use Opalina\ShopeeSync\Admin\Admin;
+use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
 use Opalina\ShopeeSync\Admin\Pages\SettingsPage;
 use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
+use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -320,6 +322,22 @@ opl_smoke_post( 'stock_select', [ 'op' => 'remove', 'models' => [ '600:11' ] ] )
 opl_smoke_is( '1', $wpdb->get_var( "SELECT COUNT(*) FROM {$prefix}stock_sync" ), 'Bỏ chọn 1 SKU' );
 opl_smoke_post( 'stock_settings', [ 'turn_off' => '1' ] );
 opl_smoke_is( false, $settings->get( 'stock_sync' ), 'Đã tắt' );
+
+/* ---------- Phiếu in đơn hàng: cột tải PDF, chỉ khi bật ---------- */
+
+$order_sn = (string) $wpdb->get_var( "SELECT order_sn FROM {$prefix}orders ORDER BY create_time DESC LIMIT 1" );
+opl_smoke_is( true, '' !== $order_sn, 'Có đơn để thử phiếu in' );
+$html = opl_smoke_page( new OrdersPage( $plugin ) );
+opl_smoke_is( false, false !== strpos( $html, 'Tải PDF' ), 'Chưa bật thì trang Đơn hàng không có cột Phiếu in' );
+opl_smoke_is( true, false !== strpos( $html, 'Phiếu in đơn hàng' ) && false !== strpos( $html, 'Bật ở trang Cài đặt' ), 'Thanh dữ liệu chỉ chỗ bật phiếu in' );
+$settings->update( [ 'waybills' => true ] );
+( new WaybillRepository() )->keep( Plugin::instance()->report_shop_id(), $order_sn, "%PDF-1.4\nsmoke", 'NORMAL_AIR_WAYBILL', time() );
+$html = opl_smoke_page( new OrdersPage( $plugin ) );
+opl_smoke_is( true, false !== strpos( $html, '>Phiếu in<' ) && false !== strpos( $html, 'Tải PDF' ) && false !== strpos( $html, 'opl_shopee_waybill' ), 'Bật rồi thì có nút Tải PDF' );
+opl_smoke_is( "%PDF-1.4\nsmoke", ( new WaybillRepository() )->file( Plugin::instance()->report_shop_id(), $order_sn, time() ), 'Đọc lại được phiếu đã mã hóa' );
+$html = opl_smoke_page( new SettingsPage( $plugin ) );
+opl_smoke_is( true, false !== strpos( $html, 'settings[waybills]' ), 'Trang Cài đặt có công tắc phiếu in' );
+$settings->update( [ 'waybills' => false ] );
 
 /* ---------- Thẻ Cập nhật plugin (không có mạng) ---------- */
 

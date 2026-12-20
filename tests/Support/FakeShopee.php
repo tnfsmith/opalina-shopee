@@ -29,7 +29,7 @@ final class FakeShopee {
 	private $handler;
 
 	/**
-	 * @param callable $handler fn( path, params, method ): decoded JSON body. params = query (GET) or JSON body (POST).
+	 * @param callable $handler fn( path, params, method ): decoded JSON body, or a string sent as it is. params = query (GET) or JSON body (POST).
 	 */
 	public function __construct( callable $handler ) {
 		$this->handler = $handler;
@@ -71,7 +71,8 @@ final class FakeShopee {
 			'path'   => $path,
 			'params' => $params,
 		];
-		return [ 200, (string) json_encode( call_user_func( $this->handler, $path, $params, $method ) ) ];
+		$answer = call_user_func( $this->handler, $path, $params, $method );
+		return [ 200, is_string( $answer ) ? $answer : (string) json_encode( $answer ) ]; // Chuỗi = tệp (PDF), gửi nguyên.
 	}
 
 	/**

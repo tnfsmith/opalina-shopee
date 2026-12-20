@@ -18,6 +18,13 @@ final class ShopApi {
 	/** Trường tùy chọn của get_order_detail (phù hợp shop Việt Nam). */
 	const ORDER_OPTIONAL_FIELDS = 'buyer_user_id,buyer_username,estimated_shipping_fee,recipient_address,actual_shipping_fee,note,note_update_time,item_list,pay_time,split_up,buyer_cancel_reason,cancel_by,cancel_reason,actual_shipping_fee_confirmed,fulfillment_flag,pickup_done_time,package_list,shipping_carrier,payment_method,total_amount,order_chargeable_weight_gram,return_request_due_date,payment_info';
 
+	/** Các bước in phiếu gửi hàng và trường Shopee nhận ở mỗi bước. */
+	const WAYBILL_STEPS = [
+		'get_shipping_document_parameter' => [ '/api/v2/logistics/get_shipping_document_parameter', [ 'order_sn', 'package_number' ] ],
+		'create_shipping_document'        => [ '/api/v2/logistics/create_shipping_document', [ 'order_sn', 'package_number', 'tracking_number', 'shipping_document_type' ] ],
+		'get_shipping_document_result'    => [ '/api/v2/logistics/get_shipping_document_result', [ 'order_sn', 'package_number', 'shipping_document_type' ] ],
+	];
+
 	/** Số giây giữa hai lần hỏi API quảng cáo: Shopee giới hạn riêng nhóm này và không công bố mức nào. */
 	const ADS_GAP = 1.0;
 
@@ -1040,6 +1047,98 @@ final class ShopApi {
 		);
 		foreach ( self::list_of( $data['response']['failure_list'] ?? [] ) as $row ) {
 			throw new ApiException( 'refused', is_scalar( $row['failed_reason'] ?? null ) ? (string) $row['failed_reason'] : 'không rõ lý do' );
+		}
+	}
+
+	/**
+	 * Tracking number of an order, once the shop has arranged the shipment. '' = not yet.
+	 *
+	 * @throws ApiException On API errors.
+	 */
+	public function tracking_number( string $order_sn, string $package_number = '' ): string {
+		$query = [ 'order_sn' => $order_sn ] + ( '' !== $package_number ? [ 'package_number' => $package_number ] : [] );
+		$data  = $this->get( '/api/v2/logistics/get_tracking_number', $query );
+		$value = $data['response']['tracking_number'] ?? '';
+		return is_scalar( $value ) ? trim( (string) $value ) : '';
+	}
+
+	/**
+	 * One step of printing the shipping label of one order: "get_shipping_document_parameter",
+	 * "create_shipping_document" or "get_shipping_document_result".
+	 *
+	 * @param array<string,string> $order order_sn, and package_number, tracking_number, shipping_document_type.
+	 * @return array<string,mixed> The order's line of result_list.
+	 * @throws ApiException On API errors, or when Shopee refuses this order.
+	 */
+	public function waybill_step( string $step, array $order ): array {
+		if ( ! isset( self::WAYBILL_STEPS[ $step ] ) ) {
+			throw new ApiException( 'bad_step', 'Bước in phiếu không hợp lệ.' );
+		}
+		[ $path, $keep ] = self::WAYBILL_STEPS[ $step ];
+		$data            = $this->waybill_call( $path, [ 'order_list' => [ self::filled( array_intersect_key( $order, array_flip( $keep ) ) ) ] ] );
+		$row             = self::list_of( is_array( $data ) ? ( $data['response']['result_list'] ?? [] ) : [] )[0] ?? [];
+		$fail            = is_scalar( $row['fail_error'] ?? null ) ? trim( (string) $row['fail_error'] ) : '';
+		if ( '' !== $fail ) {
+			throw new ApiException( $fail, is_scalar( $row['fail_message'] ?? null ) ? (string) $row['fail_message'] : '' );
+		}
+		return $row;
+	}
+
+	/**
+	 * The label as a PDF file.
+	 *
+	 * @param array<string,string> $order order_sn, and package_number.
+	 * @throws ApiException On API errors.
+	 */
+	public function waybill_file( array $order, string $type ): string {
+		$file = $this->waybill_call(
+			'/api/v2/logistics/download_shipping_document',
+			[
+				'shipping_document_type' => $type,
+				'order_list'             => [
+					self::filled(
+						array_intersect_key(
+							$order,
+							[
+								'order_sn'       => 1,
+								'package_number' => 1,
+							]
+						)
+					),
+				],
+			]
+		);
+		return is_string( $file ) ? $file : '';
+	}
+
+	/**
+	 * @param array<string,string> $fields Fields.
+	 * @return array<string,string> The ones with a value.
+	 */
+	private static function filled( array $fields ): array {
+		return array_filter(
+			$fields,
+			static function ( string $value ): bool {
+				return '' !== $value;
+			}
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $body Body.
+	 * @return array<string,mixed>|string
+	 * @throws ApiException On API errors.
+	 */
+	private function waybill_call( string $path, array $body ) {
+		$creds = $this->tokens->valid_credentials( $this->env );
+		try {
+			return $this->client->waybill( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+		} catch ( ApiException $e ) {
+			if ( ! $e->is_auth_error() ) {
+				throw $e;
+			}
+			$creds = $this->tokens->valid_credentials( $this->env, (string) $creds['access_token'] );
+			return $this->client->waybill( $path, $body, $this->shop_id, (string) $creds['access_token'] );
 		}
 	}
 

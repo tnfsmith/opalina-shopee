@@ -3,8 +3,9 @@
  * Low-level Shopee v2 HTTP client. Only paths in the whitelists below can be
  * called: read APIs, the stock (shop_write()), what is needed to list a new
  * product that the owner asked for (shop_write(), upload_image()), and the ad
- * settings the owner approved (ads_write()). Never orders, shipping, or the
- * prices of a product that is already on Shopee.
+ * settings the owner approved (ads_write()), and printing the shipping label of
+ * an order the shop has already arranged (waybill()). Never changes orders,
+ * shipping, or the prices of a product that is already on Shopee.
  *
  * @package OpalinaShopeeSync
  */
@@ -37,6 +38,7 @@ final class Client {
 		'/api/v2/product/get_brand_list',
 		'/api/v2/product/get_item_limit',
 		'/api/v2/logistics/get_channel_list',
+		'/api/v2/logistics/get_tracking_number',
 		'/api/v2/product/get_recommend_attribute',
 		'/api/v2/product/get_item_violation_info',
 		'/api/v2/ads/get_total_balance',
@@ -95,6 +97,19 @@ final class Client {
 	];
 
 	const ADS_ACTIONS = [ 'pause', 'resume', 'change_budget', 'change_roas_target' ];
+
+	/**
+	 * Phiếu gửi hàng (Sync\WaybillSync, chỉ khi bật ở Cài đặt): in lại phiếu của đơn shop đã chuẩn bị hàng. Không đổi
+	 * trạng thái đơn hay vận chuyển; mỗi đơn chỉ được có các trường dưới đây.
+	 */
+	const WAYBILL_PATHS = [
+		'/api/v2/logistics/get_shipping_document_parameter',
+		'/api/v2/logistics/create_shipping_document',
+		'/api/v2/logistics/get_shipping_document_result',
+		'/api/v2/logistics/download_shipping_document',
+	];
+
+	const WAYBILL_FIELDS = [ 'order_sn', 'package_number', 'tracking_number', 'shipping_document_type' ];
 
 	/** Tải ảnh lên (public, multipart). */
 	const UPLOAD_PATH = '/api/v2/media_space/upload_image';
@@ -223,6 +238,48 @@ final class Client {
 			throw new SyncException( 'Thiếu mã chống gửi trùng cho quảng cáo.' );
 		}
 		return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token, 0 );
+	}
+
+	/**
+	 * One step of printing a shipping label. The download returns the file itself.
+	 *
+	 * @param array<string,mixed> $body order_list, and shipping_document_type for the download.
+	 * @return array<string,mixed>|string JSON answer, or the bytes of the file for the download.
+	 * @throws SyncException When the path or a field is not allowed.
+	 * @throws ApiException On API errors.
+	 */
+	public function waybill( string $path, array $body, int $shop_id, string $access_token ) {
+		if ( ! in_array( $path, self::WAYBILL_PATHS, true ) ) {
+			throw new SyncException( 'API không nằm trong danh sách in phiếu được phép.' );
+		}
+		$extra = array_diff( array_keys( $body ), [ 'order_list', 'shipping_document_type' ] );
+		foreach ( (array) ( $body['order_list'] ?? [] ) as $order ) {
+			$extra = array_merge( $extra, array_diff( array_keys( (array) $order ), self::WAYBILL_FIELDS ) );
+		}
+		if ( $extra || empty( $body['order_list'] ) ) {
+			throw new SyncException( 'Không được phép gửi trường này khi in phiếu: ' . implode( ', ', $extra ) . '.' );
+		}
+		if ( '/api/v2/logistics/download_shipping_document' !== $path ) {
+			return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token );
+		}
+		if ( $shop_id < 1 || '' === $access_token ) {
+			throw new SyncException( 'Shop chưa được kết nối.' );
+		}
+		$ts     = time();
+		$query  = [
+			'partner_id'   => $this->partner_id,
+			'timestamp'    => $ts,
+			'access_token' => $access_token,
+			'shop_id'      => $shop_id,
+			'sign'         => Signer::sign( $this->partner_id, $path, $ts, $this->partner_key, $access_token, (string) $shop_id ),
+		];
+		$result = call_user_func( $this->transport, 'POST', Environment::api_host( $this->env ) . $path . '?' . self::build_query( $query ), self::json( $body ), 'application/json' );
+		$raw    = (string) $result[1];
+		if ( 0 === strpos( ltrim( substr( $raw, 0, 16 ) ), '%PDF' ) && (int) $result[0] >= 200 && (int) $result[0] < 300 ) {
+			return $raw;
+		}
+		self::decode( (int) $result[0], $raw ); // Lỗi của Shopee là JSON: báo đúng lỗi đó.
+		throw new ApiException( 'not_pdf', 'Shopee không trả tệp PDF của phiếu.', '', (int) $result[0] );
 	}
 
 	/**

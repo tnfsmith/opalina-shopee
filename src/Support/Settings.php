@@ -36,6 +36,7 @@ final class Settings {
 		'close_webhook_url'        => '',
 		'close_webhook_on_close'   => false,
 		'stock_sync'               => false,
+		'waybills'                 => false,
 		'stock_buffer'             => 0,
 		'catalog_template'         => 0,
 		'shopee_price'             => 'sale',
@@ -122,6 +123,7 @@ final class Settings {
 		$out['close_webhook_url']        = CloseWebhook::sanitize_url( $v['close_webhook_url'] ?? '' );
 		$out['close_webhook_on_close']   = ! empty( $v['close_webhook_on_close'] );
 		$out['stock_sync']               = ! empty( $v['stock_sync'] );
+		$out['waybills']                 = ! empty( $v['waybills'] );
 		$out['stock_buffer']             = max( 0, min( 999, (int) ( $v['stock_buffer'] ?? 0 ) ) );
 		$out['catalog_template']         = max( 0, (int) ( $v['catalog_template'] ?? 0 ) );
 		$out['shopee_price']             = 'regular' === ( $v['shopee_price'] ?? '' ) ? 'regular' : 'sale';

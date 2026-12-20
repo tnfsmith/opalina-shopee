@@ -36,6 +36,9 @@ final class OrdersPage extends BasePage {
 		$range = Html::range();
 		Html::date_filter( self::SLUG, $range );
 		$table = new OrdersTable( $this->queries(), $range, self::SLUG, 'order', 'orders' );
+		if ( $this->plugin->settings()->get( 'waybills' ) ) {
+			$table->with_waybills( $this->plugin->report_shop_id() );
+		}
 		$table->prepare_items();
 		echo '<form method="get">';
 		$table->hidden_fields();

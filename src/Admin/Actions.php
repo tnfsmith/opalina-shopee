@@ -22,6 +22,7 @@ use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Export\Xlsx;
+use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
@@ -48,7 +49,7 @@ final class Actions extends FormHandler {
 	];
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'refresh', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'refresh', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update', 'waybill' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -116,6 +117,7 @@ final class Actions extends FormHandler {
 			'buyer_retention_months'   => (int) ( $raw['buyer_retention_months'] ?? 0 ),
 			'log_retention_days'       => (int) ( $raw['log_retention_days'] ?? 30 ),
 			'delete_data_on_uninstall' => ! empty( $raw['delete_data_on_uninstall'] ),
+			'waybills'                 => ! empty( $raw['waybills'] ),
 		];
 		$this->plugin->settings()->update( $values );
 		delete_transient( Scheduler::CHECK_TRANSIENT );
@@ -310,6 +312,41 @@ final class Actions extends FormHandler {
 		$filename = 'shopee-' . self::EXPORT_TYPES[ $type ] . ( 'products' === $type ? '-' . gmdate( 'Ymd' ) : '-' . $from . '_' . $to ) . '.csv';
 		Csv::stream( $filename, ( new Queries( $shop_id ) )->export( $type, $from_ts, $to_ts, $with_buyer ) );
 		exit;
+	}
+
+	/** Tải phiếu gửi hàng (PDF) của một đơn: có tên, SĐT, địa chỉ người nhận. */
+	public function waybill(): void {
+		if ( ! Caps::can_view_buyer() ) {
+			wp_die( 'Bạn không có quyền xem thông tin người mua.', 'Opalina Shopee Sync', [ 'response' => 403 ] );
+		}
+		$sn = isset( $_GET['sn'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', sanitize_text_field( wp_unslash( $_GET['sn'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- kiểm tra ngay dưới.
+		check_admin_referer( 'opl_shopee_waybill_' . $sn );
+		$pdf = '' === $sn ? '' : ( new WaybillRepository() )->file( $this->plugin->report_shop_id(), $sn, time() );
+		if ( '' === $pdf ) {
+			wp_die( 'Chưa có phiếu của đơn này, hoặc phiếu đã quá ' . (int) WaybillRepository::DAYS . ' ngày và đã xóa.', 'Opalina Shopee Sync', [ 'response' => 404 ] );
+		}
+		$this->plugin->logger()->info( 'waybills', 'Người dùng #' . get_current_user_id() . ' tải phiếu gửi hàng đơn ' . $sn . '.' );
+		Download::clean_buffers();
+		nocache_headers();
+		header( 'Content-Type: application/pdf' );
+		header( 'Content-Disposition: attachment; filename="phieu-gui-hang-' . $sn . '.pdf"' );
+		header( 'Content-Length: ' . strlen( $pdf ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo $pdf; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- nội dung file nhị phân.
+		exit;
+	}
+
+	public static function waybill_url( string $order_sn ): string {
+		return wp_nonce_url(
+			add_query_arg(
+				[
+					'action' => 'opl_shopee_waybill',
+					'sn'     => $order_sn,
+				],
+				admin_url( 'admin-post.php' )
+			),
+			'opl_shopee_waybill_' . $order_sn
+		);
 	}
 
 	public static function export_url( string $type, string $from, string $to, bool $buyer = false ): string {

@@ -7,13 +7,26 @@
 
 namespace Opalina\ShopeeSync\Admin\Tables;
 
+use Opalina\ShopeeSync\Admin\Actions;
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Reports\Queries;
 
 defined( 'ABSPATH' ) || exit;
 
 final class OrdersTable extends BaseTable {
+
+	/** @var int|null Shop whose shipping labels are shown; null = column hidden. */
+	private $waybill_shop;
+
+	/** @var array<string,array{status:string,error:string,tries:int,bytes:int,fetched_at:int,expires_at:int}> */
+	private $waybills = [];
+
+	/** Show the "Phiếu in" column (labels kept for this shop). Only for people who may see buyers. */
+	public function with_waybills( int $shop_id ): void {
+		$this->waybill_shop = Caps::can_view_buyer() ? $shop_id : null;
+	}
 
 	public function get_columns() {
 		$columns = [
@@ -30,6 +43,9 @@ final class OrdersTable extends BaseTable {
 		}
 		$columns['shipping_carrier'] = 'Vận chuyển';
 		$columns['payment_method']   = 'Thanh toán';
+		if ( null !== $this->waybill_shop ) {
+			$columns['waybill'] = 'Phiếu in';
+		}
 		return $columns;
 	}
 
@@ -50,6 +66,9 @@ final class OrdersTable extends BaseTable {
 		$args                 = $this->request_args();
 		$args['search_buyer'] = Caps::can_view_buyer();
 		$this->set_result( $this->queries->orders( $args ), (int) $args['per_page'] );
+		if ( null !== $this->waybill_shop ) {
+			$this->waybills = ( new WaybillRepository() )->states( $this->waybill_shop, array_column( (array) $this->items, 'order_sn' ) );
+		}
 	}
 
 	protected function extra_tablenav( $which ) {
@@ -131,5 +150,29 @@ final class OrdersTable extends BaseTable {
 			]
 		);
 		return esc_html( implode( ' · ', $parts ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $item Row.
+	 */
+	protected function column_waybill( $item ): string {
+		$sn    = (string) $item['order_sn'];
+		$state = $this->waybills[ $sn ] ?? null;
+		if ( null === $state ) {
+			$fresh = (int) $item['create_time'] >= time() - WaybillRepository::DAYS * DAY_IN_SECONDS;
+			return $fresh && in_array( (string) $item['order_status'], WaybillRepository::PRINTABLE, true ) ? '<span class="opl-muted">Đang chờ lấy</span>' : '';
+		}
+		if ( WaybillRepository::READY === $state['status'] ) {
+			if ( $state['expires_at'] <= time() ) {
+				return '<span class="opl-muted">Đã xóa sau ' . (int) WaybillRepository::DAYS . ' ngày</span>';
+			}
+			return '<a class="button button-small" href="' . esc_url( Actions::waybill_url( $sn ) ) . '">Tải PDF</a><br><small class="opl-muted">Giữ đến ' . esc_html( wp_date( 'd/m/Y', $state['expires_at'] ) ) . '</small>';
+		}
+		[ $label, $tone ] = WaybillRepository::STATUSES[ $state['status'] ] ?? [ $state['status'], 'muted' ];
+		$html             = Html::badge( $label, $tone );
+		if ( WaybillRepository::ERROR === $state['status'] && '' !== $state['error'] ) {
+			$html .= '<br><small class="opl-muted">' . esc_html( $state['error'] ) . '</small>';
+		}
+		return $html;
 	}
 }

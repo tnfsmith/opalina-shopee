@@ -44,6 +44,7 @@ final class Scheduler {
 	const H_ADS_BACKFILL     = 'opl_shopee_ads_backfill';
 	const H_ADS_EXTRAS       = 'opl_shopee_ads_extras';
 	const H_ADS_ADVICE       = 'opl_shopee_ads_advice';
+	const H_WAYBILLS         = 'opl_shopee_waybills';
 
 	/** Hook định kỳ => khóa cài đặt (phút) hoặc số phút cố định. */
 	const RECURRING = [
@@ -56,6 +57,7 @@ final class Scheduler {
 		self::H_MAINTENANCE   => 1440,
 		self::H_ACCOUNTING    => 30,
 		self::H_ADS           => 60,
+		self::H_WAYBILLS      => 30,
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
@@ -80,6 +82,7 @@ final class Scheduler {
 		self::H_ADS_BACKFILL     => 'Quảng cáo (lịch sử 6 tháng)',
 		self::H_ADS_EXTRAS       => 'Quảng cáo (sự kiện, gợi ý của Shopee)',
 		self::H_ADS_ADVICE       => 'Quảng cáo (AI phân tích)',
+		self::H_WAYBILLS         => 'Phiếu in đơn hàng',
 	];
 
 	/** Tên ngắn dùng cho WP-CLI / nút "Chạy ngay". */
@@ -102,6 +105,7 @@ final class Scheduler {
 		'ads-backfill'     => self::H_ADS_BACKFILL,
 		'ads-extras'       => self::H_ADS_EXTRAS,
 		'ads-advice'       => self::H_ADS_ADVICE,
+		'waybills'         => self::H_WAYBILLS,
 	];
 
 	const STATUS_PREFIX    = 'opl_shopee_job_';
@@ -175,7 +179,8 @@ final class Scheduler {
 		$i       = 0;
 		foreach ( self::RECURRING as $hook => $setting ) {
 			++$i;
-			$unused = self::H_ADS === $hook && ! $this->plugin->settings()->get( 'ads_sync' );
+			$unused = ( self::H_ADS === $hook && ! $this->plugin->settings()->get( 'ads_sync' ) )
+				|| ( self::H_WAYBILLS === $hook && ! $this->plugin->settings()->get( 'waybills' ) );
 			if ( $unused || ( $blocked && self::H_MAINTENANCE !== $hook ) ) {
 				if ( as_has_scheduled_action( $hook, null, self::GROUP ) ) {
 					as_unschedule_all_actions( $hook, [], self::GROUP );
@@ -413,6 +418,11 @@ final class Scheduler {
 				}
 				AdsAdvisor::run( $this->plugin, time() );
 				return true;
+			case self::H_WAYBILLS:
+				if ( ! $this->plugin->settings()->get( 'waybills' ) ) {
+					return true;
+				}
+				return ( new WaybillSync( $ctx ) )->run( $deadline );
 		}
 		throw new SyncException( 'Tác vụ không hợp lệ: ' . $hook );
 	}
