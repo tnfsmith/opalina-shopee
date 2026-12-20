@@ -287,7 +287,7 @@ add_filter( 'pre_http_request', [ $fake, 'http' ], 10, 3 );
 ( new Admin( $plugin ) )->register();
 $prefix  = $wpdb->prefix . 'opl_shopee_';
 $shop_id = $plugin->report_shop_id();
-opl_smoke_is( '9', get_option( 'opl_shopee_db_version' ), 'CSDL phiên bản 9' );
+opl_smoke_is( '10', get_option( 'opl_shopee_db_version' ), 'CSDL phiên bản 10' );
 
 /* ---------- Một shop nhỏ: 6 sản phẩm, 14 tháng đơn hàng ---------- */
 
