@@ -39,6 +39,9 @@ final class AdsAdviceView {
 
 	const SELLER_HOME = 'https://banhang.shopee.vn/portal/marketing/pas/index';
 
+	/** Trang sửa một sản phẩm trong Kênh Người bán. */
+	const SELLER_ITEM_URL = 'https://banhang.shopee.vn/portal/product/';
+
 	const TONES = [
 		AdviceGuard::PAUSE  => 'warn',
 		AdviceGuard::RESUME => 'ok',
@@ -348,9 +351,11 @@ final class AdsAdviceView {
 					]
 				);
 				echo '<tr><td class="opl-ads__name">' . AdsPage::picture( $row, $goods ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
-				echo '<a href="' . esc_url( $link ) . '"><strong>' . esc_html( mb_strimwidth( (string) $row['name'], 0, 90, '…' ) ) . '</strong></a><br>' . wp_kses_post( AdsPage::status( (string) $row['status'] ) ) . ' <span class="opl-muted">' . esc_html( AdsPage::budget( $row['budget'] ) . '/ngày' ) . '</span></td>';
-				echo '<td>' . ( $review ? '<span class="opl-plan__who">AI</span> ' . wp_kses_post( self::verdict( (string) ( $review['verdict'] ?? '' ), (string) $row['status'] ) ) : '' );
-				echo $rule && '' !== $rule['label'] ? '<br><span class="opl-plan__who">Quy tắc</span> ' . wp_kses_post( Html::badge( $rule['label'], $rule['tone'] ) ) : '';
+				echo '<a href="' . esc_url( $link ) . '"><strong>' . esc_html( mb_strimwidth( (string) $row['name'], 0, 90, '…' ) ) . '</strong></a><br>' . wp_kses_post( AdsPage::status( (string) $row['status'] ) ) . ' <span class="opl-muted">' . esc_html( AdsPage::budget( $row['budget'] ) . '/ngày' ) . '</span>';
+				echo '<br>' . AdsPage::seller_campaign( (int) $id ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- seller_campaign() trả HTML đã escape.
+				$said = self::verdict( (string) ( $review['verdict'] ?? '' ), (string) $row['status'] );
+				echo $review && '' !== $said ? '<div class="opl-plan__say">' . AdsPage::who_ai() . ' ' . $said . '</div>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+				echo $rule && '' !== $rule['label'] ? '<div class="opl-plan__say">' . AdsPage::who_rule() . ' ' . wp_kses_post( Html::badge( $rule['label'], $rule['tone'] ) ) . '</div>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 				echo '</td><td>';
 				if ( $review && '' !== (string) ( $review['do'] ?? '' ) ) {
 					echo '<strong>' . esc_html( $this->prose( $review['do'] ) ) . '</strong>';
@@ -374,19 +379,23 @@ final class AdsAdviceView {
 			foreach ( $old as $id => $row ) {
 				$review = $reviews[ $id ];
 				$line   = '' !== (string) ( $review['lesson'] ?? '' ) ? (string) $review['lesson'] : (string) ( $review['do'] ?? '' );
-				echo '<li><a href="' . esc_url(
-					Html::url(
-						AdsPage::SLUG,
-						[
-							'view' => 'campaign',
-							'id'   => $id,
-						]
-					)
-				) . '">' . esc_html( mb_strimwidth( (string) $row['name'], 0, 80, '…' ) ) . '</a> ' . wp_kses_post( self::verdict( (string) ( $review['verdict'] ?? '' ), (string) $row['status'] ) ) . ( '' !== $line ? ': ' . esc_html( $this->prose( $line ) ) : '' ) . '</li>';
+				$link   = Html::url(
+					AdsPage::SLUG,
+					[
+						'view' => 'campaign',
+						'id'   => $id,
+					]
+				);
+				$said   = AdsPage::seller_campaign( (int) $id ) . ' ' . AdsPage::who_ai() . ' ' . self::verdict( (string) ( $review['verdict'] ?? '' ), (string) $row['status'] );
+				echo '<li><a href="' . esc_url( $link ) . '">' . esc_html( mb_strimwidth( (string) $row['name'], 0, 80, '…' ) ) . '</a> ' . $said . ( '' !== $line ? ': ' . esc_html( $this->prose( $line ) ) : '' ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $said là HTML đã escape.
 			}
 			echo '</ul></details>';
 		}
-		echo '<p class="description">"AI" là nhận định của bản phân tích mới nhất; "Quy tắc" là plugin tự chấm theo 14 ngày Shopee đã chốt đơn, không dùng AI. Hai bên khác nhau thì đọc lý do ở Phân tích chi tiết.' . ( $live && ! $fresh ? ' Bấm Phân tích ngay để có việc cụ thể và ngày xem lại cho từng chiến dịch.' : '' ) . '</p></div>';
+		echo '<div class="opl-plan__legend"><p><strong>Cách đọc cột Nhận định.</strong> Mỗi dòng là một nhận định riêng: chữ bên trái cho biết ai nhận định, nhãn bên phải là nhận định. ' . AdsPage::who_ai() . ' là AI ở bản phân tích mới nhất; ' . AdsPage::who_rule() . ' là plugin tự chấm theo 14 ngày Shopee đã chốt đơn, không dùng AI. Ví dụ "AI Để nghỉ" nghĩa là AI khuyên để chiến dịch đó nghỉ. Hai bên khác nhau thì đọc lý do ở Phân tích chi tiết.</p><ul class="opl-plan__meanings">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		foreach ( array_keys( AdsAdvisor::VERDICTS ) as $key ) {
+			echo '<li>' . AdsPage::verdict_badge( $key ) . ' ' . esc_html( substr( AdsAdvisor::VERDICT_MEANINGS[ $key ], strpos( AdsAdvisor::VERDICT_MEANINGS[ $key ], ':' ) + 2 ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		}
+		echo '</ul><p>Bấm <strong>ID</strong> dưới tên chiến dịch để mở chiến dịch đó trong Kênh Người Bán Shopee; bấm tên để xem chi tiết ngay trên website.' . ( $live && ! $fresh ? ' Bấm Phân tích ngay để có việc cụ thể và ngày xem lại cho từng chiến dịch.' : '' ) . '</p></div></div>';
 	}
 
 	/**
@@ -428,6 +437,7 @@ final class AdsAdviceView {
 				]
 			);
 			echo '<tr><td class="opl-ads__name">' . Html::thumb( $goods[ $row['item_id'] ]['image_url'] ?? '' ) . '<strong>' . esc_html( mb_strimwidth( (string) $row['name'], 0, 90, '…' ) ) . '</strong>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
+			echo $row['item_id'] > 0 ? '<br>' . AdsPage::seller_item( $this->shop_id, (int) $row['item_id'] ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- seller_item() trả HTML đã escape.
 			echo '<p class="opl-next__why">' . esc_html( $this->prose( $row['why'] ) ) . '</p>';
 			if ( ! empty( $row['evidence'] ) ) {
 				echo '<details><summary>Căn cứ</summary>';
@@ -590,7 +600,7 @@ final class AdsAdviceView {
 			}
 			echo '</ul></details>';
 		}
-		echo '</div>';
+		echo '</details>';
 	}
 
 	/**
@@ -629,7 +639,7 @@ final class AdsAdviceView {
 		if ( '' === $key ) {
 			return '' !== $verdict ? Html::badge( $verdict, 'muted' ) : '';
 		}
-		return Html::badge( AdsAdvisor::VERDICTS[ $key ][0], AdsAdvisor::VERDICTS[ $key ][1] );
+		return AdsPage::verdict_badge( $key );
 	}
 
 	/**

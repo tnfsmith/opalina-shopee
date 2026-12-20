@@ -439,6 +439,36 @@ final class AdsPage extends BasePage {
 	 * @param array<string,mixed>|null $review One of plans().
 	 * @return string HTML.
 	 */
+	/** Purple chip: the words next to it are the AI's. */
+	public static function who_ai(): string {
+		return '<span class="opl-who opl-who--ai" title="Nhận định của AI ở bản phân tích mới nhất">AI</span>';
+	}
+
+	/** Grey chip: the words next to it come from the plugin's own rules, without AI. */
+	public static function who_rule(): string {
+		return '<span class="opl-who opl-who--rule" title="Plugin tự chấm theo 14 ngày Shopee đã chốt đơn, không dùng AI">Quy tắc</span>';
+	}
+
+	/** A verdict of AdsAdvisor::VERDICTS, with what it means on hover. */
+	public static function verdict_badge( string $key ): string {
+		if ( ! isset( AdsAdvisor::VERDICTS[ $key ] ) ) {
+			return '';
+		}
+		return '<span title="' . esc_attr( AdsAdvisor::VERDICT_MEANINGS[ $key ] ) . '">' . Html::badge( AdsAdvisor::VERDICTS[ $key ][0], AdsAdvisor::VERDICTS[ $key ][1] ) . '</span>';
+	}
+
+	/** Campaign id, linked to the campaign in Shopee's Seller Centre. */
+	public static function seller_campaign( int $campaign_id ): string {
+		return '<a class="opl-shopee-id" href="' . esc_url( AdsAdviceView::SELLER_URL . $campaign_id ) . '" target="_blank" rel="noopener noreferrer" title="Mở chiến dịch này trong Kênh Người Bán Shopee">ID ' . esc_html( (string) $campaign_id ) . ' ↗</a>';
+	}
+
+	/** Product id, linked to the product in Shopee's Seller Centre, and its page on Shopee. */
+	public static function seller_item( int $shop_id, int $item_id ): string {
+		return '<span class="opl-shopee-id">'
+			. '<a href="' . esc_url( AdsAdviceView::SELLER_ITEM_URL . $item_id ) . '" target="_blank" rel="noopener noreferrer" title="Mở sản phẩm này trong Kênh Người Bán Shopee">ID ' . esc_html( (string) $item_id ) . ' ↗</a>'
+			. ' · <a href="' . esc_url( 'https://shopee.vn/product/' . $shop_id . '/' . $item_id ) . '" target="_blank" rel="noopener noreferrer">Trang bán trên Shopee ↗</a></span>';
+	}
+
 	private static function plan( ?array $review, string $status ): string {
 		if ( ! $review ) {
 			return '';
@@ -450,7 +480,7 @@ final class AdsPage extends BasePage {
 			return '';
 		}
 		$day = (string) ( $review['check_on'] ?? '' );
-		return '<p class="opl-verdict__ai"><span class="opl-plan__who">AI</span> ' . ( '' !== $key ? Html::badge( AdsAdvisor::VERDICTS[ $key ][0], AdsAdvisor::VERDICTS[ $key ][1] ) . ' ' : '' ) . esc_html( $do ) . ( '' !== $day ? ' <span class="opl-muted">(xem lại ' . esc_html( self::day( $day ) ) . ')</span>' : '' ) . '</p>';
+		return '<p class="opl-verdict__ai">' . self::who_ai() . ' ' . ( '' !== $key ? self::verdict_badge( $key ) . ' ' : '' ) . esc_html( $do ) . ( '' !== $day ? ' <span class="opl-muted">(xem lại ' . esc_html( self::day( $day ) ) . ')</span>' : '' ) . '</p>';
 	}
 
 	private function campaign( int $id ): void {

@@ -169,7 +169,16 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-plan, .opl-next { border-left: 5px solid var(--opl-ok); }
 .opl-plan__table td, .opl-next__table td { vertical-align: top; }
 .opl-plan__table td:nth-child(3), .opl-next__table td:first-child { min-width: 260px; }
-.opl-plan__who { display: inline-block; min-width: 46px; color: var(--opl-text-2); font-size: calc(var(--opl-fs) - 2px); }
+.opl-who { display: inline-block; min-width: 26px; margin-right: 2px; padding: 0 6px; border-radius: 3px; font-size: calc(var(--opl-fs) - 2px); font-weight: 600; line-height: 20px; text-align: center; cursor: help; }
+.opl-who--ai { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+.opl-who--rule { background: #f0f0f1; color: var(--opl-text-2); border: 1px solid #dcdcde; }
+.opl-plan__say { margin: 0 0 6px; white-space: nowrap; }
+.opl-plan__legend { margin-top: 10px; color: var(--opl-text-2); }
+.opl-plan__legend p { margin: 6px 0; }
+.opl-plan__meanings { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0; }
+.opl-plan__meanings li { margin: 0; }
+.opl-shopee-id { display: inline-block; margin-top: 4px; font-size: calc(var(--opl-fs) - 1px); white-space: nowrap; }
+.opl-shopee-id a, a.opl-shopee-id { text-decoration: none; }
 .opl-plan__lesson, .opl-next__why { margin: 6px 0 0; color: var(--opl-text-2); }
 .opl-plan__old { margin-top: 10px; }
 .opl-plan__old summary, .opl-ai-sources summary, .opl-advice__more summary, .opl-next details summary, .opl-angle details summary { cursor: pointer; color: var(--opl-info); }

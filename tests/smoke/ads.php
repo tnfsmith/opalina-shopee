@@ -490,6 +490,12 @@ opl_smoke_has( 'Tạm dừng tới hết chiến dịch của Shopee', $html, 'K
 opl_smoke_has( '05/01/2027', $html, 'Kế hoạch ghi ngày xem lại' );
 opl_smoke_has( 'Nên chạy quảng cáo sản phẩm nào', $html, 'Có phần nên chạy món nào' );
 opl_smoke_has( 'Ngân sách 100.000 ₫/ngày', $html, 'Món nên chạy có cài đặt cụ thể' );
+opl_smoke_has( 'href="https://banhang.shopee.vn/portal/marketing/pas/product/manual/22"', $html, 'ID chiến dịch mở Kênh Người Bán' );
+opl_smoke_has( '>ID 22 ↗</a>', $html, 'Kế hoạch ghi ID chiến dịch' );
+opl_smoke_has( 'href="https://banhang.shopee.vn/portal/product/2005"', $html, 'ID sản phẩm nên chạy mở Kênh Người Bán' );
+opl_smoke_has( '>ID 2005 ↗</a>', $html, 'Món nên chạy ghi ID sản phẩm' );
+opl_smoke_has( 'opl-who opl-who--ai', $html, 'Chữ AI có nhãn riêng' );
+opl_smoke_has( 'Cách đọc cột Nhận định', $html, 'Có chú thích cột Nhận định' );
 opl_smoke_has( 'Phân tích đa chiều', $html, 'Có phần phân tích đa chiều' );
 opl_smoke_has( 'Bài học:</strong> Đừng tin ROAS khi tỷ lệ hủy cao.', $html, 'Mỗi góc nhìn có bài học' );
 opl_smoke_is( true, strpos( $html, 'Kế hoạch cho từng chiến dịch' ) < strpos( $html, 'id="opl-todo"' ), 'Kế hoạch nằm trên danh sách đề xuất' );

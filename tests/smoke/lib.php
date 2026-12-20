@@ -70,7 +70,32 @@ function opl_smoke_page( $page, array $get = [] ): string {
 	$_GET = [];
 	$html = (string) ob_get_clean();
 	opl_smoke_keep( $page, $get, $html );
+	opl_smoke_balanced( $html, get_class( $page ) . ' ' . wp_json_encode( $get ) );
 	return $html;
+}
+
+/**
+ * Every block the page opens it closes, in order. A wrong closing tag ends WordPress's own wrappers early and puts
+ * the admin footer in the middle of the page.
+ */
+function opl_smoke_balanced( string $html, string $what ): void {
+	$html  = (string) preg_replace( '#<(script|style|textarea)\b.*?</\1>#is', '', $html );
+	$stack = [];
+	preg_match_all( '#<(/?)(div|details|summary|table|thead|tbody|tr|td|th|ul|ol|li|section|form|p|h2|h3|span|a)\b[^>]*>#i', $html, $tags, PREG_SET_ORDER );
+	foreach ( $tags as $tag ) {
+		$name = strtolower( $tag[2] );
+		if ( '' === $tag[1] ) {
+			$stack[] = $name;
+			continue;
+		}
+		$open = array_pop( $stack );
+		if ( $open !== $name ) {
+			WP_CLI::error( 'Thẻ HTML lệch ở ' . $what . ': mở <' . $open . '> nhưng đóng </' . $name . '>.' );
+		}
+	}
+	if ( $stack ) {
+		WP_CLI::error( 'Thẻ HTML chưa đóng ở ' . $what . ': <' . implode( '> <', array_slice( $stack, -5 ) ) . '>.' );
+	}
 }
 
 /** Keep the page as a file, to look at it in a browser (CI uploads them as "trang-quan-tri"). */
