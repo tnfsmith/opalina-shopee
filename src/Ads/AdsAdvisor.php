@@ -54,6 +54,16 @@ final class AdsAdvisor {
 		'off'  => [ 'Để nghỉ', 'muted' ],
 	];
 
+	/** What each verdict asks the owner to do, said in full. */
+	const VERDICT_MEANINGS = [
+		'more' => 'Thêm tiền: tăng ngân sách vì chiến dịch đang có lãi.',
+		'keep' => 'Giữ: để nguyên cài đặt, theo dõi tiếp.',
+		'fix'  => 'Sửa: sửa trang bán hoặc cài đặt rồi chạy tiếp.',
+		'wait' => 'Chờ số: chưa đủ số liệu để kết luận, chờ thêm rồi xét lại.',
+		'stop' => 'Dừng: tạm dừng chiến dịch vì đang lỗ.',
+		'off'  => 'Để nghỉ: chiến dịch đã tắt, nên để tắt, không chạy lại.',
+	];
+
 	/** Nên chạy quảng cáo cho sản phẩm hay không. */
 	const DECISIONS = [
 		'run'  => [ 'Chạy ngay', 'ok' ],

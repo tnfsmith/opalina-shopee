@@ -2,6 +2,20 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.25.0] – beta
+
+Sửa giao diện tab Đề xuất, thêm ID và liên kết sang Kênh Người Bán Shopee.
+
+### Fixed
+
+- **Shopee Sync → Quảng cáo → tab Đề xuất:** dòng chữ cuối trang của WordPress ("Thank you for creating with WordPress", số phiên bản) nằm đè lên giữa nội dung. Nguyên nhân là khung "Phân tích chi tiết" mở bằng thẻ `<details>` nhưng đóng bằng `</div>`, làm khung trang của WordPress kết thúc sớm. Bài thử trên WordPress thật nay kiểm mọi trang của plugin phải đóng mở thẻ HTML cân bằng.
+
+### Added
+
+- **Kế hoạch cho từng chiến dịch:** dưới tên mỗi chiến dịch có **ID** của chiến dịch trên Shopee, bấm vào mở đúng chiến dịch đó trong Kênh Người Bán. Tên chiến dịch vẫn mở trang chi tiết trên website.
+- **Nên chạy quảng cáo sản phẩm nào:** dưới tên mỗi sản phẩm có **ID** sản phẩm trên Shopee (mở sản phẩm trong Kênh Người Bán) và liên kết **Trang bán trên Shopee**.
+- **Cột Nhận định dễ đọc hơn:** chữ **AI** thành nhãn màu tím, **Quy tắc** thành nhãn xám, mỗi nhận định một dòng. Dưới bảng có chú thích cách đọc và nghĩa từng nhãn (Thêm tiền, Giữ, Sửa, Chờ số, Dừng, Để nghỉ); rê chuột lên nhãn cũng hiện nghĩa. Tab Chiến dịch dùng cùng nhãn AI màu tím.
+
 ## [0.24.0] – beta
 
 Tab Đề xuất của quảng cáo nói rõ làm gì với từng chiến dịch, nên chạy món nào; lấy phiếu gửi hàng của đơn Shopee về website.
