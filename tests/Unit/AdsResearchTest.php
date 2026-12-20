@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync\Tests\Unit;
 
+use Opalina\ShopeeSync\Ads\AdsEvidence;
 use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiClient;
@@ -243,5 +244,58 @@ final class AdsResearchTest extends TestCase {
 			AdsMarket::urls( [ 'research' => [ 'sources' => $report['sources'] ] ] ),
 			'AI được dẫn nguồn của báo cáo.'
 		);
+		$this->assertSame( [ 1, 2 ], array_column( $report['sources'], 'n' ) );
+		$this->assertSame( 2, $report['total'] );
+	}
+
+	public function test_sources_keep_the_number_the_report_cites(): void {
+		$this->assertSame( [ 1, 2, 5, 7, 8, 9, 12, 13 ], array_keys( AdsResearch::cited( 'Giá [1]. Xu hướng [2, 5]. Dịp [7-9] và [12–13]. Không phải [0] hay [abc].' ) ) );
+		$sources = [];
+		for ( $n = 1; $n <= 30; $n++ ) {
+			$sources[] = [
+				'title' => 'Nguồn ' . $n,
+				'url'   => 'https://nguon.vn/' . $n,
+			];
+		}
+		$found  = [
+			'status'  => 'completed',
+			'content' => [
+				'competitor_prices' => 'Giá đối thủ [3].',
+				'events'            => 'Tết [22], Valentine [3][25].',
+			],
+			'sources' => $sources,
+			'credits' => 224,
+			'error'   => '',
+		];
+		$report = AdsResearch::read( $found, 'pro', 1766000000 );
+		$this->assertSame( [ 3, 22, 25 ], array_column( $report['sources'], 'n' ), 'Giữ đúng các nguồn được dẫn, kể cả số lớn hơn 20.' );
+		$this->assertSame( 'https://nguon.vn/22', $report['sources'][1]['url'] );
+		$this->assertSame( 30, $report['total'] );
+
+		$found['content'] = [ 'trends_now' => 'Không ghi số nguồn.' ];
+		$plain            = AdsResearch::read( $found, 'pro', 1766000000 );
+		$this->assertSame( range( 1, AdsResearch::SOURCES ), array_column( $plain['sources'], 'n' ), 'Không dẫn số thì giữ các nguồn đầu.' );
+	}
+
+	public function test_market_evidence_is_said_in_words(): void {
+		$dossier = [
+			'products' => [ 11 => [ 'name' => 'Bông Tai Moissanite 4 li' ] ],
+			'market'   => [
+				'products' => [
+					11 => [
+						'query'  => 'bông tai moissanite',
+						'prices' => [
+							'count'  => 6,
+							'min'    => 68000,
+							'median' => 125000,
+							'max'    => 800000,
+						],
+					],
+				],
+			],
+		];
+		$this->assertSame( 'Thị trường · Sản phẩm "Bông Tai Moissanite 4 li" · giá món tương tự trên web · giá ở giữa: 125.000 ₫', AdsEvidence::explain( $dossier, 'market.products.11.prices.median' ) );
+		$this->assertSame( 'Thị trường · giá món tương tự trên web · cao nhất: 800.000 ₫', AdsEvidence::explain( $dossier, 'market.products.11.prices.max', [ 11 ] ) );
+		$this->assertSame( 'Thị trường · giá món tương tự trên web · số giá tìm được: 6', AdsEvidence::explain( $dossier, 'market.products.11.prices.count', [ 11 ] ) );
 	}
 }

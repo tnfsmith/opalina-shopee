@@ -2,6 +2,31 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.22.1] – beta
+
+Đề xuất quảng cáo dễ thấy hơn, dùng được nhiều khóa Tavily xoay vòng, và sửa các lỗi thấy trên shop thật sau khi lên 0.22.0.
+
+### Added
+
+- **Nhiều khóa Tavily, tự xoay khóa.** Ở Shopee Sync → Cấu hình AI → Nghiên cứu nâng cao, dán được nhiều khóa một lần (cách nhau bằng dấu phẩy hoặc dấu cách), tối đa 10 khóa. Bảng khóa ghi 4 ký tự cuối của từng khóa, credit đã dùng và còn lại, khóa nào đang dùng, khóa nào vừa bị Tavily từ chối, và nút **Xóa** từng khóa. Chọn một trong hai cách dùng:
+  - **Dùng một khóa tới khi gần hết credit rồi mới đổi** (mặc định): trước mỗi lần nghiên cứu, plugin đọc credit còn lại của các khóa; khóa đang dùng còn ít hơn một lần nghiên cứu thì chuyển sang khóa còn đủ.
+  - **Xoay vòng**: mỗi lần nghiên cứu dùng khóa kế tiếp, để credit các khóa giảm đều.
+
+  Cách nào cũng vậy, khóa nào Tavily từ chối (hết credit, gọi quá dày, khóa sai) thì plugin chuyển ngay sang khóa kế tiếp trong cùng lần đó và ghi vào nhật ký. Credit chỉ cộng dồn khi các khóa thuộc các tài khoản Tavily khác nhau. Trong wp-config.php, `OPL_SHOPEE_TAVILY_KEY` nhận nhiều khóa cách nhau bằng dấu phẩy.
+
+### Changed
+
+- **Đề xuất quảng cáo nổi bật hơn.** Ở Shopee Sync → Quảng cáo → Đề xuất, ngay dưới phần tóm tắt của AI có khung **Đề xuất chờ quyết định** kèm số lượng: mỗi dòng là việc cần làm, chiến dịch hay sản phẩm nào, thay đổi gì (ví dụ ngân sách 200.000 ₫ → 160.000 ₫) và độ tin cậy; bấm vào là tới thẻ chi tiết. Các thẻ đề xuất đặt ngay sau khung này, trước phần **Phân tích chi tiết**. Mỗi thẻ ghi thứ tự (Đề xuất 1/5), viền màu theo loại việc, tên chiến dịch hoặc sản phẩm, phần **Vì sao**, **Các bước**, **Căn cứ**, **Rủi ro** tách rõ, và nút quay lại danh sách.
+- Mức **pro** được ghi rõ là tốn nhiều credit (một báo cáo có thể hơn 200 credit); thanh Phân tích ngay nhắc đổi sang mini khi đang dùng pro.
+
+### Fixed
+
+- **Credit Tavily hiện 0/1.000 dù vừa tốn 224 credit.** Tavily trả hai số, của tài khoản và của khóa, và số của tài khoản có lúc chưa cộng kịp. Giờ lấy số lớn hơn, ghi giờ Tavily báo, nói rõ khi số có thể chưa cộng báo cáo vừa xong, và đọc lại số credit khi phân tích nếu số cũ hơn 12 giờ.
+- **Số nguồn [n] trong báo cáo Tavily không khớp danh sách nguồn.** Bản trước chỉ giữ 20 nguồn đầu, nên báo cáo dẫn [22] thì không có nguồn 22. Giờ giữ đúng các nguồn báo cáo dẫn ra (tối đa 40), với đúng số của nó; danh sách nguồn trên trang đánh số theo số đó.
+- Căn cứ về giá món tương tự trên web ghi bằng lời: "Thị trường · Sản phẩm "…" · giá món tương tự trên web · giá ở giữa: 125.000 ₫" thay cho "Thị trường · prices · median: 125000".
+- AI không còn coi là số lệch khi số cả đời của chiến dịch lớn hơn số 7 và 28 ngày: hai kỳ này tính tới hết hôm qua, còn cả đời có cả số đang chạy của hôm nay.
+- Bấm Enter trong một ô ở Cấu hình AI giờ chỉ lưu, không còn trúng nút xóa khóa.
+
 ## [0.22.0] – beta
 
 Biết rõ AI đang đọc web từ đâu, thêm mức nghiên cứu sâu bằng Tavily Research, và sửa các lỗi thấy trên shop thật sau khi lên 0.21.0.

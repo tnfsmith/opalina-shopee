@@ -55,6 +55,11 @@ final class AdsEvidence {
 		'other_days'            => 'ngày thường',
 		'phases'                => 'giai đoạn',
 		'market'                => 'Thị trường',
+		'prices'                => 'giá món tương tự trên web',
+		'trends'                => 'xu hướng',
+		'now'                   => 'năm nay',
+		'next_year'             => 'năm sau',
+		'research'              => 'báo cáo nghiên cứu',
 	];
 
 	/** Các kỳ số liệu quảng cáo: ở đó "orders" là đơn từ quảng cáo, ngoài đó chỉ là số đơn. */
@@ -166,6 +171,8 @@ final class AdsEvidence {
 		'from'                       => [ 'từ ngày', '' ],
 		'to'                         => [ 'đến ngày', '' ],
 		'units'                      => [ 'số món', '' ],
+		'median'                     => [ 'giá ở giữa', '₫' ],
+		'count'                      => [ 'số giá tìm được', '' ],
 	];
 
 	/** Số ngày của các kỳ số liệu: không phải con số AI tự bịa. */
@@ -246,8 +253,9 @@ final class AdsEvidence {
 					$above = $key;
 					continue;
 				}
-				$name  = self::at( $dossier, $here . '.name' );
-				$out[] = ( 'campaigns' === $above ? 'Chiến dịch' : 'Sản phẩm' ) . ' "' . mb_strimwidth( (string) $name, 0, 60, '…' ) . '"';
+				// Dòng của "market.products" không có tên: lấy tên sản phẩm cùng mã.
+				$name  = self::at( $dossier, $here . '.name' ) ?? self::at( $dossier, ( 'campaigns' === $above ? 'campaigns.' : 'products.' ) . $key . '.name' );
+				$out[] = ( 'campaigns' === $above ? 'Chiến dịch' : 'Sản phẩm' ) . ( null !== $name && '' !== (string) $name ? ' "' . mb_strimwidth( (string) $name, 0, 60, '…' ) . '"' : '' );
 			} elseif ( ! in_array( $key, self::SILENT, true ) ) {
 				$out[] = self::PLACES[ $key ] ?? self::date( $key );
 			}

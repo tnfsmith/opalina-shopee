@@ -12,9 +12,11 @@
 use Opalina\ShopeeSync\Admin\Admin;
 use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
+use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsDossier;
 use Opalina\ShopeeSync\Ads\AdsExtras;
+use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ads\AdsSync;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Auth\AgentToken;
@@ -60,6 +62,12 @@ final class Opl_Smoke_Ads {
 	/** @var string[] Keys sent to Tavily. */
 	public $tavily_keys = [];
 
+	/** @var string[] Key of each research asked, refused or not. */
+	public $research_keys = [];
+
+	/** @var array<string,int> Authorization header => HTTP status Tavily answers a new research with. */
+	public $tavily_refuse = [];
+
 	/**
 	 * @param mixed               $short Short-circuit value.
 	 * @param array<string,mixed> $args  Request.
@@ -71,6 +79,11 @@ final class Opl_Smoke_Ads {
 		if ( 'api.tavily.com' === $host ) {
 			$this->tavily_keys[] = (string) ( $args['headers']['Authorization'] ?? '' );
 			if ( '/research' === $path && 'POST' === $args['method'] ) {
+				$key                   = (string) ( $args['headers']['Authorization'] ?? '' );
+				$this->research_keys[] = $key;
+				if ( isset( $this->tavily_refuse[ $key ] ) ) {
+					return [ 'headers' => [], 'body' => '{"detail":{"error":"Plan limit exceeded"}}', 'response' => [ 'code' => $this->tavily_refuse[ $key ], 'message' => 'Refused' ], 'cookies' => [], 'filename' => null ];
+				}
 				$this->researched[] = (array) json_decode( (string) ( $args['body'] ?? '' ), true );
 				return self::answer( [ 'request_id' => '123e4567-e89b-12d3-a456-426614174111', 'status' => 'pending' ] );
 			}
@@ -437,6 +450,10 @@ $asked = (string) end( $fake->asked );
 opl_smoke_is( [ true, false, false ], [ false !== strpos( $asked, 'shopee_roas' ), strpos( $asked, 'khach_bi_mat' ), strpos( $asked, 'ADS00001' ) ], 'AI nhận hồ sơ, không nhận người mua hay mã đơn' );
 $html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Tạm dừng Bông Tai Nụ Moissanite', $html, 'Hiện đề xuất' );
+opl_smoke_has( 'id="opl-todo"', $html, 'Có danh sách đề xuất ngay dưới phần tóm tắt' );
+opl_smoke_has( 'Đề xuất 1/4', $html, 'Mỗi thẻ đề xuất ghi thứ tự' );
+opl_smoke_has( 'href="#opl-advice-', $html, 'Bấm dòng trong danh sách thì tới thẻ đề xuất' );
+opl_smoke_is( true, strpos( $html, 'id="opl-todo"' ) < strpos( $html, 'Gốc rễ của vấn đề' ), 'Đề xuất nằm trên phần phân tích chi tiết' );
 opl_smoke_has( '>14 ngày đã chốt số · ROAS: 0,60<', $html, 'Đề xuất có căn cứ với số thật' );
 opl_smoke_has( 'ROAS quá đà: Mỗi lần chỉ đổi tối đa 20%', $html, 'Đề xuất sai quy tắc bị loại, có lý do' );
 opl_smoke_has( 'Cách làm trong Kênh Marketing', $html, 'Chưa cho ghi thì chỉ cách tự làm' );
@@ -470,6 +487,51 @@ $searched = count( $fake->searched );
 AdsAdvisor::full( $plugin, time(), $plugin->ai()->client() );
 opl_smoke_is( $searched, count( $fake->searched ), 'Trong ngày dùng lại kết quả tìm, không tìm lại' );
 opl_smoke_is( 1, count( $fake->researched ), 'Trong tuần dùng lại báo cáo nghiên cứu, không tốn thêm credit' );
+
+/* ---------- Nhiều khóa Tavily ---------- */
+
+$key1 = 'Bearer tvly-thu-nghiem-12345';
+$key2 = 'Bearer tvly-thu-nghiem-67890';
+opl_smoke_is( 1, $plugin->ai()->add_tavily_keys( 'tvly-thu-nghiem-67890, tvly-thu-nghiem-12345' ), 'Thêm khóa Tavily thứ hai, khóa đã có không thêm lại' );
+opl_smoke_is( [ 'tvly-thu-nghiem-12345', 'tvly-thu-nghiem-67890' ], $plugin->ai()->tavily_keys(), 'Giữ các khóa theo thứ tự thêm' );
+$age_report = static function () use ( $plugin ): void {
+	$state                 = AdsResearch::state( $plugin );
+	$state['report']['at'] = time() - AdsResearch::EVERY - 60;
+	update_option( AdsResearch::OPTION . $plugin->report_shop_id(), $state, false );
+};
+$research_now = static function () use ( $plugin ): void {
+	AdsResearch::for_dossier( $plugin, AdsAdvisor::dossier( $plugin )->build(), time(), null, static function (): void {} );
+};
+$age_report();
+$fake->tavily_refuse = [ $key1 => 432 ];
+$research_now();
+opl_smoke_is( [ $key1, $key2 ], array_slice( $fake->research_keys, -2 ), 'Khóa đang dùng hết credit thì tự chuyển sang khóa kế tiếp ngay trong lần đó' );
+opl_smoke_is( [ TavilyKeys::id( 'tvly-thu-nghiem-67890' ), TavilyKeys::id( 'tvly-thu-nghiem-67890' ) ], [ AdsResearch::state( $plugin )['report']['key'] ?? '', TavilyKeys::state()['current'] ?? '' ], 'Báo cáo ghi khóa đã viết nó, khóa đó thành khóa đang dùng' );
+opl_smoke_has( 'hết credit', (string) ( TavilyKeys::state()['usage'][ TavilyKeys::id( 'tvly-thu-nghiem-12345' ) ]['error'] ?? '' ), 'Nhớ khóa nào vừa bị Tavily từ chối' );
+opl_smoke_has( '2 khóa Tavily', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Thanh Phân tích ngay cho biết đang có mấy khóa' );
+$ai_html = opl_smoke_page( new AiPage( $plugin ) );
+opl_smoke_has( '…7890', $ai_html, 'Trang Cấu hình AI liệt kê khóa bằng 4 ký tự cuối' );
+opl_smoke_is( false, strpos( $ai_html, 'tvly-thu-nghiem' ), 'Trang Cấu hình AI không hiện khóa' );
+opl_smoke_has( 'name="ai_tavily_rotate"', $ai_html, 'Có chỗ chọn cách xoay khóa' );
+
+$fake->tavily_refuse = [];
+$keys_state          = TavilyKeys::state(); // 6 giờ sau: khóa bị từ chối được thử lại như thường.
+unset( $keys_state['usage'][ TavilyKeys::id( 'tvly-thu-nghiem-12345' ) ]['error_at'] );
+update_option( TavilyKeys::OPTION, $keys_state, false );
+$plugin->settings()->update( [ 'ai_tavily_rotate' => 'turn' ] );
+$age_report();
+$research_now();
+opl_smoke_is( $key1, end( $fake->research_keys ), 'Xoay vòng: lần sau dùng khóa kế tiếp' );
+$age_report();
+$research_now();
+opl_smoke_is( $key2, end( $fake->research_keys ), 'Xoay vòng: rồi lại tới khóa sau' );
+
+opl_smoke_post( 'ai_settings', [ 'forget_tavily_key' => TavilyKeys::id( 'tvly-thu-nghiem-67890' ) ] );
+opl_smoke_is( [ 'tvly-thu-nghiem-12345' ], $plugin->ai()->tavily_keys(), 'Xóa được từng khóa Tavily' );
+opl_smoke_is( false, isset( TavilyKeys::state()['usage'][ TavilyKeys::id( 'tvly-thu-nghiem-67890' ) ] ), 'Xóa khóa thì quên luôn số credit của nó' );
+opl_smoke_is( [ $key1, $key2 ], array_values( array_unique( $fake->tavily_keys ) ), 'Các khóa Tavily chỉ đi tới Tavily' );
+opl_smoke_is( false, strpos( implode( ' ', $fake->asked ), 'tvly-thu-nghiem' ), 'Không khóa Tavily nào đi tới 9Router' );
+$plugin->settings()->update( [ 'ai_tavily_rotate' => 'quota' ] );
 
 $store = new AdviceRepository();
 $open  = array_column( $store->with_status( $shop_id, [ AdviceRepository::FRESH ] ), null, 'action' );

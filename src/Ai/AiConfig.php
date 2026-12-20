@@ -21,7 +21,7 @@ final class AiConfig {
 
 	const KEY_OPTION = 'opl_shopee_ai_key';
 
-	/** Khóa Tavily cho phần nghiên cứu nâng cao, mã hóa như khóa AI. */
+	/** Các khóa Tavily cho phần nghiên cứu nâng cao, mã hóa như khóa AI. */
 	const TAVILY_OPTION = 'opl_shopee_tavily_key';
 
 	/** Danh sách model của lần kiểm tra gần nhất: tên => context và độ dài trả lời. */
@@ -231,47 +231,129 @@ final class AiConfig {
 		return defined( 'OPL_SHOPEE_TAVILY_KEY' ) && '' !== trim( (string) constant( 'OPL_SHOPEE_TAVILY_KEY' ) );
 	}
 
-	/** The Tavily key: it goes only to api.tavily.com. '' when there is none. */
-	public function tavily_key(): string {
+	/** How several Tavily keys take turns: TavilyKeys::MODES. */
+	public function tavily_rotate(): string {
+		return TavilyKeys::mode( $this->settings->get( 'ai_tavily_rotate' ) );
+	}
+
+	/**
+	 * The Tavily keys, in the order they were added: they go only to api.tavily.com. In wp-config.php several keys are
+	 * separated by commas.
+	 *
+	 * @return string[]
+	 */
+	public function tavily_keys(): array {
 		if ( self::tavily_in_config() ) {
-			return trim( (string) constant( 'OPL_SHOPEE_TAVILY_KEY' ) );
+			return array_values( array_filter( TavilyKeys::split( (string) constant( 'OPL_SHOPEE_TAVILY_KEY' ) ), [ TavilyKeys::class, 'valid' ] ) );
 		}
 		$sealed = get_option( self::TAVILY_OPTION, '' );
 		if ( ! is_string( $sealed ) || '' === $sealed ) {
-			return '';
+			return [];
 		}
 		try {
-			return (string) ( $this->vault->unseal( $sealed )['tavily'] ?? '' );
+			$open = $this->vault->unseal( $sealed );
 		} catch ( SyncException $e ) {
-			return '';
+			return [];
 		}
+		$keys = isset( $open['keys'] ) && is_array( $open['keys'] ) ? $open['keys'] : [ $open['tavily'] ?? '' ]; // Bản 0.22.0 lưu một khóa.
+		return array_values( array_filter( array_map( 'strval', $keys ), [ TavilyKeys::class, 'valid' ] ) );
+	}
+
+	/** The first Tavily key, '' when there is none. */
+	public function tavily_key(): string {
+		return $this->tavily_keys()[0] ?? '';
 	}
 
 	/**
-	 * @param string $key New key, '' = forget it.
+	 * Id => last four characters of each key, for the page.
+	 *
+	 * @return array<string,string>
+	 */
+	public function tavily_ids(): array {
+		$out = [];
+		foreach ( $this->tavily_keys() as $key ) {
+			$out[ TavilyKeys::id( $key ) ] = TavilyKeys::tail( $key );
+		}
+		return $out;
+	}
+
+	/**
+	 * Keep exactly these keys.
+	 *
+	 * @param string[] $keys Keys, [] = forget them all.
+	 * @throws SyncException When one is not a Tavily key.
+	 */
+	public function save_tavily_keys( array $keys ): void {
+		$keys = array_values( array_unique( array_filter( array_map( 'trim', array_map( 'strval', $keys ) ) ) ) );
+		if ( ! $keys ) {
+			delete_option( self::TAVILY_OPTION );
+			TavilyKeys::keep( [] );
+			return;
+		}
+		foreach ( $keys as $key ) {
+			if ( ! TavilyKeys::valid( $key ) ) {
+				throw new SyncException( 'Khóa Tavily không hợp lệ: khóa của Tavily bắt đầu bằng "tvly-" (lấy ở app.tavily.com → API Keys). Không dán khóa 9Router vào ô này.' );
+			}
+		}
+		if ( count( $keys ) > TavilyKeys::MAX ) {
+			throw new SyncException( 'Chỉ giữ được tối đa ' . TavilyKeys::MAX . ' khóa Tavily.' );
+		}
+		update_option( self::TAVILY_OPTION, $this->vault->seal( [ 'keys' => $keys ] ), false );
+		TavilyKeys::keep( array_map( [ TavilyKeys::class, 'id' ], $keys ) );
+	}
+
+	/**
+	 * Add keys typed in one box (several separated by spaces or commas) to those kept.
+	 *
+	 * @return int How many are new.
+	 * @throws SyncException When one is not a Tavily key.
+	 */
+	public function add_tavily_keys( string $typed ): int {
+		$old = $this->tavily_keys();
+		$new = array_values( array_diff( TavilyKeys::split( $typed ), $old ) );
+		if ( $new ) {
+			$this->save_tavily_keys( array_merge( $old, $new ) );
+		}
+		return count( $new );
+	}
+
+	/**
+	 * @param string $key Keys, '' = forget them all. Replaces those kept.
 	 * @throws SyncException When it is not a Tavily key.
 	 */
 	public function save_tavily_key( string $key ): void {
-		$key = trim( $key );
-		if ( '' === $key ) {
-			delete_option( self::TAVILY_OPTION );
-			return;
-		}
-		if ( 1 !== preg_match( '/^tvly-[A-Za-z0-9_-]{8,200}$/D', $key ) ) {
-			throw new SyncException( 'Khóa Tavily không hợp lệ: khóa của Tavily bắt đầu bằng "tvly-" (lấy ở app.tavily.com → API Keys). Không dán khóa 9Router vào ô này.' );
-		}
-		update_option( self::TAVILY_OPTION, $this->vault->seal( [ 'tavily' => $key ] ), false );
+		$this->save_tavily_keys( TavilyKeys::split( $key ) );
 	}
 
 	/**
-	 * @throws SyncException When there is no key.
+	 * Forget one key.
+	 *
+	 * @return string Its last four characters, '' when there was no such key.
 	 */
-	public function tavily(): TavilyResearch {
-		$key = $this->tavily_key();
-		if ( '' === $key ) {
-			throw new SyncException( 'Chưa có khóa Tavily. Vào Shopee Sync → Cấu hình AI → Nghiên cứu nâng cao để nhập.' );
+	public function forget_tavily_key( string $id ): string {
+		$keys = $this->tavily_keys();
+		foreach ( $keys as $i => $key ) {
+			if ( TavilyKeys::id( $key ) === $id ) {
+				unset( $keys[ $i ] );
+				$this->save_tavily_keys( $keys );
+				return TavilyKeys::tail( $key );
+			}
 		}
-		return new TavilyResearch( $key );
+		return '';
+	}
+
+	/**
+	 * A Tavily client for one key, by its id; the first key when no id is given.
+	 *
+	 * @throws SyncException When there is no such key.
+	 */
+	public function tavily( string $id = '', ?callable $transport = null ): TavilyResearch {
+		foreach ( $this->tavily_keys() as $key ) {
+			if ( '' === $id || TavilyKeys::id( $key ) === $id ) {
+				return new TavilyResearch( $key, $transport );
+			}
+		}
+		throw new SyncException( '' === $id ? 'Chưa có khóa Tavily. Vào Shopee Sync → Cấu hình AI → Nghiên cứu nâng cao để nhập.' : 'Khóa Tavily này đã bị xóa.' );
 	}
 
 	/**

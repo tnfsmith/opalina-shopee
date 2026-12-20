@@ -11,6 +11,7 @@ use Opalina\ShopeeSync\Accounting\CloseWebhook;
 use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ai\TavilyResearch;
 use Opalina\ShopeeSync\Api\Environment;
 
@@ -51,6 +52,7 @@ final class Settings {
 		'ai_reasoning'             => AiBudget::AUTO,
 		'ai_search'                => '',
 		'ai_research'              => '',
+		'ai_tavily_rotate'         => 'quota',
 		'ads_sync'                 => false,
 		'ads_cap_day'              => 0,
 		'ads_cap_month'            => 0,
@@ -137,17 +139,18 @@ final class Settings {
 		}
 		$out['ads_ai'] = ! empty( $v['ads_ai'] );
 		// Không có mức trần thì không được ghi lên Shopee.
-		$out['ads_write']    = ! empty( $v['ads_write'] ) && $out['ads_budget_max'] > 0 && $out['ads_cap_day'] > 0;
-		$context             = (int) ( $v['ai_context'] ?? 0 );
-		$reasoning           = (string) ( $v['ai_reasoning'] ?? '' );
-		$out['ai_enabled']   = ! empty( $v['ai_enabled'] );
-		$out['ai_lan']       = ! empty( $v['ai_lan'] );
-		$out['ai_url']       = AiConfig::sanitize_url( $v['ai_url'] ?? '', $out['ai_lan'] );
-		$out['ai_model']     = AiConfig::sanitize_model( $v['ai_model'] ?? '' );
-		$out['ai_context']   = in_array( $context, AiBudget::CONTEXTS, true ) ? $context : 0;
-		$out['ai_reasoning'] = isset( AiBudget::LEVELS[ $reasoning ] ) ? $reasoning : AiBudget::AUTO;
-		$out['ai_search']    = AdsMarket::provider( $v['ai_search'] ?? '' );
-		$out['ai_research']  = TavilyResearch::level( $v['ai_research'] ?? '' );
+		$out['ads_write']        = ! empty( $v['ads_write'] ) && $out['ads_budget_max'] > 0 && $out['ads_cap_day'] > 0;
+		$context                 = (int) ( $v['ai_context'] ?? 0 );
+		$reasoning               = (string) ( $v['ai_reasoning'] ?? '' );
+		$out['ai_enabled']       = ! empty( $v['ai_enabled'] );
+		$out['ai_lan']           = ! empty( $v['ai_lan'] );
+		$out['ai_url']           = AiConfig::sanitize_url( $v['ai_url'] ?? '', $out['ai_lan'] );
+		$out['ai_model']         = AiConfig::sanitize_model( $v['ai_model'] ?? '' );
+		$out['ai_context']       = in_array( $context, AiBudget::CONTEXTS, true ) ? $context : 0;
+		$out['ai_reasoning']     = isset( AiBudget::LEVELS[ $reasoning ] ) ? $reasoning : AiBudget::AUTO;
+		$out['ai_search']        = AdsMarket::provider( $v['ai_search'] ?? '' );
+		$out['ai_research']      = TavilyResearch::level( $v['ai_research'] ?? '' );
+		$out['ai_tavily_rotate'] = TavilyKeys::mode( $v['ai_tavily_rotate'] ?? '' );
 		return $out;
 	}
 

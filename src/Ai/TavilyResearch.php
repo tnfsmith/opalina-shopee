@@ -104,16 +104,26 @@ final class TavilyResearch {
 	 * @throws SyncException When Tavily does not take the key.
 	 */
 	public function usage(): array {
-		$data    = $this->send( 'GET', '/usage', null, 15 );
+		return self::read_usage( $this->send( 'GET', '/usage', null, 15 ) );
+	}
+
+	/**
+	 * The answer of /usage (pure). The account counts every key of the plan and the key counts only itself, so the
+	 * larger of the two is what is used; one of them may not have caught up yet.
+	 *
+	 * @param array<string,mixed> $data Answer.
+	 * @return array{plan:string,used:int,limit:int,research:int}
+	 */
+	public static function read_usage( array $data ): array {
 		$key     = is_array( $data['key'] ?? null ) ? $data['key'] : [];
 		$account = is_array( $data['account'] ?? null ) ? $data['account'] : [];
-		$used    = (int) ( $account['plan_usage'] ?? $key['usage'] ?? 0 );
-		$limit   = (int) ( $account['plan_limit'] ?? $key['limit'] ?? 0 );
+		$used    = max( (int) ( $account['plan_usage'] ?? 0 ), (int) ( $key['usage'] ?? 0 ) );
+		$limits  = array_filter( [ (int) ( $account['plan_limit'] ?? 0 ), (int) ( $key['limit'] ?? 0 ) ] );
 		return [
 			'plan'     => is_scalar( $account['current_plan'] ?? null ) ? mb_substr( (string) $account['current_plan'], 0, 40 ) : '',
 			'used'     => $used,
-			'limit'    => $limit,
-			'research' => (int) ( $key['research_usage'] ?? 0 ),
+			'limit'    => $limits ? min( $limits ) : 0,
+			'research' => max( (int) ( $account['research_usage'] ?? 0 ), (int) ( $key['research_usage'] ?? 0 ) ),
 		];
 	}
 
@@ -131,20 +141,21 @@ final class TavilyResearch {
 		$reason = $data['detail']['error'] ?? $data['detail'] ?? $data['error'] ?? '';
 		$reason = is_scalar( $reason ) ? str_replace( $this->key, '***', mb_substr( (string) $reason, 0, 200 ) ) : '';
 		$tail   = '' !== $reason ? ' (' . $reason . ')' : '';
-		switch ( (int) $status ) {
+		$status = (int) $status;
+		switch ( $status ) {
 			case 401:
 			case 403:
-				throw new SyncException( 'Tavily không nhận khóa' . $tail . '. Kiểm tra khóa ở app.tavily.com → API Keys rồi nhập lại ở Shopee Sync → Cấu hình AI.' );
+				throw new TavilyException( 'Tavily không nhận khóa' . $tail . '. Kiểm tra khóa ở app.tavily.com → API Keys rồi nhập lại ở Shopee Sync → Cấu hình AI.', $status );
 			case 429:
-				throw new SyncException( 'Tavily báo gọi quá dày' . $tail . '. Lần sau thử lại.', true );
+				throw new TavilyException( 'Tavily báo gọi quá dày' . $tail . '. Lần sau thử lại.', $status, true );
 			case 432:
-				throw new SyncException( 'Tavily báo đã dùng hết credit của gói tháng này' . $tail . '. Chờ sang tháng hoặc nâng gói ở app.tavily.com.' );
+				throw new TavilyException( 'Tavily báo đã dùng hết credit của gói tháng này' . $tail . '. Chờ sang tháng, thêm khóa khác hoặc nâng gói ở app.tavily.com.', $status );
 			case 433:
-				throw new SyncException( 'Tavily báo đã chạm hạn mức trả theo lượt' . $tail . '. Tăng hạn mức ở app.tavily.com nếu muốn dùng tiếp.' );
+				throw new TavilyException( 'Tavily báo đã chạm hạn mức trả theo lượt' . $tail . '. Tăng hạn mức ở app.tavily.com nếu muốn dùng tiếp.', $status );
 			case 404:
-				throw new SyncException( 'Tavily không thấy lần nghiên cứu này' . $tail . '.' );
+				throw new TavilyException( 'Tavily không thấy lần nghiên cứu này' . $tail . '.', $status );
 		}
-		throw new SyncException( 'Tavily lỗi HTTP ' . (int) $status . $tail . '.', $status >= 500 );
+		throw new TavilyException( 'Tavily lỗi HTTP ' . $status . $tail . '.', $status, $status >= 500 );
 	}
 
 	/**
