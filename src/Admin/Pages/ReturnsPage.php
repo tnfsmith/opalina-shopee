@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Admin\Tables\ReturnsTable;
 use Opalina\ShopeeSync\Caps;
 
@@ -24,6 +25,7 @@ final class ReturnsPage extends BasePage {
 			Html::page_end();
 			return;
 		}
+		SyncBar::render( $this->plugin, 'returns' );
 		$range = Html::range();
 		Html::date_filter( self::SLUG, $range );
 		$table = new ReturnsTable( $this->queries(), $range, self::SLUG, 'return', 'returns' );

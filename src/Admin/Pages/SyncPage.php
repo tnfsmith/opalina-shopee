@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
@@ -116,17 +117,15 @@ final class SyncPage extends BasePage {
 	 */
 	private function flows( bool $can_run ): void {
 		$scheduler = $this->plugin->scheduler();
-		$stock_on  = (bool) $this->plugin->settings()->get( 'stock_sync' );
-		$ads_on    = (bool) $this->plugin->settings()->get( 'ads_sync' );
 		echo '<div class="opl-card"><h2>Dữ liệu hai sàn</h2><p>Dữ liệu tự cập nhật ở nền. Muốn có số mới nhất ngay thì bấm nút này.</p>';
 		Html::form_start( 'opl_shopee_sync_all', 'opl-flows__all' );
 		submit_button( 'Cập nhật tất cả ngay', 'primary', '', false, $can_run ? [] : [ 'disabled' => 'disabled' ] );
 		echo '</form><table class="widefat striped opl-flows"><thead><tr><th>Dữ liệu</th><th>Hướng</th><th>Cập nhật xong lúc</th><th>Tình trạng</th><th></th></tr></thead><tbody>';
 		foreach ( self::FLOWS as $hook => $flow ) {
 			$status = $scheduler->status( $hook );
-			$off    = ( Scheduler::H_STOCK === $hook && ! $stock_on ) || ( Scheduler::H_ADS === $hook && ! $ads_on );
+			$off    = SyncBar::off( $this->plugin, $hook );
 			echo '<tr><td><a href="' . esc_url( Html::url( $flow[2] ) ) . '"><strong>' . esc_html( $flow[0] ) . '</strong></a></td><td>' . esc_html( $flow[1] ) . '</td>';
-			echo '<td>' . ( empty( $status['last_ok'] ) ? '—' : Html::date( $status['last_ok'], 'd/m H:i' ) ) . '</td><td>' . wp_kses_post( self::flow_state( $hook, $status, $off ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '<td>' . ( empty( $status['last_ok'] ) ? '—' : Html::date( $status['last_ok'], 'd/m H:i' ) ) . '</td><td>' . wp_kses_post( self::flow_state( $hook, $status, $off, SyncBar::every( $this->plugin, $hook ) ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			if ( Scheduler::H_CATALOG === $hook ) {
 				echo '<a class="button button-small" href="' . esc_url( Html::url( $flow[2] ) ) . '">Mở trang</a>';
 			} elseif ( $can_run && ! $off ) {
@@ -144,29 +143,14 @@ final class SyncPage extends BasePage {
 	/**
 	 * @param array<string,mixed> $status Scheduler::status().
 	 * @param bool                $off    The owner switched it off.
+	 * @param int                 $every  SyncBar::every().
 	 * @return string HTML.
 	 */
-	private static function flow_state( string $hook, array $status, bool $off ): string {
+	private static function flow_state( string $hook, array $status, bool $off, int $every ): string {
 		if ( $off ) {
 			return Html::badge( 'Đang tắt', 'muted' ) . ' <a href="' . esc_url( Html::url( self::FLOWS[ $hook ][2] ) ) . '">Bật ở trang ' . ( Scheduler::H_ADS === $hook ? 'Quảng cáo' : 'Tồn kho' ) . '</a>';
 		}
-		switch ( $status['status'] ?? '' ) {
-			case '':
-				return Scheduler::H_CATALOG === $hook ? Html::badge( 'Chưa dùng', 'muted' ) : Html::badge( 'Chưa chạy', 'muted' );
-			case 'error':
-				return Html::badge( 'Lỗi', 'bad' ) . ' ' . esc_html( (string) $status['message'] );
-			case 'partial':
-				return Html::badge( 'Đang cập nhật tiếp', 'info' );
-			case 'skipped':
-				return Html::badge( 'Tạm dừng', 'warn' ) . ' ' . esc_html( (string) $status['message'] );
-			case 'busy':
-				return Html::badge( 'Đang chạy', 'info' );
-		}
-		$every = isset( Scheduler::RECURRING[ $hook ] ) ? Scheduler::RECURRING[ $hook ] : 0;
-		if ( $every && ( $status['last_ok'] ?? 0 ) < time() - 6 * HOUR_IN_SECONDS ) {
-			return Html::badge( 'Chậm', 'warn' ) . ' Hơn 6 giờ chưa cập nhật. Tác vụ nền của WordPress (WP-Cron) có thể đang bị tắt.';
-		}
-		return Html::badge( 'Bình thường', 'ok' );
+		return SyncBar::state( $hook, $status, time(), $every );
 	}
 
 	/** Opening of a folded card. */

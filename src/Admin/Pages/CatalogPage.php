@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Health;
@@ -82,6 +83,7 @@ final class CatalogPage extends BasePage {
 				$this->standard();
 				break;
 			default:
+				SyncBar::render( $this->plugin, 'catalog' );
 				$this->compare( $drafts );
 		}
 		Html::page_end();
@@ -175,7 +177,7 @@ final class CatalogPage extends BasePage {
 			$this->row( $row, $state, $ai );
 		}
 		if ( ! $rows ) {
-			echo '<tr><td colspan="5">Không có sản phẩm nào. Nếu shop vừa kết nối, hãy bấm "Cập nhật danh sách" bên dưới.</td></tr>';
+			echo '<tr><td colspan="5">Không có sản phẩm nào. Nếu shop vừa kết nối, hãy bấm "Cập nhật ngay" ở đầu trang.</td></tr>';
 		}
 		echo '</tbody></table><div class="tablenav"><div class="alignleft actions">';
 		self::button( 'op', 'to_woo', 'Kéo các dòng đã chọn về Woo' );
@@ -185,12 +187,7 @@ final class CatalogPage extends BasePage {
 		}
 		echo '</div>';
 		self::pager( $page, $pages, $total );
-		echo '</div></form>';
-
-		Html::form_start( 'opl_shopee_run_job', 'opl-inline' );
-		echo '<input type="hidden" name="job" value="products-full"><input type="hidden" name="back" value="catalog">';
-		submit_button( 'Cập nhật danh sách từ Shopee', 'secondary', '', false );
-		echo '</form></div>';
+		echo '</div></form></div>';
 	}
 
 	/** Says whether the buttons below use the AI, and lets the owner switch it off. */

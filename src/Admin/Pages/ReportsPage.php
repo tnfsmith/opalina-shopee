@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Accounting\Rules;
 use Opalina\ShopeeSync\Accounting\Workbooks;
 use Opalina\ShopeeSync\Admin\Actions;
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -44,6 +45,7 @@ final class ReportsPage extends BasePage {
 			echo '<a class="nav-tab' . ( $tab === $key ? ' nav-tab-active' : '' ) . '" href="' . esc_url( Html::url( self::SLUG, [ 'tab' => $key ] ) ) . '">' . esc_html( $label ) . '</a>';
 		}
 		echo '</nav>';
+		SyncBar::render( $this->plugin, 'reports' );
 		if ( 'accounting' === $tab ) {
 			$this->accounting();
 		} else {

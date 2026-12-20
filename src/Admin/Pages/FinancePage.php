@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Admin\Tables\FinanceTable;
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
 
@@ -35,6 +36,7 @@ final class FinancePage extends BasePage {
 			Html::page_end();
 			return;
 		}
+		SyncBar::render( $this->plugin, 'finance' );
 		$range  = Html::range();
 		$q      = $this->queries();
 		$totals = $q->finance_totals( $range['from_ts'], $range['to_ts'] );

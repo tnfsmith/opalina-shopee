@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Admin\Tables\OrdersTable;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
@@ -31,6 +32,7 @@ final class OrdersPage extends BasePage {
 			Html::page_end();
 			return;
 		}
+		SyncBar::render( $this->plugin, 'orders' );
 		$range = Html::range();
 		Html::date_filter( self::SLUG, $range );
 		$table = new OrdersTable( $this->queries(), $range, self::SLUG, 'order', 'orders' );

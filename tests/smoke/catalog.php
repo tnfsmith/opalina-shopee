@@ -10,6 +10,7 @@
  */
 
 use Opalina\ShopeeSync\Admin\Admin;
+use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
@@ -19,6 +20,7 @@ use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
 use Opalina\ShopeeSync\Admin\Pages\ProductsPage;
 use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ShopeeWriter;
@@ -783,6 +785,27 @@ opl_smoke_has( '<td>100.000 ₫</td><td>120.000 ₫</td>', $html, 'Ghi lại ng�
 opl_smoke_has( 'nhẫn ngọc trai (broad, 1.200 ₫)', opl_smoke_page( $ads_page, [ 'view' => 'campaign', 'id' => '12' ] ), 'Hiện từ khóa và giá thầu' );
 opl_smoke_has( 'GMV Max toàn shop, 28 ngày', opl_smoke_page( $ads_page, [ 'view' => 'products' ] ), 'Có số từng sản phẩm của GMV Max' );
 
+/* ---------- Cập nhật ngay tại trang ---------- */
+
+$html = opl_smoke_page( $ads_page, [ 'view' => 'campaigns' ] );
+opl_smoke_has( '<input type="hidden" name="bar" value="ads">', $html, 'Tab Chiến dịch có nút Cập nhật ngay của Quảng cáo' );
+opl_smoke_has( 'cập nhật lúc', $html, 'Thanh nói số liệu lấy lúc nào' );
+opl_smoke_post( 'refresh', [ 'bar' => 'ads' ] );
+opl_smoke_is( 'Quảng cáo: đã lấy số mới nhất.', opl_smoke_notice(), 'Bấm Cập nhật ngay ở trang Quảng cáo thì lấy số mới' );
+opl_smoke_is( 'ok', $plugin->scheduler()->status( Scheduler::H_ADS )['status'] ?? '', 'Trang Đồng bộ thấy lần cập nhật này' );
+opl_smoke_post( 'refresh', [ 'bar' => 'khac' ] );
+opl_smoke_is( 'Không rõ cần cập nhật dữ liệu nào.', opl_smoke_notice(), 'Không chạy tác vụ lạ' );
+opl_smoke_is( admin_url( 'admin.php?page=opl-shopee-ads&view=campaigns&id=11' ), SyncBar::back( 'ads', admin_url( 'admin.php?page=opl-shopee-ads&view=campaigns&id=11' ) ), 'Quay lại đúng tab đang xem' );
+opl_smoke_is( Html::url( AdsPage::SLUG ), SyncBar::back( 'ads', admin_url( 'admin.php?page=opl-shopee-orders' ) ), 'Trang khác thì về trang của thanh' );
+foreach ( [ 'products' => new ProductsPage( $plugin ), 'orders' => new OrdersPage( $plugin ), 'finance' => new FinancePage( $plugin ), 'stock' => new StockPage( $plugin ), 'catalog' => $page ] as $bar => $screen ) {
+	set_current_screen( 'shopee-sync_page_' . SyncBar::PAGES[ $bar ][0] );
+	$html = opl_smoke_page( $screen );
+	opl_smoke_has( '<div class="opl-syncbar">', $html, 'Trang ' . $bar . ' có thanh Dữ liệu từ Shopee' );
+	if ( 'stock' !== $bar || $plugin->settings()->get( 'stock_sync' ) ) {
+		opl_smoke_has( '<input type="hidden" name="bar" value="' . $bar . '">', $html, 'Trang ' . $bar . ' có nút Cập nhật ngay' );
+	}
+}
+
 /* ---------- Giá vốn theo nhóm ---------- */
 
 $html = opl_smoke_page( $ads_page, [ 'view' => 'costs' ] );
@@ -824,6 +847,9 @@ opl_smoke_has( 'Đã lấy xong', opl_smoke_page( $ads_page, [ 'view' => 'setup'
 opl_smoke_has( 'Quảng cáo</strong>', opl_smoke_page( new SyncPage( $plugin ) ), 'Trang Đồng bộ có dòng Quảng cáo' );
 opl_smoke_post( 'ads_settings', [ 'go' => 'off' ] );
 opl_smoke_is( [ false, false ], [ $plugin->settings()->get( 'ads_sync' ), as_has_scheduled_action( Scheduler::H_ADS, [], Scheduler::GROUP ) ], 'Tắt thì gỡ tác vụ' );
+$html = opl_smoke_page( $ads_page, [ 'view' => 'campaigns' ] );
+opl_smoke_has( 'Bật ở tab Thiết lập', $html, 'Tắt thì thanh nói chỗ bật lại' );
+opl_smoke_is( false, strpos( $html, 'name="bar"' ), 'Tắt thì không có nút Cập nhật ngay' );
 opl_smoke_is( [], preg_grep( '#/ads/(?!get_)#', array_keys( $fake->writes ) ), 'Không gọi API nào sửa quảng cáo' );
 
 opl_smoke_post( 'ai_settings', [ 'forget' => '1' ] );

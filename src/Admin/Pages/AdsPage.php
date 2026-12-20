@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Ads\AdsRepository;
@@ -168,13 +169,14 @@ final class AdsPage extends BasePage {
 		echo '</nav>';
 	}
 
+	/** How fresh the numbers are, with the button that gets the newest ones from Shopee. */
 	private function freshness( bool $on ): void {
+		SyncBar::render( $this->plugin, 'ads' );
 		if ( ! $on ) {
-			echo '<div class="notice notice-info inline"><p>Đồng bộ quảng cáo đang tắt, đây là số liệu đã lấy trước đó.</p></div>';
+			echo '<p class="opl-muted">Đồng bộ quảng cáo đang tắt, số liệu dưới đây là số đã lấy trước đó.</p>';
 			return;
 		}
-		$at = (int) ( $this->state['synced_at'] ?? 0 );
-		echo '<p class="opl-muted">' . ( $at ? 'Số liệu lấy lúc ' . Html::date( $at ) . '.' : 'Đang lấy số liệu lần đầu, tải lại trang sau ít phút.' ) . ' Shopee tính đơn cho quảng cáo trong 7 ngày sau khi bấm, nên số của 7 ngày gần nhất còn tăng.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<p class="opl-muted">' . ( empty( $this->state['synced_at'] ) ? 'Đang lấy số liệu lần đầu, tải lại trang sau ít phút. ' : '' ) . 'Shopee tính đơn cho quảng cáo trong 7 ngày sau khi bấm, nên số của 7 ngày gần nhất còn tăng.</p>';
 	}
 
 	/**

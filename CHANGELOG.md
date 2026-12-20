@@ -2,6 +2,33 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.23.0] – chờ phát hành
+
+Lấy dữ liệu mới nhất từ Shopee ngay tại trang đang xem, không phải vào trang Đồng bộ.
+
+### Added
+
+- **Thanh "Dữ liệu từ Shopee" ở đầu các trang.** Thanh ghi dữ liệu của trang được cập nhật lúc nào (kèm "12 phút trước"), tình trạng như ở trang Đồng bộ (Bình thường, Chậm, Lỗi, Đang tắt…), và nút **Cập nhật ngay** để lấy số mới nhất từ Shopee rồi quay lại đúng trang, tab và bộ lọc đang xem. Mỗi trang lấy đúng phần dữ liệu của nó:
+
+  | Trang | Dữ liệu được cập nhật |
+  |---|---|
+  | Shopee Sync → Tổng quan | Đơn hàng, tiền Shopee thanh toán, trả hàng, sản phẩm |
+  | Shopee Sync → Báo cáo | Đơn hàng, tiền Shopee thanh toán |
+  | Shopee Sync → Đơn hàng | Đơn hàng |
+  | Shopee Sync → Sản phẩm | Sản phẩm, giá, tồn kho Shopee |
+  | Shopee Sync → Ghép 2 sàn | Danh sách sản phẩm Shopee (quét toàn bộ) |
+  | Shopee Sync → Tồn kho | Tồn kho Woo → Shopee |
+  | Shopee Sync → Quảng cáo (mọi tab trừ Thiết lập) | Quảng cáo |
+  | Shopee Sync → Tài chính | Đơn hàng, rồi tiền Shopee thanh toán |
+  | Shopee Sync → Trả hàng | Trả hàng, hoàn tiền và chi tiết trả hàng |
+
+  Nút chạy ngay trong lúc chờ, tối đa khoảng 20 giây; phần chưa xong tự chạy tiếp ở nền và thông báo nói rõ phần nào đã xong. Khi bấm, nút đổi thành "Đang cập nhật…" và không bấm lại được. Chỉ quản trị viên thấy nút; người chỉ xem báo cáo vẫn thấy giờ cập nhật. Dữ liệu đang tắt (tồn kho, quảng cáo) thì thanh ghi "Đang tắt" và chỉ chỗ bật, không có nút.
+
+### Changed
+
+- Trang Ghép 2 sàn: nút "Cập nhật danh sách từ Shopee" ở cuối bảng chuyển lên thanh đầu trang.
+- Trang Tổng quan và trang Quảng cáo: dòng "cập nhật lần cuối" / "Số liệu lấy lúc" thay bằng thanh mới.
+
 ## [0.22.1] – beta
 
 Đề xuất quảng cáo dễ thấy hơn, dùng được nhiều khóa Tavily xoay vòng, và sửa các lỗi thấy trên shop thật sau khi lên 0.22.0.

@@ -8,10 +8,10 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Support\Money;
-use Opalina\ShopeeSync\Sync\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -92,10 +92,7 @@ final class DashboardPage extends BasePage {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html( $blocker ) . ( Caps::can_manage() ? ' <a href="' . esc_url( Html::url( 'opl-shopee-settings' ) ) . '">Mở cài đặt</a>' : '' ) . '</p></div>';
 			return;
 		}
-		$status = $this->plugin->scheduler()->status( Scheduler::H_ORDERS );
-		if ( ! empty( $status['last_ok'] ) ) {
-			echo '<p class="opl-muted">Đơn hàng cập nhật lần cuối: ' . Html::date( $status['last_ok'] ) . '. Dữ liệu từ Shopee có thể trễ vài phút.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
+		SyncBar::render( $this->plugin, 'dashboard' );
 		$backfill = $this->plugin->connected_shop() ? $this->plugin->state()->get( $this->plugin->settings()->active_env(), $this->plugin->report_shop_id(), 'orders_backfill' ) : [];
 		if ( $backfill && empty( $backfill['done'] ) ) {
 			echo '<div class="notice notice-info inline"><p>Đang tải lịch sử đơn hàng (đã tới ' . Html::date( $backfill['window_to'] ?? 0, 'd/m/Y' ) . ', ' . (int) ( $backfill['found'] ?? 0 ) . ' đơn). Báo cáo các kỳ cũ sẽ đầy đủ khi quá trình này xong.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

@@ -165,6 +165,13 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-fit-basis { margin: 0 0 12px; }
 .opl-fit-basis summary { cursor: pointer; font-weight: 600; }
 .opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
+/* Thanh "Dữ liệu từ Shopee" ở đầu trang: số mới tới lúc nào, nút lấy số mới ngay tại trang. */
+.opl-syncbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 8px 0 12px; padding: 8px 12px; border: 1px solid #dcdcde; border-left: 4px solid var(--opl-info); border-radius: 6px; background: #f6f9fd; }
+.opl-syncbar__title { font-weight: 600; color: var(--opl-info); }
+.opl-syncbar__item .opl-badge { margin-left: 2px; }
+.opl-syncbar__go { margin: 0; }
+.opl-syncbar__go [aria-disabled="true"] { cursor: progress; opacity: .7; }
+.opl-syncbar__all { margin-left: auto; }
 .opl-ai-bar { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-bar .description { margin: 4px 0 0; }
 .opl-ai-web { margin: 6px 0 0; padding: 0; list-style: none; }
