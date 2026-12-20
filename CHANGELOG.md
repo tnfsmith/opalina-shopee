@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.22.1] – chờ phát hành
+## [0.22.1] – beta
 
 Đề xuất quảng cáo dễ thấy hơn, dùng được nhiều khóa Tavily xoay vòng, và sửa các lỗi thấy trên shop thật sau khi lên 0.22.0.
 
