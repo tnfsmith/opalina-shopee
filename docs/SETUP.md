@@ -604,7 +604,7 @@ Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang
 2. Mở **Quảng cáo → Đề xuất**, bấm **Phân tích ngay**. Thường mất 1–5 phút.
 3. Muốn chạy tự động thì bật **AI phân tích** ở tab Thiết lập: mỗi sáng sau 6 giờ, một lần, khi số liệu trong ngày đã về đủ. Có đề xuất mới thì plugin báo qua email.
 
-Mỗi đề xuất có bảng thông số hiện tại và đề xuất, lý do, **căn cứ**, rủi ro. Căn cứ là số plugin tự tra trong dữ liệu theo chỗ AI chỉ ra. Số nào trong lời giải thích không thấy trong dữ liệu thì có cảnh báo.
+Trang Đề xuất xếp theo thứ tự đọc: tóm tắt của AI, khung **Đề xuất chờ quyết định** (mỗi dòng một việc, kèm số lượng, bấm để tới thẻ chi tiết), các thẻ đề xuất, rồi **Phân tích chi tiết** (gốc rễ, từng chiến dịch, trang bán, thị trường, các dịp). Mỗi thẻ ghi thứ tự, viền màu theo loại việc (vàng: tạm dừng; xanh lá: chạy lại, mở mới; xanh dương: đổi ngân sách, ROAS; xám: việc cần làm), bảng thông số hiện tại và đề xuất, **Vì sao**, **Các bước**, **Căn cứ**, **Rủi ro**. Căn cứ là số plugin tự tra trong dữ liệu theo chỗ AI chỉ ra. Số nào trong lời giải thích không thấy trong dữ liệu thì có cảnh báo.
 
 Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối bản phân tích:
 
@@ -733,7 +733,7 @@ Dưới nút **Phân tích ngay** ở Shopee Sync → Quảng cáo → Đề xu�
 | Dòng | Cho biết |
 |---|---|
 | Tìm kiếm web qua 9Router | Công cụ đang chọn ở ô Tra cứu thị trường; 9Router đang có công cụ nào (plugin tự dò qua `/v1/models/web`, nhớ 6 giờ); lần tìm gần nhất được mấy câu, lỗi gì. Chọn công cụ mà 9Router chưa có kết nối thì báo **Chưa dùng được**. |
-| Nghiên cứu nâng cao (Tavily Research) | Tắt hay mức nào; báo cáo gần nhất ngày nào, bao nhiêu nguồn, tốn bao nhiêu credit; báo cáo mới từ ngày nào; Tavily đã dùng bao nhiêu credit của gói. |
+| Nghiên cứu nâng cao (Tavily Research) | Tắt hay mức nào; báo cáo gần nhất ngày nào, bao nhiêu nguồn, tốn bao nhiêu credit; báo cáo mới từ ngày nào; Tavily đã dùng bao nhiêu credit (nhiều khóa thì có mấy khóa, đang dùng khóa nào, cộng còn bao nhiêu). |
 
 **Hai mức đọc web khác nhau thế nào.**
 
@@ -744,7 +744,7 @@ Dưới nút **Phân tích ngay** ở Shopee Sync → Quảng cáo → Đề xu�
 | Đi qua | 9Router, khóa 9Router | Thẳng api.tavily.com, khóa Tavily |
 | Credit Tavily | 1 credit mỗi câu (nếu công cụ là Tavily) | mini 4–110, pro 15–250 credit mỗi lần |
 
-Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm tiền) dựa trên số của chính shop, nên không cần web. Web giúp phần so giá với đối thủ, xu hướng và kế hoạch cho các dịp. Nên bật cả hai, nghiên cứu ở mức **mini**: câu hỏi của shop có phạm vi rõ, đúng loại mà Tavily khuyên dùng mini. Gói miễn phí của Tavily có 1.000 credit mỗi tháng, đủ cho mini mỗi tuần cùng phần tìm kiếm hằng ngày.
+Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm tiền) dựa trên số của chính shop, nên không cần web. Web giúp phần so giá với đối thủ, xu hướng và kế hoạch cho các dịp. Nên bật cả hai, nghiên cứu ở mức **mini**: câu hỏi của shop có phạm vi rõ, đúng loại mà Tavily khuyên dùng mini. Gói miễn phí của Tavily có 1.000 credit mỗi tháng, đủ cho mini mỗi tuần cùng phần tìm kiếm hằng ngày. Mức **pro** có thể tốn hơn 200 credit một báo cáo (shop đã gặp 224 credit), bốn tuần là gần hết 1.000 credit của một tài khoản: muốn dùng pro thì nên thêm khóa của tài khoản Tavily khác.
 
 **Bật nghiên cứu nâng cao.**
 
@@ -753,6 +753,15 @@ Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm ti�
 3. Bấm **Lưu và kiểm tra**: plugin dò công cụ của 9Router, thử một câu tìm qua công cụ đã chọn, kiểm khóa Tavily và số credit.
 4. Mở **Shopee Sync → Quảng cáo → Đề xuất**, bấm **Phân tích ngay**. Lần đầu chờ thêm tối đa 4 phút (pro: 7 phút) để Tavily viết xong. Chưa xong thì lần phân tích sau lấy báo cáo, không tốn thêm credit.
 
-Câu hỏi gửi Tavily có tên rút gọn của tối đa 6 sản phẩm (những món tốn tiền quảng cáo nhất, rồi món điểm cao) cùng giá đang bán, các dòng hàng chính, năm nay và năm sau, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Không có tên shop, đơn hàng hay người mua. Báo cáo hiện ở tab Đề xuất, dưới phần Thị trường trang sức, bấm để mở. Lỗi (hết credit, khóa sai) thì 6 giờ sau mới thử lại. Hermes đọc được báo cáo trong tuần qua `get_dossier` (phần `market.research`).
+**Nhiều khóa Tavily (từ 0.22.1).** Dán thêm khóa ở ô **Thêm khóa Tavily** (nhiều khóa một lần, cách nhau bằng dấu phẩy hoặc dấu cách; tối đa 10). Bảng khóa ghi 4 ký tự cuối, credit đã dùng và còn lại, khóa đang dùng, khóa vừa bị từ chối; nút **Xóa** bỏ từng khóa. Mục **Khi có nhiều khóa** chọn cách dùng:
+
+| Cách | Plugin làm gì |
+|---|---|
+| Dùng một khóa tới khi gần hết credit rồi mới đổi (mặc định) | Trước mỗi lần nghiên cứu đọc credit còn lại của các khóa (nhớ 10 phút). Khóa đang dùng còn ít hơn một lần nghiên cứu (bằng số credit báo cáo trước cùng mức đã tốn, chưa có thì lấy mức cao nhất Tavily ghi) thì chuyển sang khóa còn đủ; không khóa nào đủ thì thử khóa còn nhiều nhất. |
+| Xoay vòng | Mỗi lần nghiên cứu dùng khóa kế tiếp khóa lần trước, để credit giảm đều. Khóa đã biết hết credit thì bỏ qua. |
+
+Cách nào cũng vậy: Tavily từ chối khóa (hết credit, gọi quá dày, khóa sai) thì chuyển ngay sang khóa kế tiếp trong cùng lần, khóa bị từ chối 6 giờ sau mới được thử trước các khóa khác. Nhật ký ghi khóa nào bị từ chối, khóa nào viết báo cáo (chỉ bằng 4 ký tự cuối). Credit chỉ cộng dồn khi các khóa thuộc **các tài khoản Tavily khác nhau**; nhiều khóa của cùng một tài khoản dùng chung credit của tài khoản đó. Trong wp-config.php: `define( 'OPL_SHOPEE_TAVILY_KEY', 'tvly-aaa,tvly-bbb' );`.
+
+Câu hỏi gửi Tavily có tên rút gọn của tối đa 6 sản phẩm (những món tốn tiền quảng cáo nhất, rồi món điểm cao) cùng giá đang bán, các dòng hàng chính, năm nay và năm sau, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Không có tên shop, đơn hàng hay người mua. Báo cáo hiện ở tab Đề xuất, dưới phần Thị trường trang sức, bấm để mở; danh sách nguồn đánh số đúng như số [n] trong báo cáo. Lỗi (hết credit, khóa sai) thì 6 giờ sau mới thử lại. Hermes đọc được báo cáo trong tuần qua `get_dossier` (phần `market.research`).
 
 **Điểm "nên chạy" tính theo hàng bán thật.** Shopee tính cho quảng cáo mọi đơn đặt trong vài ngày sau lượt bấm, kể cả đơn mua món khác và đơn bị hủy sau đó. Khi số đơn quảng cáo báo nhiều hơn số món chính món đó bán được cùng kỳ (không tính đơn hủy), plugin thu số đơn, ROAS và tỷ lệ mua lại theo tỷ lệ đó rồi mới chấm, và ghi rõ trong bảng.

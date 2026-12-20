@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
+use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ai\TavilyResearch;
 use Opalina\ShopeeSync\Ai\WebTools;
 use Opalina\ShopeeSync\Caps;
@@ -38,6 +39,7 @@ final class AiPage extends BasePage {
 
 		echo '<div class="opl-card' . ( $ready ? ' opl-card--active' : '' ) . '"><h2>Kết nối AI ' . wp_kses_post( Html::badge( $ready ? 'Đang bật' : 'Chưa dùng được', $ready ? 'ok' : 'muted' ) ) . '</h2>';
 		Html::form_start( 'opl_shopee_ai_settings' );
+		echo '<button type="submit" name="save" value="1" class="screen-reader-text" tabindex="-1">Chỉ lưu</button>'; // Bấm Enter trong ô nhập thì chỉ lưu, không trúng nút Xóa khóa.
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th scope="row">Dùng AI</th><td><label><input type="checkbox" name="ai_enabled" value="1"' . checked( $config->enabled(), true, false ) . '> Bật các nút AI ở trang Ghép 2 sàn</label></td></tr>';
 		echo '<tr><th scope="row"><label for="opl-ai-url">Địa chỉ</label></th><td><input type="url" class="regular-text code" id="opl-ai-url" name="ai_url" value="' . esc_attr( $config->url() ) . '"><p class="description">Cổng kiểu OpenAI, kết thúc bằng <code>/v1</code>. Mặc định là 9Router của shop. Địa chỉ ngoài Internet phải là https.</p></td></tr>';
@@ -101,29 +103,98 @@ final class AiPage extends BasePage {
 
 		$level  = $config->research();
 		$in_cfg = AiConfig::tavily_in_config();
-		$stored = '' !== $config->tavily_key();
+		$keys   = $config->tavily_ids();
 		echo '<tr><th scope="row"><label for="opl-ai-research">Nghiên cứu nâng cao</label></th><td><select id="opl-ai-research" name="ai_research">';
 		foreach ( TavilyResearch::LEVELS as $value => $label ) {
 			$cost = TavilyResearch::CREDITS[ $value ] ?? null;
 			echo '<option value="' . esc_attr( $value ) . '"' . selected( $level, $value, false ) . '>' . esc_html( $label . ( $cost ? ' – ' . $cost[0] . '–' . $cost[1] . ' credit mỗi tuần' : '' ) ) . '</option>';
 		}
-		echo '</select><p class="description">Tìm kiếm chỉ lấy vài đoạn trích. Nghiên cứu nâng cao gửi Tavily Research một câu hỏi mỗi tuần: giá đối thủ của các món đang chạy quảng cáo, xu hướng năm nay và năm sau, các dịp sắp tới. Tavily tự tìm, đọc nhiều trang và viết báo cáo có nguồn; AI đọc báo cáo cùng hồ sơ nên nhận định về thị trường chính xác hơn. 9Router chưa có phần này nên plugin gọi thẳng <code>api.tavily.com</code>. Mức mini hợp với câu hỏi rõ phạm vi như của shop (nên dùng); pro đọc rộng hơn, chậm hơn, tốn credit hơn. Gói miễn phí của Tavily có 1.000 credit mỗi tháng, đủ cho mini mỗi tuần cùng phần tìm kiếm. Câu hỏi chỉ có tên sản phẩm, dòng hàng, giá đang bán và các dịp; không có tên shop, đơn hàng hay người mua.</p>';
+		echo '</select><p class="description">Tìm kiếm chỉ lấy vài đoạn trích. Nghiên cứu nâng cao gửi Tavily Research một câu hỏi mỗi tuần: giá đối thủ của các món đang chạy quảng cáo, xu hướng năm nay và năm sau, các dịp sắp tới. Tavily tự tìm, đọc nhiều trang và viết báo cáo có nguồn; AI đọc báo cáo cùng hồ sơ nên nhận định về thị trường chính xác hơn. 9Router chưa có phần này nên plugin gọi thẳng <code>api.tavily.com</code>. Mức mini hợp với câu hỏi rõ phạm vi như của shop (nên dùng); pro đọc rộng hơn, chậm hơn, tốn credit hơn: một báo cáo pro có thể tốn hơn 200 credit, bốn tuần là gần hết 1.000 credit miễn phí của một tài khoản. Câu hỏi chỉ có tên sản phẩm, dòng hàng, giá đang bán và các dịp; không có tên shop, đơn hàng hay người mua.</p>';
+
+		echo '<h4 class="opl-tavily__title">Khóa Tavily</h4>';
 		if ( $in_cfg ) {
-			echo '<p>Đang dùng khóa Tavily khai báo trong <code>wp-config.php</code> (<code>OPL_SHOPEE_TAVILY_KEY</code>).</p>';
-		} else {
-			echo '<p><label for="opl-tavily-key">Khóa Tavily</label><br><input type="password" class="regular-text code" id="opl-tavily-key" name="tavily_key" autocomplete="new-password" placeholder="' . esc_attr( $stored ? 'Đã lưu, để trống nếu không đổi' : 'tvly-…' ) . '"></p>';
-			echo '<p class="description">Lấy ở app.tavily.com → API Keys (bắt đầu bằng <code>tvly-</code>); dùng chung khóa đã nhập trong 9Router cũng được. Khóa được mã hóa khi lưu, không hiện lại và chỉ được gửi tới api.tavily.com.</p>';
+			echo '<p>Đang dùng ' . count( $keys ) . ' khóa Tavily khai báo trong <code>wp-config.php</code> (<code>OPL_SHOPEE_TAVILY_KEY</code>, nhiều khóa cách nhau bằng dấu phẩy).</p>';
 		}
-		$usage = (array) ( AdsResearch::state( $this->plugin )['usage'] ?? [] );
-		if ( ! empty( $usage['limit'] ) ) {
-			echo '<p class="description">Tavily: đã dùng ' . esc_html( Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) ) . ' credit' . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' của gói ' . esc_html( (string) $usage['plan'] ) : '' ) . ' (số lúc ' . Html::date( (int) $usage['at'], 'H:i d/m/Y' ) . ').</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
+		$this->tavily_keys( $config, $keys, ! $in_cfg );
+		if ( ! $in_cfg ) {
+			echo '<p><label for="opl-tavily-key">' . ( $keys ? 'Thêm khóa Tavily' : 'Khóa Tavily' ) . '</label><br><input type="password" class="regular-text code" id="opl-tavily-key" name="tavily_key" autocomplete="new-password" placeholder="tvly-…"></p>';
+			echo '<p class="description">Lấy ở app.tavily.com → API Keys (bắt đầu bằng <code>tvly-</code>). Dán được nhiều khóa một lần, cách nhau bằng dấu phẩy hoặc dấu cách; tối đa ' . (int) TavilyKeys::MAX . ' khóa. Khóa được mã hóa khi lưu, không hiện lại (chỉ hiện 4 ký tự cuối để phân biệt) và chỉ được gửi tới api.tavily.com.</p>';
 		}
-		if ( $stored && ! $in_cfg ) {
+		$mode = $config->tavily_rotate();
+		echo '<fieldset class="opl-tavily__mode"><legend><strong>Khi có nhiều khóa</strong></legend>';
+		foreach ( TavilyKeys::MODES as $value => $label ) {
+			echo '<label><input type="radio" name="ai_tavily_rotate" value="' . esc_attr( $value ) . '"' . checked( $mode, $value, false ) . '> ' . esc_html( $label ) . '</label><br>';
+		}
+		echo '</fieldset><p class="description">Cách nào cũng vậy: khóa nào Tavily từ chối (hết credit, gọi quá dày, khóa sai) thì plugin tự chuyển sang khóa kế tiếp ngay trong lần đó. Credit chỉ cộng dồn khi các khóa thuộc các tài khoản Tavily khác nhau: nhiều khóa của cùng một tài khoản dùng chung 1.000 credit của tài khoản đó.</p>';
+		if ( $keys && ! $in_cfg ) {
 			echo '<p>';
-			submit_button( 'Xóa khóa Tavily', 'delete', 'forget_tavily', false, [ 'onclick' => "return confirm('Xóa khóa Tavily đã lưu và tắt nghiên cứu nâng cao?');" ] );
+			submit_button( 'Xóa mọi khóa Tavily', 'delete', 'forget_tavily', false, [ 'onclick' => "return confirm('Xóa mọi khóa Tavily đã lưu và tắt nghiên cứu nâng cao?');" ] );
 			echo '</p>';
 		}
 		echo '</td></tr>';
+	}
+
+	/**
+	 * The keys kept, with the credits Tavily last reported for each.
+	 *
+	 * @param array<string,string> $keys   Id => last four characters.
+	 * @param bool                 $remove Show a button to remove each key.
+	 */
+	private function tavily_keys( AiConfig $config, array $keys, bool $remove ): void {
+		if ( ! $keys ) {
+			return;
+		}
+		$state  = TavilyKeys::state();
+		$report = (array) ( AdsResearch::state( $this->plugin )['report'] ?? [] );
+		echo '<table class="widefat striped opl-tavily"><thead><tr><th>Khóa</th><th>Credit tháng này</th><th>Lần gần nhất</th>' . ( $remove ? '<th></th>' : '' ) . '</tr></thead><tbody>';
+		$i = 0;
+		foreach ( $keys as $id => $tail ) {
+			$usage = (array) ( $state['usage'][ $id ] ?? [] );
+			$left  = TavilyKeys::left( $usage );
+			$tags  = [];
+			if ( count( $keys ) > 1 && ( $state['current'] ?? '' ) === $id ) {
+				$tags[] = Html::badge( 'Đang dùng', 'info' );
+			}
+			if ( null !== $left && $left <= 0 ) {
+				$tags[] = Html::badge( 'Hết credit', 'bad' );
+			}
+			echo '<tr><td><strong>Khóa ' . (int) ( ++$i ) . '</strong> <code>' . esc_html( $tail ) . '</code> ' . wp_kses_post( implode( ' ', $tags ) ) . '</td><td>';
+			if ( null !== $left ) {
+				echo esc_html( 'Đã dùng ' . Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) . ', còn ' . Money::number( $left ) . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' · gói ' . $usage['plan'] : '' ) );
+				echo '<br><span class="opl-muted">' . esc_html( 'Tavily báo lúc ' . Time::format( (int) $usage['at'], 'H:i d/m/Y' ) . self::lag( $usage, $report, $id ) ) . '</span>';
+			} else {
+				echo '<span class="opl-muted">Chưa đọc: bấm "Lưu và kiểm tra".</span>';
+			}
+			echo '</td><td>';
+			if ( ! empty( $usage['error'] ) && ! empty( $usage['error_at'] ) ) {
+				echo '<span class="opl-bad">' . esc_html( 'Bị từ chối lúc ' . Time::format( (int) $usage['error_at'], 'H:i d/m/Y' ) . ': ' . (string) $usage['error'] ) . '</span>';
+			} elseif ( ( $report['key'] ?? '' ) === $id && ! empty( $report['at'] ) ) {
+				echo esc_html( 'Viết báo cáo ' . Time::format( (int) $report['at'], 'd/m/Y' ) . ( ! empty( $report['credits'] ) ? ', ' . (int) $report['credits'] . ' credit' : '' ) );
+			} else {
+				echo '—';
+			}
+			echo '</td>';
+			if ( $remove ) {
+				echo '<td><button type="submit" class="button-link opl-bad" name="forget_tavily_key" value="' . esc_attr( $id ) . '" onclick="return confirm(\'' . esc_js( 'Xóa khóa Tavily ' . $tail . '?' ) . '\');">Xóa</button></td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+		$total = TavilyKeys::total( array_keys( $keys ) );
+		if ( count( $keys ) > 1 && $total['known'] > 0 ) {
+			echo '<p class="description">' . esc_html( 'Cộng ' . $total['known'] . ' khóa đã đọc được: đã dùng ' . Money::number( $total['used'] ) . '/' . Money::number( $total['limit'] ) . ' credit, còn ' . Money::number( max( 0, $total['limit'] - $total['used'] ) ) . '.' ) . '</p>';
+		}
+	}
+
+	/**
+	 * Tavily often counts a research a few minutes after it ends.
+	 *
+	 * @param array<string,mixed> $usage  Credits of the key.
+	 * @param array<string,mixed> $report Last report.
+	 */
+	public static function lag( array $usage, array $report, string $id ): string {
+		$fresh = ! empty( $report['at'] ) && ( $report['key'] ?? '' ) === $id && (int) $usage['at'] - (int) $report['at'] < 900 && (int) $usage['at'] >= (int) $report['at'];
+		return $fresh && (int) ( $usage['used'] ?? 0 ) < (int) ( $report['credits'] ?? 0 ) ? ' (có thể chưa cộng báo cáo vừa xong; lần đọc sau sẽ đúng)' : '';
 	}
 
 	/**

@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
+use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ai\TavilyResearch;
 use Opalina\ShopeeSync\Ai\WebTools;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
@@ -436,6 +437,7 @@ final class CatalogActions extends FormHandler {
 		$this->guard( 'opl_shopee_ai_settings' );
 		$post   = self::post();
 		$config = $this->plugin->ai();
+		$added  = 0;
 		try {
 			if ( isset( $post['forget'] ) ) {
 				$config->save_key( '' );
@@ -444,10 +446,19 @@ final class CatalogActions extends FormHandler {
 				$this->back( 'success', 'Đã xóa khóa AI và tắt AI.', 'ai' );
 			}
 			if ( isset( $post['forget_tavily'] ) ) {
-				$config->save_tavily_key( '' );
+				$config->save_tavily_keys( [] );
 				$this->plugin->settings()->update( [ 'ai_research' => '' ] );
-				$this->plugin->logger()->warning( 'ai', self::user() . ' đã xóa khóa Tavily.' );
-				$this->back( 'success', 'Đã xóa khóa Tavily và tắt nghiên cứu nâng cao.', 'ai' );
+				$this->plugin->logger()->warning( 'ai', self::user() . ' đã xóa mọi khóa Tavily.' );
+				$this->back( 'success', 'Đã xóa mọi khóa Tavily và tắt nghiên cứu nâng cao.', 'ai' );
+			}
+			$drop = is_scalar( $post['forget_tavily_key'] ?? null ) ? sanitize_key( (string) $post['forget_tavily_key'] ) : '';
+			if ( '' !== $drop && ! AiConfig::tavily_in_config() ) {
+				$tail = $config->forget_tavily_key( $drop );
+				if ( '' === $tail ) {
+					$this->back( 'error', 'Không có khóa Tavily này.', 'ai' );
+				}
+				$this->plugin->logger()->warning( 'ai', self::user() . ' đã xóa khóa Tavily ' . $tail . '.' );
+				$this->back( 'success', 'Đã xóa khóa Tavily ' . $tail . '.' . ( $config->tavily_keys() ? '' : ' Không còn khóa nào: nghiên cứu nâng cao sẽ dừng tới khi nhập khóa mới.' ), 'ai' );
 			}
 			$typed   = self::typed_ai( $post );
 			$problem = AiConfig::problem( $typed['url'], $typed['lan'] );
@@ -460,19 +471,23 @@ final class CatalogActions extends FormHandler {
 			}
 			$tavily = is_scalar( $post['tavily_key'] ?? null ) ? trim( (string) $post['tavily_key'] ) : ''; // Không làm sạch: chỉ đi trong tiêu đề Authorization tới Tavily.
 			if ( '' !== $tavily && ! AiConfig::tavily_in_config() ) {
-				$config->save_tavily_key( $tavily );
+				$added = $config->add_tavily_keys( $tavily );
 				AdsResearch::forget_error( $this->plugin );
+				if ( $added > 0 ) {
+					$this->plugin->logger()->info( 'ai', self::user() . ' đã thêm ' . $added . ' khóa Tavily (đang có ' . count( $config->tavily_keys() ) . ' khóa).' );
+				}
 			}
 			$this->plugin->settings()->update(
 				[
-					'ai_enabled'   => ! empty( $post['ai_enabled'] ),
-					'ai_lan'       => $typed['lan'],
-					'ai_url'       => $typed['url'],
-					'ai_model'     => $typed['model'],
-					'ai_context'   => $typed['context'],
-					'ai_reasoning' => $typed['reasoning'],
-					'ai_search'    => AdsMarket::provider( $post['ai_search'] ?? '' ),
-					'ai_research'  => TavilyResearch::level( $post['ai_research'] ?? '' ),
+					'ai_enabled'       => ! empty( $post['ai_enabled'] ),
+					'ai_lan'           => $typed['lan'],
+					'ai_url'           => $typed['url'],
+					'ai_model'         => $typed['model'],
+					'ai_context'       => $typed['context'],
+					'ai_reasoning'     => $typed['reasoning'],
+					'ai_search'        => AdsMarket::provider( $post['ai_search'] ?? '' ),
+					'ai_research'      => TavilyResearch::level( $post['ai_research'] ?? '' ),
+					'ai_tavily_rotate' => TavilyKeys::mode( $post['ai_tavily_rotate'] ?? '' ),
 				]
 			);
 			if ( '' !== $typed['key'] ) {
@@ -492,7 +507,7 @@ final class CatalogActions extends FormHandler {
 		} catch ( SyncException $e ) {
 			$this->back( 'error', $e->getMessage(), 'ai' );
 		}
-		$this->back( 'success', 'Đã lưu cấu hình AI.', 'ai' );
+		$this->back( 'success', 'Đã lưu cấu hình AI.' . ( $added > 0 ? ' Đã thêm ' . $added . ' khóa Tavily, đang có ' . count( $config->tavily_keys() ) . ' khóa.' : '' ), 'ai' );
 	}
 
 	/**
@@ -524,13 +539,21 @@ final class CatalogActions extends FormHandler {
 				$out[] = 'Thử tìm qua ' . $provider . ': lỗi, ' . $e->getMessage();
 			}
 		}
-		if ( '' !== $config->research() ) {
-			try {
-				$usage = $config->tavily()->usage();
-				AdsResearch::note_usage( $this->plugin, $usage, time() );
-				$out[] = 'Tavily: khóa dùng được' . ( $usage['limit'] > 0 ? ', đã dùng ' . Money::number( $usage['used'] ) . '/' . Money::number( $usage['limit'] ) . ' credit' : '' ) . '.';
-			} catch ( SyncException $e ) {
-				$out[] = 'Tavily: ' . $e->getMessage();
+		$keys = $config->tavily_ids();
+		if ( '' !== $config->research() && ! $keys ) {
+			$out[] = 'Tavily: chưa có khóa, nhập ở ô Khóa Tavily.';
+		}
+		if ( $keys ) {
+			foreach ( $keys as $id => $tail ) {
+				$name = 'Tavily' . ( count( $keys ) > 1 ? ' khóa ' . $tail : '' ) . ': ';
+				try {
+					$usage = $config->tavily( $id )->usage();
+					TavilyKeys::note( $id, $usage, time() );
+					$out[] = $name . 'dùng được' . ( $usage['limit'] > 0 ? ', đã dùng ' . Money::number( $usage['used'] ) . '/' . Money::number( $usage['limit'] ) . ' credit' : '' ) . '.';
+				} catch ( SyncException $e ) {
+					TavilyKeys::fail( $id, $e->getMessage(), time() );
+					$out[] = $name . $e->getMessage();
+				}
 			}
 		}
 		return $out;

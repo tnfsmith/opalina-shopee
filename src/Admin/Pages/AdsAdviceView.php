@@ -21,6 +21,7 @@ use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
+use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ai\WebTools;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
@@ -95,15 +96,19 @@ final class AdsAdviceView {
 		echo '<div class="opl-advice-view" data-opl-ads="' . esc_attr( wp_create_nonce( 'opl_shopee_ads_status' ) ) . '" data-report="' . (int) ( $report['id'] ?? 0 ) . '">';
 		$this->bar( $report );
 		if ( $report ) {
-			$this->report( $report );
+			$this->headline( $report );
 		}
 		if ( $open ) {
-			echo '<h2>Đề xuất chờ quyết định</h2>';
-			foreach ( array_reverse( $open ) as $advice ) { // Đề xuất đáng làm nhất được ghi trước.
-				$this->advice( $advice, $goods );
+			$open = array_values( array_reverse( $open ) ); // Đề xuất đáng làm nhất được ghi trước.
+			$this->todo( $open, $goods );
+			foreach ( $open as $i => $advice ) {
+				$this->advice( $advice, $goods, $i + 1, count( $open ) );
 			}
 		} elseif ( $report ) {
 			echo '<div class="opl-card"><p>Không có đề xuất nào chờ quyết định.</p></div>';
+		}
+		if ( $report ) {
+			$this->report( $report );
 		}
 		$this->fits();
 		$this->cancellations();
@@ -203,7 +208,7 @@ final class AdsAdviceView {
 		if ( '' === $level ) {
 			echo wp_kses_post( Html::badge( 'Chưa bật', 'warn' ) ) . ' ' . esc_html( 'Nên bật mức mini: mỗi tuần Tavily tự tìm và đọc nhiều trang rồi viết một báo cáo có nguồn về giá đối thủ của các món đang chạy, xu hướng năm nay và năm sau, các dịp sắp tới. AI nhận định chính xác hơn so với chỉ đọc vài đoạn trích tìm kiếm. Mức mini tốn khoảng 4–110 credit mỗi lần, nằm trong 1.000 credit miễn phí mỗi tháng của Tavily. Bật ở ' );
 			echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
-		} elseif ( '' === $config->tavily_key() ) {
+		} elseif ( ! $config->tavily_keys() ) {
 			echo wp_kses_post( Html::badge( 'Thiếu khóa Tavily', 'bad' ) ) . ' ' . esc_html( 'Lấy khóa ở app.tavily.com → API Keys rồi nhập ở ' );
 			echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
 		} else {
@@ -221,13 +226,32 @@ final class AdsAdviceView {
 			if ( ! empty( $state['error'] ) && ! empty( $state['error_at'] ) ) {
 				$text[] = 'Lần gần nhất chưa được (' . Time::format( (int) $state['error_at'], 'H:i d/m/Y' ) . '): ' . (string) $state['error'];
 			}
-			$usage = (array) ( $state['usage'] ?? [] );
-			if ( ! empty( $usage['limit'] ) ) {
-				$text[] = 'Tavily: đã dùng ' . Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) . ' credit' . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' của gói ' . $usage['plan'] : '' ) . ' (số lúc ' . Time::format( (int) $usage['at'], 'H:i d/m' ) . ').';
+			$text[] = self::credits( $config->tavily_ids(), $config->tavily_rotate(), $report );
+			echo wp_kses_post( Html::badge( 'Đang bật: ' . $level, empty( $state['error'] ) ? 'ok' : 'warn' ) ) . ' ' . esc_html( implode( ' ', array_filter( $text ) ) );
+			if ( 'pro' === $level ) {
+				echo ' ' . esc_html( 'Mức pro tốn nhiều credit (một báo cáo có thể hơn 200 credit); mức mini thường đủ cho câu hỏi của shop, đổi ở ' );
+				echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
 			}
-			echo wp_kses_post( Html::badge( 'Đang bật: ' . $level, empty( $state['error'] ) ? 'ok' : 'warn' ) ) . ' ' . esc_html( implode( ' ', $text ) );
 		}
 		echo '</li></ul>';
+	}
+
+	/**
+	 * What the Tavily keys have left, as Tavily last said.
+	 *
+	 * @param array<string,string> $keys   Id => last four characters.
+	 * @param array<string,mixed>  $report Last report.
+	 */
+	private static function credits( array $keys, string $mode, array $report ): string {
+		$state = TavilyKeys::state();
+		if ( count( $keys ) < 2 ) {
+			$id    = (string) array_key_first( $keys );
+			$usage = (array) ( $state['usage'][ $id ] ?? [] );
+			return ! empty( $usage['limit'] ) ? 'Tavily: đã dùng ' . Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) . ' credit' . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' của gói ' . $usage['plan'] : '' ) . ' (Tavily báo lúc ' . Time::format( (int) $usage['at'], 'H:i d/m' ) . AiPage::lag( $usage, $report, $id ) . ').' : '';
+		}
+		$total = TavilyKeys::total( array_keys( $keys ) );
+		$now   = (string) ( $state['current'] ?? '' );
+		return count( $keys ) . ' khóa Tavily, ' . ( 'turn' === $mode ? 'xoay vòng mỗi lần' : 'dùng một khóa tới khi gần hết credit' ) . ( isset( $keys[ $now ] ) ? ', đang dùng khóa ' . $keys[ $now ] : '' ) . ( $total['known'] > 0 ? '; còn ' . Money::number( max( 0, $total['limit'] - $total['used'] ) ) . '/' . Money::number( $total['limit'] ) . ' credit (' . $total['known'] . ' khóa đã đọc được).' : '.' );
 	}
 
 	/**
@@ -240,17 +264,19 @@ final class AdsAdviceView {
 		if ( '' === $this->plugin->ai()->research() || empty( $report['parts'] ) ) {
 			return;
 		}
-		echo '<details class="opl-research"><summary>Báo cáo nghiên cứu của Tavily Research ' . esc_html( (string) ( $report['model'] ?? '' ) ) . ', ngày ' . Html::date( (int) $report['at'], 'd/m/Y' ) . ' (' . count( (array) ( $report['sources'] ?? [] ) ) . ' nguồn)</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
+		$count = (int) ( $report['total'] ?? count( (array) ( $report['sources'] ?? [] ) ) );
+		echo '<details class="opl-research"><summary>Báo cáo nghiên cứu của Tavily Research ' . esc_html( (string) ( $report['model'] ?? '' ) ) . ', ngày ' . Html::date( (int) $report['at'], 'd/m/Y' ) . ' (' . (int) $count . ' nguồn)</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
 		foreach ( AdsResearch::PARTS as $key => $label ) {
 			if ( ! empty( $report['parts'][ $key ] ) ) {
 				echo '<h4>' . esc_html( $label ) . '</h4>' . wp_kses_post( wpautop( esc_html( (string) $report['parts'][ $key ] ) ) );
 			}
 		}
 		if ( ! empty( $report['sources'] ) ) {
-			echo '<h4>Nguồn</h4><ol class="opl-research__sources">';
-			foreach ( (array) $report['sources'] as $source ) {
+			$shown = count( (array) $report['sources'] );
+			echo '<h4>Nguồn</h4>' . ( $count > $shown ? '<p class="opl-muted">' . esc_html( 'Báo cáo dẫn ' . $shown . ' trong ' . $count . ' nguồn Tavily đã đọc; số trong ngoặc vuông ứng với số thứ tự dưới đây.' ) . '</p>' : '' ) . '<ol class="opl-research__sources">';
+			foreach ( array_values( (array) $report['sources'] ) as $i => $source ) {
 				$host = (string) wp_parse_url( (string) $source['url'], PHP_URL_HOST );
-				echo '<li><a href="' . esc_url( (string) $source['url'] ) . '" target="_blank" rel="noopener noreferrer nofollow">' . esc_html( '' !== (string) $source['title'] ? (string) $source['title'] : $host ) . '</a> <span class="opl-muted">' . esc_html( (string) preg_replace( '/^www\./', '', $host ) ) . '</span></li>';
+				echo '<li value="' . (int) ( $source['n'] ?? $i + 1 ) . '"><a href="' . esc_url( (string) $source['url'] ) . '" target="_blank" rel="noopener noreferrer nofollow">' . esc_html( '' !== (string) $source['title'] ? (string) $source['title'] : $host ) . '</a> <span class="opl-muted">' . esc_html( (string) preg_replace( '/^www\./', '', $host ) ) . '</span></li>';
 			}
 			echo '</ol>';
 		}
@@ -258,15 +284,64 @@ final class AdsAdviceView {
 	}
 
 	/**
+	 * Who analysed, when, and the gist: above the proposals, so they are read with it.
+	 *
 	 * @param array<string,mixed> $report Row.
 	 */
-	private function report( array $report ): void {
+	private function headline( array $report ): void {
 		$body = $report['body'];
 		echo '<div class="opl-card opl-report"><p class="opl-report__meta">' . esc_html( self::SOURCES[ $report['source'] ] ?? $report['source'] ) . ( '' !== $report['author'] ? ' · ' . esc_html( $report['author'] ) : '' ) . ' · ' . Html::date( $report['created_at'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
 		echo '<h2>' . esc_html( $this->prose( $body['headline'] ?? '' ) ) . '</h2>';
 		if ( ! empty( $body['summary'] ) ) {
 			echo '<ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', array_map( [ $this, 'prose' ], (array) $body['summary'] ) ) ) . '</li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
 		}
+		echo '<p class="opl-muted">Phân tích chi tiết (gốc rễ, từng chiến dịch, trang bán, thị trường, các dịp) nằm dưới phần đề xuất.</p></div>';
+	}
+
+	/**
+	 * The proposals in a few lines, each a link to its card: what to do, to what, and how sure.
+	 *
+	 * @param array<int,array<string,mixed>> $open  Proposals, the most worth doing first.
+	 * @param array<int,array<string,mixed>> $goods AdsRepository::products().
+	 */
+	private function todo( array $open, array $goods ): void {
+		echo '<div class="opl-card opl-todo" id="opl-todo"><h2>Đề xuất chờ quyết định <span class="opl-todo__count">' . count( $open ) . '</span></h2>';
+		echo '<p class="description">Đáng làm nhất ở trên cùng. Bấm vào từng dòng để xem lý do, căn cứ bằng số thật và nút quyết định. Không đề xuất nào tự áp dụng.</p><ol class="opl-todo__list">';
+		foreach ( $open as $advice ) {
+			$body   = $advice['body'];
+			$action = (string) $advice['action'];
+			$tone   = self::TONES[ $action ] ?? 'muted';
+			$what   = array_filter(
+				[
+					mb_strimwidth( (string) ( $body['name'] ?? '' ), 0, 80, '…' ),
+					AdviceGuard::NOTE === $action ? '' : self::first_up( AdsWriter::describe( $action, $body ) ),
+				]
+			);
+			echo '<li class="opl-todo__item opl-todo__item--' . esc_attr( $tone ) . '">' . Html::thumb( $goods[ $advice['item_id'] ]['image_url'] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
+			echo '<a href="#opl-advice-' . (int) $advice['id'] . '">' . wp_kses_post( Html::badge( AdviceGuard::ACTIONS[ $action ] ?? $action, $tone ) ) . ' <strong>' . esc_html( $this->prose( $body['title'] ?? '' ) ) . '</strong></a> ';
+			echo wp_kses_post( self::confidence( (string) ( $body['confidence'] ?? '' ) ) . ( AdviceRepository::CHECKING === $advice['status'] ? ' ' . Html::badge( 'Đang đối chiếu', 'warn' ) : '' ) );
+			echo $what ? '<br><span class="opl-todo__what">' . esc_html( implode( ' · ', $what ) ) . '</span>' : '';
+			echo '</li>';
+		}
+		echo '</ol></div>';
+	}
+
+	private static function first_up( string $text ): string {
+		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
+	}
+
+	/**
+	 * Everything the AI found, below the proposals.
+	 *
+	 * @param array<string,mixed> $report Row.
+	 */
+	private function report( array $report ): void {
+		$body  = $report['body'];
+		$parts = array_intersect_key( $body, array_flip( [ 'root_causes', 'campaigns', 'products', 'strategy', 'events', 'doubts', 'missing', 'rejected' ] ) );
+		if ( ! array_filter( $parts ) && empty( $body['market']['now'] ) && empty( $body['market']['next_year'] ) ) {
+			return;
+		}
+		echo '<div class="opl-card opl-report opl-report--detail"><h2>Phân tích chi tiết</h2>';
 		foreach ( (array) ( $body['root_causes'] ?? [] ) as $i => $cause ) {
 			echo 0 === $i ? '<h3>Gốc rễ của vấn đề</h3>' : '';
 			echo '<div class="opl-report__event"><strong>' . esc_html( $this->prose( $cause['problem'] ?? '' ) ) . '</strong>';
@@ -397,32 +472,35 @@ final class AdsAdviceView {
 	 *
 	 * @param array<string,mixed>            $advice Row.
 	 * @param array<int,array<string,mixed>> $goods  AdsRepository::products().
+	 * @param int                            $no     Place in the list, from 1.
+	 * @param int                            $count  Proposals in the list.
 	 */
-	private function advice( array $advice, array $goods ): void {
+	private function advice( array $advice, array $goods, int $no, int $count ): void {
 		$body   = $advice['body'];
 		$action = (string) $advice['action'];
-		echo '<div class="opl-card opl-advice"><div class="opl-advice__head">' . Html::thumb( $goods[ $advice['item_id'] ]['image_url'] ?? '' ) . wp_kses_post( Html::badge( AdviceGuard::ACTIONS[ $action ] ?? $action, self::TONES[ $action ] ?? 'muted' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
-		echo ' <h3>' . esc_html( $this->prose( $body['title'] ?? '' ) ) . '</h3><p class="opl-muted">' . esc_html( (string) ( $body['name'] ?? '' ) ) . '</p></div>';
+		$tone   = self::TONES[ $action ] ?? 'muted';
+		echo '<div class="opl-card opl-advice opl-advice--' . esc_attr( $tone ) . '" id="opl-advice-' . (int) $advice['id'] . '"><div class="opl-advice__head">' . Html::thumb( $goods[ $advice['item_id'] ]['image_url'] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
+		echo '<span class="opl-advice__no">' . esc_html( 'Đề xuất ' . $no . '/' . $count ) . '</span> ' . wp_kses_post( Html::badge( AdviceGuard::ACTIONS[ $action ] ?? $action, $tone ) . ' ' . self::confidence( (string) ( $body['confidence'] ?? '' ) ) );
+		echo '<h3>' . esc_html( $this->prose( $body['title'] ?? '' ) ) . '</h3>';
+		echo '' !== (string) ( $body['name'] ?? '' ) ? '<p class="opl-advice__target">' . esc_html( ( ! empty( $advice['campaign_id'] ) ? 'Chiến dịch: ' : 'Sản phẩm: ' ) . (string) $body['name'] ) . '</p>' : '';
+		echo '</div>';
 		$this->settings_table( $action, $body );
-		echo '<p>' . esc_html( $this->prose( $body['why'] ?? '' ) ) . '</p>';
+		echo '<p class="opl-advice__why"><strong>Vì sao:</strong> ' . esc_html( $this->prose( $body['why'] ?? '' ) ) . '</p>';
 		if ( ! empty( $body['steps'] ) ) {
-			echo '<ol class="opl-advice__steps"><li>' . implode( '</li><li>', array_map( 'esc_html', array_map( [ $this, 'prose' ], (array) $body['steps'] ) ) ) . '</li></ol>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
+			echo '<h4>Các bước</h4><ol class="opl-advice__steps"><li>' . implode( '</li><li>', array_map( 'esc_html', array_map( [ $this, 'prose' ], (array) $body['steps'] ) ) ) . '</li></ol>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã esc_html từng dòng.
 		}
 		if ( ! empty( $body['evidence'] ) ) {
 			echo '<h4>Căn cứ</h4>';
 			self::evidence( (array) $body['evidence'] );
 		}
 		if ( ! empty( $body['risk'] ) ) {
-			echo '<p><strong>Rủi ro:</strong> ' . esc_html( $this->prose( $body['risk'] ) ) . '</p>';
-		}
-		if ( ! empty( $body['confidence'] ) ) {
-			echo '<p>' . wp_kses_post( self::confidence( (string) $body['confidence'] ) ) . '</p>';
+			echo '<p class="opl-advice__risk"><strong>Rủi ro:</strong> ' . esc_html( $this->prose( $body['risk'] ) ) . '</p>';
 		}
 		foreach ( (array) ( $body['warnings'] ?? [] ) as $warning ) {
 			echo '<p class="opl-advice__warn">' . esc_html( (string) $warning ) . '</p>';
 		}
 		if ( AdviceRepository::CHECKING === $advice['status'] ) {
-			echo '<p>' . wp_kses_post( Html::badge( 'Đang đối chiếu', 'warn' ) ) . ' Đã gửi lên Shopee, plugin đang chờ thấy thay đổi. Không cần làm gì thêm.</p></div>';
+			echo '<p>' . wp_kses_post( Html::badge( 'Đang đối chiếu', 'warn' ) ) . ' Đã gửi lên Shopee, plugin đang chờ thấy thay đổi. Không cần làm gì thêm. <a class="opl-advice__top" href="#opl-todo">↑ Danh sách đề xuất</a></p></div>';
 			return;
 		}
 		$writes = AdviceGuard::NOTE !== $action && $this->plugin->settings()->get( 'ads_write' );
@@ -434,7 +512,7 @@ final class AdsAdviceView {
 		if ( $writes ) {
 			echo '<button type="submit" class="button button-primary" name="op" value="apply" onclick="return confirm(\'' . esc_js( 'Ghi lên Shopee: ' . AdsWriter::describe( $action, $body ) . '?' ) . '\')">Duyệt và áp dụng lên Shopee</button> ';
 		}
-		echo '<button type="submit" class="button" name="op" value="done">' . ( AdviceGuard::NOTE === $action ? 'Đã làm' : 'Tôi đã tự chỉnh' ) . '</button> <button type="submit" class="button-link" name="op" value="dismiss">Bỏ qua</button></form></div>';
+		echo '<button type="submit" class="button' . ( $writes ? '' : ' button-primary' ) . '" name="op" value="done">' . ( AdviceGuard::NOTE === $action ? 'Đã làm' : 'Tôi đã tự chỉnh' ) . '</button> <button type="submit" class="button-link" name="op" value="dismiss">Bỏ qua</button> <a class="opl-advice__top" href="#opl-todo">↑ Danh sách đề xuất</a></form></div>';
 	}
 
 	/**
