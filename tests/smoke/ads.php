@@ -409,8 +409,34 @@ $fake->reply = (string) wp_json_encode(
 			[
 				'campaign_id' => 22,
 				'story'       => 'Mở với ngân sách lớn, càng chạy càng lỗ.',
-				'verdict'     => 'dừng',
+				'verdict'     => 'stop',
+				'do'          => 'Tạm dừng tới hết chiến dịch của Shopee, không mở bản tự động khác.',
+				'watch'       => 'Ngày 05/01/2027: đơn tự nhiên giảm hẳn thì chạy lại với ROAS 6.',
+				'check_on'    => '2027-01-05',
+				'lesson'      => 'ROAS mục tiêu thấp làm Shopee tiêu mạnh mà ít đơn.',
 				'evidence'    => [ 'campaigns.22.closed14.roas' ],
+			],
+		],
+		'next_ads'         => [
+			[
+				'item_id'   => 2005,
+				'decision'  => 'run',
+				'why'       => 'Bán đều không cần quảng cáo, đánh giá tốt.',
+				'before'    => [ 'Thêm ảnh đeo thật' ],
+				'budget'    => 100000,
+				'roas'      => 5.5,
+				'from'      => '2027-01-02',
+				'to'        => '2027-02-14',
+				'stop_when' => 'Sau 14 ngày dưới 3 đơn.',
+				'evidence'  => [ 'products.2005.sold_90' ],
+			],
+		],
+		'angles'           => [
+			[
+				'angle'   => 'cancel',
+				'finding' => 'Nhiều đơn bị hủy làm ROAS đẹp giả.',
+				'lesson'  => 'Đừng tin ROAS khi tỷ lệ hủy cao.',
+				'action'  => 'Báo Shopee các tài khoản phá đơn.',
 			],
 		],
 		'product_reviews'  => [
@@ -458,7 +484,17 @@ opl_smoke_has( '>14 ngày đã chốt số · ROAS: 0,60<', $html, 'Đề xuất
 opl_smoke_has( 'ROAS quá đà: Mỗi lần chỉ đổi tối đa 20%', $html, 'Đề xuất sai quy tắc bị loại, có lý do' );
 opl_smoke_has( 'Cách làm trong Kênh Marketing', $html, 'Chưa cho ghi thì chỉ cách tự làm' );
 opl_smoke_is( false, strpos( $html, 'Duyệt và áp dụng' ), 'Chưa cho ghi thì không có nút áp dụng' );
-opl_smoke_has( 'Sản phẩm nên chạy', $html, 'Có bảng sản phẩm nên chạy theo quy tắc' );
+opl_smoke_has( 'Điểm nên chạy quảng cáo theo quy tắc', $html, 'Có bảng sản phẩm nên chạy theo quy tắc' );
+opl_smoke_has( 'Kế hoạch cho từng chiến dịch', $html, 'Có kế hoạch cho từng chiến dịch' );
+opl_smoke_has( 'Tạm dừng tới hết chiến dịch của Shopee', $html, 'Kế hoạch ghi việc cụ thể của chiến dịch' );
+opl_smoke_has( '05/01/2027', $html, 'Kế hoạch ghi ngày xem lại' );
+opl_smoke_has( 'Nên chạy quảng cáo sản phẩm nào', $html, 'Có phần nên chạy món nào' );
+opl_smoke_has( 'Ngân sách 100.000 ₫/ngày', $html, 'Món nên chạy có cài đặt cụ thể' );
+opl_smoke_has( 'Phân tích đa chiều', $html, 'Có phần phân tích đa chiều' );
+opl_smoke_has( 'Bài học:</strong> Đừng tin ROAS khi tỷ lệ hủy cao.', $html, 'Mỗi góc nhìn có bài học' );
+opl_smoke_is( true, strpos( $html, 'Kế hoạch cho từng chiến dịch' ) < strpos( $html, 'id="opl-todo"' ), 'Kế hoạch nằm trên danh sách đề xuất' );
+opl_smoke_is( false, strpos( $html, 'Thư soạn sẵn gửi Shopee' ), 'Thư gửi Shopee đã chuyển sang tab Đơn hủy' );
+opl_smoke_has( 'Tạm dừng tới hết chiến dịch của Shopee', opl_smoke_page( $page, [ 'view' => 'campaigns' ] ), 'Tab Chiến dịch có việc AI đề xuất cho từng chiến dịch' );
 opl_smoke_is( true, isset( $plugin->notifier()->all()['ads_advice'] ), 'Báo cho chủ shop có đề xuất mới' );
 opl_smoke_has( 'AI đã phân tích xong', $plugin->notifier()->all()['ads_advice']['message'] ?? '', 'Thông báo nói AI đã phân tích xong' );
 opl_smoke_has( 'view=advice', Admin::alert_url( 'ads_advice' ), 'Nút Xem trên thông báo mở tab Đề xuất' );
@@ -653,13 +689,13 @@ opl_smoke_is( false, AdsAdvisor::due( $plugin, $noon ), 'Hỏng 3 lần thì đ�
 opl_smoke_has( 'Lần phân tích gần nhất chưa được', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Trang nói vì sao AI chưa phân tích được' );
 $plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, $state );
 
-foreach ( [ [], [ 'view' => 'campaigns' ], [ 'view' => 'campaign', 'id' => '21' ], [ 'view' => 'products' ], [ 'view' => 'months' ], [ 'view' => 'setup' ] ] as $get ) {
+foreach ( [ [], [ 'view' => 'campaigns' ], [ 'view' => 'campaign', 'id' => '21' ], [ 'view' => 'products' ], [ 'view' => 'months' ], [ 'view' => 'cancels' ], [ 'view' => 'setup' ] ] as $get ) {
 	opl_smoke_has( '</table>', opl_smoke_page( $page, $get ) . '</table>', 'Trang ' . ( $get['view'] ?? 'tổng quan' ) );
 }
 /* ---------- Đơn hủy, Push Partner Key ---------- */
 
 opl_smoke_has( 'tiền đơn đặt bị hủy', opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] ), 'Tổng quan nói rõ Shopee tính cả đơn hủy' );
-opl_smoke_has( 'Đơn bị hủy trong 90 ngày', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Tab Đề xuất có lý do hủy' );
+opl_smoke_has( 'Đơn bị hủy trong 90 ngày', opl_smoke_page( $page, [ 'view' => 'cancels' ] ), 'Tab Đơn hủy có lý do hủy' );
 opl_smoke_is( true, AdsAdvisor::dossier( $plugin )->build()['shop']['break_even_roas_at_least'] > 1, 'Hồ sơ có ROAS hòa vốn tối thiểu' );
 $repeat = ( new \Opalina\ShopeeSync\Reports\Queries( $shop_id ) )->repeat_cancellers( time() - 90 * 86400, time() );
 opl_smoke_is(
@@ -673,15 +709,15 @@ opl_smoke_is(
 	'Chỉ tài khoản hủy từ 3 đơn và chưa mua đơn nào mới bị coi là phá'
 );
 opl_smoke_is( [ 2, 7, 64750000 ], array_map( 'intval', array_values( AdsAdvisor::dossier( $plugin )->build()['shop']['repeat_cancellers'] ?? [] ) ), 'Hồ sơ cho AI chỉ có tổng, không tỷ lệ hủy nào tính các đơn này' );
-$advice_html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
-opl_smoke_has( 'PHA7770', $advice_html, 'Tab Đề xuất có mã đơn để báo Shopee' );
+$advice_html = opl_smoke_page( $page, [ 'view' => 'cancels' ] );
+opl_smoke_has( 'PHA7770', $advice_html, 'Tab Đơn hủy có mã đơn để báo Shopee' );
 opl_smoke_has( 'Thư soạn sẵn gửi Shopee', $advice_html, 'Có thư soạn sẵn gửi Shopee' );
 opl_smoke_has( 'PHA7773, PHA7772, PHA7771, PHA7770', $advice_html, 'Thư liệt kê mã đơn của từng tài khoản' );
 opl_smoke_is( false, strpos( $advice_html, 'PHA7800' ), 'Khách hủy 2 đơn bình thường không bị đưa vào thư' );
 $overview = opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] );
 opl_smoke_has( 'tài khoản đặt rồi hủy liên tục', $overview, 'Tổng quan nói đã bỏ các đơn này' );
 opl_smoke_has( '7 đơn, ' . \Opalina\ShopeeSync\Support\Money::format( 7 * 925000000 ) . ' từ ' . Time::format( time() - 104 * DAY_IN_SECONDS, 'd/m/Y' ) . ' đến ' . Time::format( time() - 14 * DAY_IN_SECONDS, 'd/m/Y' ), $overview, 'Tổng quan ghi rõ khoảng ngày tính tỷ lệ hủy' );
-opl_smoke_has( 'đến hôm nay', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Bảng mã đơn ghi rõ khoảng ngày' );
+opl_smoke_has( 'đến hôm nay', opl_smoke_page( $page, [ 'view' => 'cancels' ] ), 'Bảng mã đơn ghi rõ khoảng ngày' );
 $whole = ( new \Opalina\ShopeeSync\Reports\Queries( $shop_id ) )->summary( time() - 100 * DAY_IN_SECONDS, time() );
 opl_smoke_is( 85, (int) round( 100 * $whole['escrow'] / $whole['gross_settled'] ), 'Phần Shopee trả tính trên tiền người mua trả của chính các đơn đã quyết toán' );
 $creds = $plugin->credentials()->get( 'live' );

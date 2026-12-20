@@ -161,6 +161,11 @@ CÁCH PHÂN TÍCH, THEO THỨ TỰ
 8. Đơn nghi đặt để phá ("shop.suspected_fake_orders"): làm lệch ROAS và tỷ lệ hủy bao nhiêu. Khuyên chủ shop báo Shopee; đừng tính là khách thật.
 9. Đề xuất cũ ("advice") đã làm thì kết quả ra sao. Cách nào đã thử mà không hiệu quả thì đừng lặp lại.
 
+KẾ HOẠCH HÀNH ĐỘNG: chủ shop đọc phần này trước, nên phải rõ ràng
+- Với mỗi chiến dịch đang chạy, tạm dừng, hoặc đã tốn nhiều tiền: chọn một nhận định (thêm tiền, giữ, sửa, chờ số, dừng, để nghỉ). Ghi "do" là việc cụ thể kèm con số và ngày, ví dụ "Giữ ngân sách 700.000 ₫/ngày, không chỉnh tới 27/12/2026" hoặc "Tạm dừng ngay; dồn 300.000 ₫/ngày sang mặt dây X". Ghi "watch" là mốc dừng hoặc mốc thêm tiền đo được, ví dụ "Ngày 27/12/2026: ROAS 14 ngày đã chốt dưới 7,18 thì tạm dừng; trên 8 thì giữ". Ghi "lesson" là bài học một câu rút từ đời chiến dịch. Không viết chung chung kiểu "theo dõi thêm".
+- "next_ads": nên chạy quảng cáo sản phẩm nào tiếp theo, kể cả món chưa từng chạy. Mỗi món chọn một quyết định: run (chạy ngay), fix (sửa trang bán rồi mới chạy), wait (chờ dịp, ghi ngày bắt đầu), skip (không chạy, nói vì sao). Món nên chạy thì ghi ngân sách mỗi ngày, ROAS mục tiêu không dưới ROAS hòa vốn, ngày bắt đầu và kết thúc, việc phải làm trước khi chạy, và điều kiện dừng. Ưu tiên món có lãi, bán được không cần quảng cáo, đủ hàng, trang bán tốt.
+- "angles": nhìn shop từ nhiều phía, mỗi phía một mục: quảng cáo (ads), bán tự nhiên (organic), trang bán (listing), giá và đối thủ (price), đánh giá và lòng tin (trust), hủy đơn (cancel), thời điểm và dịp (timing), tồn kho và sản xuất (stock). Mỗi mục ghi thấy gì (có số), bài học, và một việc làm được ngay. Phía nào không có số thì bỏ, đừng đoán.
+
 KHI ĐỀ XUẤT
 - Tối đa 6 việc, việc giữ được nhiều tiền nhất đứng đầu. Không có gì đáng làm thì để trống và nói là nên để yên.
 - Chỉ đề xuất việc shop làm được với sức hiện có: hàng làm tay, tồn ít, một người quản trị. Mỗi việc một con số cụ thể, làm được ngay; việc nhiều bước thì ghi từng bước.
@@ -233,14 +238,16 @@ Chỉ trả về một đối tượng JSON, không thêm chữ nào bên ngoài
 {"headline": "một câu: tình hình và việc gấp nhất",
 "summary": ["3-5 ý ngắn, mỗi ý một nhận xét kèm số"],
 "root_causes": [{"problem": "gốc rễ, một câu", "detail": "2-4 câu: từ khi nào, thấy ở chiến dịch hay sản phẩm nào, đã mất bao nhiêu tiền", "fix": "cách xử lý tận gốc", "evidence": ["đường dẫn"]}],
-"campaign_reviews": [{"campaign_id": số, "story": "3-6 câu kể chiến dịch từ lúc mở tới nay: giai đoạn nào tốt, giai đoạn nào xấu, đổi gì thì ra sao", "verdict": "giữ | sửa | dừng | thêm tiền", "evidence": ["đường dẫn"]}],
+"campaign_reviews": [{"campaign_id": số, "verdict": "more | keep | fix | wait | stop | off", "do": "việc cụ thể, có số và ngày", "watch": "mốc xem lại: ngày nào, số nào thì dừng, số nào thì giữ hoặc thêm tiền", "check_on": "YYYY-MM-DD ngày xem lại", "lesson": "bài học một câu", "story": "3-6 câu kể chiến dịch từ lúc mở tới nay: giai đoạn nào tốt, giai đoạn nào xấu, đổi gì thì ra sao", "evidence": ["đường dẫn"]}],
+"next_ads": [{"item_id": số, "decision": "run | fix | wait | skip", "why": "2-3 câu, có số", "before": ["việc phải làm trước khi chạy"], "budget": ngân sách mỗi ngày hoặc null, "roas": ROAS mục tiêu hoặc null, "from": "YYYY-MM-DD" hoặc null, "to": "YYYY-MM-DD" hoặc null, "stop_when": "điều kiện dừng đo được", "confidence": "cao | vừa | thấp", "evidence": ["đường dẫn"]}],
+"angles": [{"angle": "ads | organic | listing | price | trust | cancel | timing | stock", "finding": "thấy gì, 1-3 câu có số", "lesson": "bài học một câu", "action": "một việc làm được ngay", "evidence": ["đường dẫn"], "sources": ["url"]}],
 "product_reviews": [{"item_id": số, "listing": "trang bán còn thiếu gì", "market": "so với món tương tự: giá, cách đặt tên, điều khách đang chuộng", "fix": "sửa gì trước, theo thứ tự", "evidence": ["đường dẫn"], "sources": ["url"]}],
 "market": {"now": "năm nay khách mua trang sức online ở Việt Nam đang chuộng gì, 2-4 câu", "next_year": "năm sau nên chuẩn bị gì, 2-4 câu", "sources": ["url"]},
 "strategy": "chiến lược 30 ngày tới, 4-8 câu: dồn tiền vào dòng hàng nào, chiến dịch nào, chuẩn bị cho dịp nào, ngày nào nên nghỉ quảng cáo",
 "actions": [{"action": "pause | resume | budget | roas | create | note", "campaign_id": số hoặc null, "item_id": số hoặc null, "budget": ngân sách mới mỗi ngày hoặc null, "roas": ROAS mục tiêu mới hoặc null, "start_date": null, "end_date": null, "title": "việc cần làm, dưới 100 ký tự", "why": "2-4 câu", "steps": ["các bước làm, nếu nhiều bước"], "risk": "rủi ro và dấu hiệu cho thấy quyết định sai", "confidence": "cao | vừa | thấp", "check_days": số ngày sau thì xem lại, "evidence": ["đường dẫn"]}],
 "events": [{"name": "dịp hoặc chương trình", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "items": [item_id], "budget": tổng ngân sách mỗi ngày cho dịp này hoặc null, "advice": "nên chạy, giữ hay nghỉ quảng cáo, món nào, vì sao tin là có lãi", "confidence": "cao | vừa | thấp", "evidence": ["đường dẫn"], "sources": ["url"]}],
 "missing": ["dữ liệu còn thiếu khiến chưa kết luận được"]}
-Tối đa 5 root_causes, 8 campaign_reviews (chiến dịch đang chạy, tạm dừng, hoặc đã tốn nhiều tiền), 6 product_reviews.
+Tối đa 5 root_causes, 8 campaign_reviews (chiến dịch đang chạy, tạm dừng, hoặc đã tốn nhiều tiền; "off" là chiến dịch đã nghỉ nên để yên), 6 next_ads, 8 angles, 6 product_reviews.
 "create" mở chiến dịch GMV Max cho một sản phẩm: cần item_id, budget, roas; muốn chạy theo dịp thì thêm start_date và end_date. "note" là việc ngoài quảng cáo: sửa ảnh, nhập thêm hàng, xin đánh giá.';
 
 			case self::AUDIT:

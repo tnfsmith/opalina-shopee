@@ -10,11 +10,14 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\SyncBar;
+use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsProbe;
+use Opalina\ShopeeSync\Ads\AdsProse;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsReview;
 use Opalina\ShopeeSync\Ads\AdsSync;
+use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Auth\AgentToken;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Costs\CostBook;
@@ -37,6 +40,7 @@ final class AdsPage extends BasePage {
 		'products'  => 'Sản phẩm',
 		'events'    => 'Sự kiện',
 		'months'    => 'Từng tháng',
+		'cancels'   => 'Đơn hủy',
 		'costs'     => 'Giá vốn',
 		'setup'     => 'Thiết lập',
 	];
@@ -82,7 +86,7 @@ final class AdsPage extends BasePage {
 	private $ads;
 
 	/** Chỉ người quản trị xem được giá vốn, lãi lỗ và nhận định. */
-	const MANAGER_VIEWS = [ 'advice', 'costs', 'setup' ];
+	const MANAGER_VIEWS = [ 'advice', 'cancels', 'costs', 'setup' ];
 
 	/** @var ShopEconomics|null null = this user may not see costs. */
 	private $economics = null;
@@ -131,6 +135,10 @@ final class AdsPage extends BasePage {
 			case 'advice':
 				$this->guard( Caps::MANAGE );
 				( new AdsAdviceView( $this->plugin ) )->render();
+				break;
+			case 'cancels':
+				$this->guard( Caps::MANAGE );
+				( new AdsCancelsView( $this->plugin ) )->render();
 				break;
 			case 'events':
 				( new AdsEventsView( $this->plugin ) )->render();
@@ -277,13 +285,13 @@ final class AdsPage extends BasePage {
 		}
 		$skip = $this->economics->skipped();
 		if ( $skip['orders'] > 0 ) {
-			echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( $skip['accounts'] ) ) . ' tài khoản đặt rồi hủy liên tục</strong>: ' . esc_html( number_format_i18n( $skip['orders'] ) ) . ' đơn, ' . esc_html( Money::format( $skip['revenue'] ) ) . ' ' . esc_html( $this->period() ) . ', không nhận đơn nào. Đây không giống khách thật nên plugin không tính vào tỷ lệ hủy dưới đây. Mã đơn của các tài khoản này, tính cả những ngày gần đây, xem ở tab Đề xuất trên trang này, để báo Shopee.</p></div>';
+			echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( $skip['accounts'] ) ) . ' tài khoản đặt rồi hủy liên tục</strong>: ' . esc_html( number_format_i18n( $skip['orders'] ) ) . ' đơn, ' . esc_html( Money::format( $skip['revenue'] ) ) . ' ' . esc_html( $this->period() ) . ', không nhận đơn nào. Đây không giống khách thật nên plugin không tính vào tỷ lệ hủy dưới đây. Mã đơn của các tài khoản này, tính cả những ngày gần đây, và thư soạn sẵn để báo Shopee nằm ở tab Đơn hủy trên trang này.</p></div>';
 		}
 		if ( null === $shop['kept'] || $shop['kept'] > 0.8 ) {
 			return;
 		}
 		$best = $this->economics->best_margin();
-		echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( ( 1 - $shop['kept'] ) * 100, 0 ) . '% tiền đơn đặt bị hủy' ) . '</strong> ' . esc_html( $this->period() ) . ' (' . esc_html( number_format_i18n( ( 1 - (float) $shop['kept_orders'] ) * 100, 0 ) ) . '% số đơn)' . ( $skip['orders'] > 0 ? ', không tính các tài khoản trên' : '' ) . '. Plugin bỏ ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất vì đơn mới chưa biết có bị hủy không. Shopee vẫn tính các đơn này vào doanh số và ROAS quảng cáo: mỗi 100 ₫ doanh số quảng cáo chỉ còn khoảng ' . esc_html( number_format_i18n( $shop['kept'] * 100, 0 ) ) . ' ₫ đơn thật.' . ( null !== $best && $best > 0 ? ' Vì vậy ROAS dưới <strong>' . esc_html( self::decimal( 1 / $best ) ) . '</strong> là lỗ kể cả khi giá vốn bằng 0.' : '' ) . ' Lý do hủy xem ở tab Đề xuất trên trang này.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- các phần đã escape.
+		echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( ( 1 - $shop['kept'] ) * 100, 0 ) . '% tiền đơn đặt bị hủy' ) . '</strong> ' . esc_html( $this->period() ) . ' (' . esc_html( number_format_i18n( ( 1 - (float) $shop['kept_orders'] ) * 100, 0 ) ) . '% số đơn)' . ( $skip['orders'] > 0 ? ', không tính các tài khoản trên' : '' ) . '. Plugin bỏ ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất vì đơn mới chưa biết có bị hủy không. Shopee vẫn tính các đơn này vào doanh số và ROAS quảng cáo: mỗi 100 ₫ doanh số quảng cáo chỉ còn khoảng ' . esc_html( number_format_i18n( $shop['kept'] * 100, 0 ) ) . ' ₫ đơn thật.' . ( null !== $best && $best > 0 ? ' Vì vậy ROAS dưới <strong>' . esc_html( self::decimal( 1 / $best ) ) . '</strong> là lỗ kể cả khi giá vốn bằng 0.' : '' ) . ' Lý do hủy xem ở tab Đơn hủy trên trang này.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- các phần đã escape.
 	}
 
 	/**
@@ -389,6 +397,7 @@ final class AdsPage extends BasePage {
 		}
 		$judged = $this->economics ? ( new AdsReview( $this->shop_id, $this->ads, $this->queries(), $this->economics, time() ) )->campaigns( $rows ) : [];
 		$goods  = $this->ads->products( $this->shop_id, self::first_items( $rows ) );
+		$plans  = $this->plans();
 		echo '</ul><table class="widefat striped opl-ads"><thead><tr><th>Chiến dịch</th><th>Nhận định</th><th class="num">Ngân sách/ngày</th><th class="num">ROAS</th><th class="num">Đã tiêu</th><th class="num">Doanh số</th><th class="num">Lãi sau QC</th><th class="num">Đơn</th><th class="num">Bấm (CTR)</th></tr></thead><tbody>';
 		foreach ( $rows as $id => $row ) {
 			$sum   = $sums[ $id ] ?? [];
@@ -396,7 +405,7 @@ final class AdsPage extends BasePage {
 			$item  = AdsReview::item( $row );
 			echo '<tr><td class="opl-ads__name">' . self::picture( $row, $goods ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 			echo '<a href="' . esc_url( self::link( $range, 'campaign', [ 'id' => $id ] ) ) . '"><strong>' . esc_html( self::name( $row, $id ) ) . '</strong></a> ' . wp_kses_post( self::status( $row['status'] ) ) . '<br><span class="opl-muted">' . esc_html( self::kind( $row ) ) . '</span></td>';
-			echo '<td class="opl-verdict">' . wp_kses_post( self::verdict( $judged[ $id ] ?? null ) ) . '</td><td class="num">' . esc_html( self::budget( $row['budget'] ) ) . '</td><td class="num"><strong>' . esc_html( self::decimal( $rates['roas'] ) ) . '</strong><br><span class="opl-muted">mục tiêu ' . esc_html( self::target( $row ) ) . '<br>' . esc_html( $this->even( $item ) ) . '</span></td>';
+			echo '<td class="opl-verdict">' . wp_kses_post( self::verdict( $judged[ $id ] ?? null ) . self::plan( $plans[ $id ] ?? null, (string) $row['status'] ) ) . '</td><td class="num">' . esc_html( self::budget( $row['budget'] ) ) . '</td><td class="num"><strong>' . esc_html( self::decimal( $rates['roas'] ) ) . '</strong><br><span class="opl-muted">mục tiêu ' . esc_html( self::target( $row ) ) . '<br>' . esc_html( $this->even( $item ) ) . '</span></td>';
 			echo '<td class="num">' . Html::money( $sum['expense'] ?? 0 ) . '</td><td class="num">' . Html::money( $sum['gmv'] ?? 0 ) . '</td><td class="num">' . wp_kses_post( $this->profit( $sum, $item ) ) . '</td><td class="num">' . Html::number( $sum['orders'] ?? 0 ) . ( null === $rates['cpa'] ? '' : '<br><span class="opl-muted">' . Html::money( $rates['cpa'] ) . '/đơn</span>' ) . '</td><td class="num">' . esc_html( self::clicks( $sum, $rates ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
 		}
 		if ( ! $rows ) {
@@ -405,7 +414,43 @@ final class AdsPage extends BasePage {
 		if ( $old && '1' !== self::param( 'all' ) ) {
 			echo '<tr><td colspan="9"><a href="' . esc_url( self::link( $range, 'campaigns', [ 'all' => '1' ] ) ) . '">Hiện thêm ' . (int) $old . ' chiến dịch đã kết thúc hoặc đã đóng, không tiêu đồng nào trong khoảng này</a></td></tr>';
 		}
-		echo '</tbody></table><p class="opl-muted">Nhận định tính trên các ngày Shopee đã chốt số, không theo khoảng ngày đang chọn. Việc nên làm nằm ở tab Đề xuất.</p>';
+		echo '</tbody></table><p class="opl-muted">Nhận định tính trên các ngày Shopee đã chốt số, không theo khoảng ngày đang chọn. Dòng "AI" là việc cần làm theo bản phân tích mới nhất; đủ kế hoạch và lý do ở tab Đề xuất.</p>';
+	}
+
+	/**
+	 * What the newest analysis says to do with each campaign. Only the owner sees it.
+	 *
+	 * @return array<int,array<string,mixed>> Campaign id => review.
+	 */
+	private function plans(): array {
+		if ( ! Caps::can_manage() ) {
+			return [];
+		}
+		$out = [];
+		foreach ( (array) ( ( new AdviceRepository() )->reports( $this->shop_id )[0]['body']['campaigns'] ?? [] ) as $review ) {
+			$out[ (int) ( $review['campaign_id'] ?? 0 ) ] = (array) $review;
+		}
+		return $out;
+	}
+
+	/**
+	 * The AI's step for one campaign, under the plugin's own verdict.
+	 *
+	 * @param array<string,mixed>|null $review One of plans().
+	 * @return string HTML.
+	 */
+	private static function plan( ?array $review, string $status ): string {
+		if ( ! $review ) {
+			return '';
+		}
+		$key = AdsAdvisor::verdict( $review['verdict'] ?? '' );
+		$key = 'stop' === $key && in_array( $status, [ 'ended', 'closed', 'deleted' ], true ) ? 'off' : $key;
+		$do  = AdsProse::tidy( (string) ( $review['do'] ?? '' ) );
+		if ( '' === $key && '' === $do ) {
+			return '';
+		}
+		$day = (string) ( $review['check_on'] ?? '' );
+		return '<p class="opl-verdict__ai"><span class="opl-plan__who">AI</span> ' . ( '' !== $key ? Html::badge( AdsAdvisor::VERDICTS[ $key ][0], AdsAdvisor::VERDICTS[ $key ][1] ) . ' ' : '' ) . esc_html( $do ) . ( '' !== $day ? ' <span class="opl-muted">(xem lại ' . esc_html( self::day( $day ) ) . ')</span>' : '' ) . '</p>';
 	}
 
 	private function campaign( int $id ): void {
@@ -732,7 +777,7 @@ final class AdsPage extends BasePage {
 		return '' !== $row['name'] ? $row['name'] : 'Chiến dịch ' . $id;
 	}
 
-	private static function status( string $status ): string {
+	public static function status( string $status ): string {
 		$known = self::STATUSES[ $status ] ?? [ '' !== $status ? $status : 'Chưa rõ', 'muted' ];
 		return Html::badge( $known[0], $known[1] );
 	}
@@ -740,7 +785,7 @@ final class AdsPage extends BasePage {
 	/**
 	 * @param mixed $minor Minor units; 0 = no limit, null = Shopee does not say.
 	 */
-	private static function budget( $minor ): string {
+	public static function budget( $minor ): string {
 		return null === $minor ? '—' : ( 0 === (int) $minor ? 'Không giới hạn' : Money::format( (int) $minor ) );
 	}
 
@@ -766,7 +811,7 @@ final class AdsPage extends BasePage {
 	 * @param array<int,array<string,mixed>> $campaigns Campaigns.
 	 * @return int[]
 	 */
-	private static function first_items( array $campaigns ): array {
+	public static function first_items( array $campaigns ): array {
 		$out = [];
 		foreach ( $campaigns as $campaign ) {
 			$out[] = self::ids( $campaign['items'] )[0] ?? 0;
@@ -781,7 +826,7 @@ final class AdsPage extends BasePage {
 	 * @param array<int,array<string,mixed>> $products AdsRepository::products().
 	 * @return string Escaped HTML.
 	 */
-	private static function picture( array $campaign, array $products ): string {
+	public static function picture( array $campaign, array $products ): string {
 		$items = self::ids( $campaign['items'] );
 		$image = $items ? Html::thumb( $products[ $items[0] ]['image_url'] ?? '' ) : '';
 		return '<span class="opl-ads__picture">' . $image . ( count( $items ) > 1 ? '<span class="opl-ads__more">+' . ( count( $items ) - 1 ) . '</span>' : '' ) . '</span>';

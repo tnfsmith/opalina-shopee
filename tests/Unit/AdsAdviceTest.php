@@ -311,7 +311,7 @@ final class AdsAdviceTest extends TestCase {
 		$store  = new AdviceRepository();
 		$body   = $store->reports( 1 )[0]['body'];
 		$this->assertSame( [ 'Trang bán Bông tai yếu nên khách bấm mà không mua' ], array_column( $body['root_causes'], 'problem' ) );
-		$this->assertSame( [ [ 2, 'Bông tai', 'dừng' ] ], array_map( null, array_column( $body['campaigns'], 'campaign_id' ), array_column( $body['campaigns'], 'name' ), array_column( $body['campaigns'], 'verdict' ) ) );
+		$this->assertSame( [ [ 2, 'Bông tai', 'stop' ] ], array_map( null, array_column( $body['campaigns'], 'campaign_id' ), array_column( $body['campaigns'], 'name' ), array_column( $body['campaigns'], 'verdict' ) ) );
 		$this->assertSame( [ 900 ], array_column( $body['products'], 'item_id' ) );
 		$this->assertSame(
 			[
@@ -685,5 +685,143 @@ final class AdsAdviceTest extends TestCase {
 			$this->assertStringContainsString( $action, $text );
 		}
 		$this->assertStringNotContainsString( AiPrompts::text( AiPrompts::RULES ), $text, 'Lời dặn viết bài không lẫn vào phần quảng cáo.' );
+	}
+
+	public function test_a_plan_for_each_campaign(): void {
+		$dossier = self::dossier();
+		$rows    = AdsAdvisor::campaign_reviews(
+			[
+				[
+					'campaign_id' => 2,
+					'verdict'     => 'stop',
+					'do'          => 'Tạm dừng ngay, dồn 100000 ₫/ngày sang Nhẫn Garnet.',
+					'watch'       => 'Ngày 27/12/2026: ROAS dưới 2,75 thì giữ nghỉ.',
+					'check_on'    => '2026-12-27',
+					'lesson'      => 'Trang bán yếu thì thêm tiền cũng không ra đơn.',
+					'story'       => 'Mở từ tháng 9, lỗ từ đầu.',
+					'evidence'    => [ 'campaigns.2.closed14.roas' ],
+				],
+				[
+					'campaign_id' => 2,
+					'story'       => 'Trùng thì bỏ.',
+				],
+				[
+					'campaign_id' => 99,
+					'story'       => 'Chiến dịch không có trong hồ sơ thì bỏ.',
+				],
+				[
+					'campaign_id' => 1,
+					'verdict'     => 'giữ, không tăng',
+					'check_on'    => '27/12/2026',
+					'story'       => 'Có lãi đều.',
+				],
+			],
+			$dossier
+		);
+		$this->assertCount( 2, $rows );
+		$this->assertSame( 'stop', $rows[0]['verdict'] );
+		$this->assertSame( '2026-12-27', $rows[0]['check_on'] );
+		$this->assertStringContainsString( 'Tạm dừng ngay', $rows[0]['do'] );
+		$this->assertSame( 'keep', $rows[1]['verdict'], '"giữ, không tăng" là giữ, không phải thêm tiền.' );
+		$this->assertSame( '', $rows[1]['check_on'], 'Ngày không đúng dạng YYYY-MM-DD thì bỏ.' );
+		$this->assertSame( '', $rows[1]['do'] );
+
+		$this->assertSame( 'off', AdsAdvisor::verdict( 'giữ nghỉ' ) );
+		$this->assertSame( 'stop', AdsAdvisor::verdict( 'Tạm dừng' ) );
+		$this->assertSame( 'more', AdsAdvisor::verdict( 'thêm tiền' ) );
+		$this->assertSame( 'fix', AdsAdvisor::verdict( 'sửa' ) );
+		$this->assertSame( '', AdsAdvisor::verdict( 'không rõ' ) );
+	}
+
+	public function test_what_to_advertise_next(): void {
+		$rows = AdsAdvisor::next_ads(
+			[
+				[
+					'item_id'   => 904,
+					'decision'  => 'chạy ngay',
+					'why'       => 'Hòa vốn ở ROAS 2,5, Shopee làm được 5.',
+					'before'    => [ 'Thêm 3 ảnh thật', '' ],
+					'budget'    => 80000,
+					'roas'      => 5.123,
+					'from'      => '2027-01-05',
+					'to'        => '2027-02-10',
+					'stop_when' => 'Sau 14 ngày ROAS dưới 2,5.',
+					'evidence'  => [ 'products.904.break_even_roas' ],
+				],
+				[
+					'item_id'  => 902,
+					'decision' => 'không chạy',
+					'why'      => 'Hết hàng.',
+				],
+				[
+					'item_id'  => 905,
+					'decision' => 'có thể',
+					'why'      => 'Quyết định không rõ thì bỏ.',
+				],
+				[
+					'item_id'  => 777,
+					'decision' => 'run',
+					'why'      => 'Món không có trong hồ sơ thì bỏ.',
+				],
+			],
+			self::dossier()
+		);
+		$this->assertCount( 2, $rows );
+		$this->assertSame( 'run', $rows[0]['decision'] );
+		$this->assertSame( 80000, $rows[0]['budget'] );
+		$this->assertSame( 5.12, $rows[0]['roas'] );
+		$this->assertSame( [ 'Thêm 3 ảnh thật' ], $rows[0]['before'] );
+		$this->assertSame( 'Dây chuyền ngọc trai', $rows[0]['name'] );
+		$this->assertNotEmpty( $rows[0]['evidence'] );
+		$this->assertSame( 'skip', $rows[1]['decision'] );
+		$this->assertSame( 'fix', AdsAdvisor::decision( 'Sửa trang rồi chạy' ) );
+		$this->assertSame( 'wait', AdsAdvisor::decision( 'chờ dịp 8/3' ) );
+	}
+
+	public function test_the_shop_from_several_sides(): void {
+		$web  = [ 'https://example.vn/gia' => 'Giá nhẫn' ];
+		$rows = AdsAdvisor::angles(
+			[
+				[
+					'angle'    => 'cancel',
+					'finding'  => '41 đơn hủy vì cần sửa đơn.',
+					'lesson'   => 'Hủy nhiều làm ROAS đẹp giả.',
+					'action'   => 'Báo Shopee các tài khoản ở tab Đơn hủy.',
+					'evidence' => [ 'months.2026-11.shop_orders' ],
+				],
+				[
+					'angle'   => 'Giá và đối thủ',
+					'finding' => 'Giá ngang món tương tự.',
+					'sources' => [ 'https://example.vn/gia', 'https://la.vn/khong-tim-thay' ],
+				],
+				[
+					'angle'   => 'cancel',
+					'finding' => 'Trùng góc nhìn thì bỏ.',
+				],
+				[
+					'angle'   => 'Khách quen',
+					'finding' => 'Góc nhìn ngoài danh sách vẫn giữ, theo tên AI viết.',
+				],
+				[
+					'angle' => 'ads',
+				],
+			],
+			self::dossier(),
+			$web
+		);
+		$this->assertSame( [ 'cancel', 'price', '' ], array_column( $rows, 'angle' ) );
+		$this->assertSame( [ 'Hủy đơn', 'Giá và đối thủ', 'Khách quen' ], array_column( $rows, 'label' ) );
+		$this->assertCount( 1, $rows[1]['sources'], 'Chỉ giữ nguồn công cụ tìm kiếm đã thấy.' );
+		$this->assertNotEmpty( $rows[0]['evidence'] );
+	}
+
+	public function test_the_instructions_ask_for_a_plan(): void {
+		$text = AdsAdvisor::instructions();
+		foreach ( [ '"next_ads"', '"angles"', '"check_on"', '"watch"' ] as $part ) {
+			$this->assertStringContainsString( $part, $text );
+		}
+		foreach ( array_keys( AdsAdvisor::ANGLES ) as $angle ) {
+			$this->assertStringContainsString( $angle, $text );
+		}
 	}
 }
