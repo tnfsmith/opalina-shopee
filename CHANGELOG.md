@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.23.0] – chờ phát hành
+## [0.23.0] – beta
 
 Lấy dữ liệu mới nhất từ Shopee ngay tại trang đang xem, không phải vào trang Đồng bộ.
 
