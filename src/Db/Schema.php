@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '9';
+	const VERSION = '10';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -66,6 +66,7 @@ final class Schema {
 		$ads_promos   = Tables::name( 'ads_promos' );
 		$ads_reports  = Tables::name( 'ads_reports' );
 		$ads_advice   = Tables::name( 'ads_advice' );
+		$waybills     = Tables::name( 'waybills' );
 
 		$money = '';
 		foreach ( EscrowMapper::MONEY_FIELDS as $field ) {
@@ -550,6 +551,26 @@ final class Schema {
 	KEY shop_campaign (shop_id,campaign_id)
 ) {$collate};",
 
+			"CREATE TABLE {$waybills} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	shop_id bigint(20) unsigned NOT NULL,
+	order_sn varchar(64) NOT NULL,
+	package_number varchar(64) NOT NULL DEFAULT '',
+	tracking_number varchar(100) NOT NULL DEFAULT '',
+	doc_type varchar(40) NOT NULL DEFAULT '',
+	status varchar(16) NOT NULL DEFAULT '',
+	error varchar(255) NOT NULL DEFAULT '',
+	tries tinyint(3) unsigned NOT NULL DEFAULT 0,
+	bytes int(10) unsigned NOT NULL DEFAULT 0,
+	doc longtext,
+	checked_at int(10) unsigned NOT NULL DEFAULT 0,
+	fetched_at int(10) unsigned NOT NULL DEFAULT 0,
+	expires_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY shop_order (shop_id,order_sn),
+	KEY expires_at (expires_at)
+) {$collate};",
+
 			"CREATE TABLE {$log} (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 	created_at int(10) unsigned NOT NULL,
@@ -580,7 +601,7 @@ final class Schema {
 	 */
 	public static function truncate_data(): void {
 		global $wpdb;
-		foreach ( [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns' ] as $table ) {
+		foreach ( [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns', 'waybills' ] as $table ) {
 			$name = Tables::name( $table );
 			$wpdb->query( "DELETE FROM {$name}" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed table names.
 		}

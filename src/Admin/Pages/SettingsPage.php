@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Auth\OAuthController;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Db\ShopRepository;
+use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Push\PushController;
 use Opalina\ShopeeSync\Support\Settings;
@@ -161,6 +162,8 @@ final class SettingsPage extends BasePage {
 		echo '<tr><th scope="row"><label for="opl-email">Email cảnh báo</label></th><td><input type="email" class="regular-text" id="opl-email" name="settings[notify_email]" value="' . esc_attr( (string) $s['notify_email'] ) . '" placeholder="' . esc_attr( (string) get_option( 'admin_email' ) ) . '"><p class="description">Nhận email khi mất kết nối, sắp hết hạn ủy quyền hoặc tác vụ lỗi liên tục (tối đa 1 email/ngày cho mỗi loại).</p></td></tr>';
 
 		echo '<tr><th scope="row"><label for="opl-retention">Lưu thông tin người mua</label></th><td><input type="number" min="0" max="120" class="small-text" id="opl-retention" name="settings[buyer_retention_months]" value="' . esc_attr( (string) $s['buyer_retention_months'] ) . '"> tháng <p class="description">0 = lưu vô thời hạn. Khi đặt số tháng, tên/SĐT/địa chỉ/lời nhắn của đơn cũ hơn sẽ tự xóa (số liệu bán hàng vẫn giữ).</p></td></tr>';
+
+		echo '<tr><th scope="row">Phiếu in đơn hàng</th><td><label><input type="checkbox" name="settings[waybills]" value="1"' . checked( $s['waybills'], true, false ) . '> Tự lấy phiếu gửi hàng (PDF) của đơn Shopee về website</label><p class="description">Chỉ lấy được phiếu của đơn đã bấm "Chuẩn bị hàng" trên Shopee, trong ' . (int) WaybillRepository::DAYS . ' ngày gần nhất. Việc này chỉ in lại phiếu, không đổi trạng thái đơn hay vận chuyển. Phiếu có tên, số điện thoại, địa chỉ người nhận nên được mã hóa khi lưu, tự xóa sau ' . (int) WaybillRepository::DAYS . ' ngày, và chỉ người được xem thông tin người mua mới tải được. Tải ở Shopee Sync → Đơn hàng, cột Phiếu in.</p></td></tr>';
 
 		echo '<tr><th scope="row"><label for="opl-log">Giữ nhật ký</label></th><td><input type="number" min="1" max="365" class="small-text" id="opl-log" name="settings[log_retention_days]" value="' . esc_attr( (string) $s['log_retention_days'] ) . '"> ngày</td></tr>';
 

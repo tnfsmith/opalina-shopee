@@ -193,6 +193,16 @@ wp opalina-shopee refresh-order 240101ABCDEF12
 wp opalina-shopee requeue-escrow --from=2026-12-01 --to=2026-12-14
 ```
 
+### 6.1. Phiếu in đơn hàng (từ 0.24.0)
+
+Shopee không có API xuất hóa đơn VAT cho đơn ở Việt Nam (API hóa đơn chỉ có ở Philippines, Brazil, Indonesia). Hóa đơn điện tử vẫn xuất bằng phần mềm hóa đơn của shop. Thứ lấy về được là **phiếu gửi hàng** (PDF) của từng đơn.
+
+1. Vào **Shopee Sync → Cài đặt**, đánh dấu **Phiếu in đơn hàng**, bấm Lưu.
+2. Cứ 30 phút plugin lấy phiếu của các đơn đã bấm "Chuẩn bị hàng" trên Shopee, đặt trong 30 ngày gần nhất. Đơn chưa chuẩn bị hàng thì chờ, 20 phút sau hỏi lại.
+3. Tải ở **Shopee Sync → Đơn hàng**, cột **Phiếu in** → **Tải PDF**. Thanh "Dữ liệu từ Shopee" ở đầu trang ghi lần lấy phiếu gần nhất; nút **Cập nhật ngay** lấy đơn mới rồi lấy phiếu.
+
+Phiếu có tên, số điện thoại, địa chỉ người nhận: plugin mã hóa khi lưu, chỉ người có quyền xem thông tin người mua mới thấy cột và tải được, mỗi lần tải ghi vào nhật ký, phiếu tự xóa sau 30 ngày (kể cả khi đã tắt). Plugin chỉ in lại phiếu Shopee đã có, không đổi trạng thái đơn hay vận chuyển. Đơn Shopee không cho in (ví dụ đã giao xong) thì cột ghi "Chưa lấy được" kèm lý do; thử tối đa 5 lần.
+
 ## 7. Chuyển từ Sandbox sang Live
 
 1. Sau khi Go-Live được duyệt, lấy **Live Partner ID** và **Live Partner Key** trong Console. Nhập vào khung **Live** rồi bấm **Lưu thông tin ứng dụng**.

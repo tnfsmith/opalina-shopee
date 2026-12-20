@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.24.0] – beta
+
+Tab Đề xuất của quảng cáo nói rõ làm gì với từng chiến dịch, nên chạy món nào; lấy phiếu gửi hàng của đơn Shopee về website.
+
+### Added
+
+- **Shopee Sync → Quảng cáo → tab Đề xuất: Kế hoạch cho từng chiến dịch.** Bảng đầu trang, mỗi chiến dịch đang chạy, đã lên lịch hay tạm dừng một dòng: nhận định của AI (Thêm tiền, Giữ, Sửa, Chờ số, Dừng, Để nghỉ) cạnh nhận định theo quy tắc của plugin, việc cần làm cụ thể, bài học, ngày xem lại và mốc quyết định. Chiến dịch đã nghỉ gom vào một mục gập "vì sao không chạy lại".
+- **Nên chạy quảng cáo sản phẩm nào.** Bảng các món nên chạy, nên sửa trang rồi chạy, nên chờ dịp hay không nên chạy: lý do và căn cứ bằng số, ngân sách mỗi ngày, ROAS mục tiêu, khoảng ngày, việc phải làm trước khi chạy, khi nào dừng.
+- **Phân tích đa chiều.** Mỗi góc (quảng cáo, bán tự nhiên, trang bán, giá và đối thủ, đánh giá, hủy đơn, thời điểm, tồn kho) ghi: thấy gì, bài học, làm gì, căn cứ.
+- **Shopee Sync → Quảng cáo → tab Đơn hủy (mới).** Bảng đơn hủy 90 ngày, đơn nghi đặt để phá và thư soạn sẵn gửi Shopee chuyển từ tab Đề xuất sang đây.
+- **Shopee Sync → Quảng cáo → tab Chiến dịch:** cột Nhận định có thêm việc AI đề nghị cho chiến dịch đó và ngày xem lại.
+- **Phiếu gửi hàng (PDF) của đơn Shopee, lưu 30 ngày.** Bật ở Shopee Sync → Cài đặt → "Phiếu in đơn hàng". Cứ 30 phút plugin lấy phiếu của các đơn đã bấm "Chuẩn bị hàng" trên Shopee (chờ lấy hàng, đã xử lý, giao lại, đang giao) trong 30 ngày gần nhất. Tải ở Shopee Sync → Đơn hàng, cột **Phiếu in**. Phiếu có tên, số điện thoại, địa chỉ người nhận nên được mã hóa khi lưu, chỉ người được xem thông tin người mua mới thấy cột và tải được, mỗi lần tải ghi vào nhật ký, phiếu tự xóa sau 30 ngày (kể cả khi đã tắt). Việc này chỉ in lại phiếu Shopee đã có, không đổi trạng thái đơn hay vận chuyển. Shopee không có API xuất hóa đơn VAT cho đơn ở Việt Nam: hóa đơn điện tử vẫn xuất bằng phần mềm hóa đơn của shop.
+
+### Changed
+
+- Tab Đề xuất xếp lại: kết luận, kế hoạch từng chiến dịch, món nên chạy, việc cần làm, phân tích đa chiều. Phân tích chi tiết, điểm theo quy tắc và nguồn tra cứu thị trường gập lại, bấm mới mở.
+- Lời dặn AI và khuôn câu trả lời (kể cả cho Hermes agent) có thêm kế hoạch từng chiến dịch, món nên chạy và các góc phân tích. Báo cáo cũ vẫn đọc được; bấm **Phân tích ngay** để có báo cáo theo cách mới.
+
 ## [0.23.0] – beta
 
 Lấy dữ liệu mới nhất từ Shopee ngay tại trang đang xem, không phải vào trang Đồng bộ.

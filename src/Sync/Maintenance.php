@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Sync;
 
 use Opalina\ShopeeSync\Db\OrderRepository;
+use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Stock\StockRepository;
 use Opalina\ShopeeSync\Support\Logger;
 use Opalina\ShopeeSync\Support\Settings;
@@ -40,6 +41,9 @@ final class Maintenance {
 			$purged = ( new OrderRepository( $this->log ) )->purge_buyer_data( $before );
 		}
 
+		// Phiếu gửi hàng quá 30 ngày, kể cả khi đã tắt việc lấy phiếu.
+		$labels = ( new WaybillRepository() )->purge( time() );
+
 		// Khóa dạng option đã hết hạn (chỉ có khi CSDL không hỗ trợ GET_LOCK).
 		$wpdb->query(
 			$wpdb->prepare(
@@ -49,8 +53,8 @@ final class Maintenance {
 			)
 		);
 
-		if ( $pruned || $purged ) {
-			$this->log->info( 'maintenance', sprintf( 'Dọn dẹp: xóa %d dòng nhật ký, ẩn thông tin người mua của %d đơn.', $pruned, $purged ) );
+		if ( $pruned || $purged || $labels ) {
+			$this->log->info( 'maintenance', sprintf( 'Dọn dẹp: xóa %d dòng nhật ký, ẩn thông tin người mua của %d đơn, xóa %d phiếu gửi hàng quá hạn.', $pruned, $purged, $labels ) );
 		}
 		return true;
 	}

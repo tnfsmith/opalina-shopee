@@ -41,6 +41,38 @@ final class AdsAdvisor {
 	const MAX_CAUSES   = 5;
 	const MAX_CAMPAIGN = 8;
 	const MAX_PRODUCT  = 6;
+	const MAX_NEXT     = 6;
+	const MAX_ANGLES   = 8;
+
+	/** Nhận định cho một chiến dịch, theo thứ tự nên đọc. */
+	const VERDICTS = [
+		'more' => [ 'Thêm tiền', 'ok' ],
+		'keep' => [ 'Giữ', 'ok' ],
+		'fix'  => [ 'Sửa', 'warn' ],
+		'wait' => [ 'Chờ số', 'info' ],
+		'stop' => [ 'Dừng', 'bad' ],
+		'off'  => [ 'Để nghỉ', 'muted' ],
+	];
+
+	/** Nên chạy quảng cáo cho sản phẩm hay không. */
+	const DECISIONS = [
+		'run'  => [ 'Chạy ngay', 'ok' ],
+		'fix'  => [ 'Sửa trang rồi chạy', 'warn' ],
+		'wait' => [ 'Chờ dịp', 'info' ],
+		'skip' => [ 'Không chạy', 'muted' ],
+	];
+
+	/** Các góc nhìn của phần phân tích đa chiều. */
+	const ANGLES = [
+		'ads'     => 'Quảng cáo',
+		'organic' => 'Bán tự nhiên',
+		'listing' => 'Trang bán',
+		'price'   => 'Giá và đối thủ',
+		'trust'   => 'Đánh giá và lòng tin',
+		'cancel'  => 'Hủy đơn',
+		'timing'  => 'Thời điểm và dịp',
+		'stock'   => 'Tồn kho và sản xuất',
+	];
 
 	const MAX_ACTIONS = 12;
 
@@ -303,6 +335,8 @@ final class AdsAdvisor {
 			'summary'     => self::texts( $answer['summary'] ?? null, 6, 500 ),
 			'root_causes' => self::causes( $answer['root_causes'] ?? null, $dossier ),
 			'campaigns'   => self::campaign_reviews( $answer['campaign_reviews'] ?? null, $dossier ),
+			'next_ads'    => self::next_ads( $answer['next_ads'] ?? null, $dossier ),
+			'angles'      => self::angles( $answer['angles'] ?? null, $dossier, $web ),
 			'products'    => self::product_reviews( $answer['product_reviews'] ?? null, $dossier, $web ),
 			'market'      => array_filter(
 				[
@@ -325,7 +359,13 @@ final class AdsAdvisor {
 			$prose[] = $cause['problem'] . ' ' . $cause['detail'] . ' ' . $cause['fix'];
 		}
 		foreach ( $body['campaigns'] as $review ) {
-			$prose[] = $review['story'];
+			$prose[] = $review['story'] . ' ' . $review['do'] . ' ' . $review['watch'] . ' ' . $review['lesson'];
+		}
+		foreach ( $body['next_ads'] as $plan ) {
+			$prose[] = $plan['why'] . ' ' . $plan['stop_when'] . ' ' . implode( ' ', $plan['before'] );
+		}
+		foreach ( $body['angles'] as $angle ) {
+			$prose[] = $angle['finding'] . ' ' . $angle['lesson'] . ' ' . $angle['action'];
 		}
 		foreach ( $body['products'] as $review ) {
 			$prose[] = $review['listing'] . ' ' . $review['market'] . ' ' . $review['fix'];
@@ -429,9 +469,9 @@ final class AdsAdvisor {
 	 *
 	 * @param mixed               $value   Answer.
 	 * @param array<string,mixed> $dossier Dossier.
-	 * @return array<int,array{campaign_id:int,name:string,story:string,verdict:string,evidence:array<int,array{path:string,text:string}>}>
+	 * @return array<int,array{campaign_id:int,name:string,story:string,verdict:string,do:string,watch:string,lesson:string,check_on:string,evidence:array<int,array{path:string,text:string}>}>
 	 */
-	private static function campaign_reviews( $value, array $dossier ): array {
+	public static function campaign_reviews( $value, array $dossier ): array {
 		$out  = [];
 		$seen = [];
 		foreach ( self::rows( $value ) as $row ) {
@@ -445,8 +485,136 @@ final class AdsAdvisor {
 				'campaign_id' => $id,
 				'name'        => (string) ( $dossier['campaigns'][ $id ]['name'] ?? '' ),
 				'story'       => $story,
-				'verdict'     => self::text( $row['verdict'] ?? '', 40 ),
+				'verdict'     => self::verdict( $row['verdict'] ?? '' ),
+				'do'          => self::text( $row['do'] ?? '', 800 ),
+				'watch'       => self::text( $row['watch'] ?? '', 500 ),
+				'lesson'      => self::text( $row['lesson'] ?? '', 400 ),
+				'check_on'    => self::day( $row['check_on'] ?? null ),
 				'evidence'    => AdsEvidence::collect( $dossier, $row['evidence'] ?? null, [ $id ] ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * What to do with a campaign, as one of VERDICTS: the AI writes "giữ", "dừng", "thêm tiền"…
+	 *
+	 * @param mixed $value Verdict.
+	 * @return string Key of VERDICTS, or '' when unclear.
+	 */
+	public static function verdict( $value ): string {
+		$word = is_scalar( $value ) ? mb_strtolower( trim( (string) $value ) ) : '';
+		if ( isset( self::VERDICTS[ $word ] ) ) {
+			return $word;
+		}
+		// Theo chữ đầu: "giữ nghỉ" trước "giữ", để "giữ, không tăng" không thành thêm tiền.
+		$words = [
+			'giữ nghỉ'  => 'off',
+			'để nghỉ'   => 'off',
+			'nghỉ'      => 'off',
+			'tạm dừng'  => 'stop',
+			'dừng'      => 'stop',
+			'thêm tiền' => 'more',
+			'tăng'      => 'more',
+			'chờ'       => 'wait',
+			'sửa'       => 'fix',
+			'giữ'       => 'keep',
+		];
+		foreach ( $words as $text => $key ) {
+			if ( 0 === mb_strpos( $word, $text ) ) {
+				return $key;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Which products to advertise next, and how: only products in the dossier.
+	 *
+	 * @param mixed               $value   Answer.
+	 * @param array<string,mixed> $dossier Dossier.
+	 * @return array<int,array{item_id:int,name:string,decision:string,why:string,before:string[],budget:int,roas:float,from:string,to:string,stop_when:string,confidence:string,evidence:array<int,array{path:string,text:string}>}>
+	 */
+	public static function next_ads( $value, array $dossier ): array {
+		$out  = [];
+		$seen = [];
+		foreach ( self::rows( $value ) as $row ) {
+			$id       = self::id( $row['item_id'] ?? 0 );
+			$decision = self::decision( $row['decision'] ?? '' );
+			$why      = self::text( $row['why'] ?? '', 800 );
+			if ( ! isset( $dossier['products'][ $id ] ) || isset( $seen[ $id ] ) || '' === $decision || '' === $why || count( $out ) >= self::MAX_NEXT ) {
+				continue;
+			}
+			$seen[ $id ] = true;
+			$out[]       = [
+				'item_id'    => $id,
+				'name'       => (string) ( $dossier['products'][ $id ]['name'] ?? '' ),
+				'decision'   => $decision,
+				'why'        => $why,
+				'before'     => self::texts( $row['before'] ?? null, 4, 300 ),
+				'budget'     => is_numeric( $row['budget'] ?? null ) ? max( 0, (int) $row['budget'] ) : 0,
+				'roas'       => is_numeric( $row['roas'] ?? null ) ? max( 0.0, round( (float) $row['roas'], 2 ) ) : 0.0,
+				'from'       => self::day( $row['from'] ?? null ),
+				'to'         => self::day( $row['to'] ?? null ),
+				'stop_when'  => self::text( $row['stop_when'] ?? '', 500 ),
+				'confidence' => self::confidence( $row['confidence'] ?? null ),
+				'evidence'   => AdsEvidence::collect( $dossier, $row['evidence'] ?? null, [ $id ] ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * @param mixed $value run | fix | wait | skip, or the Vietnamese words.
+	 * @return string Key of DECISIONS, or ''.
+	 */
+	public static function decision( $value ): string {
+		$word = is_scalar( $value ) ? mb_strtolower( trim( (string) $value ) ) : '';
+		if ( isset( self::DECISIONS[ $word ] ) ) {
+			return $word;
+		}
+		foreach ( [
+			'không' => 'skip',
+			'sửa'   => 'fix',
+			'chờ'   => 'wait',
+			'chạy'  => 'run',
+		] as $text => $key ) {
+			if ( 0 === mb_strpos( $word, $text ) ) {
+				return $key;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * The same shop seen from several sides, each with what it teaches and what to do.
+	 *
+	 * @param mixed                $value   Answer.
+	 * @param array<string,mixed>  $dossier Dossier.
+	 * @param array<string,string> $web     AdsMarket::urls().
+	 * @return array<int,array{angle:string,label:string,finding:string,lesson:string,action:string,evidence:array<int,array{path:string,text:string}>,sources:array<int,array{url:string,title:string}>}>
+	 */
+	public static function angles( $value, array $dossier, array $web ): array {
+		$out  = [];
+		$seen = [];
+		foreach ( self::rows( $value ) as $row ) {
+			$raw     = is_scalar( $row['angle'] ?? null ) ? mb_strtolower( trim( (string) $row['angle'] ) ) : '';
+			$angle   = isset( self::ANGLES[ $raw ] ) ? $raw : (string) array_search( $raw, array_map( 'mb_strtolower', self::ANGLES ), true );
+			$label   = '' !== $angle ? self::ANGLES[ $angle ] : self::text( $row['angle'] ?? '', 60 );
+			$finding = self::text( $row['finding'] ?? '', 700 );
+			$key     = '' !== $angle ? $angle : $label;
+			if ( '' === $label || '' === $finding || isset( $seen[ $key ] ) || count( $out ) >= self::MAX_ANGLES ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			$out[]        = [
+				'angle'    => $angle,
+				'label'    => $label,
+				'finding'  => $finding,
+				'lesson'   => self::text( $row['lesson'] ?? '', 400 ),
+				'action'   => self::text( $row['action'] ?? '', 500 ),
+				'evidence' => AdsEvidence::collect( $dossier, $row['evidence'] ?? null ),
+				'sources'  => self::sources( $row['sources'] ?? null, $web ),
 			];
 		}
 		return $out;

@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
 use Opalina\ShopeeSync\Admin\Pages\ProductsPage;
 use Opalina\ShopeeSync\Admin\Pages\ReportsPage;
 use Opalina\ShopeeSync\Admin\Pages\ReturnsPage;
+use Opalina\ShopeeSync\Admin\Pages\SettingsPage;
 use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
 use Opalina\ShopeeSync\Caps;
@@ -35,13 +36,14 @@ final class SyncBar {
 		Scheduler::H_RETURN_DETAILS => 'Chi tiết trả hàng',
 		Scheduler::H_STOCK          => 'Tồn kho Woo → Shopee',
 		Scheduler::H_ADS            => 'Quảng cáo',
+		Scheduler::H_WAYBILLS       => 'Phiếu in đơn hàng',
 	];
 
 	/** Trang => slug của trang và dữ liệu trang đó dùng, theo thứ tự cập nhật. */
 	const PAGES = [
 		'dashboard' => [ Admin::SLUG, [ Scheduler::H_ORDERS, Scheduler::H_ESCROW, Scheduler::H_RETURNS, Scheduler::H_PRODUCTS ] ],
 		'reports'   => [ ReportsPage::SLUG, [ Scheduler::H_ORDERS, Scheduler::H_ESCROW ] ],
-		'orders'    => [ OrdersPage::SLUG, [ Scheduler::H_ORDERS ] ],
+		'orders'    => [ OrdersPage::SLUG, [ Scheduler::H_ORDERS, Scheduler::H_WAYBILLS ] ],
 		'products'  => [ ProductsPage::SLUG, [ Scheduler::H_PRODUCTS ] ],
 		'catalog'   => [ CatalogPage::SLUG, [ Scheduler::H_PRODUCTS_FULL ] ],
 		'stock'     => [ StockPage::SLUG, [ Scheduler::H_STOCK ] ],
@@ -93,7 +95,9 @@ final class SyncBar {
 
 	/** The owner switched this data off. */
 	public static function off( Plugin $plugin, string $hook ): bool {
-		return ( Scheduler::H_STOCK === $hook && ! $plugin->settings()->get( 'stock_sync' ) ) || ( Scheduler::H_ADS === $hook && ! $plugin->settings()->get( 'ads_sync' ) );
+		return ( Scheduler::H_STOCK === $hook && ! $plugin->settings()->get( 'stock_sync' ) )
+			|| ( Scheduler::H_ADS === $hook && ! $plugin->settings()->get( 'ads_sync' ) )
+			|| ( Scheduler::H_WAYBILLS === $hook && ! $plugin->settings()->get( 'waybills' ) );
 	}
 
 	/**
@@ -105,6 +109,9 @@ final class SyncBar {
 		$badge = Html::badge( 'Đang tắt', 'muted' );
 		if ( Scheduler::H_ADS === $hook ) {
 			return $badge . ' <a href="' . esc_url( Html::url( AdsPage::SLUG, [ 'view' => 'setup' ] ) ) . '">Bật ở tab Thiết lập</a>';
+		}
+		if ( Scheduler::H_WAYBILLS === $hook ) {
+			return $badge . ( Caps::can_manage() ? ' <a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '">Bật ở trang Cài đặt</a>' : '' );
 		}
 		return $badge . ( 'stock' === $bar ? ' Bật ở phần bên dưới.' : ' <a href="' . esc_url( Html::url( StockPage::SLUG ) ) . '">Bật ở trang Tồn kho</a>' );
 	}

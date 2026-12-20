@@ -239,14 +239,14 @@ final class AgentController {
 				'submit_analysis',
 				'Nộp bài phân tích. Plugin kiểm từng đề xuất theo hạn mức và quy tắc an toàn, trả về cái nào bị loại và vì sao. Đề xuất hợp lệ chờ chủ shop duyệt, công cụ này không sửa quảng cáo.',
 				[
-					'agent'    => [
+					'agent'            => [
 						'type'        => 'string',
 						'description' => 'Tên agent và model, để chủ shop biết ai phân tích',
 					],
-					'headline' => [ 'type' => 'string' ],
-					'summary'  => $texts,
-					'strategy' => [ 'type' => 'string' ],
-					'actions'  => [
+					'headline'         => [ 'type' => 'string' ],
+					'summary'          => $texts,
+					'strategy'         => [ 'type' => 'string' ],
+					'actions'          => [
 						'type'  => 'array',
 						'items' => [
 							'type'       => 'object',
@@ -270,7 +270,7 @@ final class AgentController {
 							'required'   => [ 'action', 'title', 'why', 'evidence' ],
 						],
 					],
-					'events'   => [
+					'events'           => [
 						'type'  => 'array',
 						'items' => [
 							'type'       => 'object',
@@ -282,7 +282,69 @@ final class AgentController {
 							'required'   => [ 'name', 'advice' ],
 						],
 					],
-					'missing'  => $texts,
+					'campaign_reviews' => [
+						'type'        => 'array',
+						'description' => 'Kế hoạch cho từng chiến dịch: verdict là more, keep, fix, wait, stop hoặc off; do là việc cụ thể có số và ngày; watch là mốc quyết định; check_on là ngày xem lại YYYY-MM-DD.',
+						'items'       => [
+							'type'       => 'object',
+							'properties' => [
+								'campaign_id' => [ 'type' => 'integer' ],
+								'verdict'     => [
+									'type' => 'string',
+									'enum' => array_keys( AdsAdvisor::VERDICTS ),
+								],
+								'do'          => [ 'type' => 'string' ],
+								'watch'       => [ 'type' => 'string' ],
+								'check_on'    => [ 'type' => [ 'string', 'null' ] ],
+								'lesson'      => [ 'type' => 'string' ],
+								'story'       => [ 'type' => 'string' ],
+								'evidence'    => $paths,
+							],
+							'required'   => [ 'campaign_id', 'verdict', 'do', 'story' ],
+						],
+					],
+					'next_ads'         => [
+						'type'        => 'array',
+						'description' => 'Nên chạy quảng cáo sản phẩm nào: decision là run, fix, wait hoặc skip.',
+						'items'       => [
+							'type'       => 'object',
+							'properties' => [
+								'item_id'   => [ 'type' => 'integer' ],
+								'decision'  => [
+									'type' => 'string',
+									'enum' => array_keys( AdsAdvisor::DECISIONS ),
+								],
+								'why'       => [ 'type' => 'string' ],
+								'before'    => $texts,
+								'budget'    => [ 'type' => [ 'number', 'null' ] ],
+								'roas'      => [ 'type' => [ 'number', 'null' ] ],
+								'from'      => [ 'type' => [ 'string', 'null' ] ],
+								'to'        => [ 'type' => [ 'string', 'null' ] ],
+								'stop_when' => [ 'type' => 'string' ],
+								'evidence'  => $paths,
+							],
+							'required'   => [ 'item_id', 'decision', 'why' ],
+						],
+					],
+					'angles'           => [
+						'type'        => 'array',
+						'description' => 'Phân tích đa chiều: mỗi góc nhìn một mục, có thấy gì, bài học, việc làm ngay.',
+						'items'       => [
+							'type'       => 'object',
+							'properties' => [
+								'angle'    => [
+									'type' => 'string',
+									'enum' => array_keys( AdsAdvisor::ANGLES ),
+								],
+								'finding'  => [ 'type' => 'string' ],
+								'lesson'   => [ 'type' => 'string' ],
+								'action'   => [ 'type' => 'string' ],
+								'evidence' => $paths,
+							],
+							'required'   => [ 'angle', 'finding' ],
+						],
+					],
+					'missing'          => $texts,
 				],
 				[ 'headline', 'summary', 'strategy', 'actions' ],
 				false
