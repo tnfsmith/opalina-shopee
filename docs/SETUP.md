@@ -178,6 +178,8 @@ Khoảng nào Shopee từ chối 3 lần thì được bỏ qua. Plugin ghi lạ
 
 Trang **Đồng bộ** có hai phần. Phần trên là số sản phẩm của từng sàn, số đã khớp, và tình trạng từng loại dữ liệu, kèm nút **Cập nhật tất cả ngay**. Phần kỹ thuật bên dưới được gập lại: từng tác vụ nền (nút **Chạy ngay**), lịch sử, lấy lại số liệu thanh toán, dữ liệu đã có, nhật ký.
 
+Từ 0.23.0, không cần vào trang Đồng bộ mới lấy được số mới: đầu các trang Tổng quan, Báo cáo, Đơn hàng, Sản phẩm, Ghép 2 sàn, Tồn kho, Quảng cáo, Tài chính, Trả hàng có thanh **Dữ liệu từ Shopee**. Thanh ghi dữ liệu của trang được cập nhật lúc nào và tình trạng (cùng cách ghi với trang Đồng bộ), kèm nút **Cập nhật ngay**. Nút chỉ lấy phần dữ liệu trang đó dùng (ví dụ Shopee Sync → Quảng cáo chỉ lấy quảng cáo, Shopee Sync → Tài chính lấy đơn hàng rồi tiền Shopee thanh toán), chạy tối đa khoảng 20 giây trong lúc chờ, phần còn lại chạy tiếp ở nền, rồi quay lại đúng trang, tab và bộ lọc đang xem. Bảng đầy đủ trang nào lấy dữ liệu nào nằm trong CHANGELOG mục 0.23.0. Chỉ quản trị viên thấy nút. Dữ liệu đang tắt (tồn kho, quảng cáo) thì thanh ghi "Đang tắt" và chỉ chỗ bật.
+
 Có WP-CLI thì có thể chạy nhanh hơn:
 
 ```bash

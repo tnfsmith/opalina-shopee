@@ -202,6 +202,7 @@
 		autoRefresh();
 		counters();
 		submitOnChange();
+		syncBar();
 		aiTest();
 		costShares();
 		var boxes = document.querySelectorAll( '.opl-chart[data-chart]' );
@@ -246,6 +247,24 @@
 				window.location.reload();
 			}
 		}, 1000 * Math.max( 5, parseInt( box.getAttribute( 'data-opl-refresh' ), 10 ) || 10 ) );
+	}
+
+	/** "Cập nhật ngay" có thể mất tới vài chục giây: nói là đang chạy, không cho bấm hai lần. */
+	function syncBar() {
+		Array.prototype.forEach.call( document.querySelectorAll( '.opl-syncbar__go' ), function ( form ) {
+			form.addEventListener( 'submit', function ( event ) {
+				var button = form.querySelector( '[type="submit"]' );
+				if ( form.getAttribute( 'data-busy' ) ) {
+					event.preventDefault();
+					return;
+				}
+				form.setAttribute( 'data-busy', '1' );
+				if ( button ) {
+					button.value = 'Đang cập nhật…';
+					button.setAttribute( 'aria-disabled', 'true' );
+				}
+			} );
+		} );
 	}
 
 	/** Ô chọn có tác dụng ngay, không phải bấm thêm nút. */

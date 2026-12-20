@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
@@ -45,6 +46,7 @@ final class StockPage extends BasePage {
 		if ( $on && '' !== $blocker ) {
 			echo '<div class="notice notice-warning inline"><p><strong>Tồn kho chưa được đồng bộ:</strong> ' . esc_html( $blocker ) . '</p></div>';
 		}
+		SyncBar::render( $this->plugin, 'stock' );
 		$this->switch_card( $shop_id, $on, $buffer, $rows );
 		$this->list_card( $on, $rows );
 		$this->log_card( $shop_id );

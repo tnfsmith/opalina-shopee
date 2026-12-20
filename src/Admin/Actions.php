@@ -48,7 +48,7 @@ final class Actions extends FormHandler {
 	];
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'refresh', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -140,6 +140,58 @@ final class Actions extends FormHandler {
 			$this->back( 'success', $label . ': đã chạy một lượt, phần còn lại sẽ tiếp tục chạy nền.', $back );
 		}
 		$this->back( 'error', $label . ': ' . ( $status['message'] ?? 'không chạy được.' ), $back );
+	}
+
+	/**
+	 * "Cập nhật ngay" at the top of a page: the data of that page, now, while the owner waits, then back to the same
+	 * page, tab and filters. What does not fit in one go goes on in the background.
+	 */
+	public function refresh(): void {
+		$this->guard( 'opl_shopee_refresh' );
+		$bar = isset( $_POST['bar'] ) ? sanitize_key( wp_unslash( $_POST['bar'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! isset( SyncBar::PAGES[ $bar ] ) ) {
+			$this->back( 'error', 'Không rõ cần cập nhật dữ liệu nào.', 'sync' );
+		}
+		$url     = SyncBar::back( $bar, (string) wp_get_referer() );
+		$blocker = $this->plugin->sync_blocker();
+		if ( '' !== $blocker ) {
+			$this->back_to( 'error', $blocker, $url );
+		}
+		$scheduler = $this->plugin->scheduler();
+		$started   = time();
+		$said      = [];
+		$ok        = 0;
+		$failed    = 0;
+		foreach ( SyncBar::PAGES[ $bar ][1] as $hook ) {
+			$name = SyncBar::NAMES[ $hook ];
+			if ( SyncBar::off( $this->plugin, $hook ) ) {
+				continue;
+			}
+			$left = Scheduler::BUDGET - ( time() - $started );
+			if ( $left < 5 ) {
+				$scheduler->run_soon( $hook );
+				$said[] = $name . ': đang lấy ở nền';
+				++$ok;
+				continue;
+			}
+			$done = $scheduler->run( $hook, $left );
+			if ( true === $done ) {
+				$said[] = $name . ': đã lấy số mới nhất';
+				++$ok;
+			} elseif ( false === $done ) {
+				$pause  = $scheduler->pause();
+				$said[] = $name . ': ' . ( $pause > 0 ? 'Shopee đang giới hạn số lần hỏi, phần còn lại tự lấy tiếp sau khoảng ' . max( 1, (int) round( $pause / 60 ) ) . ' phút' : 'đã lấy một phần, phần còn lại tiếp tục ở nền' );
+				++$ok;
+			} else {
+				$why    = rtrim( (string) ( $scheduler->status( $hook )['message'] ?? '' ), '. ' );
+				$said[] = $name . ': ' . ( '' !== $why ? $why : 'chưa lấy được' );
+				++$failed;
+			}
+		}
+		if ( ! $said ) {
+			$this->back_to( 'error', 'Dữ liệu của trang này đang tắt đồng bộ.', $url );
+		}
+		$this->back_to( $failed ? ( $ok ? 'warning' : 'error' ) : 'success', implode( '. ', $said ) . '.', $url );
 	}
 
 	/** "Cập nhật tất cả ngay": everything the owner looks at, in the background. */

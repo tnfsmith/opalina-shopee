@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Admin\Tables\ProductsTable;
 
 defined( 'ABSPATH' ) || exit;
@@ -23,6 +24,7 @@ final class ProductsPage extends BasePage {
 			Html::page_end();
 			return;
 		}
+		SyncBar::render( $this->plugin, 'products' );
 		$q      = $this->queries();
 		$counts = $q->product_status_counts();
 		$labels = [];

@@ -33,6 +33,12 @@ function opl_smoke_post( string $action, array $post ): void {
 	$_POST = [];
 }
 
+/** The message the last button left for the next page. */
+function opl_smoke_notice(): string {
+	$notices = get_transient( 'opl_shopee_notice_' . get_current_user_id() );
+	return is_array( $notices ) && $notices ? (string) end( $notices )['message'] : '';
+}
+
 /** Press a button that answers with JSON (admin-ajax.php). */
 function opl_smoke_ajax( string $action, string $nonce, array $post ): array {
 	$_POST                = $post;
