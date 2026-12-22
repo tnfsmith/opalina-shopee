@@ -47,6 +47,9 @@ final class ShopEconomics {
 	/** @var array<int,array{cost:?float,known:float,price:int}> item_id => share of the price, known share, average price. */
 	private $items = [];
 
+	/** @var array<int,array{cost:?float,known:float}> item_id => the same by the prices on sale now, of products nobody bought in these days. */
+	private $listed = [];
+
 	/** @var array{cost:?float,known:float} */
 	private $all;
 
@@ -73,8 +76,9 @@ final class ShopEconomics {
 	 * @param array<int,array<string,mixed>>                                                            $sold   Queries::models_sold(): item_id, sku, item_name, model_name, units, revenue.
 	 * @param array<int,array{orders:int,revenue:int}>                                                  $skipped Queries::repeat_cancellers(), already left out of $orders.
 	 * @param array<int,array{orders:int,cancelled:int,revenue:int,cancelled_revenue:int}>              $cancelled Queries::cancelled_by_item() of the same orders.
+	 * @param array<int,array<string,mixed>>                                                            $offered Queries::models_offered(): item_id, sku, item_name, model_name, price.
 	 */
-	public function __construct( CostBook $book, array $orders, array $sold, array $skipped = [], array $cancelled = [] ) {
+	public function __construct( CostBook $book, array $orders, array $sold, array $skipped = [], array $cancelled = [], array $offered = [] ) {
 		$this->book      = $book;
 		$this->cancelled = $cancelled;
 		$this->skipped   = [
@@ -118,13 +122,44 @@ final class ShopEconomics {
 			$this->items[ $id ] = self::share( $sum ) + [ 'price' => $sum[3] > 0 ? (int) round( $sum[0] / $sum[3] ) : 0 ];
 		}
 		$this->all = self::share( $total );
+		$this->offer( $offered );
+	}
+
+	/**
+	 * Products nobody bought in these days have a cost price all the same: its share of the prices they are on sale at now,
+	 * every variation counted once. They stay out of the shop's average.
+	 *
+	 * @param array<int,array<string,mixed>> $offered Queries::models_offered().
+	 */
+	private function offer( array $offered ): void {
+		$sums = [];
+		foreach ( $offered as $row ) {
+			$id    = (int) $row['item_id'];
+			$price = (int) $row['price'];
+			if ( $price < 1 || isset( $this->items[ $id ] ) ) {
+				continue;
+			}
+			$parts       = $this->book->parts()->read( (string) $row['sku'], (string) $row['item_name'], (string) $row['model_name'] );
+			$cost        = $parts ? $this->book->cost( $parts ) : null;
+			$sums[ $id ] = $sums[ $id ] ?? [ 0, 0, 0 ];
+			$sums[ $id ] = [ $sums[ $id ][0] + $price, $sums[ $id ][1] + ( $cost ? $price : 0 ), $sums[ $id ][2] + ( $cost ? $cost['cost'] : 0 ) ];
+			if ( ! $cost ) {
+				$this->gap( $id, $parts, $row, 0 );
+			}
+		}
+		$this->listed = array_map( [ self::class, 'share' ], $sums );
+	}
+
+	/** Is the cost share of this product taken from the prices on sale now, because nobody bought it in these days? */
+	public function by_list_price( int $item_id ): bool {
+		return isset( $this->listed[ $item_id ]['cost'] );
 	}
 
 	public static function load( Queries $queries, CostBook $book, int $now ): self {
 		$to   = $now - self::SKIP_DAYS * DAY_IN_SECONDS;
 		$from = $to - self::DAYS * DAY_IN_SECONDS;
 		$skip = $queries->repeat_cancellers( $from, $to );
-		$self = new self( $book, $queries->order_economics( $from, $to, array_keys( $skip ) ), $queries->models_sold( $from, $to ), $skip, $queries->cancelled_by_item( $from, $to, array_keys( $skip ) ) );
+		$self = new self( $book, $queries->order_economics( $from, $to, array_keys( $skip ) ), $queries->models_sold( $from, $to ), $skip, $queries->cancelled_by_item( $from, $to, array_keys( $skip ) ), $queries->models_offered() );
 
 		$self->window = [
 			'from' => $from,
@@ -178,7 +213,7 @@ final class ShopEconomics {
 	 */
 	public function empty_cells( int $item_id = 0 ): array {
 		$out = [];
-		foreach ( $item_id ? array_intersect_key( $this->gaps, [ $item_id => true ] ) : $this->gaps as $gap ) {
+		foreach ( $item_id ? array_intersect_key( $this->gaps, [ $item_id => true ] ) : array_diff_key( $this->gaps, $this->listed ) as $gap ) {
 			foreach ( $gap['cells'] as $key => $cell ) {
 				$out[ $key ] = [
 					'name'    => $out[ $key ]['name'] ?? $cell['name'],
@@ -282,7 +317,7 @@ final class ShopEconomics {
 	 * @param int $item_id 0 = the shop's average.
 	 */
 	private function own( int $item_id ): ?float {
-		$cost = $item_id ? ( $this->items[ $item_id ]['cost'] ?? null ) : $this->all['cost'];
+		$cost = $item_id ? ( $this->items[ $item_id ]['cost'] ?? $this->listed[ $item_id ]['cost'] ?? null ) : $this->all['cost'];
 		$kept = $this->kept( $item_id );
 		if ( null === $cost || null === $this->shop['net'] || null === $kept || null === $this->packing() ) {
 			return null;
@@ -335,7 +370,7 @@ final class ShopEconomics {
 		if ( null === $this->shop['net'] || null === $this->shop['kept'] ) {
 			return 'shop chưa đủ ' . self::MIN_ORDERS . ' đơn trong ' . self::DAYS . ' ngày để tính tỷ lệ thực nhận';
 		}
-		if ( $item_id && ! isset( $this->items[ $item_id ] ) ) {
+		if ( $item_id && ! isset( $this->items[ $item_id ] ) && ! isset( $this->listed[ $item_id ] ) ) {
 			return 'sản phẩm chưa bán được đơn nào trong ' . self::DAYS . ' ngày để tính';
 		}
 		$cells = [];

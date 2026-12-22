@@ -607,6 +607,8 @@ Từ 0.27.1, mỗi món có mức hòa vốn theo tỷ lệ hủy của chính n
 
 - Từ 10 đơn trong kỳ: chỉ dùng tỷ lệ hủy của món đó. Ít hơn thì trộn với tỷ lệ của shop, ví dụ 5 đơn là một nửa của món, một nửa của shop. Chưa có đơn nào thì dùng của shop.
 - Quảng cáo của một món cũng bán được món khác. Phần doanh số đó tính theo mức trung bình của shop, đúng như khi tính lãi.
+- Món đã có giá vốn mà 90 ngày qua chưa bán được thì giá vốn so theo giá đang bán trên Shopee, trang có ghi chú (từ 0.27.3).
+- Mọi đơn của món đó trong kỳ đều bị hủy thì đơn, doanh số và ROAS Shopee báo cho quảng cáo của nó không được dùng để kết luận (từ 0.27.3).
 - Tổng quan vẫn ghi mức trung bình của cả shop. Xem từng món ở **Shopee Sync → Quảng cáo → tab Chiến dịch**.
 
 Sản phẩm Shopee phải có SKU khớp với website, hoặc tên và phân loại ghi rõ loại đá, cỡ đá, thì mới biết giá vốn.
@@ -649,11 +651,14 @@ Tiền tối đa cho một đơn = giá trị trung bình một đơn ÷ ROAS h�
 Mốc dừng khẩn           = 3 × tiền tối đa cho một đơn, làm tròn tới 1.000 ₫
 ```
 
-- Tiền đã tiêu đếm từ hôm sau ngày có đơn quảng cáo gần nhất. Đổi ROAS mục tiêu, cách đặt giá, sản phẩm, hoặc bật lại chiến dịch thì đếm lại từ hôm sau. Đổi ngân sách thì không đếm lại.
+- Tiền đã tiêu đếm từ hôm sau ngày có đơn quảng cáo gần nhất. Đổi ROAS mục tiêu, cách đặt giá, sản phẩm, bật lại chiến dịch tạm dừng hoặc mở lại chiến dịch đã kết thúc thì đếm lại từ hôm sau. Đổi ngân sách thì không đếm lại.
+- Đơn quảng cáo của chính món đó mà đều bị hủy thì không tính là có đơn (từ 0.27.3). Trang ghi rõ Shopee báo bao nhiêu đơn.
 - Tới mốc mà không có đơn nào: dòng đó chuyển đỏ, **Lịch việc theo ngày** có việc **Dừng khẩn**. Nên tạm dừng ngay, không đợi ngày xem lại. Plugin không tự dừng.
 - Số tính lại mỗi khi mở trang, nên nhập thêm giá vốn hay tiền đóng gói thì mốc đổi theo.
 
 Mức hòa vốn lệch từ 5% so với lúc phân tích thì đầu trang có khung nhắc bấm **Phân tích ngay**, vì phần chữ của AI vẫn theo mức cũ.
+
+**Chiến dịch được mở hoặc chạy lại sau lần phân tích** (từ 0.27.3): đầu trang gọi tên chiến dịch, dòng của nó hiện kết luận plugin tính từ số hôm nay, không hiện lời AI viết lúc trước. Shop không tự mở thì vào Kênh Người Bán xem những ai đang có quyền quản lý quảng cáo.
 
 Mỗi thẻ đề xuất ghi thứ tự, viền màu theo loại việc (vàng: tạm dừng; xanh lá: chạy lại, mở mới; xanh dương: đổi ngân sách, ROAS; xám: việc cần làm), bảng thông số hiện tại và đề xuất, **Vì sao**, **Các bước**, **Căn cứ**, **Rủi ro**. Căn cứ là số plugin tự tra trong dữ liệu theo chỗ AI chỉ ra. Số nào trong lời giải thích không thấy trong dữ liệu thì có cảnh báo.
 

@@ -62,7 +62,9 @@ final class AdsReview {
 		$week    = $this->ads->totals( $this->shop_id, $ago( 7 ), $ago( 1 ) );
 		$started = $this->ads->first_days( $this->shop_id );
 		$changed = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding' ] );
+		$again   = $this->ads->last_restarts( $this->shop_id, AdsLifecycle::STOPPED );
 		$sales   = $this->queries->sales_by_item( $this->now - AdsVerdict::RECENT_DAYS * DAY_IN_SECONDS, $this->now );
+		$orders  = $this->queries->order_days( $this->now - AdsVerdict::RECENT_DAYS * DAY_IN_SECONDS, $this->now );
 		$goods   = $this->ads->products( $this->shop_id, array_values( array_unique( array_filter( array_map( [ self::class, 'item' ], $campaigns ) ) ) ) );
 		$none    = array_fill_keys( AdsMetrics::FIELDS, 0 );
 		$average = (int) ( $this->economics->shop()['order_value'] ?? 0 );
@@ -71,19 +73,23 @@ final class AdsReview {
 			$item  = self::item( $campaign );
 			$units = $sales[ $item ]['units'] ?? 0;
 			$price = $item ? $this->economics->price( $item ) : $average;
+			$sum   = ( $recent[ $id ] ?? [] ) + $none;
+			$kept  = AdsMetrics::kept( $sum, $orders[ $item ] ?? [], $ago( AdsVerdict::RECENT_DAYS ), $ago( 1 ) );
 
 			$out[ $id ] = AdsVerdict::judge(
 				[
 					'status'     => (string) $campaign['status'],
 					'age'        => $this->age( $campaign, (string) ( $started[ $id ] ?? '' ), (int) ( $changed[ $id ] ?? 0 ) ),
+					'restarted'  => isset( $again[ $id ] ) ? max( 0, intdiv( $this->now - $again[ $id ], DAY_IN_SECONDS ) ) : null,
 					'budget'     => null === $campaign['budget'] ? null : (int) $campaign['budget'],
 					'target'     => null === $campaign['roas_target'] ? null : (float) $campaign['roas_target'],
 					'margin'     => $this->economics->margin( $item ),
 					'best'       => $this->economics->best_margin( $item ),
 					'missing'    => $this->economics->missing( $item ),
 					'price'      => $price > 0 ? $price : (int) ( $goods[ $item ]['price_min'] ?? $average ),
-					'closed'     => ( $closed[ $id ] ?? [] ) + $none,
-					'recent'     => ( $recent[ $id ] ?? [] ) + $none,
+					'closed'     => AdsMetrics::kept( ( $closed[ $id ] ?? [] ) + $none, $orders[ $item ] ?? [], $ago( AdsVerdict::CLOSED_FROM ), $ago( AdsVerdict::CLOSED_TO ) ),
+					'recent'     => $kept,
+					'cancelled'  => $sum['orders'] - $kept['orders'],
 					'week'       => ( $week[ $id ] ?? [] ) + $none,
 					'stock_days' => $units > 0 && isset( $goods[ $item ]['stock_total'] ) ? (int) $goods[ $item ]['stock_total'] / ( $units / AdsVerdict::RECENT_DAYS ) : null,
 				]

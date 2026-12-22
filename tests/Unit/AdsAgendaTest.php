@@ -72,6 +72,25 @@ final class AdsAgendaTest extends TestCase {
 		$this->assertContains( 'Dừng khẩn', array_column( $other['now'], 'what' ), 'Đề xuất khác không thay cho việc dừng.' );
 	}
 
+	public function test_only_a_proposal_to_pause_stands_in_for_the_stop(): void {
+		$now = static function ( array $body, array $open ): array {
+			return array_column( AdsAgenda::build( $body, $open, [ 1 => 'ongoing', 6 => 'paused' ], self::TODAY )['now'] ?? [], 'name' );
+		};
+		$body = [ 'next_ads' => [] ] + self::body();
+		$this->assertContains( 'Nhẫn Garnet', $now( $body, [ [ 'action' => 'note', 'campaign_id' => 1 ] ] ), 'Ghi chú không thay cho việc dừng.' );
+		$this->assertNotContains( 'Nhẫn Garnet', $now( $body, [ [ 'action' => 'pause', 'campaign_id' => 1 ] ] ) );
+		$this->assertNotContains( 'Mặt dây', $now( $body, [ [ 'action' => 'resume', 'campaign_id' => 6 ] ] ) );
+	}
+
+	public function test_a_product_that_got_a_campaign_is_not_opened_again(): void {
+		$body = self::body();
+		$body['next_ads'][0]['campaign_id'] = 7;
+		$body['next_ads'][1]['campaign_id'] = 8;
+		$agenda = AdsAgenda::build( [ 'next_ads' => $body['next_ads'] ], [], [], self::TODAY );
+		$this->assertSame( [ 'now' ], array_keys( $agenda ) );
+		$this->assertSame( [ 'Nhẫn Topaz' ], array_column( $agenda['now'], 'name' ) );
+	}
+
 	public function test_the_settings_in_one_line(): void {
 		$this->assertSame( 'Ngân sách 150.000 ₫ mỗi ngày, GMV Max tự động.', AdsAgenda::setup( [ 'budget' => 150000, 'bidding' => 'auto', 'roas' => 0 ] ) );
 		$this->assertSame( '', AdsAgenda::setup( [] ) );

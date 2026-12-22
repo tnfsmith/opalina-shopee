@@ -85,6 +85,9 @@ final class AdsDossier {
 	/** @var array<string,array{orders:int,gross:int}>|null Orders of the whole shop per day. */
 	private $shop_days = null;
 
+	/** @var array<int,array<string,array{placed:int,kept:int}>>|null Queries::order_days() since the first day with ads. */
+	private $item_days = null;
+
 	/**
 	 * @param array<string,mixed> $state  AdsSync::STATE.
 	 * @param array<string,mixed> $extras AdsExtras::STATE.
@@ -305,6 +308,42 @@ final class AdsDossier {
 	}
 
 	/**
+	 * Orders of one product per day since the first day with ads, cancelled ones told apart.
+	 *
+	 * @return array<string,array{placed:int,kept:int}> Y-m-d => orders.
+	 */
+	private function item_days( int $item_id ): array {
+		if ( null === $this->item_days ) {
+			$this->item_days = $this->queries->order_days( Time::day_range( $this->first(), $this->first() )[0], $this->now );
+		}
+		return $this->item_days[ $item_id ] ?? [];
+	}
+
+	/**
+	 * Numbers of one product in a window. When everything ordered of it was cancelled, "cancelled_orders" and
+	 * "cancelled_sales" say how much of what Shopee shows that was, and the profit goes without it.
+	 *
+	 * @param array<string,int> $sum  AdsMetrics::FIELDS.
+	 * @param string            $name Key of WINDOWS, or "all".
+	 * @return array<string,int|float>
+	 */
+	private function window( array $sum, int $item_id, string $name ): array {
+		$out  = $this->numbers( $sum, $item_id );
+		$from = isset( self::WINDOWS[ $name ] ) ? $this->ago( self::WINDOWS[ $name ][0] ) : $this->first();
+		$to   = isset( self::WINDOWS[ $name ] ) ? $this->ago( self::WINDOWS[ $name ][1] ) : $this->today;
+		$kept = $item_id ? AdsMetrics::kept( $sum, $this->item_days( $item_id ), $from, $to ) : $sum;
+		if ( $kept === $sum ) {
+			return $out;
+		}
+		$out['cancelled_orders'] = $sum['orders'] - $kept['orders'];
+		$out['cancelled_sales']  = self::dong( $sum['gmv'] - $kept['gmv'] );
+		if ( isset( $out['profit'] ) ) {
+			$out['profit'] = self::dong( (int) $this->economics->profit( $kept, $item_id ) );
+		}
+		return $out;
+	}
+
+	/**
 	 * Orders of the whole shop per day, 24 months back.
 	 *
 	 * @return array<string,array{orders:int,gross:int}> Y-m-d => sums.
@@ -333,7 +372,10 @@ final class AdsDossier {
 		$judged  = ( new AdsReview( $this->shop_id, $this->ads, $this->queries, $this->economics, $this->now ) )->campaigns( $campaigns );
 		$started = $this->ads->first_days( $this->shop_id );
 		$changed = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding', 'budget' ] );
-		$out     = [];
+		foreach ( $this->ads->last_restarts( $this->shop_id, [ 'ended', 'closed' ] ) as $id => $at ) {
+			$changed[ $id ] = max( $at, $changed[ $id ] ?? 0 ); // Mở lại chiến dịch đã kết thúc: số trước đó nói ít về số sắp tới.
+		}
+		$out = [];
 		foreach ( $campaigns as $id => $row ) {
 			$runs = in_array( $row['status'], [ 'ongoing', 'paused', 'scheduled' ], true );
 			if ( ! $runs && empty( $sums['all'][ $id ]['expense'] ) ) {
@@ -363,6 +405,7 @@ final class AdsDossier {
 					// Chưa có giá vốn: mức thấp nhất có thể của chính món này, theo tỷ lệ hủy của nó.
 					'break_even_roas_at_least' => null === $margin ? self::even( $this->economics->best_margin( $item ) ) : null,
 					'profit_unknown'           => '' !== $missing ? $missing : null,
+					'cost_by_list_price'       => null !== $margin && $this->economics->by_list_price( $item ) ? true : null,
 					'loses_without_ads'        => null !== $margin && $margin <= 0 ? true : null,
 					'learning'                 => AdsVerdict::LEARNING === $judged[ $id ]['label'] ? true : null,
 					'rule_verdict'             => '' !== $judged[ $id ]['label'] ? $judged[ $id ]['label'] . ': ' . $judged[ $id ]['text'] : null,
@@ -370,7 +413,7 @@ final class AdsDossier {
 			);
 			foreach ( $sums as $name => $rows ) {
 				if ( ! empty( $rows[ $id ] ) ) {
-					$entry[ $name ] = $this->numbers( $rows[ $id ], $item );
+					$entry[ $name ] = $this->window( $rows[ $id ], $item, (string) $name );
 				}
 			}
 			if ( isset( $started[ $id ] ) ) {
@@ -383,7 +426,7 @@ final class AdsDossier {
 					}
 				}
 				if ( 'ongoing' === $row['status'] ) {
-					$entry['no_orders'] = AdsLifecycle::without_orders( $days, $edits );
+					$entry['no_orders'] = AdsLifecycle::without_orders( $days, $edits, $item ? $this->item_days( $item ) : [] );
 				}
 			}
 			$changes = $this->changes( $id );
@@ -475,6 +518,11 @@ final class AdsDossier {
 		$tags    = is_array( $this->extras['tags'] ?? null ) ? $this->extras['tags'] : [];
 		$hints   = is_array( $this->extras['hints'] ?? null ) ? $this->extras['hints'] : [];
 		$words   = is_array( $this->extras['words'] ?? null ) ? $this->extras['words'] : [];
+		$spans   = [
+			'ads_28'  => 'd28',
+			'ads_90'  => 'd90',
+			'ads_all' => 'all',
+		];
 		$out     = [];
 		foreach ( $goods as $id => $row ) {
 			if ( count( $out ) >= self::MAX_PRODUCTS && empty( $ids[ $id ] ) && ! isset( $focus[ $id ] ) ) {
@@ -507,6 +555,7 @@ final class AdsDossier {
 					'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
 					'break_even_roas_at_least' => null === $margin ? self::even( $this->economics->best_margin( $id ) ) : null,
 					'profit_unknown'           => '' !== $missing ? $missing : null,
+					'cost_by_list_price'       => null !== $margin && $this->economics->by_list_price( $id ) ? true : null,
 					'loses_without_ads'        => null !== $margin && $margin <= 0 ? true : null,
 					'cancel_percent'           => $this->economics->cancel_percent( $id ),
 					'campaigns'                => $ids[ $id ] ?? null,
@@ -523,7 +572,7 @@ final class AdsDossier {
 				'ads_old' => $older[ $id ] ?? [],
 			] as $name => $sum ) {
 				if ( ! empty( $sum['expense'] ) ) {
-					$entry[ $name ] = $this->numbers( $sum, $id );
+					$entry[ $name ] = isset( $own[ $spans[ $name ] ?? '' ] ) ? $this->window( $sum, $id, $spans[ $name ] ) : $this->numbers( $sum, $id );
 				}
 			}
 			$in = $this->promo_names( $promos, $id );

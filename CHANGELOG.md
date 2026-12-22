@@ -2,6 +2,27 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.27.3] – beta
+
+Sửa các chỗ thấy khi kiểm tra bản 0.27.2 với số thật của shop.
+
+### Added
+
+- **Báo chiến dịch được mở hoặc chạy lại sau lần phân tích.** Đầu tab **Shopee Sync → Quảng cáo → Đề xuất** gọi tên từng chiến dịch, ngân sách mỗi ngày, trạng thái lúc phân tích và kết luận theo số hôm nay. Dòng của chiến dịch đó hiện kết luận plugin tính từ số hôm nay, không hiện lời AI viết lúc chiến dịch còn nghỉ; phải dừng thì **Lịch việc theo ngày** có việc **Dừng**.
+- Món đã có chiến dịch từ sau lần phân tích thì phiếu cài đặt ghi "đừng mở thêm" kèm lối tới chiến dịch đó, và lịch việc không còn nhắc mở chiến dịch mới.
+- Tab Chiến dịch, trang chi tiết chiến dịch và tab Sản phẩm ghi màu đỏ số đơn quảng cáo đều bị hủy, ngay dưới số đơn.
+
+### Changed
+
+- **Đơn quảng cáo đều bị hủy không còn được tính là có đơn.** Shopee vẫn đếm đơn đã hủy trong đơn, doanh số và ROAS. Nay khi mọi đơn của chính món đó trong kỳ đều bị hủy, plugin bỏ chừng ấy đơn và doanh số ra khỏi nhận định, lãi sau quảng cáo, ROAS dự kiến và mốc dừng khẩn, và ghi rõ Shopee báo bao nhiêu. Còn giữ được dù một đơn thì vẫn tính như cũ, vì mức hòa vốn đã gồm tỷ lệ hủy. Đơn mua món khác không bị bỏ.
+- Đề xuất loại khác hoặc ghi chú đang chờ duyệt không còn làm mất việc **Dừng** trong lịch; chỉ đề xuất tạm dừng mới thay được.
+
+### Fixed
+
+- **Món đã nhập giá vốn mà 90 ngày qua chưa bán được không còn bị ghi là chưa có giá vốn.** Giá vốn được so theo giá đang bán trên Shopee, có ghi chú; bán được đơn đầu tiên thì theo giá bán thực tế như các món khác.
+- Mốc dừng khẩn và số ngày từ lần đổi gần nhất đếm lại khi mở lại chiến dịch đã kết thúc hoặc đã đóng, không chỉ khi bật lại chiến dịch tạm dừng.
+- Cùng một chiến dịch không còn hiện hai mức hòa vốn lệch nhau vài phần trăm (4,10 và 4,16).
+
 ## [0.27.2] – beta
 
 Sửa các chỗ thấy khi kiểm tra bản 0.27.1 với số thật của shop.

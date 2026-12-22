@@ -22,6 +22,9 @@ final class AdsReport {
 	/** Mức hòa vốn đổi từ chừng này phần thì nhắc phân tích lại; ít hơn là dao động mỗi ngày của tỷ lệ hủy. */
 	const MOVED = 0.05;
 
+	/** Chiến dịch đang tiêu tiền hoặc sắp tiêu tiền. */
+	const RUNNING = [ 'ongoing', 'scheduled' ];
+
 	/** Ai viết dòng này. */
 	const BY_AI   = 'ai';
 	const BY_RULE = 'rule';
@@ -212,32 +215,88 @@ final class AdsReport {
 	}
 
 	/**
-	 * The report with the numbers of now: what the plugin wrote by itself is written again, and each product to advertise
-	 * takes its plan of today. The words of the AI stay as they are.
+	 * Was this campaign at rest when it was analysed, and is it spending again now? Then what was written about it no longer
+	 * holds, unless the advice was to run it again.
+	 *
+	 * @param array<string,mixed> $review Row of the report; "status" is the status it had then.
+	 * @param string              $status Status now.
+	 */
+	public static function reopened( array $review, string $status ): bool {
+		$then = (string) ( $review['status'] ?? '' );
+		return '' !== $then && ! in_array( $then, self::RUNNING, true ) && in_array( $status, self::RUNNING, true ) && 'again' !== self::verdict( $review['verdict'] ?? '' );
+	}
+
+	/**
+	 * Campaigns that spend money now and did not when the shop was analysed: opened or run again since.
+	 *
+	 * @param array<string,mixed> $body    Body of the report.
+	 * @param array<string,mixed> $dossier The dossier of now.
+	 * @return array<int,array{campaign_id:int,name:string,budget:int,was:string,verdict:string}> was = status then, '' = not in
+	 *         the report; verdict = what the numbers of today say, key of VERDICTS.
+	 */
+	public static function started( array $body, array $dossier ): array {
+		$old = array_column( self::rows( $body['campaigns'] ?? null ), null, 'campaign_id' );
+		$old = count( array_column( $old, 'status' ) ) === count( $old ) ? $old : []; // Bản trước 0.27.0 không ghi trạng thái và có thể bỏ sót chiến dịch.
+		$out = [];
+		foreach ( $old ? (array) ( $dossier['campaigns'] ?? [] ) : [] as $id => $now ) {
+			$status = (string) ( $now['status'] ?? '' );
+			if ( isset( $old[ $id ] ) ? self::reopened( $old[ $id ], $status ) : in_array( $status, self::RUNNING, true ) ) {
+				$out[] = [
+					'campaign_id' => (int) $id,
+					'name'        => (string) ( $now['name'] ?? '' ),
+					'budget'      => (int) ( $now['budget'] ?? 0 ),
+					'was'         => (string) ( $old[ $id ]['status'] ?? '' ),
+					'verdict'     => (string) ( $now['check']['verdicts'][0] ?? '' ),
+				];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The report with the numbers of now: what the plugin wrote by itself is written again, a campaign run again since
+	 * takes the plugin's finding in place of the AI's, one the report does not know is added, and each product to
+	 * advertise takes its plan of today. The other words of the AI stay as they are.
 	 *
 	 * @param array<string,mixed> $body    Body of the report.
 	 * @param array<string,mixed> $dossier The dossier of now.
 	 * @return array<string,mixed>
 	 */
 	public static function renewed( array $body, array $dossier ): array {
-		$rows = [];
+		if ( ! $body ) {
+			return [];
+		}
+		$rows  = [];
+		$seen  = [];
+		$today = (string) ( $dossier['date'] ?? '' );
 		foreach ( self::rows( $body['campaigns'] ?? null ) as $row ) {
-			$id  = (int) ( $row['campaign_id'] ?? 0 );
-			$now = (array) ( $dossier['campaigns'][ $id ] ?? [] );
-			if ( self::BY_RULE === ( $row['by'] ?? '' ) && ! empty( $now['check']['verdicts'] ) && in_array( $now['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
-				$new = self::by_rule( $id, $now, (string) ( $dossier['date'] ?? '' ) );
-				$day = (string) ( $row['check_on'] ?? '' );
-				if ( $day > '' && $new['check_on'] > '' ) {
-					$new['check_on'] = max( $day, (string) ( $now['check']['review_from'] ?? '' ) ); // Ngày đã hẹn thì giữ, không lùi dần theo hôm nay.
+			$id          = (int) ( $row['campaign_id'] ?? 0 );
+			$now         = (array) ( $dossier['campaigns'][ $id ] ?? [] );
+			$again       = self::reopened( $row, (string) ( $now['status'] ?? '' ) );
+			$seen[ $id ] = true;
+			if ( ( $again || self::BY_RULE === ( $row['by'] ?? '' ) ) && ! empty( $now['check']['verdicts'] ) && in_array( $now['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
+				$new = self::by_rule_now( $id, $now, $today, (string) ( $row['check_on'] ?? '' ) );
+				if ( $again ) {
+					$new['note']     = 'Chiến dịch được chạy lại sau lần phân tích. ' . ( self::BY_RULE === ( $row['by'] ?? '' ) ? 'Đây' : 'Lời AI viết lúc chiến dịch còn nghỉ nên không dùng nữa; đây' ) . ' là kết luận plugin tính từ số hôm nay.';
+					$new['lesson']   = (string) ( $row['lesson'] ?? '' );
+					$new['story']    = (string) ( $row['story'] ?? '' );
+					$new['evidence'] = (array) ( $row['evidence'] ?? [] );
 				}
 				$row = $new;
 			}
 			$rows['campaigns'][] = $row;
 		}
+		foreach ( (array) ( $dossier['campaigns'] ?? [] ) as $id => $now ) {
+			if ( ! isset( $seen[ $id ] ) && ! empty( $now['check']['verdicts'] ) && in_array( $now['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
+				$rows['campaigns'][] = [ 'note' => 'Bản phân tích gần nhất chưa có chiến dịch này; đây là kết luận plugin tính từ số liệu.' ] + self::by_rule_now( (int) $id, $now, $today, '' );
+			}
+		}
 		foreach ( self::rows( $body['next_ads'] ?? null ) as $row ) {
 			$plan = (array) ( $dossier['products'][ (int) ( $row['item_id'] ?? 0 ) ]['plan'] ?? [] );
 			if ( ! empty( $plan['roas_break_even'] ) ) {
 				$row['plan'] = $plan;
+			} elseif ( ! empty( $plan['campaign_id'] ) ) {
+				$row['campaign_id'] = (int) $plan['campaign_id']; // Đã có chiến dịch từ sau lần phân tích: đừng mở thêm.
 			}
 			$rows['next_ads'][] = $row;
 		}
@@ -518,6 +577,23 @@ final class AdsReport {
 			'check'       => $check,
 			'evidence'    => [],
 		];
+	}
+
+	/**
+	 * by_rule() for a page opened on any later day: the day to look back stays where it was, or is the first day there is
+	 * something new to see, instead of moving on every day.
+	 *
+	 * @param array<string,mixed> $campaign Campaign as it is now.
+	 * @param string              $day      Day set before, '' = none.
+	 * @return array<string,mixed>
+	 */
+	private static function by_rule_now( int $id, array $campaign, string $today, string $day ): array {
+		$out = self::by_rule( $id, $campaign, $today );
+		if ( '' !== $out['check_on'] ) {
+			$set             = max( $day, (string) ( $campaign['check']['review_from'] ?? '' ) );
+			$out['check_on'] = '' !== $set ? $set : $today;
+		}
+		return $out;
 	}
 
 	/**

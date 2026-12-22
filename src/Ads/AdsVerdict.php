@@ -40,8 +40,9 @@ final class AdsVerdict {
 	const LOW_STOCK_DAYS = 7;
 
 	/**
-	 * @param array{status:string,age:int,budget:?int,target:?float,margin:?float,best?:?float,missing:string,price:int,closed:array<string,int>,recent:array<string,int>,week:array<string,int>,stock_days:?float} $in
-	 *        age = days since it started or its bidding changed; closed, recent, week = sums of AdsMetrics::FIELDS;
+	 * @param array{status:string,age:int,restarted?:?int,budget:?int,target:?float,margin:?float,best?:?float,missing:string,price:int,closed:array<string,int>,recent:array<string,int>,cancelled?:int,week:array<string,int>,stock_days:?float} $in
+	 *        age = days since it started or its bidding changed; restarted = days since it ran again after a rest;
+	 *        closed, recent, week = sums of AdsMetrics::FIELDS, cancelled = orders left out of recent, see AdsMetrics::kept();
 	 *        price = average price of one unit in minor units; margin = ShopEconomics::margin().
 	 * @return array{label:string,tone:string,text:string} label '' = nothing to say.
 	 */
@@ -58,7 +59,12 @@ final class AdsVerdict {
 		$margin  = $in['margin'];
 		$allowed = null !== $margin && $margin > 0 ? (int) round( $in['price'] * $margin ) : $in['price']; // Chưa có giá vốn thì lấy cả giá bán làm mốc.
 		if ( 0 === $recent['orders'] && $allowed > 0 && $recent['expense'] >= ( null !== $margin && $margin > 0 ? self::BURN : 1 ) * $allowed ) {
-			return self::say( 'Đốt tiền', 'bad', 'Tiêu ' . Money::format( $recent['expense'] ) . ' trong ' . self::RECENT_DAYS . ' ngày mà chưa có đơn nào. Nên dừng, xem lại ảnh, giá và bài đăng.' . $stock );
+			return self::say( 'Đốt tiền', 'bad', 'Tiêu ' . Money::format( $recent['expense'] ) . ' trong ' . self::RECENT_DAYS . ' ngày mà ' . ( ! empty( $in['cancelled'] ) ? 'cả ' . $in['cancelled'] . ' đơn của món này đều bị hủy' : 'chưa có đơn nào' ) . '. Nên dừng, xem lại ảnh, giá và bài đăng.' . $stock );
+		}
+		$rested = null !== ( $in['restarted'] ?? null ) && $in['restarted'] < self::LEARNING_DAYS;
+		$early  = self::say( self::LEARNING, 'info', 'Mới chạy lại ' . (int) ( $in['restarted'] ?? 0 ) . ' ngày, chưa đủ số để kết luận. Để yên đủ ' . self::LEARNING_DAYS . ' ngày rồi hãy chỉnh.' . $stock );
+		if ( $rested && $in['week']['views'] < self::MIN_VIEWS ) {
+			return $early;
 		}
 		if ( $in['week']['views'] < self::MIN_VIEWS ) {
 			return self::say( 'Ít hiển thị', 'warn', 'Tuần qua chỉ ' . number_format_i18n( $in['week']['views'] ) . ' lượt xem. ' . ( null !== $in['target'] ? 'Thử hạ ROAS mục tiêu tối đa 20%.' : 'Xem lại ngân sách và giá thầu.' ) . $stock );
@@ -78,7 +84,7 @@ final class AdsVerdict {
 
 		$closed = $in['closed'];
 		if ( $closed['orders'] < self::MIN_ORDERS || $closed['expense'] <= 0 ) {
-			return self::say( 'Chưa đủ dữ liệu', 'muted', 'Mới có ' . number_format_i18n( $closed['orders'] ) . ' đơn trong 14 ngày đã chốt số, chưa kết luận được.' . $stock );
+			return $rested ? $early : self::say( 'Chưa đủ dữ liệu', 'muted', 'Mới có ' . number_format_i18n( $closed['orders'] ) . ' đơn trong 14 ngày đã chốt số, chưa kết luận được.' . $stock );
 		}
 		$roas    = $closed['gmv'] / $closed['expense'];
 		$numbers = 'ROAS ' . self::number( $roas ) . ', hòa vốn ' . self::number( $even ) . ' (14 ngày đã chốt số).';

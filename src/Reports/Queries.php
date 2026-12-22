@@ -557,6 +557,62 @@ final class Queries {
 	}
 
 	/**
+	 * Variations on sale now, for the cost of products nobody bought lately.
+	 *
+	 * @return array<int,array<string,mixed>> item_id, item_name, model_name, sku, price: what the buyer pays now, in minor units.
+	 */
+	public function models_offered(): array {
+		global $wpdb;
+		$i = Tables::name( 'items' );
+		$m = Tables::name( 'models' );
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT m.item_id, i.item_name, m.model_name, m.sku, COALESCE(m.current_price, m.original_price) AS price
+				FROM {$m} m JOIN {$i} i ON i.shop_id = m.shop_id AND i.item_id = m.item_id
+				WHERE m.shop_id = %d AND i.item_status = 'NORMAL' AND COALESCE(m.current_price, m.original_price) > 0",
+				$this->shop_id
+			),
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * Orders of every product per day, and how many of them were not cancelled, UNPAID orders left out. An order of two
+	 * products counts for both.
+	 *
+	 * @return array<int,array<string,array{placed:int,kept:int}>> item_id => Y-m-d => orders.
+	 */
+	public function order_days( int $from, int $to ): array {
+		global $wpdb;
+		$o    = Tables::name( 'orders' );
+		$oi   = Tables::name( 'order_items' );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DISTINCT oi.item_id, o.order_sn, o.create_time, o.order_status
+				FROM {$oi} oi JOIN {$o} o ON o.shop_id = oi.shop_id AND o.order_sn = oi.order_sn
+				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status <> 'UNPAID'",
+				$this->shop_id,
+				$from,
+				$to
+			),
+			ARRAY_A
+		);
+		$out  = [];
+		foreach ( (array) $rows as $row ) {
+			$id  = (int) $row['item_id'];
+			$day = Time::format( (int) $row['create_time'], 'Y-m-d' );
+			$sum = $out[ $id ][ $day ] ?? [
+				'placed' => 0,
+				'kept'   => 0,
+			];
+			++$sum['placed'];
+			$sum['kept']       += in_array( $row['order_status'], [ 'CANCELLED', 'IN_CANCEL' ], true ) ? 0 : 1;
+			$out[ $id ][ $day ] = $sum;
+		}
+		return $out;
+	}
+
+	/**
 	 * What every product sold, whatever brought the buyer.
 	 *
 	 * @return array<int,array{orders:int,units:int,revenue:int}> item_id => sums.
