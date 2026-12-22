@@ -632,6 +632,27 @@ opl_smoke_has( 'Bài học:</strong> Đừng tin ROAS khi tỷ lệ hủy cao.',
 opl_smoke_is( true, strpos( $html, 'id="opl-todo"' ) < strpos( $html, 'id="opl-plan"' ), 'Việc cần làm nằm trên phần đánh giá chiến dịch' );
 opl_smoke_is( false, strpos( $html, 'Thư soạn sẵn gửi Shopee' ), 'Thư gửi Shopee đã chuyển sang tab Đơn hủy' );
 opl_smoke_has( 'Tạm dừng tới hết chiến dịch của Shopee', opl_smoke_page( $page, [ 'view' => 'campaigns' ] ), 'Tab Chiến dịch có việc AI đề xuất cho từng chiến dịch' );
+opl_smoke_has( 'Mốc dừng khẩn.</strong> Tính từ ' . Time::format( time() + DAY_IN_SECONDS, 'd/m/Y' ) . ', tiêu tới ', $html, 'Chiến dịch chưa chứng minh có lãi có mốc dừng khẩn, đếm từ sau đơn gần nhất' );
+opl_smoke_is( [ false, false ], [ strpos( $html, 'Đã tới mốc dừng khẩn' ), strpos( $html, 'Mức hòa vốn đã đổi' ) ], 'Vừa phân tích xong thì chưa có gì để báo đổi' );
+
+// Sau lần phân tích: bông tai hết đơn mười ngày, và chủ shop nhập thêm tiền đóng gói.
+$quiet = $wpdb->get_results( $wpdb->prepare( "SELECT day, orders FROM {$prefix}ads_daily WHERE campaign_id = 22 AND day >= %s", Time::format( time() - 10 * DAY_IN_SECONDS, 'Y-m-d' ) ), ARRAY_A );
+foreach ( $quiet as $row ) {
+	$wpdb->update( $prefix . 'ads_daily', [ 'orders' => 0 ], [ 'campaign_id' => 22, 'day' => $row['day'] ] );
+}
+$costs = get_option( 'opl_shopee_costs' );
+update_option( 'opl_shopee_costs', [ 'packing' => 90000 ] + $costs );
+$now = AdsAdvisor::dossier( $plugin )->build()['campaigns'];
+opl_smoke_is( [ true, [ 'stop' ] ], [ $now[22]['check']['stop_hit'] ?? false, $now[22]['check']['verdicts'] ], 'Tiêu quá mốc mà không có đơn thì chỉ còn dừng' );
+$changed = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'moc-dung-khan' ] );
+opl_smoke_has( 'Đã tới mốc dừng khẩn.</strong> Từ ', $changed, 'Trang báo đã tới mốc dừng khẩn' );
+opl_smoke_has( 'Mức hòa vốn đã đổi từ sau lần phân tích này', $changed, 'Nhập thêm chi phí sau khi phân tích thì trang nhắc phân tích lại' );
+opl_smoke_has( ': ROAS hòa vốn từ ', $changed, 'Gọi tên món và mức cũ, mức mới' );
+opl_smoke_has( 'ROAS 14 ngày đã chốt số dưới ' . \Opalina\ShopeeSync\Support\Money::number( $now[24]['check']['roas_break_even'], 2 ) . ' thì tạm dừng', $changed, 'Dòng plugin tự viết theo mức hòa vốn mới, không theo mức lúc phân tích' );
+update_option( 'opl_shopee_costs', $costs );
+foreach ( $quiet as $row ) {
+	$wpdb->update( $prefix . 'ads_daily', [ 'orders' => $row['orders'] ], [ 'campaign_id' => 22, 'day' => $row['day'] ] );
+}
 opl_smoke_is( true, isset( $plugin->notifier()->all()['ads_advice'] ), 'Báo cho chủ shop có đề xuất mới' );
 opl_smoke_has( 'AI đã phân tích xong', $plugin->notifier()->all()['ads_advice']['message'] ?? '', 'Thông báo nói AI đã phân tích xong' );
 opl_smoke_has( 'view=advice', Admin::alert_url( 'ads_advice' ), 'Nút Xem trên thông báo mở tab Đề xuất' );

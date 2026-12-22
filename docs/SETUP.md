@@ -642,6 +642,19 @@ Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang
 
 **Trang Đề xuất, từ trên xuống:** kết luận và gốc rễ; **Việc cần làm** (đề xuất chờ quyết định, rồi lịch việc theo ngày); **Sản phẩm chủ lực**; **Đánh giá từng chiến dịch**; **Nên chạy quảng cáo sản phẩm nào** (mỗi món một phiếu cài đặt); các thẻ đề xuất; **Khách mục tiêu**; **Thị trường và đối thủ**; **Phân tích chi tiết**. Nhãn **AI** là nhận định của AI, nhãn **Quy tắc** là plugin tự kết luận từ số liệu.
 
+**Mốc dừng khẩn** (từ 0.27.2): chiến dịch chưa chứng minh có lãi có thêm một mốc ở cột **Ngày xem lại và mốc quyết định**.
+
+```text
+Tiền tối đa cho một đơn = giá trị trung bình một đơn ÷ ROAS hòa vốn
+Mốc dừng khẩn           = 3 × tiền tối đa cho một đơn, làm tròn tới 1.000 ₫
+```
+
+- Tiền đã tiêu đếm từ hôm sau ngày có đơn quảng cáo gần nhất. Đổi ROAS mục tiêu, cách đặt giá, sản phẩm, hoặc bật lại chiến dịch thì đếm lại từ hôm sau. Đổi ngân sách thì không đếm lại.
+- Tới mốc mà không có đơn nào: dòng đó chuyển đỏ, **Lịch việc theo ngày** có việc **Dừng khẩn**. Nên tạm dừng ngay, không đợi ngày xem lại. Plugin không tự dừng.
+- Số tính lại mỗi khi mở trang, nên nhập thêm giá vốn hay tiền đóng gói thì mốc đổi theo.
+
+Mức hòa vốn lệch từ 5% so với lúc phân tích thì đầu trang có khung nhắc bấm **Phân tích ngay**, vì phần chữ của AI vẫn theo mức cũ.
+
 Mỗi thẻ đề xuất ghi thứ tự, viền màu theo loại việc (vàng: tạm dừng; xanh lá: chạy lại, mở mới; xanh dương: đổi ngân sách, ROAS; xám: việc cần làm), bảng thông số hiện tại và đề xuất, **Vì sao**, **Các bước**, **Căn cứ**, **Rủi ro**. Căn cứ là số plugin tự tra trong dữ liệu theo chỗ AI chỉ ra. Số nào trong lời giải thích không thấy trong dữ liệu thì có cảnh báo.
 
 Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối bản phân tích:
@@ -652,7 +665,7 @@ Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối b�
 | Không chỉnh chiến dịch trong 7 ngày học (tạm dừng thì được, có nhắc) | Số liệu chưa ổn định |
 | ROAS mục tiêu không dưới hòa vốn, không quá 125% mức cao nhất Shopee gợi ý | Dưới là lỗ, quá cao thì quảng cáo không hiện |
 | Ngân sách từ 100.000 ₫ mỗi ngày | Mức thấp nhất của Shopee từ 05/01/2026 |
-| Không tăng tiền cho chiến dịch đang lỗ | – |
+| Không tăng tiền cho chiến dịch đang lỗ hoặc đã tới mốc dừng khẩn | – |
 | Không vượt hạn mức ở tab Thiết lập | – |
 | Không mở chiến dịch cho món đã có chiến dịch đang chạy hoặc tạm dừng | Tự giành khách của mình |
 | Không mở chiến dịch cho món plugin xếp **Chưa chạy vội** hoặc **Không chạy** | Số liệu cho thấy dễ lỗ: hòa vốn quá cao, điểm thấp, hết hàng |

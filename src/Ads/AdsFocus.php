@@ -50,20 +50,21 @@ final class AdsFocus {
 	}
 
 	/**
-	 * Products worth being chosen, when the owner has not chosen yet (pure): those the numbers allow to run or that run
-	 * already, best score first.
+	 * Products worth being chosen, when the owner has not chosen yet (pure): those that sell the most and can be sold at a
+	 * profit. The score only settles a tie: it is about running ads today, and a flagship may need its page put right first.
 	 *
 	 * @param array<int,array<string,mixed>> $products Section "products" of AdsDossier.
 	 * @return int[]
 	 */
 	public static function ideas( array $products, int $count = 3 ): array {
-		$scores = [];
+		$sold = [];
 		foreach ( $products as $id => $product ) {
-			if ( in_array( $product['plan']['can'] ?? '', [ 'run', 'running', 'fix', 'paused' ], true ) && (int) ( $product['sold_90'] ?? 0 ) > 0 ) {
-				$scores[ $id ] = (int) ( $product['fit']['score'] ?? 0 );
+			$never = 'skip' === ( $product['plan']['can'] ?? '' ) || ! empty( $product['loses_without_ads'] ) || ( isset( $product['stock'] ) && $product['stock'] < 1 );
+			if ( ! $never && (int) ( $product['sold_90'] ?? 0 ) > 0 ) {
+				$sold[ $id ] = [ (int) $product['sold_90'], (int) ( $product['fit']['score'] ?? 0 ) ];
 			}
 		}
-		arsort( $scores );
-		return array_slice( array_keys( $scores ), 0, $count );
+		arsort( $sold );
+		return array_slice( array_keys( $sold ), 0, $count );
 	}
 }

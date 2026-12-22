@@ -23,22 +23,38 @@ final class AdsAgenda {
 	 * @param array<int,array<string,mixed>> $open      Proposals waiting for the owner, AdviceRepository rows.
 	 * @param array<int,string>              $statuses  Campaign id => status as it is now.
 	 * @param string                         $today     Y-m-d.
+	 * @param array<int,array<string,mixed>> $campaigns Section "campaigns" of the dossier of now: which reached the emergency stop.
 	 * @return array<string,array<int,array{what:string,name:string,detail:string,link:string}>> NOW, PREP, then Y-m-d in order.
 	 */
-	public static function build( array $body, array $open, array $statuses, string $today ): array {
+	public static function build( array $body, array $open, array $statuses, string $today, array $campaigns = [] ): array {
 		$now   = [];
 		$dated = [];
 		$asked = [
 			'campaign' => array_map( 'intval', array_column( $open, 'campaign_id' ) ),
 			'item'     => [],
+			'pause'    => [],
 		];
 		foreach ( $open as $advice ) {
 			if ( AdviceGuard::CREATE === ( $advice['action'] ?? '' ) ) {
 				$asked['item'][] = (int) ( $advice['item_id'] ?? 0 );
+			} elseif ( AdviceGuard::PAUSE === ( $advice['action'] ?? '' ) ) {
+				$asked['pause'][] = (int) ( $advice['campaign_id'] ?? 0 );
+			}
+		}
+		$burnt = [];
+		foreach ( $campaigns as $id => $campaign ) {
+			if ( ! empty( $campaign['check']['stop_hit'] ) && 'ongoing' === ( $statuses[ $id ] ?? '' ) ) {
+				$burnt[] = (int) $id;
+				if ( ! in_array( (int) $id, $asked['pause'], true ) ) {
+					$now[] = self::job( 'Dừng khẩn', (string) ( $campaign['name'] ?? '' ), AdsDiagnosis::stop_text( $campaign['check'] ), '#opl-campaign-' . $id );
+				}
 			}
 		}
 		foreach ( (array) ( $body['campaigns'] ?? [] ) as $review ) {
-			$id      = (int) ( $review['campaign_id'] ?? 0 );
+			$id = (int) ( $review['campaign_id'] ?? 0 );
+			if ( in_array( $id, $burnt, true ) ) {
+				continue; // Phải dừng hôm nay, không hẹn ngày xem lại nữa.
+			}
 			$status  = (string) ( $statuses[ $id ] ?? '' );
 			$verdict = AdsReport::verdict( $review['verdict'] ?? '' );
 			$name    = (string) ( $review['name'] ?? '' );

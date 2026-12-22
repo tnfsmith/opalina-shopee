@@ -176,6 +176,9 @@ final class AdviceGuard {
 					$problem = 'Chiến dịch này "' . $label . '" theo số liệu, không tăng ngân sách.';
 				}
 			}
+			if ( ! empty( $campaign['check']['stop_hit'] ) ) {
+				$problem = 'Chiến dịch này đã tới mốc dừng khẩn, không tăng ngân sách.';
+			}
 			$problem = '' !== $problem || 'ongoing' !== $old['status'] ? $problem : self::over( $budget - $before, $dossier );
 		}
 		return self::answer( $problem, $budget > $before ? self::unknown_profit( $campaign ) : [], $old, [ 'budget' => $budget ] + $old );
