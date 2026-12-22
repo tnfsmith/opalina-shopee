@@ -155,13 +155,17 @@ final class AdsDiagnosis {
 		$basis = self::basis( $row, $live );
 		$bar   = self::bar( $row, $shop );
 		if ( '' === $basis ) {
-			$out = [
-				'data'        => 'thiếu',
-				'missing'     => [ 'Chưa tiêu tiền nên chưa có số nào để đo.' ],
-				'result'      => empty( $row['loses_without_ads'] ) ? self::UNSURE : self::LOSS,
-				'result_text' => empty( $row['loses_without_ads'] ) ? 'Chưa có số liệu.' : 'Giá bán trừ giá vốn và phí sàn đã không còn lãi: có đơn cũng lỗ.',
-			];
-			return $out + ( $bar > 0 ? [ 'roas_safe' => self::safe_roas( $bar ) ] : [] ) + [ 'verdicts' => self::verdicts( $row, $out ) ];
+			$out = self::known(
+				[
+					'data'        => 'thiếu',
+					'missing'     => [ 'Chưa tiêu tiền nên chưa có số nào để đo.' ],
+					'result'      => empty( $row['loses_without_ads'] ) ? self::UNSURE : self::LOSS,
+					'result_text' => empty( $row['loses_without_ads'] ) ? 'Chưa có số liệu.' : 'Giá bán trừ giá vốn và phí sàn đã không còn lãi: có đơn cũng lỗ.',
+					'roas_safe'   => $bar > 0 ? self::safe_roas( $bar ) : null,
+					'review_from' => $live && '' !== $today ? AdsMetrics::shift( max( $today, (string) ( $row['start_date'] ?? '' ) ), AdsVerdict::CLOSED_FROM ) : null, // Sớm nhất cũng từ hôm nay mới có số.
+				]
+			);
+			return $out + [ 'verdicts' => self::verdicts( $row, $out ) ];
 		}
 		$sum     = (array) $row[ $basis ];
 		$mark    = (array) ( $shop['benchmark'] ?? [] );
@@ -308,12 +312,14 @@ final class AdsDiagnosis {
 	 * @return string|null Y-m-d, null = there is nothing to wait for.
 	 */
 	private static function review_from( array $row, string $today ): ?string {
-		if ( '' === $today ) {
-			return null;
-		}
 		$day  = (string) ( $row['first_day'] ?? '' );
-		$ran  = '' !== $day ? AdsMetrics::between( $day, $today ) : 0; // Chưa tiêu đồng nào thì sớm nhất cũng từ hôm nay mới có số.
-		$left = AdsVerdict::CLOSED_FROM - min( $ran, (int) ( $row['days_since_change'] ?? $ran ) );
+		$ran  = array_filter(
+			[ $row['days_since_change'] ?? null, '' !== $day && '' !== $today ? AdsMetrics::between( $day, $today ) : null ],
+			static function ( $days ): bool {
+				return null !== $days;
+			}
+		);
+		$left = $ran && '' !== $today ? AdsVerdict::CLOSED_FROM - (int) min( $ran ) : 0;
 		return $left > 0 ? AdsMetrics::shift( $today, $left ) : null;
 	}
 

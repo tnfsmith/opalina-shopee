@@ -103,12 +103,16 @@ final class AdsDiagnosisTest extends TestCase {
 			[
 				'status'            => 'scheduled',
 				'first_day'         => null,
-				'days_since_change' => null,
+				'd7'                => [],
+				'closed14'          => [],
 			]
 		);
 		$new['check'] = AdsDiagnosis::campaign( $new, [], self::shop(), self::TODAY );
 		$this->assertSame( '2027-01-12', $new['check']['review_from'], 'Chưa chạy thì sớm nhất cũng từ hôm nay mới có số.' );
+		$this->assertSame( 'Chưa có số liệu.', $new['check']['result_text'] );
+		$this->assertSame( '2027-01-22', AdsDiagnosis::campaign( [ 'start_date' => '2027-01-01' ] + $new, [], self::shop(), self::TODAY )['review_from'], 'Hẹn giờ thì đếm từ ngày bắt đầu.' );
 		$this->assertSame( '2027-01-12', AdsDiagnosis::order( 'wait', $new, self::TODAY )['check_on'] );
+		$this->assertArrayNotHasKey( 'review_from', AdsDiagnosis::campaign( [ 'status' => 'ended' ] + $new, [], self::shop(), self::TODAY ) );
 
 		$dossier = [
 			'date'      => self::TODAY,

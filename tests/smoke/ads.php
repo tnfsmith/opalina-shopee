@@ -846,7 +846,9 @@ $store->add_report(
 $html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Bản phân tích kiểu cũ', $html, 'Bản phân tích cũ vẫn mở được' );
 opl_smoke_has( 'Bản phân tích này viết theo cách tính cũ', $html, 'Bản phân tích trước 0.27.1 được nhắc phân tích lại' );
-opl_smoke_is( [], $unnamed( AdsAdvisor::dossier( $plugin )->build() ), 'Có đề xuất đã quyết định rồi, khóa nào cũng vẫn có tên' );
+$later = AdsAdvisor::dossier( $plugin )->build();
+opl_smoke_is( [], $unnamed( $later ), 'Có đề xuất đã quyết định rồi, khóa nào cũng vẫn có tên' );
+opl_smoke_is( [ 'scheduled', $ahead( 21 ) ], [ $later['campaigns'][31]['status'], $later['campaigns'][31]['check']['review_from'] ?? '' ], 'Chiến dịch chưa chạy hẹn xem lại từ ngày thứ 21' );
 $costs = get_option( 'opl_shopee_costs' );
 unset( $costs['parts']['earring|E3|4|moissanite trang'] );
 update_option( 'opl_shopee_costs', $costs );
