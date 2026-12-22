@@ -611,13 +611,13 @@ Từ 0.27.1, mỗi món có mức hòa vốn theo tỷ lệ hủy của chính n
 - Mọi đơn của món đó trong kỳ đều bị hủy thì đơn, doanh số và ROAS Shopee báo cho quảng cáo của nó không được dùng để kết luận (từ 0.27.3).
 - Tổng quan vẫn ghi mức trung bình của cả shop. Xem từng món ở **Shopee Sync → Quảng cáo → tab Chiến dịch**.
 
-Sản phẩm Shopee phải có SKU khớp với website, hoặc tên và phân loại ghi rõ loại đá, cỡ đá, thì mới biết giá vốn.
+Sản phẩm Shopee phải có SKU khớp với website, hoặc tên và phân loại ghi rõ loại đá, cỡ đá, thì mới biết giá vốn. Dây trơn mắc xích, chấm bi chưa có SKU thì nhận theo tên kiểu dây và chiều dài, ví dụ "Dây mắc xích, 42cm" (từ 0.27.4). Trang ghi "không nhận ra" phân loại nào thì đặt SKU cho phân loại đó trên Shopee, không phải điền thêm giá vốn.
 
 | Nhận định | Nghĩa là |
 |---|---|
-| Đang học | Chưa đủ 7 ngày từ khi chạy hoặc đổi ROAS. Đừng chỉnh |
+| Đang học | Chưa đủ 7 ngày từ khi chạy hoặc đổi ROAS. Đừng chỉnh. Cài đặt cũ đã lỗ thì ghi kèm số lỗ đó và đừng thêm tiền (từ 0.27.4) |
 | Đốt tiền | 28 ngày không có đơn mà đã tiêu từ 3 lần tiền lãi của một đơn |
-| Đang lỗ | ROAS dưới hòa vốn |
+| Đang lỗ | ROAS dưới hòa vốn. Chiến dịch lỗ được chạy lại với cài đặt y như cũ thì vẫn là "Đang lỗ" hoặc "Đốt tiền", không đợi 7 ngày (từ 0.27.4) |
 | Gần hòa vốn | Trên hòa vốn dưới 30% |
 | Có lãi | Trên hòa vốn từ 30%. Tiêu gần hết ngân sách thì gợi ý tăng tối đa 20% |
 | Ít hiển thị | Dưới 200 lượt xem trong 7 ngày |
@@ -659,6 +659,15 @@ Mốc dừng khẩn           = 3 × tiền tối đa cho một đơn, làm trò
 Mức hòa vốn lệch từ 5% so với lúc phân tích thì đầu trang có khung nhắc bấm **Phân tích ngay**, vì phần chữ của AI vẫn theo mức cũ.
 
 **Chiến dịch được mở hoặc chạy lại sau lần phân tích** (từ 0.27.3): đầu trang gọi tên chiến dịch, dòng của nó hiện kết luận plugin tính từ số hôm nay, không hiện lời AI viết lúc trước. Shop không tự mở thì vào Kênh Người Bán xem những ai đang có quyền quản lý quảng cáo.
+
+**Chiến dịch lỗ được chạy lại** (từ 0.27.4), kết quả 90 ngày trước vẫn được dùng:
+
+| Cài đặt lúc chạy lại | Plugin kết luận |
+|---|---|
+| Y như cũ, hoặc chỉ đổi ngân sách | Vẫn là lỗ. AI chỉ được chọn Dừng hoặc Sửa |
+| Đã đổi ROAS mục tiêu, cách đặt giá hoặc sản phẩm | Được chạy thử tới 21 ngày, không thêm tiền, có ghi cài đặt cũ lỗ bao nhiêu. Tới mốc dừng khẩn thì dừng |
+
+Mức hòa vốn đã gồm phần đơn bị hủy, nên mốc giữ hay dừng luôn so với ROAS Shopee ghi. AI so với "ROAS sau khi bỏ đơn hủy" thì plugin bắt sửa hoặc viết lại mốc.
 
 Mỗi thẻ đề xuất ghi thứ tự, viền màu theo loại việc (vàng: tạm dừng; xanh lá: chạy lại, mở mới; xanh dương: đổi ngân sách, ROAS; xám: việc cần làm), bảng thông số hiện tại và đề xuất, **Vì sao**, **Các bước**, **Căn cứ**, **Rủi ro**. Căn cứ là số plugin tự tra trong dữ liệu theo chỗ AI chỉ ra. Số nào trong lời giải thích không thấy trong dữ liệu thì có cảnh báo.
 

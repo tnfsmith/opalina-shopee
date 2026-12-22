@@ -58,6 +58,8 @@ final class CostParts {
 		''                 => 'Dây trơn khác',
 	];
 
+	const CHAIN_STYLES = [ 'mac xich', 'cham bi' ];
+
 	/** Mã đá trong SKU, dùng khi website chưa có sản phẩm nào để học. */
 	const STONES = [
 		'GAR' => 'Garnet',
@@ -120,8 +122,11 @@ final class CostParts {
 		$codes = explode( '-', strtoupper( trim( $sku ) ) );
 		$kind  = isset( self::KINDS[ $codes[1] ?? '' ] ) ? $codes[1] : self::kind_of( Text::fold( $name ) );
 		$text  = Text::fold( $option );
+		if ( '' === $kind && '' === trim( $sku ) ) {
+			return self::plain_chain( Text::fold( $name ), $text );
+		}
 		if ( '' === $kind ) {
-			return '' === trim( $sku ) ? [] : [ self::key( self::OTHER, self::model( $codes, '' === $text ? 0 : 1 ) ) => 1.0 ];
+			return [ self::key( self::OTHER, self::model( $codes, '' === $text ? 0 : 1 ) ) => 1.0 ];
 		}
 		$group = self::KINDS[ $kind ][0];
 		if ( '' === $text ) {
@@ -185,6 +190,32 @@ final class CostParts {
 		return preg_match( '/\bnhan\b/', $name ) ? 'RG' : '';
 	}
 
+	/**
+	 * A plain chain sold without a SKU, by its names alone: "Dây mắc xích,42cm". A chain with a stone or a pearl on it is not
+	 * one, even when its name tells the kind of chain.
+	 *
+	 * @param string $name   Name of the product, folded.
+	 * @param string $option Name of the variation, folded.
+	 * @return array<string,float> Part key => 1; nothing when it cannot be told.
+	 */
+	private static function plain_chain( string $name, string $option ): array {
+		if ( preg_match( '/\b(dinh|gan|mat|da|ngoc trai|moissanite|kim cuong|canh hoa|co bon la|charm)\b/', $name . ' ' . $option ) || false === strpos( $name . ' ' . $option, 'day' ) ) {
+			return [];
+		}
+		foreach ( [ $option, $name ] as $text ) {
+			$styles = array_filter(
+				self::CHAIN_STYLES,
+				static function ( string $style ) use ( $text ): bool {
+					return false !== strpos( $text, $style );
+				}
+			);
+			if ( $styles ) {
+				return 1 === count( $styles ) ? [ self::chain( $text, $option, '' ) => 1.0 ] : [];
+			}
+		}
+		return [];
+	}
+
 	/** What the website's SKU endings stand for, as the option would be called. */
 	private static function ending( string $code ): string {
 		if ( preg_match( '/^(DOI|CHIEC)(\d+)$/D', $code, $m ) ) {
@@ -206,7 +237,7 @@ final class CostParts {
 	 */
 	private static function chain( string $text, string $search, string $style ): string {
 		if ( '' === $style ) {
-			foreach ( [ 'mac xich', 'cham bi' ] as $known ) {
+			foreach ( self::CHAIN_STYLES as $known ) {
 				$style = false !== strpos( $text, $known ) ? $known : $style;
 			}
 		}

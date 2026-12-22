@@ -508,6 +508,9 @@ final class AdsReport {
 					'watch'   => $rule['watch'],
 					'note'    => '' === $verdict ? 'AI không chọn nhận định, plugin ghi theo số liệu.' : 'AI ghi "' . self::VERDICTS[ $verdict ][0] . '", nhưng số liệu không cho phép nên plugin đổi thành "' . self::VERDICTS[ $may[0] ][0] . '".',
 				] + $entry;
+			} elseif ( AdsAnswer::counts_cancelled_twice( $entry['watch'] ) ) {
+				$entry['watch'] = AdsDiagnosis::order( $verdict, $campaign, (string) ( $dossier['date'] ?? '' ) )['watch'];
+				$entry['note']  = 'AI đặt mốc xem lại theo ROAS sau khi bỏ đơn hủy; mức hòa vốn đã gồm đơn hủy nên plugin viết lại mốc theo ROAS Shopee ghi.';
 			}
 			$made[ $id ] = self::review_day( $entry, $campaign, (string) ( $dossier['date'] ?? '' ) );
 		}

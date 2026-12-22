@@ -2,6 +2,23 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.27.4] – beta
+
+Sửa các chỗ thấy khi kiểm tra bản 0.27.3 với số thật của shop.
+
+### Changed
+
+- **Chiến dịch lỗ được chạy lại không còn được bảo "để yên 7 ngày" khi cài đặt vẫn y như cũ.** Trước đây nghỉ hơn một tuần thì plugin coi như chưa có số và ghi "Đang học". Nay kết quả 90 ngày trước vẫn được dùng: tab **Shopee Sync → Quảng cáo → Chiến dịch** ghi "Đang lỗ" hoặc "Đốt tiền" kèm số tiền đã tiêu, và ở tab Đề xuất AI chỉ được chọn "Dừng" hoặc "Sửa". Chỉ đổi ngân sách thì vẫn là cài đặt cũ.
+- **Chạy lại với ROAS mục tiêu, cách đặt giá hoặc sản phẩm mới thì được chạy thử,** nhưng cả hai tab nói rõ cài đặt cũ đã lỗ bao nhiêu, không thêm tiền, tới mốc dừng khẩn thì dừng.
+- Chiến dịch AI bảo giữ hoặc chờ lúc phân tích mà số hôm nay chỉ còn cho dừng thì **Lịch việc theo ngày** có việc **Dừng** kèm lý do.
+- Mọi đơn quảng cáo của món đều bị hủy thì "Chỗ yếu nhất" luôn là đơn bị hủy.
+
+### Fixed
+
+- **"Chỗ yếu nhất: Ít người thấy" không còn hiện cho chiến dịch vừa chạy lại.** Tuần trước chiến dịch đang nghỉ nên không tiêu tiền, không phải vì ít người thấy. Tỷ lệ dùng ngân sách của tuần có đổi ngân sách nay tính theo ngân sách của từng ngày.
+- **Mốc xét lại không còn trừ đơn hủy hai lần.** Mức hòa vốn đã gồm phần đơn bị hủy; AI so mức đó với "ROAS sau khi bỏ đơn hủy" thì bị bắt sửa, vẫn sai thì plugin viết lại mốc theo ROAS Shopee ghi.
+- **Dây trơn mắc xích, chấm bi chưa có SKU trên Shopee được nhận ra theo tên kiểu dây và chiều dài,** nên có giá vốn. Phân loại nào vẫn không nhận ra thì trang nói rõ cần đặt SKU trên Shopee, không phải điền thêm giá vốn.
+
 ## [0.27.3] – beta
 
 Sửa các chỗ thấy khi kiểm tra bản 0.27.2 với số thật của shop.

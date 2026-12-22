@@ -199,6 +199,11 @@ final class AdsAnswer {
 				}
 			}
 		}
+		foreach ( [ 'do', 'watch', 'stop_when', 'steps' ] as $key ) {
+			if ( self::counts_cancelled_twice( implode( "\n", array_map( [ self::class, 'flat' ], (array) ( $row[ $key ] ?? [] ) ) ) ) ) {
+				$out[] = 'Mức hòa vốn đã gồm phần đơn bị hủy, nên mốc giữ, dừng hay thêm tiền trong "' . $key . '" phải so với ROAS Shopee ghi, không so với ROAS sau khi bỏ đơn hủy. Muốn nhắc đơn hủy thì viết thành câu riêng: đơn của món này lại bị hủy hết thì tạm dừng.';
+			}
+		}
 		if ( 'next_ads' === $part || 'flagships' === $part || 'product_reviews' === $part ) {
 			if ( ! isset( $dossier['products'][ $item ] ) ) {
 				return [ 'item_id ' . $item . ' không có trong hồ sơ.' ];
@@ -253,6 +258,20 @@ final class AdsAnswer {
 			return [];
 		}
 		return [ ( '' === $verdict ? 'Chưa chọn nhận định' : 'Nhận định "' . $verdict . '" trái với số liệu' ) . ': ' . (string) ( $campaign['check']['result_text'] ?? '' ) . ' Chỉ được chọn: ' . implode( ', ', $may ) . '.' ];
+	}
+
+	/**
+	 * Does a rule for the days to come measure the ROAS without cancelled orders? The ROAS to break even holds the share of
+	 * orders that are cancelled already, so that would count them twice and stop a campaign that earns.
+	 */
+	public static function counts_cancelled_twice( string $text ): bool {
+		$less = '(?:loại|bỏ|trừ|tách)(?: đi| hết| ra)?(?: các| những| phần)?';
+		foreach ( (array) preg_split( '/\n|(?<=[.;!?])\s+/u', $text ) as $sentence ) {
+			if ( 1 === preg_match( '/ROAS[^.;]{0,30}' . $less . ' đơn[^.;]{0,20}hủy|' . $less . ' đơn[^.;]{0,20}hủy[^.;]{0,30}ROAS/iu', (string) $sentence ) && 1 === preg_match( '/(?:dưới|từ|trên|đạt|≥|<|>)[^.;]{0,40}\b(?:dừng|giữ|tăng|thêm|nghỉ)/iu', (string) $sentence ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -734,12 +753,14 @@ final class AdsAnswer {
 			'/"([a-z_]+)"/',
 			static function ( array $m ) use ( $label ): string {
 				$fields = [
-					'do'       => 'việc cần làm',
-					'watch'    => 'mốc quyết định',
-					'why'      => 'lý do',
-					'check_on' => 'xem lại',
-					'from'     => 'bắt đầu',
-					'to'       => 'kết thúc',
+					'do'        => 'việc cần làm',
+					'watch'     => 'mốc quyết định',
+					'why'       => 'lý do',
+					'check_on'  => 'xem lại',
+					'from'      => 'bắt đầu',
+					'to'        => 'kết thúc',
+					'stop_when' => 'điều kiện dừng',
+					'steps'     => 'các bước',
 				];
 				return $fields[ $m[1] ] ?? '"' . $label( $m[1] ) . '"';
 			},

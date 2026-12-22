@@ -382,7 +382,7 @@ final class ShopEconomics {
 			return 'còn trống ô giá vốn ' . implode( ', ', array_slice( $cells, 0, self::MAX_CELLS ) ) . ( $more > 0 ? ' và ' . $more . ' ô khác' : '' );
 		}
 		$names = array_filter( array_map( 'strval', array_keys( $this->gaps[ $item_id ]['unread'] ?? [] ) ) );
-		return 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên' . ( $names ? ' của phân loại "' . implode( '", "', array_slice( $names, 0, self::MAX_CELLS ) ) . '"' : '' );
+		return 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên' . ( $names ? ' của phân loại "' . implode( '", "', array_slice( $names, 0, self::MAX_CELLS ) ) . '"' : '' ) . '; cần đặt SKU trên Shopee, không phải điền thêm giá vốn';
 	}
 
 	/** Average price a unit of this product really sold for, 0 = not sold. */
