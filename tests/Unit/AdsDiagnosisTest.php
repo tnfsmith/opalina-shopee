@@ -99,6 +99,17 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertArrayNotHasKey( 'review_from', $old['check'] );
 		$this->assertArrayNotHasKey( 'review_from', AdsDiagnosis::campaign( [ 'status' => 'ended' ] + $row, [], self::shop(), self::TODAY ) );
 
+		$new          = self::campaign(
+			[
+				'status'            => 'scheduled',
+				'first_day'         => null,
+				'days_since_change' => null,
+			]
+		);
+		$new['check'] = AdsDiagnosis::campaign( $new, [], self::shop(), self::TODAY );
+		$this->assertSame( '2027-01-12', $new['check']['review_from'], 'Chưa chạy thì sớm nhất cũng từ hôm nay mới có số.' );
+		$this->assertSame( '2027-01-12', AdsDiagnosis::order( 'wait', $new, self::TODAY )['check_on'] );
+
 		$dossier = [
 			'date'      => self::TODAY,
 			'campaigns' => [ 21 => $row ],

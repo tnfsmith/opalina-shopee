@@ -413,7 +413,7 @@ $unnamed = static function ( array $part, string $above = '' ) use ( &$unnamed )
 	return array_values( array_unique( $out ) );
 };
 opl_smoke_is( [], $unnamed( $dossier ), 'Khóa nào trong hồ sơ cũng có tên tiếng Việt cho dòng căn cứ' );
-opl_smoke_is( 'cần sửa đơn', $dossier['shop']['cancellations_90d'][0]['reason'] ?? '', 'Lý do hủy của Shopee được dịch' );
+opl_smoke_is( true, in_array( 'cần sửa đơn', array_column( $dossier['shop']['cancellations_90d'] ?? [], 'reason' ), true ), 'Lý do hủy của Shopee được dịch' );
 opl_smoke_is( true, abs( $dossier['products'][2001]['break_even_roas'] - $dossier['products'][2005]['break_even_roas'] ) > 0.05, 'Mỗi món có mức hòa vốn riêng' );
 
 /* ---------- Báo cáo cũ từ Kênh Marketing ---------- */

@@ -197,6 +197,8 @@ final class AdsEvidence {
 		'attributes'                 => [ 'số thuộc tính', '' ],
 		'day'                        => [ 'ngày', '' ],
 		'from'                       => [ 'từ ngày', '' ],
+		'start_date'                 => [ 'ngày bắt đầu', '' ],
+		'end_date'                   => [ 'ngày kết thúc', '' ],
 		'to'                         => [ 'đến ngày', '' ],
 		'units'                      => [ 'số món', '' ],
 		'median'                     => [ 'giá ở giữa', '₫' ],

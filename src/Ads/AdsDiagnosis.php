@@ -308,14 +308,12 @@ final class AdsDiagnosis {
 	 * @return string|null Y-m-d, null = there is nothing to wait for.
 	 */
 	private static function review_from( array $row, string $today ): ?string {
+		if ( '' === $today ) {
+			return null;
+		}
 		$day  = (string) ( $row['first_day'] ?? '' );
-		$ran  = array_filter(
-			[ $row['days_since_change'] ?? null, '' !== $day && '' !== $today ? AdsMetrics::between( $day, $today ) : null ],
-			static function ( $days ): bool {
-				return null !== $days;
-			}
-		);
-		$left = $ran && '' !== $today ? AdsVerdict::CLOSED_FROM - (int) min( $ran ) : 0;
+		$ran  = '' !== $day ? AdsMetrics::between( $day, $today ) : 0; // Chưa tiêu đồng nào thì sớm nhất cũng từ hôm nay mới có số.
+		$left = AdsVerdict::CLOSED_FROM - min( $ran, (int) ( $row['days_since_change'] ?? $ran ) );
 		return $left > 0 ? AdsMetrics::shift( $today, $left ) : null;
 	}
 
