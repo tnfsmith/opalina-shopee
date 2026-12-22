@@ -712,7 +712,7 @@ $wpdb->update( $prefix . 'ads_campaigns', [ 'roas_target' => 9 ], [ 'campaign_id
 $fresh = AdsAdvisor::dossier( $plugin )->build();
 $bow   = $fresh['campaigns'][23];
 opl_smoke_is( [], $unnamed( $fresh ), 'Khóa mới của cài đặt mới cũng có tên tiếng Việt' );
-opl_smoke_is( [ false, 2, 'lỗ', [ 'wait', 'stop', 'fix' ], false ], [ isset( $bow['same_settings'] ), $bow['new_settings_days'] ?? -1, $bow['check']['result'], $bow['check']['verdicts'], $bow['check']['stop_hit'] ?? null ], 'Cài đặt mới thì được chạy thử tới mốc dừng khẩn' );
+opl_smoke_is( [ false, 2, 'lỗ', [ 'wait', 'stop', 'fix' ], true, false ], [ isset( $bow['same_settings'] ), $bow['new_settings_days'] ?? -1, $bow['check']['result'], $bow['check']['verdicts'], ( $bow['check']['stop_spend'] ?? 0 ) > 0, isset( $bow['check']['stop_hit'] ) ], 'Cài đặt mới thì được chạy thử tới mốc dừng khẩn' );
 opl_smoke_has( 'Chạy lại với cài đặt mới được 2 ngày. Để yên đủ 7 ngày rồi hãy chỉnh. Cài đặt cũ thì lỗ: 90 ngày qua tiêu ', opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'cai-dat-moi' ] + $month ), 'Tab Chiến dịch vẫn nói cài đặt cũ đã lỗ' );
 $tried = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'cai-dat-moi' ] );
 opl_smoke_has( 'Đây là kết quả của cài đặt cũ; cài đặt mới chạy được 2 ngày, chưa đủ để biết có khá hơn không.', $tried, 'Tab Đề xuất nói rõ lỗ là của cài đặt cũ' );
