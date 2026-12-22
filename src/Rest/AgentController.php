@@ -16,6 +16,7 @@ namespace Opalina\ShopeeSync\Rest;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsDossier;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
@@ -291,7 +292,7 @@ final class AgentController {
 								'campaign_id' => [ 'type' => 'integer' ],
 								'verdict'     => [
 									'type' => 'string',
-									'enum' => array_keys( AdsAdvisor::VERDICTS ),
+									'enum' => array_keys( AdsReport::VERDICTS ),
 								],
 								'do'          => [ 'type' => 'string' ],
 								'watch'       => [ 'type' => 'string' ],
@@ -312,7 +313,7 @@ final class AgentController {
 								'item_id'   => [ 'type' => 'integer' ],
 								'decision'  => [
 									'type' => 'string',
-									'enum' => array_keys( AdsAdvisor::DECISIONS ),
+									'enum' => array_keys( AdsReport::DECISIONS ),
 								],
 								'why'       => [ 'type' => 'string' ],
 								'before'    => $texts,
@@ -334,7 +335,7 @@ final class AgentController {
 							'properties' => [
 								'angle'    => [
 									'type' => 'string',
-									'enum' => array_keys( AdsAdvisor::ANGLES ),
+									'enum' => array_keys( AdsReport::ANGLES ),
 								],
 								'finding'  => [ 'type' => 'string' ],
 								'lesson'   => [ 'type' => 'string' ],

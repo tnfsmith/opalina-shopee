@@ -1,0 +1,362 @@
+<?php
+
+namespace Opalina\ShopeeSync\Tests\Unit;
+
+use Opalina\ShopeeSync\Ads\AdsAnswer;
+use Opalina\ShopeeSync\Ads\AdsDiagnosis;
+use Opalina\ShopeeSync\Ads\AdsEvidence;
+use Opalina\ShopeeSync\Ads\AdsFocus;
+use Opalina\ShopeeSync\Ads\AdsKeywords;
+use Opalina\ShopeeSync\Ads\AdsMarketFacts;
+use Opalina\ShopeeSync\Ads\AdsPrompt;
+use Opalina\ShopeeSync\Ads\AdsReport;
+use PHPUnit\Framework\TestCase;
+
+/** Plugin tự tính, rồi đối chiếu câu trả lời của AI với chính những con số đó. */
+final class AdsDiagnosisTest extends TestCase {
+
+	const TODAY = '2026-12-22';
+
+	private static function shop(): array {
+		$shop              = [
+			'kept_share'               => 0.4,
+			'break_even_roas_at_least' => 4.0,
+			'd90'                      => [ 'spent' => 10000000, 'sales' => 42000000, 'orders' => 140, 'views' => 500000, 'clicks' => 10000, 'ctr' => 2.0, 'order_rate' => 1.4, 'roas' => 4.2 ],
+		];
+		$shop['benchmark'] = AdsDiagnosis::benchmark( $shop );
+		return $shop;
+	}
+
+	private static function campaign( array $more = [] ): array {
+		return $more + [
+			'name'            => 'Nhẫn Garnet',
+			'status'          => 'ongoing',
+			'item_id'         => 900,
+			'budget'          => 200000,
+			'roas_target'     => 6.0,
+			'first_day'       => '2026-08-01',
+			'break_even_roas' => 5.0,
+			'd7'              => [ 'spent' => 1300000 ],
+			'closed14'        => [ 'spent' => 2600000, 'sales' => 23400000, 'orders' => 60, 'views' => 100000, 'clicks' => 2000, 'ctr' => 2.0, 'order_rate' => 3.0, 'roas' => 9.0, 'roas_same_product' => 6.3 ],
+		];
+	}
+
+	public function test_the_average_of_the_shop(): void {
+		$this->assertSame( [ 'ctr' => 2.0, 'order_rate' => 1.4, 'cost_per_click' => 1000, 'ads_order_value' => 300000, 'cancel_percent' => 60.0 ], self::shop()['benchmark'] );
+		$this->assertSame( [], AdsDiagnosis::benchmark( [ 'd90' => [ 'clicks' => 20, 'orders' => 1, 'order_rate' => 5.0 ] ] ), 'Ít số quá thì không có trung bình để so.' );
+	}
+
+	public function test_a_campaign_that_earns(): void {
+		$check = AdsDiagnosis::campaign( self::campaign(), [ 'price_sold' => 390000 ], self::shop(), self::TODAY );
+		$this->assertSame( [ 'đủ', AdsDiagnosis::PROFIT ], [ $check['data'], $check['result'] ] );
+		$this->assertSame( [ 180, 43333, 78000, 6.3 ], [ $check['back_per_100'], $check['cost_per_order'], $check['cost_per_order_allowed'], $check['roas_safe'] ], 'ROAS an toàn: 80% của mục tiêu vẫn trên hòa vốn 5,0.' );
+		$this->assertSame( [ 1300, 2340, 1.67 ], [ $check['cost_per_click'], $check['cost_per_click_allowed'], $check['order_rate_needed'] ] );
+		$this->assertSame( [ 93, 70 ], [ $check['budget_used_percent'], $check['same_product_percent'] ] );
+		$this->assertSame( [ 'more', 'keep', 'fix' ], $check['verdicts'] );
+		$this->assertArrayNotHasKey( 'missing', $check );
+	}
+
+	public function test_few_orders_are_not_a_proof(): void {
+		$few = [ 'spent' => 900000, 'sales' => 1200000, 'orders' => 4, 'views' => 30000, 'clicks' => 600, 'ctr' => 2.0, 'order_rate' => 0.67, 'roas' => 1.33 ];
+		$row = self::campaign( [ 'closed14' => $few, 'd90' => $few, 'days_since_change' => 9 ] );
+		$sum = AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY );
+		$this->assertSame( AdsDiagnosis::LOSS, $sum['result'], 'ROAS 1,33 với 4 đơn: cộng sai số 64% vẫn dưới 5.' );
+		$this->assertSame( 64, $sum['error_percent'] );
+		$this->assertSame( 'tạm đủ', $sum['data'] );
+		$this->assertStringContainsString( 'Mới đổi cài đặt 9 ngày trước', implode( ' ', $sum['missing'] ) );
+		$this->assertStringContainsString( 'Mới có 4 đơn', implode( ' ', $sum['missing'] ) );
+		$this->assertSame( [ 'stop', 'fix' ], $sum['verdicts'] );
+
+		$row['d90']['roas'] = 3.9;
+		$near               = AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY );
+		$this->assertSame( AdsDiagnosis::UNSURE, $near['result'], 'ROAS 3,9 với 4 đơn có thể vẫn trên 5.' );
+		$this->assertNotContains( 'more', $near['verdicts'] );
+
+		$row['d90'] = [ 'spent' => 60000, 'sales' => 0, 'orders' => 0, 'clicks' => 30, 'roas' => 0.0 ];
+		$start      = AdsDiagnosis::campaign( $row, [ 'price_sold' => 390000 ], self::shop(), self::TODAY );
+		$this->assertSame( [ 'thiếu', AdsDiagnosis::UNSURE ], [ $start['data'], $start['result'] ] );
+		$row['d90']['spent'] = 300000;
+		$burn                = AdsDiagnosis::campaign( $row, [ 'price_sold' => 390000 ], self::shop(), self::TODAY );
+		$this->assertSame( AdsDiagnosis::LOSS, $burn['result'], 'Tiêu quá 3 lần mức cho một đơn (78.000 ₫) mà không có đơn nào.' );
+	}
+
+	public function test_without_cost_prices_only_a_loss_is_sure(): void {
+		$row = self::campaign( [ 'profit_unknown' => 'chưa nhập giá vốn' ] );
+		unset( $row['break_even_roas'] );
+		$check = AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY );
+		$this->assertSame( [ AdsDiagnosis::UNKNOWN, 'tạm đủ', [ 'keep', 'wait', 'fix' ] ], [ $check['result'], $check['data'], $check['verdicts'] ] );
+		$this->assertStringContainsString( 'chưa nhập giá vốn', $check['missing'][0] );
+		$row['closed14']['roas'] = 2.0;
+		$this->assertSame( AdsDiagnosis::LOSS, AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY )['result'], 'Dưới mức thấp nhất của shop thì lỗ dù giá vốn bằng 0.' );
+	}
+
+	public function test_where_buyers_drop_off(): void {
+		$row   = self::campaign( [ 'd7' => [ 'spent' => 280000 ], 'roas_target' => 12.0, 'closed14' => [ 'spent' => 4000000, 'sales' => 2400000, 'orders' => 12, 'views' => 200000, 'clicks' => 2000, 'ctr' => 1.0, 'order_rate' => 0.6, 'roas' => 0.6 ] ] );
+		$check = AdsDiagnosis::campaign( $row, [ 'shopee_roas' => [ 'high' => 9.0 ], 'cancel_percent' => 82.0 ], self::shop(), self::TODAY );
+		$this->assertSame( 'Ít người thấy', $check['weak_point'], 'Chỉ tiêu 20% ngân sách là chỗ nặng nhất.' );
+		$said = implode( ' ', $check['signals'] );
+		foreach ( [ 'cao hơn mức cao nhất Shopee gợi ý (9,00)', '100 lượt xem có 1,00 lượt bấm', 'Mỗi lượt bấm tốn 2.000 ₫, cả shop 1.000 ₫', '100 lượt bấm ra 0,60 đơn, cả shop 1,40', '200.000 ₫', '82,00% tiền đơn' ] as $part ) {
+			$this->assertStringContainsString( $part, $said );
+		}
+		$paused = AdsDiagnosis::campaign( [ 'status' => 'paused' ] + $row, [], self::shop(), self::TODAY );
+		$this->assertSame( [ 'off', 'fix' ], $paused['verdicts'], 'Đang tạm dừng mà lỗ thì không được khuyên chạy lại.' );
+		$this->assertArrayNotHasKey( 'budget_used_percent', $paused );
+		$ended = AdsDiagnosis::campaign( [ 'status' => 'ended', 'all' => $row['closed14'] ] + $row, [], self::shop(), self::TODAY );
+		$this->assertSame( [ [ 'off' ], 'cả thời gian đã chạy' ], [ $ended['verdicts'], $ended['basis'] ] );
+	}
+
+	private static function product( array $more = [] ): array {
+		return $more + [
+			'name'            => 'Mặt dây Moissanite',
+			'stock'           => 20,
+			'price_sold'      => 600000,
+			'sold_90'         => 12,
+			'reviews'         => 20,
+			'rating'          => 4.9,
+			'break_even_roas' => 5.0,
+			'shopee_roas'     => [ 'low' => 5.0, 'mid' => 7.0, 'high' => 10.0 ],
+			'shopee_budget'   => [ 'min' => 50000, 'suggested' => 150000, 'max' => 900000 ],
+			'listing'         => [ 'problems' => [] ],
+			'fit'             => [ 'score' => 80 ],
+		];
+	}
+
+	public function test_settings_for_a_product(): void {
+		$plan = AdsDiagnosis::plan( self::product(), [], self::shop(), [] );
+		$this->assertSame( [ 'run', 'gmv_max_roas', 6.3, 6.3 ], [ $plan['can'], $plan['bidding'], $plan['roas_safe'], $plan['roas_suggest'] ] );
+		$this->assertSame( [ 100000, 100000, 120000, 360000, 1400000, 12 ], [ $plan['budget_min'], $plan['budget_suggest'], $plan['cost_per_order_allowed'], $plan['stop_spend'], $plan['test_cost'], $plan['orders_needed'] ], 'Shopee báo 50.000 ₫ nhưng từ 2026 thấp nhất là 100.000 ₫.' );
+		$this->assertSame( [ 8.4, 'tỷ lệ mua và giá mỗi lượt bấm trung bình của shop' ], [ $plan['roas_expected'], $plan['expected_from'] ] );
+		$steps = AdsDiagnosis::checkpoints( $plan );
+		$this->assertSame( [ 3, 7, 14 ], array_column( $steps, 'day' ) );
+		$this->assertStringContainsString( '360.000 ₫ mà không có đơn nào', $steps[1]['text'] );
+		$this->assertStringContainsString( 'từ 12 đơn (mỗi đơn tốn không quá 120.000 ₫)', $steps[2]['text'] );
+
+		$floor = self::product();
+		unset( $floor['break_even_roas'] );
+		$plan = AdsDiagnosis::plan( $floor, [], self::shop(), [ 'budget_max' => 300000 ] );
+		$this->assertSame( [ 4.0, true, 5.0 ], [ $plan['roas_break_even'], $plan['roas_is_floor'], $plan['roas_safe'] ] );
+
+		$new = AdsDiagnosis::plan( self::product( [ 'days_on_shopee' => 10 ] ), [], self::shop(), [] );
+		$this->assertSame( 'gmv_max_auto', $new['bidding'], 'Món mới chưa có số thì để Shopee tự tìm khách trước.' );
+	}
+
+	public function test_products_that_should_not_be_advertised(): void {
+		$can = static function ( array $more, array $campaigns = [] ): string {
+			return AdsDiagnosis::plan( self::product( $more ), $campaigns, self::shop(), [] )['can'];
+		};
+		$this->assertSame( 'skip', $can( [ 'stock' => 0 ] ) );
+		$this->assertSame( 'skip', $can( [ 'on_sale' => false ] ) );
+		$this->assertSame( 'skip', $can( [ 'loses_without_ads' => true ] ) );
+		$this->assertSame( 'skip', $can( [ 'break_even_roas' => 13.0 ] ), 'Hòa vốn cao hơn 125% mức Shopee làm được.' );
+		$this->assertSame( 'wait', $can( [ 'break_even_roas' => 11.0 ] ), 'Mức an toàn 13,8 cao quá, quảng cáo không hiện.' );
+		$this->assertSame( 'wait', $can( [ 'price_sold' => 150000 ] ), 'Giá thấp quá: ROAS dự kiến 2,1.' );
+		$this->assertSame( 'wait', $can( [ 'fit' => [ 'score' => 30 ] ] ) );
+		$this->assertSame( 'fix', $can( [ 'stock' => 3 ] ) );
+		$this->assertSame( 'fix', $can( [ 'listing' => [ 'problems' => [ 'ít ảnh', 'chưa có video' ] ] ] ) );
+		$this->assertSame( 'fix', $can( [ 'ads_all' => [ 'spent' => 2000000, 'orders' => 6, 'roas' => 3.2, 'clicks' => 900, 'order_rate' => 0.67 ] ] ), 'Đã chạy và lỗ.' );
+		$this->assertSame( 'running', $can( [ 'campaigns' => [ 7 ] ], [ 7 => [ 'status' => 'ongoing' ] ] ) );
+		$this->assertSame( 'paused', $can( [ 'campaigns' => [ 7 ] ], [ 7 => [ 'status' => 'paused' ] ] ) );
+		$this->assertSame( 'run', $can( [ 'campaigns' => [ 7 ] ], [ 7 => [ 'status' => 'ended' ] ] ) );
+	}
+
+	/** Hồ sơ nhỏ nhưng đủ phần, có số plugin tính. */
+	private static function dossier(): array {
+		$shop      = self::shop();
+		$campaigns = [
+			1 => self::campaign( [ 'item_id' => 900 ] ),
+			2 => self::campaign( [ 'name' => 'Bông tai ngọc trai', 'item_id' => 901, 'closed14' => [ 'spent' => 3000000, 'sales' => 4500000, 'orders' => 15, 'views' => 100000, 'clicks' => 2000, 'ctr' => 2.0, 'order_rate' => 0.75, 'roas' => 1.5 ] ] ),
+		];
+		$products  = [
+			900 => self::product( [ 'name' => 'Nhẫn Garnet bạc S925', 'campaigns' => [ 1 ] ] ),
+			901 => self::product( [ 'name' => 'Bông tai ngọc trai biển', 'campaigns' => [ 2 ] ] ),
+			902 => self::product(),
+			903 => self::product( [ 'name' => 'Dây chuyền hết hàng', 'stock' => 0 ] ),
+		];
+		foreach ( $campaigns as $id => $row ) {
+			$campaigns[ $id ]['check'] = AdsDiagnosis::campaign( $row, $products[ $row['item_id'] ], $shop, self::TODAY );
+		}
+		foreach ( $products as $id => $row ) {
+			$products[ $id ]['plan'] = AdsDiagnosis::plan( $row, $campaigns, $shop, [] );
+		}
+		return [
+			'date'      => self::TODAY,
+			'limits'    => [ 'shopee_budget_min' => 100000 ],
+			'account'   => [ 'daily_budget_of_all_ads' => 400000 ],
+			'flagships' => [ [ 'item_id' => 902, 'name' => 'Mặt dây Moissanite' ] ],
+			'shop'      => $shop,
+			'campaigns' => $campaigns,
+			'products'  => $products,
+			'market'    => [ 'products' => [ 902 => [ 'query' => 'mặt dây', 'sources' => [ [ 'title' => 'Shop A', 'url' => 'https://a.vn/x', 'snippet' => 'Mặt dây moissanite bạc giá từ 450k đến 1,2 triệu, phổ biến 650.000đ' ] ] ] ] ],
+		];
+	}
+
+	private static function answer(): array {
+		return [
+			'headline'         => 'Bông tai ngọc trai đang lỗ, dừng trước.',
+			'summary'          => [ 'Bông tai ngọc trai tiêu 3.000.000 ₫ được 15 đơn, ROAS 1,5.' ],
+			'strategy'         => 'Dừng Bông tai ngọc trai, dồn sang Mặt dây Moissanite.',
+			'campaign_reviews' => [
+				[ 'campaign_id' => 1, 'verdict' => 'keep', 'why' => 'ROAS 9 trên mức hòa vốn 5.', 'do' => 'Giữ ngân sách 200.000 ₫/ngày.', 'watch' => 'Ngày 05/01/2027: ROAS dưới 5 thì tạm dừng.', 'check_on' => '2027-01-05', 'story' => 'Lãi đều.', 'evidence' => [ 'campaigns.1.closed14.roas', 'campaigns.1.check.back_per_100' ] ],
+				[ 'campaign_id' => 2, 'verdict' => 'stop', 'why' => 'ROAS 1,5, mức hòa vốn 5.', 'do' => 'Tạm dừng ngay.', 'watch' => 'Sửa trang xong mới xét lại.', 'check_on' => '2027-01-05', 'story' => 'Lỗ.', 'evidence' => [ 'campaigns.2.closed14.roas' ] ],
+			],
+			'flagships'        => [ [ 'item_id' => 902, 'ready' => 'yes', 'why' => 'Bán 12 món trong 90 ngày.', 'do' => [ 'Mở chiến dịch riêng' ], 'goal' => 'Từ 12 đơn sau 14 ngày.', 'evidence' => [ 'products.902.sold_90' ] ] ],
+			'next_ads'         => [ [ 'item_id' => 902, 'role' => 'main', 'decision' => 'run', 'why' => 'ROAS dự kiến 8,4 trên hòa vốn 5.', 'type' => 'single', 'bidding' => 'roas', 'budget' => 100000, 'roas' => 6.3, 'from' => '2026-12-23', 'to' => null, 'evidence' => [ 'products.902.plan.roas_expected' ] ] ],
+			'actions'          => [ [ 'action' => 'pause', 'campaign_id' => 2, 'title' => 'Dừng Bông tai ngọc trai', 'why' => 'ROAS 1,5 dưới hòa vốn 5.', 'evidence' => [ 'campaigns.2.closed14.roas' ] ] ],
+		];
+	}
+
+	private static function said( array $answer ): string {
+		$said = [];
+		foreach ( AdsAnswer::errors( $answer, self::dossier(), array_keys( $answer ) ) as $error ) {
+			$said[] = $error['part'] . '#' . $error['no'] . ' ' . $error['text'];
+		}
+		return implode( "\n", $said );
+	}
+
+	public function test_a_good_answer_has_no_mistakes(): void {
+		$this->assertSame( '', self::said( self::answer() ) );
+	}
+
+	public function test_mistakes_are_named_one_by_one(): void {
+		$bad = self::answer();
+		$bad['campaign_reviews'][1]['verdict'] = 'more';
+		$this->assertStringContainsString( 'campaign_reviews#2 Nhận định "more" trái với số liệu', self::said( $bad ) );
+
+		$bad = self::answer();
+		unset( $bad['campaign_reviews'][1] );
+		$this->assertStringContainsString( 'campaign_reviews#0 Thiếu chiến dịch "Bông tai ngọc trai"', self::said( $bad ) );
+
+		$bad                                = self::answer();
+		$bad['campaign_reviews'][0]['why'] = 'Tiêu 3.000.000 ₫ và ROAS 7,7.';
+		$this->assertStringContainsString( 'Số là của chiến dịch hoặc sản phẩm khác: 3.000.000', self::said( $bad ) );
+		$this->assertStringContainsString( 'Không có mức ROAS nào là 7,7', self::said( $bad ) );
+
+		$bad                                    = self::answer();
+		$bad['campaign_reviews'][0]['check_on'] = '2026-12-01';
+		$bad['campaign_reviews'][0]['evidence'] = [ 'campaigns.2.closed14.roas', 'campaigns.1.closed14.lai' ];
+		$said                                   = self::said( $bad );
+		$this->assertStringContainsString( '01/12/2026 không hợp lý', $said );
+		$this->assertStringContainsString( 'Đường dẫn không có trong hồ sơ: campaigns.1.closed14.lai', $said );
+		$this->assertStringContainsString( 'không có con số nào của chính chiến dịch này', $said );
+
+		$bad                          = self::answer();
+		$bad['next_ads'][0]['roas']   = 5.2;
+		$bad['next_ads'][0]['budget'] = 60000;
+		$bad['next_ads'][]            = [ 'item_id' => 903, 'decision' => 'run', 'why' => 'Thử.', 'evidence' => [ 'products.903.stock' ] ];
+		$said                         = self::said( $bad );
+		$this->assertStringContainsString( 'dưới mức an toàn 6,30', $said );
+		$this->assertStringContainsString( 'dưới mức thấp nhất 100.000 ₫', $said );
+		$this->assertStringContainsString( 'Quyết định "run" trái với số liệu, plugin xét là "skip": Hết hàng.', $said );
+
+		$bad            = self::answer();
+		$bad['actions'] = [];
+		$bad['flagships'] = [];
+		$said           = self::said( $bad );
+		$this->assertStringContainsString( 'không có đề xuất tạm dừng (pause)', $said );
+		$this->assertStringContainsString( 'Thiếu sản phẩm chủ lực "Mặt dây Moissanite"', $said );
+	}
+
+	public function test_corrected_rows_go_in_only_when_better(): void {
+		$dossier                                    = self::dossier();
+		$bad                                        = self::answer();
+		$bad['campaign_reviews'][1]['verdict']      = 'keep';
+		$bad['campaign_reviews'][0]['why']          = 'ROAS 7,7.';
+		$parts                                      = array_keys( $bad );
+		$order                                      = AdsAnswer::order( AdsAnswer::errors( $bad, $dossier, $parts ), $bad );
+		$this->assertSame( [ 1, 2 ], array_column( $order['dong']['campaign_reviews'], 'no' ) );
+
+		$fixed = [
+			'campaign_reviews' => [
+				[ 'no' => 2, 'campaign_id' => 2, 'verdict' => 'stop' ],
+				[ 'no' => 1, 'campaign_id' => 1, 'why' => 'ROAS 6,6 và 7,7 với 123.456 ₫.' ],
+			],
+			'actions'          => [ [ 'no' => 1, 'drop' => true ] ],
+			'headline'         => 'Tiêu 77.777.777 ₫.',
+		];
+		$good  = AdsAnswer::merge( $bad, $fixed, $dossier, $parts );
+		$this->assertSame( 'stop', $good['campaign_reviews'][1]['verdict'] );
+		$this->assertSame( 'Lỗ.', $good['campaign_reviews'][1]['story'], 'Ô không gửi lại thì giữ như cũ.' );
+		$this->assertSame( 'ROAS 7,7.', $good['campaign_reviews'][0]['why'], 'Sửa mà sai hơn thì không nhận.' );
+		$this->assertSame( $bad['headline'], $good['headline'] );
+		$this->assertSame( [], $good['actions'] );
+	}
+
+	public function test_what_is_still_wrong_is_overruled(): void {
+		$dossier                                   = self::dossier();
+		$bad                                       = self::answer();
+		$bad['campaign_reviews'][1]['verdict']     = 'thêm tiền';
+		$bad['campaign_reviews'][1]['do']          = 'Tăng ngân sách gấp đôi.';
+		$bad['next_ads'][0]['roas']                = 3.0;
+		$bad['next_ads'][0]['budget']              = 20000;
+		$bad['flagships']                          = [];
+		unset( $bad['campaign_reviews'][0] );
+		$body = AdsReport::build( $bad, $dossier )['body'];
+
+		$this->assertSame( [ 2, 1 ], array_column( $body['campaigns'], 'campaign_id' ), 'Chiến dịch phải dừng đứng trước.' );
+		$this->assertSame( [ 'stop', AdsReport::BY_AI ], [ $body['campaigns'][0]['verdict'], $body['campaigns'][0]['by'] ] );
+		$this->assertStringContainsString( 'AI ghi "Thêm tiền"', $body['campaigns'][0]['note'] );
+		$this->assertStringNotContainsString( 'gấp đôi', $body['campaigns'][0]['do'], 'Lời khuyên trái số liệu không được hiện.' );
+		$this->assertSame( [ 'more', AdsReport::BY_RULE ], [ $body['campaigns'][1]['verdict'], $body['campaigns'][1]['by'] ], 'AI bỏ sót thì plugin ghi theo số liệu.' );
+		$this->assertStringContainsString( '240.000 ₫', $body['campaigns'][1]['do'] );
+		$this->assertSame( [ 100000, 6.3, 2 ], [ $body['next_ads'][0]['budget'], $body['next_ads'][0]['roas'], count( $body['next_ads'][0]['fixed'] ) ] );
+		$this->assertSame( [ 902, true, AdsReport::BY_RULE ], [ $body['flagships'][0]['item_id'], $body['flagships'][0]['chosen'], $body['flagships'][0]['by'] ] );
+
+		$bad['next_ads'] = [];
+		$this->assertSame( [ [ 902, AdsReport::BY_RULE ] ], array_map( static function ( array $row ): array {
+			return [ $row['item_id'], $row['by'] ];
+		}, AdsReport::build( $bad, $dossier )['body']['next_ads'] ) );
+	}
+
+	public function test_facts_from_the_web_are_checked(): void {
+		$dossier = self::dossier();
+		$facts   = AdsMarketFacts::read(
+			[
+				'products'  => [
+					[ 'item_id' => 902, 'price' => [ 'low' => 450000, 'common' => 650000, 'high' => 1200000 ], 'price_sources' => [ 'https://a.vn/x' ], 'compare' => 'Cùng bạc S925.', 'rivals' => [ 'Có video' ], 'sources' => [ 'https://a.vn/x', 'https://bia.vn' ] ],
+					[ 'item_id' => 900, 'price' => [ 'low' => 111000, 'high' => 222000 ], 'price_sources' => [ 'https://a.vn/x' ], 'compare' => 'Không nguồn.', 'sources' => [ 'https://bia.vn' ] ],
+					[ 'item_id' => 12345, 'compare' => 'Không có món này.' ],
+				],
+				'audience'  => [ [ 'who' => 'Người yêu', 'why' => 'Kỷ niệm', 'sources' => [ 'https://a.vn/x' ] ], [ 'who' => 'Bịa', 'why' => 'x', 'sources' => [] ] ],
+				'conflicts' => [ 'Giá mỗi nơi một khác' ],
+			],
+			$dossier
+		);
+		$this->assertSame( [ 450000, 1200000, 650000, 92 ], [ $facts['products'][902]['price']['low'], $facts['products'][902]['price']['high'], $facts['products'][902]['price']['common'], $facts['products'][902]['price']['shop_percent'] ] );
+		$this->assertSame( [ 'https://a.vn/x' ], $facts['products'][902]['sources'], 'Trang không có trong kết quả tìm thì bỏ.' );
+		$this->assertArrayNotHasKey( 900, $facts['products'], 'Giá không có trong nguồn, ý không có nguồn thì bỏ.' );
+		$this->assertCount( 1, $facts['audience'] );
+		$this->assertSame( [ 'kept' => 3, 'dropped' => 3 ], $facts['checked'] );
+		$this->assertSame( [], AdsMarketFacts::read( [ 'products' => [] ], $dossier ) );
+		$this->assertSame( [], AdsMarketFacts::material( [ 'products' => [] ] ) );
+		foreach ( [ 200000, 400000, 1200000, 199000, 1290000 ] as $price ) {
+			$this->assertContains( $price, AdsMarketFacts::numbers( 'từ 200 – 400 nghìn, 1,2 triệu, 199k, 1.290.000 VND' ) );
+		}
+		$far = AdsMarketFacts::read( [ 'products' => [ [ 'item_id' => 902, 'price' => [ 'low' => 450000 ], 'price_sources' => [ 'https://a.vn/x' ] ] ] ], [ 'products' => [ 902 => [ 'price_sold' => 5000000 ] ] ] + $dossier );
+		$this->assertStringContainsString( 'món khác', $far['products'][902]['price']['doubt'] );
+	}
+
+	public function test_what_buyers_search_for(): void {
+		$words = AdsKeywords::read( [ [ 'keyword' => 'mặt dây chuyền bạc', 'search_volume' => 900, 'quality_score' => 7, 'suggested_bid' => 1234.6 ], [ 'keyword' => 'mặt dây moissanite', 'search_volume' => 5000 ], [ 'keyword' => '' ], 'x' ] );
+		$this->assertSame( [ 5000, 900 ], array_column( $words, 'searches' ) );
+		$this->assertSame( 1235, $words[1]['bid'] );
+		$this->assertSame( [ 'mặt dây chuyền bạc' ], AdsKeywords::section( $words, 'Mặt Dây Moissanite Opalina' )['not_in_title'] );
+		$this->assertSame( [], AdsKeywords::section( [], 'x' ) );
+		$this->assertStringContainsString( '"mặt dây moissanite" · lượt tìm trên Shopee 30 ngày: 5.000', AdsEvidence::explain( [ 'products' => [ 5 => [ 'name' => 'Mặt dây', 'search' => [ 'keywords' => $words ] ] ] ], 'products.5.search.keywords.0.searches' ) );
+	}
+
+	public function test_products_the_owner_pushes(): void {
+		$this->assertSame( [ 5, 7 ], AdsFocus::clean( [ '5', 7, 5, 0, -1, 'x' ] ) );
+		$this->assertCount( AdsFocus::MAX, AdsFocus::clean( range( 1, 40 ) ) );
+		$this->assertSame( [ 902 ], array_values( array_diff( AdsFocus::ideas( self::dossier()['products'] ), [ 900, 901 ] ) ) );
+	}
+
+	public function test_every_part_is_asked_once_and_known_to_the_checker(): void {
+		$asked = array_merge( ...array_values( AdsPrompt::PARTS ) );
+		$this->assertSame( [], array_diff( array_keys( AdsPrompt::SHAPES ), $asked ) );
+		$this->assertSame( [], array_diff( AdsAnswer::LISTS, array_keys( AdsPrompt::SHAPES ) ) );
+		foreach ( array_keys( AdsReport::VERDICTS ) as $verdict ) {
+			$this->assertStringContainsString( $verdict, AdsPrompt::SHAPES['campaign_reviews'] );
+			$this->assertNotSame( '', AdsDiagnosis::order( $verdict, self::campaign( [ 'check' => [ 'roas_safe' => 6.3 ] ] ), self::TODAY )['do'] );
+		}
+	}
+}

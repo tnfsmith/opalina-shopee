@@ -163,7 +163,9 @@ final class AdviceGuard {
 		if ( $budget === $before ) {
 			return self::answer( 'Ngân sách mới giống ngân sách cũ.' );
 		}
-		if ( self::too_far( $before, $budget, self::BUDGET_STEP ) ) {
+		// Ngân sách cũ dưới mức thấp nhất của Shopee thì chỉ còn cách nâng thẳng lên mức đó.
+		$lift = $before < $budget && $budget === (int) ( $dossier['limits']['shopee_budget_min'] ?? 0 );
+		if ( ! $lift && self::too_far( $before, $budget, self::BUDGET_STEP ) ) {
 			return self::answer( 'Mỗi lần chỉ đổi tối đa ' . self::MAX_CHANGE . '%.' );
 		}
 		$hints   = $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ]['shopee_budget'] ?? [];
@@ -285,7 +287,7 @@ final class AdviceGuard {
 	 * @param int                 $least   Smallest budget Shopee takes, 0 = unknown.
 	 */
 	private static function budget_range( int $budget, array $dossier, int $least ): string {
-		$min = max( (int) ( $dossier['limits']['budget_min'] ?? 0 ), $least );
+		$min = max( (int) ( $dossier['limits']['budget_min'] ?? 0 ), (int) ( $dossier['limits']['shopee_budget_min'] ?? 0 ), $least );
 		$max = (int) ( $dossier['limits']['budget_max'] ?? 0 );
 		if ( $budget < self::BUDGET_STEP ) {
 			return 'Thiếu ngân sách mỗi ngày.';

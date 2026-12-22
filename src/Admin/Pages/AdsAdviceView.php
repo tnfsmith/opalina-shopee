@@ -16,6 +16,7 @@ use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsProse;
 use Opalina\ShopeeSync\Ads\AdsResearch;
+use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsReview;
 use Opalina\ShopeeSync\Ads\AdsWriter;
@@ -392,8 +393,8 @@ final class AdsAdviceView {
 			echo '</ul></details>';
 		}
 		echo '<div class="opl-plan__legend"><p><strong>Cách đọc cột Nhận định.</strong> Mỗi dòng là một nhận định riêng: chữ bên trái cho biết ai nhận định, nhãn bên phải là nhận định. ' . AdsPage::who_ai() . ' là AI ở bản phân tích mới nhất; ' . AdsPage::who_rule() . ' là plugin tự chấm theo 14 ngày Shopee đã chốt đơn, không dùng AI. Ví dụ "AI Để nghỉ" nghĩa là AI khuyên để chiến dịch đó nghỉ. Hai bên khác nhau thì đọc lý do ở Phân tích chi tiết.</p><ul class="opl-plan__meanings">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
-		foreach ( array_keys( AdsAdvisor::VERDICTS ) as $key ) {
-			echo '<li>' . AdsPage::verdict_badge( $key ) . ' ' . esc_html( substr( AdsAdvisor::VERDICT_MEANINGS[ $key ], strpos( AdsAdvisor::VERDICT_MEANINGS[ $key ], ':' ) + 2 ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		foreach ( array_keys( AdsReport::VERDICTS ) as $key ) {
+			echo '<li>' . AdsPage::verdict_badge( $key ) . ' ' . esc_html( substr( AdsReport::VERDICT_MEANINGS[ $key ], strpos( AdsReport::VERDICT_MEANINGS[ $key ], ':' ) + 2 ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		}
 		echo '</ul><p>Bấm <strong>ID</strong> dưới tên chiến dịch để mở chiến dịch đó trong Kênh Người Bán Shopee; bấm tên để xem chi tiết ngay trên website.' . ( $live && ! $fresh ? ' Bấm Phân tích ngay để có việc cụ thể và ngày xem lại cho từng chiến dịch.' : '' ) . '</p></div></div>';
 	}
@@ -428,7 +429,7 @@ final class AdsAdviceView {
 		$goods += $this->ads->products( $this->shop_id, array_values( array_diff( array_column( $rows, 'item_id' ), array_keys( $goods ) ) ) );
 		echo '<table class="widefat striped opl-next__table"><thead><tr><th>Sản phẩm</th><th>Quyết định</th><th>Cài đặt</th><th>Làm trước khi chạy</th><th>Dừng khi</th></tr></thead><tbody>';
 		foreach ( $rows as $row ) {
-			[ $label, $tone ] = AdsAdvisor::DECISIONS[ $row['decision'] ] ?? [ $row['decision'], 'muted' ];
+			[ $label, $tone ] = AdsReport::DECISIONS[ $row['decision'] ] ?? [ $row['decision'], 'muted' ];
 			$set              = array_filter(
 				[
 					$row['budget'] > 0 ? 'Ngân sách ' . Money::number( (int) $row['budget'] ) . ' ₫/ngày' : '',
@@ -628,11 +629,11 @@ final class AdsAdviceView {
 	/**
 	 * Badge of what to do with a campaign. A campaign that has ended cannot be stopped again: it is left off.
 	 *
-	 * @param string $verdict AdsAdvisor::VERDICTS key, or what an older report wrote.
+	 * @param string $verdict AdsReport::VERDICTS key, or what an older report wrote.
 	 * @param string $status  Campaign status, '' = unknown.
 	 */
 	private static function verdict( string $verdict, string $status ): string {
-		$key = AdsAdvisor::verdict( $verdict );
+		$key = AdsReport::verdict( $verdict );
 		if ( 'stop' === $key && in_array( $status, [ 'ended', 'closed', 'deleted' ], true ) ) {
 			$key = 'off';
 		}

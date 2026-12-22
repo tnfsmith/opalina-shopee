@@ -134,6 +134,16 @@ final class AdsMetrics {
 		return implode( '-', array_reverse( explode( '-', $day ) ) );
 	}
 
+	/**
+	 * Days from one day to another, never less than 0.
+	 *
+	 * @param string $from Y-m-d.
+	 * @param string $to   Y-m-d.
+	 */
+	public static function between( string $from, string $to ): int {
+		return max( 0, (int) round( ( (int) strtotime( $to . ' 12:00:00 UTC' ) - (int) strtotime( $from . ' 12:00:00 UTC' ) ) / DAY_IN_SECONDS ) );
+	}
+
 	/** @param int $days May be negative. */
 	public static function shift( string $day, int $days ): string {
 		return gmdate( 'Y-m-d', (int) strtotime( $day . ' 12:00:00 UTC' ) + $days * DAY_IN_SECONDS );

@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Ads\AdsProse;
+use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsReview;
 use Opalina\ShopeeSync\Ads\AdsSync;
@@ -449,12 +450,12 @@ final class AdsPage extends BasePage {
 		return '<span class="opl-who opl-who--rule" title="Plugin tự chấm theo 14 ngày Shopee đã chốt đơn, không dùng AI">Quy tắc</span>';
 	}
 
-	/** A verdict of AdsAdvisor::VERDICTS, with what it means on hover. */
+	/** A verdict of AdsReport::VERDICTS, with what it means on hover. */
 	public static function verdict_badge( string $key ): string {
-		if ( ! isset( AdsAdvisor::VERDICTS[ $key ] ) ) {
+		if ( ! isset( AdsReport::VERDICTS[ $key ] ) ) {
 			return '';
 		}
-		return '<span title="' . esc_attr( AdsAdvisor::VERDICT_MEANINGS[ $key ] ) . '">' . Html::badge( AdsAdvisor::VERDICTS[ $key ][0], AdsAdvisor::VERDICTS[ $key ][1] ) . '</span>';
+		return '<span title="' . esc_attr( AdsReport::VERDICT_MEANINGS[ $key ] ) . '">' . Html::badge( AdsReport::VERDICTS[ $key ][0], AdsReport::VERDICTS[ $key ][1] ) . '</span>';
 	}
 
 	/** Campaign id, linked to the campaign in Shopee's Seller Centre. */
@@ -473,7 +474,7 @@ final class AdsPage extends BasePage {
 		if ( ! $review ) {
 			return '';
 		}
-		$key = AdsAdvisor::verdict( $review['verdict'] ?? '' );
+		$key = AdsReport::verdict( $review['verdict'] ?? '' );
 		$key = 'stop' === $key && in_array( $status, [ 'ended', 'closed', 'deleted' ], true ) ? 'off' : $key;
 		$do  = AdsProse::tidy( (string) ( $review['do'] ?? '' ) );
 		if ( '' === $key && '' === $do ) {

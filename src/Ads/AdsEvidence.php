@@ -60,6 +60,13 @@ final class AdsEvidence {
 		'now'                   => 'năm nay',
 		'next_year'             => 'năm sau',
 		'research'              => 'báo cáo nghiên cứu',
+		'facts'                 => 'điều đã rút ra từ nguồn',
+		'price'                 => 'giá món tương tự',
+		'benchmark'             => 'mức trung bình 90 ngày',
+		'check'                 => 'plugin tính',
+		'plan'                  => 'cài đặt plugin tính',
+		'search'                => 'khách tìm trên Shopee',
+		'keywords'              => 'từ khóa',
 	];
 
 	/** Các kỳ số liệu quảng cáo: ở đó "orders" là đơn từ quảng cáo, ngoài đó chỉ là số đơn. */
@@ -173,6 +180,54 @@ final class AdsEvidence {
 		'units'                      => [ 'số món', '' ],
 		'median'                     => [ 'giá ở giữa', '₫' ],
 		'count'                      => [ 'số giá tìm được', '' ],
+		'data'                       => [ 'số liệu', '' ],
+		'basis'                      => [ 'kỳ dùng để kết luận', '' ],
+		'result'                     => [ 'kết luận', '' ],
+		'result_text'                => [ 'kết luận', '' ],
+		'error_percent'              => [ 'sai số của ROAS', '%' ],
+		'back_per_100'               => [ 'thu về trên mỗi 100 ₫ quảng cáo (dưới 100 là lỗ)', '₫' ],
+		'cost_per_order_allowed'     => [ 'tiền quảng cáo tối đa cho một đơn để không lỗ', '₫' ],
+		'cost_per_click'             => [ 'tiền mỗi lượt bấm', '₫' ],
+		'cost_per_click_allowed'     => [ 'tiền tối đa mỗi lượt bấm để không lỗ', '₫' ],
+		'order_rate_needed'          => [ 'tỷ lệ mua cần có để hòa vốn', '%' ],
+		'budget_used_percent'        => [ 'phần ngân sách tiêu được tuần qua', '%' ],
+		'same_product_percent'       => [ 'phần doanh số là của chính món này', '%' ],
+		'cancel_percent'             => [ 'phần tiền đơn bị hủy', '%' ],
+		'roas_safe'                  => [ 'ROAS mục tiêu an toàn', '' ],
+		'weak_point'                 => [ 'chỗ yếu nhất', '' ],
+		'trend'                      => [ 'chiều hướng', '' ],
+		'ads_order_value'            => [ 'giá trị một đơn từ quảng cáo', '₫' ],
+		'price_sold'                 => [ 'giá bán thực tế trung bình', '₫' ],
+		'days_on_shopee'             => [ 'số ngày đã đăng trên Shopee', '' ],
+		'room_per_day'               => [ 'còn được thêm ngân sách mỗi ngày', '₫' ],
+		'shopee_budget_min'          => [ 'ngân sách thấp nhất Shopee nhận', '₫' ],
+		'can'                        => [ 'plugin xét', '' ],
+		'roas_break_even'            => [ 'ROAS hòa vốn', '' ],
+		'roas_suggest'               => [ 'ROAS mục tiêu nên đặt', '' ],
+		'budget_suggest'             => [ 'ngân sách nên đặt mỗi ngày', '₫' ],
+		'stop_spend'                 => [ 'tiêu tới mức này mà chưa có đơn thì dừng', '₫' ],
+		'test_cost'                  => [ 'tiền chạy thử 14 ngày', '₫' ],
+		'orders_needed'              => [ 'số đơn cần có sau 14 ngày để hòa vốn', '' ],
+		'roas_expected'              => [ 'ROAS dự kiến', '' ],
+		'expected_from'              => [ 'dự kiến theo', '' ],
+		'searches'                   => [ 'lượt tìm trên Shopee 30 ngày', '' ],
+		'quality'                    => [ 'điểm hợp với sản phẩm', '' ],
+		'bid'                        => [ 'giá thầu Shopee gợi ý', '₫' ],
+		'common'                     => [ 'giá phổ biến', '₫' ],
+		'shop_percent'               => [ 'giá shop so với giá phổ biến', '%' ],
+	];
+
+	/** Giá trị là khóa của plugin => chữ cho người đọc. */
+	const WORDS = [
+		'run'     => 'chạy được',
+		'fix'     => 'sửa trước đã',
+		'wait'    => 'chưa nên',
+		'skip'    => 'không chạy',
+		'running' => 'đang chạy',
+		'paused'  => 'đang tạm dừng',
+		'ongoing' => 'đang chạy',
+		'ended'   => 'đã kết thúc',
+		'closed'  => 'đã đóng',
 	];
 
 	/** Số ngày của các kỳ số liệu: không phải con số AI tự bịa. */
@@ -241,7 +296,7 @@ final class AdsEvidence {
 			$here = implode( '.', array_slice( $keys, 0, $i + 1 ) );
 			if ( ctype_digit( (string) $key ) && ! in_array( $above, [ 'campaigns', 'products', 'effect' ], true ) ) {
 				// Một dòng trong danh sách: gọi bằng tên hay lý do của dòng đó, không bằng số thứ tự.
-				$label = self::at( $dossier, $here . '.name' ) ?? self::at( $dossier, $here . '.reason' ) ?? self::at( $dossier, $here . '.day' );
+				$label = self::at( $dossier, $here . '.name' ) ?? self::at( $dossier, $here . '.reason' ) ?? self::at( $dossier, $here . '.word' ) ?? self::at( $dossier, $here . '.day' );
 				if ( null !== $label ) {
 					$out[] = ( null !== self::at( $dossier, $here . '.reason' ) ? 'lý do ' : '' ) . '"' . mb_strimwidth( (string) $label, 0, 60, '…' ) . '"';
 				}
@@ -278,7 +333,7 @@ final class AdsEvidence {
 			return '—';
 		}
 		if ( is_string( $value ) ) {
-			return self::date( $value );
+			return self::WORDS[ $value ] ?? self::date( $value );
 		}
 		return Money::number( $value ) . ( '₫' === $unit ? ' ₫' : $unit );
 	}
