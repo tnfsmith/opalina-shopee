@@ -331,7 +331,7 @@ final class AdsPlanView {
 			return;
 		}
 		$ideas = AdsFocus::ideas( $products );
-		$first = array_flip( array_merge( $chosen, $ideas ) );
+		$first = array_flip( array_values( array_unique( array_merge( $chosen, $ideas ) ) ) );
 		uksort(
 			$products,
 			static function ( $a, $b ) use ( $products, $first ): int {

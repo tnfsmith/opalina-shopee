@@ -437,6 +437,8 @@ opl_smoke_is( [ 2005, 2001 ], AdsFocus::ids( $shop_id ), 'Lưu sản phẩm ch�
 $html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Chờ phân tích', $html, 'Món chủ lực chưa được phân tích thì nói rõ' );
 opl_smoke_has( 'value="2005" checked', str_replace( " checked='checked'", ' checked', $html ), 'Danh sách chọn nhớ món đã chọn' );
+preg_match_all( '/name="items\[\]" value="(\d+)"/', $html, $listed );
+opl_smoke_is( [ '2005', '2001' ], array_slice( $listed[1], 0, 2 ), 'Món đã chọn đứng đầu danh sách' );
 
 // AI bước 1: rút ý từ web. Một giá không có trong trang nào và một ý không có nguồn thật phải bị bỏ.
 $fake->replies['rút ra những ý có nguồn'] = (string) wp_json_encode(
