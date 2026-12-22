@@ -317,6 +317,18 @@ final class CostTest extends TestCase {
 		$this->assertStringContainsString( 'mà cả 6 đơn của món này đều bị hủy. Nên dừng', $verdict['text'] );
 	}
 
+	/** Chiến dịch lỗ được mở lại thì vẫn là lỗ, không được "Để yên đủ 7 ngày". */
+	public function test_running_again_does_not_wipe_out_a_loss(): void {
+		$this->assertSame( 'Đốt tiền', self::judge( [ 'restarted' => 0, 'recent' => [ 0, 600000, 0.0 ] ] )['label'] );
+		$this->assertSame( 'Đang lỗ', self::judge( [ 'restarted' => 2, 'closed' => [ 5, 1000000, 2.0 ] ] )['label'] );
+		foreach ( [ [ 'week' => [ 0, 1000, 0.0, 50 ] ], [ 'closed' => [ 0, 0, 0.0 ] ] ] as $few ) {
+			$verdict = self::judge( [ 'restarted' => 2 ] + $few );
+			$this->assertSame( AdsVerdict::LEARNING, $verdict['label'] );
+			$this->assertStringContainsString( 'Mới chạy lại 2 ngày', $verdict['text'] );
+		}
+		$this->assertSame( 'Ít hiển thị', self::judge( [ 'restarted' => 9, 'week' => [ 0, 1000, 0.0, 50 ] ] )['label'] );
+	}
+
 	/** ROAS hòa vốn 2,5, mục tiêu 3,25. */
 	public function test_the_verdict_about_a_campaign(): void {
 		foreach ( [

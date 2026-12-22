@@ -372,7 +372,10 @@ final class AdsDossier {
 		$judged  = ( new AdsReview( $this->shop_id, $this->ads, $this->queries, $this->economics, $this->now ) )->campaigns( $campaigns );
 		$started = $this->ads->first_days( $this->shop_id );
 		$changed = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding', 'budget' ] );
-		$out     = [];
+		foreach ( $this->ads->last_restarts( $this->shop_id, [ 'ended', 'closed' ] ) as $id => $at ) {
+			$changed[ $id ] = max( $at, $changed[ $id ] ?? 0 ); // Mở lại chiến dịch đã kết thúc: số trước đó nói ít về số sắp tới.
+		}
+		$out = [];
 		foreach ( $campaigns as $id => $row ) {
 			$runs = in_array( $row['status'], [ 'ongoing', 'paused', 'scheduled' ], true );
 			if ( ! $runs && empty( $sums['all'][ $id ]['expense'] ) ) {

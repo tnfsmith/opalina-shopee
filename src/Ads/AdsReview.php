@@ -62,6 +62,7 @@ final class AdsReview {
 		$week    = $this->ads->totals( $this->shop_id, $ago( 7 ), $ago( 1 ) );
 		$started = $this->ads->first_days( $this->shop_id );
 		$changed = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding' ] );
+		$again   = $this->ads->last_restarts( $this->shop_id, AdsLifecycle::STOPPED );
 		$sales   = $this->queries->sales_by_item( $this->now - AdsVerdict::RECENT_DAYS * DAY_IN_SECONDS, $this->now );
 		$orders  = $this->queries->order_days( $this->now - AdsVerdict::RECENT_DAYS * DAY_IN_SECONDS, $this->now );
 		$goods   = $this->ads->products( $this->shop_id, array_values( array_unique( array_filter( array_map( [ self::class, 'item' ], $campaigns ) ) ) ) );
@@ -79,6 +80,7 @@ final class AdsReview {
 				[
 					'status'     => (string) $campaign['status'],
 					'age'        => $this->age( $campaign, (string) ( $started[ $id ] ?? '' ), (int) ( $changed[ $id ] ?? 0 ) ),
+					'restarted'  => isset( $again[ $id ] ) ? max( 0, intdiv( $this->now - $again[ $id ], DAY_IN_SECONDS ) ) : null,
 					'budget'     => null === $campaign['budget'] ? null : (int) $campaign['budget'],
 					'target'     => null === $campaign['roas_target'] ? null : (float) $campaign['roas_target'],
 					'margin'     => $this->economics->margin( $item ),

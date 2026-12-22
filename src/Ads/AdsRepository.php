@@ -179,8 +179,6 @@ final class AdsRepository {
 	}
 
 	/**
-	 * An ended campaign that runs again counts as a change: its numbers of before say little about the ones to come.
-	 *
 	 * @param string[] $fields Settings, keys of WATCHED.
 	 * @return array<int,int> campaign_id => when one of them last changed.
 	 */
@@ -188,7 +186,19 @@ final class AdsRepository {
 		global $wpdb;
 		$table = Tables::name( 'ads_changes' );
 		$in    = Db::placeholders( $fields );
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT campaign_id, MAX(changed_at) AS at FROM {$table} WHERE shop_id = %d AND (field IN ({$in}) OR (field = 'status' AND new_value = 'ongoing' AND old_value IN ('ended','closed'))) GROUP BY campaign_id", array_merge( [ $shop_id ], array_values( $fields ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT campaign_id, MAX(changed_at) AS at FROM {$table} WHERE shop_id = %d AND field IN ({$in}) GROUP BY campaign_id", array_merge( [ $shop_id ], array_values( $fields ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
+		return array_map( 'intval', array_column( (array) $rows, 'at', 'campaign_id' ) );
+	}
+
+	/**
+	 * @param string[] $from Statuses a campaign rested in.
+	 * @return array<int,int> campaign_id => when it last ran again after one of them.
+	 */
+	public function last_restarts( int $shop_id, array $from ): array {
+		global $wpdb;
+		$table = Tables::name( 'ads_changes' );
+		$in    = Db::placeholders( $from );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT campaign_id, MAX(changed_at) AS at FROM {$table} WHERE shop_id = %d AND field = 'status' AND new_value = 'ongoing' AND old_value IN ({$in}) GROUP BY campaign_id", array_merge( [ $shop_id ], array_values( $from ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built dynamically.
 		return array_map( 'intval', array_column( (array) $rows, 'at', 'campaign_id' ) );
 	}
 
