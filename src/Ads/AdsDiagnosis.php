@@ -154,17 +154,23 @@ final class AdsDiagnosis {
 		$live  = in_array( $row['status'] ?? '', self::LIVE, true );
 		$basis = self::basis( $row, $live );
 		$bar   = self::bar( $row, $shop );
+		$earns = empty( $row['loses_without_ads'] );
 		if ( '' === $basis ) {
-			$out = self::known(
+			$value   = (int) ( $product['price_sold'] ?? $product['price_min'] ?? $shop['benchmark']['ads_order_value'] ?? 0 );
+			$allowed = $bar > 0 && $value > 0 ? (int) round( $value / $bar ) : 0;
+			$result  = $earns ? self::UNSURE : self::LOSS;
+			$out     = self::known(
 				[
-					'data'        => 'thiếu',
-					'missing'     => [ 'Chưa tiêu tiền nên chưa có số nào để đo.' ],
-					'result'      => empty( $row['loses_without_ads'] ) ? self::UNSURE : self::LOSS,
-					'result_text' => empty( $row['loses_without_ads'] ) ? 'Chưa có số liệu.' : 'Giá bán trừ giá vốn và phí sàn đã không còn lãi: có đơn cũng lỗ.',
-					'roas_safe'   => $bar > 0 ? self::safe_roas( $bar ) : null,
-					'review_from' => $live && '' !== $today ? AdsMetrics::shift( max( $today, (string) ( $row['start_date'] ?? '' ) ), AdsVerdict::CLOSED_FROM ) : null, // Sớm nhất cũng từ hôm nay mới có số.
+					'data'                   => 'thiếu',
+					'missing'                => [ 'Chưa tiêu tiền nên chưa có số nào để đo.' ],
+					'result'                 => $result,
+					'result_text'            => $earns ? 'Chưa có số liệu.' : 'Giá bán trừ giá vốn và phí sàn đã không còn lãi: có đơn cũng lỗ.',
+					'cost_per_order_allowed' => $earns && $allowed > 0 ? $allowed : null,
+					'roas_break_even'        => $earns && $bar > 0 ? round( $bar, 2 ) : null,
+					'roas_safe'              => $bar > 0 ? self::safe_roas( $bar ) : null,
+					'review_from'            => $live && '' !== $today ? AdsMetrics::shift( max( $today, (string) ( $row['start_date'] ?? '' ) ), AdsVerdict::CLOSED_FROM ) : null, // Sớm nhất cũng từ hôm nay mới có số.
 				]
-			);
+			) + self::stop_mark( $row, $result, $allowed, $today );
 			return $out + [ 'verdicts' => self::verdicts( $row, $out ) ];
 		}
 		$sum     = (array) $row[ $basis ];
@@ -202,10 +208,11 @@ final class AdsDiagnosis {
 				'budget_used_percent'    => self::used( $row, $today ),
 				'same_product_percent'   => $orders >= AdsVerdict::MIN_ORDERS ? $same : null,
 				'cancel_percent'         => $product['cancel_percent'] ?? null,
+				'roas_break_even'        => $earns && $bar > 0 ? round( $bar, 2 ) : null,
 				'roas_safe'              => $bar > 0 ? self::safe_roas( $bar ) : null,
 				'review_from'            => $live ? self::review_from( $row, $today ) : null,
 			]
-		);
+		) + self::stop_mark( $row, $result, $allowed, $today );
 		$signals           = self::funnel( $row, $sum, $out, $product, $mark, $value );
 		if ( $signals ) {
 			$out['weak_point'] = self::POINTS[ $signals[0][0] ];
@@ -324,6 +331,47 @@ final class AdsDiagnosis {
 	}
 
 	/**
+	 * The emergency stop of a campaign that runs, or is about to, and has not proved to earn: so much spent since its last
+	 * order without another one, and it stops, whatever day it was to be looked at again.
+	 *
+	 * @param array<string,mixed> $row     Campaign, with "no_orders" of AdsLifecycle::without_orders().
+	 * @param int                 $allowed Ads money one order may cost, 0 = unknown.
+	 * @return array<string,int|string|bool> stop_spend, stop_from, stop_spent and stop_hit; [] = no such mark.
+	 */
+	private static function stop_mark( array $row, string $result, int $allowed, string $today ): array {
+		if ( $allowed < 1 || '' === $today || self::PROFIT === $result || ! empty( $row['loses_without_ads'] ) || ! in_array( $row['status'] ?? '', [ 'ongoing', 'scheduled' ], true ) ) {
+			return [];
+		}
+		$mark  = AdsVerdict::BURN * $allowed;
+		$spent = (int) ( $row['no_orders']['spent'] ?? 0 );
+		$out   = [
+			'stop_spend' => $mark,
+			'stop_from'  => (string) ( $row['no_orders']['from'] ?? max( $today, (string) ( $row['start_date'] ?? '' ) ) ),
+			'stop_spent' => $spent,
+		];
+		return $spent >= $mark ? $out + [ 'stop_hit' => true ] : $out;
+	}
+
+	/**
+	 * The emergency stop in one sentence.
+	 *
+	 * @param array<string,mixed> $check campaign().
+	 * @return string '' = the campaign has none.
+	 */
+	public static function stop_text( array $check ): string {
+		if ( empty( $check['stop_spend'] ) || empty( $check['stop_from'] ) ) {
+			return '';
+		}
+		$from  = AdsEvidence::date( (string) $check['stop_from'] );
+		$mark  = self::money( (int) $check['stop_spend'] );
+		$spent = (int) ( $check['stop_spent'] ?? 0 );
+		if ( ! empty( $check['stop_hit'] ) ) {
+			return 'Từ ' . $from . ' đã tiêu ' . self::money( $spent ) . ' mà không có đơn nào, tới mốc ' . $mark . '. Tạm dừng ngay, không đợi ngày xem lại.';
+		}
+		return ( $spent > 0 ? 'Từ ' . $from . ' đã tiêu ' . self::money( $spent ) . ', chưa có đơn. Tới ' . $mark . ' mà vẫn chưa có' : 'Tính từ ' . $from . ', tiêu tới ' . $mark . ' mà không có' ) . ' đơn nào thì tạm dừng ngay, không đợi ngày xem lại.';
+	}
+
+	/**
 	 * Share of the daily budget really spent last week, of a campaign that ran the whole week.
 	 *
 	 * @param array<string,mixed> $row Campaign.
@@ -414,8 +462,12 @@ final class AdsDiagnosis {
 		if ( 'scheduled' === $status ) {
 			return self::LOSS === $result ? [ 'stop', 'fix' ] : [ 'wait', 'fix' ];
 		}
+		if ( ! empty( $check['stop_hit'] ) ) {
+			return [ 'stop' ];
+		}
 		if ( self::LOSS === $result ) {
-			return ! empty( $row['learning'] ) ? [ 'stop', 'fix', 'wait' ] : [ 'stop', 'fix' ];
+			// Có đơn cũng lỗ thì học thêm cũng vô ích.
+			return ! empty( $row['learning'] ) && empty( $row['loses_without_ads'] ) ? [ 'stop', 'fix', 'wait' ] : [ 'stop', 'fix' ];
 		}
 		if ( ! empty( $row['learning'] ) ) {
 			return [ 'wait' ];
@@ -641,9 +693,10 @@ final class AdsDiagnosis {
 	 * @param array<string,mixed> $plan   plan().
 	 * @param int                 $budget Budget chosen, 0 = the suggested one.
 	 * @param float               $roas   ROAS goal chosen, 0 = the suggested one.
+	 * @param bool                $auto   Shopee sets the bid by itself: there is no ROAS goal to lower.
 	 * @return array<int,array{day:int,text:string}>
 	 */
-	public static function checkpoints( array $plan, int $budget = 0, float $roas = 0.0 ): array {
+	public static function checkpoints( array $plan, int $budget = 0, float $roas = 0.0, bool $auto = false ): array {
 		if ( empty( $plan['roas_break_even'] ) || empty( $plan['cost_per_order_allowed'] ) ) {
 			return [];
 		}
@@ -652,6 +705,13 @@ final class AdsDiagnosis {
 		$allowed = (int) $plan['cost_per_order_allowed'];
 		$stop    = (int) $plan['stop_spend'];
 		$orders  = (int) ceil( self::TEST_DAYS * $budget / $allowed );
+		$safe    = (float) $plan['roas_safe'];
+		$slow    = 'xem lại ảnh bìa, giá và từ khóa trong tên sản phẩm.';
+		if ( ! $auto ) {
+			$slow = $roas > $safe + 0.05
+				? 'hạ ROAS mục tiêu tối đa 20%, nhưng không dưới ' . self::number( $safe ) . '.'
+				: 'đừng hạ ROAS mục tiêu, vì ' . self::number( $roas ) . ' đã là mức thấp nhất để không lỗ; ' . $slow;
+		}
 		return [
 			[
 				'day'  => 3,
@@ -659,11 +719,11 @@ final class AdsDiagnosis {
 			],
 			[
 				'day'  => 7,
-				'text' => 'Đã tiêu từ ' . self::money( $stop ) . ' mà không có đơn nào thì tạm dừng. Tiêu chưa tới nửa ngân sách thì hạ ROAS mục tiêu tối đa 20%, nhưng không dưới ' . self::number( min( $roas, (float) $plan['roas_safe'] ) ) . '.',
+				'text' => 'Đã tiêu từ ' . self::money( $stop ) . ' mà không có đơn nào thì tạm dừng. Tiêu chưa tới nửa ngân sách thì ' . $slow,
 			],
 			[
 				'day'  => self::TEST_DAYS,
-				'text' => 'Tiêu khoảng ' . self::money( self::TEST_DAYS * $budget ) . ' thì cần từ ' . $orders . ' đơn (mỗi đơn tốn không quá ' . self::money( $allowed ) . ') mới hòa vốn. ROAS dưới ' . self::number( (float) $plan['roas_break_even'] ) . ' thì dừng; đạt từ ' . self::number( (float) $plan['roas_safe'] ) . ' thì tăng ngân sách tối đa 20%.',
+				'text' => 'Tiêu khoảng ' . self::money( self::TEST_DAYS * $budget ) . ' thì cần từ ' . $orders . ' đơn (mỗi đơn tốn không quá ' . self::money( $allowed ) . ') mới hòa vốn. ROAS dưới ' . self::number( (float) $plan['roas_break_even'] ) . ' thì dừng; đạt từ ' . self::number( $safe ) . ' thì tăng ngân sách tối đa 20%.',
 			],
 		];
 	}

@@ -374,11 +374,16 @@ final class AdsDossier {
 				}
 			}
 			if ( isset( $started[ $id ] ) ) {
-				$life = AdsLifecycle::read( $this->ads->days( $this->shop_id, $id, (string) $started[ $id ], $this->today ), $this->ads->changes( $this->shop_id, $id, 30 ) );
+				$days  = $this->ads->days( $this->shop_id, $id, (string) $started[ $id ], $this->today );
+				$edits = $this->ads->changes( $this->shop_id, $id, 30 );
+				$life  = AdsLifecycle::read( $days, $edits );
 				foreach ( [ 'lifetime', 'weeks', 'phases' ] as $part ) {
 					if ( $life[ $part ] ) {
 						$entry[ $part ] = $life[ $part ];
 					}
+				}
+				if ( 'ongoing' === $row['status'] ) {
+					$entry['no_orders'] = AdsLifecycle::without_orders( $days, $edits );
 				}
 			}
 			$changes = $this->changes( $id );
@@ -395,17 +400,29 @@ final class AdsDossier {
 	}
 
 	/**
+	 * A value of the change history: đồng, a ROAS as a number, else the words as they are.
+	 *
+	 * @param mixed $value Value.
+	 * @return int|float|string
+	 */
+	private static function setting( string $field, $value ) {
+		if ( 'budget' === $field ) {
+			return self::dong( $value );
+		}
+		return 'roas_target' === $field && is_numeric( $value ) ? (float) $value : (string) $value;
+	}
+
+	/**
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function changes( int $campaign_id ): array {
 		$out = [];
 		foreach ( $this->ads->changes( $this->shop_id, $campaign_id, 8 ) as $change ) {
-			$money = 'budget' === $change['field'];
 			$out[] = [
 				'day'  => Time::format( (int) $change['changed_at'], 'Y-m-d' ),
 				'what' => (string) $change['field'],
-				'old'  => $money ? self::dong( $change['old_value'] ) : (string) $change['old_value'],
-				'new'  => $money ? self::dong( $change['new_value'] ) : (string) $change['new_value'],
+				'old'  => self::setting( (string) $change['field'], $change['old_value'] ),
+				'new'  => self::setting( (string) $change['field'], $change['new_value'] ),
 			];
 		}
 		return $out;

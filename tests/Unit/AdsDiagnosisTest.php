@@ -7,7 +7,9 @@ use Opalina\ShopeeSync\Ads\AdsDiagnosis;
 use Opalina\ShopeeSync\Ads\AdsEvidence;
 use Opalina\ShopeeSync\Ads\AdsFocus;
 use Opalina\ShopeeSync\Ads\AdsKeywords;
+use Opalina\ShopeeSync\Ads\AdsLifecycle;
 use Opalina\ShopeeSync\Ads\AdsMarketFacts;
+use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsPrompt;
 use Opalina\ShopeeSync\Ads\AdsReport;
 use PHPUnit\Framework\TestCase;
@@ -138,6 +140,102 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertSame( '2027-01-12', AdsReport::campaign_reviews( [ [ 'check_on' => '' ] + $review ], $dossier )[0]['check_on'], 'AI quên hẹn thì plugin hẹn.' );
 	}
 
+	/** Như shop thật: chiến dịch chứng minh là lỗ, vừa hạ ROAS nên còn đang học: "Chờ số" 21 ngày mà không có mốc nào ở giữa. */
+	public function test_the_emergency_stop(): void {
+		$sum = [ 'spent' => 2600000, 'sales' => 7410000, 'orders' => 19, 'views' => 100000, 'clicks' => 2000, 'ctr' => 2.0, 'order_rate' => 0.95, 'roas' => 2.85 ];
+		$row = self::campaign(
+			[
+				'closed14'          => $sum,
+				'd90'               => $sum,
+				'break_even_roas'   => 5.18,
+				'days_since_change' => 0,
+				'learning'          => true,
+				'no_orders'         => [ 'from' => '2026-12-23', 'spent' => 0 ],
+			]
+		);
+		$new = AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY );
+		$this->assertSame( [ AdsDiagnosis::LOSS, [ 'stop', 'fix', 'wait' ], '2027-01-12', 5.18 ], [ $new['result'], $new['verdicts'], $new['review_from'], $new['roas_break_even'] ] );
+		$this->assertSame( [ 75290, 225870, '2026-12-23', 0 ], [ $new['cost_per_order_allowed'], $new['stop_spend'], $new['stop_from'], $new['stop_spent'] ], 'Ba lần tiền tối đa cho một đơn.' );
+		$this->assertArrayNotHasKey( 'stop_hit', $new );
+		$this->assertSame( 'Tính từ 23/12/2026, tiêu tới 225.870 ₫ mà không có đơn nào thì tạm dừng ngay, không đợi ngày xem lại.', AdsDiagnosis::stop_text( $new ) );
+
+		$row['no_orders']['spent'] = 150000;
+		$this->assertSame( 'Từ 23/12/2026 đã tiêu 150.000 ₫, chưa có đơn. Tới 225.870 ₫ mà vẫn chưa có đơn nào thì tạm dừng ngay, không đợi ngày xem lại.', AdsDiagnosis::stop_text( AdsDiagnosis::campaign( $row, [], self::shop(), '2026-12-24' ) ) );
+
+		$row['no_orders']['spent'] = 230000;
+		$hit                       = AdsDiagnosis::campaign( $row, [], self::shop(), '2026-12-25' );
+		$this->assertSame( [ true, [ 'stop' ] ], [ $hit['stop_hit'], $hit['verdicts'] ], 'Tới mốc thì chỉ còn dừng, dù đang học.' );
+		$this->assertStringContainsString( 'đã tiêu 230.000 ₫ mà không có đơn nào, tới mốc 225.870 ₫. Tạm dừng ngay', AdsDiagnosis::stop_text( $hit ) );
+
+		$this->assertSame( '', AdsDiagnosis::stop_text( AdsDiagnosis::campaign( self::campaign( [ 'no_orders' => [ 'from' => '2026-12-01', 'spent' => 900000 ] ] ), [], self::shop(), self::TODAY ) ), 'Đã chứng minh có lãi thì vài ngày vắng đơn không phải lý do để dừng.' );
+		$this->assertSame( '', AdsDiagnosis::stop_text( AdsDiagnosis::campaign( [ 'status' => 'paused' ] + $row, [], self::shop(), self::TODAY ) ) );
+		$never = AdsDiagnosis::campaign( [ 'loses_without_ads' => true ] + $row, [], self::shop(), self::TODAY );
+		$this->assertSame( [ '', [ 'stop', 'fix' ] ], [ AdsDiagnosis::stop_text( $never ), $never['verdicts'] ], 'Có đơn cũng lỗ thì không chờ gì nữa.' );
+		$this->assertArrayNotHasKey( 'roas_break_even', $never );
+
+		$ahead = [ 'name' => 'Chưa chạy', 'status' => 'scheduled', 'item_id' => 900, 'start_date' => '2026-12-28', 'break_even_roas' => 5.0 ];
+		$ahead = AdsDiagnosis::campaign( $ahead, [ 'price_sold' => 600000 ], self::shop(), self::TODAY );
+		$this->assertSame( [ 360000, '2026-12-28', [ 'wait', 'fix' ] ], [ $ahead['stop_spend'], $ahead['stop_from'], $ahead['verdicts'] ], 'Hẹn giờ thì có mốc sẵn từ ngày bắt đầu.' );
+	}
+
+	public function test_money_since_the_last_order(): void {
+		$days = [];
+		foreach ( [ 1, 0, 1, 0, 0, 0 ] as $i => $orders ) {
+			$days[ '2026-12-' . ( 17 + $i ) ] = [ 'expense' => 5000000, 'orders' => $orders ];
+		}
+		$read = static function ( array $changes ) use ( $days ): array {
+			return array_values(
+				AdsLifecycle::without_orders(
+					$days,
+					array_map(
+						static function ( array $change ): array {
+							return [ 'changed_at' => strtotime( $change[0] . ' 09:00:00 +07:00' ), 'field' => $change[1], 'old_value' => $change[2] ?? '7.00', 'new_value' => $change[3] ?? '6.00' ];
+						},
+						$changes
+					)
+				)
+			);
+		};
+		$this->assertSame( [ '2026-12-20', 150000 ], $read( [] ), 'Từ hôm sau ngày có đơn gần nhất.' );
+		$this->assertSame( [ '2026-12-22', 50000 ], $read( [ [ '2026-12-21', 'roas_target' ] ] ), 'Đổi ROAS thì đếm lại từ hôm sau.' );
+		$this->assertSame( [ '2026-12-23', 0 ], $read( [ [ '2026-12-22', 'status', 'paused', 'ongoing' ] ] ), 'Bật lại cũng vậy.' );
+		$this->assertSame( [ '2026-12-20', 150000 ], $read( [ [ '2026-12-22', 'budget' ], [ '2026-12-21', 'status', 'scheduled', 'ongoing' ], [ '2026-12-18', 'bidding' ] ] ), 'Đổi ngân sách không xóa số đã tiêu.' );
+		$this->assertSame( [], AdsLifecycle::without_orders( [] ) );
+		$phases = AdsLifecycle::phases( [ '2026-12-20' => array_fill_keys( AdsMetrics::FIELDS, 1 ), '2026-12-21' => array_fill_keys( AdsMetrics::FIELDS, 1 ) ], [ [ 'changed_at' => strtotime( '2026-12-21 09:00:00 +07:00' ), 'field' => 'roas_target', 'old_value' => '7.00', 'new_value' => '5.60' ] ] );
+		$this->assertSame( 'roas_target 7 → 5,60', $phases[1]['started'] );
+	}
+
+	/** Như shop thật: nhập tiền đóng gói sau khi phân tích, tab Đề xuất vẫn nói 4,83 còn tab Chiến dịch đã là 5,18. */
+	public function test_the_report_tells_when_costs_changed(): void {
+		$dossier = self::dossier();
+		$rows    = static function ( float $even ): array {
+			return [ [ 'campaign_id' => 1, 'name' => 'Nhẫn Garnet', 'check' => [ 'roas_break_even' => $even, 'roas_safe' => 6.3 ] ] ];
+		};
+		$this->assertSame( [], AdsReport::moved( [ 'campaigns' => $rows( 5.0 ) ], $dossier ) );
+		$this->assertSame( [], AdsReport::moved( [ 'campaigns' => $rows( 4.9 ) ], $dossier ), 'Tỷ lệ hủy xê dịch mỗi ngày một ít thì thôi.' );
+		$this->assertSame( [ [ 'name' => 'Nhẫn Garnet', 'safe' => false, 'from' => 4.6, 'to' => 5.0 ] ], AdsReport::moved( [ 'campaigns' => $rows( 4.6 ) ], $dossier ) );
+
+		$old = [ [ 'campaign_id' => 1, 'name' => 'Nhẫn Garnet', 'check' => [ 'roas_safe' => 5.8 ] ] ];
+		$this->assertSame( [ [ 'name' => 'Nhẫn Garnet', 'safe' => true, 'from' => 5.8, 'to' => 6.3 ] ], AdsReport::moved( [ 'campaigns' => $old ], $dossier ), 'Bản phân tích trước 0.27.2 chưa giữ mức hòa vốn.' );
+
+		$next = [ 'next_ads' => [ [ 'item_id' => 902, 'name' => 'Mặt dây Moissanite', 'plan' => [ 'roas_break_even' => 4.0 ] ], [ 'item_id' => 903, 'name' => 'Không có số cũ' ] ] ];
+		$this->assertSame( [ 'Mặt dây Moissanite' ], array_column( AdsReport::moved( $next, $dossier ), 'name' ) );
+
+		$dossier['campaigns'][1]['loses_without_ads'] = true;
+		$this->assertSame( 0.0, AdsReport::moved( [ 'campaigns' => $rows( 5.0 ) ], $dossier )[0]['to'], 'Nay có đơn cũng lỗ.' );
+		$dossier['campaigns'][1]['status'] = 'ended';
+		$this->assertSame( [], AdsReport::moved( [ 'campaigns' => $rows( 4.0 ) ], $dossier ), 'Đã kết thúc thì không cần nhắc.' );
+		$this->assertSame( [], AdsReport::moved( [], $dossier ) );
+	}
+
+	public function test_an_ended_campaign_has_no_day_to_look_back(): void {
+		$dossier = self::dossier();
+		$review  = [ 'campaign_id' => 1, 'verdict' => 'off', 'why' => 'Đã xong.', 'check_on' => '2027-01-13' ];
+		$dossier['campaigns'][1]['status']            = 'ended';
+		$dossier['campaigns'][1]['check']['verdicts'] = [ 'off' ];
+		$this->assertSame( '', AdsReport::campaign_reviews( [ $review ], $dossier )[0]['check_on'] );
+	}
+
 	public function test_the_floor_of_the_product_comes_before_the_floor_of_the_shop(): void {
 		$this->assertSame( 2.2, AdsDiagnosis::bar( [ 'break_even_roas_at_least' => 2.2 ], self::shop() ) );
 		$this->assertSame( 5.0, AdsDiagnosis::bar( [ 'break_even_roas' => 5.0, 'break_even_roas_at_least' => 2.2 ], self::shop() ) );
@@ -203,6 +301,9 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertSame( [ 3, 7, 14 ], array_column( $steps, 'day' ) );
 		$this->assertStringContainsString( '360.000 ₫ mà không có đơn nào', $steps[1]['text'] );
 		$this->assertStringContainsString( 'từ 12 đơn (mỗi đơn tốn không quá 120.000 ₫)', $steps[2]['text'] );
+		$this->assertStringContainsString( 'đừng hạ ROAS mục tiêu, vì 6,30 đã là mức thấp nhất để không lỗ', $steps[1]['text'] );
+		$this->assertStringContainsString( 'hạ ROAS mục tiêu tối đa 20%, nhưng không dưới 6,30.', AdsDiagnosis::checkpoints( $plan, 0, 8.0 )[1]['text'] );
+		$this->assertStringContainsString( 'nửa ngân sách thì xem lại ảnh bìa, giá', AdsDiagnosis::checkpoints( $plan, 0, 0.0, true )[1]['text'], 'GMV Max tự động không có ROAS mục tiêu để hạ.' );
 
 		$floor = self::product();
 		unset( $floor['break_even_roas'] );
@@ -480,6 +581,25 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertSame( [ 5, 7 ], AdsFocus::clean( [ '5', 7, 5, 0, -1, 'x' ] ) );
 		$this->assertCount( AdsFocus::MAX, AdsFocus::clean( range( 1, 40 ) ) );
 		$this->assertSame( [ 902 ], array_values( array_diff( AdsFocus::ideas( self::dossier()['products'] ), [ 900, 901 ] ) ) );
+		$sold = static function ( int $units, int $score, string $can, array $more = [] ): array {
+			return $more + [ 'sold_90' => $units, 'fit' => [ 'score' => $score ], 'plan' => [ 'can' => $can ] ];
+		};
+		$this->assertSame(
+			[ 1, 2, 4 ],
+			AdsFocus::ideas(
+				[
+					3 => $sold( 2, 85, 'run' ),
+					1 => $sold( 31, 30, 'running' ),
+					2 => $sold( 17, 30, 'wait' ),
+					4 => $sold( 2, 90, 'run' ),
+					5 => $sold( 40, 90, 'skip' ),
+					6 => $sold( 40, 90, 'running', [ 'loses_without_ads' => true ] ),
+					7 => $sold( 40, 90, 'running', [ 'stock' => 0 ] ),
+					8 => $sold( 0, 99, 'run' ),
+				]
+			),
+			'Món bán chạy nhất đứng đầu dù điểm quảng cáo thấp; hết hàng hay bán là lỗ thì không gợi ý.'
+		);
 	}
 
 	public function test_every_part_is_asked_once_and_known_to_the_checker(): void {

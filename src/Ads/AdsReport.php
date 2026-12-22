@@ -13,13 +13,16 @@ defined( 'ABSPATH' ) || exit;
 
 final class AdsReport {
 
-	/** Ai viết dòng này. */
 	/**
 	 * Cách tính lãi lỗ mà bản phân tích dựa vào; tăng lên khi đổi cách tính, để trang nhắc phân tích lại.
 	 * 2: mức hòa vốn theo tỷ lệ đơn hủy của từng món, không lấy của cả shop.
 	 */
 	const FORMULA = 2;
 
+	/** Mức hòa vốn đổi từ chừng này phần thì nhắc phân tích lại; ít hơn là dao động mỗi ngày của tỷ lệ hủy. */
+	const MOVED = 0.05;
+
+	/** Ai viết dòng này. */
 	const BY_AI   = 'ai';
 	const BY_RULE = 'rule';
 
@@ -165,6 +168,47 @@ final class AdsReport {
 	 */
 	public static function is_outdated( array $body ): bool {
 		return (int) ( $body['formula'] ?? 1 ) < self::FORMULA;
+	}
+
+	/**
+	 * Campaigns and products to advertise whose ROAS to break even is no longer what the report was written with, because a
+	 * cost was entered or the share of cancelled orders changed.
+	 *
+	 * @param array<string,mixed> $body    Body of the report.
+	 * @param array<string,mixed> $dossier The dossier of now.
+	 * @return array<int,array{name:string,safe:bool,from:float,to:float}> safe = the safe ROAS goal moved, for a report that
+	 *         did not keep the ROAS to break even; to 0 = loses money on every order now.
+	 */
+	public static function moved( array $body, array $dossier ): array {
+		$pairs = [];
+		foreach ( self::rows( $body['campaigns'] ?? null ) as $row ) {
+			$now = (array) ( $dossier['campaigns'][ (int) ( $row['campaign_id'] ?? 0 ) ] ?? [] );
+			if ( in_array( $now['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
+				$pairs[] = [ $row, (array) ( $row['check'] ?? [] ), (array) ( $now['check'] ?? [] ), $now ];
+			}
+		}
+		foreach ( self::rows( $body['next_ads'] ?? null ) as $row ) {
+			$now     = (array) ( $dossier['products'][ (int) ( $row['item_id'] ?? 0 ) ] ?? [] );
+			$pairs[] = [ $row, (array) ( $row['plan'] ?? [] ), [ 'roas_break_even' => $now['break_even_roas'] ?? $now['break_even_roas_at_least'] ?? 0 ], $now ];
+		}
+		$out = [];
+		foreach ( $pairs as [ $row, $old, $new, $now ] ) {
+			$name = (string) ( $row['name'] ?? '' );
+			$safe = ! isset( $old['roas_break_even'] );
+			$key  = $safe ? 'roas_safe' : 'roas_break_even';
+			$from = (float) ( $old[ $key ] ?? 0 );
+			$to   = empty( $now['loses_without_ads'] ) ? (float) ( $new[ $key ] ?? 0 ) : 0.0;
+			if ( $from <= 0 || ( $to <= 0 && ( $safe || empty( $now['loses_without_ads'] ) ) ) || abs( $to / $from - 1 ) < self::MOVED ) {
+				continue;
+			}
+			$out[ $name ] = $out[ $name ] ?? [
+				'name' => $name,
+				'safe' => $safe,
+				'from' => $from,
+				'to'   => $to,
+			];
+		}
+		return array_values( $out );
 	}
 
 	/**
@@ -404,8 +448,10 @@ final class AdsReport {
 	 */
 	private static function review_day( array $entry, array $campaign, string $today ): array {
 		$check = (array) ( $campaign['check'] ?? [] );
-		if ( '' === $entry['check_on'] ) {
-			$entry['check_on'] = $check && in_array( $campaign['status'] ?? '', AdsDiagnosis::LIVE, true ) ? AdsDiagnosis::order( $entry['verdict'], $campaign, $today )['check_on'] : '';
+		if ( ! in_array( $campaign['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
+			$entry['check_on'] = ''; // Đã kết thúc thì không còn gì để xem lại.
+		} elseif ( '' === $entry['check_on'] ) {
+			$entry['check_on'] = $check ? AdsDiagnosis::order( $entry['verdict'], $campaign, $today )['check_on'] : '';
 		} elseif ( AdsDiagnosis::too_early( $entry['verdict'], $check, $entry['check_on'] ) ) {
 			$entry['note']     = trim( $entry['note'] . ' AI hẹn xem lại ngày ' . AdsEvidence::date( $entry['check_on'] ) . '; plugin dời sang ' . AdsEvidence::date( (string) $check['review_from'] ) . ', ngày đầu tiên có đủ 14 ngày Shopee đã chốt số kể từ khi chạy hoặc đổi cài đặt.' );
 			$entry['check_on'] = (string) $check['review_from'];

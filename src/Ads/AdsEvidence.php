@@ -64,6 +64,7 @@ final class AdsEvidence {
 		'price'                 => 'giá món tương tự',
 		'benchmark'             => 'mức trung bình 90 ngày',
 		'check'                 => 'plugin tính',
+		'no_orders'             => 'từ sau đơn gần nhất hoặc lần đổi ROAS gần nhất',
 		'plan'                  => 'cài đặt plugin tính',
 		'search'                => 'khách tìm trên Shopee',
 		'keywords'              => 'từ khóa',
@@ -229,6 +230,9 @@ final class AdsEvidence {
 		'roas_suggest'               => [ 'ROAS mục tiêu nên đặt', '' ],
 		'budget_suggest'             => [ 'ngân sách nên đặt mỗi ngày', '₫' ],
 		'stop_spend'                 => [ 'tiêu tới mức này mà chưa có đơn thì dừng', '₫' ],
+		'stop_from'                  => [ 'mốc dừng khẩn tính từ ngày', '' ],
+		'stop_spent'                 => [ 'đã tiêu từ ngày đó mà chưa có đơn', '₫' ],
+		'stop_hit'                   => [ 'đã tới mốc dừng khẩn', '' ],
 		'test_cost'                  => [ 'tiền chạy thử 14 ngày', '₫' ],
 		'orders_needed'              => [ 'số đơn cần có sau 14 ngày để hòa vốn', '' ],
 		'roas_expected'              => [ 'ROAS dự kiến', '' ],
@@ -493,6 +497,9 @@ final class AdsEvidence {
 		}
 		if ( 'by' === $key && in_array( 'research', $above, true ) ) {
 			return [ 'người viết', '' ];
+		}
+		if ( in_array( $key, [ 'low', 'high' ], true ) && in_array( 'price', $above, true ) ) {
+			return [ self::NAMES[ $key ][0], '₫' ]; // Giá món tương tự, không phải ROAS.
 		}
 		$ads = (bool) array_intersect( $above, self::AD_PERIODS );
 		return ( $ads ? null : self::PLAIN_NAMES[ $key ] ?? null ) ?? self::NAMES[ $key ] ?? [ self::PLACES[ $key ] ?? str_replace( '_', ' ', $key ), '' ];

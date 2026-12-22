@@ -267,6 +267,7 @@ final class CostTest extends TestCase {
 			'Need to Modify Order' => 'cần sửa đơn',
 			'Modify existing order (colour, size, address, voucher, etc.)' => 'cần sửa đơn (màu, cỡ, địa chỉ, mã giảm giá…)',
 			'OUT_OF_STOCK'         => 'hết hàng',
+			'Others / change of mind' => 'đổi ý hoặc lý do khác',
 			'Khách đổi ý'          => 'Khách đổi ý',
 			''                     => 'không ghi',
 		] as $reason => $want ) {

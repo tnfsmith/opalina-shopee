@@ -84,6 +84,9 @@ final class AdsAdviceTest extends TestCase {
 		$this->assertStringContainsString( 'giống ngân sách cũ', self::problem( [ 'action' => 'budget', 'campaign_id' => 1, 'budget' => 100300 ] ) );
 		$this->assertStringContainsString( 'Đang lỗ', self::problem( [ 'action' => 'budget', 'campaign_id' => 2, 'budget' => 120000 ] ), 'Không tăng tiền cho chiến dịch đang lỗ.' );
 		$this->assertSame( '', self::problem( [ 'action' => 'budget', 'campaign_id' => 2, 'budget' => 80000 ] ), 'Giảm thì được.' );
+		$burnt                                       = self::dossier();
+		$burnt['campaigns'][1]['check']['stop_hit'] = true;
+		$this->assertStringContainsString( 'mốc dừng khẩn', AdviceGuard::check( [ 'action' => 'budget', 'campaign_id' => 1, 'budget' => 120000 ], $burnt )['problem'] );
 		$this->assertStringContainsString( 'vượt hạn mức', self::problem( [ 'action' => 'budget', 'campaign_id' => 1, 'budget' => 120000 ], [ 'budget_max' => 110000 ] ) );
 		$this->assertStringContainsString( 'vượt trần', self::problem( [ 'action' => 'budget', 'campaign_id' => 1, 'budget' => 120000 ], [ 'day_cap' => 310000 ] ) );
 		$this->assertStringContainsString( 'trần của tháng', self::problem( [ 'action' => 'budget', 'campaign_id' => 1, 'budget' => 120000 ], [ 'month_cap' => 2000000 ] ) );
@@ -703,10 +706,11 @@ final class AdsAdviceTest extends TestCase {
 					'learning' => true,
 					'bidding'  => 'gmv_max_roas',
 					'changes'  => [
-						[ 'day' => '2026-12-22', 'what' => 'roas_target', 'old' => '12', 'new' => '9' ],
+						[ 'day' => '2026-12-22', 'what' => 'roas_target', 'old' => 7.5, 'new' => 9.0 ],
 						[ 'day' => '2026-12-20', 'what' => 'budget', 'old' => 100000, 'new' => 200000 ],
 					],
 					'phases'   => [ [ 'from' => '2026-12-01', 'started' => 'bắt đầu', 'roas' => 3.0 ] ],
+					'no_orders' => [ 'from' => '2026-12-23', 'spent' => 120000 ],
 					'check'    => [ 'review_from' => '2027-01-12', 'signals' => [ 'Ít người thấy.' ] ],
 				],
 			],
@@ -723,7 +727,7 @@ final class AdsAdviceTest extends TestCase {
 			],
 			'events'    => [ 'promotions' => [ [ 'name' => 'Flash sale', 'by_shopee' => 'unknown', 'state' => 'upcoming', 'items' => [ 900 ] ] ] ],
 			'advice'    => [ [ 'day' => '2026-12-20', 'title' => 'Hạ ROAS', 'decision' => 'done', 'action' => 'roas', 'new' => [ 'roas' => 9.0 ] ] ],
-			'market'    => [ 'facts' => [ 'products' => [ 900 => [ 'compare' => 'Rẻ hơn', 'rivals' => [ 'Tặng dây' ], 'words' => [ 'mặt dây chuyền' ] ] ] ] ],
+			'market'    => [ 'facts' => [ 'products' => [ 900 => [ 'price' => [ 'low' => 250000 ], 'compare' => 'Rẻ hơn', 'rivals' => [ 'Tặng dây' ], 'words' => [ 'mặt dây chuyền' ] ] ] ] ],
 		];
 		foreach ( [
 			'date'                                           => 'Ngày lập hồ sơ: 22/12/2026',
@@ -731,6 +735,9 @@ final class AdsAdviceTest extends TestCase {
 			'campaigns.21.learning'                          => 'Chiến dịch "Mặt Dây" · Shopee đang học: có',
 			'campaigns.21.bidding'                           => 'Chiến dịch "Mặt Dây" · cách đặt giá: GMV Max theo ROAS mục tiêu',
 			'campaigns.21.changes.0.new'                     => 'Chiến dịch "Mặt Dây" · lần đổi cài đặt · ROAS mục tiêu, ngày 22/12/2026 · sau khi đổi: 9',
+			'campaigns.21.changes.0.old'                     => 'Chiến dịch "Mặt Dây" · lần đổi cài đặt · ROAS mục tiêu, ngày 22/12/2026 · trước khi đổi: 7,50',
+			'campaigns.21.no_orders.spent'                   => 'Chiến dịch "Mặt Dây" · từ sau đơn gần nhất hoặc lần đổi ROAS gần nhất · đã tiêu: 120.000 ₫',
+			'market.facts.products.900.price.low'            => 'Thị trường · điều đã rút ra từ nguồn · Sản phẩm "Mặt Dây" · giá món tương tự · mức thấp: 250.000 ₫',
 			'campaigns.21.changes.1.old'                     => 'Chiến dịch "Mặt Dây" · lần đổi cài đặt · ngân sách mỗi ngày, ngày 20/12/2026 · trước khi đổi: 100.000 ₫',
 			'campaigns.21.phases.0.roas'                     => 'Chiến dịch "Mặt Dây" · giai đoạn · "bắt đầu" · ROAS: 3',
 			'campaigns.21.check.review_from'                 => 'Chiến dịch "Mặt Dây" · plugin tính · ngày sớm nhất có đủ số để xem lại: 12/01/2027',

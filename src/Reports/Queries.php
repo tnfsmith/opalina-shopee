@@ -56,6 +56,8 @@ final class Queries {
 		'do not want to buy anymore'                     => 'không muốn mua nữa',
 		'change of mind'                                 => 'đổi ý',
 		'buyer changed mind'                             => 'đổi ý',
+		'others / change of mind'                        => 'đổi ý hoặc lý do khác',
+		'other / change of mind'                         => 'đổi ý hoặc lý do khác',
 		'seller is not responsive to buyer\'s inquiries' => 'shop không trả lời khách',
 		'seller is not responsive to my inquiries'       => 'shop không trả lời khách',
 		'seller did not ship'                            => 'shop không gửi hàng',

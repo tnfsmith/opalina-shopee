@@ -11,6 +11,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
+use Opalina\ShopeeSync\Ads\AdsDiagnosis;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Ads\AdsProse;
@@ -489,7 +490,7 @@ final class AdsPage extends BasePage {
 		if ( '' === $key && '' === $do ) {
 			return '';
 		}
-		$day = (string) ( $review['check_on'] ?? '' );
+		$day = in_array( $status, AdsDiagnosis::LIVE, true ) ? (string) ( $review['check_on'] ?? '' ) : '';
 		return '<p class="opl-verdict__ai">' . ( AdsReport::BY_RULE === ( $review['by'] ?? '' ) ? self::who_rule() : self::who_ai() ) . ' ' . ( '' !== $key ? self::verdict_badge( $key ) . ' ' : '' ) . esc_html( $do ) . ( '' !== $day ? ' <span class="opl-muted">(xem lại ' . esc_html( self::day( $day ) ) . ')</span>' : '' ) . '</p>';
 	}
 

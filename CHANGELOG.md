@@ -2,6 +2,30 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.27.2] – beta
+
+Sửa các chỗ thấy khi kiểm tra bản 0.27.1 với số thật của shop.
+
+### Added
+
+- **Mốc dừng khẩn cho từng chiến dịch**, ở **Shopee Sync → Quảng cáo → tab Đề xuất**, bảng **Đánh giá từng chiến dịch**. Trước đây chiến dịch lỗ vừa đổi cài đặt có thể được ghi "Chờ số" tới 21 ngày mà không có mốc nào ở giữa. Nay chiến dịch đang chạy hoặc chờ chạy mà chưa chứng minh có lãi đều có một số tiền: tiêu tới đó từ sau đơn gần nhất mà không có thêm đơn nào thì tạm dừng, không đợi ngày xem lại. Mốc bằng 3 lần tiền quảng cáo tối đa cho một đơn, tính lại theo số liệu mỗi khi mở trang.
+- Đã tới mốc thì dòng đó chuyển đỏ và lên đầu bảng, **Lịch việc theo ngày** có việc **Dừng khẩn**, AI chỉ còn được chọn "Dừng", và plugin loại đề xuất tăng ngân sách. Plugin vẫn không tự dừng chiến dịch.
+- **Nhắc phân tích lại khi mức hòa vốn đổi.** Giá vốn, tiền đóng gói, phí sàn hay tỷ lệ hủy đổi sau lần phân tích làm mức hòa vốn lệch từ 5% thì đầu tab Đề xuất gọi tên từng món, mức cũ và mức mới.
+
+### Changed
+
+- **"Gợi ý" ở phần chọn sản phẩm chủ lực là các món bán chạy nhất 90 ngày qua**, còn hàng và bán có lãi. Trước đây xếp theo điểm nên chạy quảng cáo, nên món bán chạy nhất bị bỏ qua khi quảng cáo của nó đang lỗ.
+- Bảng Đánh giá từng chiến dịch luôn dùng số đo của lúc mở trang. Nhận định của AI không còn hợp với số hôm nay thì có ghi chú.
+- Món bán ra đã lỗ kể cả không quảng cáo thì không còn được "Chờ số".
+
+### Fixed
+
+- Chiến dịch đã kết thúc không còn ghi ngày xem lại.
+- Mốc ngày 7 không khuyên hạ ROAS mục tiêu khi mức đang đặt đã là thấp nhất để không lỗ; GMV Max tự động không có ROAS mục tiêu thì chỉ khuyên xem ảnh bìa, giá và từ khóa.
+- Lý do hủy "Others / change of mind" được dịch ra tiếng Việt.
+- ROAS trong lịch sử đổi cài đặt ghi kiểu Việt Nam (7,50), không còn "7.00".
+- Giá thấp nhất, cao nhất của món tương tự ở dòng căn cứ có đơn vị ₫.
+
 ## [0.27.1] – beta
 
 Sửa cách tính mức hòa vốn và các lỗi thấy khi chạy bản 0.27.0 với số thật của shop.

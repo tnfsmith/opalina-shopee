@@ -19,6 +19,7 @@ use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsResearch;
+use Opalina\ShopeeSync\Ads\AdsVerdict;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Plugin;
 
@@ -238,7 +239,7 @@ final class AdsPlanView {
 
 	/** The jobs besides the proposals, by day. */
 	public function agenda(): void {
-		$groups = $this->report ? AdsAgenda::build( $this->body, $this->open, array_map( 'strval', array_column( $this->campaigns, 'status', 'campaign_id' ) ), (string) $this->dossier['date'] ) : [];
+		$groups = $this->report ? AdsAgenda::build( $this->body, $this->open, array_map( 'strval', array_column( $this->campaigns, 'status', 'campaign_id' ) ), (string) $this->dossier['date'], (array) $this->dossier['campaigns'] ) : [];
 		if ( ! $groups ) {
 			return;
 		}
@@ -345,7 +346,7 @@ final class AdsPlanView {
 			$tags = in_array( $id, $ideas, true ) ? ' ' . Html::badge( 'Gợi ý', 'ok' ) : '';
 			echo '<li><label><input type="checkbox" name="items[]" value="' . (int) $id . '"' . checked( in_array( $id, $chosen, true ), true, false ) . '> ' . esc_html( self::short( (string) $product['name'], 80 ) ) . wp_kses_post( $tags ) . ' <span class="opl-muted">' . esc_html( 'bán 90 ngày: ' . (int) ( $product['sold_90'] ?? 0 ) . ( isset( $product['fit']['score'] ) ? ' · điểm nên chạy ' . (int) $product['fit']['score'] : '' ) ) . '</span></label></li>';
 		}
-		echo '</ul><p class="description">Tối đa ' . (int) AdsFocus::MAX . ' món. "Gợi ý" là các món đang bán được và có điểm nên chạy cao nhất, plugin tự chấm.</p><p><button type="submit" class="button button-primary">Lưu sản phẩm chủ lực</button></p></form></details>';
+		echo '</ul><p class="description">Tối đa ' . (int) AdsFocus::MAX . ' món. "Gợi ý" là các món bán chạy nhất 90 ngày qua mà còn hàng và bán có lãi, plugin tự chọn.</p><p><button type="submit" class="button button-primary">Lưu sản phẩm chủ lực</button></p></form></details>';
 	}
 
 	/* ---------- Từng chiến dịch ---------- */
@@ -369,17 +370,19 @@ final class AdsPlanView {
 		if ( ! $live && ! $old ) {
 			return;
 		}
-		foreach ( $live as $id => $row ) {
-			$reviews[ $id ] = ( $reviews[ $id ] ?? $this->by_numbers( $id ) ) + [ 'check' => [] ];
-			if ( ! $reviews[ $id ]['check'] ) {
-				$reviews[ $id ]['check'] = (array) ( $this->dossier['campaigns'][ $id ]['check'] ?? [] );
-			}
-		}
 		$first = array_flip( AdsReport::URGENT );
+		$order = [];
+		foreach ( $live as $id => $row ) {
+			$review         = $reviews[ $id ] ?? $this->by_numbers( $id );
+			$check          = (array) ( $this->dossier['campaigns'][ $id ]['check'] ?? [] );
+			$check          = $check ? $check : (array) ( $review['check'] ?? [] ); // Số đo của hôm nay, không phải của lúc phân tích.
+			$reviews[ $id ] = [ 'check' => $check ] + $review;
+			$order[ $id ]   = ! empty( $check['stop_hit'] ) ? -1 : ( $first[ AdsReport::verdict( $review['verdict'] ?? '' ) ] ?? 99 );
+		}
 		uksort(
 			$live,
-			static function ( int $a, int $b ) use ( $live, $reviews, $first ): int {
-				return [ $first[ AdsReport::verdict( $reviews[ $a ]['verdict'] ?? '' ) ] ?? 99, (int) $live[ $b ]['budget'], $b ] <=> [ $first[ AdsReport::verdict( $reviews[ $b ]['verdict'] ?? '' ) ] ?? 99, (int) $live[ $a ]['budget'], $a ];
+			static function ( int $a, int $b ) use ( $live, $order ): int {
+				return [ $order[ $a ], (int) $live[ $b ]['budget'], $b ] <=> [ $order[ $b ], (int) $live[ $a ]['budget'], $a ];
 			}
 		);
 		echo '<div class="opl-card opl-plan" id="opl-plan"><h2>Đánh giá từng chiến dịch</h2>';
@@ -419,17 +422,18 @@ final class AdsPlanView {
 	 * @param array<string,mixed> $review Row of the report.
 	 */
 	private function campaign( int $id, array $row, array $review ): void {
-		$link = Html::url(
+		$link  = Html::url(
 			AdsPage::SLUG,
 			[
 				'view' => 'campaign',
 				'id'   => $id,
 			]
 		);
-		$now  = (array) ( $this->dossier['campaigns'][ $id ] ?? [] );
+		$now   = (array) ( $this->dossier['campaigns'][ $id ] ?? [] );
+		$check = (array) $review['check'];
 		echo '<tr id="opl-campaign-' . (int) $id . '"><td class="opl-ads__name">' . AdsPage::picture( $row, $this->goods ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 		echo '<a href="' . esc_url( $link ) . '"><strong>' . esc_html( self::short( (string) $row['name'] ) ) . '</strong></a><br>' . wp_kses_post( AdsPage::status( (string) $row['status'] ) ) . ' <span class="opl-muted">' . esc_html( AdsPage::budget( $row['budget'] ) . '/ngày' . ( ! empty( $now['roas_target'] ) ? ', ROAS mục tiêu ' . AdsEvidence::show( $now['roas_target'] ) : '' ) ) . '</span>';
-		echo '<br>' . AdsPage::seller_campaign( $id ) . '</td><td>' . $this->measured( (array) $review['check'], isset( $now['break_even_roas'] ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		echo '<br>' . AdsPage::seller_campaign( $id ) . '</td><td>' . $this->measured( $check, isset( $now['break_even_roas'] ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		$said = AdviceHtml::verdict( (string) ( $review['verdict'] ?? '' ), (string) $row['status'] );
 		echo '' !== $said ? '<div class="opl-plan__say">' . self::who( $review ) . ' ' . $said . '</div>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		if ( '' !== (string) ( $review['do'] ?? '' ) ) {
@@ -440,6 +444,11 @@ final class AdsPlanView {
 		echo '' !== (string) ( $review['why'] ?? '' ) ? '<p class="opl-plan__why">' . esc_html( $this->say( $review['why'] ) ) . '</p>' : '';
 		echo $this->lead( 'Bài học', $this->say( $review['lesson'] ?? '' ), 'opl-plan__lesson' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lead() trả HTML đã escape.
 		echo '' !== (string) ( $review['note'] ?? '' ) ? '<p class="opl-plan__note">' . esc_html( (string) $review['note'] ) . '</p>' : '';
+		$key = AdsReport::verdict( $review['verdict'] ?? '' );
+		$may = (array) ( $check['verdicts'] ?? [] );
+		if ( '' !== $key && $may && ! in_array( $key, $may, true ) && 'paused' !== $row['status'] ) {
+			echo '<p class="opl-plan__note">' . esc_html( 'Nhận định trên viết theo số lúc phân tích. Theo số hôm nay, plugin tính là "' . AdsReport::VERDICTS[ $may[0] ][0] . '".' ) . '</p>';
+		}
 		foreach ( $this->open as $advice ) {
 			if ( (int) $advice['campaign_id'] === $id ) {
 				echo '<p><a href="#opl-advice-' . (int) $advice['id'] . '">→ Đề xuất chờ duyệt: ' . esc_html( AdviceGuard::ACTIONS[ $advice['action'] ] ?? '' ) . '</a></p>';
@@ -448,7 +457,16 @@ final class AdsPlanView {
 		echo '</td><td>';
 		$day = (string) ( $review['check_on'] ?? '' );
 		echo '' !== $day ? '<strong>' . esc_html( AdviceHtml::day( $day ) ) . '</strong><br>' : '';
-		echo '' !== (string) ( $review['watch'] ?? '' ) ? esc_html( $this->say( $review['watch'] ) ) : '<span class="opl-muted">—</span>';
+		$stop = AdsDiagnosis::stop_text( $check );
+		if ( '' !== (string) ( $review['watch'] ?? '' ) ) {
+			echo esc_html( $this->say( $review['watch'] ) );
+		} elseif ( '' === $day && '' === $stop ) {
+			echo '<span class="opl-muted">—</span>';
+		}
+		if ( '' !== $stop ) {
+			$hit = ! empty( $check['stop_hit'] );
+			echo '<p class="opl-plan__stop' . ( $hit ? ' is-hit' : '' ) . '"><strong>' . ( $hit ? 'Đã tới mốc dừng khẩn' : 'Mốc dừng khẩn' ) . '.</strong> ' . esc_html( $stop ) . '</p>';
+		}
 		echo '</td></tr>';
 	}
 
@@ -535,7 +553,7 @@ final class AdsPlanView {
 	private function legend(): void {
 		echo '<details class="opl-plan__legend"><summary>Cách đọc bảng này</summary><ul class="ul-disc">';
 		echo '<li><strong>Số liệu đo được</strong> do plugin tính, không dùng AI. "Lỗ" chỉ ghi khi cộng cả sai số do ít đơn mà vẫn dưới mức hòa vốn; "Chưa chắc" là còn lẫn quanh mức hòa vốn; "Chưa rõ" là chưa có giá vốn. "Nhiều nhất" là khi chưa nhập giá vốn, nên số thật còn thấp hơn.</li>';
-		echo '<li><strong>Nhận định</strong>: ' . AdsPage::who_ai() . ' là AI ở bản phân tích mới nhất, chỉ được chọn trong các nhận định số liệu cho phép; ' . AdsPage::who_rule() . ' là plugin tự kết luận khi AI bỏ sót.</li></ul><ul class="opl-plan__meanings">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		echo '<li><strong>Nhận định</strong>: ' . AdsPage::who_ai() . ' là AI ở bản phân tích mới nhất, chỉ được chọn trong các nhận định số liệu cho phép; ' . AdsPage::who_rule() . ' là plugin tự kết luận khi AI bỏ sót.</li><li><strong>Mốc dừng khẩn</strong> do plugin tính theo số hôm nay: ' . (int) AdsVerdict::BURN . ' lần tiền quảng cáo tối đa cho một đơn. Đếm từ sau đơn gần nhất; đổi ROAS mục tiêu hoặc bật lại thì đếm từ hôm sau. Chiến dịch đã chứng minh có lãi thì không có mốc này.</li></ul><ul class="opl-plan__meanings">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		foreach ( array_keys( AdsReport::VERDICTS ) as $key ) {
 			echo '<li>' . AdsPage::verdict_badge( $key ) . ' ' . esc_html( substr( AdsReport::VERDICT_MEANINGS[ $key ], strpos( AdsReport::VERDICT_MEANINGS[ $key ], ':' ) + 2 ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		}
@@ -620,7 +638,7 @@ final class AdsPlanView {
 			$who .= '<p><strong>Từ khóa nên có trong tên và mô tả:</strong></p><ul class="opl-words"><li>' . implode( '</li><li>', array_map( 'esc_html', $words ) ) . '</li></ul>';
 		}
 		echo '' !== $who ? '<h4>Tiếp cận khách</h4>' . $who : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã escape ở trên.
-		$marks = AdsDiagnosis::checkpoints( $plan, (int) ( $row['budget'] ?? 0 ), $auto ? 0.0 : $roas );
+		$marks = AdsDiagnosis::checkpoints( $plan, (int) ( $row['budget'] ?? 0 ), $auto ? 0.0 : $roas, $auto );
 		if ( $marks || '' !== (string) ( $row['stop_when'] ?? '' ) ) {
 			echo '<h4>Theo dõi và điều kiện dừng</h4><ul class="opl-marks">';
 			foreach ( $marks as $mark ) {

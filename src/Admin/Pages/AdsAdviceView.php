@@ -50,6 +50,9 @@ final class AdsAdviceView {
 	/** Số sản phẩm trong bảng nên chạy. */
 	const FITS = 12;
 
+	/** Số dòng nêu tên khi mức hòa vốn đổi sau lần phân tích. */
+	const MAX_MOVED = 5;
+
 	/** @var Plugin */
 	private $plugin;
 
@@ -88,6 +91,8 @@ final class AdsAdviceView {
 		$this->bar( $report );
 		if ( $report && AdsReport::is_outdated( $report['body'] ) ) {
 			echo '<div class="notice notice-warning inline"><p><strong>Bản phân tích này viết theo cách tính cũ.</strong> Từ bản 0.27.1, mức hòa vốn của từng món tính theo tỷ lệ đơn hủy của chính món đó, không lấy tỷ lệ chung của shop, nên nhận định và mốc ROAS trong phần chữ của AI có thể không còn đúng. Các con số plugin tính trên trang đã theo cách mới. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>';
+		} elseif ( $report ) {
+			$this->moved( AdsReport::moved( $report['body'], $this->dossier() ) );
 		}
 		$open = array_values( array_reverse( $open ) ); // Đề xuất đáng làm nhất được ghi trước.
 		$plan = new AdsPlanView( $this->plugin, $this->dossier(), $report ?? [], $open, [ $this, 'prose' ] );
@@ -120,6 +125,28 @@ final class AdsAdviceView {
 			$this->dossier = AdsAdvisor::dossier( $this->plugin )->build();
 		}
 		return $this->dossier;
+	}
+
+	/**
+	 * Costs or cancelled orders changed after the analysis: what the AI wrote goes by the old numbers.
+	 *
+	 * @param array<int,array{name:string,safe:bool,from:float,to:float}> $moved AdsReport::moved().
+	 */
+	private function moved( array $moved ): void {
+		if ( ! $moved ) {
+			return;
+		}
+		$lines = [];
+		foreach ( array_slice( $moved, 0, self::MAX_MOVED ) as $row ) {
+			$lines[] = $row['name'] . ': ' . ( $row['to'] > 0
+				? ( $row['safe'] ? 'ROAS mục tiêu an toàn' : 'ROAS hòa vốn' ) . ' từ ' . Money::number( $row['from'], 2 ) . ' thành ' . Money::number( $row['to'], 2 )
+				: 'nay bán là lỗ, kể cả khi không chạy quảng cáo' ) . '.';
+		}
+		$more = count( $moved ) - count( $lines );
+		if ( $more > 0 ) {
+			$lines[] = 'Và ' . $more . ' mục khác.';
+		}
+		echo '<div class="notice notice-warning inline"><p><strong>Mức hòa vốn đã đổi từ sau lần phân tích này</strong>, vì giá vốn, tiền đóng gói, phí sàn hoặc tỷ lệ hủy đơn đã khác:</p>' . AdviceHtml::lines( $lines ) . '<p>Các con số plugin tính trên trang đã theo mức mới, còn phần chữ của AI vẫn theo mức cũ. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lines() trả HTML đã escape.
 	}
 
 	/**

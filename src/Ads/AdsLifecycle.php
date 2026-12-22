@@ -25,6 +25,9 @@ final class AdsLifecycle {
 	/** Tuần tiêu ít hơn chừng này đồng không xét tốt nhất, tệ nhất. */
 	const WEEK_FLOOR = 50000;
 
+	/** Đổi những cài đặt này là quảng cáo chạy kiểu khác, mốc dừng khẩn đếm lại từ đầu. */
+	const FRESH = [ 'roas_target', 'bidding', 'items' ];
+
 	/**
 	 * @param array<string,array<string,int>>                                                      $days    Y-m-d => AdsMetrics::FIELDS in minor units, oldest first.
 	 * @param array<int,array{changed_at:int|string,field:string,old_value:mixed,new_value:mixed}> $changes Newest first, as AdsRepository::changes().
@@ -111,8 +114,7 @@ final class AdsLifecycle {
 		$starts = [];
 		foreach ( array_reverse( $changes ) as $change ) {
 			$day              = Time::format( (int) $change['changed_at'], 'Y-m-d' );
-			$money            = 'budget' === $change['field'];
-			$starts[ $day ][] = $change['field'] . ' ' . ( $money ? Money::number( (int) $change['old_value'] / 100 ) : (string) $change['old_value'] ) . ' → ' . ( $money ? Money::number( (int) $change['new_value'] / 100 ) : (string) $change['new_value'] );
+			$starts[ $day ][] = $change['field'] . ' ' . self::setting( $change['field'], $change['old_value'] ) . ' → ' . self::setting( $change['field'], $change['new_value'] );
 		}
 		if ( ! $starts || ! $days ) {
 			return [];
@@ -154,6 +156,53 @@ final class AdsLifecycle {
 			}
 		}
 		return array_slice( $out, -self::PHASES );
+	}
+
+	/**
+	 * Money spent since the last order, counted afresh when the way the ad bids changed or a paused campaign ran again: what
+	 * the emergency stop is measured by. The day of that order or change is left out, for part of its money came before.
+	 * A new budget does not start the count again: it only changes how fast the money goes.
+	 *
+	 * @param array<string,array<string,int>>                                                      $days    Every day, oldest first.
+	 * @param array<int,array{changed_at:int|string,field:string,old_value:mixed,new_value:mixed}> $changes Newest first.
+	 * @return array{from:string,spent:int}|array{} [] = no day at all.
+	 */
+	public static function without_orders( array $days, array $changes = [] ): array {
+		if ( ! $days ) {
+			return [];
+		}
+		$from = (string) array_key_first( $days );
+		foreach ( $changes as $change ) {
+			if ( in_array( $change['field'], self::FRESH, true ) || ( 'status' === $change['field'] && 'paused' === $change['old_value'] ) ) {
+				$from = max( $from, AdsMetrics::shift( Time::format( (int) $change['changed_at'], 'Y-m-d' ), 1 ) );
+				break;
+			}
+		}
+		foreach ( $days as $day => $row ) {
+			if ( (int) ( $row['orders'] ?? 0 ) > 0 ) {
+				$from = max( $from, AdsMetrics::shift( (string) $day, 1 ) );
+			}
+		}
+		$spent = 0;
+		foreach ( $days as $day => $row ) {
+			$spent += (string) $day >= $from ? (int) ( $row['expense'] ?? 0 ) : 0;
+		}
+		return [
+			'from'  => $from,
+			'spent' => (int) round( $spent / 100 ),
+		];
+	}
+
+	/**
+	 * A setting as it reads in a sentence.
+	 *
+	 * @param mixed $value Value kept in the change history.
+	 */
+	private static function setting( string $field, $value ): string {
+		if ( 'budget' === $field ) {
+			return Money::number( (int) $value / 100 );
+		}
+		return 'roas_target' === $field && is_numeric( $value ) ? Money::number( (float) $value ) : (string) $value;
 	}
 
 	/**

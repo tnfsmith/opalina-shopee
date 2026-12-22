@@ -54,6 +54,24 @@ final class AdsAgendaTest extends TestCase {
 		$this->assertSame( [], AdsAgenda::build( [], [], [], self::TODAY ) );
 	}
 
+	public function test_the_emergency_stop_comes_first(): void {
+		$check     = [ 'stop_spend' => 410000, 'stop_from' => '2026-12-18', 'stop_spent' => 430000, 'stop_hit' => true ];
+		$campaigns = [
+			3 => [ 'name' => 'Dây chuyền', 'check' => $check ],
+			4 => [ 'name' => 'Lắc tay', 'check' => [ 'stop_hit' => false ] + $check ],
+			5 => [ 'name' => 'Đã nghỉ', 'check' => $check ],
+		];
+		$statuses  = [ 1 => 'ongoing', 2 => 'ongoing', 3 => 'ongoing', 4 => 'ongoing', 5 => 'ended', 6 => 'paused' ];
+		$agenda    = AdsAgenda::build( self::body(), [], $statuses, self::TODAY, $campaigns );
+		$this->assertSame( [ 'Dừng khẩn', 'Dây chuyền', '#opl-campaign-3' ], [ $agenda['now'][0]['what'], $agenda['now'][0]['name'], $agenda['now'][0]['link'] ] );
+		$this->assertStringContainsString( 'đã tiêu 430.000 ₫ mà không có đơn nào', $agenda['now'][0]['detail'] );
+		$this->assertArrayNotHasKey( '2027-01-05', $agenda, 'Phải dừng hôm nay thì không hẹn ngày xem lại.' );
+		$asked = AdsAgenda::build( self::body(), [ [ 'action' => 'pause', 'campaign_id' => 3 ] ], $statuses, self::TODAY, $campaigns );
+		$this->assertNotContains( 'Dừng khẩn', array_column( $asked['now'], 'what' ), 'Đã có đề xuất tạm dừng chờ duyệt.' );
+		$other = AdsAgenda::build( self::body(), [ [ 'action' => 'budget', 'campaign_id' => 3 ] ], $statuses, self::TODAY, $campaigns );
+		$this->assertContains( 'Dừng khẩn', array_column( $other['now'], 'what' ), 'Đề xuất khác không thay cho việc dừng.' );
+	}
+
 	public function test_the_settings_in_one_line(): void {
 		$this->assertSame( 'Ngân sách 150.000 ₫ mỗi ngày, GMV Max tự động.', AdsAgenda::setup( [ 'budget' => 150000, 'bidding' => 'auto', 'roas' => 0 ] ) );
 		$this->assertSame( '', AdsAgenda::setup( [] ) );
