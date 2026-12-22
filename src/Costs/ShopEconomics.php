@@ -51,6 +51,9 @@ final class ShopEconomics {
 		'to'   => 0,
 	];
 
+	/** @var array<int,array{orders:int,cancelled:int,revenue:int,cancelled_revenue:int}> Queries::cancelled_by_item() of the same days. */
+	private $cancelled = [];
+
 	/**
 	 * @param array{orders:int,cancelled:int,revenue:int,placed_revenue?:int,paid_out:int,settled:int,settled_revenue:int} $orders Queries::order_economics().
 	 * @param array<int,array<string,mixed>>                                                            $sold   Queries::models_sold(): item_id, sku, item_name, model_name, units, revenue.
@@ -108,7 +111,19 @@ final class ShopEconomics {
 			'from' => $from,
 			'to'   => $to,
 		];
+
+		$self->cancelled = $queries->cancelled_by_item( $from, $to, array_keys( $skip ) );
 		return $self;
+	}
+
+	/**
+	 * Percent of the money ordered for this product that was cancelled, accounts that only ever cancel left out.
+	 *
+	 * @return float|null null = under MIN_ORDERS orders, too few to say.
+	 */
+	public function cancel_percent( int $item_id ): ?float {
+		$row = $this->cancelled[ $item_id ] ?? [];
+		return ( $row['orders'] ?? 0 ) >= self::MIN_ORDERS && $row['revenue'] > 0 ? round( $row['cancelled_revenue'] * 100 / $row['revenue'], 1 ) : null;
 	}
 
 	/**

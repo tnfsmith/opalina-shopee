@@ -2,6 +2,31 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.27.0] – beta
+
+Viết lại **Shopee Sync → Quảng cáo → tab Đề xuất**: plugin tự tính số đo và kết luận trước, AI phân tích theo từng bước, plugin đối chiếu lại và bắt AI sửa chỗ sai.
+
+### Added
+
+- **Sản phẩm chủ lực.** Chọn từ 1 tới 8 món shop muốn dồn sức. AI tra giá thị trường của các món này trước, rồi trả lời từng món: đáng đẩy chưa, làm gì, mốc sau 30 ngày. Chưa chọn thì AI đề xuất.
+- **Đo lường từng chiến dịch.** Mỗi chiến dịch đang chạy, chờ chạy hay tạm dừng có bảng số: ROAS với mức hòa vốn, tiền quảng cáo mỗi đơn với mức tối đa được phép, tỷ lệ bấm và tỷ lệ mua so với cả shop, phần ngân sách đã dùng, tỷ lệ hủy của món đó. Ghi rõ số liệu đã đủ để kết luận chưa, còn thiếu gì.
+- **Phiếu cài đặt cho món nên chạy.** Loại chiến dịch, cách đặt giá thầu, ngân sách, ROAS mục tiêu, ngày chạy, việc phải làm trước, khách mục tiêu, từ khóa, ảnh bìa; mốc phải đạt ở ngày 3, 7, 14 và khi nào dừng; các bước mở bằng tay trong Kênh Người Bán.
+- **Lịch việc theo ngày.** Việc làm ngay, việc chuẩn bị trong tuần, ngày bắt đầu, ngày xem lại, ngày chấm kết quả của mọi chiến dịch gộp vào một bảng.
+- **Khách mục tiêu và cách tiếp cận.** Từng nhóm khách: mua gì, lo gì, tiếp cận bằng cách nào, món nào hợp.
+- **Thị trường và đối thủ.** Bảng giá món tương tự cạnh giá của shop, có đường dẫn nguồn; mục **Chưa tìm thấy trên web** ghi điều chưa tra được.
+- **Từ khóa người mua tìm trên Shopee** (lượt tìm mỗi tháng, giá thầu gợi ý) của các món đang xét, lấy từ API của Shopee.
+- Nghiên cứu nâng cao (Tavily) có thêm câu hỏi về khách mua trang sức: ai mua, vì sao, lo gì.
+- Khi đang phân tích, thanh trên cùng ghi đang ở bước mấy trên bốn.
+
+### Changed
+
+- **AI phân tích bốn bước thay vì một lần hỏi:** (1) đọc kết quả tìm web và báo cáo Tavily, rút ra ý có nguồn; (2) đánh giá từng chiến dịch, tìm gốc rễ; (3) chọn món, khách, cài đặt, kế hoạch; (4) sửa những chỗ plugin thấy sai. Bước nào hỏng thì lần sau làm tiếp từ bước đó.
+- **Plugin tính trước, AI không tự tính.** Kết luận lãi, lỗ, chưa đủ số của từng chiến dịch do plugin tính từ số của Shopee; AI chỉ được chọn trong những hướng hợp với kết luận đó.
+- **Chặn số bịa.** Căn cứ phải trỏ tới số có thật; mốc ROAS, ngân sách, ngày phải khớp dữ liệu; giá thị trường phải có trong trang đã đọc; nguồn phải là trang công cụ tìm đã trả về. Sai thì AI phải sửa; sửa rồi vẫn sai thì plugin bỏ hoặc thay bằng số của plugin và ghi rõ trên trang.
+- Chiến dịch AI bỏ sót được plugin kết luận từ số liệu, gắn nhãn **Quy tắc**.
+- Ngân sách đề xuất không dưới 100.000 ₫ mỗi ngày (mức thấp nhất của Shopee từ 05/01/2026). ROAS mục tiêu gợi ý bằng hòa vốn chia 0,8, vì GMV Max thường chỉ đạt 80–120% mục tiêu.
+- Hermes nộp bài qua cùng bộ kiểm tra; công cụ `submit_analysis` nhận thêm các phần mới và trả về danh sách chỗ chưa khớp số liệu.
+
 ## [0.26.0] – beta
 
 Tải bảng giá sản phẩm Shopee ra Excel, và ghi phiên bản plugin ở đầu mọi trang.

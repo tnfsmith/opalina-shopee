@@ -416,8 +416,7 @@ final class Scheduler {
 				if ( function_exists( 'set_time_limit' ) ) {
 					set_time_limit( AdsAdvisor::longest( $this->plugin ) + 120 );
 				}
-				AdsAdvisor::run( $this->plugin, time() );
-				return true;
+				return AdsAdvisor::run( $this->plugin, time() );
 			case self::H_WAYBILLS:
 				if ( ! $this->plugin->settings()->get( 'waybills' ) ) {
 					return true;

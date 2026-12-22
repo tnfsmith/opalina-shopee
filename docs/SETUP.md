@@ -553,7 +553,7 @@ Trang **Shopee Sync → Quảng cáo** lấy số liệu Dịch vụ Hiển th�
 | Tổng quan | Đã tiêu, doanh số, ROAS, tiền mỗi đơn, số dư còn mấy ngày; biểu đồ theo ngày và theo giờ |
 | Chiến dịch | Mọi chiến dịch, cái tốn tiền nhất trước. Bấm vào xem chi tiết, từ khóa, và lịch sử thay đổi ngân sách, ROAS |
 | Sản phẩm | Sản phẩm nào ăn tiền quảng cáo, ra bao nhiêu đơn; số của GMV Max toàn shop theo từng sản phẩm |
-| Đề xuất (từ 0.20.0) | Phân tích và đề xuất của AI hoặc Hermes, sản phẩm nên chạy, kết quả các đề xuất đã làm |
+| Đề xuất (từ 0.20.0, viết lại ở 0.27.0) | Việc cần làm theo ngày, sản phẩm chủ lực, đánh giá từng chiến dịch, món nên chạy và cách cài đặt, khách mục tiêu, thị trường, kết quả các đề xuất đã làm |
 | Sự kiện (từ 0.20.0) | Khuyến mãi của Shopee và của shop, có cần chạy quảng cáo trong lúc đó không, dịp sắp tới |
 | Từng tháng (từ 0.20.0) | Quảng cáo cạnh cả shop trong 24 tháng, nhập báo cáo cũ |
 | Giá vốn (từ 0.19.0) | Khung nhập giá vốn theo nhóm hàng, và kiểm tra lại từng sản phẩm |
@@ -614,13 +614,26 @@ Tiền Shopee thực trả và tỷ lệ hủy lấy từ đơn thật của sho
 
 Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang chọn. Chưa tính thuế trên tiền nạp quảng cáo, nếu có.
 
-### 19.3. AI phân tích và đề xuất (từ 0.20.0)
+### 19.3. AI phân tích và đề xuất (từ 0.20.0, viết lại ở 0.27.0)
 
-1. Nhập giá vốn trước (mục 19.1). Không có giá vốn thì AI chỉ nói được ROAS, không nói được lãi lỗ.
-2. Mở **Quảng cáo → Đề xuất**, bấm **Phân tích ngay**. Thường mất 1–5 phút.
-3. Muốn chạy tự động thì bật **AI phân tích** ở tab Thiết lập: mỗi sáng sau 6 giờ, một lần, khi số liệu trong ngày đã về đủ. Có đề xuất mới thì plugin báo qua email.
+1. Nhập giá vốn trước (mục 19.1). Chưa có giá vốn thì mức hòa vốn chỉ là mức thấp nhất (coi giá vốn bằng 0): plugin chỉ chắc được chiến dịch nào lỗ, chưa chắc được chiến dịch nào lãi.
+2. Mở **Shopee Sync → Quảng cáo → tab Đề xuất**, khung **Sản phẩm chủ lực**, chọn 1 tới 8 món shop muốn dồn sức rồi lưu. Không chọn thì AI tự đề xuất.
+3. Bấm **Phân tích ngay**. Thường mất 3–10 phút, thanh trên cùng ghi đang ở bước mấy.
+4. Muốn chạy tự động thì bật **AI phân tích** ở tab Thiết lập: mỗi sáng sau 6 giờ, một lần, khi số liệu trong ngày đã về đủ. Có đề xuất mới thì plugin báo qua email.
 
-Trang Đề xuất xếp theo thứ tự đọc: tóm tắt của AI, khung **Đề xuất chờ quyết định** (mỗi dòng một việc, kèm số lượng, bấm để tới thẻ chi tiết), các thẻ đề xuất, rồi **Phân tích chi tiết** (gốc rễ, từng chiến dịch, trang bán, thị trường, các dịp). Mỗi thẻ ghi thứ tự, viền màu theo loại việc (vàng: tạm dừng; xanh lá: chạy lại, mở mới; xanh dương: đổi ngân sách, ROAS; xám: việc cần làm), bảng thông số hiện tại và đề xuất, **Vì sao**, **Các bước**, **Căn cứ**, **Rủi ro**. Căn cứ là số plugin tự tra trong dữ liệu theo chỗ AI chỉ ra. Số nào trong lời giải thích không thấy trong dữ liệu thì có cảnh báo.
+**Bốn bước phân tích**
+
+| Bước | Làm gì |
+|---|---|
+| Trước khi hỏi AI | Plugin tính sẵn từ số của Shopee: ROAS và mức hòa vốn từng chiến dịch, tiền mỗi đơn với mức tối đa được phép, tỷ lệ bấm và tỷ lệ mua so với cả shop, phần ngân sách đã dùng, tỷ lệ hủy, số liệu đủ hay chưa, và những hướng xử lý hợp với số đó |
+| 1. Đọc thị trường | AI đọc kết quả tìm web và báo cáo Tavily, rút ra giá món tương tự, nhu cầu, khách mua. Ý không có nguồn, giá không có trong trang nào thì plugin bỏ. Chưa bật nguồn web nào thì bỏ qua bước này |
+| 2. Đánh giá từng chiến dịch | Đang chạy, chờ chạy, tạm dừng đều có nhận định; tìm gốc rễ |
+| 3. Lập kế hoạch | Món chủ lực, món nên chạy và cài đặt, khách mục tiêu, thị trường, các dịp |
+| 4. Đối chiếu | Plugin so từng căn cứ, mốc ROAS, ngân sách, ngày với dữ liệu, gửi chỗ sai cho AI sửa một lượt. Chỗ nào vẫn sai thì plugin thay bằng số của mình và ghi rõ |
+
+**Trang Đề xuất, từ trên xuống:** kết luận và gốc rễ; **Việc cần làm** (đề xuất chờ quyết định, rồi lịch việc theo ngày); **Sản phẩm chủ lực**; **Đánh giá từng chiến dịch**; **Nên chạy quảng cáo sản phẩm nào** (mỗi món một phiếu cài đặt); các thẻ đề xuất; **Khách mục tiêu**; **Thị trường và đối thủ**; **Phân tích chi tiết**. Nhãn **AI** là nhận định của AI, nhãn **Quy tắc** là plugin tự kết luận từ số liệu.
+
+Mỗi thẻ đề xuất ghi thứ tự, viền màu theo loại việc (vàng: tạm dừng; xanh lá: chạy lại, mở mới; xanh dương: đổi ngân sách, ROAS; xám: việc cần làm), bảng thông số hiện tại và đề xuất, **Vì sao**, **Các bước**, **Căn cứ**, **Rủi ro**. Căn cứ là số plugin tự tra trong dữ liệu theo chỗ AI chỉ ra. Số nào trong lời giải thích không thấy trong dữ liệu thì có cảnh báo.
 
 Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối bản phân tích:
 
@@ -629,13 +642,16 @@ Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối b�
 | Đổi ngân sách, ROAS tối đa 20% mỗi lần; cách nhau ít nhất 7 ngày | Khuyến nghị của Shopee, đổi nhiều là máy học lại |
 | Không chỉnh chiến dịch trong 7 ngày học (tạm dừng thì được, có nhắc) | Số liệu chưa ổn định |
 | ROAS mục tiêu không dưới hòa vốn, không quá 125% mức cao nhất Shopee gợi ý | Dưới là lỗ, quá cao thì quảng cáo không hiện |
+| Ngân sách từ 100.000 ₫ mỗi ngày | Mức thấp nhất của Shopee từ 05/01/2026 |
 | Không tăng tiền cho chiến dịch đang lỗ | – |
 | Không vượt hạn mức ở tab Thiết lập | – |
 | Không mở chiến dịch cho món đã có chiến dịch đang chạy hoặc tạm dừng | Tự giành khách của mình |
+| Không mở chiến dịch cho món plugin xếp **Chưa chạy vội** hoặc **Không chạy** | Số liệu cho thấy dễ lỗ: hòa vốn quá cao, điểm thấp, hết hàng |
+| Hẹn ngày bắt đầu thì phải có ngày kết thúc | Không có ngày kết thúc thì Shopee cho chạy ngay hôm duyệt |
 
 Đề xuất quá 3 ngày chưa quyết định thì hết hạn. Bài phân tích mới thay các đề xuất chưa quyết định của bài cũ.
 
-AI nhận số liệu quảng cáo cả đời từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi, trang bán trên Shopee, và kết quả tìm kiếm web nếu bật (mục 19.8 và 19.9). **Không** nhận đơn hàng hay thông tin người mua. Sửa lời dặn ở Cấu hình AI → Sửa lời dặn → **Phân tích quảng cáo**. WP-CLI: `wp opalina-shopee sync ads-advice`.
+AI nhận số liệu quảng cáo cả đời từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi, trang bán trên Shopee, và kết quả tìm kiếm web nếu bật (mục 19.8 và 19.9). **Không** nhận đơn hàng hay thông tin người mua. Sửa lời dặn ở **Shopee Sync → Cấu hình AI → Sửa lời dặn → Phân tích quảng cáo**; lời dặn đã sửa từ bản trước 0.27.0 nên trả về mặc định, vì bản mới dặn theo bốn bước. WP-CLI: `wp opalina-shopee sync ads-advice`.
 
 ### 19.4. Ghi lên Dịch vụ Hiển thị Shopee (từ 0.20.0)
 
@@ -685,7 +701,7 @@ Hermes đọc được mọi thứ AI của plugin đọc, thêm số từng ng�
 | `get_dossier` | Toàn bộ hồ sơ, hoặc từng phần |
 | `get_daily`, `get_hourly`, `get_sales` | Số chi tiết trong khoảng ngày bất kỳ, tối đa 800 ngày |
 | `get_history` | Phân tích cũ, đề xuất cũ và kết quả |
-| `submit_analysis` | Nộp đề xuất; trả về cái nào bị loại và vì sao |
+| `submit_analysis` | Nộp bài; trả về đề xuất nào bị loại, chỗ nào không khớp số liệu (`problems`) để sửa rồi nộp lại |
 
 - Khóa này khác khóa của bot kế toán: không đọc được báo cáo kế toán, và khóa bot kế toán không vào được đây.
 - Hermes không có công cụ nào để sửa quảng cáo. Đề xuất của Hermes đi qua đúng các quy tắc ở 19.3 và chờ người duyệt.
@@ -716,7 +732,7 @@ Shopee không có API cho biết các chương trình đang mở đăng ký, nê
 2. Mở **Shopee Sync → Cấu hình AI**, ô **Tra cứu thị trường**, nhập tên công cụ, ví dụ `tavily`, hoặc tên combo đã tạo trong 9Router. Bấm **Lưu và kiểm tra**.
 3. Mở **Shopee Sync → Quảng cáo → Đề xuất**, bấm **Phân tích ngay**.
 
-Plugin dùng cùng khóa 9Router của Cấu hình AI, gọi `/v1/search`. Mỗi ngày tìm một lần, tối đa 11 câu: giá của tối đa 4 sản phẩm (những món tốn tiền quảng cáo nhất, rồi món điểm cao), xu hướng trang sức năm nay, năm sau và 2 dòng hàng bán nhiều nhất, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Câu tìm chỉ có tên sản phẩm và từ khóa thị trường; trang của chính shop bị bỏ. Giá lấy từ đoạn trích của kết quả tìm, nên chỉ để tham khảo. Nguồn AI dẫn chỉ giữ được khi đúng là trang công cụ tìm đã trả về. Hermes đọc được kết quả tìm của ngày hôm đó qua `get_dossier` (phần `market`).
+Plugin dùng cùng khóa 9Router của Cấu hình AI, gọi `/v1/search`. Mỗi ngày tìm một lần, tối đa 11 câu: giá của tối đa 4 sản phẩm (món chủ lực trước, rồi món tốn tiền quảng cáo nhất, rồi món điểm cao), xu hướng trang sức năm nay, năm sau và 2 dòng hàng bán nhiều nhất, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Câu tìm chỉ có tên sản phẩm và từ khóa thị trường; trang của chính shop bị bỏ. Giá lấy từ đoạn trích của kết quả tìm, nên chỉ để tham khảo. Nguồn AI dẫn chỉ giữ được khi đúng là trang công cụ tìm đã trả về. Hermes đọc được kết quả tìm của ngày hôm đó qua `get_dossier` (phần `market`).
 
 **Điểm "nên chạy quảng cáo"** ở bảng Sản phẩm nên chạy bắt đầu từ 50 rồi cộng trừ theo từng lý do, ghi ngay trong bảng:
 
@@ -778,6 +794,6 @@ Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm ti�
 
 Cách nào cũng vậy: Tavily từ chối khóa (hết credit, gọi quá dày, khóa sai) thì chuyển ngay sang khóa kế tiếp trong cùng lần, khóa bị từ chối 6 giờ sau mới được thử trước các khóa khác. Nhật ký ghi khóa nào bị từ chối, khóa nào viết báo cáo (chỉ bằng 4 ký tự cuối). Credit chỉ cộng dồn khi các khóa thuộc **các tài khoản Tavily khác nhau**; nhiều khóa của cùng một tài khoản dùng chung credit của tài khoản đó. Trong wp-config.php: `define( 'OPL_SHOPEE_TAVILY_KEY', 'tvly-aaa,tvly-bbb' );`.
 
-Câu hỏi gửi Tavily có tên rút gọn của tối đa 6 sản phẩm (những món tốn tiền quảng cáo nhất, rồi món điểm cao) cùng giá đang bán, các dòng hàng chính, năm nay và năm sau, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Không có tên shop, đơn hàng hay người mua. Báo cáo hiện ở tab Đề xuất, dưới phần Thị trường trang sức, bấm để mở; danh sách nguồn đánh số đúng như số [n] trong báo cáo. Lỗi (hết credit, khóa sai) thì 6 giờ sau mới thử lại. Hermes đọc được báo cáo trong tuần qua `get_dossier` (phần `market.research`).
+Câu hỏi gửi Tavily có tên rút gọn của tối đa 6 sản phẩm (món chủ lực trước, rồi món tốn tiền quảng cáo nhất, rồi món điểm cao) cùng giá đang bán, các dòng hàng chính, năm nay và năm sau, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Không có tên shop, đơn hàng hay người mua. Báo cáo hiện ở tab Đề xuất, trong khung Thị trường và đối thủ, bấm để mở; danh sách nguồn đánh số đúng như số [n] trong báo cáo. Lỗi (hết credit, khóa sai) thì 6 giờ sau mới thử lại. Hermes đọc được báo cáo trong tuần qua `get_dossier` (phần `market.research`).
 
 **Điểm "nên chạy" tính theo hàng bán thật.** Shopee tính cho quảng cáo mọi đơn đặt trong vài ngày sau lượt bấm, kể cả đơn mua món khác và đơn bị hủy sau đó. Khi số đơn quảng cáo báo nhiều hơn số món chính món đó bán được cùng kỳ (không tính đơn hủy), plugin thu số đơn, ROAS và tỷ lệ mua lại theo tỷ lệ đó rồi mới chấm, và ghi rõ trong bảng.

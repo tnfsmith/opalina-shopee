@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Ads\AdsImport;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsPromos;
 use Opalina\ShopeeSync\Ads\AdsProse;
+use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Ads\ListingAudit;
@@ -592,6 +593,7 @@ final class AdsAdviceTest extends TestCase {
 		);
 		$this->assertSame( [ 'tên ngắn (8 ký tự, Shopee cho tới 120)', 'ít ảnh (2/9)', 'chưa có video', 'mô tả ngắn (3 ký tự)', 'thiếu thuộc tính (0 mục có giá trị)' ], $thin['problems'] );
 		$this->assertSame( 'Đẹp', $thin['description_start'] );
+		$this->assertNull( ListingAudit::read( [] ), 'Chưa lấy được chi tiết thì không phải là trang sơ sài.' );
 	}
 
 	public function test_a_long_dossier_is_shortened_to_fit(): void {
@@ -689,7 +691,7 @@ final class AdsAdviceTest extends TestCase {
 
 	public function test_a_plan_for_each_campaign(): void {
 		$dossier = self::dossier();
-		$rows    = AdsAdvisor::campaign_reviews(
+		$rows    = AdsReport::campaign_reviews(
 			[
 				[
 					'campaign_id' => 2,
@@ -726,15 +728,15 @@ final class AdsAdviceTest extends TestCase {
 		$this->assertSame( '', $rows[1]['check_on'], 'Ngày không đúng dạng YYYY-MM-DD thì bỏ.' );
 		$this->assertSame( '', $rows[1]['do'] );
 
-		$this->assertSame( 'off', AdsAdvisor::verdict( 'giữ nghỉ' ) );
-		$this->assertSame( 'stop', AdsAdvisor::verdict( 'Tạm dừng' ) );
-		$this->assertSame( 'more', AdsAdvisor::verdict( 'thêm tiền' ) );
-		$this->assertSame( 'fix', AdsAdvisor::verdict( 'sửa' ) );
-		$this->assertSame( '', AdsAdvisor::verdict( 'không rõ' ) );
+		$this->assertSame( 'off', AdsReport::verdict( 'giữ nghỉ' ) );
+		$this->assertSame( 'stop', AdsReport::verdict( 'Tạm dừng' ) );
+		$this->assertSame( 'more', AdsReport::verdict( 'thêm tiền' ) );
+		$this->assertSame( 'fix', AdsReport::verdict( 'sửa' ) );
+		$this->assertSame( '', AdsReport::verdict( 'không rõ' ) );
 	}
 
 	public function test_what_to_advertise_next(): void {
-		$rows = AdsAdvisor::next_ads(
+		$rows = AdsReport::next_ads(
 			[
 				[
 					'item_id'   => 904,
@@ -774,13 +776,13 @@ final class AdsAdviceTest extends TestCase {
 		$this->assertSame( 'Dây chuyền ngọc trai', $rows[0]['name'] );
 		$this->assertNotEmpty( $rows[0]['evidence'] );
 		$this->assertSame( 'skip', $rows[1]['decision'] );
-		$this->assertSame( 'fix', AdsAdvisor::decision( 'Sửa trang rồi chạy' ) );
-		$this->assertSame( 'wait', AdsAdvisor::decision( 'chờ dịp 8/3' ) );
+		$this->assertSame( 'fix', AdsReport::decision( 'Sửa trang rồi chạy' ) );
+		$this->assertSame( 'wait', AdsReport::decision( 'chờ dịp 8/3' ) );
 	}
 
 	public function test_the_shop_from_several_sides(): void {
 		$web  = [ 'https://example.vn/gia' => 'Giá nhẫn' ];
-		$rows = AdsAdvisor::angles(
+		$rows = AdsReport::angles(
 			[
 				[
 					'angle'    => 'cancel',
@@ -820,7 +822,7 @@ final class AdsAdviceTest extends TestCase {
 		foreach ( [ '"next_ads"', '"angles"', '"check_on"', '"watch"' ] as $part ) {
 			$this->assertStringContainsString( $part, $text );
 		}
-		foreach ( array_keys( AdsAdvisor::ANGLES ) as $angle ) {
+		foreach ( array_keys( AdsReport::ANGLES ) as $angle ) {
 			$this->assertStringContainsString( $angle, $text );
 		}
 	}

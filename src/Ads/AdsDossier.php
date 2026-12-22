@@ -28,7 +28,7 @@ defined( 'ABSPATH' ) || exit;
 final class AdsDossier {
 
 	/** Các phần, theo thứ tự trong hồ sơ. */
-	const SECTIONS = [ 'date', 'coverage', 'limits', 'account', 'shop', 'lines', 'campaigns', 'products', 'months', 'weekdays', 'hours', 'sale_days', 'events', 'advice' ];
+	const SECTIONS = [ 'date', 'coverage', 'limits', 'account', 'flagships', 'shop', 'lines', 'campaigns', 'products', 'months', 'weekdays', 'hours', 'sale_days', 'events', 'advice' ];
 
 	/** Kỳ số liệu: tên => [ số ngày trước hôm nay của ngày đầu, của ngày cuối ]. */
 	const WINDOWS = [
@@ -122,8 +122,20 @@ final class AdsDossier {
 		}
 		$sums['all'] = $this->ads->totals( $this->shop_id, $this->first(), $this->today );
 		$promos      = AdsPromos::between( $this->shop_id, $this->now - 180 * DAY_IN_SECONDS, $this->now + 45 * DAY_IN_SECONDS );
-		$goods       = $this->ads->goods( $this->shop_id, array_map( [ AdsReview::class, 'item' ], array_values( $campaigns ) ) );
+		$focus       = AdsFocus::ids( $this->shop_id );
+		$goods       = $this->ads->goods( $this->shop_id, array_merge( array_map( [ AdsReview::class, 'item' ], array_values( $campaigns ) ), $focus ) );
 		$products    = $this->products( $goods, $campaigns, $sums, $promos );
+		$rows        = $this->campaigns( $campaigns, $sums, $promos, $goods );
+		$limits      = $this->limits();
+		$shop        = $this->shop( $sums );
+
+		$shop['benchmark'] = AdsDiagnosis::benchmark( $shop );
+		foreach ( $rows as $id => $row ) {
+			$rows[ $id ]['check'] = AdsDiagnosis::campaign( $row, $products[ $row['item_id'] ?? 0 ] ?? [], $shop, $this->today );
+		}
+		foreach ( $products as $id => $product ) {
+			$products[ $id ]['plan'] = AdsDiagnosis::plan( $product, $rows, $shop, $limits );
+		}
 		return [
 			'date'      => $this->today,
 			'coverage'  => [
@@ -131,11 +143,12 @@ final class AdsDossier {
 				'to'        => '' !== $cover['to'] ? $cover['to'] : $this->today,
 				'closed_to' => $this->ago( AdsVerdict::CLOSED_TO ),
 			],
-			'limits'    => $this->limits(),
+			'limits'    => $limits,
 			'account'   => $this->account( $sums['d7'][ AdsRepository::SHOP ] ?? [], $campaigns ),
-			'shop'      => $this->shop( $sums ),
+			'flagships' => $this->flagships( $focus, $goods ),
+			'shop'      => $shop,
 			'lines'     => $this->lines( $products ),
-			'campaigns' => $this->campaigns( $campaigns, $sums, $promos, $goods ),
+			'campaigns' => $rows,
 			'products'  => $products,
 			'months'    => $this->months(),
 			'weekdays'  => $this->weekdays(),
@@ -161,6 +174,7 @@ final class AdsDossier {
 		$out = [
 			'max_change_percent' => AdviceGuard::MAX_CHANGE,
 			'learning_days'      => AdsVerdict::LEARNING_DAYS,
+			'shopee_budget_min'  => AdsDiagnosis::MIN_BUDGET,
 		];
 		foreach ( AdviceGuard::limits( $this->settings ) as $name => $value ) {
 			if ( $value > 0 ) {
@@ -183,6 +197,7 @@ final class AdsDossier {
 			$budget += 'ongoing' === $campaign['status'] ? (int) $campaign['budget'] : 0;
 		}
 		$month = $this->ads->totals( $this->shop_id, substr( $this->today, 0, 8 ) . '01', $this->today );
+		$cap   = AdviceGuard::limits( $this->settings )['day_cap'];
 		return [
 			'balance'                 => self::dong( $balance ),
 			'days_left'               => $daily > 0 ? (int) floor( $balance / $daily ) : null,
@@ -191,7 +206,27 @@ final class AdsDossier {
 			'shop_wide_gmv_max'       => ! empty( $this->state['gmv_max'] ),
 			'spent_this_month'        => self::dong( $month[ AdsRepository::SHOP ]['expense'] ?? 0 ),
 			'daily_budget_of_all_ads' => self::dong( $budget ),
-		];
+		] + ( $cap > 0 ? [ 'room_per_day' => max( 0, $cap - self::dong( $budget ) ) ] : [] );
+	}
+
+	/**
+	 * The products the owner chose to push.
+	 *
+	 * @param int[]                          $ids   AdsFocus::ids().
+	 * @param array<int,array<string,mixed>> $goods AdsRepository::goods().
+	 * @return array<int,array{item_id:int,name:string}>
+	 */
+	private function flagships( array $ids, array $goods ): array {
+		$out = [];
+		foreach ( $ids as $id ) {
+			if ( isset( $goods[ $id ] ) ) {
+				$out[] = [
+					'item_id' => $id,
+					'name'    => (string) $goods[ $id ]['item_name'],
+				];
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -402,9 +437,10 @@ final class AdsDossier {
 			}
 		}
 		$older  = $this->ads->period_items( $this->shop_id );
+		$focus  = array_flip( AdsFocus::ids( $this->shop_id ) );
 		$chosen = [];
 		foreach ( array_keys( $goods ) as $id ) {
-			if ( count( $chosen ) < self::MAX_PRODUCTS || ! empty( $ids[ $id ] ) ) {
+			if ( count( $chosen ) < self::MAX_PRODUCTS || ! empty( $ids[ $id ] ) || isset( $focus[ $id ] ) ) {
 				$chosen[] = (int) $id;
 			}
 		}
@@ -420,9 +456,10 @@ final class AdsDossier {
 		$options = $this->options();
 		$tags    = is_array( $this->extras['tags'] ?? null ) ? $this->extras['tags'] : [];
 		$hints   = is_array( $this->extras['hints'] ?? null ) ? $this->extras['hints'] : [];
+		$words   = is_array( $this->extras['words'] ?? null ) ? $this->extras['words'] : [];
 		$out     = [];
 		foreach ( $goods as $id => $row ) {
-			if ( count( $out ) >= self::MAX_PRODUCTS && empty( $ids[ $id ] ) ) {
+			if ( count( $out ) >= self::MAX_PRODUCTS && empty( $ids[ $id ] ) && ! isset( $focus[ $id ] ) ) {
 				continue;
 			}
 			$margin  = $this->economics->margin( $id );
@@ -431,11 +468,14 @@ final class AdsDossier {
 			$entry   = self::known(
 				[
 					'name'              => (string) $row['item_name'],
+					'flagship'          => isset( $focus[ $id ] ) ? true : null,
 					'on_sale'           => 'NORMAL' === $row['item_status'] ? null : false,
 					'line'              => implode( ', ', $kinds['lines'] ),
 					'kind'              => $kinds['group'],
 					'price_min'         => null === $row['price_min'] ? null : self::dong( $row['price_min'] ),
 					'price_max'         => null === $row['price_max'] ? null : self::dong( $row['price_max'] ),
+					'price_sold'        => $this->economics->price( $id ) > 0 ? self::dong( $this->economics->price( $id ) ) : null,
+					'days_on_shopee'    => empty( $row['create_time'] ) ? null : max( 0, intdiv( $this->now - (int) $row['create_time'], DAY_IN_SECONDS ) ),
 					'stock'             => null === $row['stock_total'] ? null : (int) $row['stock_total'],
 					'sold_28'           => $sold28[ $id ]['units'] ?? 0,
 					'sold_90'           => $sold90[ $id ]['units'] ?? 0,
@@ -449,6 +489,7 @@ final class AdsDossier {
 					'target_roas'       => self::even( $margin, ShopEconomics::TARGET ),
 					'profit_unknown'    => '' !== $missing ? $missing : null,
 					'loses_without_ads' => null !== $margin && $margin <= 0 ? true : null,
+					'cancel_percent'    => $this->economics->cancel_percent( $id ),
 					'campaigns'         => $ids[ $id ] ?? null,
 					'shopee_tags'       => ! empty( $tags[ $id ] ) ? $tags[ $id ] : null,
 					'shopee_roas'       => ! empty( $hints[ $id ]['roas'] ) ? array_filter( (array) $hints[ $id ]['roas'] ) : null,
@@ -472,6 +513,10 @@ final class AdsDossier {
 			}
 			if ( isset( $pages[ $id ] ) ) {
 				$entry['listing'] = $pages[ $id ];
+			}
+			$search = AdsKeywords::section( (array) ( $words[ $id ]['rows'] ?? [] ), (string) $row['item_name'] );
+			if ( $search ) {
+				$entry['search'] = $search;
 			}
 			$entry['fit'] = AdsFit::score( $entry, $context );
 			$out[ $id ]   = $entry;

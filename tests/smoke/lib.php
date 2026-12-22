@@ -13,11 +13,26 @@ if ( 'opl-smoke' !== DB_NAME ) {
 /** Thay cho exit sau wp_safe_redirect(). */
 final class Opl_Smoke_Redirect extends Exception {}
 
+/** A wrong result does not stop the test, so one run shows every wrong thing; opl_smoke_done() fails at the end. */
 function opl_smoke_is( $expected, $actual, string $what ): void {
-	if ( $expected !== $actual ) {
-		WP_CLI::error( $what . ': cần ' . var_export( $expected, true ) . ', được ' . var_export( $actual, true ) );
+	if ( $expected === $actual ) {
+		WP_CLI::log( 'ok  ' . $what );
+		return;
 	}
-	WP_CLI::log( 'ok  ' . $what );
+	$GLOBALS['opl_smoke_wrong'][] = $what;
+	WP_CLI::warning( 'SAI ' . $what . ': cần ' . var_export( $expected, true ) . ', được ' . var_export( $actual, true ) );
+	if ( count( $GLOBALS['opl_smoke_wrong'] ) >= 25 ) {
+		WP_CLI::error( 'Quá nhiều chỗ sai, dừng bài thử.' );
+	}
+}
+
+/** The last line of every smoke test. */
+function opl_smoke_done( string $message ): void {
+	$wrong = (array) ( $GLOBALS['opl_smoke_wrong'] ?? [] );
+	if ( $wrong ) {
+		WP_CLI::error( count( $wrong ) . ' chỗ sai: ' . implode( '; ', $wrong ) );
+	}
+	WP_CLI::success( $message );
 }
 
 /** Press a button of the admin page. */

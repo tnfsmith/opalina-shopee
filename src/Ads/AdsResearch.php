@@ -59,6 +59,7 @@ final class AdsResearch {
 	/** Các phần của báo cáo => tên cho người đọc. */
 	const PARTS = [
 		'competitor_prices' => 'Giá đối thủ',
+		'buyers'            => 'Khách mua',
 		'trends_now'        => 'Xu hướng năm nay',
 		'trends_next_year'  => 'Dự báo năm sau',
 		'events'            => 'Các dịp sắp tới',
@@ -300,20 +301,21 @@ final class AdsResearch {
 		if ( $items ) {
 			$out .= "\n\n1. Giá đối thủ: với từng món dưới đây, món tương tự trên Shopee Việt Nam (và Lazada, TikTok Shop nếu có) đang bán khoảng bao nhiêu, mức giá phổ biến nhất, và các shop bán chạy làm gì khác (ảnh, video, số đánh giá, quà tặng, miễn phí vận chuyển):\n" . implode( "\n", $items );
 		}
-		$out .= "\n\n2. Xu hướng trang sức nữ ở Việt Nam năm " . $year . ': chất liệu, kiểu dáng, loại đá, khoảng giá bán chạy, cách khách chọn mua trên sàn.';
-		$out .= "\n\n3. Dự báo xu hướng trang sức năm " . ( $year + 1 ) . ' ở Việt Nam và khu vực.';
+		$out .= "\n\n2. Khách mua các món trên trên sàn: nhóm khách nào (tuổi, mua cho mình hay tặng ai, dịp nào), họ gõ từ gì để tìm, lo điều gì trước khi mua (bạc thật, giấy kiểm định, xỉn màu, kích cỡ, đổi trả), xem gì để quyết định, thấy quảng cáo nào thì bấm.";
+		$out .= "\n\n3. Xu hướng trang sức nữ ở Việt Nam năm " . $year . ': chất liệu, kiểu dáng, loại đá, khoảng giá bán chạy, cách khách chọn mua trên sàn.';
+		$out .= "\n\n4. Dự báo xu hướng trang sức năm " . ( $year + 1 ) . ' ở Việt Nam và khu vực.';
 		$days = [];
 		foreach ( AdsMarket::coming( $dossier ) as $event ) {
 			$days[] = $event['name'] . ' (' . AdsEvidence::date( $event['day'] ) . ')';
 		}
 		if ( $days ) {
-			$out .= "\n\n4. Các dịp sắp tới: " . implode( ', ', $days ) . '. Với từng dịp: người Việt hay mua trang sức gì, khoảng giá, Shopee thường có chương trình gì, nên bắt đầu quảng cáo từ ngày nào.';
+			$out .= "\n\n5. Các dịp sắp tới: " . implode( ', ', $days ) . '. Với từng dịp: người Việt hay mua trang sức gì, khoảng giá, Shopee thường có chương trình gì, nên bắt đầu quảng cáo từ ngày nào.';
 		}
 		return $out;
 	}
 
 	/**
-	 * Shape of the report: four parts in plain text, each with its source numbers.
+	 * Shape of the report: five parts in plain text, each with its source numbers.
 	 *
 	 * @return array<string,mixed>
 	 */
@@ -327,11 +329,12 @@ final class AdsResearch {
 		return [
 			'properties' => [
 				'competitor_prices' => $part( 'Giá đối thủ của từng món trong câu hỏi: khoảng giá, mức phổ biến, shop bán chạy làm gì khác.' ),
+				'buyers'            => $part( 'Khách mua: nhóm nào mua, mua cho ai và dịp nào, lo điều gì, gõ từ gì để tìm, xem gì để quyết định.' ),
 				'trends_now'        => $part( 'Xu hướng trang sức nữ ở Việt Nam năm nay.' ),
 				'trends_next_year'  => $part( 'Dự báo xu hướng trang sức năm sau.' ),
 				'events'            => $part( 'Từng dịp sắp tới: món nên bán, khoảng giá, chương trình của Shopee, ngày nên bắt đầu quảng cáo.' ),
 			],
-			'required'   => [ 'competitor_prices', 'trends_now', 'trends_next_year', 'events' ],
+			'required'   => [ 'competitor_prices', 'buyers', 'trends_now', 'trends_next_year', 'events' ],
 		];
 	}
 

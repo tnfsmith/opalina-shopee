@@ -163,7 +163,9 @@ final class AdviceGuard {
 		if ( $budget === $before ) {
 			return self::answer( 'Ngân sách mới giống ngân sách cũ.' );
 		}
-		if ( self::too_far( $before, $budget, self::BUDGET_STEP ) ) {
+		// Ngân sách cũ dưới mức thấp nhất của Shopee thì chỉ còn cách nâng thẳng lên mức đó.
+		$lift = $before < $budget && $budget === (int) ( $dossier['limits']['shopee_budget_min'] ?? 0 );
+		if ( ! $lift && self::too_far( $before, $budget, self::BUDGET_STEP ) ) {
 			return self::answer( 'Mỗi lần chỉ đổi tối đa ' . self::MAX_CHANGE . '%.' );
 		}
 		$hints   = $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ]['shopee_budget'] ?? [];
@@ -223,10 +225,20 @@ final class AdviceGuard {
 		$today  = (string) $dossier['date'];
 		$from   = self::date( $ask['start_date'] ?? '', $today );
 		$to     = self::date( $ask['end_date'] ?? '', '' );
+		// Hẹn trong mấy ngày đề xuất còn chờ duyệt thì coi như chạy ngay khi duyệt.
+		$late = '' === $to && $from > $today && AdsMetrics::between( $today, $from ) > AdviceRepository::FRESH_DAYS ? $from : '';
 		if ( '' === $to ) {
 			$from = $today; // Shopee: không đặt ngày kết thúc thì phải bắt đầu hôm nay.
 		}
+		$plan    = (array) ( $product['plan'] ?? [] );
+		$reasons = implode( ' ', (array) ( $plan['reasons'] ?? [] ) );
 		$problem = self::unfit( $product );
+		if ( '' === $problem && in_array( $plan['can'] ?? '', [ 'wait', 'skip' ], true ) ) {
+			$problem = 'Số liệu cho thấy chưa nên mở: ' . $reasons;
+		}
+		if ( '' === $problem && '' !== $late ) {
+			$problem = 'Hẹn bắt đầu ' . AdsEvidence::date( $late ) . ' thì phải có ngày kết thúc: không có ngày kết thúc, Shopee cho chạy ngay hôm nay.';
+		}
 		if ( '' === $problem && ( $from < $today || ( '' !== $to && $to <= $from ) ) ) {
 			$problem = 'Ngày bắt đầu hoặc kết thúc không hợp lệ.';
 		}
@@ -241,7 +253,7 @@ final class AdviceGuard {
 		}
 		return self::answer(
 			$problem,
-			self::unknown_profit( $product ),
+			array_merge( 'fix' === ( $plan['can'] ?? '' ) ? [ 'Nên sửa trước khi mở: ' . $reasons ] : [], self::unknown_profit( $product ) ),
 			[],
 			[
 				'status'     => $from > $today ? 'scheduled' : 'ongoing',
@@ -285,7 +297,7 @@ final class AdviceGuard {
 	 * @param int                 $least   Smallest budget Shopee takes, 0 = unknown.
 	 */
 	private static function budget_range( int $budget, array $dossier, int $least ): string {
-		$min = max( (int) ( $dossier['limits']['budget_min'] ?? 0 ), $least );
+		$min = max( (int) ( $dossier['limits']['budget_min'] ?? 0 ), (int) ( $dossier['limits']['shopee_budget_min'] ?? 0 ), $least );
 		$max = (int) ( $dossier['limits']['budget_max'] ?? 0 );
 		if ( $budget < self::BUDGET_STEP ) {
 			return 'Thiếu ngân sách mỗi ngày.';

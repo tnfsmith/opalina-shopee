@@ -1,0 +1,650 @@
+<?php
+/**
+ * What the numbers already say, worked out by the plugin before any AI reads them (pure functions): is a campaign
+ * measured well enough to judge, does it lose or earn even with the error of few orders, where do buyers drop off, and
+ * with which settings may a product be advertised at all.
+ *
+ * The AI explains and chooses; it never does this arithmetic, and it may not contradict it (AdsAnswer).
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Ads;
+
+defined( 'ABSPATH' ) || exit;
+
+final class AdsDiagnosis {
+
+	/** Từ 05/01/2026 Shopee chỉ nhận ngân sách mỗi ngày từ chừng này, cho mọi loại chiến dịch. */
+	const MIN_BUDGET = 100000;
+
+	/** Tuần qua tiêu từ chừng này phần trăm ngân sách thì thêm tiền mới có tác dụng. */
+	const BUDGET_FULL = 80;
+
+	/** Shopee: ROAS đạt được thường bằng 80–120% ROAS mục tiêu. Đặt mục tiêu sao cho 80% của nó vẫn hòa vốn. */
+	const SAFE = 0.8;
+
+	/** Shopee khuyên chờ ít nhất 14 ngày rồi mới đánh giá một chiến dịch. */
+	const TEST_DAYS = 14;
+
+	/** Chừng này đơn thì ROAS đáng tin; ít hơn thì chỉ tạm. */
+	const FULL_ORDERS = 10;
+
+	/** Chừng này lượt bấm mới biết khách có mua hay không. */
+	const CLICKS = 100;
+
+	/** Chừng này lượt xem mới so được tỷ lệ bấm. */
+	const VIEWS = 1000;
+
+	/** Khoảng sai số một phía 90%: số đơn dao động cỡ căn bậc hai của nó. */
+	const SPREAD = 1.28;
+
+	/** Kém trung bình của shop quá mức này mới gọi là yếu. */
+	const WEAK = 0.7;
+
+	/** Dưới chừng này phần của mức hòa vốn thì đừng chạy thử. */
+	const HOPELESS = 0.6;
+
+	/** Sản phẩm mới của Shopee: đăng chưa quá 30 ngày. */
+	const NEW_DAYS = 30;
+
+	/** Điểm nên chạy (AdsFit) từ đây mới đáng chạy thử. */
+	const WORTH = 45;
+
+	const LIVE = [ 'ongoing', 'paused', 'scheduled' ];
+
+	/** Mức đủ số liệu => màu. */
+	const DATA = [
+		'đủ'     => 'ok',
+		'tạm đủ' => 'warn',
+		'thiếu'  => 'bad',
+	];
+
+	const LOSS    = 'lỗ';
+	const PROFIT  = 'lãi';
+	const UNSURE  = 'chưa chắc';
+	const UNKNOWN = 'chưa rõ';
+
+	/** Kết luận => màu. */
+	const RESULTS = [
+		self::LOSS    => 'bad',
+		self::PROFIT  => 'ok',
+		self::UNSURE  => 'warn',
+		self::UNKNOWN => 'muted',
+	];
+
+	/** Chỗ rơi khách trên đường từ thấy quảng cáo tới nhận hàng. */
+	const POINTS = [
+		'views'  => 'Ít người thấy',
+		'click'  => 'Thấy mà không bấm',
+		'cost'   => 'Mỗi lượt bấm đắt',
+		'buy'    => 'Bấm mà không mua',
+		'value'  => 'Đơn giá trị thấp',
+		'cancel' => 'Đặt rồi hủy',
+	];
+
+	/** Nên làm gì với một sản phẩm, theo số liệu. */
+	const CAN = [
+		'run'     => [ 'Chạy được', 'ok' ],
+		'fix'     => [ 'Sửa trước đã', 'warn' ],
+		'wait'    => [ 'Chưa nên', 'info' ],
+		'skip'    => [ 'Không chạy', 'muted' ],
+		'running' => [ 'Đang chạy', 'ok' ],
+		'paused'  => [ 'Đang tạm dừng', 'warn' ],
+	];
+
+	/** Kỳ số liệu => cách gọi trong câu. */
+	const PERIODS = [
+		'closed14' => '14 ngày đã chốt số',
+		'd90'      => '90 ngày qua',
+		'all'      => 'cả thời gian đã chạy',
+	];
+
+	/**
+	 * The shop's own averages of the last 90 days: what a campaign or a product is compared with.
+	 *
+	 * @param array<string,mixed> $shop Section "shop" of AdsDossier.
+	 * @return array<string,int|float> ctr, order_rate, cost_per_click, ads_order_value, cancel_percent; what is unknown is left out.
+	 */
+	public static function benchmark( array $shop ): array {
+		$sum    = (array) ( $shop['d90'] ?? [] );
+		$clicks = (int) ( $sum['clicks'] ?? 0 );
+		$orders = (int) ( $sum['orders'] ?? 0 );
+		return self::known(
+			[
+				'ctr'             => (int) ( $sum['views'] ?? 0 ) >= self::VIEWS ? ( $sum['ctr'] ?? null ) : null,
+				'order_rate'      => $clicks >= self::CLICKS ? ( $sum['order_rate'] ?? null ) : null,
+				'cost_per_click'  => $clicks >= self::CLICKS ? (int) round( (int) ( $sum['spent'] ?? 0 ) / $clicks ) : null,
+				'ads_order_value' => $orders >= AdsVerdict::MIN_ORDERS ? (int) round( (int) ( $sum['sales'] ?? 0 ) / $orders ) : null,
+				'cancel_percent'  => isset( $shop['kept_share'] ) ? round( ( 1 - (float) $shop['kept_share'] ) * 100, 1 ) : null,
+			]
+		);
+	}
+
+	/**
+	 * ROAS to break even: of the product when its cost is known, else the lowest any product of the shop can have.
+	 *
+	 * @param array<string,mixed> $row  Campaign or product.
+	 * @param array<string,mixed> $shop Section "shop".
+	 * @return float 0 = not known.
+	 */
+	public static function bar( array $row, array $shop ): float {
+		return (float) ( $row['break_even_roas'] ?? $shop['break_even_roas_at_least'] ?? 0 );
+	}
+
+	/** ROAS goal at which 80% of it, the least Shopee usually reaches, still breaks even. One decimal, rounded up. */
+	public static function safe_roas( float $bar ): float {
+		return $bar > 0 ? ceil( round( $bar / self::SAFE * 10, 4 ) ) / 10 : 0.0;
+	}
+
+	/* ---------- Một chiến dịch ---------- */
+
+	/**
+	 * Is this campaign measured well enough, does it earn, and where do buyers drop off?
+	 *
+	 * @param array<string,mixed> $row     Campaign of AdsDossier.
+	 * @param array<string,mixed> $product Its product, [] = several or unknown.
+	 * @param array<string,mixed> $shop    Section "shop" with "benchmark".
+	 * @return array<string,mixed> data, missing, result, result_text and the numbers behind them.
+	 */
+	public static function campaign( array $row, array $product, array $shop, string $today ): array {
+		$live  = in_array( $row['status'] ?? '', self::LIVE, true );
+		$basis = self::basis( $row, $live );
+		$bar   = self::bar( $row, $shop );
+		if ( '' === $basis ) {
+			$out = [
+				'data'        => 'thiếu',
+				'missing'     => [ 'Chưa tiêu tiền nên chưa có số nào để đo.' ],
+				'result'      => empty( $row['loses_without_ads'] ) ? self::UNSURE : self::LOSS,
+				'result_text' => empty( $row['loses_without_ads'] ) ? 'Chưa có số liệu.' : 'Giá bán trừ giá vốn và phí sàn đã không còn lãi: có đơn cũng lỗ.',
+			];
+			return $out + ( $bar > 0 ? [ 'roas_safe' => self::safe_roas( $bar ) ] : [] ) + [ 'verdicts' => self::verdicts( $row, $out ) ];
+		}
+		$sum     = (array) $row[ $basis ];
+		$mark    = (array) ( $shop['benchmark'] ?? [] );
+		$spent   = (int) ( $sum['spent'] ?? 0 );
+		$sales   = (int) ( $sum['sales'] ?? 0 );
+		$orders  = (int) ( $sum['orders'] ?? 0 );
+		$clicks  = (int) ( $sum['clicks'] ?? 0 );
+		$roas    = (float) ( $sum['roas'] ?? 0 );
+		$value   = $orders >= AdsVerdict::MIN_ORDERS ? (int) round( $sales / $orders ) : (int) ( $product['price_sold'] ?? $product['price_min'] ?? $mark['ads_order_value'] ?? 0 );
+		$allowed = $bar > 0 && $value > 0 ? (int) round( $value / $bar ) : 0;
+		$error   = $orders > 0 ? self::SPREAD / sqrt( $orders ) : null;
+		$rate    = $clicks > 0 ? round( $orders * 100 / $clicks, 2 ) : null;
+		$click   = $clicks > 0 ? (int) round( $spent / $clicks ) : null;
+
+		[ $result, $said ] = self::result( $row, $basis, $spent, $orders, $roas, $bar, $allowed );
+		$missing           = self::missing( $row, $basis, $clicks, $orders, $live, $today, $bar );
+		$same              = $roas > 0 && isset( $sum['roas_same_product'] ) ? min( 100, (int) round( (float) $sum['roas_same_product'] * 100 / $roas ) ) : null;
+		$proved            = self::LOSS === $result;
+		$out               = self::known(
+			[
+				'data'                   => ! $missing ? 'đủ' : ( ! $proved && $orders < AdsVerdict::MIN_ORDERS ? 'thiếu' : 'tạm đủ' ),
+				'basis'                  => self::PERIODS[ $basis ],
+				'missing'                => $missing ? $missing : null,
+				'result'                 => $result,
+				'result_text'            => $said,
+				'error_percent'          => null === $error ? null : (int) round( min( 1, $error ) * 100 ),
+				'back_per_100'           => $bar > 0 && $spent > 0 ? (int) round( $roas * 100 / $bar ) : null,
+				'cost_per_order'         => $orders > 0 ? (int) round( $spent / $orders ) : null,
+				'cost_per_order_allowed' => $allowed > 0 ? $allowed : null,
+				'cost_per_click'         => $click,
+				'cost_per_click_allowed' => $allowed > 0 && null !== $rate && $clicks >= self::CLICKS ? (int) round( $allowed * $rate / 100 ) : null,
+				'order_rate'             => $rate,
+				'order_rate_needed'      => $allowed > 0 && null !== $click ? round( $click * 100 / $allowed, 2 ) : null,
+				'budget_used_percent'    => self::used( $row, $today ),
+				'same_product_percent'   => $orders >= AdsVerdict::MIN_ORDERS ? $same : null,
+				'cancel_percent'         => $product['cancel_percent'] ?? null,
+				'roas_safe'              => $bar > 0 ? self::safe_roas( $bar ) : null,
+			]
+		);
+		$signals           = self::funnel( $row, $sum, $out, $product, $mark, $value );
+		if ( $signals ) {
+			$out['weak_point'] = self::POINTS[ $signals[0][0] ];
+			$out['signals']    = array_column( $signals, 2 );
+		}
+		$trend = self::trend( $row );
+		if ( '' !== $trend ) {
+			$out['trend'] = $trend;
+		}
+		$out['verdicts'] = self::verdicts( $row, $out );
+		return $out;
+	}
+
+	/**
+	 * The stretch of days to judge by: 14 days Shopee has finished counting when they hold enough orders, else 90 days;
+	 * a campaign that ended is judged by its whole life.
+	 *
+	 * @param array<string,mixed> $row Campaign.
+	 * @return string Key of PERIODS, '' = nothing spent.
+	 */
+	private static function basis( array $row, bool $live ): string {
+		if ( $live && (int) ( $row['closed14']['orders'] ?? 0 ) >= self::FULL_ORDERS ) {
+			return 'closed14';
+		}
+		foreach ( $live ? [ 'd90', 'all' ] : [ 'all', 'd90' ] as $name ) {
+			if ( ! empty( $row[ $name ]['spent'] ) ) {
+				return $name;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Losing, earning, or not to be said yet, with the error few orders carry.
+	 *
+	 * @param array<string,mixed> $row     Campaign.
+	 * @param float               $bar     ROAS to break even, 0 = unknown.
+	 * @param int                 $allowed Ads money one order may cost, 0 = unknown.
+	 * @return array{0:string,1:string} One of RESULTS, and why.
+	 */
+	private static function result( array $row, string $basis, int $spent, int $orders, float $roas, float $bar, int $allowed ): array {
+		$when = self::PERIODS[ $basis ];
+		if ( ! empty( $row['loses_without_ads'] ) ) {
+			return [ self::LOSS, 'Giá bán trừ giá vốn và phí sàn đã không còn lãi: quảng cáo càng ra đơn càng lỗ.' ];
+		}
+		if ( $bar <= 0 ) {
+			return [ self::UNKNOWN, 'Chưa tính được mức hòa vốn nên chưa nói được lãi hay lỗ.' ];
+		}
+		$known = isset( $row['break_even_roas'] );
+		$line  = 'mức hòa vốn ' . self::number( $bar ) . ( $known ? '' : ' (mức thấp nhất có thể, coi như giá vốn bằng 0)' );
+		if ( 0 === $orders ) {
+			if ( $allowed > 0 && $spent >= AdsVerdict::BURN * $allowed ) {
+				return [ self::LOSS, 'Đã tiêu ' . self::money( $spent ) . ' trong ' . $when . ' mà không có đơn nào, gấp ' . self::number( $spent / $allowed, 1 ) . ' lần số tiền được phép tốn cho một đơn (' . self::money( $allowed ) . ').' ];
+			}
+			return [ self::UNSURE, 'Đã tiêu ' . self::money( $spent ) . ' trong ' . $when . ', chưa có đơn, còn ít để kết luận.' ];
+		}
+		$error = min( 1, self::SPREAD / sqrt( $orders ) );
+		$said  = 'ROAS ' . self::number( $roas ) . ' với ' . $orders . ' đơn trong ' . $when . ', sai số khoảng ' . (int) round( $error * 100 ) . '%';
+		if ( $roas * ( 1 + $error ) < $bar ) {
+			return [ self::LOSS, $said . ': cộng cả sai số vẫn dưới ' . $line . '.' ];
+		}
+		if ( $roas * ( 1 - $error ) >= $bar ) {
+			return $known
+				? [ self::PROFIT, $said . ': trừ cả sai số vẫn trên ' . $line . '.' ]
+				: [ self::UNKNOWN, $said . ': trên ' . $line . ', nhưng chưa có giá vốn nên chưa biết lãi thật.' ];
+		}
+		return [ self::UNSURE, $said . ': còn lẫn quanh ' . $line . ', chưa chắc lãi hay lỗ.' ];
+	}
+
+	/**
+	 * What is still needed before the numbers can be trusted.
+	 *
+	 * @param array<string,mixed> $row Campaign.
+	 * @return string[]
+	 */
+	private static function missing( array $row, string $basis, int $clicks, int $orders, bool $live, string $today, float $bar ): array {
+		$out = [];
+		$day = (string) ( $row['first_day'] ?? '' );
+		$ran = '' !== $day ? AdsMetrics::between( $day, $today ) : null;
+		if ( $live && null !== $ran && $ran < AdsVerdict::CLOSED_FROM ) {
+			$out[] = 'Mới chạy ' . $ran . ' ngày; cần ' . AdsVerdict::CLOSED_FROM . ' ngày để có đủ 14 ngày Shopee đã chốt số.';
+		}
+		$changed = $row['days_since_change'] ?? null;
+		if ( $live && null !== $changed && $changed < AdsVerdict::CLOSED_FROM && ( null === $ran || $changed < $ran ) ) {
+			$out[] = 'Mới đổi cài đặt ' . $changed . ' ngày trước, số liệu còn lẫn trước và sau khi đổi.';
+		}
+		if ( $clicks < self::CLICKS ) {
+			$out[] = 'Mới có ' . $clicks . ' lượt bấm trong ' . self::PERIODS[ $basis ] . '; cần khoảng ' . self::CLICKS . ' để biết khách có mua hay không.';
+		}
+		if ( $orders < self::FULL_ORDERS ) {
+			$out[] = 'Mới có ' . $orders . ' đơn trong ' . self::PERIODS[ $basis ] . '; cần ít nhất ' . self::FULL_ORDERS . ' đơn thì ROAS mới đáng tin.';
+		}
+		if ( ! isset( $row['break_even_roas'] ) && empty( $row['loses_without_ads'] ) ) {
+			$out[] = 'Chưa có giá vốn (' . ( $row['profit_unknown'] ?? 'chưa rõ' ) . ')' . ( $bar > 0 ? ': chỉ biết chắc là lỗ khi ROAS dưới ' . self::number( $bar ) . '.' : '.' );
+		}
+		return $out;
+	}
+
+	/**
+	 * Share of the daily budget really spent last week, of a campaign that ran the whole week.
+	 *
+	 * @param array<string,mixed> $row Campaign.
+	 */
+	private static function used( array $row, string $today ): ?int {
+		$budget = (int) ( $row['budget'] ?? 0 );
+		$day    = (string) ( $row['first_day'] ?? '' );
+		if ( 'ongoing' !== ( $row['status'] ?? '' ) || $budget < 1 || '' === $day || AdsMetrics::between( $day, $today ) < 7 ) {
+			return null;
+		}
+		return (int) round( (int) ( $row['d7']['spent'] ?? 0 ) * 100 / 7 / $budget );
+	}
+
+	/**
+	 * Where this campaign loses buyers compared with the shop's own average, the worst first.
+	 *
+	 * @param array<string,mixed>     $row     Campaign.
+	 * @param array<string,mixed>     $sum     Its numbers in the stretch judged.
+	 * @param array<string,mixed>     $check   Numbers worked out so far.
+	 * @param array<string,mixed>     $product Product.
+	 * @param array<string,int|float> $mark    benchmark().
+	 * @param int                     $value   Value of one order.
+	 * @return array<int,array{0:string,1:float,2:string}> Key of POINTS, how far below the mark, sentence.
+	 */
+	private static function funnel( array $row, array $sum, array $check, array $product, array $mark, int $value ): array {
+		$out  = [];
+		$used = $check['budget_used_percent'] ?? null;
+		$high = (float) ( $product['shopee_roas']['high'] ?? 0 );
+		if ( null !== $used && $used < 50 ) {
+			$why   = $high > 0 && (float) ( $row['roas_target'] ?? 0 ) > $high ? ' ROAS mục tiêu ' . self::number( (float) $row['roas_target'] ) . ' đang cao hơn mức cao nhất Shopee gợi ý (' . self::number( $high ) . ').' : '';
+			$out[] = [ 'views', $used / 100, 'Tuần qua chỉ tiêu ' . $used . '% ngân sách: quảng cáo ít được hiện, không phải thiếu tiền.' . $why ];
+		}
+		$enough = (int) ( $sum['clicks'] ?? 0 ) >= self::CLICKS;
+		if ( (int) ( $sum['views'] ?? 0 ) >= self::VIEWS && ! empty( $mark['ctr'] ) && (float) ( $sum['ctr'] ?? 0 ) < self::WEAK * $mark['ctr'] ) {
+			$out[] = [ 'click', (float) ( $sum['ctr'] ?? 0 ) / $mark['ctr'], 'Cứ 100 lượt xem có ' . self::number( (float) ( $sum['ctr'] ?? 0 ) ) . ' lượt bấm, cả shop ' . self::number( (float) $mark['ctr'] ) . ': ảnh bìa, giá hoặc tên chưa đủ kéo khách bấm, hoặc quảng cáo hiện cho người không cần.' ];
+		}
+		if ( $enough && ! empty( $mark['cost_per_click'] ) && ! empty( $check['cost_per_click'] ) && $check['cost_per_click'] * self::WEAK > $mark['cost_per_click'] ) {
+			$out[] = [ 'cost', $mark['cost_per_click'] / $check['cost_per_click'], 'Mỗi lượt bấm tốn ' . self::money( $check['cost_per_click'] ) . ', cả shop ' . self::money( (int) $mark['cost_per_click'] ) . ': đang tranh chỗ với nhiều đối thủ, hoặc ROAS mục tiêu thấp nên máy trả giá cao.' ];
+		}
+		if ( $enough && ! empty( $mark['order_rate'] ) && (float) ( $check['order_rate'] ?? 0 ) < self::WEAK * $mark['order_rate'] ) {
+			$out[] = [ 'buy', (float) ( $check['order_rate'] ?? 0 ) / $mark['order_rate'], 'Cứ 100 lượt bấm ra ' . self::number( (float) ( $check['order_rate'] ?? 0 ) ) . ' đơn, cả shop ' . self::number( (float) $mark['order_rate'] ) . ': khách vào xem rồi bỏ, thường vì giá, ảnh trong bài, ít đánh giá hoặc thiếu kích cỡ.' ];
+		}
+		if ( ! empty( $mark['ads_order_value'] ) && $value > 0 && $value < self::WEAK * $mark['ads_order_value'] ) {
+			$out[] = [ 'value', $value / $mark['ads_order_value'], 'Mỗi đơn khoảng ' . self::money( $value ) . ', cả shop ' . self::money( (int) $mark['ads_order_value'] ) . ': đơn nhỏ nên khó gánh tiền quảng cáo; nên bán theo bộ hoặc mua kèm.' ];
+		}
+		if ( isset( $product['cancel_percent'], $mark['cancel_percent'] ) && $product['cancel_percent'] >= $mark['cancel_percent'] + 10 ) {
+			$out[] = [ 'cancel', ( 100 - $product['cancel_percent'] ) / max( 1, 100 - $mark['cancel_percent'] ), self::number( (float) $product['cancel_percent'] ) . '% tiền đơn của món này bị hủy, cả shop ' . self::number( (float) $mark['cancel_percent'] ) . '%.' ];
+		}
+		usort(
+			$out,
+			static function ( array $a, array $b ): int {
+				return $a[1] <=> $b[1];
+			}
+		);
+		return $out;
+	}
+
+	/**
+	 * Is it getting better or worse?
+	 *
+	 * @param array<string,mixed> $row Campaign.
+	 */
+	private static function trend( array $row ): string {
+		$new = (float) ( $row['d28']['roas'] ?? 0 );
+		$old = (float) ( $row['d90']['roas'] ?? 0 );
+		if ( (int) ( $row['d28']['orders'] ?? 0 ) < 5 || $old <= 0 || (int) ( $row['d90']['spent'] ?? 0 ) <= (int) ( $row['d28']['spent'] ?? 0 ) || abs( $new / $old - 1 ) < 0.25 ) {
+			return '';
+		}
+		return 'ROAS 28 ngày qua ' . self::number( $new ) . ', ' . ( $new > $old ? 'tốt lên' : 'kém đi' ) . ' so với 90 ngày ' . self::number( $old ) . '.';
+	}
+
+	/**
+	 * Verdicts the numbers allow (keys of AdsReport::VERDICTS): the AI chooses among them and says why.
+	 *
+	 * @param array<string,mixed> $row   Campaign.
+	 * @param array<string,mixed> $check campaign().
+	 * @return string[]
+	 */
+	public static function verdicts( array $row, array $check ): array {
+		$status = (string) ( $row['status'] ?? '' );
+		$result = (string) ( $check['result'] ?? self::UNSURE );
+		if ( ! in_array( $status, self::LIVE, true ) ) {
+			return [ 'off' ];
+		}
+		if ( 'paused' === $status ) {
+			return self::LOSS === $result ? [ 'off', 'fix' ] : [ 'again', 'off', 'fix' ];
+		}
+		if ( 'scheduled' === $status ) {
+			return self::LOSS === $result ? [ 'stop', 'fix' ] : [ 'wait', 'fix' ];
+		}
+		if ( self::LOSS === $result ) {
+			return ! empty( $row['learning'] ) ? [ 'stop', 'fix', 'wait' ] : [ 'stop', 'fix' ];
+		}
+		if ( ! empty( $row['learning'] ) ) {
+			return [ 'wait' ];
+		}
+		$losing = false;
+		foreach ( AdviceGuard::LOSING as $label ) {
+			$losing = $losing || 0 === strpos( (string) ( $row['rule_verdict'] ?? '' ), $label );
+		}
+		if ( $losing ) {
+			return [ 'stop', 'fix', 'wait' ];
+		}
+		if ( self::PROFIT === $result ) {
+			// Tiền đang có còn chưa tiêu hết thì thêm ngân sách chưa đổi được gì.
+			return ( $check['budget_used_percent'] ?? 100 ) < self::BUDGET_FULL ? [ 'keep', 'more', 'fix' ] : [ 'more', 'keep', 'fix' ];
+		}
+		return [ 'keep', 'wait', 'fix' ];
+	}
+
+	/**
+	 * What a verdict means for this campaign in numbers, when the AI gave none that may be used.
+	 *
+	 * @param string              $verdict Key of AdsReport::VERDICTS.
+	 * @param array<string,mixed> $row     Campaign with "check".
+	 * @return array{do:string,watch:string,check_on:string}
+	 */
+	public static function order( string $verdict, array $row, string $today ): array {
+		$check   = (array) ( $row['check'] ?? [] );
+		$weak    = (string) ( $check['signals'][0] ?? '' );
+		$budget  = (int) ( $row['budget'] ?? 0 );
+		$safe    = (float) ( $check['roas_safe'] ?? 0 );
+		$even    = $safe > 0 ? $safe * self::SAFE : 0.0;
+		$even    = (float) ( $row['break_even_roas'] ?? $even );
+		$next    = max( self::MIN_BUDGET, AdviceGuard::round_budget( $budget * 1.2 ) );
+		$do      = [
+			'more'  => $budget > 0 ? 'Tăng ngân sách lên ' . self::money( $next ) . ' mỗi ngày' . ( $next > $budget * 1.21 ? ', mức thấp nhất của Shopee.' : ' (thêm tối đa 20%).' ) : 'Tăng ngân sách tối đa 20%.',
+			'keep'  => 'Giữ nguyên cài đặt' . ( $budget > 0 ? ' và ngân sách ' . self::money( $budget ) . ' mỗi ngày' : '' ) . '.',
+			'fix'   => 'Chưa thêm tiền; sửa chỗ yếu nhất trước.' . ( '' !== $weak ? ' ' . $weak : '' ),
+			'wait'  => 'Để yên, không chỉnh.' . ( ! empty( $check['missing'][0] ) ? ' ' . $check['missing'][0] : '' ),
+			'stop'  => 'Tạm dừng chiến dịch này để khỏi lỗ thêm.',
+			'again' => 'Bật lại' . ( $safe > 0 ? ' với ROAS mục tiêu từ ' . self::number( $safe ) : '' ) . ', theo dõi 14 ngày.',
+			'off'   => 'Để nghỉ, không chạy lại với cài đặt cũ.',
+		];
+		$watched = in_array( $verdict, [ 'more', 'keep', 'fix', 'wait', 'again' ], true );
+		return [
+			'do'       => $do[ $verdict ] ?? '',
+			'watch'    => $watched && $even > 0 ? 'ROAS 14 ngày đã chốt số dưới ' . self::number( $even ) . ' thì tạm dừng; từ ' . self::number( $safe ) . ' trở lên thì có thể thêm tối đa 20% ngân sách.' : '',
+			'check_on' => $watched && '' !== $today ? AdsMetrics::shift( $today, self::TEST_DAYS ) : '',
+		];
+	}
+
+	/* ---------- Một sản phẩm ---------- */
+
+	/**
+	 * May this product be advertised, and with which settings?
+	 *
+	 * @param array<string,mixed>            $product   Product of AdsDossier, with "fit".
+	 * @param array<int,array<string,mixed>> $campaigns Campaigns of the dossier.
+	 * @param array<string,mixed>            $shop      Section "shop" with "benchmark".
+	 * @param array<string,mixed>            $limits    Section "limits".
+	 * @return array<string,mixed> can: key of CAN; reasons; the settings when it may run.
+	 */
+	public static function plan( array $product, array $campaigns, array $shop, array $limits ): array {
+		foreach ( [ 'ongoing', 'scheduled', 'paused' ] as $status ) {
+			foreach ( (array) ( $product['campaigns'] ?? [] ) as $id ) {
+				if ( $status === ( $campaigns[ $id ]['status'] ?? '' ) ) {
+					return [
+						'can'         => 'paused' === $status ? 'paused' : 'running',
+						'campaign_id' => (int) $id,
+						'reasons'     => [ 'paused' === $status ? 'Đã có chiến dịch đang tạm dừng: nếu chạy thì bật lại chiến dịch đó, đừng mở mới.' : 'Đang có chiến dịch: chỉnh chiến dịch đó, đừng mở thêm (mỗi sản phẩm chỉ nên nằm trong một chiến dịch).' ],
+					];
+				}
+			}
+		}
+		$bar   = self::bar( $product, $shop );
+		$price = (int) ( $product['price_sold'] ?? $product['price_min'] ?? 0 );
+		$high  = (float) ( $product['shopee_roas']['high'] ?? 0 );
+		$no    = self::never( $product, $bar, $high );
+		if ( $no ) {
+			return [
+				'can'     => 'skip',
+				'reasons' => $no,
+			];
+		}
+		$out = $bar > 0 && $price > 0 ? self::setup( $product, $shop, $limits, $bar, $price ) : [];
+
+		$fix  = self::repairs( $product, $bar );
+		$wait = [];
+		if ( ! $out ) {
+			$wait[] = 'Chưa tính được mức hòa vốn hoặc giá bán nên chưa đặt được ROAS mục tiêu.';
+		} else {
+			if ( $high > 0 && $out['roas_safe'] > $high * AdsFit::TOO_HIGH ) {
+				$wait[] = 'Để không lỗ phải đặt ROAS mục tiêu từ ' . self::number( $out['roas_safe'] ) . ', cao hơn hẳn mức cao nhất Shopee gợi ý (' . self::number( $high ) . '): quảng cáo sẽ gần như không hiện.';
+			}
+			if ( isset( $out['roas_expected'] ) && $out['roas_expected'] < self::HOPELESS * $bar ) {
+				$wait[] = 'Theo ' . $out['expected_from'] . ', ROAS chỉ khoảng ' . self::number( $out['roas_expected'] ) . ', xa mức hòa vốn ' . self::number( $bar ) . '.';
+			}
+		}
+		if ( (int) ( $product['fit']['score'] ?? 100 ) < self::WORTH ) {
+			$wait[] = 'Điểm nên chạy ' . (int) $product['fit']['score'] . '/100, thấp hơn mức đáng chạy thử (' . self::WORTH . ').';
+		}
+		$can = $wait ? 'wait' : ( $fix ? 'fix' : 'run' );
+		return self::known(
+			[
+				'can'     => $can,
+				'reasons' => $wait || $fix ? array_slice( array_merge( $wait, $fix ), 0, 6 ) : null,
+			]
+		) + $out;
+	}
+
+	/**
+	 * Reasons no setting can make up for.
+	 *
+	 * @param array<string,mixed> $product Product.
+	 * @return string[]
+	 */
+	private static function never( array $product, float $bar, float $high ): array {
+		if ( false === ( $product['on_sale'] ?? true ) ) {
+			return [ 'Không còn đăng bán.' ];
+		}
+		if ( isset( $product['stock'] ) && $product['stock'] < 1 ) {
+			return [ 'Hết hàng.' ];
+		}
+		if ( ! empty( $product['loses_without_ads'] ) ) {
+			return [ 'Giá bán trừ giá vốn và phí sàn đã không còn lãi.' ];
+		}
+		if ( $bar > 0 && $high > 0 && $bar > $high * AdsFit::TOO_HIGH ) {
+			return [ 'Mức hòa vốn ROAS ' . self::number( $bar ) . ' cao hơn hẳn mức cao nhất Shopee gợi ý (' . self::number( $high ) . '): chạy kiểu nào cũng lỗ.' ];
+		}
+		return [];
+	}
+
+	/**
+	 * What to put right before spending on ads.
+	 *
+	 * @param array<string,mixed> $product Product.
+	 * @return string[]
+	 */
+	private static function repairs( array $product, float $bar ): array {
+		$out = [];
+		if ( isset( $product['stock'] ) && $product['stock'] < 5 ) {
+			$out[] = 'Chỉ còn ' . (int) $product['stock'] . ' món: thêm hàng trước, vì hết hàng giữa chừng là mất công máy học.';
+		}
+		$past = (array) ( ! empty( $product['ads_all']['spent'] ) ? $product['ads_all'] : ( $product['ads_90'] ?? [] ) );
+		if ( $bar > 0 && (int) ( $past['orders'] ?? 0 ) >= AdsVerdict::MIN_ORDERS && (float) ( $past['roas'] ?? 0 ) < $bar ) {
+			$out[] = 'Lần trước chạy ' . self::money( (int) $past['spent'] ) . ' được ' . (int) $past['orders'] . ' đơn, ROAS ' . self::number( (float) $past['roas'] ) . ', dưới mức hòa vốn ' . self::number( $bar ) . ': phải sửa nguyên nhân rồi mới chạy lại.';
+		}
+		if ( (int) ( $product['reviews'] ?? 0 ) >= 3 && (float) ( $product['rating'] ?? 5 ) < 4.5 ) {
+			$out[] = 'Điểm đánh giá ' . self::number( (float) $product['rating'] ) . ': xem khách chê gì và sửa trước.';
+		}
+		$problems = (array) ( $product['listing']['problems'] ?? [] );
+		if ( count( $problems ) >= 2 ) {
+			$out[] = 'Trang bán: ' . implode( ', ', $problems ) . '.';
+		}
+		return $out;
+	}
+
+	/**
+	 * Settings for a new campaign and what to expect of them. Amounts are đồng.
+	 *
+	 * @param array<string,mixed> $product Product.
+	 * @param array<string,mixed> $shop    Section "shop".
+	 * @param array<string,mixed> $limits  Section "limits".
+	 * @return array<string,mixed>
+	 */
+	private static function setup( array $product, array $shop, array $limits, float $bar, int $price ): array {
+		$hint    = (array) ( $product['shopee_roas'] ?? [] );
+		$money   = (array) ( $product['shopee_budget'] ?? [] );
+		$safe    = self::safe_roas( $bar );
+		$roas    = max( $safe, round( (float) ( $hint['low'] ?? 0 ), 1 ), (float) ( $limits['roas_min'] ?? 0 ) );
+		$roas    = ! empty( $limits['roas_max'] ) && $roas > $limits['roas_max'] ? max( $safe, (float) $limits['roas_max'] ) : $roas;
+		$least   = max( self::MIN_BUDGET, (int) ( $money['min'] ?? 0 ), (int) ( $limits['budget_min'] ?? 0 ) );
+		$most    = (int) ( $limits['budget_max'] ?? 0 );
+		$budget  = max( $least, (int) ceil( $price / $roas / 10000 ) * 10000 ); // Đủ cho khoảng một đơn mỗi ngày ở ROAS mục tiêu.
+		$budget  = $most > 0 ? max( $least, min( $budget, $most ) ) : $budget;
+		$allowed = (int) round( $price / $bar );
+		$past    = (array) ( ! empty( $product['ads_90']['clicks'] ) && $product['ads_90']['clicks'] >= self::CLICKS ? $product['ads_90'] : ( $product['ads_all'] ?? [] ) );
+		$own     = (int) ( $past['clicks'] ?? 0 ) >= self::CLICKS;
+		$mark    = (array) ( $shop['benchmark'] ?? [] );
+		$click   = $own ? (int) round( (int) $past['spent'] / $past['clicks'] ) : (int) ( $mark['cost_per_click'] ?? 0 );
+		$rate    = $own ? (float) ( $past['order_rate'] ?? 0 ) : (float) ( $mark['order_rate'] ?? 0 );
+		$expect  = $own ? round( (float) ( $past['roas'] ?? 0 ), 2 ) : ( $click > 0 && $rate > 0 ? round( $rate / 100 * $price / $click, 2 ) : null );
+		$new     = isset( $product['days_on_shopee'] ) && $product['days_on_shopee'] <= self::NEW_DAYS && empty( $past['spent'] );
+		return self::known(
+			[
+				'bidding'                => $new ? 'gmv_max_auto' : 'gmv_max_roas',
+				'roas_break_even'        => $bar,
+				'roas_is_floor'          => isset( $product['break_even_roas'] ) ? null : true,
+				'roas_safe'              => $safe,
+				'roas_suggest'           => $roas,
+				'budget_min'             => $least,
+				'budget_suggest'         => $budget,
+				'cost_per_order_allowed' => $allowed,
+				'stop_spend'             => AdsVerdict::BURN * $allowed,
+				'test_days'              => self::TEST_DAYS,
+				'test_cost'              => self::TEST_DAYS * $budget,
+				'orders_needed'          => (int) ceil( self::TEST_DAYS * $budget / max( 1, $allowed ) ),
+				'order_rate_needed'      => $click > 0 && $allowed > 0 ? round( $click * 100 / $allowed, 2 ) : null,
+				'roas_expected'          => $expect,
+				'expected_from'          => null === $expect ? null : ( $own ? 'số cũ của chính món này' : 'tỷ lệ mua và giá mỗi lượt bấm trung bình của shop' ),
+			]
+		);
+	}
+
+	/**
+	 * What to look at after 3, 7 and 14 days, and what to do then, in numbers of the plan.
+	 *
+	 * @param array<string,mixed> $plan   plan().
+	 * @param int                 $budget Budget chosen, 0 = the suggested one.
+	 * @param float               $roas   ROAS goal chosen, 0 = the suggested one.
+	 * @return array<int,array{day:int,text:string}>
+	 */
+	public static function checkpoints( array $plan, int $budget = 0, float $roas = 0.0 ): array {
+		if ( empty( $plan['roas_break_even'] ) || empty( $plan['cost_per_order_allowed'] ) ) {
+			return [];
+		}
+		$budget  = $budget > 0 ? $budget : (int) $plan['budget_suggest'];
+		$roas    = $roas > 0 ? $roas : (float) $plan['roas_suggest'];
+		$allowed = (int) $plan['cost_per_order_allowed'];
+		$stop    = (int) $plan['stop_spend'];
+		$orders  = (int) ceil( self::TEST_DAYS * $budget / $allowed );
+		return [
+			[
+				'day'  => 3,
+				'text' => 'Chỉ xem quảng cáo có hiện và có tiêu tiền không. Không chỉnh gì: máy đang học.',
+			],
+			[
+				'day'  => 7,
+				'text' => 'Đã tiêu từ ' . self::money( $stop ) . ' mà không có đơn nào thì tạm dừng. Tiêu chưa tới nửa ngân sách thì hạ ROAS mục tiêu tối đa 20%, nhưng không dưới ' . self::number( min( $roas, (float) $plan['roas_safe'] ) ) . '.',
+			],
+			[
+				'day'  => self::TEST_DAYS,
+				'text' => 'Tiêu khoảng ' . self::money( self::TEST_DAYS * $budget ) . ' thì cần từ ' . $orders . ' đơn (mỗi đơn tốn không quá ' . self::money( $allowed ) . ') mới hòa vốn. ROAS dưới ' . self::number( (float) $plan['roas_break_even'] ) . ' thì dừng; đạt từ ' . self::number( (float) $plan['roas_safe'] ) . ' thì tăng ngân sách tối đa 20%.',
+			],
+		];
+	}
+
+	/* ---------- Dùng chung ---------- */
+
+	/**
+	 * @param array<string,mixed> $row Row.
+	 * @return array<string,mixed> Without what is not known.
+	 */
+	private static function known( array $row ): array {
+		return array_filter(
+			$row,
+			static function ( $value ): bool {
+				return null !== $value;
+			}
+		);
+	}
+
+	private static function number( float $value, int $decimals = 2 ): string {
+		return \Opalina\ShopeeSync\Support\Money::number( $value, $decimals );
+	}
+
+	private static function money( int $value ): string {
+		return AdsEvidence::show( $value, '₫' );
+	}
+}

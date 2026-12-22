@@ -198,6 +198,7 @@
 	function init() {
 		fontSize();
 		copyButtons();
+		listFilter();
 		adsAnalyze();
 		autoRefresh();
 		counters();
@@ -385,6 +386,7 @@
 		var wait = bar.querySelector( '.opl-ai-bar__wait' );
 		var idle = bar.querySelector( '.opl-ai-bar__idle' );
 		var clock = bar.querySelector( '.opl-ai-bar__clock' );
+		var step = bar.querySelector( '.opl-ai-bar__step' );
 		var error = bar.querySelector( '.opl-ai-bar__error' );
 		var report = view.getAttribute( 'data-report' );
 		var started = Date.now() - 1000 * ( parseInt( bar.getAttribute( 'data-elapsed' ), 10 ) || 0 );
@@ -445,6 +447,9 @@
 					waiting( false );
 					return refresh();
 				}
+				if ( step && state.step ) {
+					step.textContent = state.step + '.';
+				}
 				if ( ! state.busy ) {
 					if ( state.error ) {
 						fail( 'Lần phân tích gần nhất chưa được: ' + state.error );
@@ -476,6 +481,27 @@
 		if ( '1' === bar.getAttribute( 'data-busy' ) ) {
 			waiting( true );
 		}
+	}
+
+	/** Ô lọc: chỉ hiện các dòng có đủ chữ đang gõ, không phân biệt dấu. */
+	function listFilter() {
+		function plain( text ) {
+			return text.toLowerCase().normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).replace( /đ/g, 'd' );
+		}
+		document.addEventListener( 'input', function ( event ) {
+			var selector = event.target.getAttribute && event.target.getAttribute( 'data-opl-filter' );
+			var list = selector && document.querySelector( selector );
+			if ( ! list ) {
+				return;
+			}
+			var words = plain( event.target.value ).split( /\s+/ ).filter( Boolean );
+			Array.prototype.forEach.call( list.children, function ( row ) {
+				var text = plain( row.textContent );
+				row.hidden = ! words.every( function ( word ) {
+					return text.indexOf( word ) !== -1;
+				} ) && ! row.querySelector( 'input:checked' );
+			} );
+		} );
 	}
 
 	/** Nút "Chép": chép chữ trong một ô vào bộ nhớ tạm. */

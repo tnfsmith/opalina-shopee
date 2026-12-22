@@ -9,6 +9,7 @@
 
 namespace Opalina\ShopeeSync\Api;
 
+use Opalina\ShopeeSync\Ads\AdsKeywords;
 use Opalina\ShopeeSync\Auth\TokenManager;
 
 defined( 'ABSPATH' ) || exit;
@@ -752,6 +753,16 @@ final class ShopApi {
 			'suggested' => (int) round( (float) ( $r['recommended_budget'] ?? 0 ) ),
 			'max'       => (int) round( (float) ( $r['max_budget'] ?? 0 ) ),
 		];
+	}
+
+	/**
+	 * Phrases people type on Shopee to find products like this one.
+	 *
+	 * @return array<int,array{word:string,searches:int,quality:int,bid:int}> AdsKeywords::read().
+	 */
+	public function ads_keywords( int $item_id ): array {
+		$data = $this->get( '/api/v2/ads/get_recommended_keyword_list', [ 'item_id' => $item_id ] );
+		return AdsKeywords::read( $data['response']['suggested_keywords'] ?? [] );
 	}
 
 	/** Shopee wants a new one with every question of this kind. */

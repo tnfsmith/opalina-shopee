@@ -881,4 +881,4 @@ if ( function_exists( 'imagewebp' ) && wp_image_editor_supports( [ 'mime_type' =
 
 opl_smoke_is( [], $fake->unknown, 'Không gọi API Shopee nào khác' );
 opl_smoke_no_errors();
-WP_CLI::success( 'Ghép 2 sàn chạy đúng trên WordPress + WooCommerce thật.' );
+opl_smoke_done( 'Ghép 2 sàn chạy đúng trên WordPress + WooCommerce thật.' );

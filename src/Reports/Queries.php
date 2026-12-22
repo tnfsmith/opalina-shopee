@@ -319,6 +319,43 @@ final class Queries {
 	}
 
 	/**
+	 * How much of what each product sold was cancelled, UNPAID orders left out.
+	 *
+	 * @param int[] $skip_buyers Accounts left out, see repeat_cancellers().
+	 * @return array<int,array{orders:int,cancelled:int,revenue:int,cancelled_revenue:int}> item_id => sums, revenue in minor units.
+	 */
+	public function cancelled_by_item( int $from, int $to, array $skip_buyers = [] ): array {
+		global $wpdb;
+		$o    = Tables::name( 'orders' );
+		$oi   = Tables::name( 'order_items' );
+		$gone = "o.order_status IN ('CANCELLED','IN_CANCEL')";
+		$ids  = array_filter( array_map( 'intval', $skip_buyers ) );
+		$skip = $ids ? ' AND (o.buyer_user_id IS NULL OR o.buyer_user_id NOT IN (' . implode( ',', $ids ) . '))' : '';
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT oi.item_id, COUNT(DISTINCT oi.order_sn) AS orders, COUNT(DISTINCT CASE WHEN {$gone} THEN oi.order_sn END) AS cancelled,
+					SUM(COALESCE(oi.discounted_price,0) * oi.quantity) AS revenue, SUM(CASE WHEN {$gone} THEN COALESCE(oi.discounted_price,0) * oi.quantity ELSE 0 END) AS cancelled_revenue
+				FROM {$oi} oi JOIN {$o} o ON o.shop_id = oi.shop_id AND o.order_sn = oi.order_sn
+				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status <> 'UNPAID'{$skip} GROUP BY oi.item_id",
+				$this->shop_id,
+				$from,
+				$to
+			),
+			ARRAY_A
+		);
+		$out  = [];
+		foreach ( (array) $rows as $row ) {
+			$out[ (int) $row['item_id'] ] = [
+				'orders'            => (int) $row['orders'],
+				'cancelled'         => (int) $row['cancelled'],
+				'revenue'           => (int) $row['revenue'],
+				'cancelled_revenue' => (int) $row['cancelled_revenue'],
+			];
+		}
+		return $out;
+	}
+
+	/**
 	 * Buyers who cancelled at least REPEAT_CANCELS orders in a period and have no order that was not cancelled: not demand that
 	 * ads or prices can win. Their orders would make the shop look as if most of what it sells gets cancelled.
 	 *

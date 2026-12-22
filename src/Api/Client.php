@@ -52,6 +52,7 @@ final class Client {
 		'/api/v2/ads/get_recommended_item_list',
 		'/api/v2/ads/get_product_recommended_roi_target',
 		'/api/v2/ads/get_create_product_ad_budget_suggestion',
+		'/api/v2/ads/get_recommended_keyword_list',
 		'/api/v2/product/get_item_promotion',
 		'/api/v2/shop_flash_sale/get_shop_flash_sale_list',
 		'/api/v2/shop_flash_sale/get_shop_flash_sale_items',

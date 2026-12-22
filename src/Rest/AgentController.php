@@ -16,6 +16,7 @@ namespace Opalina\ShopeeSync\Rest;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsDossier;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
@@ -195,6 +196,26 @@ final class AgentController {
 			'type'  => 'array',
 			'items' => [ 'type' => 'string' ],
 		];
+		$text  = [ 'type' => 'string' ];
+		$date  = [
+			'type'        => [ 'string', 'null' ],
+			'description' => 'YYYY-MM-DD',
+		];
+		$sure  = [
+			'type' => 'string',
+			'enum' => [ 'cao', 'vừa', 'thấp' ],
+		];
+		$links = [
+			'type'        => 'array',
+			'items'       => [ 'type' => 'string' ],
+			'description' => 'Địa chỉ trang web làm nguồn, đúng url có trong phần market của hồ sơ',
+		];
+		$one   = static function ( array $known ): array {
+			return [
+				'type' => 'string',
+				'enum' => array_keys( $known ),
+			];
+		};
 		return [
 			self::tool( 'get_guide', 'Đọc trước tiên: đặc thù của Opalina, cách Shopee chạy quảng cáo, cách phân tích, nghĩa các khóa trong hồ sơ và cấu trúc bài phân tích phải nộp.' ),
 			self::tool(
@@ -237,7 +258,7 @@ final class AgentController {
 			),
 			self::tool(
 				'submit_analysis',
-				'Nộp bài phân tích. Plugin kiểm từng đề xuất theo hạn mức và quy tắc an toàn, trả về cái nào bị loại và vì sao. Đề xuất hợp lệ chờ chủ shop duyệt, công cụ này không sửa quảng cáo.',
+				'Nộp bài phân tích. Plugin đối chiếu từng phần với hồ sơ, kiểm từng đề xuất theo hạn mức và quy tắc an toàn, trả về đề xuất nào bị loại (rejected) và chỗ nào viết trái số liệu (problems) để sửa rồi nộp lại. Đề xuất hợp lệ chờ chủ shop duyệt, công cụ này không sửa quảng cáo.',
 				[
 					'agent'            => [
 						'type'        => 'string',
@@ -270,29 +291,53 @@ final class AgentController {
 							'required'   => [ 'action', 'title', 'why', 'evidence' ],
 						],
 					],
+					'root_causes'      => [
+						'type'        => 'array',
+						'description' => 'Gốc rễ của vấn đề, tối đa ' . AdsReport::MAX_CAUSES . ' mục.',
+						'items'       => [
+							'type'       => 'object',
+							'properties' => [
+								'problem'  => $text,
+								'detail'   => $text,
+								'fix'      => $text,
+								'evidence' => $paths,
+							],
+							'required'   => [ 'problem', 'fix', 'evidence' ],
+						],
+					],
 					'events'           => [
 						'type'  => 'array',
 						'items' => [
 							'type'       => 'object',
 							'properties' => [
-								'name'     => [ 'type' => 'string' ],
-								'advice'   => [ 'type' => 'string' ],
-								'evidence' => $paths,
+								'name'       => $text,
+								'from'       => $date,
+								'to'         => $date,
+								'items'      => [
+									'type'  => 'array',
+									'items' => [ 'type' => 'integer' ],
+								],
+								'budget'     => [ 'type' => [ 'number', 'null' ] ],
+								'advice'     => $text,
+								'confidence' => $sure,
+								'evidence'   => $paths,
+								'sources'    => $links,
 							],
 							'required'   => [ 'name', 'advice' ],
 						],
 					],
 					'campaign_reviews' => [
 						'type'        => 'array',
-						'description' => 'Kế hoạch cho từng chiến dịch: verdict là more, keep, fix, wait, stop hoặc off; do là việc cụ thể có số và ngày; watch là mốc quyết định; check_on là ngày xem lại YYYY-MM-DD.',
+						'description' => 'Đánh giá từng chiến dịch, đủ mọi chiến dịch đang chạy, tạm dừng, chờ chạy: verdict phải là một trong check.verdicts của chiến dịch đó; why là vì sao, có số; do là việc cụ thể có số và ngày; watch là mốc quyết định; check_on là ngày xem lại YYYY-MM-DD.',
 						'items'       => [
 							'type'       => 'object',
 							'properties' => [
 								'campaign_id' => [ 'type' => 'integer' ],
 								'verdict'     => [
 									'type' => 'string',
-									'enum' => array_keys( AdsAdvisor::VERDICTS ),
+									'enum' => array_keys( AdsReport::VERDICTS ),
 								],
+								'why'         => [ 'type' => 'string' ],
 								'do'          => [ 'type' => 'string' ],
 								'watch'       => [ 'type' => 'string' ],
 								'check_on'    => [ 'type' => [ 'string', 'null' ] ],
@@ -300,30 +345,98 @@ final class AgentController {
 								'story'       => [ 'type' => 'string' ],
 								'evidence'    => $paths,
 							],
-							'required'   => [ 'campaign_id', 'verdict', 'do', 'story' ],
+							'required'   => [ 'campaign_id', 'verdict', 'why', 'do', 'evidence' ],
+						],
+					],
+					'flagships'        => [
+						'type'        => 'array',
+						'description' => 'Sản phẩm chủ lực: đủ mọi món trong flagships của hồ sơ; hồ sơ để trống thì đề xuất 2–3 món. ready là yes, fix hoặc no.',
+						'items'       => [
+							'type'       => 'object',
+							'properties' => [
+								'item_id'  => [ 'type' => 'integer' ],
+								'ready'    => $one( AdsReport::READY ),
+								'why'      => $text,
+								'do'       => $texts,
+								'goal'     => $text,
+								'evidence' => $paths,
+								'sources'  => $links,
+							],
+							'required'   => [ 'item_id', 'ready', 'why', 'do', 'evidence' ],
 						],
 					],
 					'next_ads'         => [
 						'type'        => 'array',
-						'description' => 'Nên chạy quảng cáo sản phẩm nào: decision là run, fix, wait hoặc skip.',
+						'description' => 'Nên chạy quảng cáo sản phẩm nào, chỉ món chưa có chiến dịch: decision là run, fix, wait hoặc skip, không mạnh tay hơn plan.can của sản phẩm; ngân sách từ plan.budget_min, ROAS mục tiêu từ plan.roas_safe.',
 						'items'       => [
 							'type'       => 'object',
 							'properties' => [
-								'item_id'   => [ 'type' => 'integer' ],
-								'decision'  => [
+								'item_id'    => [ 'type' => 'integer' ],
+								'role'       => $one( AdsReport::ROLES ),
+								'decision'   => $one( AdsReport::DECISIONS ),
+								'why'        => $text,
+								'before'     => $texts,
+								'type'       => $one( AdsReport::TYPES ),
+								'bidding'    => [
 									'type' => 'string',
-									'enum' => array_keys( AdsAdvisor::DECISIONS ),
+									'enum' => [ 'roas', 'auto' ],
 								],
-								'why'       => [ 'type' => 'string' ],
-								'before'    => $texts,
-								'budget'    => [ 'type' => [ 'number', 'null' ] ],
-								'roas'      => [ 'type' => [ 'number', 'null' ] ],
-								'from'      => [ 'type' => [ 'string', 'null' ] ],
-								'to'        => [ 'type' => [ 'string', 'null' ] ],
-								'stop_when' => [ 'type' => 'string' ],
-								'evidence'  => $paths,
+								'budget'     => [ 'type' => [ 'number', 'null' ] ],
+								'roas'       => [ 'type' => [ 'number', 'null' ] ],
+								'from'       => $date,
+								'to'         => $date,
+								'who'        => $text,
+								'words'      => $texts,
+								'hook'       => $text,
+								'stop_when'  => $text,
+								'confidence' => $sure,
+								'evidence'   => $paths,
+								'sources'    => $links,
 							],
-							'required'   => [ 'item_id', 'decision', 'why' ],
+							'required'   => [ 'item_id', 'decision', 'why', 'evidence' ],
+						],
+					],
+					'audience'         => [
+						'type'        => 'array',
+						'description' => 'Khách mục tiêu, 2–4 nhóm: ai, mua gì dịp nào, còn ngại điều gì, tiếp cận bằng cách nào.',
+						'items'       => [
+							'type'       => 'object',
+							'properties' => [
+								'who'      => $text,
+								'buys'     => $text,
+								'worry'    => $text,
+								'reach'    => $text,
+								'items'    => [
+									'type'  => 'array',
+									'items' => [ 'type' => 'integer' ],
+								],
+								'evidence' => $paths,
+								'sources'  => $links,
+							],
+							'required'   => [ 'who', 'reach' ],
+						],
+					],
+					'product_reviews'  => [
+						'type'  => 'array',
+						'items' => [
+							'type'       => 'object',
+							'properties' => [
+								'item_id'  => [ 'type' => 'integer' ],
+								'listing'  => $text,
+								'market'   => $text,
+								'fix'      => $text,
+								'evidence' => $paths,
+								'sources'  => $links,
+							],
+							'required'   => [ 'item_id', 'fix' ],
+						],
+					],
+					'market'           => [
+						'type'       => 'object',
+						'properties' => [
+							'now'       => $text,
+							'next_year' => $text,
+							'sources'   => $links,
 						],
 					],
 					'angles'           => [
@@ -334,12 +447,13 @@ final class AgentController {
 							'properties' => [
 								'angle'    => [
 									'type' => 'string',
-									'enum' => array_keys( AdsAdvisor::ANGLES ),
+									'enum' => array_keys( AdsReport::ANGLES ),
 								],
 								'finding'  => [ 'type' => 'string' ],
 								'lesson'   => [ 'type' => 'string' ],
 								'action'   => [ 'type' => 'string' ],
 								'evidence' => $paths,
+								'sources'  => $links,
 							],
 							'required'   => [ 'angle', 'finding' ],
 						],
@@ -420,7 +534,7 @@ final class AgentController {
 		}
 		switch ( $name ) {
 			case 'get_guide':
-				return AdsAdvisor::instructions() . "\n\nBạn làm việc qua MCP nên không trả JSON ra ngoài: nộp đúng cấu trúc trên bằng công cụ submit_analysis. Bị loại đề xuất nào thì đọc lý do, sửa rồi nộp lại cả bài.";
+				return AdsAdvisor::instructions() . "\n\nBạn làm việc qua MCP nên không trả JSON ra ngoài: nộp đúng cấu trúc trên bằng công cụ submit_analysis. Đề xuất bị loại (rejected) hay chỗ trái số liệu (problems) thì đọc lý do, sửa rồi nộp lại cả bài.";
 			case 'get_dossier':
 				$all  = AdsAdvisor::full( $this->plugin, time() );
 				$want = array_intersect( array_merge( AdsDossier::SECTIONS, [ 'market' ] ), is_array( $args['sections'] ?? null ) ? $args['sections'] : [] );
@@ -563,7 +677,8 @@ final class AgentController {
 		$result = [
 			'accepted' => $taken['accepted'],
 			'rejected' => $taken['rejected'],
-			'next'     => 'Chủ shop xem ở Shopee Sync → Quảng cáo → Đề xuất. Nộp lại sẽ thay các đề xuất chưa duyệt của bài này.',
+			'problems' => $taken['problems'],
+			'next'     => ( $taken['problems'] ? 'Còn ' . $taken['left'] . ' chỗ trái số liệu ở "problems": sửa rồi nộp lại cả bài. ' : '' ) . 'Chủ shop xem ở Shopee Sync → Quảng cáo → Đề xuất. Nộp lại sẽ thay các đề xuất chưa duyệt của bài này.',
 		];
 		$this->plugin->logger()->info( 'ads', 'Agent "' . ( '' !== $agent ? $agent : 'không tên' ) . '" nộp phân tích quảng cáo: ' . $taken['accepted'] . ' đề xuất được nhận, ' . count( $taken['rejected'] ) . ' bị loại.' );
 		AdsAdvisor::announce( $this->plugin, $taken['accepted'], $now );

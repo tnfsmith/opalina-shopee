@@ -24,6 +24,12 @@ final class AdsExtras {
 	/** Số sản phẩm nhiều nhất hỏi gợi ý. */
 	const MAX_HINTS = 30;
 
+	/** Từ khóa khách tìm trên Shopee: số tìm kiếm tính theo 30 ngày nên mỗi tuần hỏi lại một lần. */
+	const WORD_DAYS = 7;
+
+	/** Số sản phẩm nhiều nhất hỏi từ khóa. */
+	const MAX_WORDS = 12;
+
 	const WAIT     = 60;
 	const MAX_WAIT = 1800;
 
@@ -103,14 +109,14 @@ final class AdsExtras {
 	}
 
 	/**
-	 * @return string[] promos:<first item>, vouchers, flash, tags, hints.
+	 * @return string[] promos:<first item>, vouchers, flash, tags, hints, words.
 	 */
 	private function steps(): array {
 		$out = [];
 		foreach ( array_keys( array_chunk( $this->ads->live_items( $this->ctx->shop_id ), AdsPromos::BATCH ) ) as $page ) {
 			$out[] = 'promos:' . $page;
 		}
-		return array_merge( $out, [ 'flash', 'vouchers', 'tags', 'hints' ] );
+		return array_merge( $out, [ 'flash', 'vouchers', 'tags', 'hints', 'words' ] );
 	}
 
 	/**
@@ -139,9 +145,22 @@ final class AdsExtras {
 			case 'hints':
 				// Mỗi sản phẩm là một bước riêng, để bị giới hạn giữa chừng thì không hỏi lại từ đầu.
 				$state['hints'] = is_array( $state['hints'] ?? null ) ? $state['hints'] : [];
-				foreach ( $this->wanted( $state ) as $item_id ) {
+				foreach ( $this->old( $this->wanted( $state, self::MAX_HINTS ), $state['hints'], self::HINT_DAYS ) as $item_id ) {
 					$state['left'][] = 'hint:' . $item_id;
 				}
+				return $state;
+			case 'words':
+				$wanted         = $this->wanted( $state, self::MAX_WORDS );
+				$state['words'] = is_array( $state['words'] ?? null ) ? $state['words'] : [];
+				foreach ( $this->old( $wanted, $state['words'], self::WORD_DAYS ) as $item_id ) {
+					$state['left'][] = 'word:' . $item_id;
+				}
+				return $state;
+			case 'word':
+				$state['words'][ (int) $page ] = [
+					'at'   => $this->now,
+					'rows' => $this->ctx->api->ads_keywords( (int) $page ),
+				];
 				return $state;
 			case 'hint':
 				$id   = (int) $page;
@@ -159,26 +178,37 @@ final class AdsExtras {
 	}
 
 	/**
-	 * Products worth asking about: the ones with a campaign, the ones Shopee recommends, then the best sellers.
+	 * Products worth asking about: the ones the owner chose to push, the ones with a campaign, the ones Shopee
+	 * recommends, then the best sellers.
 	 *
-	 * @param array<string,mixed> $state State with tags and hints.
+	 * @param array<string,mixed> $state State with tags.
 	 * @return int[]
 	 */
-	private function wanted( array $state ): array {
+	private function wanted( array $state, int $count ): array {
 		$live = $this->ads->live_items( $this->ctx->shop_id ); // Bán chạy xếp trước.
-		$ids  = [];
+		$ids  = AdsFocus::ids( $this->ctx->shop_id );
 		foreach ( $this->ads->campaigns( $this->ctx->shop_id ) as $campaign ) {
 			if ( in_array( $campaign['status'], [ 'ongoing', 'paused', 'scheduled' ], true ) ) {
 				$ids[] = AdsReview::item( $campaign );
 			}
 		}
 		$ids = array_unique( array_merge( $ids, array_keys( is_array( $state['tags'] ?? null ) ? $state['tags'] : [] ), $live ) );
-		$ids = array_slice( array_values( array_intersect( $ids, $live ) ), 0, self::MAX_HINTS );
+		return array_slice( array_values( array_intersect( $ids, $live ) ), 0, $count );
+	}
+
+	/**
+	 * Those whose answer is missing or old.
+	 *
+	 * @param int[]                          $ids  Item ids.
+	 * @param array<int,array<string,mixed>> $kept item_id => answer with "at".
+	 * @return int[]
+	 */
+	private function old( array $ids, array $kept, int $days ): array {
 		return array_values(
 			array_filter(
 				$ids,
-				function ( int $id ) use ( $state ): bool {
-					return (int) ( $state['hints'][ $id ]['at'] ?? 0 ) < $this->now - self::HINT_DAYS * DAY_IN_SECONDS;
+				function ( int $id ) use ( $kept, $days ): bool {
+					return (int) ( $kept[ $id ]['at'] ?? 0 ) < $this->now - $days * DAY_IN_SECONDS;
 				}
 			)
 		);
