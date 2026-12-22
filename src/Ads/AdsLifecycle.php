@@ -28,6 +28,9 @@ final class AdsLifecycle {
 	/** Đổi những cài đặt này là quảng cáo chạy kiểu khác, mốc dừng khẩn đếm lại từ đầu. */
 	const FRESH = [ 'roas_target', 'bidding', 'items' ];
 
+	/** Từ các trạng thái này mà đổi khác đi thì chiến dịch chạy lại, mốc dừng khẩn cũng đếm lại từ đầu. */
+	const STOPPED = [ 'paused', 'ended', 'closed' ];
+
 	/**
 	 * @param array<string,array<string,int>>                                                      $days    Y-m-d => AdsMetrics::FIELDS in minor units, oldest first.
 	 * @param array<int,array{changed_at:int|string,field:string,old_value:mixed,new_value:mixed}> $changes Newest first, as AdsRepository::changes().
@@ -159,38 +162,45 @@ final class AdsLifecycle {
 	}
 
 	/**
-	 * Money spent since the last order, counted afresh when the way the ad bids changed or a paused campaign ran again: what
+	 * Money spent since the last order, counted afresh when the way the ad bids changed or a stopped campaign ran again: what
 	 * the emergency stop is measured by. The day of that order or change is left out, for part of its money came before.
-	 * A new budget does not start the count again: it only changes how fast the money goes.
+	 * A new budget does not start the count again: it only changes how fast the money goes. Orders of the product itself
+	 * that were all cancelled are no orders.
 	 *
 	 * @param array<string,array<string,int>>                                                      $days    Every day, oldest first.
 	 * @param array<int,array{changed_at:int|string,field:string,old_value:mixed,new_value:mixed}> $changes Newest first.
-	 * @return array{from:string,spent:int}|array{} [] = no day at all.
+	 * @param array<string,array{placed:int,kept:int}>                                             $orders  Queries::order_days() of the product, [] = several products or not known.
+	 * @return array{from:string,spent:int,cancelled?:int}|array{} cancelled: orders Shopee shows since then; [] = no day at all.
 	 */
-	public static function without_orders( array $days, array $changes = [] ): array {
+	public static function without_orders( array $days, array $changes = [], array $orders = [] ): array {
 		if ( ! $days ) {
 			return [];
 		}
 		$from = (string) array_key_first( $days );
 		foreach ( $changes as $change ) {
-			if ( in_array( $change['field'], self::FRESH, true ) || ( 'status' === $change['field'] && 'paused' === $change['old_value'] ) ) {
+			if ( in_array( $change['field'], self::FRESH, true ) || ( 'status' === $change['field'] && in_array( $change['old_value'], self::STOPPED, true ) ) ) {
 				$from = max( $from, AdsMetrics::shift( Time::format( (int) $change['changed_at'], 'Y-m-d' ), 1 ) );
 				break;
 			}
 		}
 		foreach ( $days as $day => $row ) {
-			if ( (int) ( $row['orders'] ?? 0 ) > 0 ) {
+			$days[ $day ]['kept'] = AdsMetrics::kept( $row, $orders, (string) $day, (string) $day )['orders'] ?? 0;
+			if ( $days[ $day ]['kept'] > 0 ) {
 				$from = max( $from, AdsMetrics::shift( (string) $day, 1 ) );
 			}
 		}
-		$spent = 0;
+		$spent     = 0;
+		$cancelled = 0;
 		foreach ( $days as $day => $row ) {
-			$spent += (string) $day >= $from ? (int) ( $row['expense'] ?? 0 ) : 0;
+			if ( (string) $day >= $from ) {
+				$spent     += (int) ( $row['expense'] ?? 0 );
+				$cancelled += (int) ( $row['orders'] ?? 0 ) - $row['kept'];
+			}
 		}
 		return [
 			'from'  => $from,
 			'spent' => (int) round( $spent / 100 ),
-		];
+		] + ( $cancelled > 0 ? [ 'cancelled' => $cancelled ] : [] );
 	}
 
 	/**

@@ -207,6 +207,32 @@ final class CostTest extends TestCase {
 		$this->assertStringContainsString( 'chưa nhập giá vốn', ( new ShopEconomics( new CostBook( [], [] ), [ 'orders' => 0, 'cancelled' => 0, 'revenue' => 0, 'paid_out' => 0, 'settled' => 0, 'settled_revenue' => 0 ], [] ) )->missing() );
 	}
 
+	/** Như Dây Chuyền Bướm: đã có giá vốn nhưng 90 ngày qua chưa bán được món nào. */
+	public function test_a_product_nobody_bought_lately_still_has_its_cost(): void {
+		$book    = new CostBook( self::products(), [ 'parts' => [ 'pendant|PC|6|garnet' => '600000', 'ring|RG|7|garnet' => '800000' ], 'packing' => '15000' ] );
+		$orders  = [ 'orders' => 100, 'cancelled' => 10, 'revenue' => 90 * 100000000, 'paid_out' => 80 * 100000000, 'settled' => 90, 'settled_revenue' => 100 * 100000000 ];
+		$sold    = [ [ 'item_id' => 1, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'units' => 10, 'revenue' => 10 * 200000000 ] ];
+		$offered = [
+			[ 'item_id' => 1, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'price' => 900000000 ],
+			[ 'item_id' => 4, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => '', 'price' => 150000000 ],
+			[ 'item_id' => 5, 'sku' => 'OPL-PC-GAR-6', 'item_name' => 'Mặt dây Garnet', 'model_name' => 'Mặt 6 li + Dây', 'price' => 200000000 ],
+			[ 'item_id' => 8, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Chưa có giá', 'model_name' => '', 'price' => 0 ],
+		];
+		$shop    = new ShopEconomics( $book, $orders, $sold, [], [], $offered );
+		$before  = new ShopEconomics( $book, $orders, $sold );
+		$this->assertStringContainsString( 'chưa bán được', $before->missing( 4 ) );
+		$this->assertNull( $before->margin( 4 ) );
+
+		$this->assertSame( '', $shop->missing( 4 ) );
+		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 0.4 - 0.015 ), $shop->margin( 4 ), 1e-9, 'Vốn 600.000 trên giá đang bán 1.500.000 là 40%.' );
+		$this->assertSame( [ true, false, false ], [ $shop->by_list_price( 4 ), $shop->by_list_price( 1 ), $shop->by_list_price( 5 ) ] );
+		$this->assertSame( $before->margin( 1 ), $shop->margin( 1 ), 'Món có bán thì vẫn theo giá bán thực tế.' );
+		$this->assertSame( $before->margin(), $shop->margin(), 'Mức trung bình của shop không đổi.' );
+		$this->assertSame( 'còn trống ô giá vốn "Dây bán kèm mặt, không ghi độ dài" ở khung Dây chuyền trơn', $shop->missing( 5 ), 'Chưa bán được vẫn gọi tên đúng ô còn trống.' );
+		$this->assertSame( [], $shop->empty_cells(), 'Danh sách ô thiếu của cả shop chỉ gồm món đang bán được.' );
+		$this->assertStringContainsString( 'chưa bán được', $shop->missing( 8 ) );
+	}
+
 	/** Như shop thật: cả shop bị hủy 55% tiền, riêng mặt dây chỉ 23%. */
 	public function test_each_product_counts_with_its_own_cancelled_orders(): void {
 		$sold   = [
@@ -283,6 +309,12 @@ final class CostTest extends TestCase {
 			$in[ $key ] = $sum( ...( $in[ $key ] ?? $default ) );
 		}
 		return AdsVerdict::judge( $in + [ 'status' => 'ongoing', 'age' => 30, 'budget' => 10000000, 'target' => 5.0, 'margin' => 0.4, 'missing' => '', 'price' => 50000000, 'stock_days' => null ] );
+	}
+
+	public function test_cancelled_ad_orders_are_told_in_the_verdict(): void {
+		$verdict = self::judge( [ 'recent' => [ 0, 600000, 0.0 ], 'cancelled' => 6 ] );
+		$this->assertSame( 'Đốt tiền', $verdict['label'] );
+		$this->assertStringContainsString( 'mà cả 6 đơn của món này đều bị hủy. Nên dừng', $verdict['text'] );
 	}
 
 	/** ROAS hòa vốn 2,5, mục tiêu 3,25. */

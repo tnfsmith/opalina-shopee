@@ -653,6 +653,52 @@ update_option( 'opl_shopee_costs', $costs );
 foreach ( $quiet as $row ) {
 	$wpdb->update( $prefix . 'ads_daily', [ 'orders' => $row['orders'] ], [ 'campaign_id' => 22, 'day' => $row['day'] ] );
 }
+
+// Như shop thật: dây chuyền bướm đã kết thúc lúc phân tích rồi được mở lại, 90 ngày qua mọi đơn của nó đều bị hủy.
+$report = ( new AdviceRepository() )->reports( $shop_id )[0];
+$body   = $report['body'];
+foreach ( $body['campaigns'] as $i => $review ) {
+	if ( 23 === (int) $review['campaign_id'] ) {
+		$body['campaigns'][ $i ] = [ 'status' => 'ended', 'by' => 'ai', 'verdict' => 'off', 'do' => 'Giữ ở trạng thái đã kết thúc.', 'watch' => '', 'check_on' => '', 'note' => '' ] + $review;
+	}
+}
+$body['next_ads'][] = [ 'item_id' => 2003, 'name' => $goods[2003][0], 'decision' => 'run', 'why' => 'Nên mở chiến dịch mới.', 'campaign_id' => 0 ] + $body['next_ads'][0];
+$wpdb->update( $prefix . 'ads_reports', [ 'body' => wp_json_encode( $body, JSON_UNESCAPED_UNICODE ) ], [ 'id' => $report['id'] ] );
+$wpdb->update( $prefix . 'ads_campaigns', [ 'status' => 'ongoing' ], [ 'campaign_id' => 23 ] );
+$wpdb->insert( $prefix . 'ads_changes', [ 'shop_id' => $shop_id, 'campaign_id' => 23, 'changed_at' => time() - 2 * DAY_IN_SECONDS, 'field' => 'status', 'old_value' => 'ended', 'new_value' => 'ongoing' ] );
+$reopened = (int) $wpdb->insert_id;
+$wpdb->insert( $prefix . 'models', [ 'shop_id' => $shop_id, 'item_id' => 2003, 'model_id' => 0, 'sku' => $goods[2003][1], 'current_price' => 100 * $goods[2003][2] ] );
+$necklace = $wpdb->get_results( $wpdb->prepare( "SELECT o.order_sn, o.order_status, o.create_time FROM {$prefix}orders o JOIN {$prefix}order_items i ON i.order_sn = o.order_sn WHERE i.item_id = 2003 AND o.create_time > %d", time() - 110 * DAY_IN_SECONDS ), ARRAY_A );
+foreach ( $necklace as $order ) {
+	$wpdb->update( $prefix . 'orders', [ 'order_status' => (int) $order['create_time'] > time() - 40 * DAY_IN_SECONDS ? 'CANCELLED' : 'UNPAID' ], [ 'order_sn' => $order['order_sn'] ] );
+}
+$now  = AdsAdvisor::dossier( $plugin )->build();
+$bow  = $now['campaigns'][23];
+$date = Time::format( time() - DAY_IN_SECONDS, 'Y-m-d' );
+opl_smoke_is( [], $unnamed( $now ), 'Khóa mới của đơn bị hủy hết cũng có tên tiếng Việt' );
+opl_smoke_is( [ true, true, true, '' ], [ ( $bow['d28']['cancelled_orders'] ?? 0 ) > 0, ( $bow['d90']['cancelled_orders'] ?? 0 ) > 0, $bow['cost_by_list_price'] ?? false, $bow['profit_unknown'] ?? '' ], 'Đơn bị hủy hết được nhận ra; chưa bán được món nào vẫn có giá vốn' );
+opl_smoke_is( [ 'lỗ', 'stop', $date, true ], [ $bow['check']['result'], $bow['check']['verdicts'][0], $bow['no_orders']['from'] ?? '', $bow['d90']['profit'] < 0 ], 'Đơn hủy không còn che lỗ; mốc dừng khẩn đếm lại từ hôm sau ngày mở lại' );
+$again = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'chay-lai' ] );
+opl_smoke_has( 'Có chiến dịch được mở hoặc chạy lại sau lần phân tích này', $again, 'Đầu trang báo chiến dịch được mở lại' );
+opl_smoke_has( 'Lúc phân tích: đã kết thúc', $again, 'Nói rõ lúc phân tích chiến dịch đang ở trạng thái nào' );
+opl_smoke_has( 'Chiến dịch được chạy lại sau lần phân tích. Lời AI viết lúc chiến dịch còn nghỉ nên không dùng nữa', $again, 'Kết luận của plugin thay lời AI' );
+opl_smoke_is( false, strpos( $again, 'Giữ ở trạng thái đã kết thúc' ), 'Lời AI không còn đúng thì không hiện' );
+opl_smoke_has( '<strong>Dừng:</strong> <a href="#opl-campaign-23">', $again, 'Làm ngay có việc dừng chiến dịch được mở lại' );
+opl_smoke_has( 'đều bị hủy', $again, 'Nói rõ đơn Shopee ghi đều bị hủy' );
+opl_smoke_has( 'Món này nay đang có chiến dịch chạy, nên đừng mở thêm.', $again, 'Món đã có chiến dịch thì không khuyên mở thêm' );
+$listed = opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'chay-lai' ] );
+opl_smoke_has( 'Chạy lại sau lần phân tích, nên lời của bản phân tích đó không còn đúng', $listed, 'Tab Chiến dịch cũng không hiện lời AI cũ' );
+opl_smoke_has( 'đơn đều bị hủy</span>', $listed, 'Tab Chiến dịch ghi số đơn đều bị hủy' );
+opl_smoke_has( 'đơn đều bị hủy</span>', opl_smoke_page( $page, [ 'view' => 'campaign', 'id' => '23', 'luc' => 'chay-lai' ] ), 'Trang chiến dịch ghi số đơn đều bị hủy' );
+opl_smoke_has( 'đơn đều bị hủy</span>', opl_smoke_page( $page, [ 'view' => 'products', 'luc' => 'chay-lai' ] ), 'Tab Sản phẩm ghi số đơn đều bị hủy' );
+foreach ( $necklace as $order ) {
+	$wpdb->update( $prefix . 'orders', [ 'order_status' => $order['order_status'] ], [ 'order_sn' => $order['order_sn'] ] );
+}
+$wpdb->delete( $prefix . 'models', [ 'item_id' => 2003 ] );
+$wpdb->delete( $prefix . 'ads_changes', [ 'id' => $reopened ] );
+$wpdb->update( $prefix . 'ads_campaigns', [ 'status' => 'paused' ], [ 'campaign_id' => 23 ] );
+$wpdb->update( $prefix . 'ads_reports', [ 'body' => wp_json_encode( $report['body'], JSON_UNESCAPED_UNICODE ) ], [ 'id' => $report['id'] ] );
+
 opl_smoke_is( true, isset( $plugin->notifier()->all()['ads_advice'] ), 'Báo cho chủ shop có đề xuất mới' );
 opl_smoke_has( 'AI đã phân tích xong', $plugin->notifier()->all()['ads_advice']['message'] ?? '', 'Thông báo nói AI đã phân tích xong' );
 opl_smoke_has( 'view=advice', Admin::alert_url( 'ads_advice' ), 'Nút Xem trên thông báo mở tab Đề xuất' );

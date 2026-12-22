@@ -406,15 +406,17 @@ final class AdsPage extends BasePage {
 		$judged = $this->economics ? ( new AdsReview( $this->shop_id, $this->ads, $this->queries(), $this->economics, time() ) )->campaigns( $rows ) : [];
 		$goods  = $this->ads->products( $this->shop_id, self::first_items( $rows ) );
 		$plans  = $this->plans();
+		$days   = $this->economics ? $this->queries()->order_days( $range['from_ts'], $range['to_ts'] + AdsMetrics::OPEN_DAYS * DAY_IN_SECONDS ) : [];
 		echo '</ul><table class="widefat striped opl-ads"><thead><tr><th>Chiến dịch</th><th>Nhận định</th><th class="num">Ngân sách/ngày</th><th class="num">ROAS</th><th class="num">Đã tiêu</th><th class="num">Doanh số</th><th class="num">Lãi sau QC</th><th class="num">Đơn</th><th class="num">Bấm (CTR)</th></tr></thead><tbody>';
 		foreach ( $rows as $id => $row ) {
 			$sum   = $sums[ $id ] ?? [];
 			$rates = AdsMetrics::rates( $sum );
 			$item  = AdsReview::item( $row );
+			$kept  = AdsMetrics::kept( $sum, $days[ $item ] ?? [], $range['from'], $range['to'] );
 			echo '<tr><td class="opl-ads__name">' . self::picture( $row, $goods ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 			echo '<a href="' . esc_url( self::link( $range, 'campaign', [ 'id' => $id ] ) ) . '"><strong>' . esc_html( self::name( $row, $id ) ) . '</strong></a> ' . wp_kses_post( self::status( $row['status'] ) ) . '<br><span class="opl-muted">' . esc_html( self::kind( $row ) ) . '</span></td>';
 			echo '<td class="opl-verdict">' . wp_kses_post( self::verdict( $judged[ $id ] ?? null ) . self::plan( $plans[ $id ] ?? null, (string) $row['status'] ) ) . '</td><td class="num">' . esc_html( self::budget( $row['budget'] ) ) . '</td><td class="num"><strong>' . esc_html( self::decimal( $rates['roas'] ) ) . '</strong><br><span class="opl-muted">mục tiêu ' . esc_html( self::target( $row ) ) . '<br>' . esc_html( $this->even( $item ) ) . '</span></td>';
-			echo '<td class="num">' . Html::money( $sum['expense'] ?? 0 ) . '</td><td class="num">' . Html::money( $sum['gmv'] ?? 0 ) . '</td><td class="num">' . wp_kses_post( $this->profit( $sum, $item ) ) . '</td><td class="num">' . Html::number( $sum['orders'] ?? 0 ) . ( null === $rates['cpa'] ? '' : '<br><span class="opl-muted">' . Html::money( $rates['cpa'] ) . '/đơn</span>' ) . '</td><td class="num">' . esc_html( self::clicks( $sum, $rates ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
+			echo '<td class="num">' . Html::money( $sum['expense'] ?? 0 ) . '</td><td class="num">' . Html::money( $sum['gmv'] ?? 0 ) . '</td><td class="num">' . wp_kses_post( $this->profit( $kept, $item ) ) . '</td><td class="num">' . Html::number( $sum['orders'] ?? 0 ) . self::lost( $sum, $kept ) . ( null === $rates['cpa'] ? '' : '<br><span class="opl-muted">' . Html::money( $rates['cpa'] ) . '/đơn</span>' ) . '</td><td class="num">' . esc_html( self::clicks( $sum, $rates ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
 		}
 		if ( ! $rows ) {
 			echo '<tr><td colspan="9">Không có chiến dịch nào.</td></tr>';
@@ -442,6 +444,18 @@ final class AdsPage extends BasePage {
 			$out[ (int) ( $review['campaign_id'] ?? 0 ) ] = (array) $review;
 		}
 		return $out;
+	}
+
+	/**
+	 * Orders Shopee shows although every order of this product was cancelled.
+	 *
+	 * @param array<string,int> $sum  Sums as Shopee tells them.
+	 * @param array<string,int> $kept AdsMetrics::kept().
+	 * @return string HTML, '' when there are none.
+	 */
+	private static function lost( array $sum, array $kept ): string {
+		$lost = (int) ( $sum['orders'] ?? 0 ) - (int) ( $kept['orders'] ?? 0 );
+		return $lost > 0 ? '<br><span class="opl-bad opl-ads__lost" title="Shopee vẫn đếm đơn đã hủy trong đơn, doanh số và ROAS. Lãi sau quảng cáo đã bỏ các đơn này.">' . Html::number( $lost ) . ' đơn đều bị hủy</span>' : '';
 	}
 
 	/** Purple chip: the words next to it are the AI's. */
@@ -484,6 +498,9 @@ final class AdsPage extends BasePage {
 		if ( ! $review ) {
 			return '';
 		}
+		if ( AdsReport::reopened( $review, $status ) ) {
+			return '<p class="opl-verdict__ai">' . esc_html( 'Chạy lại sau lần phân tích, nên lời của bản phân tích đó không còn đúng. Xem kết luận theo số hôm nay ở tab Đề xuất.' ) . '</p>';
+		}
 		$key = AdsReport::verdict( $review['verdict'] ?? '' );
 		$key = 'stop' === $key && in_array( $status, [ 'ended', 'closed', 'deleted' ], true ) ? 'off' : $key;
 		$do  = AdsProse::tidy( (string) ( $review['do'] ?? '' ) );
@@ -522,11 +539,13 @@ final class AdsPage extends BasePage {
 		Html::kpi( 'Đã tiêu', Html::money( $sum['expense'] ?? 0 ), 'Ngân sách/ngày: ' . self::budget( $row['budget'] ) );
 		Html::kpi( 'Doanh số', Html::money( $sum['gmv'] ?? 0 ), 'Riêng sản phẩm này: ' . Money::format( (int) ( $sum['direct_gmv'] ?? 0 ) ) );
 		$item = AdsReview::item( $row );
+		$days = $this->economics && $item ? $this->queries()->order_days( $range['from_ts'], $range['to_ts'] + AdsMetrics::OPEN_DAYS * DAY_IN_SECONDS )[ $item ] ?? [] : [];
+		$kept = AdsMetrics::kept( $sum, $days, $range['from'], $range['to'] );
 		Html::kpi( 'ROAS', self::decimal( $rates['roas'] ), ( null === $row['roas_target'] ? 'Không đặt mục tiêu' : 'Mục tiêu ' . self::target( $row ) ) . ', ' . $this->even( $item ) );
 		if ( $this->economics ) {
-			Html::kpi( 'Lãi sau quảng cáo', $this->profit( $sum, $item ), '' !== $this->economics->missing( $item ) ? 'Chưa tính được: ' . $this->economics->missing( $item ) : 'Đã trừ giá vốn, phí sàn, đóng gói, đơn hủy' );
+			Html::kpi( 'Lãi sau quảng cáo', $this->profit( $kept, $item ), '' !== $this->economics->missing( $item ) ? 'Chưa tính được: ' . $this->economics->missing( $item ) : 'Đã trừ giá vốn, phí sàn, đóng gói, đơn hủy' );
 		}
-		Html::kpi( 'Đơn', Html::number( $sum['orders'] ?? 0 ), null === $rates['cpa'] ? '' : 'Mỗi đơn tốn ' . Money::format( $rates['cpa'] ) );
+		Html::kpi( 'Đơn', Html::number( $sum['orders'] ?? 0 ) . self::lost( $sum, $kept ), null === $rates['cpa'] ? '' : 'Mỗi đơn tốn ' . Money::format( $rates['cpa'] ) );
 		Html::kpi( 'Lượt xem', Html::number( $sum['views'] ?? 0 ), null === $rates['ctr'] ? '' : 'CTR ' . self::decimal( $rates['ctr'] ) . '%' );
 		Html::kpi( 'Lượt bấm', Html::number( $sum['clicks'] ?? 0 ), null === $rates['cr'] ? '' : 'Tỷ lệ mua ' . self::decimal( $rates['cr'] ) . '% · mỗi lượt ' . Money::format( $rates['cpc'] ) );
 		echo '</div>';
@@ -594,7 +613,7 @@ final class AdsPage extends BasePage {
 			}
 		}
 		echo '<div class="opl-card"><h2>Sản phẩm có chiến dịch riêng</h2><p>Cộng mọi chiến dịch của cùng một sản phẩm trong khoảng ngày đã chọn. "Đơn cả shop" là đơn thật của sản phẩm đó, gồm cả đơn không từ quảng cáo.</p>';
-		$this->product_table( $rows, $this->queries()->sales_by_item( $range['from_ts'], $range['to_ts'] ) );
+		$this->product_table( $rows, $this->queries()->sales_by_item( $range['from_ts'], $range['to_ts'] ), $range['from'], $range['to'] );
 		echo '</div>';
 
 		$items = $this->ads->items( $this->shop_id, AdsSync::ITEM_WINDOWS[1] );
@@ -603,18 +622,21 @@ final class AdsPage extends BasePage {
 		}
 		$total = $items['rows'][0] ?? [];
 		unset( $items['rows'][0] );
-		[ $from_ts, $to_ts ] = Time::day_range( AdsMetrics::shift( $items['day'], 1 - AdsSync::ITEM_WINDOWS[1] ), $items['day'] );
+		$from                = AdsMetrics::shift( $items['day'], 1 - AdsSync::ITEM_WINDOWS[1] );
+		[ $from_ts, $to_ts ] = Time::day_range( $from, $items['day'] );
 		echo '<div class="opl-card"><h2>GMV Max toàn shop, ' . (int) AdsSync::ITEM_WINDOWS[1] . ' ngày tới ' . Html::date( $to_ts, 'd/m/Y' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<p>Cả chiến dịch: tiêu <strong>' . Html::money( $total['expense'] ?? 0 ) . '</strong>, doanh số <strong>' . Html::money( $total['gmv'] ?? 0 ) . '</strong>, ROAS <strong>' . esc_html( self::decimal( AdsMetrics::rates( $total )['roas'] ) ) . '</strong>. Sản phẩm ăn nhiều tiền xếp trước. Shopee chỉ cho số theo kỳ, không theo từng ngày.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		$this->product_table( $items['rows'], $this->queries()->sales_by_item( $from_ts, $to_ts ) );
+		$this->product_table( $items['rows'], $this->queries()->sales_by_item( $from_ts, $to_ts ), $from, $items['day'] );
 		echo '</div>';
 	}
 
 	/**
 	 * @param array<int,array<string,int>>                             $rows  item_id => AdsMetrics::FIELDS.
 	 * @param array<int,array{orders:int,units:int,revenue:int}> $sales Queries::sales_by_item().
+	 * @param string                                             $from  First day, Y-m-d.
+	 * @param string                                             $to    Last day, Y-m-d.
 	 */
-	private function product_table( array $rows, array $sales ): void {
+	private function product_table( array $rows, array $sales, string $from, string $to ): void {
 		uasort(
 			$rows,
 			static function ( array $a, array $b ): int {
@@ -622,10 +644,12 @@ final class AdsPage extends BasePage {
 			}
 		);
 		$products = $this->ads->products( $this->shop_id, array_keys( $rows ) );
+		$days     = $this->economics && $rows ? $this->queries()->order_days( Time::day_range( $from, $from )[0], Time::day_range( $to, $to )[1] + AdsMetrics::OPEN_DAYS * DAY_IN_SECONDS ) : [];
 		echo '<table class="widefat striped opl-ads"><thead><tr><th>Sản phẩm</th><th class="num">Đã tiêu</th><th class="num">Doanh số QC</th><th class="num">ROAS</th><th class="num">Lãi sau QC</th><th class="num">Đơn QC</th><th class="num">Bấm (CTR)</th><th class="num">Tỷ lệ mua</th><th class="num">Đơn cả shop</th><th class="num">Tồn</th></tr></thead><tbody>';
 		foreach ( $rows as $item_id => $row ) {
 			$rates = AdsMetrics::rates( $row );
-			echo '<tr><td class="opl-ads__name">' . Html::thumb( $products[ $item_id ]['image_url'] ?? '' ) . '<strong>' . esc_html( $products[ $item_id ]['item_name'] ?? 'Sản phẩm ' . $item_id ) . '</strong><br><span class="opl-muted">' . (int) $item_id . '</span></td><td class="num">' . Html::money( $row['expense'] ) . '</td><td class="num">' . Html::money( $row['gmv'] ) . '</td><td class="num"><strong>' . esc_html( self::decimal( $rates['roas'] ) ) . '</strong><br><span class="opl-muted">' . esc_html( $this->even( (int) $item_id ) ) . '</span></td><td class="num">' . wp_kses_post( $this->profit( $row, (int) $item_id ) ) . '</td><td class="num">' . Html::number( $row['orders'] ) . ( null === $rates['cpa'] ? '' : '<br><span class="opl-muted">' . Html::money( $rates['cpa'] ) . '/đơn</span>' ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
+			$kept  = AdsMetrics::kept( $row, $days[ $item_id ] ?? [], $from, $to );
+			echo '<tr><td class="opl-ads__name">' . Html::thumb( $products[ $item_id ]['image_url'] ?? '' ) . '<strong>' . esc_html( $products[ $item_id ]['item_name'] ?? 'Sản phẩm ' . $item_id ) . '</strong><br><span class="opl-muted">' . (int) $item_id . '</span></td><td class="num">' . Html::money( $row['expense'] ) . '</td><td class="num">' . Html::money( $row['gmv'] ) . '</td><td class="num"><strong>' . esc_html( self::decimal( $rates['roas'] ) ) . '</strong><br><span class="opl-muted">' . esc_html( $this->even( (int) $item_id ) ) . '</span></td><td class="num">' . wp_kses_post( $this->profit( $kept, (int) $item_id ) ) . '</td><td class="num">' . Html::number( $row['orders'] ) . self::lost( $row, $kept ) . ( null === $rates['cpa'] ? '' : '<br><span class="opl-muted">' . Html::money( $rates['cpa'] ) . '/đơn</span>' ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
 			echo '<td class="num">' . esc_html( self::clicks( $row, $rates ) ) . '</td><td class="num">' . esc_html( null === $rates['cr'] ? '—' : self::decimal( $rates['cr'] ) . '%' ) . '</td><td class="num">' . Html::number( $sales[ $item_id ]['orders'] ?? 0 ) . '</td><td class="num">' . Html::number( $products[ $item_id ]['stock_total'] ?? null ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
 		}
 		if ( ! $rows ) {

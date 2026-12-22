@@ -59,8 +59,9 @@ final class AdsAgenda {
 			$verdict = AdsReport::verdict( $review['verdict'] ?? '' );
 			$name    = (string) ( $review['name'] ?? '' );
 			$link    = '#opl-campaign-' . $id;
-			$todo    = ( 'stop' === $verdict && 'ongoing' === $status ) || ( 'again' === $verdict && 'paused' === $status );
-			if ( $todo && ! in_array( $id, $asked['campaign'], true ) ) {
+			// Chỉ đề xuất tạm dừng mới thay được việc "Dừng"; đề xuất khác hay ghi chú thì không.
+			$stop = 'stop' === $verdict && 'ongoing' === $status && ! in_array( $id, $asked['pause'], true );
+			if ( $stop || ( 'again' === $verdict && 'paused' === $status && ! in_array( $id, $asked['campaign'], true ) ) ) {
 				$now[] = self::job( AdsReport::VERDICTS[ $verdict ][0], $name, (string) ( $review['do'] ?? '' ), $link );
 			}
 			$day = (string) ( $review['check_on'] ?? '' );
@@ -79,8 +80,8 @@ final class AdsAgenda {
 			$id   = (int) ( $row['item_id'] ?? 0 );
 			$name = (string) ( $row['name'] ?? '' );
 			$link = '#opl-next-' . $id;
-			if ( ! $run && 'fix' !== ( $row['decision'] ?? '' ) ) {
-				continue;
+			if ( ( ! $run && 'fix' !== ( $row['decision'] ?? '' ) ) || ! empty( $row['campaign_id'] ) ) {
+				continue; // Đã có chiến dịch thì việc nằm ở chiến dịch đó, không mở thêm.
 			}
 			foreach ( array_slice( (array) ( $row['before'] ?? [] ), 0, 3 ) as $step ) {
 				$prep[] = self::job( 'Trước khi chạy', $name, (string) $step, $link );

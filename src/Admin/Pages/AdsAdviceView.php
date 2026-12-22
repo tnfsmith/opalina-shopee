@@ -94,6 +94,7 @@ final class AdsAdviceView {
 		} elseif ( $report ) {
 			$this->moved( AdsReport::moved( $report['body'], $this->dossier() ) );
 		}
+		$this->started( $report ? AdsReport::started( $report['body'], $this->dossier() ) : [] );
 		$open = array_values( array_reverse( $open ) ); // Đề xuất đáng làm nhất được ghi trước.
 		$plan = new AdsPlanView( $this->plugin, $this->dossier(), $report ?? [], $open, [ $this, 'prose' ] );
 		$plan->conclusion();
@@ -147,6 +148,26 @@ final class AdsAdviceView {
 			$lines[] = 'Và ' . $more . ' mục khác.';
 		}
 		echo '<div class="notice notice-warning inline"><p><strong>Mức hòa vốn đã đổi từ sau lần phân tích này</strong>, vì giá vốn, tiền đóng gói, phí sàn hoặc tỷ lệ hủy đơn đã khác:</p>' . AdviceHtml::lines( $lines ) . '<p>Các con số plugin tính trên trang đã theo mức mới, còn phần chữ của AI vẫn theo mức cũ. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lines() trả HTML đã escape.
+	}
+
+	/**
+	 * Campaigns opened or run again after the analysis: they spend money on advice that was not written for them.
+	 *
+	 * @param array<int,array{campaign_id:int,name:string,budget:int,was:string,verdict:string}> $started AdsReport::started().
+	 */
+	private function started( array $started ): void {
+		if ( ! $started ) {
+			return;
+		}
+		echo '<div class="notice notice-warning inline"><p><strong>Có chiến dịch được mở hoặc chạy lại sau lần phân tích này:</strong></p><ul class="ul-disc">';
+		foreach ( array_slice( $started, 0, self::MAX_MOVED ) as $row ) {
+			$was = AdsPage::STATUSES[ $row['was'] ][0] ?? '';
+			echo '<li><a href="#opl-campaign-' . (int) $row['campaign_id'] . '">' . esc_html( $row['name'] ) . '</a>' . esc_html( ( $row['budget'] > 0 ? ', ' . AdsEvidence::show( $row['budget'], '₫' ) . ' mỗi ngày' : '' ) . ( '' !== $was ? '. Lúc phân tích: ' . mb_strtolower( $was ) : '. Bản phân tích chưa xét chiến dịch này' ) . '. ' );
+			echo isset( AdsReport::VERDICTS[ $row['verdict'] ] ) ? 'Theo số hôm nay: ' . AdsPage::verdict_badge( $row['verdict'] ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- verdict_badge() trả HTML đã escape.
+			echo '</li>';
+		}
+		$more = count( $started ) - self::MAX_MOVED;
+		echo ( $more > 0 ? '<li>' . esc_html( 'Và ' . $more . ' chiến dịch khác.' ) . '</li>' : '' ) . '</ul><p>Nhận định của các chiến dịch này trên trang là plugin tính từ số hôm nay, không phải lời AI viết lúc trước. Nếu shop không tự mở, vào Kênh Người Bán xem những ai đang có quyền quản lý quảng cáo. Bấm <strong>Phân tích ngay</strong> ở trên để AI xét lại.</p></div>';
 	}
 
 	/**
@@ -485,7 +506,7 @@ final class AdsAdviceView {
 			foreach ( (array) ( $row['fit']['points'] ?? [] ) as [ $worth, $why ] ) {
 				echo '<li class="' . ( $worth > 0 ? 'is-for' : ( $worth < 0 ? 'is-against' : 'is-note' ) ) . '"><span class="opl-fit__points">' . esc_html( ( $worth > 0 ? '+' : ( $worth < 0 ? '−' : '' ) ) . ( 0 !== $worth ? (string) abs( $worth ) : '·' ) ) . '</span> ' . esc_html( $why ) . '</li>';
 			}
-			echo '</ul></td><td class="num">' . esc_html( AdsEvidence::show( $row['break_even_roas'] ?? null ) ) . '</td><td class="num">' . ( $past ? esc_html( AdsEvidence::show( $past['roas'] ?? null ) ) . '<br><span class="opl-muted">' . esc_html( (int) ( $past['orders'] ?? 0 ) . ' đơn' ) . '</span>' : '—' ) . '</td><td class="num">' . esc_html( $hint ? implode( ' – ', array_map( [ AdsEvidence::class, 'show' ], array_values( array_unique( [ $hint['low'] ?? $hint['mid'] ?? 0, $hint['high'] ?? $hint['mid'] ?? 0 ] ) ) ) ) : '—' ) . '</td><td class="num">' . esc_html( AdsEvidence::show( $budget['suggested'] ?? null, '₫' ) ) . '</td></tr>';
+			echo '</ul></td><td class="num">' . esc_html( AdsEvidence::show( $row['break_even_roas'] ?? null ) ) . '</td><td class="num">' . ( $past ? esc_html( AdsEvidence::show( $past['roas'] ?? null ) ) . '<br><span class="opl-muted">' . esc_html( (int) ( $past['orders'] ?? 0 ) . ' đơn' ) . '</span>' . ( ! empty( $past['cancelled_orders'] ) ? '<br><span class="opl-bad">' . esc_html( (int) $past['cancelled_orders'] . ' đơn đều bị hủy' ) . '</span>' : '' ) : '—' ) . '</td><td class="num">' . esc_html( $hint ? implode( ' – ', array_map( [ AdsEvidence::class, 'show' ], array_values( array_unique( [ $hint['low'] ?? $hint['mid'] ?? 0, $hint['high'] ?? $hint['mid'] ?? 0 ] ) ) ) ) : '—' ) . '</td><td class="num">' . esc_html( AdsEvidence::show( $budget['suggested'] ?? null, '₫' ) ) . '</td></tr>';
 		}
 		echo '</tbody></table></details>';
 	}

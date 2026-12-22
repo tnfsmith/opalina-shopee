@@ -399,7 +399,7 @@ final class AdsPlanView {
 	}
 
 	/**
-	 * A campaign the report says nothing about: what the numbers alone say today.
+	 * A campaign with no report at all: what the numbers alone say today.
 	 *
 	 * @return array<string,mixed>
 	 */
@@ -412,7 +412,7 @@ final class AdsPlanView {
 			'by'          => AdsReport::BY_RULE,
 			'verdict'     => $verdict,
 			'why'         => (string) ( $check['result_text'] ?? '' ),
-			'note'        => $this->report ? 'Bản phân tích gần nhất chưa có chiến dịch này; đây là kết luận plugin tính từ số liệu.' : '',
+			'note'        => '',
 			'check'       => $check,
 		];
 	}
@@ -553,7 +553,7 @@ final class AdsPlanView {
 	private function legend(): void {
 		echo '<details class="opl-plan__legend"><summary>Cách đọc bảng này</summary><ul class="ul-disc">';
 		echo '<li><strong>Số liệu đo được</strong> do plugin tính, không dùng AI. "Lỗ" chỉ ghi khi cộng cả sai số do ít đơn mà vẫn dưới mức hòa vốn; "Chưa chắc" là còn lẫn quanh mức hòa vốn; "Chưa rõ" là chưa có giá vốn. "Nhiều nhất" là khi chưa nhập giá vốn, nên số thật còn thấp hơn.</li>';
-		echo '<li><strong>Nhận định</strong>: ' . AdsPage::who_ai() . ' là AI ở bản phân tích mới nhất, chỉ được chọn trong các nhận định số liệu cho phép; ' . AdsPage::who_rule() . ' là plugin tự kết luận khi AI bỏ sót.</li><li><strong>Mốc dừng khẩn</strong> do plugin tính theo số hôm nay: ' . (int) AdsVerdict::BURN . ' lần tiền quảng cáo tối đa cho một đơn. Đếm từ sau đơn gần nhất; đổi ROAS mục tiêu hoặc bật lại thì đếm từ hôm sau. Chiến dịch đã chứng minh có lãi thì không có mốc này.</li></ul><ul class="opl-plan__meanings">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		echo '<li><strong>Nhận định</strong>: ' . AdsPage::who_ai() . ' là AI ở bản phân tích mới nhất, chỉ được chọn trong các nhận định số liệu cho phép; ' . AdsPage::who_rule() . ' là plugin tự kết luận khi AI bỏ sót.</li><li><strong>Mốc dừng khẩn</strong> do plugin tính theo số hôm nay: ' . (int) AdsVerdict::BURN . ' lần tiền quảng cáo tối đa cho một đơn. Đếm từ sau đơn gần nhất; đổi ROAS mục tiêu, bật lại hoặc mở lại chiến dịch đã kết thúc thì đếm từ hôm sau. Đơn của chính món đó mà đều bị hủy thì không tính là có đơn. Chiến dịch đã chứng minh có lãi thì không có mốc này.</li></ul><ul class="opl-plan__meanings">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		foreach ( array_keys( AdsReport::VERDICTS ) as $key ) {
 			echo '<li>' . AdsPage::verdict_badge( $key ) . ' ' . esc_html( substr( AdsReport::VERDICT_MEANINGS[ $key ], strpos( AdsReport::VERDICT_MEANINGS[ $key ], ':' ) + 2 ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		}
@@ -589,6 +589,7 @@ final class AdsPlanView {
 				$plan = (array) ( $row['plan'] ?? [] );
 				echo '<li id="opl-next-' . (int) $row['item_id'] . '">' . $this->picture( (int) $row['item_id'] ) . wp_kses_post( AdviceHtml::chip( AdsReport::DECISIONS, (string) $row['decision'] ) ) . ' <strong>' . esc_html( self::short( (string) $row['name'] ) ) . '</strong><br>' . esc_html( $this->say( $row['why'] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 				echo ! empty( $plan['reasons'] ) ? '<br><span class="opl-muted">' . esc_html( 'Số liệu: ' . implode( ' ', (array) $plan['reasons'] ) ) . '</span>' : '';
+				echo $this->has_campaign( $row ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- has_campaign() trả HTML đã escape.
 				echo AdviceHtml::proof( $row ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- proof() trả HTML đã escape.
 			}
 			echo '</ul>';
@@ -613,6 +614,7 @@ final class AdsPlanView {
 		echo '<section class="opl-item opl-sheet" id="opl-next-' . (int) $id . '"><div class="opl-item__head">' . $this->picture( $id ) . '<h3>' . esc_html( self::short( (string) $row['name'] ) ) . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 		echo wp_kses_post( AdviceHtml::chip( AdsReport::DECISIONS, (string) $row['decision'] ) . ' ' . ( '' !== $role ? Html::badge( $role, 'info' ) . ' ' : '' ) . AdviceHtml::confidence( (string) ( $row['confidence'] ?? '' ) ) );
 		echo '<br>' . AdsPage::seller_item( $this->shop_id, $id ) . '</div><p>' . self::who( $row ) . ' ' . esc_html( $this->say( $row['why'] ?? '' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		echo $this->has_campaign( $row ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- has_campaign() trả HTML đã escape.
 		if ( 'fix' === $row['decision'] && ! empty( $plan['reasons'] ) ) {
 			echo '<p class="opl-muted">' . esc_html( 'Số liệu: ' . implode( ' ', (array) $plan['reasons'] ) ) . '</p>';
 		}
@@ -660,6 +662,21 @@ final class AdsPlanView {
 			echo '<p><a class="button" href="#opl-advice-' . (int) $advice['id'] . '">Xem đề xuất mở chiến dịch</a></p>';
 		}
 		echo '<details class="opl-proof"><summary>Cách mở trong Kênh Người Bán</summary>' . wp_kses_post( self::by_hand( $row, $auto ) ) . '</details>' . AdviceHtml::proof( $row ) . '</section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- proof() trả HTML đã escape.
+	}
+
+	/**
+	 * The product got a campaign after the analysis: do not open another one.
+	 *
+	 * @param array<string,mixed> $row Row of next_ads out of AdsReport::renewed().
+	 * @return string HTML, '' when there is none.
+	 */
+	private function has_campaign( array $row ): string {
+		$id = (int) ( $row['campaign_id'] ?? 0 );
+		if ( ! $id ) {
+			return '';
+		}
+		$paused = 'paused' === ( $this->dossier['campaigns'][ $id ]['status'] ?? '' );
+		return '<p class="opl-plan__note">' . esc_html( $paused ? 'Món này nay đã có một chiến dịch đang tạm dừng, nên đừng mở thêm. ' : 'Món này nay đang có chiến dịch chạy, nên đừng mở thêm. ' ) . '<a href="#opl-campaign-' . $id . '">Xem nhận định của chiến dịch đó</a></p>';
 	}
 
 	/**

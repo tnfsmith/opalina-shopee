@@ -88,6 +88,56 @@ final class AdsMetrics {
 	}
 
 	/**
+	 * Was everything ordered of a product in this stretch cancelled? Shopee puts an ad order on the day of the click, so
+	 * orders placed up to OPEN_DAYS after the last day still belong to it.
+	 *
+	 * @param array<string,array{placed:int,kept:int}> $orders Queries::order_days() of the product.
+	 * @return bool false = something was kept, or nothing was ordered, so nothing can be said.
+	 */
+	public static function all_cancelled( array $orders, string $from, string $to ): bool {
+		$to     = self::shift( $to, self::OPEN_DAYS );
+		$placed = 0;
+		foreach ( $orders as $day => $row ) {
+			if ( (string) $day < $from || (string) $day > $to ) {
+				continue;
+			}
+			if ( $row['kept'] > 0 ) {
+				return false;
+			}
+			$placed += $row['placed'];
+		}
+		return $placed > 0;
+	}
+
+	/**
+	 * The sums of an ad without the orders of its own product when all of those were cancelled: Shopee keeps counting them
+	 * in orders, sales and ROAS. Orders of other goods stay, for nobody can tell which ones they were.
+	 *
+	 * @param array<string,int>                        $sum    FIELDS, summed.
+	 * @param array<string,array{placed:int,kept:int}> $orders Queries::order_days() of the product.
+	 * @return array<string,int> The same sums when something was kept.
+	 */
+	public static function kept( array $sum, array $orders, string $from, string $to ): array {
+		$gmv = (int) ( $sum['direct_gmv'] ?? 0 );
+		$own = (int) ( $sum['direct_orders'] ?? 0 );
+		if ( ( $own < 1 && $gmv < 1 ) || ! self::all_cancelled( $orders, $from, $to ) ) {
+			return $sum;
+		}
+		if ( $own < 1 && $gmv >= (int) ( $sum['gmv'] ?? 0 ) ) {
+			$own = (int) ( $sum['orders'] ?? 0 ); // Báo cáo GMV Max không tách số đơn của chính món đó.
+		}
+		$out = [
+			'gmv'           => max( 0, (int) ( $sum['gmv'] ?? 0 ) - $gmv ),
+			'orders'        => max( 0, (int) ( $sum['orders'] ?? 0 ) - $own ),
+			'units'         => max( 0, (int) ( $sum['units'] ?? 0 ) - (int) ( $sum['direct_units'] ?? 0 ) ),
+			'direct_gmv'    => 0,
+			'direct_orders' => 0,
+			'direct_units'  => 0,
+		];
+		return $out + $sum;
+	}
+
+	/**
 	 * Days put together so a chart of any length stays readable: by day up to 3 months, by week up to a year, then by
 	 * month.
 	 *

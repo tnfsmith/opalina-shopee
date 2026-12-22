@@ -40,8 +40,9 @@ final class AdsVerdict {
 	const LOW_STOCK_DAYS = 7;
 
 	/**
-	 * @param array{status:string,age:int,budget:?int,target:?float,margin:?float,best?:?float,missing:string,price:int,closed:array<string,int>,recent:array<string,int>,week:array<string,int>,stock_days:?float} $in
-	 *        age = days since it started or its bidding changed; closed, recent, week = sums of AdsMetrics::FIELDS;
+	 * @param array{status:string,age:int,budget:?int,target:?float,margin:?float,best?:?float,missing:string,price:int,closed:array<string,int>,recent:array<string,int>,cancelled?:int,week:array<string,int>,stock_days:?float} $in
+	 *        age = days since it started, ran again or its bidding changed; closed, recent, week = sums of AdsMetrics::FIELDS,
+	 *        cancelled = orders left out of recent, see AdsMetrics::kept();
 	 *        price = average price of one unit in minor units; margin = ShopEconomics::margin().
 	 * @return array{label:string,tone:string,text:string} label '' = nothing to say.
 	 */
@@ -51,14 +52,14 @@ final class AdsVerdict {
 		}
 		$stock = null !== $in['stock_days'] && $in['stock_days'] < self::LOW_STOCK_DAYS ? ' Tồn chỉ đủ khoảng ' . number_format_i18n( max( 0, floor( $in['stock_days'] ) ) ) . ' ngày bán.' : '';
 		if ( $in['age'] < self::LEARNING_DAYS ) {
-			return self::say( self::LEARNING, 'info', 'Mới chạy hoặc vừa đổi cách đặt giá ' . $in['age'] . ' ngày. Để yên đủ ' . self::LEARNING_DAYS . ' ngày rồi hãy chỉnh.' . $stock );
+			return self::say( self::LEARNING, 'info', 'Mới chạy, chạy lại hoặc đổi cách đặt giá ' . $in['age'] . ' ngày. Để yên đủ ' . self::LEARNING_DAYS . ' ngày rồi hãy chỉnh.' . $stock );
 		}
 
 		$recent  = $in['recent'];
 		$margin  = $in['margin'];
 		$allowed = null !== $margin && $margin > 0 ? (int) round( $in['price'] * $margin ) : $in['price']; // Chưa có giá vốn thì lấy cả giá bán làm mốc.
 		if ( 0 === $recent['orders'] && $allowed > 0 && $recent['expense'] >= ( null !== $margin && $margin > 0 ? self::BURN : 1 ) * $allowed ) {
-			return self::say( 'Đốt tiền', 'bad', 'Tiêu ' . Money::format( $recent['expense'] ) . ' trong ' . self::RECENT_DAYS . ' ngày mà chưa có đơn nào. Nên dừng, xem lại ảnh, giá và bài đăng.' . $stock );
+			return self::say( 'Đốt tiền', 'bad', 'Tiêu ' . Money::format( $recent['expense'] ) . ' trong ' . self::RECENT_DAYS . ' ngày mà ' . ( ! empty( $in['cancelled'] ) ? 'cả ' . $in['cancelled'] . ' đơn của món này đều bị hủy' : 'chưa có đơn nào' ) . '. Nên dừng, xem lại ảnh, giá và bài đăng.' . $stock );
 		}
 		if ( $in['week']['views'] < self::MIN_VIEWS ) {
 			return self::say( 'Ít hiển thị', 'warn', 'Tuần qua chỉ ' . number_format_i18n( $in['week']['views'] ) . ' lượt xem. ' . ( null !== $in['target'] ? 'Thử hạ ROAS mục tiêu tối đa 20%.' : 'Xem lại ngân sách và giá thầu.' ) . $stock );
