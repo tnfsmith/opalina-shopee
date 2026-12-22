@@ -8,9 +8,14 @@
  * @package OpalinaShopeeSync
  */
 
+use Opalina\ShopeeSync\Admin\Admin;
+use Opalina\ShopeeSync\Plugin;
+
 if ( 'opl-smoke' !== DB_NAME ) {
 	WP_CLI::error( 'Chỉ chạy trên CSDL thử tên "opl-smoke".' );
 }
+require_once ABSPATH . 'wp-admin/includes/admin.php';
+( new Admin( Plugin::instance() ) )->register();
 add_filter(
 	'pre_http_request',
 	static function () {
