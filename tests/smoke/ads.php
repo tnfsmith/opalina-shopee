@@ -16,6 +16,7 @@ use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsDossier;
 use Opalina\ShopeeSync\Ads\AdsExtras;
+use Opalina\ShopeeSync\Ads\AdsFocus;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ads\AdsSync;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
@@ -49,6 +50,9 @@ final class Opl_Smoke_Ads {
 
 	/** @var string Answer of the AI. */
 	public $reply = '';
+
+	/** @var array<string,string> Words in the question => answer, before $reply: each step asks something else. */
+	public $replies = [];
 
 	/** @var string[] */
 	public $asked = [];
@@ -95,6 +99,7 @@ final class Opl_Smoke_Ads {
 					'status'  => 'completed',
 					'content' => [
 						'competitor_prices' => 'Bông tai Moissanite 4 li bán 250.000–400.000 ₫ [1].',
+						'buyers'            => 'Nữ đi làm mua tự thưởng, sợ bạc giả [1].',
 						'trends_now'        => 'Bạc tối giản và ngọc trai [2].',
 						'trends_next_year'  => 'Đá màu tự nhiên [2].',
 						'events'            => 'Valentine: nhẫn đôi, 300.000–600.000 ₫ [1].',
@@ -132,7 +137,11 @@ final class Opl_Smoke_Ads {
 		}
 		if ( '9router.aivnd.com' === $host ) {
 			$this->asked[] = (string) ( $args['body'] ?? '' );
-			return self::answer( [ 'model' => 'cc/claude-opus-5-5', 'choices' => [ [ 'message' => [ 'content' => $this->reply ], 'finish_reason' => 'stop' ] ] ] );
+			$reply         = $this->reply;
+			foreach ( $this->replies as $words => $other ) {
+				$reply = false !== strpos( opl_smoke_said( [ end( $this->asked ) ] ), $words ) ? $other : $reply;
+			}
+			return self::answer( [ 'model' => 'cc/claude-opus-5-5', 'choices' => [ [ 'message' => [ 'content' => $reply ], 'finish_reason' => 'stop' ] ] ] );
 		}
 		if ( false === strpos( $host, 'shopee' ) ) {
 			return new WP_Error( 'smoke', 'Không gọi mạng khi chạy thử.' );
@@ -223,6 +232,8 @@ final class Opl_Smoke_Ads {
 				return [ [ 'item_id' => 2003, 'sku_tag_list' => [ 'best selling' ] ], [ 'item_id' => 2005, 'sku_tag_list' => [ 'top search' ] ] ];
 			case 'get_product_recommended_roi_target':
 				return [ 'lower_bound' => [ 'value' => 3.2 ], 'exact' => [ 'value' => 5.4 ], 'upper_bound' => [ 'value' => 8.1 ] ];
+			case 'get_recommended_keyword_list':
+				return [ 'item_id' => (int) $data['item_id'], 'suggested_keywords' => [ [ 'keyword' => 'nhẫn đá quý', 'quality_score' => 7, 'search_volume' => 5400, 'suggested_bid' => 850 ], [ 'keyword' => 'trang sức bạc nữ', 'quality_score' => 9, 'search_volume' => 18200, 'suggested_bid' => 1200 ] ] ];
 			case 'get_create_product_ad_budget_suggestion':
 				return [ 'budget' => [ 'min_budget' => 50000, 'recommended_budget' => 120000, 'max_budget' => 400000 ] ];
 			case 'get_item_promotion':
@@ -260,6 +271,19 @@ final class Opl_Smoke_Ads {
 
 function opl_smoke_has( string $needle, string $html, string $what ): void {
 	opl_smoke_is( true, false !== strpos( $html, $needle ), $what );
+}
+
+/**
+ * What the AI was told, as plain text.
+ *
+ * @param string[] $bodies Requests to the gateway.
+ */
+function opl_smoke_said( array $bodies ): string {
+	$out = '';
+	foreach ( $bodies as $body ) {
+		$out .= implode( "\n", array_column( (array) ( json_decode( (string) $body, true )['messages'] ?? [] ), 'content' ) ) . "\n";
+	}
+	return $out;
 }
 
 /** Ask the MCP server as an agent does. */
@@ -365,6 +389,9 @@ opl_smoke_is( [ true, true ], [ $dossier['shop']['break_even_roas'] > 2, $dossie
 opl_smoke_is( [ 'Moissanite', 'Ngọc trai biển', 'Đá quý thiên nhiên' ], array_values( array_intersect( [ 'Moissanite', 'Ngọc trai biển', 'Đá quý thiên nhiên' ], array_keys( $dossier['lines'] ) ) ), 'Chia theo dòng hàng của Opalina' );
 opl_smoke_is( 5.4, $dossier['products'][2003]['shopee_roas']['mid'], 'Có ROAS Shopee gợi ý' );
 opl_smoke_is( true, count( $dossier['months'] ) >= 13, 'Đơn cả shop đủ 14 tháng' );
+opl_smoke_is( [ 'trang sức bạc nữ', 18200 ], [ $dossier['products'][2005]['search']['keywords'][0]['word'] ?? '', $dossier['products'][2005]['search']['keywords'][0]['searches'] ?? 0 ], 'Có từ khóa người mua tìm trên Shopee, từ tìm nhiều đứng đầu' );
+opl_smoke_is( [ 'lỗ', [ 'stop', 'fix' ] ], [ $dossier['campaigns'][22]['check']['result'], $dossier['campaigns'][22]['check']['verdicts'] ], 'Plugin tự kết luận chiến dịch lỗ, AI chỉ được chọn dừng hoặc sửa' );
+opl_smoke_is( [ true, true ], [ $dossier['products'][2005]['plan']['budget_suggest'] >= 100000, $dossier['products'][2005]['plan']['roas_suggest'] >= $dossier['products'][2005]['plan']['roas_break_even'] ], 'Cài đặt plugin gợi ý không dưới mức tối thiểu của Shopee và mức hòa vốn' );
 opl_smoke_is( false, strpos( (string) wp_json_encode( $dossier ), 'khach_bi_mat' ), 'Hồ sơ không có người mua' );
 
 /* ---------- Báo cáo cũ từ Kênh Marketing ---------- */
@@ -393,10 +420,54 @@ $plugin->settings()->update( [ 'ai_search' => 'tavily', 'ai_research' => 'mini' 
 opl_smoke_has( 'Thiếu khóa Tavily', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Bật nghiên cứu mà chưa có khóa thì báo' );
 $plugin->ai()->save_tavily_key( 'tvly-thu-nghiem-12345' );
 opl_smoke_has( 'Phân tích quảng cáo', opl_smoke_page( new AiPage( $plugin ) ), 'Sửa được lời dặn phân tích quảng cáo' );
-$fake->reply = (string) wp_json_encode(
+$ahead = static function ( int $days ): string {
+	return Time::format( time() + $days * DAY_IN_SECONDS, 'Y-m-d' );
+};
+
+opl_smoke_post( 'ads_focus', [ 'items' => [ '2005', '2001', '424242' ] ] );
+opl_smoke_is( [ 2005, 2001 ], AdsFocus::ids( $shop_id ), 'Lưu sản phẩm chủ lực, bỏ món không có trên shop' );
+$html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
+opl_smoke_has( 'Chờ phân tích', $html, 'Món chủ lực chưa được phân tích thì nói rõ' );
+opl_smoke_has( 'value="2005" checked', str_replace( " checked='checked'", ' checked', $html ), 'Danh sách chọn nhớ món đã chọn' );
+
+// AI bước 1: rút ý từ web. Một giá không có trong trang nào và một ý không có nguồn thật phải bị bỏ.
+$fake->replies['rút ra những ý có nguồn'] = (string) wp_json_encode(
 	[
-		'headline' => 'Bông tai Moissanite đang ăn gần nửa tiền quảng cáo mà ROAS dưới hòa vốn, nên tạm dừng trong lúc có chiến dịch của Shopee.',
-		'summary'  => [ 'Nhẫn Garnet vẫn lãi và tiêu gần hết ngân sách.', 'Dây chuyền ngọc trai từng bán tốt nhưng đang tạm dừng.' ],
+		'products'  => [
+			[
+				'item_id'       => 2002,
+				'price'         => [ 'low' => 250000, 'common' => 350000, 'high' => 400000 ],
+				'price_sources' => [ 'https://shopee.vn/nghien-cuu-bong-tai', 'https://shopee.vn/bong-tai-moissanite-4li' ],
+				'compare'       => 'Cùng Moissanite 4 li, cùng bạc.',
+				'rivals'        => [ 'Có video đeo thật' ],
+				'buyers'        => 'Nữ mua tự thưởng.',
+				'words'         => [ 'bông tai moissanite' ],
+				'sources'       => [ 'https://shopee.vn/bong-tai-moissanite-4li' ],
+			],
+			[ 'item_id' => 2001, 'price' => [ 'low' => 123000, 'common' => null, 'high' => null ], 'price_sources' => [ 'https://example.vn/xu-huong' ] ],
+		],
+		'demand'    => [
+			[ 'line' => 'Ngọc trai', 'now' => 'Bạc tối giản và ngọc trai được chuộng.', 'next_year' => 'Đá màu tự nhiên.', 'sources' => [ 'https://bao.example.vn/xu-huong-2027' ] ],
+			[ 'line' => 'Ý không có nguồn', 'now' => 'Bịa.', 'sources' => [ 'https://lua-dao.example/x' ] ],
+		],
+		'audience'  => [ [ 'who' => 'Nữ đi làm', 'why' => 'Tự thưởng', 'worry' => 'Sợ bạc giả', 'look' => 'Xem giấy kiểm định', 'sources' => [ 'https://shopee.vn/nghien-cuu-bong-tai' ] ] ],
+		'unknown'   => [ 'Giá nhẫn Garnet tương tự' ],
+	]
+);
+// Bước 2: đánh giá chiến dịch. Bỏ sót ba chiến dịch, và mốc ROAS 6 không phải số của chiến dịch này.
+$bad_review = [
+	'campaign_id' => 22,
+	'story'       => 'Mở với ngân sách lớn, càng chạy càng lỗ.',
+	'verdict'     => 'stop',
+	'why'         => 'Tiền quảng cáo cao hơn doanh số mang về.',
+	'do'          => 'Tạm dừng tới hết chiến dịch của Shopee, không mở bản tự động khác.',
+	'watch'       => 'Đơn tự nhiên giảm hẳn thì chạy lại với ROAS 6.',
+	'check_on'    => $ahead( 14 ),
+	'lesson'      => 'ROAS mục tiêu thấp làm Shopee tiêu mạnh mà ít đơn.',
+	'evidence'    => [ 'campaigns.22.closed14.roas' ],
+];
+$fake->replies['BƯỚC NÀY: chỉ đánh giá'] = (string) wp_json_encode(
+	[
 		'root_causes'      => [
 			[
 				'problem'  => 'Bông tai Moissanite đặt ROAS quá thấp nên Shopee tiêu mạnh mà ít đơn',
@@ -405,100 +476,134 @@ $fake->reply = (string) wp_json_encode(
 				'evidence' => [ 'campaigns.22.closed14.roas' ],
 			],
 		],
-		'campaign_reviews' => [
-			[
-				'campaign_id' => 22,
-				'story'       => 'Mở với ngân sách lớn, càng chạy càng lỗ.',
-				'verdict'     => 'stop',
-				'do'          => 'Tạm dừng tới hết chiến dịch của Shopee, không mở bản tự động khác.',
-				'watch'       => 'Ngày 05/01/2027: đơn tự nhiên giảm hẳn thì chạy lại với ROAS 6.',
-				'check_on'    => '2027-01-05',
-				'lesson'      => 'ROAS mục tiêu thấp làm Shopee tiêu mạnh mà ít đơn.',
-				'evidence'    => [ 'campaigns.22.closed14.roas' ],
-			],
-		],
-		'next_ads'         => [
-			[
-				'item_id'   => 2005,
-				'decision'  => 'run',
-				'why'       => 'Bán đều không cần quảng cáo, đánh giá tốt.',
-				'before'    => [ 'Thêm ảnh đeo thật' ],
-				'budget'    => 100000,
-				'roas'      => 5.5,
-				'from'      => '2027-01-02',
-				'to'        => '2027-02-14',
-				'stop_when' => 'Sau 14 ngày dưới 3 đơn.',
-				'evidence'  => [ 'products.2005.sold_90' ],
-			],
-		],
-		'angles'           => [
-			[
-				'angle'   => 'cancel',
-				'finding' => 'Nhiều đơn bị hủy làm ROAS đẹp giả.',
-				'lesson'  => 'Đừng tin ROAS khi tỷ lệ hủy cao.',
-				'action'  => 'Báo Shopee các tài khoản phá đơn.',
-			],
-		],
-		'product_reviews'  => [
-			[
-				'item_id' => 2002,
-				'listing' => 'Thiếu video.',
-				'market'  => 'Món tương tự bán khoảng 350.000 ₫.',
-				'fix'     => 'Quay video đeo thật.',
-				'sources' => [ 'https://shopee.vn/bong-tai-moissanite-4li', 'https://lua-dao.example/x' ],
-			],
-		],
-		'market'           => [
-			'now'       => 'Khách chuộng trang sức tối giản.',
-			'next_year' => 'Ngọc trai vẫn được ưa chuộng.',
-			'sources'   => [ 'https://example.vn/xu-huong' ],
-		],
-		'strategy' => "Dồn tiền cho nhẫn Garnet và ngọc trai trước Valentine.\nNghỉ quảng cáo bông tai tới hết chiến dịch của Shopee.",
-		'actions'  => [
+		'campaign_reviews' => [ $bad_review ],
+		'actions'          => [
 			[ 'action' => 'pause', 'campaign_id' => 22, 'title' => 'Tạm dừng Bông Tai Nụ Moissanite', 'why' => 'Tiền quảng cáo cao hơn doanh số mang về. Món này đang nằm trong chiến dịch của Shopee nên vẫn có khách mà không cần trả thêm.', 'risk' => 'Nếu đơn của món này giảm hẳn trong 3 ngày thì chạy lại.', 'check_days' => 7, 'evidence' => [ 'campaigns.22.closed14.roas', 'campaigns.22.break_even_roas', 'campaigns.22.d28.spent', 'events.effect.2002.inside.roas' ] ],
 			[ 'action' => 'budget', 'campaign_id' => 21, 'budget' => 120000, 'title' => 'Tăng ngân sách Nhẫn Garnet lên 120.000 ₫', 'why' => 'ROAS trên hòa vốn và đang tiêu gần hết ngân sách. Garnet là đá tháng 1 và hợp Valentine.', 'risk' => 'ROAS tụt dưới hòa vốn sau 7 ngày thì trả về mức cũ.', 'check_days' => 7, 'evidence' => [ 'campaigns.21.closed14.roas', 'campaigns.21.break_even_roas', 'campaigns.21.budget' ] ],
-			[ 'action' => 'create', 'item_id' => 2005, 'budget' => 100000, 'roas' => 5.5, 'title' => 'Mở chiến dịch cho Nhẫn Citrine', 'why' => 'Bán đều không cần quảng cáo, đánh giá tốt, Shopee gợi ý chạy.', 'risk' => 'Sau 14 ngày dưới 3 đơn thì dừng.', 'check_days' => 14, 'evidence' => [ 'products.2005.fit.score', 'products.2005.sold_90', 'products.2005.shopee_roas.mid' ] ],
 			[ 'action' => 'roas', 'campaign_id' => 24, 'roas' => 12, 'title' => 'ROAS quá đà', 'why' => 'x', 'evidence' => [ 'campaigns.24.roas_target' ] ],
-			[ 'action' => 'note', 'item_id' => 2006, 'title' => 'Nhập thêm bông tai ngọc trai', 'why' => 'Chỉ còn 2 đôi trước mùa Tết.', 'evidence' => [ 'products.2006.stock' ] ],
 		],
-		'events'   => [ [ 'name' => 'Valentine 14/02', 'from' => '2027-01-31', 'to' => '2027-02-14', 'items' => [ 2001 ], 'budget' => 150000, 'confidence' => 'vừa', 'advice' => 'Mở chiến dịch mới trước ngày 31/01.', 'evidence' => [] ] ],
-		'missing'  => [ 'Chưa có giá vốn chính xác từng mẫu.' ],
 	]
 );
+// Bước 3: chọn món, khách, kế hoạch. Quên món chủ lực 2001; ngân sách của món 2006 dưới mức tối thiểu.
+$fake->replies['BƯỚC NÀY: các chiến dịch đã được đánh giá xong'] = (string) wp_json_encode(
+	[
+		'headline'        => 'Bông tai Moissanite đang ăn gần nửa tiền quảng cáo mà ROAS dưới hòa vốn, nên tạm dừng trong lúc có chiến dịch của Shopee.',
+		'summary'         => [ 'Nhẫn Garnet vẫn lãi và tiêu gần hết ngân sách.', 'Dây chuyền ngọc trai từng bán tốt nhưng đang tạm dừng.' ],
+		'flagships'       => [
+			[ 'item_id' => 2005, 'ready' => 'yes', 'why' => 'Bán đều không cần quảng cáo.', 'do' => [ 'Thêm ảnh đeo thật', 'Mở chiến dịch riêng' ], 'goal' => 'Có đơn đều từ quảng cáo mà ROAS trên hòa vốn.', 'evidence' => [ 'products.2005.sold_90' ] ],
+		],
+		'next_ads'        => [
+			[
+				'item_id'    => 2005,
+				'role'       => 'main',
+				'decision'   => 'run',
+				'why'        => 'Bán đều không cần quảng cáo, đánh giá tốt.',
+				'before'     => [ 'Thêm ảnh đeo thật' ],
+				'type'       => 'single',
+				'bidding'    => 'roas',
+				'budget'     => 100000,
+				'roas'       => 5.5,
+				'from'       => $ahead( 9 ),
+				'to'         => $ahead( 50 ),
+				'who'        => 'Nữ tháng 11 tìm đá hộ mệnh, lo đá không thật.',
+				'words'      => [ 'nhẫn đá quý' ],
+				'hook'       => 'Ảnh đeo tay dưới nắng.',
+				'stop_when'  => 'Sau 14 ngày dưới 3 đơn.',
+				'confidence' => 'vừa',
+				'evidence'   => [ 'products.2005.sold_90' ],
+			],
+			[ 'item_id' => 2006, 'decision' => 'fix', 'why' => 'Chỉ còn 2 đôi.', 'budget' => 50000, 'roas' => 5.5, 'from' => null, 'evidence' => [ 'products.2006.stock' ] ],
+		],
+		'audience'        => [
+			[ 'who' => 'Nữ mua nhẫn đá hộ mệnh', 'buys' => 'Nhẫn đá quý dịp sinh nhật.', 'worry' => 'Sợ đá giả.', 'reach' => 'Từ khóa nhẫn đá quý, ảnh giấy kiểm định.', 'items' => [ 2005 ], 'evidence' => [ 'products.2005.sold_90' ], 'sources' => [ 'https://shopee.vn/nghien-cuu-bong-tai' ] ],
+		],
+		'angles'          => [
+			[ 'angle' => 'cancel', 'finding' => 'Nhiều đơn bị hủy làm ROAS đẹp giả.', 'lesson' => 'Đừng tin ROAS khi tỷ lệ hủy cao.', 'action' => 'Báo Shopee các tài khoản phá đơn.', 'evidence' => [ 'shop.kept_share' ] ],
+		],
+		'product_reviews' => [
+			[ 'item_id' => 2002, 'listing' => 'Thiếu video.', 'market' => 'Món tương tự bán khoảng 350.000 ₫.', 'fix' => 'Quay video đeo thật.', 'evidence' => [ 'products.2002.price_min' ], 'sources' => [ 'https://shopee.vn/bong-tai-moissanite-4li', 'https://lua-dao.example/x' ] ],
+		],
+		'market'          => [ 'now' => 'Khách chuộng trang sức tối giản.', 'next_year' => 'Ngọc trai vẫn được ưa chuộng.', 'sources' => [ 'https://example.vn/xu-huong' ] ],
+		'strategy'        => "Dồn tiền cho nhẫn Garnet và ngọc trai trước Valentine.\nNghỉ quảng cáo bông tai tới hết chiến dịch của Shopee.",
+		'actions'         => [
+			[ 'action' => 'create', 'item_id' => 2005, 'budget' => 100000, 'roas' => 5.5, 'title' => 'Mở chiến dịch cho Nhẫn Citrine', 'why' => 'Bán đều không cần quảng cáo, đánh giá tốt, Shopee gợi ý chạy.', 'risk' => 'Sau 14 ngày dưới 3 đơn thì dừng.', 'check_days' => 14, 'evidence' => [ 'products.2005.fit.score', 'products.2005.sold_90', 'products.2005.shopee_roas.mid' ] ],
+			[ 'action' => 'note', 'item_id' => 2006, 'title' => 'Nhập thêm bông tai ngọc trai', 'why' => 'Chỉ còn 2 đôi trước mùa Tết.', 'evidence' => [ 'products.2006.stock' ] ],
+		],
+		'events'          => [ [ 'name' => 'Valentine 14/02', 'from' => $ahead( 30 ), 'to' => $ahead( 44 ), 'items' => [ 2001 ], 'budget' => 150000, 'confidence' => 'vừa', 'advice' => 'Mở chiến dịch mới trước dịp này.', 'evidence' => [ 'products.2001.sold_90' ] ] ],
+		'missing'         => [ 'Chưa có giá vốn chính xác từng mẫu.' ],
+	]
+);
+// Bước 4: sửa mốc sai của chiến dịch 22, thêm chiến dịch 21; vẫn bỏ sót 23 và 24.
+$fake->replies['<loi>'] = (string) wp_json_encode(
+	[
+		'campaign_reviews' => [
+			[ 'no' => 1, 'watch' => 'Đơn tự nhiên giảm hẳn thì chạy lại với ROAS trên mức hòa vốn.' ] + $bad_review,
+			[ 'campaign_id' => 21, 'verdict' => 'more', 'why' => 'ROAS trên hòa vốn.', 'do' => 'Tăng ngân sách lên 120.000 ₫.', 'watch' => 'ROAS xuống dưới hòa vốn thì trả về mức cũ.', 'check_on' => $ahead( 14 ), 'story' => 'Chạy đều từ lúc mở.', 'evidence' => [ 'campaigns.21.closed14.roas' ] ],
+		],
+	]
+);
+$fake->asked            = [];
 $asked_ajax = opl_smoke_ajax( 'ads_analyze', 'ads_analyze', [] );
 opl_smoke_is( [ true, true ], [ $asked_ajax['ok'] ?? null, $asked_ajax['busy'] ?? null ], 'Bấm phân tích từ trang thì chạy ở nền, trang biết đang chạy' );
 opl_smoke_has( 'data-busy="1"', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Tải lại giữa chừng vẫn thấy đang phân tích' );
 $before_report = (int) ( $asked_ajax['report'] ?? 0 );
+opl_smoke_is( false, AdsAdvisor::run( $plugin, time() ), 'Phân tích làm từng bước, xong một bước thì còn bước sau' );
+$status = opl_smoke_ajax( 'ads_status', 'ads_status', [] );
+opl_smoke_is( [ true, 'Bước 2/4: Đánh giá từng chiến dịch' ], [ $status['busy'] ?? null, $status['step'] ?? '' ], 'Trang biết đang ở bước nào' );
 $run( Scheduler::H_ADS_ADVICE );
+opl_smoke_is( 4, count( $fake->asked ), 'Hỏi AI đúng 4 lần: rút ý từ web, đánh giá chiến dịch, lập kế hoạch, sửa chỗ sai' );
 $status = opl_smoke_ajax( 'ads_status', 'ads_status', [] );
 opl_smoke_is( [ false, true ], [ $status['busy'] ?? null, ( $status['report'] ?? 0 ) > $before_report ], 'Phân tích xong thì trang thấy báo cáo mới để tự hiện' );
-$asked = (string) end( $fake->asked );
-opl_smoke_is( [ true, false, false ], [ false !== strpos( $asked, 'shopee_roas' ), strpos( $asked, 'khach_bi_mat' ), strpos( $asked, 'ADS00001' ) ], 'AI nhận hồ sơ, không nhận người mua hay mã đơn' );
+$said = opl_smoke_said( $fake->asked );
+opl_smoke_is( [ true, false, false ], [ false !== strpos( $said, 'shopee_roas' ), strpos( $said, 'khach_bi_mat' ), strpos( $said, 'ADS00001' ) ], 'AI nhận hồ sơ, không nhận người mua hay mã đơn' );
+opl_smoke_is( false, strpos( opl_smoke_said( [ $fake->asked[0] ] ), 'closed14' ), 'Bước đọc web không kèm số liệu quảng cáo của shop' );
+$fixing = opl_smoke_said( [ $fake->asked[3] ] );
+opl_smoke_has( 'Không có mức ROAS nào là 6', $fixing, 'Plugin thấy mốc ROAS không có thật và bắt AI sửa' );
+opl_smoke_has( 'Thiếu chiến dịch', $fixing, 'Plugin thấy AI bỏ sót chiến dịch' );
+opl_smoke_has( 'Thiếu sản phẩm chủ lực', $fixing, 'Plugin thấy AI bỏ sót món chủ lực' );
 $html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Tạm dừng Bông Tai Nụ Moissanite', $html, 'Hiện đề xuất' );
-opl_smoke_has( 'id="opl-todo"', $html, 'Có danh sách đề xuất ngay dưới phần tóm tắt' );
+opl_smoke_has( 'id="opl-todo"', $html, 'Có danh sách việc ngay dưới phần kết luận' );
 opl_smoke_has( 'Đề xuất 1/4', $html, 'Mỗi thẻ đề xuất ghi thứ tự' );
 opl_smoke_has( 'href="#opl-advice-', $html, 'Bấm dòng trong danh sách thì tới thẻ đề xuất' );
-opl_smoke_is( true, strpos( $html, 'id="opl-todo"' ) < strpos( $html, 'Gốc rễ của vấn đề' ), 'Đề xuất nằm trên phần phân tích chi tiết' );
+opl_smoke_is( true, strpos( $html, 'id="opl-todo"' ) < strpos( $html, 'id="opl-detail"' ), 'Đề xuất nằm trên phần phân tích chi tiết' );
 opl_smoke_has( '>14 ngày đã chốt số · ROAS: 0,60<', $html, 'Đề xuất có căn cứ với số thật' );
 opl_smoke_has( 'ROAS quá đà: Mỗi lần chỉ đổi tối đa 20%', $html, 'Đề xuất sai quy tắc bị loại, có lý do' );
 opl_smoke_has( 'Cách làm trong Kênh Marketing', $html, 'Chưa cho ghi thì chỉ cách tự làm' );
 opl_smoke_is( false, strpos( $html, 'Duyệt và áp dụng' ), 'Chưa cho ghi thì không có nút áp dụng' );
 opl_smoke_has( 'Điểm nên chạy quảng cáo theo quy tắc', $html, 'Có bảng sản phẩm nên chạy theo quy tắc' );
-opl_smoke_has( 'Kế hoạch cho từng chiến dịch', $html, 'Có kế hoạch cho từng chiến dịch' );
+opl_smoke_has( 'Đánh giá từng chiến dịch', $html, 'Có phần đánh giá từng chiến dịch' );
 opl_smoke_has( 'Tạm dừng tới hết chiến dịch của Shopee', $html, 'Kế hoạch ghi việc cụ thể của chiến dịch' );
-opl_smoke_has( '05/01/2027', $html, 'Kế hoạch ghi ngày xem lại' );
+opl_smoke_has( Time::format( time() + 50 * DAY_IN_SECONDS, 'd/m/Y' ), $html, 'Lịch việc ghi ngày' );
+opl_smoke_is( false, strpos( $html, 'chạy lại với ROAS 6.' ), 'Câu có số sai đã được thay bằng câu AI sửa lại' );
+opl_smoke_has( 'Tăng ngân sách lên 120.000 ₫.', $html, 'Chiến dịch bị sót được AI viết thêm ở lượt sửa' );
+opl_smoke_has( 'opl-who opl-who--rule', $html, 'Chiến dịch AI vẫn bỏ sót thì plugin kết luận từ số liệu' );
+opl_smoke_has( 'AI không viết về chiến dịch này', $html, 'Nói rõ dòng nào không phải của AI' );
+opl_smoke_has( 'Mỗi đơn tốn', $html, 'Có chi phí mỗi đơn so với mức cho phép' );
+opl_smoke_has( 'Còn thiếu để kết luận chắc', $html, 'Nói rõ số liệu còn thiếu gì' );
+opl_smoke_has( 'Đối chiếu câu trả lời của AI', $html, 'Có kết quả đối chiếu' );
+opl_smoke_has( 'Lịch việc theo ngày', $html, 'Có lịch việc theo ngày' );
+opl_smoke_has( 'Shop đã chọn', $html, 'Có phần xét sản phẩm chủ lực' );
+opl_smoke_has( 'Có đơn đều từ quảng cáo mà ROAS trên hòa vốn.', $html, 'Món chủ lực có mốc sau 30 ngày' );
+opl_smoke_has( 'Nữ tháng 11 tìm đá hộ mệnh', $html, 'Món nên chạy có khách mục tiêu' );
+opl_smoke_has( '<li>nhẫn đá quý</li>', $html, 'Món nên chạy có từ khóa' );
+opl_smoke_has( 'Ngày 14:', $html, 'Món nên chạy có mốc ngày 3, 7, 14' );
+opl_smoke_has( 'Plugin đã thay cài đặt của AI: Ngân sách dưới mức thấp nhất', $html, 'Ngân sách dưới mức tối thiểu của Shopee bị thay' );
+opl_smoke_has( 'Khách mục tiêu và cách tiếp cận', $html, 'Có phần khách mục tiêu' );
+opl_smoke_has( '250.000 ₫ – 400.000 ₫', $html, 'Có giá món tương tự với nguồn' );
+opl_smoke_has( 'Chưa tìm thấy trên web', $html, 'Nói rõ điều chưa tìm được' );
+opl_smoke_is( [ false, false ], [ strpos( $html, '123.000' ), strpos( $html, 'Ý không có nguồn' ) ], 'Giá không có trong trang nào và ý không có nguồn đều bị bỏ' );
 opl_smoke_has( 'Nên chạy quảng cáo sản phẩm nào', $html, 'Có phần nên chạy món nào' );
-opl_smoke_has( 'Ngân sách 100.000 ₫/ngày', $html, 'Món nên chạy có cài đặt cụ thể' );
+opl_smoke_has( '<dt>Ngân sách mỗi ngày</dt><dd>100.000 ₫</dd>', $html, 'Món nên chạy có cài đặt cụ thể' );
 opl_smoke_has( 'href="https://banhang.shopee.vn/portal/marketing/pas/product/manual/22"', $html, 'ID chiến dịch mở Kênh Người Bán' );
 opl_smoke_has( '>ID 22 ↗</a>', $html, 'Kế hoạch ghi ID chiến dịch' );
 opl_smoke_has( 'href="https://banhang.shopee.vn/portal/product/2005"', $html, 'ID sản phẩm nên chạy mở Kênh Người Bán' );
 opl_smoke_has( '>ID 2005 ↗</a>', $html, 'Món nên chạy ghi ID sản phẩm' );
 opl_smoke_has( 'opl-who opl-who--ai', $html, 'Chữ AI có nhãn riêng' );
-opl_smoke_has( 'Cách đọc cột Nhận định', $html, 'Có chú thích cột Nhận định' );
+opl_smoke_has( 'Cách đọc bảng này', $html, 'Có chú thích bảng chiến dịch' );
 opl_smoke_has( 'Phân tích đa chiều', $html, 'Có phần phân tích đa chiều' );
 opl_smoke_has( 'Bài học:</strong> Đừng tin ROAS khi tỷ lệ hủy cao.', $html, 'Mỗi góc nhìn có bài học' );
-opl_smoke_is( true, strpos( $html, 'Kế hoạch cho từng chiến dịch' ) < strpos( $html, 'id="opl-todo"' ), 'Kế hoạch nằm trên danh sách đề xuất' );
+opl_smoke_is( true, strpos( $html, 'id="opl-todo"' ) < strpos( $html, 'id="opl-plan"' ), 'Việc cần làm nằm trên phần đánh giá chiến dịch' );
 opl_smoke_is( false, strpos( $html, 'Thư soạn sẵn gửi Shopee' ), 'Thư gửi Shopee đã chuyển sang tab Đơn hủy' );
 opl_smoke_has( 'Tạm dừng tới hết chiến dịch của Shopee', opl_smoke_page( $page, [ 'view' => 'campaigns' ] ), 'Tab Chiến dịch có việc AI đề xuất cho từng chiến dịch' );
 opl_smoke_is( true, isset( $plugin->notifier()->all()['ads_advice'] ), 'Báo cho chủ shop có đề xuất mới' );
@@ -508,16 +613,15 @@ opl_smoke_has( 'class="opl-report__meta"', $html, 'Dòng AI nào, lúc nào đư
 $queries = implode( ' | ', array_column( $fake->searched, 'query' ) );
 opl_smoke_is( [ true, 'tavily', 'vietnam' ], [ count( $fake->searched ) >= 3, $fake->searched[0]['provider'] ?? '', $fake->searched[0]['country'] ?? '' ], 'Tra cứu thị trường qua công cụ tìm của 9Router' );
 opl_smoke_is( [ true, false, false ], [ false !== strpos( $queries, 'xu hướng trang sức' ), strpos( $queries, 'khach_bi_mat' ), strpos( $queries, 'ADS00001' ) ], 'Câu tìm chỉ có sản phẩm và thị trường, không có người mua hay mã đơn' );
-$said = implode( ' ', array_column( (array) ( json_decode( $asked, true )['messages'] ?? [] ), 'content' ) );
 opl_smoke_is( [ true, true ], [ false !== strpos( $said, '"market":{' ), false !== strpos( $said, 'https://shopee.vn/bong-tai-moissanite-4li' ) ], 'AI nhận kết quả tìm kiếm cùng hồ sơ' );
-opl_smoke_has( 'Gốc rễ của vấn đề', $html, 'Có phần gốc rễ' );
+opl_smoke_has( 'Gốc rễ và cách xử lý', $html, 'Có phần gốc rễ' );
 opl_smoke_has( 'Từng chiến dịch, từ lúc mở tới nay', $html, 'Có phần kể đời từng chiến dịch' );
 opl_smoke_has( 'Trang bán và đối thủ', $html, 'Có phần trang bán so với đối thủ' );
 opl_smoke_has( 'href="https://shopee.vn/bong-tai-moissanite-4li"', $html, 'Ghi nguồn tìm được' );
 opl_smoke_is( false, strpos( $html, 'lua-dao.example' ), 'Nguồn không có trong kết quả tìm kiếm bị bỏ' );
 opl_smoke_has( 'Ngân sách 150.000 ₫ mỗi ngày', $html, 'Kế hoạch cho dịp có ngân sách cụ thể' );
 $researched = (string) ( $fake->researched[0]['input'] ?? '' );
-opl_smoke_is( [ 1, 'mini', true ], [ count( $fake->researched ), $fake->researched[0]['model'] ?? '', isset( $fake->researched[0]['output_schema']['properties']['competitor_prices'] ) ], 'Nghiên cứu nâng cao gửi Tavily một câu hỏi mức mini' );
+opl_smoke_is( [ 1, 'mini', true ], [ count( $fake->researched ), $fake->researched[0]['model'] ?? '', isset( $fake->researched[0]['output_schema']['properties']['competitor_prices'], $fake->researched[0]['output_schema']['properties']['buyers'] ) ], 'Nghiên cứu nâng cao gửi Tavily một câu hỏi mức mini' );
 opl_smoke_is( [ true, false, false ], [ false !== strpos( $researched, 'Giá đối thủ' ), strpos( $researched, 'khach_bi_mat' ), strpos( $researched, 'ADS00001' ) ], 'Câu hỏi nghiên cứu không có người mua hay mã đơn' );
 opl_smoke_is( [ 'Bearer tvly-thu-nghiem-12345' ], array_values( array_unique( $fake->tavily_keys ) ), 'Khóa Tavily chỉ đi tới Tavily' );
 opl_smoke_is( false, strpos( implode( ' ', $fake->asked ), 'tvly-thu-nghiem' ), 'Khóa Tavily không đi tới 9Router' );
@@ -641,12 +745,13 @@ $sent = opl_smoke_tool(
 		'strategy' => 'Chạy lại trước Tết.',
 		'actions'  => [
 			[ 'action' => 'resume', 'campaign_id' => 23, 'title' => 'Chạy lại Dây Chuyền Đính Bướm', 'why' => 'ROAS cao nhất shop, còn hàng.', 'evidence' => [ 'campaigns.23.all.roas' ] ],
-			[ 'action' => 'budget', 'campaign_id' => 24, 'budget' => 90000, 'title' => 'Tăng Mặt Dây Cỏ Bốn Lá', 'why' => 'Thử.', 'evidence' => [ 'campaigns.24.budget' ] ],
+			[ 'action' => 'budget', 'campaign_id' => 24, 'budget' => 100000, 'title' => 'Nâng Mặt Dây Cỏ Bốn Lá lên mức tối thiểu của Shopee', 'why' => 'Thử.', 'evidence' => [ 'campaigns.24.budget' ] ],
 			[ 'action' => 'delete', 'campaign_id' => 22, 'title' => 'Xóa luôn', 'why' => 'x', 'evidence' => [ 'campaigns.22.budget' ] ],
 		],
 	]
 );
 opl_smoke_is( [ 2, 'Không có loại việc này.' ], [ $sent['accepted'], $sent['rejected'][0]['problem'] ], 'Agent nộp đề xuất, việc nguy hiểm bị loại' );
+opl_smoke_is( true, is_array( $sent['problems'] ?? null ), 'Agent được báo chỗ nào chưa khớp số liệu' );
 opl_smoke_is( 3, count( $fake->writes ), 'Agent nộp bài không làm thay đổi gì trên Shopee' );
 opl_smoke_has( 'Hermes / opus', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Trang Đề xuất ghi ai phân tích' );
 opl_smoke_is( [ 'resume', 'budget' ], array_reverse( array_column( opl_smoke_tool( $key, 'get_history' )['waiting'], 'action' ) ), 'Agent xem lại được đề xuất đang chờ' );
@@ -687,13 +792,36 @@ opl_smoke_is( false, AdsAdvisor::due( $plugin, time() ), 'Hôm nay đã phân t�
 $plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, [] );
 $noon = (int) strtotime( Time::format( time(), 'Y-m-d' ) . ' 12:00:00 ' . wp_timezone_string() );
 opl_smoke_is( [ true, false ], [ AdsAdvisor::due( $plugin, $noon ), AdsAdvisor::due( $plugin, $noon - 8 * HOUR_IN_SECONDS ) ], 'Sau 6 giờ sáng mới chạy' );
-$fake->reply = 'Xin lỗi, tôi không trả JSON.';
+$fake->reply   = 'Xin lỗi, tôi không trả JSON.';
+$fake->replies = [];
 foreach ( [ 1, 2, 3 ] as $try ) {
-	AdsAdvisor::run( $plugin, $noon );
+	for ( $i = 0; $i < 5 && ! AdsAdvisor::run( $plugin, $noon ); $i++ ) {
+		WP_CLI::log( '    bước ' . ( $i + 1 ) . ' của lần ' . $try . ' xong' );
+	}
 }
 opl_smoke_is( false, AdsAdvisor::due( $plugin, $noon ), 'Hỏng 3 lần thì đợi hôm sau, không tốn tiền hỏi mãi' );
 opl_smoke_has( 'Lần phân tích gần nhất chưa được', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Trang nói vì sao AI chưa phân tích được' );
 $plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, $state );
+
+// Bản phân tích của phiên bản trước không có phần chủ lực, đo lường, khách mục tiêu: trang vẫn mở được.
+$store->add_report(
+	$shop_id,
+	AdsAdvisor::AI,
+	'model-cu',
+	[
+		'headline'  => 'Bản phân tích kiểu cũ',
+		'summary'   => [ 'Một ý.' ],
+		'campaigns' => [ [ 'campaign_id' => 21, 'name' => 'Nhẫn Garnet', 'verdict' => 'giữ', 'story' => 'Chạy đều.', 'evidence' => [] ] ],
+		'next_ads'  => [ [ 'item_id' => 2006, 'name' => 'Bông Tai Ngọc Trai', 'decision' => 'run', 'why' => 'Bán tốt.', 'before' => [], 'budget' => 100000, 'roas' => 5.0, 'from' => '', 'to' => '', 'stop_when' => '', 'confidence' => '', 'evidence' => [] ] ],
+		'market'    => [ 'now' => 'Tối giản.' ],
+	],
+	time()
+);
+$html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
+opl_smoke_has( 'Bản phân tích kiểu cũ', $html, 'Bản phân tích cũ vẫn mở được' );
+opl_smoke_has( 'Mỗi đơn tốn', $html, 'Bản phân tích cũ được ghép số đo mới của plugin' );
+opl_smoke_post( 'ads_focus', [] );
+opl_smoke_is( [], AdsFocus::ids( $shop_id ), 'Bỏ chọn hết sản phẩm chủ lực được' );
 
 foreach ( [ [], [ 'view' => 'campaigns' ], [ 'view' => 'campaign', 'id' => '21' ], [ 'view' => 'products' ], [ 'view' => 'months' ], [ 'view' => 'cancels' ], [ 'view' => 'setup' ] ] as $get ) {
 	opl_smoke_has( '</table>', opl_smoke_page( $page, $get ) . '</table>', 'Trang ' . ( $get['view'] ?? 'tổng quan' ) );
