@@ -2,6 +2,18 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.26.0] – beta
+
+Tải bảng giá sản phẩm Shopee ra Excel, và ghi phiên bản plugin ở đầu mọi trang.
+
+### Added
+
+- **Nút Xuất bảng giá** ở **Shopee Sync → Tổng quan** và **Shopee Sync → Sản phẩm**. Tải file Excel gồm mọi sản phẩm đang có trên Shopee (kể cả đang ẩn), không theo bộ lọc của bảng. Sản phẩm đã xóa không có trong file.
+  - **Cơ bản** (mặc định): SKU, tên, phân loại, giá gốc, giá đang bán, % giảm, tồn kho, trạng thái, ID, liên kết trang bán.
+  - **Nâng cao** (đánh dấu vào ô cạnh nút): thêm trang **Sản phẩm** (ngành hàng, thương hiệu, giá sỉ, đã bán, lượt xem, lượt thích, đánh giá, chất lượng bài đăng, mã vạch, cân nặng, kích thước, đặt trước, vận chuyển, thuộc tính, mô tả, ảnh, video, ngày tạo và sửa) và trang **Phân loại** (tồn từng loại, đã bán, mã vạch, cân nặng riêng). Số đã bán tính theo khoảng ngày đang chọn trên trang.
+  - File không có giá vốn và không có thông tin người mua. Ai xem được báo cáo thì tải được; mỗi lần tải ghi vào nhật ký.
+- **Phiên bản plugin** hiện cạnh tiêu đề ở mọi trang của menu Shopee Sync.
+
 ## [0.25.0] – beta
 
 Sửa giao diện tab Đề xuất, thêm ID và liên kết sang Kênh Người Bán Shopee.

@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
 use Opalina\ShopeeSync\Admin\Pages\CostForm;
+use Opalina\ShopeeSync\Admin\Pages\DashboardPage;
 use Opalina\ShopeeSync\Admin\Pages\FinancePage;
 use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
 use Opalina\ShopeeSync\Admin\Pages\ProductsPage;
@@ -745,6 +746,15 @@ foreach ( [ 'products' => new ProductsPage( $plugin ), 'orders' => new OrdersPag
 	$pages[ $name ] = opl_smoke_page( $list );
 }
 opl_smoke_has( 'phân loại mỗi trang', $pages['products'], 'Trang Sản phẩm chọn được số dòng mỗi trang' );
+set_current_screen( 'toplevel_page_opl-shopee' );
+$pages['dashboard'] = opl_smoke_page( new DashboardPage( $plugin ) );
+foreach ( [ 'products', 'dashboard' ] as $name ) {
+	opl_smoke_has( 'value="opl_shopee_price_list"', $pages[ $name ], 'Trang ' . $name . ' có nút Xuất bảng giá' );
+	opl_smoke_has( '<input type="checkbox" name="full" value="1">', $pages[ $name ], 'Trang ' . $name . ' có ô Nâng cao, mặc định không tick' );
+}
+foreach ( $pages as $name => $html ) {
+	opl_smoke_has( '>v' . OPL_SHOPEE_VERSION . '</span>', $html, 'Trang ' . $name . ' ghi phiên bản plugin' );
+}
 opl_smoke_page( new ProductsPage( $plugin ), [ 'per' => '30' ] );
 opl_smoke_is( '30', get_user_meta( 1, 'opl_shopee_products_per_page', true ), 'Trang Sản phẩm nhớ số dòng' );
 opl_smoke_has( 'SMOKE0002', $pages['orders'], 'Trang Đơn hàng' );

@@ -36,6 +36,7 @@ final class ProductsPage extends BasePage {
 		}
 		$range = Html::range();
 		Html::date_filter( self::SLUG, $range );
+		$this->price_list_form( $range );
 		$table = new ProductsTable( $q, $range, self::SLUG, 'product', 'products' );
 		$table->prepare_items();
 		echo '<form method="get">';

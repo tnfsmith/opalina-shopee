@@ -27,6 +27,9 @@
 .opl-shopee .opl-bad { color: var(--opl-bad); }
 .opl-shopee .num { text-align: right; font-variant-numeric: tabular-nums; }
 
+.opl-version { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid #dcdcde; border-radius: 10px; background: #f6f7f7; color: var(--opl-text-2); font-size: 12px; line-height: 18px; vertical-align: 4px; white-space: nowrap; }
+.opl-pricelist { margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.opl-pricelist__note { flex-basis: 100%; }
 .opl-filter { margin: 12px 0 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opl-filter .opl-presets a { margin-right: 8px; }
 
