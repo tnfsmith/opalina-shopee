@@ -338,12 +338,12 @@ final class Xlsx {
 			self::S_TITLE      => $xf( 0, 2 ),
 			self::S_BOLD_MONEY => $xf( 164, 1 ),
 			self::S_BOLD_INT   => $xf( 3, 1 ),
-			self::S_NUMBER     => $xf( 167 ),
+			self::S_NUMBER     => $xf( 0 ), // Kiểu chung: 20 không thành "20." như với #,##0.##
 			self::S_STAMP      => $xf( 168 ),
 		];
 		ksort( $xfs );
 		return '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-			. '<numFmts count="5"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="dd\/mm\/yyyy\ hh:mm"/><numFmt numFmtId="166" formatCode="dd\/mm\/yyyy"/><numFmt numFmtId="167" formatCode="#,##0.##"/><numFmt numFmtId="168" formatCode="hh:mm:ss\ dd\/mm\/yyyy"/></numFmts>'
+			. '<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="dd\/mm\/yyyy\ hh:mm"/><numFmt numFmtId="166" formatCode="dd\/mm\/yyyy"/><numFmt numFmtId="168" formatCode="hh:mm:ss\ dd\/mm\/yyyy"/></numFmts>'
 			. '<fonts count="3"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="14"/><name val="Calibri"/><family val="2"/></font></fonts>'
 			. '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8F1FC"/><bgColor indexed="64"/></patternFill></fill></fills>'
 			. '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFB0B7C3"/></bottom><diagonal/></border></borders>'

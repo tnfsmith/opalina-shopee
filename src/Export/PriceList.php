@@ -104,8 +104,7 @@ final class PriceList {
 	 */
 	private static function price_columns(): array {
 		return [
-			self::col( 'STT', 'int', 6 ),
-			self::col( 'SKU', 'text', 20 ),
+			self::col( 'SKU', 'text', 28 ), // Đủ rộng cho nhãn của phần đầu trang.
 			self::col( 'Tên sản phẩm', 'text', 60 ),
 			self::col( 'Phân loại', 'text', 26 ),
 			self::col( 'Giá gốc', 'money' ),
@@ -123,9 +122,8 @@ final class PriceList {
 	 * @return \Generator<int,array<int,mixed>>
 	 */
 	private function price_rows( array $units ): \Generator {
-		foreach ( $units as $i => $row ) {
+		foreach ( $units as $row ) {
 			yield [
-				$i + 1,
 				$row['sku'],
 				$row['item_name'],
 				$row['model_name'],

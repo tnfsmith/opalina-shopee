@@ -58,12 +58,12 @@ final class PriceListTest extends TestCase {
 
 		$this->assertSame( [ 'Bảng giá' ], array_keys( $sheets ) );
 		[ $header, $rows ] = $this->table( $sheets['Bảng giá'] );
-		$this->assertSame( [ 'STT', 'SKU', 'Tên sản phẩm', 'Phân loại', 'Giá gốc', 'Giá đang bán', 'Giảm (%)', 'Tồn kho', 'Trạng thái', 'ID sản phẩm', 'Trang bán trên Shopee' ], $header );
+		$this->assertSame( [ 'SKU', 'Tên sản phẩm', 'Phân loại', 'Giá gốc', 'Giá đang bán', 'Giảm (%)', 'Tồn kho', 'Trạng thái', 'ID sản phẩm', 'Trang bán trên Shopee' ], $header );
 		$this->assertSame(
 			[
-				[ '1', 'OPL-N-1', 'Dây chuyền <bạc> & đá', 'Tím, 45cm', '500000', '400000', '20', '7', 'Đang bán', '40000000001', 'https://shopee.vn/product/77/40000000001' ],
-				[ '2', 'OPL-N-2', 'Dây chuyền <bạc> & đá', 'Hồng, 45cm', '500000', '500000', '', '0', 'Đang bán', '40000000001', 'https://shopee.vn/product/77/40000000001' ],
-				[ '3', '=1+1', 'Nhẫn ngọc trai', '', '350000', '350000', '', '3', 'Đã ẩn', '40000000002', 'https://shopee.vn/product/77/40000000002' ],
+				[ 'OPL-N-1', 'Dây chuyền <bạc> & đá', 'Tím, 45cm', '500000', '400000', '20', '7', 'Đang bán', '40000000001', 'https://shopee.vn/product/77/40000000001' ],
+				[ 'OPL-N-2', 'Dây chuyền <bạc> & đá', 'Hồng, 45cm', '500000', '500000', '', '0', 'Đang bán', '40000000001', 'https://shopee.vn/product/77/40000000001' ],
+				[ '=1+1', 'Nhẫn ngọc trai', '', '350000', '350000', '', '3', 'Đã ẩn', '40000000002', 'https://shopee.vn/product/77/40000000002' ],
 			],
 			$rows
 		);
