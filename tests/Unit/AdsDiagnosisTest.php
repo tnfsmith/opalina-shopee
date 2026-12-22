@@ -65,7 +65,7 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertSame( AdsDiagnosis::LOSS, $sum['result'], 'ROAS 1,33 với 4 đơn: cộng sai số 64% vẫn dưới 5.' );
 		$this->assertSame( 64, $sum['error_percent'] );
 		$this->assertSame( 'tạm đủ', $sum['data'] );
-		$this->assertStringContainsString( 'Mới đổi cài đặt hoặc chạy lại 9 ngày trước', implode( ' ', $sum['missing'] ) );
+		$this->assertStringContainsString( 'Mới đổi cài đặt 9 ngày trước', implode( ' ', $sum['missing'] ) );
 		$this->assertStringContainsString( 'Mới có 4 đơn', implode( ' ', $sum['missing'] ) );
 		$this->assertSame( [ 'stop', 'fix' ], $sum['verdicts'] );
 
@@ -154,7 +154,7 @@ final class AdsDiagnosisTest extends TestCase {
 			]
 		);
 		$new = AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY );
-		$this->assertSame( [ AdsDiagnosis::LOSS, [ 'stop', 'fix', 'wait' ], '2027-01-12', 5.18 ], [ $new['result'], $new['verdicts'], $new['review_from'], $new['roas_break_even'] ] );
+		$this->assertSame( [ AdsDiagnosis::LOSS, [ 'wait', 'stop', 'fix' ], '2027-01-12', 5.18 ], [ $new['result'], $new['verdicts'], $new['review_from'], $new['roas_break_even'] ] );
 		$this->assertSame( [ 75290, 226000, '2026-12-23', 0 ], [ $new['cost_per_order_allowed'], $new['stop_spend'], $new['stop_from'], $new['stop_spent'] ], 'Ba lần tiền tối đa cho một đơn.' );
 		$this->assertArrayNotHasKey( 'stop_hit', $new );
 		$this->assertSame( 'Tính từ 23/12/2026, tiêu tới 226.000 ₫ mà không có đơn nào thì tạm dừng ngay, không đợi ngày xem lại.', AdsDiagnosis::stop_text( $new ) );
@@ -353,6 +353,91 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertSame( array_slice( $old['campaigns'], 1 ), array_slice( $new['campaigns'], 1 ), 'Lời của AI giữ nguyên.' );
 		$this->assertSame( [ 5.0, 4.2 ], [ $new['next_ads'][0]['plan']['roas_break_even'], $new['next_ads'][1]['plan']['roas_break_even'] ], 'Món hết hàng không còn cài đặt mới thì giữ số cũ.' );
 		$this->assertSame( [], AdsReport::renewed( [], $dossier ) );
+	}
+
+	/** Như shop thật 22/12: hai chiến dịch lỗ được mở lại sau hơn một tuần nghỉ, một cái y như cũ, một cái đổi ROAS mục tiêu. */
+	public function test_a_losing_campaign_that_runs_again(): void {
+		$sum  = [ 'spent' => 12000000, 'sales' => 12480000, 'orders' => 17, 'views' => 191000, 'clicks' => 5300, 'ctr' => 2.8, 'order_rate' => 0.32, 'roas' => 1.04 ];
+		$row  = self::campaign( [ 'closed14' => [], 'd90' => $sum, 'd7' => [], 'restarted_days' => 0, 'budget' => 100000, 'no_orders' => [ 'from' => '2026-12-23', 'spent' => 0 ] ] );
+		$same = [ 'same_settings' => true ] + $row;
+		$old  = AdsDiagnosis::campaign( $same, [], self::shop(), self::TODAY );
+		$this->assertSame( [ AdsDiagnosis::LOSS, [ 'stop', 'fix' ], 'đủ', '2027-01-12' ], [ $old['result'], $old['verdicts'], $old['data'], $old['review_from'] ], 'Y như cũ mà đã lỗ thì không có "Chờ số".' );
+		$this->assertStringContainsString( 'Chiến dịch chạy lại với đúng cài đặt cũ, nên kết luận này vẫn dùng được.', $old['result_text'] );
+		$this->assertSame( 'Bấm mà không mua', $old['weak_point'] );
+		$this->assertArrayNotHasKey( 'budget_used_percent', $old, 'Tuần qua đang nghỉ nên không tiêu, không phải vì ít người thấy.' );
+
+		$new          = [ 'new_settings_days' => 0, 'days_since_change' => 0, 'learning' => true ] + $row;
+		$new['check'] = AdsDiagnosis::campaign( $new, [], self::shop(), self::TODAY );
+		$this->assertSame( [ AdsDiagnosis::LOSS, [ 'wait', 'stop', 'fix' ] ], [ $new['check']['result'], $new['check']['verdicts'] ] );
+		$this->assertStringContainsString( 'Đây là kết quả của cài đặt cũ; cài đặt mới chạy được 0 ngày', $new['check']['result_text'] );
+		$this->assertStringContainsString( 'không thêm tiền; tới mốc dừng khẩn thì dừng.', AdsDiagnosis::order( 'wait', $new, self::TODAY )['do'] );
+		$this->assertSame( 'wait', AdsDiagnosis::campaign( [ 'new_settings_days' => 12 ] + $row, [], self::shop(), self::TODAY )['verdicts'][0], 'Qua 7 ngày học vẫn được thử tới khi có số mới.' );
+		$this->assertSame( 'stop', AdsDiagnosis::campaign( [ 'new_settings_days' => 21 ] + $row, [], self::shop(), self::TODAY )['verdicts'][0] );
+		$this->assertSame( [ 'stop' ], AdsDiagnosis::campaign( [ 'no_orders' => [ 'from' => '2026-12-23', 'spent' => 9000000 ] ] + $new, [], self::shop(), self::TODAY )['verdicts'], 'Tới mốc dừng khẩn thì dừng, dù cài đặt mới.' );
+	}
+
+	public function test_all_orders_cancelled_is_the_worst_point(): void {
+		$sum = [ 'spent' => 1673000, 'sales' => 16514000, 'orders' => 6, 'cancelled_orders' => 5, 'cancelled_sales' => 14860000, 'views' => 19000, 'clicks' => 222, 'ctr' => 1.18, 'order_rate' => 2.7, 'roas' => 9.87 ];
+		$row = self::campaign( [ 'closed14' => [], 'd90' => $sum, 'd7' => [] ] );
+		$row['check'] = AdsDiagnosis::campaign( $row, [ 'price_min' => 2990000 ], self::shop(), self::TODAY );
+		$this->assertSame( [ 0, 'Đặt rồi hủy' ], [ $row['check']['budget_used_percent'], $row['check']['weak_point'] ] );
+		$this->assertStringContainsString( 'Đơn của món này lại bị hủy hết thì tạm dừng, dù ROAS Shopee ghi cao.', AdsDiagnosis::order( 'fix', $row, self::TODAY )['watch'] );
+	}
+
+	/** Mức hòa vốn đã gồm phần đơn bị hủy: so với ROAS đã bỏ đơn hủy là trừ hai lần. */
+	public function test_cancelled_orders_are_not_counted_twice(): void {
+		foreach ( [
+			'Ngày 12/01/2027: nếu ROAS sau khi loại đơn hủy của 14 ngày đã chốt dưới 7,32 thì tạm dừng.',
+			'Bỏ các đơn bị hủy ra, ROAS từ 7,32 trở lên thì giữ.',
+		] as $twice ) {
+			$this->assertTrue( AdsAnswer::counts_cancelled_twice( $twice ), $twice );
+		}
+		foreach ( [
+			'ROAS 14 ngày đã chốt số dưới 7,32 thì tạm dừng; từ 9,20 trở lên thì có thể thêm tối đa 20% ngân sách. Đơn của món này lại bị hủy hết thì tạm dừng, dù ROAS Shopee ghi cao.',
+			'ROAS sau khi bỏ đơn hủy chỉ còn 0,99, dưới hòa vốn 7,32.',
+			'Đối chiếu riêng các đơn dây chuyền bị hủy. ROAS dưới 5 thì dừng.',
+			'',
+		] as $fine ) {
+			$this->assertFalse( AdsAnswer::counts_cancelled_twice( $fine ), $fine );
+		}
+		$dossier = self::dossier();
+		$review  = [ 'campaign_id' => 1, 'verdict' => 'keep', 'why' => 'ROAS 9 trên mức hòa vốn 5.', 'do' => 'Giữ nguyên.', 'watch' => 'ROAS sau khi loại đơn hủy dưới 5,00 thì tạm dừng.', 'check_on' => '2027-01-05', 'evidence' => [ 'campaigns.1.closed14.roas' ] ];
+		$errors  = AdsAnswer::errors( [ 'campaign_reviews' => [ $review ] ], $dossier, [ 'campaign_reviews' ] );
+		$this->assertStringContainsString( 'Mức hòa vốn đã gồm phần đơn bị hủy', (string) wp_json_encode( $errors, JSON_UNESCAPED_UNICODE ) );
+		$fixed = array_column( AdsReport::campaign_reviews( [ $review ], $dossier ), null, 'campaign_id' )[1];
+		$this->assertSame( 'keep', $fixed['verdict'] );
+		$this->assertStringContainsString( 'ROAS 14 ngày đã chốt số dưới 5,00 thì tạm dừng', $fixed['watch'] );
+		$this->assertStringContainsString( 'plugin viết lại mốc', $fixed['note'] );
+	}
+
+	/** Mặt dây thật: ngân sách 200.000, lên 300.000 ngày 19/12, 665.291 ngày 20/12. */
+	public function test_the_budget_of_last_week_follows_its_changes(): void {
+		$at      = static function ( string $time ): int {
+			return (int) strtotime( $time . ' +07:00' );
+		};
+		$changes = [
+			[ 'changed_at' => $at( '2026-12-22 11:10' ), 'field' => 'roas_target', 'old_value' => '7', 'new_value' => '9' ],
+			[ 'changed_at' => $at( '2026-12-20 12:01' ), 'field' => 'budget', 'old_value' => '30000000', 'new_value' => '66529100' ],
+			[ 'changed_at' => $at( '2026-12-19 15:14' ), 'field' => 'budget', 'old_value' => '20000000', 'new_value' => '30000000' ],
+		];
+		$this->assertSame( 2 * 66529100 + 30000000 + 4 * 20000000, AdsLifecycle::budget_between( 66529100, $changes, '2026-12-15', '2026-12-21' ) );
+		$this->assertSame( 7 * 10000000, AdsLifecycle::budget_between( 10000000, [], '2026-12-15', '2026-12-21' ) );
+		$changes[2]['old_value'] = '0';
+		$this->assertSame( 0, AdsLifecycle::budget_between( 66529100, $changes, '2026-12-15', '2026-12-21' ), 'Có ngày không giới hạn thì không tính được.' );
+		$row = self::campaign( [ 'd7' => [ 'spent' => 1200000 ], 'd7_budget' => 2400000, 'budget' => 665291 ] );
+		$this->assertSame( 50, AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY )['budget_used_percent'] );
+	}
+
+	public function test_running_again_with_the_same_settings(): void {
+		$change = static function ( int $at, string $field, string $old, string $new ): array {
+			return [ 'changed_at' => $at, 'field' => $field, 'old_value' => $old, 'new_value' => $new ];
+		};
+		$back   = $change( 500, 'status', 'ended', 'ongoing' );
+		$this->assertTrue( AdsLifecycle::same_settings( [ $back, $change( 400, 'status', 'paused', 'ended' ), $change( 300, 'status', 'ongoing', 'paused' ), $change( 200, 'roas_target', '5', '6' ) ] ), 'Đổi từ trước khi nghỉ thì vẫn là cài đặt cũ.' );
+		$this->assertTrue( AdsLifecycle::same_settings( [ $change( 500, 'budget', '1', '2' ), $back ] ), 'Chỉ đổi ngân sách thì quảng cáo vẫn chạy như cũ.' );
+		$this->assertFalse( AdsLifecycle::same_settings( [ $change( 500, 'roas_target', '1', '9' ), $back ] ), 'Đổi cùng lúc mở lại.' );
+		$this->assertFalse( AdsLifecycle::same_settings( [ $back, $change( 350, 'bidding', 'auto', 'manual' ), $change( 300, 'status', 'ongoing', 'paused' ) ] ), 'Đổi trong lúc nghỉ.' );
+		$this->assertFalse( AdsLifecycle::same_settings( [ $change( 600, 'roas_target', '6', '7' ), $back, $change( 300, 'status', 'ongoing', 'ended' ) ] ), 'Đổi sau khi mở lại.' );
 	}
 
 	public function test_an_ended_campaign_has_no_day_to_look_back(): void {

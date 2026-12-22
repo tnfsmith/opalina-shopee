@@ -163,6 +163,20 @@ final class AdsDiagnosis {
 		return $new + $sum;
 	}
 
+	/**
+	 * Is a loss proved, the error few orders carry included? Money in any unit, the same for both.
+	 *
+	 * @param int   $orders  Orders that were kept.
+	 * @param float $bar     ROAS to break even, 0 = unknown.
+	 * @param int   $allowed Ads money one order may cost, 0 = unknown.
+	 */
+	public static function loses( int $spent, int $orders, float $roas, float $bar, int $allowed ): bool {
+		if ( $bar <= 0 ) {
+			return false;
+		}
+		return $orders > 0 ? $roas * ( 1 + min( 1, self::SPREAD / sqrt( $orders ) ) ) < $bar : $allowed > 0 && $spent >= AdsVerdict::BURN * $allowed;
+	}
+
 	/* ---------- Một chiến dịch ---------- */
 
 	/**
@@ -214,6 +228,13 @@ final class AdsDiagnosis {
 		[ $result, $said ] = self::result( $row, $basis, $spent, $orders, $roas, $bar, $allowed, $lost > 0 );
 		if ( $lost > 0 ) {
 			$said = 'Shopee ghi ' . ( $orders + $lost ) . ' đơn, ROAS ' . self::number( (float) ( $told['roas'] ?? 0 ) ) . ', nhưng ' . ( $orders > 0 ? $lost . ' đơn của chính món này' : 'các đơn đó' ) . ' đều bị hủy. ' . ( $orders > 0 ? 'Bỏ các đơn đó: ' : '' ) . $said;
+		}
+		if ( 'ongoing' === ( $row['status'] ?? '' ) && self::LOSS === $result && empty( $row['loses_without_ads'] ) ) {
+			if ( self::on_trial( $row ) ) {
+				$said .= ' Đây là kết quả của cài đặt cũ; cài đặt mới chạy được ' . (int) $row['new_settings_days'] . ' ngày, chưa đủ để biết có khá hơn không.';
+			} elseif ( ! empty( $row['same_settings'] ) ) {
+				$said .= ' Chiến dịch chạy lại với đúng cài đặt cũ, nên kết luận này vẫn dùng được.';
+			}
 		}
 		$missing = self::missing( $row, $basis, $clicks, $orders, $live, $today, $bar );
 		$same    = $roas > 0 && ! $lost && isset( $sum['roas_same_product'] ) ? min( 100, (int) round( (float) $sum['roas_same_product'] * 100 / $roas ) ) : null;
@@ -300,14 +321,14 @@ final class AdsDiagnosis {
 			$line .= ' (tính theo giá đang bán, vì chưa có đơn nào để lấy giá bán thực tế)';
 		}
 		if ( 0 === $orders ) {
-			if ( $allowed > 0 && $spent >= AdsVerdict::BURN * $allowed ) {
+			if ( self::loses( $spent, 0, 0.0, $bar, $allowed ) ) {
 				return [ self::LOSS, 'Đã tiêu ' . self::money( $spent ) . ' trong ' . $when . ( $lost ? ' mà không giữ được đơn nào' : ' mà không có đơn nào' ) . ', gấp ' . self::number( $spent / $allowed, 1 ) . ' lần số tiền được phép tốn cho một đơn (' . self::money( $allowed ) . ').' ];
 			}
 			return [ self::UNSURE, 'Đã tiêu ' . self::money( $spent ) . ' trong ' . $when . ( $lost ? ', chưa giữ được đơn nào' : ', chưa có đơn' ) . ', còn ít để kết luận.' ];
 		}
 		$error = min( 1, self::SPREAD / sqrt( $orders ) );
 		$said  = 'ROAS ' . self::number( $roas ) . ' với ' . $orders . ' đơn trong ' . $when . ', sai số khoảng ' . (int) round( $error * 100 ) . '%';
-		if ( $roas * ( 1 + $error ) < $bar ) {
+		if ( self::loses( $spent, $orders, $roas, $bar, $allowed ) ) {
 			return [ self::LOSS, $said . ': cộng cả sai số vẫn dưới ' . $line . '.' ];
 		}
 		if ( $roas * ( 1 - $error ) >= $bar ) {
@@ -333,7 +354,7 @@ final class AdsDiagnosis {
 		}
 		$changed = $row['days_since_change'] ?? null;
 		if ( $live && null !== $changed && $changed < AdsVerdict::CLOSED_FROM && ( null === $ran || $changed < $ran ) ) {
-			$out[] = 'Mới đổi cài đặt hoặc chạy lại ' . $changed . ' ngày trước, số liệu còn lẫn trước và sau khi đổi.';
+			$out[] = 'Mới đổi cài đặt ' . $changed . ' ngày trước, số liệu còn lẫn trước và sau khi đổi.';
 		}
 		if ( $clicks < self::CLICKS ) {
 			$out[] = 'Mới có ' . $clicks . ' lượt bấm trong ' . self::PERIODS[ $basis ] . '; cần khoảng ' . self::CLICKS . ' để biết khách có mua hay không.';
@@ -349,7 +370,7 @@ final class AdsDiagnosis {
 
 	/**
 	 * First day a look back says something about the settings of today: 14 days Shopee has finished counting have to have
-	 * passed since the campaign started or its settings changed.
+	 * passed since the campaign started, ran again after a rest, or its settings changed.
 	 *
 	 * @param array<string,mixed> $row Campaign.
 	 * @return string|null Y-m-d, null = there is nothing to wait for.
@@ -357,7 +378,7 @@ final class AdsDiagnosis {
 	private static function review_from( array $row, string $today ): ?string {
 		$day  = (string) ( $row['first_day'] ?? '' );
 		$ran  = array_filter(
-			[ $row['days_since_change'] ?? null, '' !== $day && '' !== $today ? AdsMetrics::between( $day, $today ) : null ],
+			[ $row['days_since_change'] ?? null, $row['restarted_days'] ?? null, '' !== $day && '' !== $today ? AdsMetrics::between( $day, $today ) : null ],
 			static function ( $days ): bool {
 				return null !== $days;
 			}
@@ -416,18 +437,23 @@ final class AdsDiagnosis {
 		return ( $spent > 0 ? 'Từ ' . $from . ' đã tiêu ' . self::money( $spent ) . ', chưa có đơn' . $gone . '. Tới ' . $mark . ' mà vẫn chưa có' : 'Tính từ ' . $from . ', tiêu tới ' . $mark . ' mà không có' ) . ' đơn nào thì tạm dừng ngay, không đợi ngày xem lại.';
 	}
 
+	/** Does this campaign run with new settings that the finished numbers do not show yet? */
+	private static function on_trial( array $row ): bool {
+		return isset( $row['new_settings_days'] ) && $row['new_settings_days'] < AdsVerdict::CLOSED_FROM;
+	}
+
 	/**
-	 * Share of the daily budget really spent last week, of a campaign that ran the whole week.
+	 * Share of the budget really spent last week, of a campaign that ran the whole week.
 	 *
 	 * @param array<string,mixed> $row Campaign.
 	 */
 	private static function used( array $row, string $today ): ?int {
 		$budget = (int) ( $row['budget'] ?? 0 );
 		$day    = (string) ( $row['first_day'] ?? '' );
-		if ( 'ongoing' !== ( $row['status'] ?? '' ) || $budget < 1 || '' === $day || AdsMetrics::between( $day, $today ) < 7 ) {
-			return null;
+		if ( 'ongoing' !== ( $row['status'] ?? '' ) || $budget < 1 || '' === $day || AdsMetrics::between( $day, $today ) < 7 || ( $row['restarted_days'] ?? 7 ) < 7 ) {
+			return null; // Tuần qua có ngày nghỉ: không tiêu vì không chạy, không phải vì ít người thấy.
 		}
-		return (int) round( (int) ( $row['d7']['spent'] ?? 0 ) * 100 / 7 / $budget );
+		return (int) round( (int) ( $row['d7']['spent'] ?? 0 ) * 100 / ( $row['d7_budget'] ?? 7 * $budget ) );
 	}
 
 	/**
@@ -464,7 +490,7 @@ final class AdsDiagnosis {
 			$out[] = [ 'value', $value / $mark['ads_order_value'], 'Mỗi đơn khoảng ' . self::money( $value ) . ', cả shop ' . self::money( (int) $mark['ads_order_value'] ) . ': đơn nhỏ nên khó gánh tiền quảng cáo; nên bán theo bộ hoặc mua kèm.' ];
 		}
 		if ( $lost ) {
-			$out[] = [ 'cancel', 0.0, 'Shopee ghi ' . $check['cancelled_orders'] . ' đơn của chính món này nhưng tất cả đều bị hủy: doanh số và ROAS Shopee báo không có thật.' ];
+			$out[] = [ 'cancel', -1.0, 'Shopee ghi ' . $check['cancelled_orders'] . ' đơn của chính món này nhưng tất cả đều bị hủy: doanh số và ROAS Shopee báo không có thật.' ];
 		} elseif ( isset( $product['cancel_percent'], $mark['cancel_percent'] ) && $product['cancel_percent'] >= $mark['cancel_percent'] + 10 ) {
 			$out[] = [ 'cancel', ( 100 - $product['cancel_percent'] ) / max( 1, 100 - $mark['cancel_percent'] ), self::number( (float) $product['cancel_percent'] ) . '% tiền đơn của món này bị hủy, cả shop ' . self::number( (float) $mark['cancel_percent'] ) . '%.' ];
 		}
@@ -514,8 +540,8 @@ final class AdsDiagnosis {
 			return [ 'stop' ];
 		}
 		if ( self::LOSS === $result ) {
-			// Có đơn cũng lỗ thì học thêm cũng vô ích.
-			return ! empty( $row['learning'] ) && empty( $row['loses_without_ads'] ) ? [ 'stop', 'fix', 'wait' ] : [ 'stop', 'fix' ];
+			// Có đơn cũng lỗ thì học thêm cũng vô ích; chạy lại với cài đặt cũ cũng vậy. Cài đặt mới thì được thử tới mốc dừng khẩn.
+			return ( ! empty( $row['learning'] ) || self::on_trial( $row ) ) && empty( $row['loses_without_ads'] ) ? [ 'wait', 'stop', 'fix' ] : [ 'stop', 'fix' ];
 		}
 		if ( ! empty( $row['learning'] ) ) {
 			return [ 'wait' ];
@@ -562,7 +588,7 @@ final class AdsDiagnosis {
 			'more'  => $budget > 0 ? 'Tăng ngân sách lên ' . self::money( $next ) . ' mỗi ngày' . ( $next > $budget * 1.21 ? ', mức thấp nhất của Shopee.' : ' (thêm tối đa 20%).' ) : 'Tăng ngân sách tối đa 20%.',
 			'keep'  => 'Giữ nguyên cài đặt' . ( $budget > 0 ? ' và ngân sách ' . self::money( $budget ) . ' mỗi ngày' : '' ) . '.',
 			'fix'   => 'Chưa thêm tiền; sửa chỗ yếu nhất trước.' . ( '' !== $weak ? ' ' . $weak : '' ),
-			'wait'  => 'Để yên, không chỉnh.' . ( ! empty( $check['missing'][0] ) ? ' ' . $check['missing'][0] : '' ),
+			'wait'  => 'Để yên, không chỉnh' . ( self::LOSS === ( $check['result'] ?? '' ) ? ' và không thêm tiền; tới mốc dừng khẩn thì dừng.' : '.' ) . ( ! empty( $check['missing'][0] ) ? ' ' . $check['missing'][0] : '' ),
 			'stop'  => 'Tạm dừng chiến dịch này để khỏi lỗ thêm.',
 			'again' => 'Bật lại' . ( $safe > 0 ? ' với ROAS mục tiêu từ ' . self::number( $safe ) : '' ) . ', theo dõi tới khi có đủ 14 ngày đã chốt số.',
 			'off'   => 'Để nghỉ, không chạy lại với cài đặt cũ.',
@@ -575,7 +601,7 @@ final class AdsDiagnosis {
 		}
 		return [
 			'do'       => $do[ $verdict ] ?? '',
-			'watch'    => $watched && $even > 0 ? 'ROAS 14 ngày đã chốt số dưới ' . self::number( $even ) . ' thì tạm dừng; từ ' . self::number( $safe ) . ' trở lên thì có thể thêm tối đa 20% ngân sách.' : '',
+			'watch'    => $watched && $even > 0 ? 'ROAS 14 ngày đã chốt số dưới ' . self::number( $even ) . ' thì tạm dừng; từ ' . self::number( $safe ) . ' trở lên thì có thể thêm tối đa 20% ngân sách.' . ( ! empty( $check['cancelled_orders'] ) ? ' Đơn của món này lại bị hủy hết thì tạm dừng, dù ROAS Shopee ghi cao.' : '' ) : '',
 			'check_on' => $check_on,
 		];
 	}

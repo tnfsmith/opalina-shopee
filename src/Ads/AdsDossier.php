@@ -372,10 +372,9 @@ final class AdsDossier {
 		$judged  = ( new AdsReview( $this->shop_id, $this->ads, $this->queries, $this->economics, $this->now ) )->campaigns( $campaigns );
 		$started = $this->ads->first_days( $this->shop_id );
 		$changed = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding', 'budget' ] );
-		foreach ( $this->ads->last_restarts( $this->shop_id, [ 'ended', 'closed' ] ) as $id => $at ) {
-			$changed[ $id ] = max( $at, $changed[ $id ] ?? 0 ); // Mở lại chiến dịch đã kết thúc: số trước đó nói ít về số sắp tới.
-		}
-		$out = [];
+		$bidding = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding' ] );
+		$again   = AdsReview::restarts( $this->ads, $this->shop_id, $this->now );
+		$out     = [];
 		foreach ( $campaigns as $id => $row ) {
 			$runs = in_array( $row['status'], [ 'ongoing', 'paused', 'scheduled' ], true );
 			if ( ! $runs && empty( $sums['all'][ $id ]['expense'] ) ) {
@@ -385,6 +384,8 @@ final class AdsDossier {
 			$margin  = $this->economics->margin( $item );
 			$missing = $this->economics->missing( $item );
 			$auto    = null === $row['roas_target'] ? 'gmv_max_auto' : 'gmv_max_roas';
+			$back    = 'ongoing' === $row['status'] ? $again[ $id ] ?? null : null;
+			$new     = AdsReview::settings_days( (int) ( $bidding[ $id ] ?? 0 ), $back, $this->now );
 			$entry   = self::known(
 				[
 					'name'                     => (string) $row['name'],
@@ -399,7 +400,10 @@ final class AdsDossier {
 					'roas_target'              => null === $row['roas_target'] ? null : (float) $row['roas_target'],
 					'start_date'               => 'scheduled' === $row['status'] && (int) $row['start_at'] > $this->now ? Time::format( (int) $row['start_at'], 'Y-m-d' ) : null,
 					'first_day'                => $started[ $id ] ?? null,
-					'days_since_change'        => isset( $changed[ $id ] ) ? max( 0, intdiv( $this->now - $changed[ $id ], DAY_IN_SECONDS ) ) : null,
+					'days_since_change'        => AdsReview::settings_days( (int) ( $changed[ $id ] ?? 0 ), $back, $this->now ),
+					'new_settings_days'        => null !== $new && $new < AdsVerdict::CLOSED_FROM ? $new : null,
+					'restarted_days'           => $back['days'] ?? null,
+					'same_settings'            => ! empty( $back['same'] ) ? true : null,
 					'break_even_roas'          => self::even( $margin ),
 					'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
 					// Chưa có giá vốn: mức thấp nhất có thể của chính món này, theo tỷ lệ hủy của nó.
@@ -427,6 +431,10 @@ final class AdsDossier {
 				}
 				if ( 'ongoing' === $row['status'] ) {
 					$entry['no_orders'] = AdsLifecycle::without_orders( $days, $edits, $item ? $this->item_days( $item ) : [] );
+					$allowed            = AdsLifecycle::budget_between( (int) $row['budget'], $edits, $this->ago( 7 ), $this->ago( 1 ) );
+					if ( $allowed > 0 ) {
+						$entry['d7_budget'] = self::dong( $allowed );
+					}
 				}
 			}
 			$changes = $this->changes( $id );

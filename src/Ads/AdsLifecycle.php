@@ -204,6 +204,63 @@ final class AdsLifecycle {
 	}
 
 	/**
+	 * Does a campaign that ran again after a rest run with the settings it had before? Then what it earned before still
+	 * says what to expect; with another ROAS target, bidding or product it does not. A budget alone changes nothing.
+	 *
+	 * @param array<int,array{changed_at:int|string,field:string,old_value:mixed,new_value:mixed}> $changes Newest first.
+	 */
+	public static function same_settings( array $changes ): bool {
+		$since = null;
+		foreach ( $changes as $change ) {
+			if ( 'status' !== $change['field'] ) {
+				continue;
+			}
+			$rested = in_array( $change['old_value'], self::STOPPED, true );
+			if ( null !== $since || $rested ) {
+				$since = (int) $change['changed_at']; // Lần chạy lại, rồi lùi dần về lúc bắt đầu nghỉ: đổi cài đặt trong lúc nghỉ cũng là cài đặt mới.
+			}
+			if ( null !== $since && ! $rested ) {
+				break;
+			}
+		}
+		foreach ( $changes as $change ) {
+			if ( null !== $since && (int) $change['changed_at'] >= $since && in_array( $change['field'], self::FRESH, true ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * What a campaign was allowed to spend in a stretch of days, each day with the budget it had when that day ended.
+	 *
+	 * @param int                                                                                  $budget  Daily budget now, minor units.
+	 * @param array<int,array{changed_at:int|string,field:string,old_value:mixed,new_value:mixed}> $changes Newest first.
+	 * @return int Minor units, 0 = there was no limit on some day.
+	 */
+	public static function budget_between( int $budget, array $changes, string $from, string $to ): int {
+		$edits = array_values(
+			array_filter(
+				$changes,
+				static function ( array $change ): bool {
+					return 'budget' === $change['field'];
+				}
+			)
+		);
+		$sum   = 0;
+		for ( $day = $to; $day >= $from; $day = AdsMetrics::shift( $day, -1 ) ) {
+			while ( $edits && Time::format( (int) $edits[0]['changed_at'], 'Y-m-d' ) > $day ) {
+				$budget = (int) array_shift( $edits )['old_value'];
+			}
+			if ( $budget < 1 ) {
+				return 0;
+			}
+			$sum += $budget;
+		}
+		return $sum;
+	}
+
+	/**
 	 * A setting as it reads in a sentence.
 	 *
 	 * @param mixed $value Value kept in the change history.

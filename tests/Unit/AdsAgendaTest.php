@@ -72,6 +72,19 @@ final class AdsAgendaTest extends TestCase {
 		$this->assertContains( 'Dừng khẩn', array_column( $other['now'], 'what' ), 'Đề xuất khác không thay cho việc dừng.' );
 	}
 
+	/** Lúc phân tích AI ghi "Chờ số" cho chiến dịch vừa mở lại; hôm nay tính lại thì đó là cài đặt cũ đang lỗ. */
+	public function test_an_old_answer_does_not_hide_a_stop_of_today(): void {
+		$body      = [ 'next_ads' => [], 'campaigns' => [ [ 'campaign_id' => 3, 'name' => 'Dây chuyền', 'verdict' => 'wait', 'do' => 'Để yên.', 'watch' => 'ROAS dưới 5 thì dừng.', 'check_on' => '2027-01-12' ] ] ];
+		$campaigns = static function ( array $may ): array {
+			return [ 3 => [ 'name' => 'Dây chuyền', 'check' => [ 'verdicts' => $may, 'result_text' => 'Lỗ: ROAS 0,99, hòa vốn 7,32.' ] ] ];
+		};
+		$agenda    = AdsAgenda::build( $body, [], [ 3 => 'ongoing' ], self::TODAY, $campaigns( [ 'stop', 'fix' ] ) );
+		$this->assertSame( [ 'now' ], array_keys( $agenda ), 'Phải dừng thì không hẹn ngày xem lại nữa.' );
+		$this->assertSame( [ 'Dừng', 'Dây chuyền', 'Lỗ: ROAS 0,99, hòa vốn 7,32.' ], [ $agenda['now'][0]['what'], $agenda['now'][0]['name'], $agenda['now'][0]['detail'] ] );
+		$this->assertSame( [ '2027-01-12' ], array_keys( AdsAgenda::build( $body, [], [ 3 => 'ongoing' ], self::TODAY, $campaigns( [ 'wait', 'stop', 'fix' ] ) ) ), 'Cài đặt mới vẫn được chờ số.' );
+		$this->assertSame( [], AdsAgenda::build( $body, [], [ 3 => 'ended' ], self::TODAY, $campaigns( [ 'stop', 'fix' ] ) ), 'Đã nghỉ thì không nhắc dừng.' );
+	}
+
 	public function test_only_a_proposal_to_pause_stands_in_for_the_stop(): void {
 		$now = static function ( array $body, array $open ): array {
 			return array_column( AdsAgenda::build( $body, $open, [ 1 => 'ongoing', 6 => 'paused' ], self::TODAY )['now'] ?? [], 'name' );

@@ -59,10 +59,17 @@ final class AdsAgenda {
 			$verdict = AdsReport::verdict( $review['verdict'] ?? '' );
 			$name    = (string) ( $review['name'] ?? '' );
 			$link    = '#opl-campaign-' . $id;
+			$check   = (array) ( $campaigns[ $id ]['check'] ?? [] );
+			$may     = (array) ( $check['verdicts'] ?? [] );
+			$do      = (string) ( $review['do'] ?? '' );
+			if ( 'ongoing' === $status && '' !== $verdict && 'stop' === ( $may[0] ?? '' ) && ! in_array( $verdict, $may, true ) ) {
+				$verdict = 'stop'; // Số hôm nay không còn cho giữ như lúc phân tích.
+				$do      = (string) ( $check['result_text'] ?? '' );
+			}
 			// Chỉ đề xuất tạm dừng mới thay được việc "Dừng"; đề xuất khác hay ghi chú thì không.
 			$stop = 'stop' === $verdict && 'ongoing' === $status && ! in_array( $id, $asked['pause'], true );
 			if ( $stop || ( 'again' === $verdict && 'paused' === $status && ! in_array( $id, $asked['campaign'], true ) ) ) {
-				$now[] = self::job( AdsReport::VERDICTS[ $verdict ][0], $name, (string) ( $review['do'] ?? '' ), $link );
+				$now[] = self::job( AdsReport::VERDICTS[ $verdict ][0], $name, $do, $link );
 			}
 			$day = (string) ( $review['check_on'] ?? '' );
 			if ( '' === $day || ! in_array( $status, [ 'ongoing', 'scheduled' ], true ) || 'stop' === $verdict ) {

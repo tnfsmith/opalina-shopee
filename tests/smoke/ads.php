@@ -696,6 +696,33 @@ opl_smoke_has( 'đơn đều bị hủy</span>', $listed, 'Tab Chiến dịch gh
 opl_smoke_has( 'đơn của món này đều bị hủy. Nên dừng', $listed, 'Nhận định ở tab Chiến dịch khớp với tab Đề xuất, không bảo để yên 7 ngày' );
 opl_smoke_has( 'đơn đều bị hủy</span>', opl_smoke_page( $page, [ 'view' => 'campaign', 'id' => '23' ] + $month ), 'Trang chiến dịch ghi số đơn đều bị hủy' );
 opl_smoke_has( 'đơn đều bị hủy</span>', opl_smoke_page( $page, [ 'view' => 'products' ] + $month ), 'Tab Sản phẩm ghi số đơn đều bị hủy' );
+// Như shop thật 22/12: đã nghỉ hơn bốn tuần nên mấy tuần nay không có lượt xem nào, chỉ số trước đó mới nói lên điều gì.
+$rest = Time::format( time() - 29 * DAY_IN_SECONDS, 'Y-m-d' );
+$days = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$prefix}ads_daily WHERE campaign_id = 23 AND day >= %s", $rest ), ARRAY_A );
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$prefix}ads_daily WHERE campaign_id = 23 AND day >= %s", $rest ) );
+$bow = AdsAdvisor::dossier( $plugin )->build()['campaigns'][23];
+opl_smoke_is( [ true, 2, 'lỗ', [ 'stop', 'fix' ], false ], [ $bow['same_settings'] ?? false, $bow['restarted_days'] ?? -1, $bow['check']['result'], $bow['check']['verdicts'], isset( $bow['check']['budget_used_percent'] ) ], 'Chạy lại y như cũ sau khi nghỉ lâu: vẫn là lỗ, không có "Chờ số", không bảo ít người thấy' );
+$same = opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'cai-dat-cu' ] + $month );
+opl_smoke_has( 'Chạy lại 2 ngày với cài đặt cũ, mà cài đặt đó lỗ: 90 ngày qua tiêu ', $same, 'Tab Chiến dịch không bảo để yên 7 ngày khi cài đặt cũ đã lỗ' );
+opl_smoke_has( 'Chiến dịch chạy lại với đúng cài đặt cũ, nên kết luận này vẫn dùng được.', opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'cai-dat-cu' ] ), 'Tab Đề xuất nói vì sao vẫn kết luận được' );
+// Cùng lúc mở lại thì đổi luôn ROAS mục tiêu: được chạy thử, nhưng phải nói cài đặt cũ đã lỗ.
+$wpdb->insert( $prefix . 'ads_changes', [ 'shop_id' => $shop_id, 'campaign_id' => 23, 'changed_at' => time() - 2 * DAY_IN_SECONDS, 'field' => 'roas_target', 'old_value' => '1', 'new_value' => '9' ] );
+$retuned = (int) $wpdb->insert_id;
+$wpdb->update( $prefix . 'ads_campaigns', [ 'roas_target' => 9 ], [ 'campaign_id' => 23 ] );
+$fresh = AdsAdvisor::dossier( $plugin )->build();
+$bow   = $fresh['campaigns'][23];
+opl_smoke_is( [], $unnamed( $fresh ), 'Khóa mới của cài đặt mới cũng có tên tiếng Việt' );
+opl_smoke_is( [ false, 2, 'lỗ', [ 'wait', 'stop', 'fix' ], false ], [ isset( $bow['same_settings'] ), $bow['new_settings_days'] ?? -1, $bow['check']['result'], $bow['check']['verdicts'], $bow['check']['stop_hit'] ?? null ], 'Cài đặt mới thì được chạy thử tới mốc dừng khẩn' );
+opl_smoke_has( 'Chạy lại với cài đặt mới được 2 ngày. Để yên đủ 7 ngày rồi hãy chỉnh. Cài đặt cũ thì lỗ: 90 ngày qua tiêu ', opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'cai-dat-moi' ] + $month ), 'Tab Chiến dịch vẫn nói cài đặt cũ đã lỗ' );
+$tried = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'cai-dat-moi' ] );
+opl_smoke_has( 'Đây là kết quả của cài đặt cũ; cài đặt mới chạy được 2 ngày, chưa đủ để biết có khá hơn không.', $tried, 'Tab Đề xuất nói rõ lỗ là của cài đặt cũ' );
+opl_smoke_has( 'không thêm tiền; tới mốc dừng khẩn thì dừng.', $tried, 'Chờ số thì không thêm tiền và có mốc dừng' );
+opl_smoke_is( false, strpos( $tried, '<strong>Dừng:</strong> <a href="#opl-campaign-23">' ), 'Đang chạy thử cài đặt mới thì lịch không bảo dừng' );
+$wpdb->update( $prefix . 'ads_campaigns', [ 'roas_target' => null ], [ 'campaign_id' => 23 ] );
+$wpdb->delete( $prefix . 'ads_changes', [ 'id' => $retuned ] );
+foreach ( $days as $day ) {
+	$wpdb->insert( $prefix . 'ads_daily', $day );
+}
 foreach ( $necklace as $order ) {
 	$wpdb->update( $prefix . 'orders', [ 'order_status' => $order['order_status'] ], [ 'order_sn' => $order['order_sn'] ] );
 }

@@ -15,6 +15,9 @@ defined( 'ABSPATH' ) || exit;
 
 final class AdsReview {
 
+	/** Số lần đổi gần nhất đọc lại để biết chiến dịch chạy lại với cài đặt cũ hay mới. */
+	const CHANGES = 30;
+
 	/** @var int */
 	private $shop_id;
 
@@ -62,9 +65,11 @@ final class AdsReview {
 		$week    = $this->ads->totals( $this->shop_id, $ago( 7 ), $ago( 1 ) );
 		$started = $this->ads->first_days( $this->shop_id );
 		$changed = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding' ] );
-		$again   = $this->ads->last_restarts( $this->shop_id, AdsLifecycle::STOPPED );
+		$again   = self::restarts( $this->ads, $this->shop_id, $this->now );
 		$sales   = $this->queries->sales_by_item( $this->now - AdsVerdict::RECENT_DAYS * DAY_IN_SECONDS, $this->now );
-		$orders  = $this->queries->order_days( $this->now - AdsVerdict::RECENT_DAYS * DAY_IN_SECONDS, $this->now );
+		$past    = $this->past( $campaigns, $changed, $again, $today );
+		$since   = min( array_merge( [ $ago( AdsVerdict::RECENT_DAYS ) ], array_column( $past, 'from' ) ) );
+		$orders  = $this->queries->order_days( Time::day_range( $since, $since )[0], $this->now );
 		$goods   = $this->ads->products( $this->shop_id, array_values( array_unique( array_filter( array_map( [ self::class, 'item' ], $campaigns ) ) ) ) );
 		$none    = array_fill_keys( AdsMetrics::FIELDS, 0 );
 		$average = (int) ( $this->economics->shop()['order_value'] ?? 0 );
@@ -75,25 +80,102 @@ final class AdsReview {
 			$price = $item ? $this->economics->price( $item ) : $average;
 			$sum   = ( $recent[ $id ] ?? [] ) + $none;
 			$kept  = AdsMetrics::kept( $sum, $orders[ $item ] ?? [], $ago( AdsVerdict::RECENT_DAYS ), $ago( 1 ) );
+			$old   = $past[ $id ] ?? null;
+			$real  = $old ? AdsMetrics::kept( $old['sum'], $orders[ $item ] ?? [], $old['from'], $old['to'] ) : null;
 
 			$out[ $id ] = AdsVerdict::judge(
 				[
-					'status'     => (string) $campaign['status'],
-					'age'        => $this->age( $campaign, (string) ( $started[ $id ] ?? '' ), (int) ( $changed[ $id ] ?? 0 ) ),
-					'restarted'  => isset( $again[ $id ] ) ? max( 0, intdiv( $this->now - $again[ $id ], DAY_IN_SECONDS ) ) : null,
-					'budget'     => null === $campaign['budget'] ? null : (int) $campaign['budget'],
-					'target'     => null === $campaign['roas_target'] ? null : (float) $campaign['roas_target'],
-					'margin'     => $this->economics->margin( $item ),
-					'best'       => $this->economics->best_margin( $item ),
-					'missing'    => $this->economics->missing( $item ),
-					'price'      => $price > 0 ? $price : (int) ( $goods[ $item ]['price_min'] ?? $average ),
-					'closed'     => AdsMetrics::kept( ( $closed[ $id ] ?? [] ) + $none, $orders[ $item ] ?? [], $ago( AdsVerdict::CLOSED_FROM ), $ago( AdsVerdict::CLOSED_TO ) ),
-					'recent'     => $kept,
-					'cancelled'  => $sum['orders'] - $kept['orders'],
-					'week'       => ( $week[ $id ] ?? [] ) + $none,
-					'stock_days' => $units > 0 && isset( $goods[ $item ]['stock_total'] ) ? (int) $goods[ $item ]['stock_total'] / ( $units / AdsVerdict::RECENT_DAYS ) : null,
+					'status'        => (string) $campaign['status'],
+					'age'           => $this->age( $campaign, (string) ( $started[ $id ] ?? '' ), (int) ( $changed[ $id ] ?? 0 ) ),
+					'changed'       => self::settings_days( (int) ( $changed[ $id ] ?? 0 ), $again[ $id ] ?? null, $this->now ),
+					'restarted'     => $again[ $id ]['days'] ?? null,
+					'same_settings' => $again[ $id ]['same'] ?? false,
+					'past'          => $real ? [
+						'days'      => $old['days'],
+						'cancelled' => $old['sum']['orders'] - $real['orders'],
+					] + $real : null,
+					'budget'        => null === $campaign['budget'] ? null : (int) $campaign['budget'],
+					'target'        => null === $campaign['roas_target'] ? null : (float) $campaign['roas_target'],
+					'margin'        => $this->economics->margin( $item ),
+					'best'          => $this->economics->best_margin( $item ),
+					'missing'       => $this->economics->missing( $item ),
+					'price'         => $price > 0 ? $price : (int) ( $goods[ $item ]['price_min'] ?? $average ),
+					'closed'        => AdsMetrics::kept( ( $closed[ $id ] ?? [] ) + $none, $orders[ $item ] ?? [], $ago( AdsVerdict::CLOSED_FROM ), $ago( AdsVerdict::CLOSED_TO ) ),
+					'recent'        => $kept,
+					'cancelled'     => $sum['orders'] - $kept['orders'],
+					'week'          => ( $week[ $id ] ?? [] ) + $none,
+					'stock_days'    => $units > 0 && isset( $goods[ $item ]['stock_total'] ) ? (int) $goods[ $item ]['stock_total'] / ( $units / AdsVerdict::RECENT_DAYS ) : null,
 				]
 			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Campaigns that ran again after a rest, not so long ago that all the days Shopee has finished counting came after it.
+	 *
+	 * @return array<int,array{at:int,days:int,same:bool}> campaign_id => when, days ago, and AdsLifecycle::same_settings().
+	 */
+	public static function restarts( AdsRepository $ads, int $shop_id, int $now ): array {
+		$out = [];
+		foreach ( $ads->last_restarts( $shop_id, AdsLifecycle::STOPPED ) as $id => $at ) {
+			$days = max( 0, intdiv( $now - $at, DAY_IN_SECONDS ) );
+			if ( $days < AdsVerdict::CLOSED_FROM ) {
+				$out[ $id ] = [
+					'at'   => $at,
+					'days' => $days,
+					'same' => AdsLifecycle::same_settings( $ads->changes( $shop_id, $id, self::CHANGES ) ),
+				];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Days a campaign has run with the settings it has now: since they changed, or since it ran again with new ones.
+	 *
+	 * @param int                                     $changed Last change of the bidding, 0 = none seen.
+	 * @param array{at:int,days:int,same:bool}|null   $again   Row of restarts().
+	 * @return int|null null = no change was ever seen.
+	 */
+	public static function settings_days( int $changed, ?array $again, int $now ): ?int {
+		$at = max( $changed, $again && ! $again['same'] ? $again['at'] : 0 );
+		return $at > 0 ? max( 0, intdiv( $now - $at, DAY_IN_SECONDS ) ) : null;
+	}
+
+	/**
+	 * What the campaigns that run again or have new settings did before: their last 90 days, or everything when those are
+	 * empty. The last days alone say nothing about them.
+	 *
+	 * @param array<int,array<string,mixed>>              $campaigns Campaigns.
+	 * @param array<int,int>                              $changed   When the bidding last changed.
+	 * @param array<int,array{at:int,days:int,same:bool}> $again     restarts().
+	 * @return array<int,array{sum:array<string,int>,from:string,to:string,days:int}> days 0 = everything there is.
+	 */
+	private function past( array $campaigns, array $changed, array $again, string $today ): array {
+		$ids = [];
+		foreach ( $campaigns as $id => $campaign ) {
+			$days = self::settings_days( (int) ( $changed[ $id ] ?? 0 ), $again[ $id ] ?? null, $this->now );
+			if ( 'ongoing' === $campaign['status'] && ( isset( $again[ $id ] ) || ( null !== $days && $days < AdsVerdict::CLOSED_FROM ) ) ) {
+				$ids[] = $id;
+			}
+		}
+		$out   = [];
+		$first = $ids ? $this->ads->coverage( $this->shop_id )['from'] : '';
+		foreach ( '' !== $first ? [ ShopEconomics::DAYS, 0 ] : [] as $days ) {
+			$from = $days ? AdsMetrics::shift( $today, -$days ) : $first;
+			$to   = $days ? AdsMetrics::shift( $today, -1 ) : $today;
+			$sums = count( $out ) < count( $ids ) ? $this->ads->totals( $this->shop_id, $from, $to ) : [];
+			foreach ( $ids as $id ) {
+				if ( ! isset( $out[ $id ] ) && ! empty( $sums[ $id ]['expense'] ) ) {
+					$out[ $id ] = [
+						'sum'  => $sums[ $id ] + array_fill_keys( AdsMetrics::FIELDS, 0 ),
+						'from' => $from,
+						'to'   => $to,
+						'days' => $days,
+					];
+				}
+			}
 		}
 		return $out;
 	}

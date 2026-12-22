@@ -190,7 +190,7 @@ final class CostTest extends TestCase {
 		$this->assertEqualsWithDelta( 2.886, ShopEconomics::break_even( $economics->margin( 1 ) ), 0.001 );
 		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 0.5 - 0.015 ), $economics->margin( 2 ), 1e-9, 'Phân loại không rõ giá vốn thì không kéo lệch.' );
 		$this->assertNull( $economics->margin( 3 ) );
-		$this->assertSame( 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên', $economics->missing( 3 ) );
+		$this->assertSame( 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên; cần đặt SKU trên Shopee, không phải điền thêm giá vốn', $economics->missing( 3 ) );
 		$this->assertStringContainsString( 'chưa bán được', $economics->missing( 9 ) );
 		$this->assertSame( 200000000, $economics->price( 1 ) );
 
@@ -279,7 +279,7 @@ final class CostTest extends TestCase {
 		$shop = new ShopEconomics( $book, [ 'orders' => 100, 'cancelled' => 10, 'revenue' => 90 * 100000000, 'paid_out' => 80 * 100000000, 'settled' => 90, 'settled_revenue' => 100 * 100000000 ], $sold );
 		$this->assertSame( 'còn trống ô giá vốn "Dây bán kèm mặt, không ghi độ dài" ở khung Dây chuyền trơn', $shop->missing( 5 ) );
 		$this->assertSame( 'còn trống ô giá vốn "Vòng tay Sapphire" ở khung Sản phẩm khác', $shop->missing( 6 ) );
-		$this->assertSame( 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên của phân loại "Mặt dây"', $shop->missing( 7 ) );
+		$this->assertSame( 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên của phân loại "Mặt dây"; cần đặt SKU trên Shopee, không phải điền thêm giá vốn', $shop->missing( 7 ) );
 		$cells = $shop->empty_cells();
 		$this->assertSame( [ 'chain|kem||', 'other|VT-SAP-5||' ], array_keys( $cells ), 'Ô chặn nhiều doanh số nhất đứng đầu.' );
 		$this->assertSame( [ 'name' => 'Mặt dây Garnet', 'revenue' => 800000000, 'items' => 1 ], $cells['chain|kem||'] );
@@ -319,14 +319,67 @@ final class CostTest extends TestCase {
 
 	/** Chiến dịch lỗ được mở lại thì vẫn là lỗ, không được "Để yên đủ 7 ngày". */
 	public function test_running_again_does_not_wipe_out_a_loss(): void {
-		$this->assertSame( 'Đốt tiền', self::judge( [ 'restarted' => 0, 'recent' => [ 0, 600000, 0.0 ] ] )['label'] );
-		$this->assertSame( 'Đang lỗ', self::judge( [ 'restarted' => 2, 'closed' => [ 5, 1000000, 2.0 ] ] )['label'] );
+		$same = [ 'same_settings' => true ];
+		$this->assertSame( 'Đốt tiền', self::judge( [ 'restarted' => 0, 'recent' => [ 0, 600000, 0.0 ] ] + $same )['label'] );
+		$this->assertSame( 'Đang lỗ', self::judge( [ 'restarted' => 2, 'closed' => [ 5, 1000000, 2.0 ] ] + $same )['label'] );
 		foreach ( [ [ 'week' => [ 0, 1000, 0.0, 50 ] ], [ 'closed' => [ 0, 0, 0.0 ] ] ] as $few ) {
-			$verdict = self::judge( [ 'restarted' => 2 ] + $few );
+			$verdict = self::judge( [ 'restarted' => 2 ] + $few + $same );
 			$this->assertSame( AdsVerdict::LEARNING, $verdict['label'] );
 			$this->assertStringContainsString( 'Mới chạy lại 2 ngày', $verdict['text'] );
 		}
 		$this->assertSame( 'Ít hiển thị', self::judge( [ 'restarted' => 9, 'week' => [ 0, 1000, 0.0, 50 ] ] )['label'] );
+	}
+
+	/** Như Dây Chuyền Bướm: nghỉ hơn một tuần rồi chạy lại y như cũ, nên tuần qua không có lượt xem nào. */
+	public function test_running_again_with_the_old_settings_keeps_the_old_loss(): void {
+		$rest = [ 'restarted' => 0, 'same_settings' => true, 'recent' => [ 1, 300000, 0.9 ], 'week' => [ 0, 0, 0.0, 0 ], 'closed' => [ 0, 0, 0.0 ] ];
+		$past = [ 'days' => 90, 'orders' => 1, 'expense' => 167318900, 'gmv' => 165400000, 'cancelled' => 5 ];
+		$loss = self::judge( [ 'past' => $past ] + $rest );
+		$this->assertSame( [ 'Đang lỗ', 'bad' ], [ $loss['label'], $loss['tone'] ] );
+		$this->assertSame( 'Chạy lại 0 ngày với cài đặt cũ, mà cài đặt đó lỗ: 90 ngày qua tiêu 1.673.189 ₫, ROAS 0,99 sau khi bỏ 5 đơn bị hủy, hòa vốn 2,50. Nên dừng; sửa ảnh, giá hoặc cài đặt rồi mới chạy lại.', $loss['text'] );
+		$this->assertSame( 'Đang lỗ', self::judge( [ 'past' => $past, 'restarted' => 15 ] + $rest )['label'], 'Hết 7 ngày mà chưa có số mới thì kết luận cũ vẫn dùng.' );
+
+		$twice = self::judge( [ 'past' => $past, 'age' => 10, 'changed' => 10, 'restarted' => 1 ] + $rest );
+		$this->assertSame( AdsVerdict::LEARNING, $twice['label'], 'Tạm dừng rồi bật lại giữa lúc thử cài đặt mới thì vẫn đang thử, như tab Đề xuất.' );
+
+		$none = self::judge( [ 'past' => [ 'days' => 0, 'orders' => 0, 'gmv' => 0 ] + $past ] + $rest );
+		$this->assertSame( 'Đốt tiền', $none['label'] );
+		$this->assertStringContainsString( 'từ trước tới nay tiêu 1.673.189 ₫ mà cả 5 đơn của món này đều bị hủy.', $none['text'] );
+
+		foreach ( [ null, [ 'days' => 90, 'orders' => 9, 'expense' => 100000000, 'gmv' => 400000000 ], [ 'days' => 90, 'orders' => 0, 'expense' => 5000000, 'gmv' => 0 ] ] as $unproved ) {
+			$this->assertSame( AdsVerdict::LEARNING, self::judge( [ 'past' => $unproved ] + $rest )['label'], 'Trước khi nghỉ chưa chứng minh là lỗ.' );
+		}
+	}
+
+	/** Như Bông Nụ: mở lại với ROAS mục tiêu mới. Được chạy thử, nhưng phải nói cài đặt cũ đã lỗ. */
+	public function test_new_settings_are_tried_with_the_old_loss_told(): void {
+		$past = [ 'days' => 90, 'orders' => 17, 'expense' => 1222000000, 'gmv' => 1270000000 ];
+		$rest = [ 'age' => 0, 'changed' => 0, 'restarted' => 0, 'same_settings' => false, 'past' => $past, 'week' => [ 0, 0, 0.0, 0 ] ];
+		$new  = self::judge( $rest );
+		$this->assertSame( AdsVerdict::LEARNING, $new['label'] );
+		$this->assertSame( 'Chạy lại với cài đặt mới được 0 ngày. Để yên đủ 7 ngày rồi hãy chỉnh. Cài đặt cũ thì lỗ: 90 ngày qua tiêu 12.220.000 ₫, ROAS 1,04, hòa vốn 2,50. Đừng thêm tiền.', $new['text'] );
+		$this->assertStringContainsString( 'Chạy lại với cài đặt mới được 1 ngày', self::judge( [ 'age' => 12, 'changed' => 1, 'restarted' => 1 ] + $rest )['text'], 'Đổi cài đặt trong lúc nghỉ thì tính từ lúc chạy lại.' );
+		$this->assertStringContainsString( 'vừa đổi cách đặt giá 0 ngày. Để yên đủ 7 ngày rồi hãy chỉnh. Cài đặt cũ thì lỗ', self::judge( [ 'restarted' => null ] + $rest )['text'] );
+		$this->assertStringNotContainsString( 'Cài đặt cũ', self::judge( [ 'age' => 3, 'past' => $past ] )['text'], 'Chiến dịch mới mở chưa có cài đặt cũ.' );
+
+		// Qua 7 ngày học mà 14 ngày đã chốt vẫn là số của cài đặt cũ.
+		$later = self::judge( [ 'age' => 10, 'changed' => 10, 'closed' => [ 5, 1000000, 2.0 ] ] );
+		$this->assertSame( 'Đang lỗ', $later['label'] );
+		$this->assertStringContainsString( 'Cài đặt mới chạy được 10 ngày, số này còn lẫn cài đặt cũ: đừng thêm tiền, đủ 21 ngày thì xem lại.', $later['text'] );
+		$this->assertStringContainsString( 'đã đủ cao mà không đạt', self::judge( [ 'age' => 21, 'changed' => 21, 'closed' => [ 5, 1000000, 2.0 ] ] )['text'] );
+	}
+
+	/** Trên Shopee, bốn phân loại dây trơn của shop đều chưa có SKU. */
+	public function test_a_plain_chain_without_a_sku_is_told_by_its_name(): void {
+		$parts = new CostParts();
+		$name  = 'Dây Chuyền Mắc Xích & Dây Chuyền Chấm Bi Nữ Thời Trang – Thiết Kế Thanh Lịch, Dễ Phối Đồ, Tôn Vẻ Đẹp Cá Tính';
+		$this->assertSame( [ 'chain|mac xich|42|' => 1.0 ], $parts->read( '', $name, 'Dây mắc xích,42cm' ) );
+		$this->assertSame( [ 'chain|cham bi|45|' => 1.0 ], $parts->read( '', $name, 'Dây chấm bi,45cm' ) );
+		$this->assertSame( [ 'chain|mac xich|45|' => 1.0 ], $parts->read( '', 'Dây chuyền mắc xích bạc S925', '45cm' ) );
+		$this->assertSame( [], $parts->read( '', $name, '42cm' ), 'Tên có hai kiểu mà phân loại không nói kiểu nào.' );
+		$this->assertSame( [], $parts->read( '', 'Dây chuyền đính ngọc trai, dây mắc xích', '42cm' ), 'Dây gắn ngọc không phải dây trơn.' );
+		$this->assertSame( [], $parts->read( '', 'Không rõ', '' ) );
+		$this->assertSame( [ 'other|VT-SAP-5||' => 1.0 ], $parts->read( 'OPL-VT-SAP-5', 'Vòng mắc xích', '' ), 'Có SKU riêng thì vẫn có ô riêng.' );
 	}
 
 	/** ROAS hòa vốn 2,5, mục tiêu 3,25. */
