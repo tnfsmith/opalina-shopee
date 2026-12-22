@@ -168,10 +168,62 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-fit-basis { margin: 0 0 12px; }
 .opl-fit-basis summary { cursor: pointer; font-weight: 600; }
 .opl-ads__items > div { min-height: 44px; margin-bottom: 6px; }
-/* Tab Đề xuất: kế hoạch từng chiến dịch, món nên chạy, phân tích đa chiều; phần dài thu gọn. */
+/* Tab Đề xuất: lịch việc, món chủ lực, từng chiến dịch, món nên chạy, khách và thị trường; phần dài thu gọn. */
+.opl-jump { position: sticky; top: 32px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 8px 0; background: #f0f0f1; }
+.opl-jump a { padding: 4px 12px; border: 1px solid #c3c4c7; border-radius: 16px; background: #fff; color: var(--opl-info); font-size: calc(var(--opl-fs) - 1px); text-decoration: none; }
+.opl-jump a:hover, .opl-jump a:focus { border-color: var(--opl-info); background: #f3f8fe; }
+.opl-advice-view [id^="opl-"] { scroll-margin-top: 96px; }
+.opl-score { margin: 14px 0; }
+.opl-score .opl-kpi { background: #f9fafb; }
+.opl-score .opl-kpi__value { font-size: calc(var(--opl-fs) + 3px); }
+.opl-causes, .opl-ol { margin: 6px 0 6px 1.6em; }
+.opl-causes > li { margin-bottom: 10px; }
+.opl-causes p { margin: 4px 0; }
+.opl-agenda th { width: 150px; font-weight: 600; vertical-align: top; }
+.opl-agenda ul { margin: 0; }
+.opl-agenda li { margin: 0 0 6px; }
 .opl-plan, .opl-next { border-left: 5px solid var(--opl-ok); }
-.opl-plan__table td, .opl-next__table td { vertical-align: top; }
-.opl-plan__table td:nth-child(3), .opl-next__table td:first-child { min-width: 260px; }
+.opl-flagships { border-left: 5px solid #dba617; }
+.opl-plan__table td { vertical-align: top; }
+.opl-plan__table th:nth-child(1) { width: 24%; }
+.opl-plan__table th:nth-child(2) { width: 25%; }
+.opl-plan__table th:nth-child(4) { width: 19%; }
+.opl-plan__table tr:target td { background: #fffbe6; }
+.opl-plan__why { margin: 6px 0 0; }
+.opl-plan__note { margin: 6px 0 0; padding: 4px 10px; border-left: 3px solid #dba617; background: #fcf9e8; font-size: calc(var(--opl-fs) - 1px); }
+.opl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 12px; margin: 10px 0; align-items: start; }
+.opl-cards--wide { grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr)); }
+.opl-item { padding: 12px 16px; border: 1px solid #dcdcde; border-radius: 6px; background: #fff; }
+.opl-item:target { border-color: #dba617; box-shadow: 0 0 0 2px #f5e2ab; }
+.opl-item__head { min-height: 64px; margin-bottom: 6px; }
+.opl-item__head::after, .opl-later li::after { content: ""; display: block; clear: both; }
+.opl-item h3 { margin: 0 0 4px; line-height: 1.4; }
+.opl-item h4 { margin: 12px 0 4px; }
+.opl-item > h4:first-child { margin-top: 0; }
+.opl-item p { margin: 6px 0; }
+.opl-item__goal { padding: 4px 10px; border-radius: 4px; background: #e6f4ea; }
+.opl-sheet { border-top: 3px solid var(--opl-ok); }
+.opl-sheet__before { padding: 8px 12px; border-left: 3px solid #dba617; background: #fcf9e8; }
+.opl-numbers { margin: 6px 0; }
+.opl-numbers > div { display: flex; gap: 12px; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #f0f0f1; }
+.opl-numbers dt { flex: 0 0 auto; max-width: 50%; margin: 0; color: var(--opl-text-2); font-weight: 400; }
+.opl-numbers dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.opl-numbers--set { padding: 4px 12px; border: 1px solid #c5d9f1; border-radius: 4px; background: #f3f8fe; }
+.opl-numbers--set > div { border-bottom-color: #dfeaf7; }
+.opl-numbers > div:last-child { border-bottom: 0; }
+.opl-words { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.opl-words li { margin: 0; padding: 2px 10px; border: 1px solid #c3c4c7; border-radius: 12px; background: #f6f7f7; }
+.opl-marks { margin: 4px 0; }
+.opl-marks li { margin: 0 0 6px; padding-left: 12px; border-left: 3px solid #c5d9f1; }
+.opl-later > li { padding: 8px 0; border-bottom: 1px solid #f0f0f1; }
+.opl-later .opl-thumb { width: 44px; height: 44px; }
+.opl-prices p { margin: 0 0 6px; }
+.opl-prices td { vertical-align: top; }
+.opl-focus { margin-top: 12px; }
+.opl-focus__list { max-height: 340px; overflow: auto; margin: 0; padding: 8px 12px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; }
+.opl-focus__list li { margin: 0 0 6px; }
+.opl-proof { margin-top: 8px; }
+.opl-ai-bar__step { margin: 0 4px; }
 .opl-who { display: inline-block; min-width: 26px; margin-right: 2px; padding: 0 6px; border-radius: 3px; font-size: calc(var(--opl-fs) - 2px); font-weight: 600; line-height: 20px; text-align: center; cursor: help; }
 .opl-who--ai { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
 .opl-who--rule { background: #f0f0f1; color: var(--opl-text-2); border: 1px solid #dcdcde; }
@@ -182,10 +234,9 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-plan__meanings li { margin: 0; }
 .opl-shopee-id { display: inline-block; margin-top: 4px; font-size: calc(var(--opl-fs) - 1px); white-space: nowrap; }
 .opl-shopee-id a, a.opl-shopee-id { text-decoration: none; }
-.opl-plan__lesson, .opl-next__why { margin: 6px 0 0; color: var(--opl-text-2); }
+.opl-plan__lesson { margin: 6px 0 0; color: var(--opl-text-2); }
 .opl-plan__old { margin-top: 10px; }
-.opl-plan__old summary, .opl-ai-sources summary, .opl-advice__more summary, .opl-next details summary, .opl-angle details summary { cursor: pointer; color: var(--opl-info); }
-.opl-next__before { margin: 0 0 0 1.4em; }
+.opl-plan__old summary, .opl-plan__legend summary, .opl-ai-sources summary, .opl-advice__more summary, .opl-proof summary, .opl-focus summary, .opl-research summary { cursor: pointer; color: var(--opl-info); }
 .opl-angles__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .opl-angle { padding: 10px 14px; border: 1px solid #dcdcde; border-top: 3px solid var(--opl-series-1); border-radius: 6px; background: #fff; }
 .opl-angle h3 { margin: 0 0 6px; }
@@ -268,4 +319,5 @@ details.opl-report--detail > summary h2, details.opl-fits > summary h2 { display
 }
 @media (max-width: 782px) {
 	.opl-grid { grid-template-columns: 1fr; }
+	.opl-jump { position: static; }
 }

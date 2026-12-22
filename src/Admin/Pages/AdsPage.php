@@ -434,12 +434,6 @@ final class AdsPage extends BasePage {
 		return $out;
 	}
 
-	/**
-	 * The AI's step for one campaign, under the plugin's own verdict.
-	 *
-	 * @param array<string,mixed>|null $review One of plans().
-	 * @return string HTML.
-	 */
 	/** Purple chip: the words next to it are the AI's. */
 	public static function who_ai(): string {
 		return '<span class="opl-who opl-who--ai" title="Nhận định của AI ở bản phân tích mới nhất">AI</span>';
@@ -447,7 +441,7 @@ final class AdsPage extends BasePage {
 
 	/** Grey chip: the words next to it come from the plugin's own rules, without AI. */
 	public static function who_rule(): string {
-		return '<span class="opl-who opl-who--rule" title="Plugin tự chấm theo 14 ngày Shopee đã chốt đơn, không dùng AI">Quy tắc</span>';
+		return '<span class="opl-who opl-who--rule" title="Plugin tự kết luận từ số liệu, không dùng AI">Quy tắc</span>';
 	}
 
 	/** A verdict of AdsReport::VERDICTS, with what it means on hover. */
@@ -470,6 +464,12 @@ final class AdsPage extends BasePage {
 			. ' · <a href="' . esc_url( 'https://shopee.vn/product/' . $shop_id . '/' . $item_id ) . '" target="_blank" rel="noopener noreferrer">Trang bán trên Shopee ↗</a></span>';
 	}
 
+	/**
+	 * The step of the newest analysis for one campaign, under the plugin's own verdict.
+	 *
+	 * @param array<string,mixed>|null $review One of plans().
+	 * @return string HTML.
+	 */
 	private static function plan( ?array $review, string $status ): string {
 		if ( ! $review ) {
 			return '';
@@ -481,7 +481,7 @@ final class AdsPage extends BasePage {
 			return '';
 		}
 		$day = (string) ( $review['check_on'] ?? '' );
-		return '<p class="opl-verdict__ai">' . self::who_ai() . ' ' . ( '' !== $key ? self::verdict_badge( $key ) . ' ' : '' ) . esc_html( $do ) . ( '' !== $day ? ' <span class="opl-muted">(xem lại ' . esc_html( self::day( $day ) ) . ')</span>' : '' ) . '</p>';
+		return '<p class="opl-verdict__ai">' . ( AdsReport::BY_RULE === ( $review['by'] ?? '' ) ? self::who_rule() : self::who_ai() ) . ' ' . ( '' !== $key ? self::verdict_badge( $key ) . ' ' : '' ) . esc_html( $do ) . ( '' !== $day ? ' <span class="opl-muted">(xem lại ' . esc_html( self::day( $day ) ) . ')</span>' : '' ) . '</p>';
 	}
 
 	private function campaign( int $id ): void {

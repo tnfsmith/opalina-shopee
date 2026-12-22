@@ -37,6 +37,9 @@ final class AdsMarket {
 	/** Số sản phẩm tra giá đối thủ: những món tốn tiền quảng cáo nhất, rồi những món điểm cao. */
 	const PRODUCTS = 4;
 
+	/** Đoạn trích của một trang giữ chừng này chữ: đủ để thấy giá và lời mời của trang đó. */
+	const SNIPPET = 600;
+
 	/** Điểm từ đây trở lên mới đáng tra thêm. */
 	const WORTH = 50;
 
@@ -240,7 +243,8 @@ final class AdsMarket {
 	}
 
 	/**
-	 * The products worth a look at the market (pure): those the ads money went to most, then those with a good score.
+	 * The products worth a look at the market (pure): those the owner chose to push, then those the ads money went to
+	 * most, then those with a good score. One place is always left for where the money goes.
 	 *
 	 * @param array<string,mixed> $dossier AdsDossier::build().
 	 * @return array<int,int|string> Product ids.
@@ -252,7 +256,10 @@ final class AdsMarket {
 			$spent[ $id ] = (int) ( $product['ads_all']['spent'] ?? $product['ads_90']['spent'] ?? 0 );
 		}
 		arsort( $spent );
-		$picked = array_slice( array_keys( array_filter( $spent ) ), 0, max( 1, $count - 1 ) );
+		$chosen = array_intersect( array_map( 'intval', array_column( (array) ( $dossier['flagships'] ?? [] ), 'item_id' ) ), array_keys( $products ) );
+		$picked = array_slice( array_values( $chosen ), 0, max( 1, $count - 1 ) );
+		$paid   = array_diff( array_keys( array_filter( $spent ) ), $picked );
+		$picked = array_merge( $picked, array_slice( $paid, 0, max( 1, $count - 1 - count( $picked ) ) ) );
 		$best   = $products;
 		uasort(
 			$best,
@@ -366,7 +373,7 @@ final class AdsMarket {
 			$sources[] = [
 				'title'     => self::clean( $result['title'] ?? '', 160 ),
 				'url'       => mb_substr( $url, 0, 300 ),
-				'snippet'   => self::clean( self::snippet( $result ), 300 ),
+				'snippet'   => self::clean( self::snippet( $result ), self::SNIPPET ),
 				'published' => self::clean( $result['published_at'] ?? '', 25 ),
 			];
 		}

@@ -274,6 +274,10 @@ final class AdsAdvisor {
 		if ( $market ) {
 			$dossier['market'] = $market;
 		}
+		$facts = $market && ! $client ? AdsMarketFacts::kept( $plugin->report_shop_id(), $dossier ) : [];
+		if ( $facts ) {
+			$dossier['market']['facts'] = $facts;
+		}
 		return $dossier;
 	}
 

@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
+use Opalina\ShopeeSync\Ads\AdsFocus;
 use Opalina\ShopeeSync\Ads\AdsImport;
 use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Ads\AdsRepository;
@@ -26,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
 final class AdsActions extends FormHandler {
 
 	public function register(): void {
-		foreach ( [ 'ads_probe', 'ads_settings', 'ads_refresh', 'costs', 'ads_analyze', 'ads_advice', 'ads_import', 'agent_token' ] as $action ) {
+		foreach ( [ 'ads_probe', 'ads_settings', 'ads_refresh', 'costs', 'ads_analyze', 'ads_advice', 'ads_focus', 'ads_import', 'agent_token' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 		add_action( 'wp_ajax_opl_shopee_ads_analyze', [ $this, 'ads_analyze_ajax' ] );
@@ -200,18 +201,20 @@ final class AdsActions extends FormHandler {
 			return [ 'error', 'Chưa xếp được tác vụ chạy nền. Thử lại sau ít phút.' ];
 		}
 		$this->plugin->state()->set( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE, [ 'asked_at' => time() ] + $state );
-		return [ 'success', 'AI bắt đầu phân tích. Thường mất 1–5 phút; trang tự hiện kết quả khi xong, không cần tải lại.' ];
+		return [ 'success', 'AI bắt đầu phân tích, làm từng bước ở nền, mỗi bước vài phút. Trang tự hiện kết quả khi xong, không cần tải lại.' ];
 	}
 
 	/**
-	 * @return array{busy:bool,report:int,error:string,since:int,now:int}
+	 * @return array{busy:bool,step:string,report:int,error:string,since:int,now:int}
 	 */
 	private function status(): array {
 		$shop  = $this->plugin->connected_shop();
 		$state = $shop ? $this->plugin->state()->get( $shop['env'], $shop['shop_id'], AdsAdvisor::STATE ) : [];
 		$now   = time();
+		$busy  = AdsAdvisor::busy( $this->plugin, $state, $now );
 		return [
-			'busy'   => AdsAdvisor::busy( $this->plugin, $state, $now ),
+			'busy'   => $busy,
+			'step'   => $busy ? AdsAdvisor::progress( $state ) : '',
 			'report' => ( new AdviceRepository() )->latest_report( $this->plugin->report_shop_id() ),
 			'error'  => (string) ( $state['error'] ?? '' ),
 			'since'  => max( (int) ( $state['started_at'] ?? 0 ), (int) ( $state['asked_at'] ?? 0 ) ),
@@ -245,6 +248,20 @@ final class AdsActions extends FormHandler {
 		}
 		$store->decide( $id, AdviceRepository::DISMISSED, '', $user, time() );
 		$this->back_to( 'success', 'Đã bỏ qua đề xuất.', self::advice_url() );
+	}
+
+	/** The products the owner wants to push. */
+	public function ads_focus(): void {
+		$this->guard( 'opl_shopee_ads_focus' );
+		$shop  = $this->plugin->report_shop_id();
+		$asked = isset( $_POST['items'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['items'] ) ) : []; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$asked = array_values( array_unique( array_filter( $asked ) ) );
+		$known = ( new AdsRepository() )->products( $shop, $asked );
+		$kept  = AdsFocus::save( $shop, array_values( array_intersect( $asked, array_keys( $known ) ) ) );
+		if ( ! $kept ) {
+			$this->back_to( 'success', 'Đã bỏ chọn sản phẩm chủ lực. AI sẽ tự đề xuất món nên làm chủ lực.', self::advice_url() );
+		}
+		$this->back_to( 'success', 'Đã lưu ' . count( $kept ) . ' sản phẩm chủ lực.' . ( count( $asked ) > count( $kept ) ? ' Chỉ giữ ' . AdsFocus::MAX . ' món đầu.' : '' ) . ' Bấm Phân tích ngay để AI xét lại theo lựa chọn này.', self::advice_url() );
 	}
 
 	/** Files from Kênh Marketing, or forget one of them. */

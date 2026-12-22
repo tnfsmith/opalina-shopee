@@ -92,7 +92,7 @@ final class AdsResearchTest extends TestCase {
 		$this->assertSame( '123e4567-e89b-12d3-a456-426614174111', $client->start( 'Câu hỏi', 'mini', AdsResearch::schema() ) );
 		$this->assertSame( [ 'POST', 'https://api.tavily.com/research' ], [ $sent[0][0], $sent[0][1] ] );
 		$this->assertSame( [ 'Câu hỏi', 'mini', false ], [ $sent[0][2]['input'], $sent[0][2]['model'], $sent[0][2]['stream'] ] );
-		$this->assertSame( [ 'competitor_prices', 'trends_now', 'trends_next_year', 'events' ], $sent[0][2]['output_schema']['required'] );
+		$this->assertSame( [ 'competitor_prices', 'buyers', 'trends_now', 'trends_next_year', 'events' ], $sent[0][2]['output_schema']['required'] );
 		$this->assertSame( 'string', $sent[0][2]['output_schema']['properties']['events']['type'] );
 
 		$answer = [ 202, '{"request_id":"123e4567-e89b-12d3-a456-426614174111","status":"in_progress"}' ];
