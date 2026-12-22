@@ -355,6 +355,7 @@ final class AdsDossier {
 					'placement'                => (string) $row['placement'],
 					'budget'                   => null === $row['budget'] ? null : self::dong( $row['budget'] ),
 					'roas_target'              => null === $row['roas_target'] ? null : (float) $row['roas_target'],
+					'start_date'               => 'scheduled' === $row['status'] && (int) $row['start_at'] > $this->now ? Time::format( (int) $row['start_at'], 'Y-m-d' ) : null,
 					'first_day'                => $started[ $id ] ?? null,
 					'days_since_change'        => isset( $changed[ $id ] ) ? max( 0, intdiv( $this->now - $changed[ $id ], DAY_IN_SECONDS ) ) : null,
 					'break_even_roas'          => self::even( $margin ),
