@@ -76,7 +76,7 @@ final class AdsPrompt {
 		self::PLAN      => '- "flagships": đủ mọi món trong "flagships" của hồ sơ. Chủ shop chưa chọn món nào thì đề xuất 2-3 món xứng nhất, nói rõ là đề xuất.
 - "next_ads": 3-8 món chưa có chiến dịch đang chạy hay tạm dừng, món đáng chạy nhất đứng đầu, kể cả vài món đáng chú ý mà không nên chạy (skip) để chủ shop khỏi chọn nhầm. role: main là chủ lực, support là món bán kèm hoặc giữ đơn, season là theo dịp, test là chạy thử. type: single là chiến dịch một sản phẩm (nên dùng cho chủ lực), group là nhóm sản phẩm cùng mục tiêu, shop là toàn shop; mỗi sản phẩm chỉ nằm trong một chiến dịch.
 - "audience": 2-4 nhóm khách. "angles": tối đa 8. "product_reviews": tối đa 6, ưu tiên món sắp chạy và món đang chạy lỗ.
-- "actions" chỉ gồm "create" (mở chiến dịch GMV Max cho một món có plan.can là run: cần item_id, budget, roas; muốn chạy theo dịp thì thêm start_date và end_date) và "note" (việc ngoài quảng cáo: sửa ảnh, nhập thêm hàng, xin đánh giá, giảm hủy đơn). Không lặp lại đề xuất đã có trong <ket_luan_chien_dich>. Tối đa 6.',
+- "actions" chỉ gồm "create" (mở chiến dịch GMV Max cho một món có plan.can là run: cần item_id, budget, roas; budget, roas giống dòng của món đó ở next_ads; hẹn ngày bắt đầu thì phải có cả start_date và end_date, không có end_date là chạy ngay hôm được duyệt) và "note" (việc ngoài quảng cáo: sửa ảnh, nhập thêm hàng, xin đánh giá, giảm hủy đơn). Không lặp lại đề xuất đã có trong <ket_luan_chien_dich>. Tối đa 6.',
 	];
 
 	/** Rules, keys and the whole answer: what an outside agent works by, and what the settings page shows. */

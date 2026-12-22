@@ -212,7 +212,7 @@ final class AdsAnswer {
 			if ( '' !== $checked['problem'] ) {
 				$out[] = $checked['problem'];
 			}
-			$out = array_merge( $out, self::against_review( $row, $campaign, $answer ) );
+			$out = array_merge( $out, self::against_review( $row, $campaign, $answer ), self::against_plan( $row, $item, $answer ) );
 		}
 		if ( 'cao' === mb_strtolower( self::flat( $row['confidence'] ?? '' ) ) && ! self::may_be_sure( $campaign, $item, $dossier ) ) {
 			$out[] = 'Độ tin cậy "cao" nhưng chưa có giá vốn hoặc chưa đủ số liệu: ghi "vừa" hoặc "thấp".';
@@ -324,6 +324,33 @@ final class AdsAnswer {
 			if ( in_array( $action, [ AdviceGuard::BUDGET, AdviceGuard::ROAS ], true ) && in_array( $verdict, [ 'wait', 'stop' ], true ) ) {
 				return [ 'Đề xuất chỉnh cài đặt, nhưng phần đánh giá lại ghi "' . AdsReport::VERDICTS[ $verdict ][0] . '".' ];
 			}
+		}
+		return [];
+	}
+
+	/**
+	 * A new campaign with other settings than the same answer chose for that product.
+	 *
+	 * @param array<string,mixed> $row    Proposal.
+	 * @param array<string,mixed> $answer Answer.
+	 * @return string[]
+	 */
+	private static function against_plan( array $row, int $item, array $answer ): array {
+		if ( AdviceGuard::CREATE !== ( $row['action'] ?? '' ) ) {
+			return [];
+		}
+		foreach ( self::rows( $answer['next_ads'] ?? null ) as $plan ) {
+			if ( ! $item || (int) ( is_numeric( $plan['item_id'] ?? null ) ? $plan['item_id'] : 0 ) !== $item ) {
+				continue;
+			}
+			$decision = AdsReport::decision( $plan['decision'] ?? '' );
+			if ( 'run' !== $decision ) {
+				return '' === $decision ? [] : [ 'Đề xuất mở chiến dịch, nhưng phần chọn món lại ghi "' . AdsReport::DECISIONS[ $decision ][0] . '".' ];
+			}
+			if ( AdviceGuard::round_budget( $row['budget'] ?? 0 ) !== AdviceGuard::round_budget( $plan['budget'] ?? 0 ) || abs( AdviceGuard::round_roas( $row['roas'] ?? 0 ) - AdviceGuard::round_roas( $plan['roas'] ?? 0 ) ) > 0.05 ) {
+				return [ 'Ngân sách hoặc ROAS mục tiêu khác với phần chọn món: hai chỗ phải giống nhau.' ];
+			}
+			return [];
 		}
 		return [];
 	}

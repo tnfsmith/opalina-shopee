@@ -76,7 +76,7 @@ final class AdsAgenda {
 				$dated[ $from ][] = self::job( 'Bắt đầu chạy', $name, $set, $link );
 				$check            = AdsMetrics::shift( $from, AdsDiagnosis::TEST_DAYS );
 				if ( '' === $to || $check < $to ) {
-					$dated[ $check ][] = self::job( 'Chấm kết quả ' . AdsDiagnosis::TEST_DAYS . ' ngày', $name, (string) ( $row['stop_when'] ?? '' ), $link );
+					$dated[ $check ][] = self::job( 'Chấm kết quả ' . AdsDiagnosis::TEST_DAYS . ' ngày', $name, '' !== (string) ( $row['stop_when'] ?? '' ) ? 'Dừng khi: ' . $row['stop_when'] : '', $link );
 				}
 			} elseif ( $run && ! in_array( $id, $asked['item'], true ) ) {
 				$now[] = self::job( 'Mở chiến dịch', $name, $set, $link );

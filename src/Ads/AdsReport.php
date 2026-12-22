@@ -104,7 +104,7 @@ final class AdsReport {
 		$rejected = [];
 		$seen     = [];
 		foreach ( array_slice( self::rows( $answer['actions'] ?? null ), 0, 40 ) as $row ) {
-			$made  = self::advice( $row, $dossier );
+			$made  = self::advice( self::dated( $row, $answer, (string) ( $dossier['date'] ?? '' ) ), $dossier );
 			$title = $made['body']['title'];
 			$key   = $made['action'] . '|' . $made['campaign_id'] . '|' . $made['item_id'] . '|' . ( AdviceGuard::NOTE === $made['action'] ? $title : '' );
 			if ( '' !== $made['problem'] ) {
@@ -263,6 +263,30 @@ final class AdsReport {
 				'warnings'   => $warnings,
 			],
 		];
+	}
+
+	/**
+	 * A new campaign without dates runs on the days the same answer planned for that product.
+	 *
+	 * @param array<string,mixed> $row    Proposal.
+	 * @param array<string,mixed> $answer Answer.
+	 * @return array<string,mixed> Proposal.
+	 */
+	private static function dated( array $row, array $answer, string $today ): array {
+		if ( AdviceGuard::CREATE !== ( $row['action'] ?? '' ) || ! empty( $row['start_date'] ) || ! empty( $row['end_date'] ) ) {
+			return $row;
+		}
+		foreach ( self::rows( $answer['next_ads'] ?? null ) as $plan ) {
+			$from = self::day( $plan['from'] ?? null );
+			if ( self::id( $plan['item_id'] ?? 0 ) !== self::id( $row['item_id'] ?? 0 ) || $from < $today ) {
+				continue;
+			}
+			$to                = self::day( $plan['to'] ?? null );
+			$row['start_date'] = $from;
+			$row['end_date']   = $to > $from ? $to : null;
+			break;
+		}
+		return $row;
 	}
 
 	/**

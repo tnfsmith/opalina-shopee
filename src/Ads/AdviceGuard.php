@@ -225,6 +225,8 @@ final class AdviceGuard {
 		$today  = (string) $dossier['date'];
 		$from   = self::date( $ask['start_date'] ?? '', $today );
 		$to     = self::date( $ask['end_date'] ?? '', '' );
+		// Hẹn trong mấy ngày đề xuất còn chờ duyệt thì coi như chạy ngay khi duyệt.
+		$late = '' === $to && $from > $today && AdsMetrics::between( $today, $from ) > AdviceRepository::FRESH_DAYS ? $from : '';
 		if ( '' === $to ) {
 			$from = $today; // Shopee: không đặt ngày kết thúc thì phải bắt đầu hôm nay.
 		}
@@ -233,6 +235,9 @@ final class AdviceGuard {
 		$problem = self::unfit( $product );
 		if ( '' === $problem && in_array( $plan['can'] ?? '', [ 'wait', 'skip' ], true ) ) {
 			$problem = 'Số liệu cho thấy chưa nên mở: ' . $reasons;
+		}
+		if ( '' === $problem && '' !== $late ) {
+			$problem = 'Hẹn bắt đầu ' . AdsEvidence::date( $late ) . ' thì phải có ngày kết thúc: không có ngày kết thúc, Shopee cho chạy ngay hôm nay.';
 		}
 		if ( '' === $problem && ( $from < $today || ( '' !== $to && $to <= $from ) ) ) {
 			$problem = 'Ngày bắt đầu hoặc kết thúc không hợp lệ.';

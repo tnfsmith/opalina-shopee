@@ -646,6 +646,8 @@ Plugin loại đề xuất vi phạm quy tắc, và ghi rõ lý do ở cuối b�
 | Không tăng tiền cho chiến dịch đang lỗ | – |
 | Không vượt hạn mức ở tab Thiết lập | – |
 | Không mở chiến dịch cho món đã có chiến dịch đang chạy hoặc tạm dừng | Tự giành khách của mình |
+| Không mở chiến dịch cho món plugin xếp **Chưa chạy vội** hoặc **Không chạy** | Số liệu cho thấy dễ lỗ: hòa vốn quá cao, điểm thấp, hết hàng |
+| Hẹn ngày bắt đầu thì phải có ngày kết thúc | Không có ngày kết thúc thì Shopee cho chạy ngay hôm duyệt |
 
 Đề xuất quá 3 ngày chưa quyết định thì hết hạn. Bài phân tích mới thay các đề xuất chưa quyết định của bài cũ.
 

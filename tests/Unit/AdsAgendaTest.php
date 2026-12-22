@@ -50,7 +50,7 @@ final class AdsAgendaTest extends TestCase {
 		$this->assertSame( [ 'Thêm video', 'Xin đánh giá' ], array_column( $agenda['prep'], 'detail' ), 'Cùng một việc của cùng một món chỉ ghi một lần.' );
 		$this->assertSame( 'Ngân sách 100.000 ₫ mỗi ngày, ROAS mục tiêu 6,30.', $agenda['2026-12-28'][0]['detail'] );
 		$this->assertSame( [ 'Xem lại' ], array_column( $agenda['2027-01-05'], 'what' ), 'Chiến dịch phải dừng thì không hẹn ngày xem lại.' );
-		$this->assertSame( [ 'Chấm kết quả 14 ngày', 'Dưới 3 đơn.' ], [ $agenda['2027-01-11'][0]['what'], $agenda['2027-01-11'][0]['detail'] ] );
+		$this->assertSame( [ 'Chấm kết quả 14 ngày', 'Dừng khi: Dưới 3 đơn.' ], [ $agenda['2027-01-11'][0]['what'], $agenda['2027-01-11'][0]['detail'] ] );
 		$this->assertSame( [], AdsAgenda::build( [], [], [], self::TODAY ) );
 	}
 

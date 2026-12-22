@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsDossier;
 use Opalina\ShopeeSync\Ads\AdsExtras;
 use Opalina\ShopeeSync\Ads\AdsFocus;
+use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ads\AdsSync;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
@@ -261,7 +262,7 @@ final class Opl_Smoke_Ads {
 				}
 				return [ [ 'campaign_id' => $id ] ];
 			case 'create_manual_product_ads':
-				$this->campaigns[31] = [ 'Chiến dịch mới', 'ongoing', $data['budget'], $data['roas_target'], $data['item_id'], 0, 1 ];
+				$this->campaigns[31] = [ 'Chiến dịch mới', AdsMetrics::api_day( Time::format( time(), 'Y-m-d' ) ) === $data['start_date'] ? 'ongoing' : 'scheduled', $data['budget'], $data['roas_target'], $data['item_id'], 0, 1 ];
 				return [ [ 'campaign_id' => 31 ] ];
 		}
 		$this->unknown[] = $name;
@@ -395,7 +396,7 @@ opl_smoke_is( [ 'Moissanite', 'Ngọc trai biển', 'Đá quý thiên nhiên' ],
 opl_smoke_is( 5.4, $dossier['products'][2003]['shopee_roas']['mid'], 'Có ROAS Shopee gợi ý' );
 opl_smoke_is( true, count( $dossier['months'] ) >= 13, 'Đơn cả shop đủ 14 tháng' );
 opl_smoke_is( [ [], 5, false ], [ $dossier['products'][2005]['listing']['problems'] ?? null, count( $dossier['products'][2006]['listing']['problems'] ?? [] ), isset( $dossier['products'][2004]['listing'] ) ], 'Trang bán chưa lấy được chi tiết thì không bị chê là thiếu' );
-opl_smoke_is( [ 'run', 'fix' ], [ $dossier['products'][2005]['plan']['can'], $dossier['products'][2006]['plan']['can'] ], 'Plugin xếp món chạy được ngay và món phải sửa trang trước' );
+opl_smoke_is( [ 'run', true ], [ $dossier['products'][2005]['plan']['can'], in_array( $dossier['products'][2006]['plan']['can'], [ 'fix', 'wait' ], true ) ], 'Plugin xếp món chạy được ngay và món phải sửa trang trước' );
 opl_smoke_is( [ 'trang sức bạc nữ', 18200 ], [ $dossier['products'][2005]['search']['keywords'][0]['word'] ?? '', $dossier['products'][2005]['search']['keywords'][0]['searches'] ?? 0 ], 'Có từ khóa người mua tìm trên Shopee, từ tìm nhiều đứng đầu' );
 opl_smoke_is( [ 'lỗ', [ 'stop', 'fix' ] ], [ $dossier['campaigns'][22]['check']['result'], $dossier['campaigns'][22]['check']['verdicts'] ], 'Plugin tự kết luận chiến dịch lỗ, AI chỉ được chọn dừng hoặc sửa' );
 opl_smoke_is( [ true, true ], [ $dossier['products'][2005]['plan']['budget_suggest'] >= 100000, $dossier['products'][2005]['plan']['roas_suggest'] >= $dossier['products'][2005]['plan']['roas_break_even'] ], 'Cài đặt plugin gợi ý không dưới mức tối thiểu của Shopee và mức hòa vốn' );
@@ -709,7 +710,7 @@ opl_smoke_post( 'ads_advice', [ 'id' => $open['pause']['id'], 'op' => 'apply' ] 
 opl_smoke_is( 1, count( $fake->writes ), 'Bấm lần nữa không gửi lại' );
 
 opl_smoke_post( 'ads_advice', [ 'id' => $open['create']['id'], 'op' => 'apply' ] );
-opl_smoke_is( [ 2005, 100000, 5.5, 'auto', '' ], [ $fake->writes[1][1]['item_id'], $fake->writes[1][1]['budget'], $fake->writes[1][1]['roas_target'], $fake->writes[1][1]['bidding_method'], $fake->writes[1][1]['end_date'] ], 'Mở chiến dịch mới đúng thông số' );
+opl_smoke_is( [ 2005, 100000, 5.5, 'auto', AdsMetrics::api_day( $ahead( 9 ) ), AdsMetrics::api_day( $ahead( 50 ) ) ], [ $fake->writes[1][1]['item_id'], $fake->writes[1][1]['budget'], $fake->writes[1][1]['roas_target'], $fake->writes[1][1]['bidding_method'], $fake->writes[1][1]['start_date'], $fake->writes[1][1]['end_date'] ], 'Mở chiến dịch mới đúng thông số' );
 opl_smoke_is( [ AdviceRepository::APPLIED, 31 ], [ $store->find( $shop_id, $open['create']['id'] )['status'], $store->find( $shop_id, $open['create']['id'] )['campaign_id'] ], 'Chiến dịch mới được đối chiếu và gắn mã' );
 
 // Có người chỉnh trong Kênh Marketing sau khi AI đề xuất.

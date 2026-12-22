@@ -476,7 +476,7 @@ final class AdsPlanView {
 			[
 				'100 ₫ quảng cáo thu về' => isset( $check['back_per_100'] ) ? ( $known ? '' : 'nhiều nhất ' ) . $show( 'back_per_100', '₫' ) : '',
 				'Mỗi đơn tốn'            => $pair( $show( 'cost_per_order', '₫' ), $show( 'cost_per_order_allowed', '₫' ), 'tối đa' ),
-				'Khách rơi ở'            => (string) ( $check['weak_point'] ?? '' ),
+				'Chỗ yếu nhất'           => (string) ( $check['weak_point'] ?? '' ),
 			]
 		);
 		$more   = '<p>' . esc_html( (string) ( $check['result_text'] ?? '' ) ) . '</p>';
@@ -595,6 +595,9 @@ final class AdsPlanView {
 		echo '<section class="opl-item opl-sheet" id="opl-next-' . (int) $id . '"><div class="opl-item__head">' . $this->picture( $id ) . '<h3>' . esc_html( self::short( (string) $row['name'] ) ) . '</h3>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 		echo wp_kses_post( AdviceHtml::chip( AdsReport::DECISIONS, (string) $row['decision'] ) . ' ' . ( '' !== $role ? Html::badge( $role, 'info' ) . ' ' : '' ) . AdviceHtml::confidence( (string) ( $row['confidence'] ?? '' ) ) );
 		echo '<br>' . AdsPage::seller_item( $this->shop_id, $id ) . '</div><p>' . self::who( $row ) . ' ' . esc_html( $this->say( $row['why'] ?? '' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		if ( 'fix' === $row['decision'] && ! empty( $plan['reasons'] ) ) {
+			echo '<p class="opl-muted">' . esc_html( 'Số liệu: ' . implode( ' ', (array) $plan['reasons'] ) ) . '</p>';
+		}
 		$before = $this->says( $row['before'] ?? [] );
 		echo $before ? '<div class="opl-sheet__before"><strong>Làm trước khi chạy</strong>' . AdviceHtml::lines( $before, 'ol' ) . '</div>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lines() trả HTML đã escape.
 		$set = [

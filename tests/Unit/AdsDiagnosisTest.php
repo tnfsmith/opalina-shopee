@@ -282,6 +282,23 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertStringContainsString( 'lên 100.000 ₫ mỗi ngày, mức thấp nhất của Shopee', AdsDiagnosis::order( 'more', $small, self::TODAY )['do'] );
 	}
 
+	public function test_a_new_campaign_follows_the_plan_of_the_same_answer(): void {
+		$dossier = self::dossier();
+		$plan    = [ 'item_id' => 902, 'decision' => 'run', 'budget' => 200000, 'roas' => 7.0, 'from' => '2027-01-10', 'to' => '2027-02-14' ];
+		$create  = [ 'action' => 'create', 'item_id' => 902, 'budget' => 200000, 'roas' => 7.0, 'title' => 'Mở', 'why' => 'Bán đều.', 'evidence' => [ 'products.902.stock' ] ];
+		$made    = AdsReport::build( [ 'next_ads' => [ $plan ], 'actions' => [ $create ] ], $dossier );
+		$this->assertSame( [ '2027-01-10', '2027-02-14' ], [ $made['actions'][0]['body']['new']['start_date'], $made['actions'][0]['body']['new']['end_date'] ] );
+
+		$made = AdsReport::build( [ 'next_ads' => [ [ 'to' => null ] + $plan ], 'actions' => [ $create ] ], $dossier );
+		$this->assertSame( [], $made['actions'], 'Hẹn ngày xa mà không có ngày kết thúc thì Shopee cho chạy ngay hôm nay: không được đề xuất.' );
+		$this->assertStringContainsString( 'Hẹn bắt đầu 10/01/2027 thì phải có ngày kết thúc', $made['body']['rejected'][0]['problem'] );
+
+		$said = AdsAnswer::errors( [ 'next_ads' => [ $plan ], 'actions' => [ [ 'budget' => 300000 ] + $create ] ], $dossier, [ 'actions' ] );
+		$this->assertStringContainsString( 'hai chỗ phải giống nhau', implode( ' ', array_column( $said, 'text' ) ) );
+		$said = AdsAnswer::errors( [ 'next_ads' => [ [ 'decision' => 'fix' ] + $plan ], 'actions' => [ $create ] ], $dossier, [ 'actions' ] );
+		$this->assertStringContainsString( 'phần chọn món lại ghi "Sửa trang rồi chạy"', implode( ' ', array_column( $said, 'text' ) ) );
+	}
+
 	public function test_a_product_not_worth_it_gets_no_new_campaign(): void {
 		$dossier = self::dossier();
 		$ask     = [ 'action' => 'create', 'item_id' => 902, 'budget' => 200000, 'roas' => 7.0 ];
