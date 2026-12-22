@@ -17,10 +17,12 @@ use Opalina\ShopeeSync\Api\Environment;
 use Opalina\ShopeeSync\Auth\BotToken;
 use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Catalog\ShopeeStandard;
 use Opalina\ShopeeSync\Db\OrderRepository;
 use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Db\ShopRepository;
+use Opalina\ShopeeSync\Export\PriceList;
 use Opalina\ShopeeSync\Export\Xlsx;
 use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Reports\Queries;
@@ -49,7 +51,7 @@ final class Actions extends FormHandler {
 	];
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'refresh', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update', 'waybill' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'refresh', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update', 'waybill', 'price_list' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -405,6 +407,42 @@ final class Actions extends FormHandler {
 		}
 		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải Excel ' . $filename . ( $with_buyer ? ' (kèm thông tin người mua)' : '' ) . '.' );
 		self::send_xlsx( $filename, $xlsx->build() );
+	}
+
+	/** Bảng giá sản phẩm Shopee (Excel): mức cơ bản, hoặc nâng cao khi đánh dấu ô tùy chọn. */
+	public function price_list(): void {
+		if ( ! Caps::can_view() ) {
+			wp_die( 'Bạn không có quyền xuất dữ liệu.', 'Opalina Shopee Sync', [ 'response' => 403 ] );
+		}
+		check_admin_referer( 'opl_shopee_price_list' );
+		$full    = ! empty( $_POST['full'] );
+		$from    = isset( $_POST['from'] ) ? sanitize_text_field( wp_unslash( $_POST['from'] ) ) : '';
+		$to      = isset( $_POST['to'] ) ? sanitize_text_field( wp_unslash( $_POST['to'] ) ) : '';
+		$shop_id = $this->plugin->report_shop_id();
+		$shop    = ( new ShopRepository() )->get( $shop_id );
+		$at      = time();
+		try {
+			$xlsx = ( new PriceList( $shop_id ) )->build( $full, trim( ( $shop ? (string) $shop['shop_name'] : '' ) . ' (#' . $shop_id . ')' ), $from, $to, $full ? $this->categories() : [], $at );
+		} catch ( SyncException $e ) {
+			wp_die( esc_html( $e->getMessage() ), 'Opalina Shopee Sync', [ 'back_link' => true ] );
+		}
+		$filename = PriceList::filename( $full, $at );
+		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải ' . $filename . '.' );
+		self::send_xlsx( $filename, $xlsx->build() );
+	}
+
+	/**
+	 * Shopee's category names. Without a connection the file only has the ids.
+	 *
+	 * @return array<int,array{id:int,parent:int,name:string,leaf:bool}>
+	 */
+	private function categories(): array {
+		try {
+			return ShopeeStandard::categories( $this->plugin->context()->api );
+		} catch ( SyncException $e ) {
+			$this->plugin->logger()->warning( 'export', 'Bảng giá không có tên ngành hàng: ' . $e->getMessage() );
+			return [];
+		}
 	}
 
 	/**

@@ -51,6 +51,19 @@ abstract class BasePage {
 	}
 
 	/**
+	 * The price list button: basic by default, everything about the products when the box is ticked.
+	 *
+	 * @param array{from:string,to:string} $range Days of the units sold in the full list.
+	 */
+	protected function price_list_form( array $range ): void {
+		Html::form_start( 'opl_shopee_price_list', 'opl-pricelist' );
+		echo '<input type="hidden" name="from" value="' . esc_attr( $range['from'] ) . '"><input type="hidden" name="to" value="' . esc_attr( $range['to'] ) . '">';
+		submit_button( 'Xuất bảng giá', 'primary', '', false, [ 'title' => 'Tải file Excel bảng giá mọi sản phẩm đang có trên Shopee' ] );
+		echo ' <label><input type="checkbox" name="full" value="1"> Nâng cao: kèm mọi thông tin sản phẩm trên Shopee</label>';
+		echo '<span class="opl-pricelist__note opl-muted">File Excel, gồm mọi sản phẩm đang có trên Shopee, không theo bộ lọc của bảng. Cơ bản: SKU, tên, phân loại, giá gốc, giá đang bán, % giảm, tồn kho. Nâng cao thêm: ngành hàng, thương hiệu, mô tả, thuộc tính, ảnh, video, cân nặng, kích thước, vận chuyển, đánh giá, lượt xem, và số đã bán trong khoảng ngày đang chọn.</span></form>';
+	}
+
+	/**
 	 * @param array{from:string,to:string} $range Range.
 	 * @param string[]                     $types Export types.
 	 */

@@ -28,6 +28,7 @@ final class DashboardPage extends BasePage {
 		$this->health();
 		$range = Html::range();
 		Html::date_filter( 'opl-shopee', $range );
+		$this->price_list_form( $range );
 		$q = $this->queries();
 		$s = $q->summary( $range['from_ts'], $range['to_ts'] );
 

@@ -49,6 +49,16 @@ final class Queries {
 		'SELLER_DISPUTE' => 'Shop khiếu nại',
 	];
 
+	const ITEM_STATUSES = [
+		'NORMAL'        => 'Đang bán',
+		'UNLIST'        => 'Đã ẩn',
+		'BANNED'        => 'Bị khóa',
+		'REVIEWING'     => 'Đang duyệt',
+		'SELLER_DELETE' => 'Shop đã xóa',
+		'SHOPEE_DELETE' => 'Shopee đã xóa',
+		'MISSING'       => 'Không còn thấy',
+	];
+
 	/** Trạng thái đơn Woo được tính là "đã bán" khi đối chiếu. */
 	const WOO_SOLD_STATUSES = [ 'wc-processing', 'wc-completed', 'wc-on-hold' ];
 

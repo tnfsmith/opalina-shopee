@@ -8,20 +8,13 @@
 namespace Opalina\ShopeeSync\Admin\Tables;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Reports\Queries;
 
 defined( 'ABSPATH' ) || exit;
 
 final class ProductsTable extends BaseTable {
 
-	const ITEM_STATUSES = [
-		'NORMAL'        => 'Đang bán',
-		'UNLIST'        => 'Đã ẩn',
-		'BANNED'        => 'Bị khóa',
-		'REVIEWING'     => 'Đang duyệt',
-		'SELLER_DELETE' => 'Shop đã xóa',
-		'SHOPEE_DELETE' => 'Shopee đã xóa',
-		'MISSING'       => 'Không còn thấy',
-	];
+	const ITEM_STATUSES = Queries::ITEM_STATUSES;
 
 	const MATCH = [
 		'matched'   => 'Đã khớp SKU Woo',

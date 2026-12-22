@@ -275,6 +275,10 @@ Menu **Shopee Sync → Báo cáo** có hai thẻ.
 
 Sổ kế toán không bị xóa khi dùng **Xóa dữ liệu đã đồng bộ**. Sổ chỉ bị xóa khi gỡ plugin có bật xóa toàn bộ dữ liệu.
 
+### 10.1. Bảng giá sản phẩm (từ 0.26.0)
+
+Nút **Xuất bảng giá** ở **Shopee Sync → Tổng quan** và **Shopee Sync → Sản phẩm** tải file Excel mọi sản phẩm đang có trên Shopee. Đánh dấu ô **Nâng cao** để thêm hai trang Sản phẩm và Phân loại với mọi thông tin plugin lấy được từ Shopee. Số liệu là của lần đồng bộ sản phẩm gần nhất (giờ ghi ở đầu file): muốn số mới nhất thì bấm **Cập nhật ngay** trước. File không có giá vốn và thông tin người mua. Nếu chưa lấy được danh sách ngành hàng từ Shopee, cột Ngành hàng để trống, còn ID ngành hàng vẫn có.
+
 ## 11. Bot Telegram
 
 Bot (chạy trên Cloudflare Workers) tự gửi file Excel kế toán mỗi sáng vào nhóm Telegram khi có phát sinh, và trả file theo lệnh `/baocao`, `/tonghop`. Bot dùng khóa API riêng tạo ở **Cài đặt → API cho bot**, chỉ đọc được các endpoint `/opalina-shopee/v1/bot/*`.

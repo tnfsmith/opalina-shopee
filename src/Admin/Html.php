@@ -103,6 +103,7 @@ final class Html {
 		if ( '' !== $subtitle ) {
 			echo ' <span class="opl-subtitle">' . esc_html( $subtitle ) . '</span>';
 		}
+		echo ' <span class="opl-version" title="Phiên bản plugin Opalina Shopee Sync đang chạy">v' . esc_html( OPL_SHOPEE_VERSION ) . '</span>';
 		echo '<span class="opl-font" role="group" aria-label="Cỡ chữ" data-opl-font="' . esc_attr( implode( ',', self::FONT_SIZES ) ) . '" data-opl-font-default="' . (int) self::FONT_SIZE . '" hidden><button type="button" class="button button-small" data-opl-font-step="-1" title="Chữ nhỏ hơn">A−</button><button type="button" class="button button-small" data-opl-font-step="0" title="Cỡ chữ mặc định">A</button><button type="button" class="button button-small" data-opl-font-step="1" title="Chữ to hơn">A+</button></span>';
 		echo '<hr class="wp-header-end">';
 		Notice::render();
