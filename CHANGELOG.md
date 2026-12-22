@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.27.0] – chờ phát hành
+## [0.27.0] – beta
 
 Viết lại **Shopee Sync → Quảng cáo → tab Đề xuất**: plugin tự tính số đo và kết luận trước, AI phân tích theo từng bước, plugin đối chiếu lại và bắt AI sửa chỗ sai.
 
