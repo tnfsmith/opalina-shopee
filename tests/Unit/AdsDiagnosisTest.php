@@ -155,17 +155,17 @@ final class AdsDiagnosisTest extends TestCase {
 		);
 		$new = AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY );
 		$this->assertSame( [ AdsDiagnosis::LOSS, [ 'stop', 'fix', 'wait' ], '2027-01-12', 5.18 ], [ $new['result'], $new['verdicts'], $new['review_from'], $new['roas_break_even'] ] );
-		$this->assertSame( [ 75290, 225870, '2026-12-23', 0 ], [ $new['cost_per_order_allowed'], $new['stop_spend'], $new['stop_from'], $new['stop_spent'] ], 'Ba lần tiền tối đa cho một đơn.' );
+		$this->assertSame( [ 75290, 226000, '2026-12-23', 0 ], [ $new['cost_per_order_allowed'], $new['stop_spend'], $new['stop_from'], $new['stop_spent'] ], 'Ba lần tiền tối đa cho một đơn.' );
 		$this->assertArrayNotHasKey( 'stop_hit', $new );
-		$this->assertSame( 'Tính từ 23/12/2026, tiêu tới 225.870 ₫ mà không có đơn nào thì tạm dừng ngay, không đợi ngày xem lại.', AdsDiagnosis::stop_text( $new ) );
+		$this->assertSame( 'Tính từ 23/12/2026, tiêu tới 226.000 ₫ mà không có đơn nào thì tạm dừng ngay, không đợi ngày xem lại.', AdsDiagnosis::stop_text( $new ) );
 
 		$row['no_orders']['spent'] = 150000;
-		$this->assertSame( 'Từ 23/12/2026 đã tiêu 150.000 ₫, chưa có đơn. Tới 225.870 ₫ mà vẫn chưa có đơn nào thì tạm dừng ngay, không đợi ngày xem lại.', AdsDiagnosis::stop_text( AdsDiagnosis::campaign( $row, [], self::shop(), '2026-12-24' ) ) );
+		$this->assertSame( 'Từ 23/12/2026 đã tiêu 150.000 ₫, chưa có đơn. Tới 226.000 ₫ mà vẫn chưa có đơn nào thì tạm dừng ngay, không đợi ngày xem lại.', AdsDiagnosis::stop_text( AdsDiagnosis::campaign( $row, [], self::shop(), '2026-12-24' ) ) );
 
 		$row['no_orders']['spent'] = 230000;
 		$hit                       = AdsDiagnosis::campaign( $row, [], self::shop(), '2026-12-25' );
 		$this->assertSame( [ true, [ 'stop' ] ], [ $hit['stop_hit'], $hit['verdicts'] ], 'Tới mốc thì chỉ còn dừng, dù đang học.' );
-		$this->assertStringContainsString( 'đã tiêu 230.000 ₫ mà không có đơn nào, tới mốc 225.870 ₫. Tạm dừng ngay', AdsDiagnosis::stop_text( $hit ) );
+		$this->assertStringContainsString( 'đã tiêu 230.000 ₫ mà không có đơn nào, tới mốc 226.000 ₫. Tạm dừng ngay', AdsDiagnosis::stop_text( $hit ) );
 
 		$this->assertSame( '', AdsDiagnosis::stop_text( AdsDiagnosis::campaign( self::campaign( [ 'no_orders' => [ 'from' => '2026-12-01', 'spent' => 900000 ] ] ), [], self::shop(), self::TODAY ) ), 'Đã chứng minh có lãi thì vài ngày vắng đơn không phải lý do để dừng.' );
 		$this->assertSame( '', AdsDiagnosis::stop_text( AdsDiagnosis::campaign( [ 'status' => 'paused' ] + $row, [], self::shop(), self::TODAY ) ) );
@@ -226,6 +226,24 @@ final class AdsDiagnosisTest extends TestCase {
 		$dossier['campaigns'][1]['status'] = 'ended';
 		$this->assertSame( [], AdsReport::moved( [ 'campaigns' => $rows( 4.0 ) ], $dossier ), 'Đã kết thúc thì không cần nhắc.' );
 		$this->assertSame( [], AdsReport::moved( [], $dossier ) );
+	}
+
+	public function test_what_the_plugin_wrote_follows_the_numbers_of_now(): void {
+		$dossier = self::dossier();
+		$old     = [
+			'campaigns' => [
+				[ 'campaign_id' => 1, 'name' => 'Nhẫn Garnet', 'by' => AdsReport::BY_RULE, 'verdict' => 'keep', 'watch' => 'ROAS dưới 4,20 thì tạm dừng.', 'check_on' => '2026-12-30' ],
+				[ 'campaign_id' => 2, 'name' => 'Bông tai ngọc trai', 'by' => AdsReport::BY_AI, 'verdict' => 'stop', 'do' => 'Lời của AI.' ],
+				[ 'campaign_id' => 9, 'name' => 'Không còn trong hồ sơ', 'by' => AdsReport::BY_RULE, 'verdict' => 'off' ],
+			],
+			'next_ads'  => [ [ 'item_id' => 902, 'roas' => 5.5, 'plan' => [ 'roas_break_even' => 4.2 ] ], [ 'item_id' => 903, 'plan' => [ 'roas_break_even' => 4.2 ] ] ],
+		];
+		$new     = AdsReport::renewed( $old, $dossier );
+		$this->assertStringContainsString( 'dưới 5,00 thì tạm dừng', $new['campaigns'][0]['watch'] );
+		$this->assertSame( [ 'more', '2026-12-30' ], [ $new['campaigns'][0]['verdict'], $new['campaigns'][0]['check_on'] ], 'Ngày đã hẹn thì giữ.' );
+		$this->assertSame( array_slice( $old['campaigns'], 1 ), array_slice( $new['campaigns'], 1 ), 'Lời của AI giữ nguyên.' );
+		$this->assertSame( [ 5.0, 4.2 ], [ $new['next_ads'][0]['plan']['roas_break_even'], $new['next_ads'][1]['plan']['roas_break_even'] ], 'Món hết hàng không còn cài đặt mới thì giữ số cũ.' );
+		$this->assertSame( [], AdsReport::renewed( [], $dossier ) );
 	}
 
 	public function test_an_ended_campaign_has_no_day_to_look_back(): void {

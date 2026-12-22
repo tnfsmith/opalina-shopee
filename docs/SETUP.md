@@ -646,7 +646,7 @@ Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang
 
 ```text
 Tiền tối đa cho một đơn = giá trị trung bình một đơn ÷ ROAS hòa vốn
-Mốc dừng khẩn           = 3 × tiền tối đa cho một đơn
+Mốc dừng khẩn           = 3 × tiền tối đa cho một đơn, làm tròn tới 1.000 ₫
 ```
 
 - Tiền đã tiêu đếm từ hôm sau ngày có đơn quảng cáo gần nhất. Đổi ROAS mục tiêu, cách đặt giá, sản phẩm, hoặc bật lại chiến dịch thì đếm lại từ hôm sau. Đổi ngân sách thì không đếm lại.

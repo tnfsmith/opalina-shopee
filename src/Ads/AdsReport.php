@@ -212,6 +212,39 @@ final class AdsReport {
 	}
 
 	/**
+	 * The report with the numbers of now: what the plugin wrote by itself is written again, and each product to advertise
+	 * takes its plan of today. The words of the AI stay as they are.
+	 *
+	 * @param array<string,mixed> $body    Body of the report.
+	 * @param array<string,mixed> $dossier The dossier of now.
+	 * @return array<string,mixed>
+	 */
+	public static function renewed( array $body, array $dossier ): array {
+		$rows = [];
+		foreach ( self::rows( $body['campaigns'] ?? null ) as $row ) {
+			$id  = (int) ( $row['campaign_id'] ?? 0 );
+			$now = (array) ( $dossier['campaigns'][ $id ] ?? [] );
+			if ( self::BY_RULE === ( $row['by'] ?? '' ) && ! empty( $now['check']['verdicts'] ) && in_array( $now['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
+				$new = self::by_rule( $id, $now, (string) ( $dossier['date'] ?? '' ) );
+				$day = (string) ( $row['check_on'] ?? '' );
+				if ( $day > '' && $new['check_on'] > '' ) {
+					$new['check_on'] = max( $day, (string) ( $now['check']['review_from'] ?? '' ) ); // Ngày đã hẹn thì giữ, không lùi dần theo hôm nay.
+				}
+				$row = $new;
+			}
+			$rows['campaigns'][] = $row;
+		}
+		foreach ( self::rows( $body['next_ads'] ?? null ) as $row ) {
+			$plan = (array) ( $dossier['products'][ (int) ( $row['item_id'] ?? 0 ) ]['plan'] ?? [] );
+			if ( ! empty( $plan['roas_break_even'] ) ) {
+				$row['plan'] = $plan;
+			}
+			$rows['next_ads'][] = $row;
+		}
+		return $rows + $body;
+	}
+
+	/**
 	 * Is there anything in it from the one who answered?
 	 *
 	 * @param array<string,mixed>            $body    Body of build().

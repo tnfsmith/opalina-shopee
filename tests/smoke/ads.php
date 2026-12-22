@@ -642,12 +642,13 @@ foreach ( $quiet as $row ) {
 }
 $costs = get_option( 'opl_shopee_costs' );
 update_option( 'opl_shopee_costs', [ 'packing' => 90000 ] + $costs );
-$check = AdsAdvisor::dossier( $plugin )->build()['campaigns'][22]['check'];
-opl_smoke_is( [ true, [ 'stop' ] ], [ $check['stop_hit'] ?? false, $check['verdicts'] ], 'Tiêu quá mốc mà không có đơn thì chỉ còn dừng' );
+$now = AdsAdvisor::dossier( $plugin )->build()['campaigns'];
+opl_smoke_is( [ true, [ 'stop' ] ], [ $now[22]['check']['stop_hit'] ?? false, $now[22]['check']['verdicts'] ], 'Tiêu quá mốc mà không có đơn thì chỉ còn dừng' );
 $changed = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'moc-dung-khan' ] );
 opl_smoke_has( 'Đã tới mốc dừng khẩn.</strong> Từ ', $changed, 'Trang báo đã tới mốc dừng khẩn' );
 opl_smoke_has( 'Mức hòa vốn đã đổi từ sau lần phân tích này', $changed, 'Nhập thêm chi phí sau khi phân tích thì trang nhắc phân tích lại' );
 opl_smoke_has( ': ROAS hòa vốn từ ', $changed, 'Gọi tên món và mức cũ, mức mới' );
+opl_smoke_has( 'ROAS 14 ngày đã chốt số dưới ' . \Opalina\ShopeeSync\Support\Money::number( $now[24]['check']['roas_break_even'], 2 ) . ' thì tạm dừng', $changed, 'Dòng plugin tự viết theo mức hòa vốn mới, không theo mức lúc phân tích' );
 update_option( 'opl_shopee_costs', $costs );
 foreach ( $quiet as $row ) {
 	$wpdb->update( $prefix . 'ads_daily', [ 'orders' => $row['orders'] ], [ 'campaign_id' => 22, 'day' => $row['day'] ] );

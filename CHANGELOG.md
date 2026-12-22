@@ -15,7 +15,7 @@ Sửa các chỗ thấy khi kiểm tra bản 0.27.1 với số thật của shop
 ### Changed
 
 - **"Gợi ý" ở phần chọn sản phẩm chủ lực là các món bán chạy nhất 90 ngày qua**, còn hàng và bán có lãi. Trước đây xếp theo điểm nên chạy quảng cáo, nên món bán chạy nhất bị bỏ qua khi quảng cáo của nó đang lỗ.
-- Bảng Đánh giá từng chiến dịch luôn dùng số đo của lúc mở trang. Nhận định của AI không còn hợp với số hôm nay thì có ghi chú.
+- Bảng Đánh giá từng chiến dịch, các dòng nhãn **Quy tắc** và phiếu cài đặt của món nên chạy luôn theo số của lúc mở trang, không theo số lúc phân tích. Nhận định của AI không còn hợp với số hôm nay, hoặc ROAS mục tiêu trong phiếu nay thấp hơn mức an toàn, thì có ghi chú.
 - Món bán ra đã lỗ kể cả không quảng cáo thì không còn được "Chờ số".
 
 ### Fixed

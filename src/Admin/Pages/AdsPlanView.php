@@ -86,7 +86,7 @@ final class AdsPlanView {
 		$this->ads       = new AdsRepository();
 		$this->dossier   = $dossier;
 		$this->report    = $report;
-		$this->body      = (array) ( $report['body'] ?? [] );
+		$this->body      = AdsReport::renewed( (array) ( $report['body'] ?? [] ), $dossier );
 		$this->open      = $open;
 		$this->prose     = $prose;
 		$this->campaigns = $this->ads->campaigns( $this->shop_id );
@@ -629,6 +629,9 @@ final class AdsPlanView {
 			'Thời gian'          => '' !== $from ? AdviceHtml::day( $from ) . ( '' !== $to ? ' đến ' . AdviceHtml::day( $to ) : ', chưa đặt ngày dừng' ) : '',
 		];
 		echo '<h4>Cài đặt chiến dịch</h4>' . self::numbers( $set, 'opl-numbers--set' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- numbers() trả HTML đã escape.
+		if ( $roas > 0 && ! $auto && $roas < (float) ( $plan['roas_safe'] ?? 0 ) - 0.05 ) {
+			echo '<p class="opl-plan__note">' . esc_html( 'Mức hòa vốn đã tăng từ sau lần phân tích: đặt ROAS mục tiêu từ ' . AdsEvidence::show( $plan['roas_safe'] ) . ' trở lên, không dùng ' . AdsEvidence::show( $roas ) . '.' ) . '</p>';
+		}
 		foreach ( (array) ( $row['fixed'] ?? [] ) as $note ) {
 			echo '<p class="opl-plan__note">Plugin đã thay cài đặt của AI: ' . esc_html( (string) $note ) . '</p>';
 		}

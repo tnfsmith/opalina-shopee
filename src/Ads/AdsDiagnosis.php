@@ -342,7 +342,7 @@ final class AdsDiagnosis {
 		if ( $allowed < 1 || '' === $today || self::PROFIT === $result || ! empty( $row['loses_without_ads'] ) || ! in_array( $row['status'] ?? '', [ 'ongoing', 'scheduled' ], true ) ) {
 			return [];
 		}
-		$mark  = AdsVerdict::BURN * $allowed;
+		$mark  = self::burn( $allowed );
 		$spent = (int) ( $row['no_orders']['spent'] ?? 0 );
 		$out   = [
 			'stop_spend' => $mark,
@@ -350,6 +350,11 @@ final class AdsDiagnosis {
 			'stop_spent' => $spent,
 		];
 		return $spent >= $mark ? $out + [ 'stop_hit' => true ] : $out;
+	}
+
+	/** Money to spend without an order before stopping, in whole thousands. */
+	private static function burn( int $allowed ): int {
+		return max( 1000, (int) round( AdsVerdict::BURN * $allowed, -3 ) );
 	}
 
 	/**
@@ -676,7 +681,7 @@ final class AdsDiagnosis {
 				'budget_min'             => $least,
 				'budget_suggest'         => $budget,
 				'cost_per_order_allowed' => $allowed,
-				'stop_spend'             => AdsVerdict::BURN * $allowed,
+				'stop_spend'             => self::burn( $allowed ),
 				'test_days'              => self::TEST_DAYS,
 				'test_cost'              => self::TEST_DAYS * $budget,
 				'orders_needed'          => (int) ceil( self::TEST_DAYS * $budget / max( 1, $allowed ) ),
@@ -710,7 +715,7 @@ final class AdsDiagnosis {
 		if ( ! $auto ) {
 			$slow = $roas > $safe + 0.05
 				? 'hạ ROAS mục tiêu tối đa 20%, nhưng không dưới ' . self::number( $safe ) . '.'
-				: 'đừng hạ ROAS mục tiêu, vì ' . self::number( $roas ) . ' đã là mức thấp nhất để không lỗ; ' . $slow;
+				: 'đừng hạ ROAS mục tiêu, vì ' . self::number( max( $roas, $safe ) ) . ' đã là mức thấp nhất để không lỗ; ' . $slow;
 		}
 		return [
 			[
