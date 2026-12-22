@@ -190,7 +190,7 @@ final class CostTest extends TestCase {
 		$this->assertEqualsWithDelta( 2.886, ShopEconomics::break_even( $economics->margin( 1 ) ), 0.001 );
 		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 0.5 - 0.015 ), $economics->margin( 2 ), 1e-9, 'Phân loại không rõ giá vốn thì không kéo lệch.' );
 		$this->assertNull( $economics->margin( 3 ) );
-		$this->assertStringContainsString( 'chưa biết giá vốn', $economics->missing( 3 ) );
+		$this->assertSame( 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên', $economics->missing( 3 ) );
 		$this->assertStringContainsString( 'chưa bán được', $economics->missing( 9 ) );
 		$this->assertSame( 200000000, $economics->price( 1 ) );
 
@@ -205,6 +205,73 @@ final class CostTest extends TestCase {
 		$this->assertSame( INF, ShopEconomics::break_even( -0.1 ) );
 		$this->assertNull( ShopEconomics::break_even( null ) );
 		$this->assertStringContainsString( 'chưa nhập giá vốn', ( new ShopEconomics( new CostBook( [], [] ), [ 'orders' => 0, 'cancelled' => 0, 'revenue' => 0, 'paid_out' => 0, 'settled' => 0, 'settled_revenue' => 0 ], [] ) )->missing() );
+	}
+
+	/** Như shop thật: cả shop bị hủy 55% tiền, riêng mặt dây chỉ 23%. */
+	public function test_each_product_counts_with_its_own_cancelled_orders(): void {
+		$sold   = [
+			[ 'item_id' => 1, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'units' => 10, 'revenue' => 10 * 200000000 ],
+			[ 'item_id' => 2, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => '', 'units' => 10, 'revenue' => 10 * 120000000 ],
+			[ 'item_id' => 3, 'sku' => '', 'item_name' => 'Không rõ', 'model_name' => '', 'units' => 1, 'revenue' => 100000000 ],
+		];
+		$orders = [ 'orders' => 100, 'cancelled' => 40, 'revenue' => 45 * 100000000, 'placed_revenue' => 100 * 100000000, 'paid_out' => 80 * 100000000, 'settled' => 90, 'settled_revenue' => 100 * 100000000 ];
+		$cancel = [
+			1 => [ 'orders' => 5, 'cancelled' => 0, 'revenue' => 1000, 'cancelled_revenue' => 0 ],
+			2 => [ 'orders' => 20, 'cancelled' => 4, 'revenue' => 1000, 'cancelled_revenue' => 234 ],
+			3 => [ 'orders' => 12, 'cancelled' => 12, 'revenue' => 1000, 'cancelled_revenue' => 1000 ],
+		];
+		$shop   = new ShopEconomics( self::book(), $orders, $sold, [], $cancel );
+		$this->assertEqualsWithDelta( 0.45, $shop->kept(), 1e-9 );
+		$this->assertEqualsWithDelta( 0.766, $shop->kept( 2 ), 1e-9, 'Đủ 10 đơn: chỉ tính đơn hủy của chính món đó.' );
+		$this->assertEqualsWithDelta( 0.725, $shop->kept( 1 ), 1e-9, 'Mới 5 đơn: nửa của món, nửa của shop.' );
+		$this->assertEqualsWithDelta( 0.45, $shop->kept( 9 ), 1e-9, 'Chưa có đơn nào: lấy của shop.' );
+		$this->assertSame( ShopEconomics::MIN_KEPT, $shop->kept( 3 ), 'Bị hủy hết vẫn chia được.' );
+
+		$packing = (float) $shop->shop()['packing'];
+		$this->assertEqualsWithDelta( 0.766 * ( 0.8 - 0.5 - $packing ), $shop->margin( 2 ), 1e-9 );
+		$this->assertEqualsWithDelta( 0.766 * ( 0.8 - $packing ), $shop->best_margin( 2 ), 1e-9 );
+		$this->assertEqualsWithDelta( 0.45 * ( 0.8 - $packing ), $shop->best_margin(), 1e-9, 'Mức của cả shop không đổi.' );
+
+		// Một phần tư doanh số quảng cáo là món khác: phần đó theo mức trung bình của shop, đúng như cách tính lãi.
+		$ads   = [ 'orders' => 20, 'expense' => 100000000, 'gmv' => 400000000, 'direct_gmv' => 300000000 ];
+		$own   = $shop->margin( 2 );
+		$mixed = $shop->with_ads( [ 2 => $ads ] )->margin( 2 );
+		$this->assertEqualsWithDelta( 0.75 * $own + 0.25 * $shop->margin(), $mixed, 1e-9 );
+		$this->assertEqualsWithDelta( 0, $shop->profit( [ 'expense' => (int) round( 400000000 * $mixed ) ] + $ads, 2 ), 1, 'Ở đúng mức hòa vốn thì lãi bằng 0.' );
+		$few = $shop->with_ads( [ 2 => [ 'orders' => 1, 'gmv' => 100, 'direct_gmv' => 0 ] ] )->margin( 2 );
+		$this->assertEqualsWithDelta( 0.9 * $own + 0.1 * $shop->margin(), $few, 1e-9, 'Một đơn quảng cáo chưa nói lên gì nhiều.' );
+	}
+
+	/** Như shop thật: combo chưa có giá vốn chỉ vì một ô trống ở khung Dây chuyền trơn. */
+	public function test_the_empty_cell_is_named(): void {
+		$book = new CostBook( self::products(), [ 'parts' => [ 'pendant|PC|6|garnet' => '600000', 'ring|RG|7|garnet' => '800000' ] ] );
+		$sold = [
+			[ 'item_id' => 5, 'sku' => 'OPL-PC-GAR-6', 'item_name' => 'Mặt dây Garnet', 'model_name' => 'Mặt 6 li + Dây', 'units' => 4, 'revenue' => 4 * 200000000 ],
+			[ 'item_id' => 6, 'sku' => 'OPL-VT-SAP-5-DO', 'item_name' => 'Vòng tay Sapphire', 'model_name' => 'Đỏ', 'units' => 1, 'revenue' => 90000000 ],
+			[ 'item_id' => 7, 'sku' => '', 'item_name' => 'Mặt dây Garnet, Amethyst 6 li', 'model_name' => 'Mặt dây', 'units' => 1, 'revenue' => 90000000 ],
+		];
+		$shop = new ShopEconomics( $book, [ 'orders' => 100, 'cancelled' => 10, 'revenue' => 90 * 100000000, 'paid_out' => 80 * 100000000, 'settled' => 90, 'settled_revenue' => 100 * 100000000 ], $sold );
+		$this->assertSame( 'còn trống ô giá vốn "Dây bán kèm mặt, không ghi độ dài" ở khung Dây chuyền trơn', $shop->missing( 5 ) );
+		$this->assertSame( 'còn trống ô giá vốn "Vòng tay Sapphire" ở khung Sản phẩm khác', $shop->missing( 6 ) );
+		$this->assertSame( 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên của phân loại "Mặt dây"', $shop->missing( 7 ) );
+		$cells = $shop->empty_cells();
+		$this->assertSame( [ 'chain|kem||', 'other|VT-SAP-5||' ], array_keys( $cells ), 'Ô chặn nhiều doanh số nhất đứng đầu.' );
+		$this->assertSame( [ 'name' => 'Mặt dây Garnet', 'revenue' => 800000000, 'items' => 1 ], $cells['chain|kem||'] );
+
+		$this->assertArrayNotHasKey( 'other', $book->frames(), 'Website không bán vòng tay.' );
+		$this->assertSame( [ 'Vòng tay Sapphire' ], array_values( $book->frames( $cells )['other']['rows'] ), 'Món chỉ bán trên Shopee vẫn có ô để điền.' );
+	}
+
+	public function test_why_orders_were_cancelled_in_vietnamese(): void {
+		foreach ( [
+			'Need to Modify Order' => 'cần sửa đơn',
+			'Modify existing order (colour, size, address, voucher, etc.)' => 'cần sửa đơn (màu, cỡ, địa chỉ, mã giảm giá…)',
+			'OUT_OF_STOCK'         => 'hết hàng',
+			'Khách đổi ý'          => 'Khách đổi ý',
+			''                     => 'không ghi',
+		] as $reason => $want ) {
+			$this->assertSame( $want, \Opalina\ShopeeSync\Reports\Queries::cancel_reason_label( $reason ) );
+		}
 	}
 
 	private static function judge( array $in ): array {

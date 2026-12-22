@@ -589,7 +589,8 @@ Tab **Quảng cáo → Giá vốn** dựng sẵn các khung từ sản phẩm đ
 - Ô để trống lấy phần trăm chung của khung. Khung không có phần trăm thì sản phẩm đó được ghi là **chưa có giá vốn**, plugin không đoán.
 - **Đóng gói mỗi đơn**: hộp, khăn, thẻ, túi.
 - Phần **Kiểm tra lại từng sản phẩm** cho xem plugin hiểu mỗi món gồm những gì và tính ra bao nhiêu. Nên xem qua một lượt sau khi nhập.
-- Có sản phẩm mới trên website thì khung tự có thêm ô.
+- Có sản phẩm mới trên website thì khung tự có thêm ô. Món chỉ bán trên Shopee cũng có ô, khi đã bán được trong 90 ngày (từ 0.27.1).
+- Danh sách **Nên điền trước** ở đầu tab gọi tên các ô còn trống của hàng đã bán, ô ảnh hưởng nhiều doanh số nhất đứng đầu (từ 0.27.1).
 
 Chỉ người quản trị xem được giá vốn, lãi lỗ và nhận định.
 
@@ -600,7 +601,15 @@ Còn lại trước quảng cáo = phần đơn không bị hủy × (Shopee th�
 ROAS hòa vốn            = 1 ÷ còn lại trước quảng cáo
 ```
 
-Tiền Shopee thực trả và tỷ lệ hủy lấy từ đơn thật của shop trong 90 ngày, bỏ 14 ngày gần nhất. Shop cần ít nhất 10 đơn trong kỳ. Sản phẩm Shopee phải có SKU khớp với website, hoặc tên và phân loại ghi rõ loại đá, cỡ đá, thì mới biết giá vốn.
+Tiền Shopee thực trả và tỷ lệ hủy lấy từ đơn thật của shop trong 90 ngày, bỏ 14 ngày gần nhất. Shop cần ít nhất 10 đơn trong kỳ.
+
+Từ 0.27.1, mỗi món có mức hòa vốn theo tỷ lệ hủy của chính nó:
+
+- Từ 10 đơn trong kỳ: chỉ dùng tỷ lệ hủy của món đó. Ít hơn thì trộn với tỷ lệ của shop, ví dụ 5 đơn là một nửa của món, một nửa của shop. Chưa có đơn nào thì dùng của shop.
+- Quảng cáo của một món cũng bán được món khác. Phần doanh số đó tính theo mức trung bình của shop, đúng như khi tính lãi.
+- Tổng quan vẫn ghi mức trung bình của cả shop. Xem từng món ở **Shopee Sync → Quảng cáo → tab Chiến dịch**.
+
+Sản phẩm Shopee phải có SKU khớp với website, hoặc tên và phân loại ghi rõ loại đá, cỡ đá, thì mới biết giá vốn.
 
 | Nhận định | Nghĩa là |
 |---|---|
@@ -746,7 +755,7 @@ Plugin dùng cùng khóa 9Router của Cấu hình AI, gọi `/v1/search`. Mỗi
 | Trang bán đủ | +5 |
 | ROAS hòa vốn so với mức Shopee gợi ý; số bán 90 ngày; đánh giá; tồn kho; nhãn nên chạy của Shopee | cộng trừ như trước |
 
-Chưa có giá vốn thì hòa vốn lấy mức của shop khi giá vốn bằng 0. **Độ tin cậy** Cao khi đã có giá vốn và đủ số (ít nhất 3 đơn quảng cáo, hoặc 10 món bán trong 90 ngày); Vừa khi có một trong hai; Thấp khi thiếu cả hai. Điểm Thấp chỉ nên dùng để chọn món chạy thử với ngân sách nhỏ.
+Chưa có giá vốn thì hòa vốn lấy mức thấp nhất có thể của chính món đó, coi như giá vốn bằng 0. Quảng cáo cũ đã đủ số liệu để kết luận là lỗ, tính cả sai số do ít đơn, thì điểm không quá 30 (từ 0.27.1). **Độ tin cậy** Cao khi đã có giá vốn và đủ số (ít nhất 3 đơn quảng cáo, hoặc 10 món bán trong 90 ngày); Vừa khi có một trong hai; Thấp khi thiếu cả hai. Điểm Thấp chỉ nên dùng để chọn món chạy thử với ngân sách nhỏ.
 
 **Đơn nghi đặt để phá.** Bảng ở cuối tab Đề xuất xếp các tài khoản chỉ đặt rồi hủy, chưa nhận đơn nào:
 

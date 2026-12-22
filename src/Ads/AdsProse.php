@@ -14,6 +14,9 @@ defined( 'ABSPATH' ) || exit;
 
 final class AdsProse {
 
+	/** Đường dẫn trong hồ sơ bắt đầu bằng một trong các khóa này. */
+	const ROOTS = [ 'shop', 'account', 'limits', 'campaigns', 'products', 'events', 'advice', 'market', 'research', 'facts', 'check', 'plan', 'search', 'listing', 'fit', 'flagships' ];
+
 	/** Tên dài hơn chừng này ký tự thì cắt bớt. */
 	const NAME_WIDTH = 60;
 
@@ -47,6 +50,22 @@ final class AdsProse {
 			},
 			$text
 		);
+		// research.sources → nguồn; tên miền như shop.vn giữ nguyên.
+		$text = (string) preg_replace_callback(
+			'/(?<![\w.\/@-])(' . implode( '|', self::ROOTS ) . ')((?:\.[A-Za-z0-9_-]+)+)(?![\w\/])/',
+			static function ( array $m ): string {
+				$last = '';
+				foreach ( explode( '.', $m[1] . $m[2] ) as $key ) {
+					if ( ! AdsEvidence::is_named( $key ) && 1 !== preg_match( '/^\d{4}-\d{2}(-\d{2})?$/D', $key ) ) {
+						return $m[0];
+					}
+					$last = isset( AdsEvidence::NAMES[ $key ] ) || isset( AdsEvidence::PLACES[ $key ] ) ? $key : $last;
+				}
+				return '' === $last ? $m[0] : ( AdsEvidence::NAMES[ $last ][0] ?? AdsEvidence::PLACES[ $last ] );
+			},
+			$text
+		);
+		$text = (string) preg_replace( '/\btrường\s+["“”\'`]?n["“”\'`]?(?![\p{L}\d])/u', 'số thứ tự nguồn', $text );
 		// kept_share → phần tiền đơn không bị hủy.
 		return (string) preg_replace_callback(
 			'/(?<![\w.])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w])/',

@@ -2,6 +2,25 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.27.1] – beta
+
+Sửa cách tính mức hòa vốn và các lỗi thấy khi chạy bản 0.27.0 với số thật của shop.
+
+### Fixed
+
+- **Mức hòa vốn tính theo tỷ lệ đơn hủy của từng món.** Trước đây món nào cũng tính theo tỷ lệ hủy chung của cả shop, nên món ít bị hủy bị báo mức hòa vốn quá cao và có thể bị gọi là lỗ oan. Nay món có từ 10 đơn trong 90 ngày dùng tỷ lệ của chính nó, ít đơn hơn thì trộn với tỷ lệ của shop. Phần doanh số quảng cáo là món khác vẫn tính theo mức trung bình của shop, nên mức hòa vốn và tiền lãi luôn khớp nhau. Áp dụng cho mọi tab của **Shopee Sync → Quảng cáo**, cho AI và Hermes.
+- **Món quảng cáo đã chứng minh là lỗ không còn đứng đầu bảng "Điểm nên chạy".** Đủ số liệu để kết luận là lỗ (đã cộng cả sai số do ít đơn) thì điểm không quá 30, dù món đó bán chạy, nhiều đánh giá hay được Shopee khuyên chạy.
+- Quảng cáo của một món đã đạt ROAS cao hơn mức Shopee gợi ý thì plugin không dùng mức gợi ý đó để chê món nữa.
+- **Ngày xem lại không còn quá sớm.** Chiến dịch mới chạy hoặc vừa đổi cài đặt thì hẹn từ ngày thứ 21, khi có đủ 14 ngày Shopee đã chốt số. AI hẹn sớm hơn thì phải sửa; vẫn sai thì plugin dời ngày và ghi rõ.
+- **Chưa tính được lãi thì nói rõ vì sao:** gọi đúng tên ô giá vốn còn trống và khung chứa ô đó, hoặc phân loại nào không nhận ra từ SKU và tên. Trước đây gộp chung một câu nên AI khuyên đi tìm lỗi đồng bộ.
+- Các dòng căn cứ ở tab Đề xuất không còn khóa kỹ thuật và chữ tiếng Anh. Lý do hủy đơn của Shopee được dịch ra tiếng Việt ở tab Đề xuất, tab Đơn hủy và thư soạn sẵn.
+- AI không ghép số bán 365 ngày của từng phân loại với số 90 ngày nữa.
+
+### Added
+
+- **Shopee Sync → Quảng cáo → tab Giá vốn** có danh sách **Nên điền trước**: các ô còn trống của hàng đã bán trên Shopee, ô ảnh hưởng nhiều doanh số nhất đứng đầu. Món chỉ bán trên Shopee, website không có, cũng có ô để điền.
+- Bản phân tích viết theo cách tính cũ được nhắc ở đầu tab Đề xuất, để bấm **Phân tích ngay** lấy bản mới.
+
 ## [0.27.0] – beta
 
 Viết lại **Shopee Sync → Quảng cáo → tab Đề xuất**: plugin tự tính số đo và kết luận trước, AI phân tích theo từng bước, plugin đối chiếu lại và bắt AI sửa chỗ sai.

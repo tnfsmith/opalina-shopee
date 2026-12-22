@@ -3,7 +3,9 @@
  * What is left of every đồng sold before advertising: what Shopee really pays out, minus the cost of the goods and the
  * packing, minus the orders that get cancelled. From it follows the ROAS at which an ad breaks even.
  *
- * All from the shop's own orders of the last months; nothing is assumed.
+ * All from the shop's own orders of the last months; nothing is assumed. Products differ a lot in how often they are
+ * cancelled, so a product with enough orders counts with its own share, one with few orders with a mix of its own and
+ * the shop's.
  *
  * @package OpalinaShopeeSync
  */
@@ -30,6 +32,12 @@ final class ShopEconomics {
 	/** ROAS mục tiêu = ROAS hòa vốn × hệ số này. */
 	const TARGET = 1.3;
 
+	/** Món bị hủy gần hết vẫn coi như giữ được chừng này, để còn chia được. */
+	const MIN_KEPT = 0.05;
+
+	/** Kể tên nhiều nhất chừng này ô giá vốn còn trống. */
+	const MAX_CELLS = 3;
+
 	/** @var CostBook */
 	private $book;
 
@@ -52,23 +60,31 @@ final class ShopEconomics {
 	];
 
 	/** @var array<int,array{orders:int,cancelled:int,revenue:int,cancelled_revenue:int}> Queries::cancelled_by_item() of the same days. */
-	private $cancelled = [];
+	private $cancelled;
+
+	/** @var array<int,array<string,int>> item_id => sums of the ads of this product, see with_ads(). */
+	private $ads = [];
+
+	/** @var array<int,array{cells:array<string,array{name:string,revenue:int}>,unread:array<string,int>}> item_id => what keeps its cost from being known. */
+	private $gaps = [];
 
 	/**
 	 * @param array{orders:int,cancelled:int,revenue:int,placed_revenue?:int,paid_out:int,settled:int,settled_revenue:int} $orders Queries::order_economics().
 	 * @param array<int,array<string,mixed>>                                                            $sold   Queries::models_sold(): item_id, sku, item_name, model_name, units, revenue.
 	 * @param array<int,array{orders:int,revenue:int}>                                                  $skipped Queries::repeat_cancellers(), already left out of $orders.
+	 * @param array<int,array{orders:int,cancelled:int,revenue:int,cancelled_revenue:int}>              $cancelled Queries::cancelled_by_item() of the same orders.
 	 */
-	public function __construct( CostBook $book, array $orders, array $sold, array $skipped = [] ) {
-		$this->book    = $book;
-		$this->skipped = [
+	public function __construct( CostBook $book, array $orders, array $sold, array $skipped = [], array $cancelled = [] ) {
+		$this->book      = $book;
+		$this->cancelled = $cancelled;
+		$this->skipped   = [
 			'accounts' => count( $skipped ),
 			'orders'   => (int) array_sum( array_column( $skipped, 'orders' ) ),
 			'revenue'  => (int) array_sum( array_column( $skipped, 'revenue' ) ),
 		];
-		$valid         = $orders['orders'] - $orders['cancelled'];
-		$enough        = $orders['orders'] >= self::MIN_ORDERS;
-		$this->shop    = [
+		$valid           = $orders['orders'] - $orders['cancelled'];
+		$enough          = $orders['orders'] >= self::MIN_ORDERS;
+		$this->shop      = [
 			'orders'      => $orders['orders'],
 			'net'         => $enough && $orders['settled'] > 0 && $orders['settled_revenue'] > 0 ? min( 1.0, $orders['paid_out'] / $orders['settled_revenue'] ) : null,
 			// Shopee tính doanh số quảng cáo trên cả đơn sau đó bị hủy, nên phần giữ lại phải tính theo tiền, không theo số đơn.
@@ -76,12 +92,13 @@ final class ShopEconomics {
 			'kept_orders' => $enough ? $valid / $orders['orders'] : null,
 			'order_value' => $valid > 0 ? (int) round( $orders['revenue'] / $valid ) : null,
 		];
-		$sums          = [];
-		$total         = [ 0.0, 0.0, 0.0 ];
+		$sums            = [];
+		$total           = [ 0.0, 0.0, 0.0 ];
 		foreach ( $sold as $row ) {
 			$units   = (int) $row['units'];
 			$revenue = (int) $row['revenue'];
-			$cost    = $units > 0 ? $book->cost( $book->parts()->read( (string) $row['sku'], (string) $row['item_name'], (string) $row['model_name'] ) ) : null;
+			$parts   = $units > 0 ? $book->parts()->read( (string) $row['sku'], (string) $row['item_name'], (string) $row['model_name'] ) : [];
+			$cost    = $parts ? $book->cost( $parts ) : null;
 			$id      = (int) $row['item_id'];
 
 			$sums[ $id ]     = $sums[ $id ] ?? [ 0.0, 0.0, 0.0, 0 ];
@@ -93,6 +110,8 @@ final class ShopEconomics {
 				$sums[ $id ][2] += $units * $cost['cost'];
 				$total[1]       += $revenue;
 				$total[2]       += $units * $cost['cost'];
+			} elseif ( $units > 0 ) {
+				$this->gap( $id, $parts, $row, $revenue );
 			}
 		}
 		foreach ( $sums as $id => $sum ) {
@@ -105,15 +124,76 @@ final class ShopEconomics {
 		$to   = $now - self::SKIP_DAYS * DAY_IN_SECONDS;
 		$from = $to - self::DAYS * DAY_IN_SECONDS;
 		$skip = $queries->repeat_cancellers( $from, $to );
-		$self = new self( $book, $queries->order_economics( $from, $to, array_keys( $skip ) ), $queries->models_sold( $from, $to ), $skip );
+		$self = new self( $book, $queries->order_economics( $from, $to, array_keys( $skip ) ), $queries->models_sold( $from, $to ), $skip, $queries->cancelled_by_item( $from, $to, array_keys( $skip ) ) );
 
 		$self->window = [
 			'from' => $from,
 			'to'   => $to,
 		];
-
-		$self->cancelled = $queries->cancelled_by_item( $from, $to, array_keys( $skip ) );
 		return $self;
+	}
+
+	/**
+	 * What the ads of each product sold. An ad also sells other goods of the shop, which keep the shop's share and not
+	 * the product's, so the ROAS to break even depends on how much of the sales was the product itself.
+	 *
+	 * @param array<int,array<string,int>> $sums item_id => orders, gmv, direct_gmv.
+	 */
+	public function with_ads( array $sums ): self {
+		$this->ads = $sums;
+		return $this;
+	}
+
+	/**
+	 * Remember why the cost of a unit that was sold is not known.
+	 *
+	 * @param array<string,float> $parts   CostParts::read(), [] = the unit could not be told.
+	 * @param array<string,mixed> $row     Row of Queries::models_sold().
+	 */
+	private function gap( int $id, array $parts, array $row, int $revenue ): void {
+		$this->gaps[ $id ] = $this->gaps[ $id ] ?? [
+			'cells'  => [],
+			'unread' => [],
+		];
+		if ( ! $parts ) {
+			$name = trim( (string) $row['model_name'] );
+
+			$this->gaps[ $id ]['unread'][ $name ] = ( $this->gaps[ $id ]['unread'][ $name ] ?? 0 ) + $revenue;
+			return;
+		}
+		foreach ( $this->book->empty_cells( $parts ) as $key ) {
+			$this->gaps[ $id ]['cells'][ $key ] = [
+				'name'    => (string) $row['item_name'],
+				'revenue' => ( $this->gaps[ $id ]['cells'][ $key ]['revenue'] ?? 0 ) + $revenue,
+			];
+		}
+	}
+
+	/**
+	 * Cells of the tab "Giá vốn" that are empty while pieces that need them were sold, the most money first.
+	 *
+	 * @param int $item_id 0 = every product.
+	 * @return array<string,array{name:string,revenue:int,items:int}> Part key => name of a product that needs it, what those pieces sold for
+	 *                                                                in minor units, how many products need it.
+	 */
+	public function empty_cells( int $item_id = 0 ): array {
+		$out = [];
+		foreach ( $item_id ? array_intersect_key( $this->gaps, [ $item_id => true ] ) : $this->gaps as $gap ) {
+			foreach ( $gap['cells'] as $key => $cell ) {
+				$out[ $key ] = [
+					'name'    => $out[ $key ]['name'] ?? $cell['name'],
+					'revenue' => ( $out[ $key ]['revenue'] ?? 0 ) + $cell['revenue'],
+					'items'   => ( $out[ $key ]['items'] ?? 0 ) + 1,
+				];
+			}
+		}
+		uasort(
+			$out,
+			static function ( array $a, array $b ): int {
+				return $b['revenue'] <=> $a['revenue'];
+			}
+		);
+		return $out;
 	}
 
 	/**
@@ -170,27 +250,78 @@ final class ShopEconomics {
 	}
 
 	/**
-	 * Share of the sales an ad brings that is left before paying for the ad.
+	 * Share of the money ordered that is not cancelled later. A product counts with its own share as far as it has
+	 * orders to tell: all of it from MIN_ORDERS on, half and half with the shop's at half as many.
+	 *
+	 * @param int $item_id 0 = the shop's average.
+	 */
+	public function kept( int $item_id = 0 ): ?float {
+		$shop = $this->shop['kept'];
+		$row  = $this->cancelled[ $item_id ] ?? [];
+		if ( null === $shop || ! $item_id || ! $row || $row['revenue'] <= 0 ) {
+			return $shop;
+		}
+		$own  = 1 - min( 1, $row['cancelled_revenue'] / $row['revenue'] );
+		$sure = min( 1, $row['orders'] / self::MIN_ORDERS );
+		return max( self::MIN_KEPT, $sure * $own + ( 1 - $sure ) * $shop );
+	}
+
+	/** Share of the sales of this product's ads that was the product itself; few orders count as if all of it was. */
+	private function direct( int $item_id ): float {
+		$sum = $this->ads[ $item_id ] ?? [];
+		if ( ( $sum['gmv'] ?? 0 ) <= 0 ) {
+			return 1.0;
+		}
+		$sure = min( 1, ( $sum['orders'] ?? 0 ) / self::MIN_ORDERS );
+		return $sure * max( 0, min( 1, ( $sum['direct_gmv'] ?? 0 ) / $sum['gmv'] ) ) + 1 - $sure;
+	}
+
+	/**
+	 * What is left of 1 đồng of this product sold through an ad, whatever else the ad sells.
+	 *
+	 * @param int $item_id 0 = the shop's average.
+	 */
+	private function own( int $item_id ): ?float {
+		$cost = $item_id ? ( $this->items[ $item_id ]['cost'] ?? null ) : $this->all['cost'];
+		$kept = $this->kept( $item_id );
+		if ( null === $cost || null === $this->shop['net'] || null === $kept || null === $this->packing() ) {
+			return null;
+		}
+		return $kept * ( $this->shop['net'] - $cost - $this->packing() );
+	}
+
+	/**
+	 * Share of the sales an ad brings that is left before paying for the ad: this product's own, and the shop's average
+	 * for the part of the sales that was other goods. The same sum as profit().
 	 *
 	 * @param int $item_id 0 = the shop's average.
 	 */
 	public function margin( int $item_id = 0 ): ?float {
-		$cost = $item_id ? ( $this->items[ $item_id ]['cost'] ?? null ) : $this->all['cost'];
-		if ( null === $cost || null === $this->shop['net'] || null === $this->shop['kept'] || null === $this->packing() ) {
-			return null;
+		$own = $this->own( $item_id );
+		if ( null === $own || ! $item_id || $own <= 0 ) {
+			return $own; // Món bán ra đã lỗ thì không lấy lãi của món khác bù vào.
 		}
-		return $this->shop['kept'] * ( $this->shop['net'] - $cost - $this->packing() );
+		$direct = $this->direct( $item_id );
+		return $direct * $own + ( 1 - $direct ) * ( $this->own( 0 ) ?? $own );
 	}
 
 	/**
-	 * What is left with goods that cost nothing: the most any product of the shop can keep. A ROAS under one divided by
-	 * this loses money whatever the cost price is.
+	 * What is left with goods that cost nothing: the most this product can keep. A ROAS under one divided by this loses
+	 * money whatever the cost price is.
+	 *
+	 * @param int $item_id 0 = the shop's average.
 	 */
-	public function best_margin(): ?float {
-		if ( null === $this->shop['net'] || null === $this->shop['kept'] ) {
+	public function best_margin( int $item_id = 0 ): ?float {
+		$kept = $this->kept( $item_id );
+		if ( null === $this->shop['net'] || null === $kept ) {
 			return null;
 		}
-		return $this->shop['kept'] * ( $this->shop['net'] - (float) $this->packing() );
+		$left = $this->shop['net'] - (float) $this->packing();
+		if ( ! $item_id ) {
+			return $kept * $left;
+		}
+		$direct = $this->direct( $item_id );
+		return $direct * $kept * $left + ( 1 - $direct ) * ( $this->own( 0 ) ?? $this->shop['kept'] * $left );
 	}
 
 	/** Why margin() is null, for the owner; '' = it is not. */
@@ -205,9 +336,18 @@ final class ShopEconomics {
 			return 'shop chưa đủ ' . self::MIN_ORDERS . ' đơn trong ' . self::DAYS . ' ngày để tính tỷ lệ thực nhận';
 		}
 		if ( $item_id && ! isset( $this->items[ $item_id ] ) ) {
-			return 'sản phẩm chưa bán được đơn nào để tính';
+			return 'sản phẩm chưa bán được đơn nào trong ' . self::DAYS . ' ngày để tính';
 		}
-		return 'chưa biết giá vốn, SKU Shopee chưa khớp với website hoặc ô giá vốn còn trống';
+		$cells = [];
+		foreach ( $this->empty_cells( $item_id ) as $key => $cell ) {
+			$cells[] = $this->book->cell_name( (string) $key, $cell['name'] );
+		}
+		if ( $cells ) {
+			$more = count( $cells ) - self::MAX_CELLS;
+			return 'còn trống ô giá vốn ' . implode( ', ', array_slice( $cells, 0, self::MAX_CELLS ) ) . ( $more > 0 ? ' và ' . $more . ' ô khác' : '' );
+		}
+		$names = array_filter( array_map( 'strval', array_keys( $this->gaps[ $item_id ]['unread'] ?? [] ) ) );
+		return 'chưa biết giá vốn vì không nhận ra kiểu, loại đá hoặc cỡ từ SKU và tên' . ( $names ? ' của phân loại "' . implode( '", "', array_slice( $names, 0, self::MAX_CELLS ) ) . '"' : '' );
 	}
 
 	/** Average price a unit of this product really sold for, 0 = not sold. */
@@ -229,8 +369,8 @@ final class ShopEconomics {
 	 * @param int               $item_id Product of the ad, 0 = several.
 	 */
 	public function profit( array $sum, int $item_id = 0 ): ?int {
-		$shop = $this->margin();
-		$own  = $item_id ? $this->margin( $item_id ) : $shop;
+		$shop = $this->own( 0 );
+		$own  = $item_id ? $this->own( $item_id ) : $shop;
 		if ( null === $own ) {
 			return null;
 		}

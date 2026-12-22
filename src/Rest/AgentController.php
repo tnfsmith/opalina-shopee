@@ -328,7 +328,7 @@ final class AgentController {
 					],
 					'campaign_reviews' => [
 						'type'        => 'array',
-						'description' => 'Đánh giá từng chiến dịch, đủ mọi chiến dịch đang chạy, tạm dừng, chờ chạy: verdict phải là một trong check.verdicts của chiến dịch đó; why là vì sao, có số; do là việc cụ thể có số và ngày; watch là mốc quyết định; check_on là ngày xem lại YYYY-MM-DD.',
+						'description' => 'Đánh giá từng chiến dịch, đủ mọi chiến dịch đang chạy, tạm dừng, chờ chạy: verdict phải là một trong check.verdicts của chiến dịch đó; why là vì sao, có số; do là việc cụ thể có số và ngày; watch là mốc quyết định; check_on là ngày xem lại YYYY-MM-DD, không sớm hơn check.review_from.',
 						'items'       => [
 							'type'       => 'object',
 							'properties' => [

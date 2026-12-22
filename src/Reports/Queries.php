@@ -39,6 +39,43 @@ final class Queries {
 		'INVOICE_PENDING'    => 'Chờ hóa đơn',
 	];
 
+	/** Lý do hủy Shopee ghi bằng tiếng Anh (chữ thường, gạch dưới thành dấu cách) => cách gọi. */
+	const CANCEL_REASONS = [
+		'need to modify order'                           => 'cần sửa đơn',
+		'modify existing order (colour, size, address, voucher, etc.)' => 'cần sửa đơn (màu, cỡ, địa chỉ, mã giảm giá…)',
+		'modify existing order (color, size, address, voucher, etc.)' => 'cần sửa đơn (màu, cỡ, địa chỉ, mã giảm giá…)',
+		'need to change delivery address'                => 'cần đổi địa chỉ nhận hàng',
+		'need to input / change voucher code'            => 'cần nhập hoặc đổi mã giảm giá',
+		'need to input/change voucher code'              => 'cần nhập hoặc đổi mã giảm giá',
+		'need to input voucher code'                     => 'cần nhập mã giảm giá',
+		'need to change voucher code'                    => 'cần đổi mã giảm giá',
+		'payment procedure too troublesome'              => 'thanh toán rắc rối',
+		'payment procedure is troublesome'               => 'thanh toán rắc rối',
+		'found cheaper elsewhere'                        => 'tìm được chỗ rẻ hơn',
+		"don't want to buy anymore"                      => 'không muốn mua nữa',
+		'do not want to buy anymore'                     => 'không muốn mua nữa',
+		'change of mind'                                 => 'đổi ý',
+		'buyer changed mind'                             => 'đổi ý',
+		'seller is not responsive to buyer\'s inquiries' => 'shop không trả lời khách',
+		'seller is not responsive to my inquiries'       => 'shop không trả lời khách',
+		'seller did not ship'                            => 'shop không gửi hàng',
+		'delivery time is too long'                      => 'thời gian giao quá lâu',
+		'customer request'                               => 'khách yêu cầu hủy',
+		"buyer's request to cancel"                      => 'khách yêu cầu hủy',
+		'buyer requested to cancel'                      => 'khách yêu cầu hủy',
+		'out of stock'                                   => 'hết hàng',
+		'undeliverable area'                             => 'không giao được tới nơi nhận',
+		'cod not supported'                              => 'nơi nhận không hỗ trợ trả tiền khi nhận',
+		'failed delivery'                                => 'giao không thành công',
+		'parcel is lost'                                 => 'thất lạc hàng',
+		'lost parcel'                                    => 'thất lạc hàng',
+		'unpaid order'                                   => 'khách không thanh toán',
+		'buyer did not pay'                              => 'khách không thanh toán',
+		'failed fraud check'                             => 'Shopee nghi đơn gian lận',
+		'others'                                         => 'lý do khác',
+		'other'                                          => 'lý do khác',
+	];
+
 	const RETURN_STATUSES = [
 		'REQUESTED'      => 'Yêu cầu mới',
 		'ACCEPTED'       => 'Đã chấp nhận',
@@ -79,6 +116,12 @@ final class Queries {
 
 	public static function return_status_label( string $status ): string {
 		return self::RETURN_STATUSES[ $status ] ?? ( '' !== $status ? $status : '—' );
+	}
+
+	/** Reason of a cancelled order, in Vietnamese as far as Shopee's wording is known. */
+	public static function cancel_reason_label( string $reason ): string {
+		$reason = trim( $reason );
+		return self::CANCEL_REASONS[ strtolower( str_replace( [ '_', '’' ], [ ' ', "'" ], $reason ) ) ] ?? ( '' !== $reason ? $reason : 'không ghi' );
 	}
 
 	/** SQL list of excluded statuses (constants only). */

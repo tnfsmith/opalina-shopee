@@ -14,6 +14,12 @@ defined( 'ABSPATH' ) || exit;
 final class AdsReport {
 
 	/** Ai viết dòng này. */
+	/**
+	 * Cách tính lãi lỗ mà bản phân tích dựa vào; tăng lên khi đổi cách tính, để trang nhắc phân tích lại.
+	 * 2: mức hòa vốn theo tỷ lệ đơn hủy của từng món, không lấy của cả shop.
+	 */
+	const FORMULA = 2;
+
 	const BY_AI   = 'ai';
 	const BY_RULE = 'rule';
 
@@ -150,6 +156,15 @@ final class AdsReport {
 			'body'    => $body,
 			'actions' => $accepted,
 		];
+	}
+
+	/**
+	 * Was this report written with an older way to work out profit and loss?
+	 *
+	 * @param array<string,mixed> $body Body of the report.
+	 */
+	public static function is_outdated( array $body ): bool {
+		return (int) ( $body['formula'] ?? 1 ) < self::FORMULA;
 	}
 
 	/**
@@ -357,11 +372,8 @@ final class AdsReport {
 					'watch'   => $rule['watch'],
 					'note'    => '' === $verdict ? 'AI không chọn nhận định, plugin ghi theo số liệu.' : 'AI ghi "' . self::VERDICTS[ $verdict ][0] . '", nhưng số liệu không cho phép nên plugin đổi thành "' . self::VERDICTS[ $may[0] ][0] . '".',
 				] + $entry;
-				if ( '' === $entry['check_on'] ) {
-					$entry['check_on'] = $rule['check_on'];
-				}
 			}
-			$made[ $id ] = $entry;
+			$made[ $id ] = self::review_day( $entry, $campaign, (string) ( $dossier['date'] ?? '' ) );
 		}
 		$out = [];
 		foreach ( AdsAnswer::campaigns( $dossier ) as $id ) {
@@ -381,6 +393,24 @@ final class AdsReport {
 		}
 		array_multisort( $keys, $out );
 		return $out;
+	}
+
+	/**
+	 * A live campaign always gets a day to look back, and never one before there is something new to see.
+	 *
+	 * @param array<string,mixed> $entry    Review.
+	 * @param array<string,mixed> $campaign Campaign.
+	 * @return array<string,mixed> The review.
+	 */
+	private static function review_day( array $entry, array $campaign, string $today ): array {
+		$check = (array) ( $campaign['check'] ?? [] );
+		if ( '' === $entry['check_on'] ) {
+			$entry['check_on'] = $check && in_array( $campaign['status'] ?? '', AdsDiagnosis::LIVE, true ) ? AdsDiagnosis::order( $entry['verdict'], $campaign, $today )['check_on'] : '';
+		} elseif ( AdsDiagnosis::too_early( $entry['verdict'], $check, $entry['check_on'] ) ) {
+			$entry['note']     = trim( $entry['note'] . ' AI hẹn xem lại ngày ' . AdsEvidence::date( $entry['check_on'] ) . '; plugin dời sang ' . AdsEvidence::date( (string) $check['review_from'] ) . ', ngày đầu tiên có đủ 14 ngày Shopee đã chốt số kể từ khi chạy hoặc đổi cài đặt.' );
+			$entry['check_on'] = (string) $check['review_from'];
+		}
+		return $entry;
 	}
 
 	/**

@@ -28,6 +28,9 @@ final class CostForm {
 		CostParts::OTHER    => 'Sản phẩm plugin không nhận ra kiểu từ SKU hoặc tên.',
 	];
 
+	/** Kể nhiều nhất chừng này ô nên điền trước. */
+	const MAX_NEEDED = 6;
+
 	/** @var CostBook */
 	private $book;
 
@@ -40,13 +43,15 @@ final class CostForm {
 	}
 
 	public function render(): void {
-		$frames = $this->book->frames();
+		$needed = $this->economics->empty_cells();
+		$frames = $this->book->frames( $needed );
 		echo '<div class="opl-card"><h2>Nhập giá vốn theo nhóm</h2>';
 		if ( ! $frames ) {
 			echo '<p>Website chưa có sản phẩm nào đang bán.</p></div>';
 			return;
 		}
 		echo '<p>Các khung dưới đây dựng từ sản phẩm đang bán trên website: mỗi dòng là một kiểu và cỡ, mỗi cột là một loại đá. Nhập <strong>số tiền</strong> (<code>250.000</code> hoặc <code>250k</code>) là chính xác nhất. Chưa biết thì nhập <strong>phần trăm</strong> giá bán (<code>40%</code>), hoặc để trống để lấy phần trăm chung của khung.</p>';
+		$this->needed( $needed );
 		Html::form_start( 'opl_shopee_costs' );
 		foreach ( $frames as $group => $frame ) {
 			$this->frame( $group, $frame );
@@ -58,6 +63,22 @@ final class CostForm {
 		echo '</p></form></div>';
 		$this->shop();
 		$this->review();
+	}
+
+	/**
+	 * The empty cells that keep the profit of goods already sold from being worked out, the most money first.
+	 *
+	 * @param array<string,array{name:string,revenue:int,items:int}> $cells ShopEconomics::empty_cells().
+	 */
+	private function needed( array $cells ): void {
+		if ( ! $cells ) {
+			return;
+		}
+		echo '<div class="notice notice-warning inline"><p><strong>Nên điền trước</strong> các ô còn trống của hàng đã bán trên Shopee trong ' . (int) ShopEconomics::DAYS . ' ngày; chưa có thì plugin chưa tính được lãi lỗ của các món này:</p><ol>';
+		foreach ( array_slice( $cells, 0, self::MAX_NEEDED, true ) as $key => $cell ) {
+			echo '<li><strong>' . esc_html( $this->book->cell_name( (string) $key, $cell['name'] ) ) . '</strong>: ' . esc_html( number_format_i18n( $cell['items'] ) . ' sản phẩm cần, đã bán ' . Money::format( $cell['revenue'] ) ) . '</li>';
+		}
+		echo '</ol>' . ( count( $cells ) > self::MAX_NEEDED ? '<p class="opl-muted">Còn ' . (int) ( count( $cells ) - self::MAX_NEEDED ) . ' ô khác bán ít hơn.</p>' : '' ) . '</div>';
 	}
 
 	/**
@@ -79,7 +100,7 @@ final class CostForm {
 				echo '<td>';
 				if ( $cell ) {
 					echo '<input type="text" class="opl-cost" inputmode="decimal" name="cost[' . esc_attr( $cell['key'] ) . ']" value="' . esc_attr( self::shown( $cell['value'] ) ) . '" data-opl-cost="' . esc_attr( (string) Money::major( $cell['price'] ) ) . '" aria-label="' . esc_attr( 'Giá vốn ' . $label . ' ' . $name ) . '">';
-					echo '<span class="opl-muted">' . ( $cell['price'] ? 'bán ' . Html::money( $cell['price'] ) : 'không bán riêng' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo '<span class="opl-muted">' . ( $cell['price'] ? 'bán ' . Html::money( $cell['price'] ) : 'website không bán riêng' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				echo '</td>';
 			}
@@ -113,7 +134,7 @@ final class CostForm {
 			]
 		);
 		$missing = $this->economics->missing();
-		echo ( '' !== $missing ? '<p class="opl-muted">Chưa tính được hết: ' . esc_html( $missing ) . '.</p>' : '<p class="opl-muted">Từng sản phẩm có con số riêng ở tab Chiến dịch và Sản phẩm.</p>' ) . '</div>';
+		echo ( '' !== $missing ? '<p class="opl-muted">Chưa tính được hết: ' . esc_html( $missing ) . '.</p>' : '<p class="opl-muted">Đây là mức trung bình. Từng sản phẩm có con số riêng ở tab Chiến dịch và tab Sản phẩm trên trang này. ' . esc_html( AdsPage::HOW_EVEN ) . '</p>' ) . '</div>';
 	}
 
 	private static function per_hundred( ?float $share ): string {

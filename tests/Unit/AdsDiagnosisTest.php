@@ -80,6 +80,64 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertSame( AdsDiagnosis::LOSS, $burn['result'], 'Tiêu quá 3 lần mức cho một đơn (78.000 ₫) mà không có đơn nào.' );
 	}
 
+	/** Như shop thật: đổi ROAS mục tiêu ngày 22/12 mà hẹn xem lại 05/01, khi 14 ngày đã chốt số còn lẫn trước lúc đổi. */
+	public function test_the_day_to_look_back(): void {
+		$row          = self::campaign( [ 'days_since_change' => 0 ] );
+		$row['check'] = AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY );
+		$this->assertSame( '2027-01-12', $row['check']['review_from'] );
+		$this->assertSame( '2027-01-12', AdsDiagnosis::order( 'keep', $row, self::TODAY )['check_on'] );
+		$this->assertSame( '', AdsDiagnosis::order( 'stop', $row, self::TODAY )['check_on'] );
+
+		$late = self::campaign( [ 'days_since_change' => 15 ] );
+		$this->assertSame( '2026-12-28', AdsDiagnosis::campaign( $late, [], self::shop(), self::TODAY )['review_from'] );
+		$late['check'] = AdsDiagnosis::campaign( $late, [], self::shop(), self::TODAY );
+		$this->assertSame( '2027-01-05', AdsDiagnosis::order( 'keep', $late, self::TODAY )['check_on'], 'Vẫn để yên ít nhất 14 ngày.' );
+		$this->assertSame( '2027-01-12', AdsDiagnosis::order( 'more', $late, self::TODAY )['check_on'], 'Thêm tiền hôm nay là đổi cài đặt hôm nay.' );
+
+		$old          = self::campaign( [ 'days_since_change' => 40 ] );
+		$old['check'] = AdsDiagnosis::campaign( $old, [], self::shop(), self::TODAY );
+		$this->assertArrayNotHasKey( 'review_from', $old['check'] );
+		$this->assertArrayNotHasKey( 'review_from', AdsDiagnosis::campaign( [ 'status' => 'ended' ] + $row, [], self::shop(), self::TODAY ) );
+
+		$dossier = [
+			'date'      => self::TODAY,
+			'campaigns' => [ 21 => $row ],
+			'products'  => [],
+			'shop'      => self::shop(),
+		];
+		$review  = [
+			'campaign_id' => 21,
+			'verdict'     => 'keep',
+			'why'         => 'Đang có lãi.',
+			'do'          => 'Giữ nguyên.',
+			'watch'       => 'Xem ROAS.',
+			'check_on'    => '2027-01-05',
+			'evidence'    => [ 'campaigns.21.closed14.roas' ],
+		];
+		$wrong   = AdsAnswer::errors( [ 'campaign_reviews' => [ $review ] ], $dossier, [ 'campaign_reviews' ] );
+		$this->assertStringContainsString( '05/01/2027 quá sớm', (string) wp_json_encode( $wrong, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+		$this->assertSame( [], AdsAnswer::errors( [ 'campaign_reviews' => [ [ 'check_on' => '2027-01-13' ] + $review ] ], $dossier, [ 'campaign_reviews' ] ) );
+		$kept = AdsReport::campaign_reviews( [ $review ], $dossier )[0];
+		$this->assertSame( '2027-01-12', $kept['check_on'], 'AI không sửa thì plugin dời ngày và nói rõ.' );
+		$this->assertStringContainsString( 'AI hẹn xem lại ngày 05/01/2027; plugin dời sang 12/01/2027', $kept['note'] );
+		$this->assertSame( '2027-01-12', AdsReport::campaign_reviews( [ [ 'check_on' => '' ] + $review ], $dossier )[0]['check_on'], 'AI quên hẹn thì plugin hẹn.' );
+	}
+
+	public function test_the_floor_of_the_product_comes_before_the_floor_of_the_shop(): void {
+		$this->assertSame( 2.2, AdsDiagnosis::bar( [ 'break_even_roas_at_least' => 2.2 ], self::shop() ) );
+		$this->assertSame( 5.0, AdsDiagnosis::bar( [ 'break_even_roas' => 5.0, 'break_even_roas_at_least' => 2.2 ], self::shop() ) );
+		$this->assertSame( 4.0, AdsDiagnosis::bar( [], self::shop() ) );
+		$row = self::campaign( [ 'break_even_roas_at_least' => 2.18 ] );
+		unset( $row['break_even_roas'] );
+		$row['closed14']['roas'] = 2.85;
+		$this->assertNotSame( AdsDiagnosis::LOSS, AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY )['result'], 'Món ít bị hủy không bị gọi là lỗ chỉ vì món khác hay bị hủy.' );
+	}
+
+	public function test_a_report_of_the_old_formula_is_told(): void {
+		$this->assertTrue( AdsReport::is_outdated( [ 'headline' => 'Cũ' ] ) );
+		$this->assertFalse( AdsReport::is_outdated( [ 'formula' => AdsReport::FORMULA ] ) );
+	}
+
 	public function test_without_cost_prices_only_a_loss_is_sure(): void {
 		$row = self::campaign( [ 'profit_unknown' => 'chưa nhập giá vốn' ] );
 		unset( $row['break_even_roas'] );
@@ -375,6 +433,7 @@ final class AdsDiagnosisTest extends TestCase {
 				],
 				'audience'  => [ [ 'who' => 'Người yêu', 'why' => 'Kỷ niệm', 'sources' => [ 'https://a.vn/x' ] ], [ 'who' => 'Bịa', 'why' => 'x', 'sources' => [] ] ],
 				'conflicts' => [ 'Giá mỗi nơi một khác' ],
+				'unknown'   => [ 'Danh sách research.sources không có trường n nên không tra được [3]', 'Giá dây đôi' ],
 			],
 			$dossier
 		);
@@ -383,6 +442,7 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertArrayNotHasKey( 900, $facts['products'], 'Giá không có trong nguồn, ý không có nguồn thì bỏ.' );
 		$this->assertCount( 1, $facts['audience'] );
 		$this->assertSame( [ 'kept' => 3, 'dropped' => 3 ], $facts['checked'] );
+		$this->assertSame( [ 'Giá dây đôi' ], $facts['unknown'], 'Câu nói về cách ghi tư liệu thì chủ shop không cần đọc.' );
 		$this->assertSame( [], AdsMarketFacts::read( [ 'products' => [] ], $dossier ) );
 		$this->assertSame( [], AdsMarketFacts::material( [ 'products' => [] ] ) );
 		foreach ( [ 200000, 400000, 1200000, 199000, 1290000 ] as $price ) {

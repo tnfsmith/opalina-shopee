@@ -191,7 +191,7 @@ final class AdsAnswer {
 			$out  = self::verdict_errors( $row, $known );
 			$live = in_array( $known['status'] ?? '', AdsDiagnosis::LIVE, true );
 			if ( $live ) {
-				$out = array_merge( $out, self::day_errors( 'check_on', $row['check_on'] ?? null, $dossier, true ) );
+				$out = array_merge( $out, self::review_day_errors( $row, (array) ( $known['check'] ?? [] ), $dossier ) );
 				foreach ( [ 'do', 'watch', 'why' ] as $key ) {
 					if ( '' === self::flat( $row[ $key ] ?? '' ) ) {
 						$out[] = 'Thiếu "' . $key . '".';
@@ -221,6 +221,24 @@ final class AdsAnswer {
 			$out = array_merge( $out, self::evidence_errors( $row['evidence'] ?? null, $part, $campaign, $item, $dossier ) );
 		}
 		return array_merge( $out, self::number_errors( self::row_text( $row ), self::scope( $row, $campaign, $item, $dossier ), $dossier, array_merge( self::asked( $answer, $campaign, $item ), self::own( $row ) ) ) );
+	}
+
+	/**
+	 * The day to look back has to leave enough days Shopee has finished counting since the last change of the settings.
+	 *
+	 * @param array<string,mixed> $row     Review.
+	 * @param array<string,mixed> $check   AdsDiagnosis::campaign().
+	 * @param array<string,mixed> $dossier Dossier.
+	 * @return string[]
+	 */
+	private static function review_day_errors( array $row, array $check, array $dossier ): array {
+		$day = self::flat( $row['check_on'] ?? '' );
+		$out = self::day_errors( 'check_on', $day, $dossier, true );
+		if ( ! $out && AdsDiagnosis::too_early( AdsReport::verdict( $row['verdict'] ?? '' ), $check, $day ) ) {
+			$from  = AdsEvidence::date( (string) $check['review_from'] );
+			$out[] = 'Ngày "check_on" ' . AdsEvidence::date( $day ) . ' quá sớm: chiến dịch mới chạy hoặc vừa đổi cài đặt, tới ' . $from . ' mới có đủ 14 ngày Shopee đã chốt số. Ghi ' . $from . ' hoặc muộn hơn, sửa cả ngày trong "do" và "watch".';
+		}
+		return $out;
 	}
 
 	/**

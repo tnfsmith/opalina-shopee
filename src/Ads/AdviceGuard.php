@@ -199,7 +199,7 @@ final class AdviceGuard {
 		if ( null !== $old['roas'] && self::too_far( (float) $old['roas'], $roas, 0.1 ) ) {
 			return self::answer( 'Mỗi lần chỉ đổi tối đa ' . self::MAX_CHANGE . '%.' );
 		}
-		$problem = self::roas_range( $roas, $campaign['break_even_roas'] ?? $dossier['shop']['break_even_roas_at_least'] ?? null, $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ] ?? [], $dossier );
+		$problem = self::roas_range( $roas, AdsDiagnosis::bar( $campaign, (array) ( $dossier['shop'] ?? [] ) ), $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ] ?? [], $dossier );
 		return self::answer( $problem, self::unknown_profit( $campaign ), $old, [ 'roas' => $roas ] + $old );
 	}
 
@@ -246,7 +246,7 @@ final class AdviceGuard {
 			$problem = self::budget_range( $budget, $dossier, (int) ( $product['shopee_budget']['min'] ?? 0 ) );
 		}
 		if ( '' === $problem ) {
-			$problem = self::roas_range( $roas, $product['break_even_roas'] ?? $dossier['shop']['break_even_roas_at_least'] ?? null, $product, $dossier );
+			$problem = self::roas_range( $roas, AdsDiagnosis::bar( $product, (array) ( $dossier['shop'] ?? [] ) ), $product, $dossier );
 		}
 		if ( '' === $problem ) {
 			$problem = self::over( $budget, $dossier );
@@ -309,19 +309,19 @@ final class AdviceGuard {
 	}
 
 	/**
-	 * @param float|int|null      $even    Break-even ROAS, null = unknown.
+	 * @param float               $even    AdsDiagnosis::bar(), 0 = unknown.
 	 * @param array<string,mixed> $product Product, [] = unknown.
 	 * @param array<string,mixed> $dossier Dossier.
 	 */
-	private static function roas_range( float $roas, $even, array $product, array $dossier ): string {
+	private static function roas_range( float $roas, float $even, array $product, array $dossier ): string {
 		$min  = (float) ( $dossier['limits']['roas_min'] ?? 0 );
 		$max  = (float) ( $dossier['limits']['roas_max'] ?? 0 );
-		$high = (float) ( $product['shopee_roas']['high'] ?? 0 );
+		$high = AdsFit::reach( $product );
 		if ( $roas <= 0 ) {
 			return 'Thiếu ROAS mục tiêu.';
 		}
-		if ( null !== $even && $roas < (float) $even ) {
-			return 'ROAS mục tiêu ' . AdsEvidence::show( $roas ) . ' thấp hơn mức hòa vốn ' . AdsEvidence::show( (float) $even ) . ', càng ra đơn càng lỗ.';
+		if ( $roas < $even ) {
+			return 'ROAS mục tiêu ' . AdsEvidence::show( $roas ) . ' thấp hơn mức hòa vốn ' . AdsEvidence::show( $even ) . ', càng ra đơn càng lỗ.';
 		}
 		if ( $min > 0 && $roas < $min ) {
 			return 'ROAS mục tiêu thấp hơn hạn mức ' . AdsEvidence::show( $min ) . '.';

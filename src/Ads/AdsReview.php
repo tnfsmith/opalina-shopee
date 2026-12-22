@@ -79,7 +79,7 @@ final class AdsReview {
 					'budget'     => null === $campaign['budget'] ? null : (int) $campaign['budget'],
 					'target'     => null === $campaign['roas_target'] ? null : (float) $campaign['roas_target'],
 					'margin'     => $this->economics->margin( $item ),
-					'best'       => $this->economics->best_margin(),
+					'best'       => $this->economics->best_margin( $item ),
 					'missing'    => $this->economics->missing( $item ),
 					'price'      => $price > 0 ? $price : (int) ( $goods[ $item ]['price_min'] ?? $average ),
 					'closed'     => ( $closed[ $id ] ?? [] ) + $none,
@@ -90,6 +90,36 @@ final class AdsReview {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * What the ads of each product sold in the last 90 days, or since the first number when those hold too few orders: how
+	 * much of it was the product itself, see ShopEconomics::with_ads(). Campaigns of several products say nothing.
+	 *
+	 * @return array<int,array<string,int>> item_id => sums of AdsMetrics::FIELDS.
+	 */
+	public static function by_item( AdsRepository $ads, int $shop_id, int $now ): array {
+		$today  = Time::format( $now, 'Y-m-d' );
+		$recent = $ads->totals( $shop_id, AdsMetrics::shift( $today, -ShopEconomics::DAYS ), AdsMetrics::shift( $today, -1 ) );
+		$all    = $ads->totals( $shop_id, '2000-01-01', $today );
+		$sums   = [
+			[],
+			[],
+		];
+		foreach ( $ads->campaigns( $shop_id ) as $id => $campaign ) {
+			$item = self::item( $campaign );
+			foreach ( $item ? [ $recent, $all ] : [] as $i => $rows ) {
+				foreach ( $rows[ $id ] ?? [] as $field => $value ) {
+					$sums[ $i ][ $item ][ $field ] = ( $sums[ $i ][ $item ][ $field ] ?? 0 ) + $value;
+				}
+			}
+		}
+		return array_filter(
+			$sums[0],
+			static function ( array $sum ): bool {
+				return ( $sum['orders'] ?? 0 ) >= ShopEconomics::MIN_ORDERS;
+			}
+		) + $sums[1];
 	}
 
 	/**
