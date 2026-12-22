@@ -552,6 +552,7 @@ final class AdsAdvisor {
 		foreach ( [ 'root_causes', 'campaigns', 'flagships', 'next_ads', 'audience', 'angles', 'products', 'events' ] as $part ) {
 			$proof += (int) array_sum( array_map( 'count', array_column( $body[ $part ], 'evidence' ) ) );
 		}
+		$body['formula'] = AdsReport::FORMULA;
 		$body['checked'] = [
 			'found' => (int) ( $review['found'] ?? count( $errors ) ),
 			'left'  => count( $errors ),

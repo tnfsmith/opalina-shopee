@@ -99,7 +99,7 @@ final class AdsDossier {
 		$this->extras    = $extras;
 		$this->now       = $now ?? time();
 		$this->today     = Time::format( $this->now, 'Y-m-d' );
-		$this->economics = ShopEconomics::load( $queries, $book, $this->now );
+		$this->economics = ShopEconomics::load( $queries, $book, $this->now )->with_ads( AdsReview::by_item( $this->ads, $shop_id, $this->now ) );
 	}
 
 	private function ago( int $days ): string {
@@ -243,7 +243,7 @@ final class AdsDossier {
 				'paid_out_share'           => self::round( $facts['net'], 3 ),
 				'kept_share'               => self::round( $facts['kept'], 3 ),
 				'kept_share_by_orders'     => self::round( $facts['kept_orders'], 3 ),
-				'break_even_roas_at_least' => null !== $best && $best > 0 ? round( 1 / $best, 2 ) : null,
+				'break_even_roas_at_least' => self::even( $best ),
 				'goods_share'              => self::round( $facts['cost'], 3 ),
 				'packing_share'            => self::round( $facts['packing'], 3 ),
 				'margin'                   => self::round( $margin, 3 ),
@@ -257,7 +257,7 @@ final class AdsDossier {
 		foreach ( $this->queries->cancellations( $this->now - 90 * DAY_IN_SECONDS, $this->now ) as $row ) {
 			$cancels[] = [
 				'by'      => '' !== $row['by'] ? $row['by'] : 'unknown',
-				'reason'  => '' !== $row['reason'] ? mb_substr( $row['reason'], 0, 120 ) : 'không ghi',
+				'reason'  => mb_substr( Queries::cancel_reason_label( $row['reason'] ), 0, 120 ),
 				'orders'  => $row['orders'],
 				'revenue' => self::dong( $row['revenue'] ),
 			];
@@ -345,24 +345,26 @@ final class AdsDossier {
 			$auto    = null === $row['roas_target'] ? 'gmv_max_auto' : 'gmv_max_roas';
 			$entry   = self::known(
 				[
-					'name'              => (string) $row['name'],
-					'status'            => (string) $row['status'],
-					'ad_type'           => (string) $row['ad_type'],
-					'item_id'           => $item ? $item : null,
-					'items'             => $item ? null : (string) $row['items'],
-					'product'           => $goods[ $item ]['item_name'] ?? null,
-					'bidding'           => 'auto' === $row['bidding'] ? $auto : (string) $row['bidding'],
-					'placement'         => (string) $row['placement'],
-					'budget'            => null === $row['budget'] ? null : self::dong( $row['budget'] ),
-					'roas_target'       => null === $row['roas_target'] ? null : (float) $row['roas_target'],
-					'first_day'         => $started[ $id ] ?? null,
-					'days_since_change' => isset( $changed[ $id ] ) ? max( 0, intdiv( $this->now - $changed[ $id ], DAY_IN_SECONDS ) ) : null,
-					'break_even_roas'   => self::even( $margin ),
-					'target_roas'       => self::even( $margin, ShopEconomics::TARGET ),
-					'profit_unknown'    => '' !== $missing ? $missing : null,
-					'loses_without_ads' => null !== $margin && $margin <= 0 ? true : null,
-					'learning'          => AdsVerdict::LEARNING === $judged[ $id ]['label'] ? true : null,
-					'rule_verdict'      => '' !== $judged[ $id ]['label'] ? $judged[ $id ]['label'] . ': ' . $judged[ $id ]['text'] : null,
+					'name'                     => (string) $row['name'],
+					'status'                   => (string) $row['status'],
+					'ad_type'                  => (string) $row['ad_type'],
+					'item_id'                  => $item ? $item : null,
+					'items'                    => $item ? null : (string) $row['items'],
+					'product'                  => $goods[ $item ]['item_name'] ?? null,
+					'bidding'                  => 'auto' === $row['bidding'] ? $auto : (string) $row['bidding'],
+					'placement'                => (string) $row['placement'],
+					'budget'                   => null === $row['budget'] ? null : self::dong( $row['budget'] ),
+					'roas_target'              => null === $row['roas_target'] ? null : (float) $row['roas_target'],
+					'first_day'                => $started[ $id ] ?? null,
+					'days_since_change'        => isset( $changed[ $id ] ) ? max( 0, intdiv( $this->now - $changed[ $id ], DAY_IN_SECONDS ) ) : null,
+					'break_even_roas'          => self::even( $margin ),
+					'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
+					// Chưa có giá vốn: mức thấp nhất có thể của chính món này, theo tỷ lệ hủy của nó.
+					'break_even_roas_at_least' => null === $margin ? self::even( $this->economics->best_margin( $item ) ) : null,
+					'profit_unknown'           => '' !== $missing ? $missing : null,
+					'loses_without_ads'        => null !== $margin && $margin <= 0 ? true : null,
+					'learning'                 => AdsVerdict::LEARNING === $judged[ $id ]['label'] ? true : null,
+					'rule_verdict'             => '' !== $judged[ $id ]['label'] ? $judged[ $id ]['label'] . ': ' . $judged[ $id ]['text'] : null,
 				]
 			);
 			foreach ( $sums as $name => $rows ) {
@@ -445,9 +447,7 @@ final class AdsDossier {
 			}
 		}
 		$pages   = $this->ads->listings( $this->shop_id, $chosen );
-		$best    = $this->economics->best_margin();
 		$context = [
-			'floor'      => null !== $best && $best > 0 ? round( 1 / $best, 2 ) : null,
 			'order_rate' => AdsMetrics::rates( $sums['d90'][ AdsRepository::SHOP ] ?? [] )['cr'],
 		];
 		$sold28  = $this->queries->sales_by_item( $this->now - 28 * DAY_IN_SECONDS, $this->now );
@@ -467,34 +467,35 @@ final class AdsDossier {
 			$kinds   = $this->kinds( (string) $row['item_sku'], (string) $row['item_name'], $options[ $id ] ?? [] );
 			$entry   = self::known(
 				[
-					'name'              => (string) $row['item_name'],
-					'flagship'          => isset( $focus[ $id ] ) ? true : null,
-					'on_sale'           => 'NORMAL' === $row['item_status'] ? null : false,
-					'line'              => implode( ', ', $kinds['lines'] ),
-					'kind'              => $kinds['group'],
-					'price_min'         => null === $row['price_min'] ? null : self::dong( $row['price_min'] ),
-					'price_max'         => null === $row['price_max'] ? null : self::dong( $row['price_max'] ),
-					'price_sold'        => $this->economics->price( $id ) > 0 ? self::dong( $this->economics->price( $id ) ) : null,
-					'days_on_shopee'    => empty( $row['create_time'] ) ? null : max( 0, intdiv( $this->now - (int) $row['create_time'], DAY_IN_SECONDS ) ),
-					'stock'             => null === $row['stock_total'] ? null : (int) $row['stock_total'],
-					'sold_28'           => $sold28[ $id ]['units'] ?? 0,
-					'sold_90'           => $sold90[ $id ]['units'] ?? 0,
-					'sold_365'          => $sold365[ $id ]['units'] ?? 0,
-					'revenue_365'       => self::dong( $sold365[ $id ]['revenue'] ?? 0 ),
-					'views'             => null === $row['views'] ? null : (int) $row['views'],
-					'likes'             => null === $row['likes'] ? null : (int) $row['likes'],
-					'rating'            => null === $row['rating_star'] ? null : round( (float) $row['rating_star'], 2 ),
-					'reviews'           => null === $row['comment_count'] ? null : (int) $row['comment_count'],
-					'break_even_roas'   => self::even( $margin ),
-					'target_roas'       => self::even( $margin, ShopEconomics::TARGET ),
-					'profit_unknown'    => '' !== $missing ? $missing : null,
-					'loses_without_ads' => null !== $margin && $margin <= 0 ? true : null,
-					'cancel_percent'    => $this->economics->cancel_percent( $id ),
-					'campaigns'         => $ids[ $id ] ?? null,
-					'shopee_tags'       => ! empty( $tags[ $id ] ) ? $tags[ $id ] : null,
-					'shopee_roas'       => ! empty( $hints[ $id ]['roas'] ) ? array_filter( (array) $hints[ $id ]['roas'] ) : null,
-					'shopee_budget'     => ! empty( $hints[ $id ]['budget'] ) ? array_filter( (array) $hints[ $id ]['budget'] ) : null,
-					'best_options'      => $kinds['best'] ? $kinds['best'] : null,
+					'name'                     => (string) $row['item_name'],
+					'flagship'                 => isset( $focus[ $id ] ) ? true : null,
+					'on_sale'                  => 'NORMAL' === $row['item_status'] ? null : false,
+					'line'                     => implode( ', ', $kinds['lines'] ),
+					'kind'                     => $kinds['group'],
+					'price_min'                => null === $row['price_min'] ? null : self::dong( $row['price_min'] ),
+					'price_max'                => null === $row['price_max'] ? null : self::dong( $row['price_max'] ),
+					'price_sold'               => $this->economics->price( $id ) > 0 ? self::dong( $this->economics->price( $id ) ) : null,
+					'days_on_shopee'           => empty( $row['create_time'] ) ? null : max( 0, intdiv( $this->now - (int) $row['create_time'], DAY_IN_SECONDS ) ),
+					'stock'                    => null === $row['stock_total'] ? null : (int) $row['stock_total'],
+					'sold_28'                  => $sold28[ $id ]['units'] ?? 0,
+					'sold_90'                  => $sold90[ $id ]['units'] ?? 0,
+					'sold_365'                 => $sold365[ $id ]['units'] ?? 0,
+					'revenue_365'              => self::dong( $sold365[ $id ]['revenue'] ?? 0 ),
+					'views'                    => null === $row['views'] ? null : (int) $row['views'],
+					'likes'                    => null === $row['likes'] ? null : (int) $row['likes'],
+					'rating'                   => null === $row['rating_star'] ? null : round( (float) $row['rating_star'], 2 ),
+					'reviews'                  => null === $row['comment_count'] ? null : (int) $row['comment_count'],
+					'break_even_roas'          => self::even( $margin ),
+					'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
+					'break_even_roas_at_least' => null === $margin ? self::even( $this->economics->best_margin( $id ) ) : null,
+					'profit_unknown'           => '' !== $missing ? $missing : null,
+					'loses_without_ads'        => null !== $margin && $margin <= 0 ? true : null,
+					'cancel_percent'           => $this->economics->cancel_percent( $id ),
+					'campaigns'                => $ids[ $id ] ?? null,
+					'shopee_tags'              => ! empty( $tags[ $id ] ) ? $tags[ $id ] : null,
+					'shopee_roas'              => ! empty( $hints[ $id ]['roas'] ) ? array_filter( (array) $hints[ $id ]['roas'] ) : null,
+					'shopee_budget'            => ! empty( $hints[ $id ]['budget'] ) ? array_filter( (array) $hints[ $id ]['budget'] ) : null,
+					'best_options'             => $kinds['best'] ? $kinds['best'] : null,
 				]
 			);
 			foreach ( [
@@ -569,7 +570,7 @@ final class AdsDossier {
 				$lines[ self::line( '' !== $stone ? $stone : Text::fold( $name ) ) ] = true;
 			}
 			if ( (int) $row['units'] > 0 && count( $best ) < 5 && '' !== (string) $row['model_name'] ) {
-				$best[] = $row['model_name'] . ': ' . (int) $row['units'];
+				$best[] = $row['model_name'] . ': ' . (int) $row['units'] . ' món';
 			}
 		}
 		if ( ! $lines ) {

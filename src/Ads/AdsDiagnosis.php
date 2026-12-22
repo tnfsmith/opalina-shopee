@@ -53,6 +53,9 @@ final class AdsDiagnosis {
 
 	const LIVE = [ 'ongoing', 'paused', 'scheduled' ];
 
+	/** Nhận định còn phải xem lại sau. */
+	const WATCHED = [ 'more', 'keep', 'fix', 'wait', 'again' ];
+
 	/** Mức đủ số liệu => màu. */
 	const DATA = [
 		'đủ'     => 'ok',
@@ -122,14 +125,14 @@ final class AdsDiagnosis {
 	}
 
 	/**
-	 * ROAS to break even: of the product when its cost is known, else the lowest any product of the shop can have.
+	 * ROAS to break even: of the product when its cost is known, else the lowest it can have, with goods that cost nothing.
 	 *
 	 * @param array<string,mixed> $row  Campaign or product.
 	 * @param array<string,mixed> $shop Section "shop".
 	 * @return float 0 = not known.
 	 */
 	public static function bar( array $row, array $shop ): float {
-		return (float) ( $row['break_even_roas'] ?? $shop['break_even_roas_at_least'] ?? 0 );
+		return (float) ( $row['break_even_roas'] ?? $row['break_even_roas_at_least'] ?? $shop['break_even_roas_at_least'] ?? 0 );
 	}
 
 	/** ROAS goal at which 80% of it, the least Shopee usually reaches, still breaks even. One decimal, rounded up. */
@@ -196,6 +199,7 @@ final class AdsDiagnosis {
 				'same_product_percent'   => $orders >= AdsVerdict::MIN_ORDERS ? $same : null,
 				'cancel_percent'         => $product['cancel_percent'] ?? null,
 				'roas_safe'              => $bar > 0 ? self::safe_roas( $bar ) : null,
+				'review_from'            => $live ? self::review_from( $row, $today ) : null,
 			]
 		);
 		$signals           = self::funnel( $row, $sum, $out, $product, $mark, $value );
@@ -294,6 +298,23 @@ final class AdsDiagnosis {
 			$out[] = 'Chưa có giá vốn (' . ( $row['profit_unknown'] ?? 'chưa rõ' ) . ')' . ( $bar > 0 ? ': chỉ biết chắc là lỗ khi ROAS dưới ' . self::number( $bar ) . '.' : '.' );
 		}
 		return $out;
+	}
+
+	/**
+	 * First day a look back says something about the settings of today: 14 days Shopee has finished counting have to have
+	 * passed since the campaign started or its settings changed.
+	 *
+	 * @param array<string,mixed> $row Campaign.
+	 * @return string|null Y-m-d, null = there is nothing to wait for.
+	 */
+	private static function review_from( array $row, string $today ): ?string {
+		if ( '' === $today ) {
+			return null;
+		}
+		$day  = (string) ( $row['first_day'] ?? '' );
+		$ran  = '' !== $day ? AdsMetrics::between( $day, $today ) : 0; // Chưa tiêu đồng nào thì sớm nhất cũng từ hôm nay mới có số.
+		$left = AdsVerdict::CLOSED_FROM - min( $ran, (int) ( $row['days_since_change'] ?? $ran ) );
+		return $left > 0 ? AdsMetrics::shift( $today, $left ) : null;
 	}
 
 	/**
@@ -408,6 +429,16 @@ final class AdsDiagnosis {
 	}
 
 	/**
+	 * Is this day too early to look back at the campaign?
+	 *
+	 * @param string              $verdict Key of AdsReport::VERDICTS.
+	 * @param array<string,mixed> $check   campaign().
+	 */
+	public static function too_early( string $verdict, array $check, string $day ): bool {
+		return in_array( $verdict, self::WATCHED, true ) && '' !== $day && $day < (string) ( $check['review_from'] ?? '' );
+	}
+
+	/**
 	 * What a verdict means for this campaign in numbers, when the AI gave none that may be used.
 	 *
 	 * @param string              $verdict Key of AdsReport::VERDICTS.
@@ -415,27 +446,32 @@ final class AdsDiagnosis {
 	 * @return array{do:string,watch:string,check_on:string}
 	 */
 	public static function order( string $verdict, array $row, string $today ): array {
-		$check   = (array) ( $row['check'] ?? [] );
-		$weak    = (string) ( $check['signals'][0] ?? '' );
-		$budget  = (int) ( $row['budget'] ?? 0 );
-		$safe    = (float) ( $check['roas_safe'] ?? 0 );
-		$even    = $safe > 0 ? $safe * self::SAFE : 0.0;
-		$even    = (float) ( $row['break_even_roas'] ?? $even );
-		$next    = max( self::MIN_BUDGET, AdviceGuard::round_budget( $budget * 1.2 ) );
-		$do      = [
+		$check    = (array) ( $row['check'] ?? [] );
+		$weak     = (string) ( $check['signals'][0] ?? '' );
+		$budget   = (int) ( $row['budget'] ?? 0 );
+		$safe     = (float) ( $check['roas_safe'] ?? 0 );
+		$even     = $safe > 0 ? $safe * self::SAFE : 0.0;
+		$even     = (float) ( $row['break_even_roas'] ?? $even );
+		$next     = max( self::MIN_BUDGET, AdviceGuard::round_budget( $budget * 1.2 ) );
+		$do       = [
 			'more'  => $budget > 0 ? 'Tăng ngân sách lên ' . self::money( $next ) . ' mỗi ngày' . ( $next > $budget * 1.21 ? ', mức thấp nhất của Shopee.' : ' (thêm tối đa 20%).' ) : 'Tăng ngân sách tối đa 20%.',
 			'keep'  => 'Giữ nguyên cài đặt' . ( $budget > 0 ? ' và ngân sách ' . self::money( $budget ) . ' mỗi ngày' : '' ) . '.',
 			'fix'   => 'Chưa thêm tiền; sửa chỗ yếu nhất trước.' . ( '' !== $weak ? ' ' . $weak : '' ),
 			'wait'  => 'Để yên, không chỉnh.' . ( ! empty( $check['missing'][0] ) ? ' ' . $check['missing'][0] : '' ),
 			'stop'  => 'Tạm dừng chiến dịch này để khỏi lỗ thêm.',
-			'again' => 'Bật lại' . ( $safe > 0 ? ' với ROAS mục tiêu từ ' . self::number( $safe ) : '' ) . ', theo dõi 14 ngày.',
+			'again' => 'Bật lại' . ( $safe > 0 ? ' với ROAS mục tiêu từ ' . self::number( $safe ) : '' ) . ', theo dõi tới khi có đủ 14 ngày đã chốt số.',
 			'off'   => 'Để nghỉ, không chạy lại với cài đặt cũ.',
 		];
-		$watched = in_array( $verdict, [ 'more', 'keep', 'fix', 'wait', 'again' ], true );
+		$watched  = in_array( $verdict, self::WATCHED, true );
+		$check_on = '';
+		if ( $watched && '' !== $today ) {
+			// Đổi cài đặt hôm nay thì phải đợi đủ 14 ngày đã chốt số tính từ hôm nay.
+			$check_on = max( AdsMetrics::shift( $today, in_array( $verdict, [ 'more', 'again' ], true ) ? AdsVerdict::CLOSED_FROM : self::TEST_DAYS ), (string) ( $check['review_from'] ?? '' ) );
+		}
 		return [
 			'do'       => $do[ $verdict ] ?? '',
 			'watch'    => $watched && $even > 0 ? 'ROAS 14 ngày đã chốt số dưới ' . self::number( $even ) . ' thì tạm dừng; từ ' . self::number( $safe ) . ' trở lên thì có thể thêm tối đa 20% ngân sách.' : '',
-			'check_on' => $watched && '' !== $today ? AdsMetrics::shift( $today, self::TEST_DAYS ) : '',
+			'check_on' => $check_on,
 		];
 	}
 
@@ -464,7 +500,7 @@ final class AdsDiagnosis {
 		}
 		$bar   = self::bar( $product, $shop );
 		$price = (int) ( $product['price_sold'] ?? $product['price_min'] ?? 0 );
-		$high  = (float) ( $product['shopee_roas']['high'] ?? 0 );
+		$high  = AdsFit::reach( $product );
 		$no    = self::never( $product, $bar, $high );
 		if ( $no ) {
 			return [
@@ -502,6 +538,7 @@ final class AdsDiagnosis {
 	 * Reasons no setting can make up for.
 	 *
 	 * @param array<string,mixed> $product Product.
+	 * @param float               $high    AdsFit::reach().
 	 * @return string[]
 	 */
 	private static function never( array $product, float $bar, float $high ): array {

@@ -61,7 +61,7 @@ final class FraudReportTest extends TestCase {
 			],
 			FraudReport::totals( $found )
 		);
-		$this->assertSame( [ 'Need to Modify Order' => 5 ], $found['reasons'] );
+		$this->assertSame( [ 'cần sửa đơn' => 5 ], $found['reasons'], 'Lý do Shopee ghi tiếng Anh được dịch.' );
 	}
 
 	public function test_short_names_and_a_single_account_are_not_a_burst_or_a_group(): void {

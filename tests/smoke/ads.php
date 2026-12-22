@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsDossier;
+use Opalina\ShopeeSync\Ads\AdsEvidence;
 use Opalina\ShopeeSync\Ads\AdsExtras;
 use Opalina\ShopeeSync\Ads\AdsFocus;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
@@ -401,6 +402,19 @@ opl_smoke_is( [ 'trang sức bạc nữ', 18200 ], [ $dossier['products'][2005][
 opl_smoke_is( [ 'lỗ', [ 'stop', 'fix' ] ], [ $dossier['campaigns'][22]['check']['result'], $dossier['campaigns'][22]['check']['verdicts'] ], 'Plugin tự kết luận chiến dịch lỗ, AI chỉ được chọn dừng hoặc sửa' );
 opl_smoke_is( [ true, true ], [ $dossier['products'][2005]['plan']['budget_suggest'] >= 100000, $dossier['products'][2005]['plan']['roas_suggest'] >= $dossier['products'][2005]['plan']['roas_break_even'] ], 'Cài đặt plugin gợi ý không dưới mức tối thiểu của Shopee và mức hòa vốn' );
 opl_smoke_is( false, strpos( (string) wp_json_encode( $dossier ), 'khach_bi_mat' ), 'Hồ sơ không có người mua' );
+$unnamed = static function ( array $part, string $above = '' ) use ( &$unnamed ): array {
+	$out = [];
+	foreach ( $part as $key => $value ) {
+		if ( is_string( $key ) && ! in_array( $above, AdsEvidence::FREE, true ) && ! AdsEvidence::is_named( $key ) ) {
+			$out[] = $above . '.' . $key;
+		}
+		$out = array_merge( $out, is_array( $value ) ? $unnamed( $value, (string) $key ) : [] );
+	}
+	return array_values( array_unique( $out ) );
+};
+opl_smoke_is( [], $unnamed( $dossier ), 'Khóa nào trong hồ sơ cũng có tên tiếng Việt cho dòng căn cứ' );
+opl_smoke_is( true, in_array( 'cần sửa đơn', array_column( $dossier['shop']['cancellations_90d'] ?? [], 'reason' ), true ), 'Lý do hủy của Shopee được dịch' );
+opl_smoke_is( true, abs( $dossier['products'][2001]['break_even_roas'] - $dossier['products'][2005]['break_even_roas'] ) > 0.05, 'Mỗi món có mức hòa vốn riêng' );
 
 /* ---------- Báo cáo cũ từ Kênh Marketing ---------- */
 
@@ -831,6 +845,18 @@ $store->add_report(
 );
 $html = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Bản phân tích kiểu cũ', $html, 'Bản phân tích cũ vẫn mở được' );
+opl_smoke_has( 'Bản phân tích này viết theo cách tính cũ', $html, 'Bản phân tích trước 0.27.1 được nhắc phân tích lại' );
+opl_smoke_is( [], $unnamed( AdsAdvisor::dossier( $plugin )->build() ), 'Có đề xuất đã quyết định rồi, khóa nào cũng vẫn có tên' );
+$costs = get_option( 'opl_shopee_costs' );
+unset( $costs['parts']['earring|E3|4|moissanite trang'] );
+update_option( 'opl_shopee_costs', $costs );
+$bare = AdsAdvisor::dossier( $plugin )->build();
+opl_smoke_is( [ 'còn trống ô giá vốn "Bông tai nụ trơn 4 li Moissanite Trắng" ở khung Bông tai', true ], [ $bare['products'][2002]['profit_unknown'] ?? '', ( $bare['products'][2002]['break_even_roas_at_least'] ?? 0 ) > 1 ], 'Thiếu giá vốn thì gọi đúng tên ô còn trống' );
+$cost_page = opl_smoke_page( $page, [ 'view' => 'costs' ] );
+opl_smoke_has( 'Nên điền trước', $cost_page, 'Tab Giá vốn nhắc ô nên điền trước' );
+opl_smoke_has( 'name="cost[earring|E3|4|moissanite trang]"', $cost_page, 'Có ô để điền cho món đã bán trên Shopee' );
+$costs['parts']['earring|E3|4|moissanite trang'] = '280000';
+update_option( 'opl_shopee_costs', $costs );
 opl_smoke_has( 'Mỗi đơn tốn', $html, 'Bản phân tích cũ được ghép số đo mới của plugin' );
 opl_smoke_post( 'ads_focus', [] );
 opl_smoke_is( [], AdsFocus::ids( $shop_id ), 'Bỏ chọn hết sản phẩm chủ lực được' );

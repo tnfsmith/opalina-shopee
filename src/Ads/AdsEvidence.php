@@ -67,7 +67,25 @@ final class AdsEvidence {
 		'plan'                  => 'cài đặt plugin tính',
 		'search'                => 'khách tìm trên Shopee',
 		'keywords'              => 'từ khóa',
+		'coverage'              => 'Khoảng ngày có số liệu',
+		'flagships'             => 'Sản phẩm chủ lực',
+		'changes'               => 'lần đổi cài đặt',
+		'points'                => 'lý do chấm điểm',
+		'advice'                => 'Đề xuất đã quyết định',
+		'before'                => '7 ngày trước đó',
+		'after'                 => '7 ngày sau đó',
+		'old'                   => 'trước khi đổi',
+		'new'                   => 'sau khi đổi',
+		'demand'                => 'nhu cầu',
+		'occasions'             => 'dịp mua',
+		'audience'              => 'nhóm khách',
+		'checked'               => 'plugin đối chiếu',
+		'sources'               => 'nguồn trên web',
+		'san_pham_cua_shop'     => 'sản phẩm của shop',
 	];
+
+	/** Phần mà mỗi khóa bên trong là ngày, tháng, giờ hay tên gọi, không phải khóa của plugin. */
+	const FREE = [ 'months', 'weekdays', 'sale_days', 'hours', 'lines', 'weeks', 'trends' ];
 
 	/** Các kỳ số liệu quảng cáo: ở đó "orders" là đơn từ quảng cáo, ngoài đó chỉ là số đơn. */
 	const AD_PERIODS = [ 'd7', 'd28', 'closed14', 'd90', 'all', 'ads_28', 'ads_90', 'ads_all', 'ads_old', 'weeks', 'inside', 'outside', 'lifetime', 'phases' ];
@@ -81,6 +99,9 @@ final class AdsEvidence {
 
 	/** Không cần nói ra. */
 	const SILENT = [ 'campaigns', 'products', 'events', 'effect', 'fit' ];
+
+	/** Những gì gọi tên được một dòng trong danh sách. */
+	const ROW_NAMES = [ 'name', 'reason', 'word', 'title', 'who', 'line', 'started', 'day' ];
 
 	/** Tên của một con số => [ tên cho người đọc, đơn vị ]. */
 	const NAMES = [
@@ -176,6 +197,8 @@ final class AdsEvidence {
 		'attributes'                 => [ 'số thuộc tính', '' ],
 		'day'                        => [ 'ngày', '' ],
 		'from'                       => [ 'từ ngày', '' ],
+		'start_date'                 => [ 'ngày bắt đầu', '' ],
+		'end_date'                   => [ 'ngày kết thúc', '' ],
 		'to'                         => [ 'đến ngày', '' ],
 		'units'                      => [ 'số món', '' ],
 		'median'                     => [ 'giá ở giữa', '₫' ],
@@ -215,19 +238,137 @@ final class AdsEvidence {
 		'bid'                        => [ 'giá thầu Shopee gợi ý', '₫' ],
 		'common'                     => [ 'giá phổ biến', '₫' ],
 		'shop_percent'               => [ 'giá shop so với giá phổ biến', '%' ],
+		'ad_type'                    => [ 'loại quảng cáo', '' ],
+		'ads_only_from'              => [ 'tháng này chỉ có số quảng cáo từ ngày', '' ],
+		'best_options'               => [ 'phân loại bán chạy trong 365 ngày', '' ],
+		'bidding'                    => [ 'cách đặt giá', '' ],
+		'by'                         => [ 'người hủy', '' ],
+		'by_shopee'                  => [ 'do Shopee tổ chức', '' ],
+		'campaign_id'                => [ 'chiến dịch', '' ],
+		'campaigns'                  => [ 'chiến dịch', '' ],
+		'closed_to'                  => [ 'Shopee đã chốt số tới ngày', '' ],
+		'confidence'                 => [ 'độ tin cậy', '' ],
+		'date'                       => [ 'ngày lập hồ sơ', '' ],
+		'decision'                   => [ 'quyết định', '' ],
+		'action'                     => [ 'loại đề xuất', '' ],
+		'title'                      => [ 'việc', '' ],
+		'final'                      => [ 'Shopee đã chốt số', '' ],
+		'flagship'                   => [ 'là sản phẩm chủ lực', '' ],
+		'from_file'                  => [ 'số lấy từ tệp chủ shop nhập', '' ],
+		'item_id'                    => [ 'sản phẩm', '' ],
+		'items'                      => [ 'sản phẩm', '' ],
+		'product'                    => [ 'sản phẩm', '' ],
+		'products'                   => [ 'số sản phẩm', '' ],
+		'kind'                       => [ 'loại hàng', '' ],
+		'line'                       => [ 'dòng hàng', '' ],
+		'learning'                   => [ 'Shopee đang học', '' ],
+		'name'                       => [ 'tên', '' ],
+		'old'                        => [ 'trước khi đổi', '' ],
+		'new'                        => [ 'sau khi đổi', '' ],
+		'what'                       => [ 'đã đổi', '' ],
+		'on_sale'                    => [ 'còn đăng bán', '' ],
+		'placement'                  => [ 'vị trí hiện quảng cáo', '' ],
+		'shopee_tags'                => [ 'nhãn Shopee gắn', '' ],
+		'state'                      => [ 'tình trạng', '' ],
+		'fits'                       => [ 'hợp với', '' ],
+		'started'                    => [ 'đổi lúc bắt đầu', '' ],
+		'week'                       => [ 'tuần từ', '' ],
+		'promotions'                 => [ 'khuyến mãi', '' ],
+		'problems'                   => [ 'trang bán còn thiếu', '' ],
+		'description_start'          => [ 'đoạn đầu của mô tả', '' ],
+		'word'                       => [ 'từ khóa', '' ],
+		'not_in_title'               => [ 'từ khóa chưa có trong tên', '' ],
+		'reasons'                    => [ 'plugin xét, vì', '' ],
+		'missing'                    => [ 'còn thiếu', '' ],
+		'signals'                    => [ 'so với trung bình của shop', '' ],
+		'verdicts'                   => [ 'nhận định được chọn', '' ],
+		'review_from'                => [ 'ngày sớm nhất có đủ số để xem lại', '' ],
+		'roas_is_floor'              => [ 'mức hòa vốn mới là mức thấp nhất, vì chưa có giá vốn', '' ],
+		'roas_min'                   => [ 'ROAS mục tiêu thấp nhất chủ shop cho đặt', '' ],
+		'roas_max'                   => [ 'ROAS mục tiêu cao nhất chủ shop cho đặt', '' ],
+		'test_days'                  => [ 'số ngày chạy thử', '' ],
+		'compare'                    => [ 'so với món tương tự', '' ],
+		'rivals'                     => [ 'shop khác đang làm', '' ],
+		'buyers'                     => [ 'người mua món này', '' ],
+		'words'                      => [ 'từ người mua dùng khi tìm', '' ],
+		'now'                        => [ 'năm nay', '' ],
+		'next_year'                  => [ 'năm sau', '' ],
+		'buy'                        => [ 'người ta hay mua', '' ],
+		'start'                      => [ 'nên bắt đầu', '' ],
+		'who'                        => [ 'nhóm khách', '' ],
+		'why'                        => [ 'mua vì', '' ],
+		'worry'                      => [ 'lo điều gì', '' ],
+		'look'                       => [ 'xem gì trước khi mua', '' ],
+		'shop'                       => [ 'giá của shop', '₫' ],
+		'doubt'                      => [ 'giá này chưa chắc, vì', '' ],
+		'conflicts'                  => [ 'nguồn nói khác nhau', '' ],
+		'unknown'                    => [ 'chưa tìm thấy trên web', '' ],
+		'kept'                       => [ 'số ý có nguồn', '' ],
+		'dropped'                    => [ 'số ý bị bỏ vì thiếu nguồn', '' ],
+		'searched'                   => [ 'ngày tra cứu', '' ],
+		'provider'                   => [ 'công cụ tra cứu', '' ],
+		'note'                       => [ 'ghi chú', '' ],
+		'query'                      => [ 'câu tìm', '' ],
+		'answer'                     => [ 'tóm tắt của công cụ tìm', '' ],
+		'snippet'                    => [ 'đoạn trích', '' ],
+		'published'                  => [ 'ngày đăng', '' ],
+		'url'                        => [ 'địa chỉ', '' ],
+		'n'                          => [ 'số thứ tự nguồn', '' ],
+		'sources'                    => [ 'nguồn', '' ],
+		'competitor_prices'          => [ 'giá đối thủ', '' ],
+		'trends_now'                 => [ 'xu hướng năm nay', '' ],
+		'trends_next_year'           => [ 'dự báo năm sau', '' ],
+		'events'                     => [ 'các dịp sắp tới', '' ],
+		'report'                     => [ 'báo cáo', '' ],
 	];
 
 	/** Giá trị là khóa của plugin => chữ cho người đọc. */
 	const WORDS = [
-		'run'     => 'chạy được',
-		'fix'     => 'sửa trước đã',
-		'wait'    => 'chưa nên',
-		'skip'    => 'không chạy',
-		'running' => 'đang chạy',
-		'paused'  => 'đang tạm dừng',
-		'ongoing' => 'đang chạy',
-		'ended'   => 'đã kết thúc',
-		'closed'  => 'đã đóng',
+		'run'          => 'chạy được',
+		'fix'          => 'sửa trước đã',
+		'wait'         => 'chưa nên',
+		'skip'         => 'không chạy',
+		'running'      => 'đang chạy',
+		'paused'       => 'đang tạm dừng',
+		'ongoing'      => 'đang chạy',
+		'ended'        => 'đã kết thúc',
+		'closed'       => 'đã đóng',
+		'deleted'      => 'đã xóa',
+		'scheduled'    => 'chờ chạy',
+		'upcoming'     => 'sắp tới',
+		'buyer'        => 'người mua',
+		'seller'       => 'shop',
+		'system'       => 'hệ thống Shopee',
+		'unknown'      => 'không rõ',
+		'gmv_max_auto' => 'GMV Max, Shopee tự đặt',
+		'gmv_max_roas' => 'GMV Max theo ROAS mục tiêu',
+		'auto'         => 'tự động',
+		'manual'       => 'đặt bằng tay',
+		'search'       => 'tìm kiếm',
+		'discovery'    => 'khám phá',
+		'all'          => 'tìm kiếm và khám phá',
+		'high'         => 'cao',
+		'mid'          => 'vừa',
+		'low'          => 'thấp',
+		'pause'        => 'tạm dừng',
+		'resume'       => 'bật lại',
+		'budget'       => 'đổi ngân sách',
+		'roas'         => 'đổi ROAS mục tiêu',
+		'create'       => 'mở chiến dịch',
+		'note'         => 'việc ngoài quảng cáo',
+		'applied'      => 'đã áp dụng',
+		'dismissed'    => 'đã bỏ qua',
+		'done'         => 'đã tự làm',
+		'undone'       => 'đã trả về số cũ',
+		'failed'       => 'không áp dụng được',
+		'more'         => 'thêm tiền',
+		'keep'         => 'giữ nguyên',
+		'stop'         => 'tạm dừng',
+		'again'        => 'bật lại',
+		'off'          => 'để nghỉ',
+		'best selling' => 'bán chạy',
+		'best ROI'     => 'dễ có lãi',
+		'top search'   => 'được tìm nhiều',
 	];
 
 	/** Số ngày của các kỳ số liệu: không phải con số AI tự bịa. */
@@ -290,15 +431,22 @@ final class AdsEvidence {
 	public static function explain( array $dossier, string $path, array $own = [] ): string {
 		$keys  = explode( '.', $path );
 		$last  = (string) array_pop( $keys );
+		$item  = ctype_digit( $last ) && $keys; // Một mục trong danh sách: gọi bằng tên danh sách.
+		$index = $item ? (int) $last : 0;
+		$last  = $item ? (string) array_pop( $keys ) : $last;
+		$value = self::at( $dossier, $path );
 		$out   = [];
 		$above = '';
+		if ( $item && ctype_digit( $last ) && 'points' === end( $keys ) ) { // Lý do chấm điểm là cặp [ điểm, lý do ].
+			array_pop( $keys );
+			$last = 1 === $index ? 'why' : 'point';
+		}
 		foreach ( $keys as $i => $key ) {
 			$here = implode( '.', array_slice( $keys, 0, $i + 1 ) );
 			if ( ctype_digit( (string) $key ) && ! in_array( $above, [ 'campaigns', 'products', 'effect' ], true ) ) {
-				// Một dòng trong danh sách: gọi bằng tên hay lý do của dòng đó, không bằng số thứ tự.
-				$label = self::at( $dossier, $here . '.name' ) ?? self::at( $dossier, $here . '.reason' ) ?? self::at( $dossier, $here . '.word' ) ?? self::at( $dossier, $here . '.day' );
-				if ( null !== $label ) {
-					$out[] = ( null !== self::at( $dossier, $here . '.reason' ) ? 'lý do ' : '' ) . '"' . mb_strimwidth( (string) $label, 0, 60, '…' ) . '"';
+				$label = self::row_name( $dossier, $here );
+				if ( '' !== $label ) {
+					$out[] = $label;
 				}
 				$above = $key;
 				continue;
@@ -312,14 +460,69 @@ final class AdsEvidence {
 				$name  = self::at( $dossier, $here . '.name' ) ?? self::at( $dossier, ( 'campaigns' === $above ? 'campaigns.' : 'products.' ) . $key . '.name' );
 				$out[] = ( 'campaigns' === $above ? 'Chiến dịch' : 'Sản phẩm' ) . ( null !== $name && '' !== (string) $name ? ' "' . mb_strimwidth( (string) $name, 0, 60, '…' ) . '"' : '' );
 			} elseif ( ! in_array( $key, self::SILENT, true ) ) {
-				$out[] = self::PLACES[ $key ] ?? self::date( $key );
+				$out[] = in_array( $above, self::FREE, true ) ? ( 'trends' === $above ? self::PLACES[ $key ] ?? $key : self::date( $key ) ) : self::PLACES[ $key ] ?? self::NAMES[ $key ][0] ?? self::date( $key );
 			}
 			$above = $key;
 		}
-		$ads             = (bool) array_intersect( $keys, self::AD_PERIODS );
-		[ $name, $unit ] = ( $ads ? null : self::PLAIN_NAMES[ $last ] ?? null ) ?? self::NAMES[ $last ] ?? [ str_replace( '_', ' ', $last ), '' ];
-		$text            = implode( ' · ', array_merge( $out, [ $name . ': ' . self::show( self::at( $dossier, $path ), $unit ) ] ) );
+		[ $name, $unit ] = self::label( $last, $keys );
+		if ( 'what' === $last && is_string( $value ) && isset( self::NAMES[ $value ] ) ) {
+			$text = self::NAMES[ $value ][0];
+		} elseif ( is_numeric( $value ) && in_array( $last, [ 'campaigns', 'campaign_id', 'items', 'item_id' ], true ) ) {
+			$text = '"' . mb_strimwidth( (string) ( self::at( $dossier, ( 0 === strpos( $last, 'campaign' ) ? 'campaigns.' : 'products.' ) . $value . '.name' ) ?? $value ), 0, 60, '…' ) . '"';
+		} elseif ( in_array( $last, [ 'old', 'new' ], true ) && 'budget' === self::at( $dossier, implode( '.', $keys ) . '.what' ) ) {
+			$text = self::show( $value, '₫' );
+		} else {
+			$text = self::show( $value, $unit );
+		}
+		$text = implode( ' · ', array_merge( $out, [ $name . ': ' . $text ] ) );
 		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
+	}
+
+	/**
+	 * Name and unit of a number.
+	 *
+	 * @param string[] $above Keys above it.
+	 * @return array{0:string,1:string}
+	 */
+	private static function label( string $key, array $above ): array {
+		if ( 'point' === $key ) {
+			return [ 'cộng trừ điểm', '' ];
+		}
+		if ( 'why' === $key && in_array( 'fit', $above, true ) ) {
+			return [ 'lý do chấm điểm', '' ];
+		}
+		if ( 'by' === $key && in_array( 'research', $above, true ) ) {
+			return [ 'người viết', '' ];
+		}
+		$ads = (bool) array_intersect( $above, self::AD_PERIODS );
+		return ( $ads ? null : self::PLAIN_NAMES[ $key ] ?? null ) ?? self::NAMES[ $key ] ?? [ self::PLACES[ $key ] ?? str_replace( '_', ' ', $key ), '' ];
+	}
+
+	/**
+	 * What to call a row of a list: by what it says, not by its number.
+	 *
+	 * @param array<string,mixed> $dossier Dossier.
+	 * @param string              $path    Path of the row.
+	 * @return string '' = nothing to call it by.
+	 */
+	private static function row_name( array $dossier, string $path ): string {
+		$day  = self::at( $dossier, $path . '.day' );
+		$what = self::at( $dossier, $path . '.what' );
+		if ( is_string( $what ) && is_string( $day ) ) {
+			return ( self::NAMES[ $what ][0] ?? $what ) . ', ngày ' . self::date( $day );
+		}
+		foreach ( self::ROW_NAMES as $key ) {
+			$value = self::at( $dossier, $path . '.' . $key );
+			if ( null !== $value && '' !== (string) $value ) {
+				return ( 'reason' === $key ? 'lý do ' : '' ) . '"' . mb_strimwidth( self::date( (string) $value ), 0, 60, '…' ) . '"' . ( 'title' === $key && is_string( $day ) ? ', ngày ' . self::date( $day ) : '' );
+			}
+		}
+		return '';
+	}
+
+	/** Has this key of the dossier a name for the reader? */
+	public static function is_named( string $key ): bool {
+		return ctype_digit( $key ) || isset( self::NAMES[ $key ] ) || isset( self::PLACES[ $key ] ) || in_array( $key, self::SILENT, true );
 	}
 
 	/**

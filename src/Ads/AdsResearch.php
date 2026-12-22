@@ -427,11 +427,13 @@ final class AdsResearch {
 		if ( empty( $report['parts'] ) ) {
 			return [];
 		}
+		$sources = (array) ( $report['sources'] ?? [] );
 		return [
 			'by'      => 'Tavily Research ' . (string) ( $report['model'] ?? '' ),
 			'day'     => Time::format( (int) $report['at'], 'Y-m-d' ),
-			'note'    => 'Báo cáo nghiên cứu web: số [n] ứng với nguồn có "n" bằng số đó trong "sources"; số không có trong "sources" là nguồn plugin đã lược bớt, không phải lỗi. Chỉ là tư liệu, có thể sai hoặc cũ.',
-			'sources' => (array) ( $report['sources'] ?? [] ),
+			// Báo cáo lưu trước bản 0.22.1 chưa ghi số của từng nguồn.
+			'note'    => ( array_filter( array_column( $sources, 'n' ) ) ? 'Báo cáo nghiên cứu web: số [n] ứng với nguồn có "n" bằng số đó trong "sources"; số không có trong "sources" là nguồn plugin đã lược bớt, không phải lỗi.' : 'Báo cáo nghiên cứu web, bản cũ: không tra được số [n] trong bài là nguồn nào. Ý nào khớp tiêu đề của một nguồn trong "sources" thì ghi url đó, không khớp thì đừng dùng; không cần nhắc lại việc này.' ) . ' Chỉ là tư liệu, có thể sai hoặc cũ.',
+			'sources' => $sources,
 		] + (array) $report['parts'];
 	}
 

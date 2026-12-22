@@ -57,7 +57,7 @@ final class FraudReport {
 			$account['big']               += $typical > 0 && $row['total'] >= self::BIG * $typical ? 1 : 0;
 			$account['last']               = $row['time'];
 			$account['order_sns'][]        = $row['order_sn'];
-			$reason                        = '' !== $row['reason'] ? $row['reason'] : 'không ghi';
+			$reason                        = Queries::cancel_reason_label( $row['reason'] );
 			$account['reasons'][ $reason ] = ( $account['reasons'][ $reason ] ?? 0 ) + 1;
 			$accounts[ $id ]               = $account;
 		}

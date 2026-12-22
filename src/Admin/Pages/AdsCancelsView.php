@@ -53,7 +53,7 @@ final class AdsCancelsView {
 		echo '<div class="opl-card"><h2>Đơn bị hủy trong 90 ngày</h2><p>Đơn bị hủy mà khách đến từ quảng cáo thì Shopee vẫn tính vào doanh số quảng cáo. Biết vì sao khách hủy giúp giảm hủy, đáng tiền hơn tăng quảng cáo.</p><table class="widefat striped"><thead><tr><th>Ai hủy</th><th>Lý do</th><th class="num">Số đơn</th><th class="num">Giá trị</th></tr></thead><tbody>';
 		foreach ( $rows as $row ) {
 			$by = '' !== (string) $row['by'] ? (string) $row['by'] : 'unknown';
-			echo '<tr><td>' . esc_html( $who[ $by ] ?? $by ) . '</td><td>' . esc_html( '' !== (string) $row['reason'] ? (string) $row['reason'] : 'không ghi' ) . '</td><td class="num">' . esc_html( Money::number( (int) $row['orders'] ) ) . '</td><td class="num">' . esc_html( Money::format( (int) $row['revenue'] ) ) . '</td></tr>';
+			echo '<tr><td>' . esc_html( $who[ $by ] ?? $by ) . '</td><td>' . esc_html( Queries::cancel_reason_label( (string) $row['reason'] ) ) . '</td><td class="num">' . esc_html( Money::number( (int) $row['orders'] ) ) . '</td><td class="num">' . esc_html( Money::format( (int) $row['revenue'] ) ) . '</td></tr>';
 		}
 		echo '</tbody></table></div>';
 		$this->fraud();

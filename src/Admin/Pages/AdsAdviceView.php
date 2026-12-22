@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Ads\AdsEvidence;
 use Opalina\ShopeeSync\Ads\AdsFit;
 use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsProse;
+use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsWriter;
@@ -85,6 +86,9 @@ final class AdsAdviceView {
 		}
 		echo '<div class="opl-advice-view" data-opl-ads="' . esc_attr( wp_create_nonce( 'opl_shopee_ads_status' ) ) . '" data-report="' . (int) ( $report['id'] ?? 0 ) . '">';
 		$this->bar( $report );
+		if ( $report && AdsReport::is_outdated( $report['body'] ) ) {
+			echo '<div class="notice notice-warning inline"><p><strong>Bản phân tích này viết theo cách tính cũ.</strong> Từ bản 0.27.1, mức hòa vốn của từng món tính theo tỷ lệ đơn hủy của chính món đó, không lấy tỷ lệ chung của shop, nên nhận định và mốc ROAS trong phần chữ của AI có thể không còn đúng. Các con số plugin tính trên trang đã theo cách mới. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>';
+		}
 		$open = array_values( array_reverse( $open ) ); // Đề xuất đáng làm nhất được ghi trước.
 		$plan = new AdsPlanView( $this->plugin, $this->dossier(), $report ?? [], $open, [ $this, 'prose' ] );
 		$plan->conclusion();
@@ -433,11 +437,12 @@ final class AdsAdviceView {
 		if ( ! $rows ) {
 			return;
 		}
-		$floor = $this->dossier()['shop']['break_even_roas_at_least'] ?? null;
 		echo '<details class="opl-card opl-fits"><summary><h2>Điểm nên chạy quảng cáo theo quy tắc</h2> <span class="opl-muted">' . count( $rows ) . ' sản phẩm điểm cao nhất, plugin tự chấm, không dùng AI</span></summary>';
 		echo '<details class="opl-fit-basis"><summary>Điểm này chấm theo gì, tin được tới đâu</summary><ul class="ul-disc">';
 		echo '<li>Bắt đầu 50 điểm, cộng trừ theo từng lý do ghi ở cột "Vì sao". Không dùng AI, nên lần nào chấm cũng ra cùng kết quả.</li>';
-		echo '<li>Nặng nhất là <strong>lãi</strong> và <strong>kết quả quảng cáo đã chạy</strong> của chính sản phẩm (cộng trừ 15 đến 50 điểm): ROAS đã đạt so với ROAS hòa vốn. Chưa nhập giá vốn thì plugin so với mức hòa vốn thấp nhất của shop' . ( null !== $floor ? ' (ROAS ' . esc_html( AdsEvidence::show( $floor ) ) . ', là mức lỗ kể cả khi hàng không tốn tiền vốn)' : '' ) . '.</li>';
+		echo '<li>Nặng nhất là <strong>lãi</strong> và <strong>kết quả quảng cáo đã chạy</strong> của chính sản phẩm (cộng trừ 15 đến 50 điểm): ROAS đã đạt so với ROAS hòa vốn. Chưa có giá vốn thì plugin so với mức hòa vốn thấp nhất có thể của chính món đó, là mức lỗ kể cả khi hàng không tốn tiền vốn.</li>';
+		echo '<li>Quảng cáo cũ đã đủ số liệu để kết luận là lỗ thì điểm không quá ' . (int) AdsFit::LOSING . ', dù món đó bán chạy hay nhiều đánh giá tới đâu.</li>';
+		echo '<li>' . esc_html( AdsPage::HOW_EVEN ) . '</li>';
 		echo '<li>Nhẹ hơn: số bán 90 ngày từ mọi nguồn, đánh giá, tồn kho, tỷ lệ mua trên lượt bấm so với cả shop, trang bán trên Shopee (tên, ảnh, video, mô tả, thuộc tính).</li>';
 		echo '<li>Nhãn "nên chạy" của Shopee chỉ cộng 4 điểm, vì Shopee hưởng tiền quảng cáo.</li>';
 		echo '<li><strong>Độ tin cậy</strong>: Cao khi đã biết giá vốn và có đủ đơn để so; Vừa khi có một trong hai; Thấp khi thiếu cả hai. Nhập giá vốn ở tab Giá vốn trên trang này để điểm đáng tin hơn.</li>';

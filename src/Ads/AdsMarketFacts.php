@@ -215,7 +215,7 @@ final class AdsMarketFacts {
 			return [];
 		}
 		foreach ( [ 'conflicts', 'unknown' ] as $kind ) {
-			$lines = self::texts( $answer[ $kind ] ?? null, 6, 300 );
+			$lines = array_values( array_filter( self::texts( $answer[ $kind ] ?? null, 6, 300 ), [ self::class, 'is_about_market' ] ) );
 			if ( $lines ) {
 				$out[ $kind ] = $lines;
 			}
@@ -225,6 +225,11 @@ final class AdsMarketFacts {
 			'dropped' => $dropped,
 		];
 		return $out;
+	}
+
+	/** Lines about how the material is written down tell the owner nothing about the market. */
+	private static function is_about_market( string $line ): bool {
+		return 1 !== preg_match( '/\b(?:research|market|facts)\.|\bsources?\b|\btu_lieu\b|san_pham_cua_shop|trường\s+["“”\']?n\b/iu', $line );
 	}
 
 	/**

@@ -22,6 +22,9 @@ final class CostBook {
 
 	const MAX_AMOUNT = 100000000;
 
+	/** Nhóm mà mỗi dòng của khung là tên một sản phẩm. */
+	const BY_NAME = [ CostParts::NECKLACE, CostParts::OTHER ];
+
 	/** Tên thuộc tính của website cho loại đá và cỡ đá. */
 	const STONE_LABELS = [ 'da chu', 'loai da', 'da' ];
 	const SIZE_LABELS  = [ 'kich thuoc da', 'co da', 'size da' ];
@@ -37,6 +40,9 @@ final class CostBook {
 
 	/** @var array<string,int> Part key => website price in minor units. */
 	private $prices = [];
+
+	/** @var array<string,string> Part key => first product of the website that needs it. */
+	private $names = [];
 
 	/**
 	 * @param array<int,array<string,mixed>> $products WooCatalog::products(), each with "stone" and "stone_size".
@@ -54,6 +60,9 @@ final class CostBook {
 
 		$halves = [];
 		foreach ( $this->units() as $unit ) {
+			foreach ( array_keys( $unit['parts'] ) as $key ) {
+				$this->names[ $key ] = $this->names[ $key ] ?? $unit['name'];
+			}
 			if ( 1 !== count( $unit['parts'] ) || $unit['price'] <= 0 ) {
 				continue;
 			}
@@ -136,29 +145,27 @@ final class CostBook {
 	}
 
 	/**
-	 * The input frames: rows and columns that exist on the website, plus what was saved for pieces it no longer shows.
+	 * The input frames: rows and columns that exist on the website, plus what was saved for pieces it no longer shows and
+	 * pieces that only Shopee sells.
 	 *
+	 * @param array<string,array{name:string}> $sold Part key => a product that needs it, ShopEconomics::empty_cells().
 	 * @return array<string,array{percent:string,rows:array<string,string>,stones:array<string,string>,cells:array<string,array<string,array{key:string,value:string,price:int}>>}>
 	 *         Group => frame; cells by row and stone.
 	 */
-	public function frames(): array {
-		$names = [];
-		$keys  = [];
-		foreach ( $this->units() as $unit ) {
-			foreach ( array_keys( $unit['parts'] ) as $key ) {
-				$keys[ $key ]  = true;
-				$names[ $key ] = $names[ $key ] ?? $unit['name'];
-			}
+	public function frames( array $sold = [] ): array {
+		$names = $this->names;
+		foreach ( $sold as $key => $cell ) {
+			$names[ $key ] = $names[ $key ] ?? $cell['name'];
 		}
 		$out = [];
-		foreach ( array_keys( $keys + $this->saved['parts'] ) as $key ) {
+		foreach ( array_keys( $names + $this->saved['parts'] ) as $key ) {
 			$key = (string) $key;
 
 			[ $group, $design, $size, $stone ] = CostParts::split( $key );
 			if ( ! isset( CostParts::GROUPS[ $group ] ) ) {
 				continue;
 			}
-			$listed = in_array( $group, [ CostParts::NECKLACE, CostParts::OTHER ], true );
+			$listed = in_array( $group, self::BY_NAME, true );
 			$row    = CostParts::rank( $key ) . '|' . $design . '|' . str_pad( $size, 2, '0', STR_PAD_LEFT );
 			$cell   = [
 				'key'   => $key,
@@ -206,6 +213,33 @@ final class CostBook {
 			'how'   => implode( ' + ', $how ),
 			'exact' => $exact,
 		] : null;
+	}
+
+	/**
+	 * Parts whose cost is not known: the cells the owner has yet to fill.
+	 *
+	 * @param array<string,float> $parts CostParts::read().
+	 * @return string[] Part keys.
+	 */
+	public function empty_cells( array $parts ): array {
+		$out = [];
+		foreach ( array_keys( $parts ) as $key ) {
+			if ( null === $this->value( (string) $key )[0] ) {
+				$out[] = (string) $key;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Where the owner finds a cell on the tab "Giá vốn": its name and its frame.
+	 *
+	 * @param string $sold Product that needs it, for a piece the website does not have.
+	 */
+	public function cell_name( string $key, string $sold = '' ): string {
+		$group = CostParts::split( $key )[0];
+		$name  = in_array( $group, self::BY_NAME, true ) ? ( $this->names[ $key ] ?? $sold ) : '';
+		return '"' . ( '' !== $name ? $name : $this->parts->name( $key ) ) . '" ở khung ' . ( CostParts::GROUPS[ $group ] ?? $group );
 	}
 
 	/**

@@ -26,6 +26,9 @@ final class AdsFit {
 	/** Từ chừng này lượt bấm mới so tỷ lệ mua với cả shop. */
 	const CLICKS = 100;
 
+	/** Quảng cáo cũ đã chứng minh là lỗ thì điểm không vượt mức này, dù các mặt khác đẹp tới đâu. */
+	const LOSING = 30;
+
 	const HIGH = 'high';
 	const MID  = 'mid';
 	const LOW  = 'low';
@@ -38,8 +41,7 @@ final class AdsFit {
 
 	/**
 	 * @param array<string,mixed> $product One product of AdsDossier.
-	 * @param array<string,mixed> $shop    floor: ROAS below which the shop loses even when goods cost nothing;
-	 *                                     order_rate: orders per 100 ad clicks of the whole shop.
+	 * @param array<string,mixed> $shop    order_rate: orders per 100 ad clicks of the whole shop.
 	 * @return array{score:int,confidence:string,points:array<int,array{0:int,1:string}>}
 	 */
 	public static function score( array $product, array $shop = [] ): array {
@@ -52,23 +54,25 @@ final class AdsFit {
 		}
 		$points = [];
 		$even   = $product['break_even_roas'] ?? null;
-		$floor  = isset( $shop['floor'] ) && $shop['floor'] > 0 ? (float) $shop['floor'] : null;
+		$floor  = null === $even && ! empty( $product['break_even_roas_at_least'] ) ? (float) $product['break_even_roas_at_least'] : null;
 		$bar    = null !== $even ? (float) $even : $floor; // Chưa biết giá vốn: ít nhất phải qua mức hòa vốn khi vốn bằng 0.
-		$high   = (float) ( $product['shopee_roas']['high'] ?? 0 );
+		$high   = self::reach( $product );
+		$past   = self::real( self::past( $product ), $product );
+		$lost   = $past ? self::lost( $past, $bar, (int) ( $product['price_sold'] ?? $product['price_min'] ?? 0 ) ) : '';
 		if ( ! empty( $product['loses_without_ads'] ) ) {
 			$points[] = [ -50, 'Giá bán trừ giá vốn và phí sàn đã không còn lãi' ];
 		} elseif ( null === $even ) {
-			$points[] = [ 0, 'Chưa biết giá vốn' . ( null !== $floor ? ', tạm lấy mức hòa vốn thấp nhất của shop: ROAS ' . self::number( $floor ) : '' ) ];
+			$why      = (string) ( $product['profit_unknown'] ?? '' );
+			$points[] = [ 0, 'Chưa tính được lãi' . ( '' !== $why ? ': ' . $why : '' ) . ( null !== $floor ? '. Tạm lấy mức hòa vốn thấp nhất có thể của món này, coi như giá vốn bằng 0: ROAS ' . self::number( $floor ) : '' ) ];
 			if ( null !== $floor && $high > 0 && $floor > $high ) {
-				$points[] = [ -20, 'Mức Shopee làm được cao nhất (ROAS ' . self::number( $high ) . ') còn dưới mức hòa vốn thấp nhất của shop' ];
+				$points[] = [ -20, 'Mức Shopee làm được cao nhất (ROAS ' . self::number( $high ) . ') còn dưới mức hòa vốn thấp nhất có thể của món này' ];
 			}
 		} elseif ( $high > 0 && $even > $high * self::TOO_HIGH ) {
 			$points[] = [ -35, 'ROAS hòa vốn ' . self::number( $even ) . ' cao hơn hẳn mức Shopee làm được (' . self::number( $high ) . ')' ];
-		} elseif ( $high > 0 && $even <= (float) ( $product['shopee_roas']['mid'] ?? $high ) ) {
-			$points[] = [ 15, 'ROAS hòa vốn ' . self::number( $even ) . ' nằm trong tầm Shopee gợi ý' ];
+		} elseif ( '' === $lost && $even <= (float) ( $product['shopee_roas']['mid'] ?? $product['shopee_roas']['high'] ?? 0 ) ) {
+			$points[] = [ 15, 'ROAS hòa vốn ' . self::number( $even ) . ' nằm trong tầm Shopee gợi ý' ]; // Đã chạy và lỗ thì lời gợi ý không còn đáng tin.
 		}
 
-		$past = self::real( self::past( $product ), $product );
 		if ( $past ) {
 			$points[] = self::past_points( $past, $bar );
 			$rate     = $past['order_rate'] ?? null;
@@ -110,11 +114,54 @@ final class AdsFit {
 			$points[] = [ 4, 'Shopee gắn nhãn nên chạy (chỉ tham khảo: Shopee hưởng tiền quảng cáo)' ];
 		}
 
+		$score = 50 + (int) array_sum( array_column( $points, 0 ) );
+		if ( '' !== $lost && $score > self::LOSING ) {
+			$points[] = [ self::LOSING - $score, $lost . ': điểm không quá ' . self::LOSING . ' cho tới khi sửa được nguyên nhân' ];
+			$score    = self::LOSING;
+		}
 		return [
-			'score'      => max( 0, min( 100, 50 + (int) array_sum( array_column( $points, 0 ) ) ) ),
+			'score'      => max( 0, min( 100, $score ) ),
 			'confidence' => self::confidence( $product, $past, null !== $floor ),
 			'points'     => $points,
 		];
+	}
+
+	/**
+	 * Highest ROAS Shopee thinks this product can reach.
+	 *
+	 * @param array<string,mixed> $product Product.
+	 * @return float 0 = no limit to go by: Shopee says nothing, or the product's own ads, with enough orders, already did
+	 *               better than Shopee thinks possible.
+	 */
+	public static function reach( array $product ): float {
+		$high = (float) ( $product['shopee_roas']['high'] ?? 0 );
+		$past = $high > 0 ? self::real( self::past( $product ), $product ) : [];
+		return (int) ( $past['orders'] ?? 0 ) >= AdsDiagnosis::FULL_ORDERS && (float) ( $past['roas'] ?? 0 ) > $high ? 0.0 : $high;
+	}
+
+	/**
+	 * Did earlier ads prove that this product loses money, the error of few orders included? The same test as
+	 * AdsDiagnosis::campaign().
+	 *
+	 * @param array<string,mixed> $past  real().
+	 * @param float|null          $bar   ROAS to break even, null = unknown.
+	 * @param int                 $price Price of the product in đồng, 0 = unknown.
+	 * @return string Why, '' = not proved.
+	 */
+	private static function lost( array $past, ?float $bar, int $price ): string {
+		$orders = (int) ( $past['orders'] ?? 0 );
+		$spent  = (int) ( $past['spent'] ?? 0 );
+		if ( null === $bar || $bar <= 0 ) {
+			return '';
+		}
+		if ( 0 === $orders ) {
+			return $price > 0 && $spent >= AdsVerdict::BURN * $price / $bar ? 'Quảng cáo cũ đã tiêu gấp ' . self::number( $spent * $bar / $price ) . ' lần số tiền được phép tốn cho một đơn mà không bán được món này' : '';
+		}
+		$error = min( 1, AdsDiagnosis::SPREAD / sqrt( $orders ) );
+		if ( $orders < AdsVerdict::MIN_ORDERS || (float) ( $past['roas'] ?? 0 ) * ( 1 + $error ) >= $bar ) {
+			return '';
+		}
+		return 'Quảng cáo cũ đã đủ số liệu để kết luận là lỗ (' . $orders . ' đơn, cộng cả sai số ' . (int) round( $error * 100 ) . '% vẫn dưới mức hòa vốn ' . self::number( $bar ) . ')';
 	}
 
 	/**
