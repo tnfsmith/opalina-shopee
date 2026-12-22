@@ -89,12 +89,12 @@ final class AdsAdviceView {
 		}
 		echo '<div class="opl-advice-view" data-opl-ads="' . esc_attr( wp_create_nonce( 'opl_shopee_ads_status' ) ) . '" data-report="' . (int) ( $report['id'] ?? 0 ) . '">';
 		$this->bar( $report );
+		$this->started( $report ? AdsReport::started( $report['body'], $this->dossier() ) : [] ); // Đang tốn tiền nên báo trước.
 		if ( $report && AdsReport::is_outdated( $report['body'] ) ) {
 			echo '<div class="notice notice-warning inline"><p><strong>Bản phân tích này viết theo cách tính cũ.</strong> Từ bản 0.27.1, mức hòa vốn của từng món tính theo tỷ lệ đơn hủy của chính món đó, không lấy tỷ lệ chung của shop, nên nhận định và mốc ROAS trong phần chữ của AI có thể không còn đúng. Các con số plugin tính trên trang đã theo cách mới. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>';
 		} elseif ( $report ) {
 			$this->moved( AdsReport::moved( $report['body'], $this->dossier() ) );
 		}
-		$this->started( $report ? AdsReport::started( $report['body'], $this->dossier() ) : [] );
 		$open = array_values( array_reverse( $open ) ); // Đề xuất đáng làm nhất được ghi trước.
 		$plan = new AdsPlanView( $this->plugin, $this->dossier(), $report ?? [], $open, [ $this, 'prose' ] );
 		$plan->conclusion();
