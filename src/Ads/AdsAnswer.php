@@ -26,6 +26,23 @@ final class AdsAnswer {
 	/** Danh sách có dòng, sửa được từng dòng. */
 	const LISTS = [ 'root_causes', 'campaign_reviews', 'flagships', 'next_ads', 'audience', 'events', 'angles', 'product_reviews', 'actions' ];
 
+	/** Tên các phần, để viết cho người đọc. */
+	const PARTS = [
+		'headline'         => 'Kết luận',
+		'summary'          => 'Tóm tắt',
+		'root_causes'      => 'Gốc rễ',
+		'campaign_reviews' => 'Đánh giá chiến dịch',
+		'flagships'        => 'Sản phẩm chủ lực',
+		'next_ads'         => 'Món nên chạy',
+		'audience'         => 'Khách mục tiêu',
+		'events'           => 'Các dịp',
+		'angles'           => 'Phân tích đa chiều',
+		'product_reviews'  => 'Trang bán',
+		'market'           => 'Thị trường',
+		'strategy'         => 'Chiến lược',
+		'actions'          => 'Đề xuất',
+	];
+
 	/** Các ô chữ của một dòng. */
 	const TEXTS = [ 'problem', 'detail', 'fix', 'why', 'do', 'watch', 'lesson', 'story', 'goal', 'stop_when', 'before', 'who', 'hook', 'buys', 'worry', 'reach', 'advice', 'finding', 'action', 'listing', 'market', 'title', 'steps', 'risk' ];
 
@@ -629,6 +646,67 @@ final class AdsAnswer {
 		}
 		$out['dong'] = array_map( 'array_values', $out['dong'] );
 		return $out;
+	}
+
+	/**
+	 * The mistakes for people to read: which part, about what, without the keys of the answer.
+	 *
+	 * @param array<int,array{part:string,no:int,text:string}> $errors  errors().
+	 * @param array<string,mixed>                              $answer  Answer.
+	 * @param array<string,mixed>                              $dossier Dossier.
+	 * @return string[]
+	 */
+	public static function said( array $errors, array $answer, array $dossier ): array {
+		$out = [];
+		foreach ( $errors as $error ) {
+			$part  = $error['part'];
+			$row   = $error['no'] ? ( self::rows( $answer[ $part ] ?? null )[ $error['no'] - 1 ] ?? [] ) : [];
+			$about = self::flat( $row['title'] ?? $row['problem'] ?? $row['who'] ?? $row['name'] ?? '' );
+			if ( 'actions' !== $part ) {
+				$campaign = is_numeric( $row['campaign_id'] ?? null ) ? (int) $row['campaign_id'] : 0;
+				$item     = is_numeric( $row['item_id'] ?? null ) ? (int) $row['item_id'] : 0;
+				$about    = (string) ( $dossier['campaigns'][ $campaign ]['name'] ?? $dossier['products'][ $item ]['name'] ?? $about );
+			}
+			$out[] = ( self::PARTS[ $part ] ?? 'Phần khác' ) . ( '' !== $about ? ' "' . mb_strimwidth( $about, 0, 60, '…' ) . '"' : '' ) . ': ' . self::plain( $error['text'], $part );
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/** One mistake without the keys of the answer. */
+	public static function plain( string $text, string $part ): string {
+		$labels = [
+			'flagships' => AdsReport::READY,
+			'next_ads'  => AdsReport::DECISIONS,
+		][ $part ] ?? AdsReport::VERDICTS;
+		$label  = static function ( string $key ) use ( $labels ): string {
+			return $labels[ $key ][0] ?? $key;
+		};
+		$text   = (string) preg_replace( [ '/ \((?:campaign_id|item_id) \d+\)/', '/ \((?:pause|resume|bidding "roas"|run, fix, wait, skip)\)/', '/ trong "evidence"/' ], '', $text );
+		$text   = (string) preg_replace( '/^campaign_id \d+ /', 'Chiến dịch này ', $text );
+		$text   = (string) preg_replace( '/^item_id \d+ /', 'Sản phẩm này ', $text );
+		$text   = (string) preg_replace( '/^Đường dẫn không có trong hồ sơ: .*$/us', 'Có căn cứ trỏ tới số không tồn tại, đã bỏ.', $text );
+		$text   = (string) preg_replace_callback(
+			'/"([a-z_]+)"/',
+			static function ( array $m ) use ( $label ): string {
+				$fields = [
+					'do'       => 'việc cần làm',
+					'watch'    => 'mốc quyết định',
+					'why'      => 'lý do',
+					'check_on' => 'xem lại',
+					'from'     => 'bắt đầu',
+					'to'       => 'kết thúc',
+				];
+				return $fields[ $m[1] ] ?? '"' . $label( $m[1] ) . '"';
+			},
+			$text
+		);
+		return (string) preg_replace_callback(
+			'/Chỉ được chọn: ([a-z, ]+)\./u',
+			static function ( array $m ) use ( $label ): string {
+				return 'Chỉ được chọn: ' . implode( ', ', array_map( $label, explode( ', ', $m[1] ) ) ) . '.';
+			},
+			$text
+		);
 	}
 
 	/**

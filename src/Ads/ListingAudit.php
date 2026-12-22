@@ -27,10 +27,13 @@ final class ListingAudit {
 
 	/**
 	 * @param array<string,mixed> $raw items.raw: base and extra of Shopee.
-	 * @return array{title_length:int,images:int,has_video:bool,description_length:int,attributes:int,description_start:string,problems:string[]}
+	 * @return array{title_length:int,images:int,has_video:bool,description_length:int,attributes:int,description_start:string,problems:string[]}|null null = the page was not fetched, which says nothing about how good it is.
 	 */
-	public static function read( array $raw ): array {
-		$base        = is_array( $raw['base'] ?? null ) ? $raw['base'] : [];
+	public static function read( array $raw ): ?array {
+		$base = is_array( $raw['base'] ?? null ) ? $raw['base'] : [];
+		if ( '' === trim( (string) ( $base['item_name'] ?? '' ) ) ) {
+			return null;
+		}
 		$title       = trim( (string) ( $base['item_name'] ?? '' ) );
 		$images      = $base['image']['image_url_list'] ?? [];
 		$description = self::description( $base );

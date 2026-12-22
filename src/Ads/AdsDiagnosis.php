@@ -18,6 +18,9 @@ final class AdsDiagnosis {
 	/** Từ 05/01/2026 Shopee chỉ nhận ngân sách mỗi ngày từ chừng này, cho mọi loại chiến dịch. */
 	const MIN_BUDGET = 100000;
 
+	/** Tuần qua tiêu từ chừng này phần trăm ngân sách thì thêm tiền mới có tác dụng. */
+	const BUDGET_FULL = 80;
+
 	/** Shopee: ROAS đạt được thường bằng 80–120% ROAS mục tiêu. Đặt mục tiêu sao cho 80% của nó vẫn hòa vốn. */
 	const SAFE = 0.8;
 
@@ -397,7 +400,11 @@ final class AdsDiagnosis {
 		if ( $losing ) {
 			return [ 'stop', 'fix', 'wait' ];
 		}
-		return self::PROFIT === $result ? [ 'more', 'keep', 'fix' ] : [ 'keep', 'wait', 'fix' ];
+		if ( self::PROFIT === $result ) {
+			// Tiền đang có còn chưa tiêu hết thì thêm ngân sách chưa đổi được gì.
+			return ( $check['budget_used_percent'] ?? 100 ) < self::BUDGET_FULL ? [ 'keep', 'more', 'fix' ] : [ 'more', 'keep', 'fix' ];
+		}
+		return [ 'keep', 'wait', 'fix' ];
 	}
 
 	/**
@@ -414,8 +421,9 @@ final class AdsDiagnosis {
 		$safe    = (float) ( $check['roas_safe'] ?? 0 );
 		$even    = $safe > 0 ? $safe * self::SAFE : 0.0;
 		$even    = (float) ( $row['break_even_roas'] ?? $even );
+		$next    = max( self::MIN_BUDGET, AdviceGuard::round_budget( $budget * 1.2 ) );
 		$do      = [
-			'more'  => $budget > 0 ? 'Tăng ngân sách tối đa 20%, lên ' . self::money( AdviceGuard::round_budget( $budget * 1.2 ) ) . ' mỗi ngày.' : 'Tăng ngân sách tối đa 20%.',
+			'more'  => $budget > 0 ? 'Tăng ngân sách lên ' . self::money( $next ) . ' mỗi ngày' . ( $next > $budget * 1.21 ? ', mức thấp nhất của Shopee.' : ' (thêm tối đa 20%).' ) : 'Tăng ngân sách tối đa 20%.',
 			'keep'  => 'Giữ nguyên cài đặt' . ( $budget > 0 ? ' và ngân sách ' . self::money( $budget ) . ' mỗi ngày' : '' ) . '.',
 			'fix'   => 'Chưa thêm tiền; sửa chỗ yếu nhất trước.' . ( '' !== $weak ? ' ' . $weak : '' ),
 			'wait'  => 'Để yên, không chỉnh.' . ( ! empty( $check['missing'][0] ) ? ' ' . $check['missing'][0] : '' ),

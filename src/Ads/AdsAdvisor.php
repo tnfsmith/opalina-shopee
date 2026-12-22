@@ -563,7 +563,7 @@ final class AdsAdvisor {
 					$made['actions']
 				)
 			),
-			'rest'  => array_slice( $problems, 0, 20 ),
+			'rest'  => AdsAnswer::said( array_slice( $errors, 0, 20 ), $answer, $dossier ),
 			'notes' => array_values( (array) ( $review['notes'] ?? [] ) ),
 		];
 

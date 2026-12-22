@@ -256,6 +256,46 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertStringContainsString( 'Thiếu sản phẩm chủ lực "Mặt dây Moissanite"', $said );
 	}
 
+	public function test_mistakes_are_said_without_keys(): void {
+		$dossier                               = self::dossier();
+		$bad                                   = self::answer();
+		$bad['campaign_reviews'][1]['verdict'] = 'more';
+		$bad['campaign_reviews'][1]['do']      = '';
+		$bad['next_ads'][]                     = [ 'item_id' => 903, 'decision' => 'run', 'why' => 'Thử.', 'evidence' => [ 'products.903.gia' ] ];
+		$bad['flagships']                      = [];
+		$bad['actions']                        = [];
+		$said                                  = implode( "\n", AdsAnswer::said( AdsAnswer::errors( $bad, $dossier, array_keys( $bad ) ), $bad, $dossier ) );
+		$this->assertStringContainsString( 'Đánh giá chiến dịch "Bông tai ngọc trai": Nhận định "Thêm tiền" trái với số liệu', $said );
+		$this->assertStringContainsString( 'Chỉ được chọn: Dừng, Sửa', $said );
+		$this->assertStringContainsString( 'Thiếu việc cần làm.', $said );
+		$this->assertStringContainsString( 'Quyết định "Chạy ngay" trái với số liệu, plugin xét là "Không chạy": Hết hàng.', $said );
+		$this->assertStringContainsString( 'Có căn cứ trỏ tới số không tồn tại', $said );
+		$this->assertStringContainsString( 'Sản phẩm chủ lực: Thiếu sản phẩm chủ lực "Mặt dây Moissanite" do chủ shop chọn.', $said );
+		$this->assertDoesNotMatchRegularExpression( '/[a-z]+_[a-z]+|products\.|"(run|more|stop|do)"/', $said );
+	}
+
+	public function test_more_money_only_helps_when_the_budget_runs_out(): void {
+		$row = self::campaign( [] );
+		$this->assertSame( 'more', AdsDiagnosis::verdicts( $row, [ 'result' => 'lãi', 'budget_used_percent' => 95 ] )[0] );
+		$this->assertSame( 'keep', AdsDiagnosis::verdicts( $row, [ 'result' => 'lãi', 'budget_used_percent' => 60 ] )[0] );
+		$small = self::campaign( [ 'budget' => 50000 ] );
+		$this->assertStringContainsString( 'lên 100.000 ₫ mỗi ngày, mức thấp nhất của Shopee', AdsDiagnosis::order( 'more', $small, self::TODAY )['do'] );
+	}
+
+	public function test_a_product_not_worth_it_gets_no_new_campaign(): void {
+		$dossier = self::dossier();
+		$ask     = [ 'action' => 'create', 'item_id' => 902, 'budget' => 200000, 'roas' => 7.0 ];
+		foreach ( [ 'wait' => 'chưa nên mở: Điểm thấp.', 'fix' => '', 'run' => '' ] as $can => $problem ) {
+			$dossier['products'][902]['plan'] = [ 'can' => $can, 'reasons' => [ 'Điểm thấp.' ] ];
+			$checked                          = \Opalina\ShopeeSync\Ads\AdviceGuard::check( $ask, $dossier );
+			if ( '' !== $problem ) {
+				$this->assertStringContainsString( $problem, $checked['problem'] );
+			} else {
+				$this->assertSame( [ '', 'fix' === $can ], [ $checked['problem'], in_array( 'Nên sửa trước khi mở: Điểm thấp.', $checked['warnings'], true ) ] );
+			}
+		}
+	}
+
 	public function test_corrected_rows_go_in_only_when_better(): void {
 		$dossier                                    = self::dossier();
 		$bad                                        = self::answer();

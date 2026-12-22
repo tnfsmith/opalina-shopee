@@ -228,7 +228,12 @@ final class AdviceGuard {
 		if ( '' === $to ) {
 			$from = $today; // Shopee: không đặt ngày kết thúc thì phải bắt đầu hôm nay.
 		}
+		$plan    = (array) ( $product['plan'] ?? [] );
+		$reasons = implode( ' ', (array) ( $plan['reasons'] ?? [] ) );
 		$problem = self::unfit( $product );
+		if ( '' === $problem && in_array( $plan['can'] ?? '', [ 'wait', 'skip' ], true ) ) {
+			$problem = 'Số liệu cho thấy chưa nên mở: ' . $reasons;
+		}
 		if ( '' === $problem && ( $from < $today || ( '' !== $to && $to <= $from ) ) ) {
 			$problem = 'Ngày bắt đầu hoặc kết thúc không hợp lệ.';
 		}
@@ -243,7 +248,7 @@ final class AdviceGuard {
 		}
 		return self::answer(
 			$problem,
-			self::unknown_profit( $product ),
+			array_merge( 'fix' === ( $plan['can'] ?? '' ) ? [ 'Nên sửa trước khi mở: ' . $reasons ] : [], self::unknown_profit( $product ) ),
 			[],
 			[
 				'status'     => $from > $today ? 'scheduled' : 'ongoing',

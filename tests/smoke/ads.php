@@ -329,8 +329,13 @@ $goods = [
 	2005 => [ 'Nhẫn Citrine Thiên Nhiên 7 Li Bạc S925', 'OPL-RG-CIT-7', 1190000, 11, 15, 4.9 ],
 	2006 => [ 'Bông Tai Ngọc Trai Biển 7 Li Bạc S925', 'OPL-E3-PRL-7', 990000, 2, 1, 5.0 ],
 ];
+// Trang bán: Nhẫn Citrine đủ, Bông tai ngọc trai sơ sài, các món khác chưa lấy được chi tiết.
+$pages = [
+	2005 => [ 'item_name' => 'Nhẫn Citrine Thiên Nhiên 7 Li Bạc S925 Xi Bạch Kim Quà Sinh Nhật Tháng 11', 'image' => [ 'image_url_list' => array_fill( 0, 8, 'https://cf.shopee.vn/file/x' ) ], 'video_info' => [ [ 'video_url' => 'x' ] ], 'description' => str_repeat( 'Citrine thiên nhiên, bạc S925 xi bạch kim. ', 12 ), 'attribute_list' => array_fill( 0, 4, [ 'attribute_value_list' => [ [ 'value_id' => 1 ] ] ] ) ],
+	2006 => [ 'item_name' => $goods[2006][0], 'image' => [ 'image_url_list' => array_fill( 0, 3, 'https://cf.shopee.vn/file/x' ) ], 'description' => 'Ngọc trai biển.' ],
+];
 foreach ( $goods as $id => [ $name, $sku, $price, $stock, $reviews, $rating ] ) {
-	$wpdb->insert( $prefix . 'items', [ 'shop_id' => $shop_id, 'item_id' => $id, 'item_name' => $name, 'item_sku' => $sku, 'item_status' => 'NORMAL', 'price_min' => 100 * $price, 'price_max' => 100 * $price, 'stock_total' => $stock, 'sale' => 3 * $reviews, 'views' => 900 * $reviews, 'likes' => 8 * $reviews, 'rating_star' => $rating, 'comment_count' => $reviews, 'image_url' => 'https://cf.shopee.vn/file/' . $id ] );
+	$wpdb->insert( $prefix . 'items', [ 'shop_id' => $shop_id, 'item_id' => $id, 'item_name' => $name, 'item_sku' => $sku, 'item_status' => 'NORMAL', 'price_min' => 100 * $price, 'price_max' => 100 * $price, 'stock_total' => $stock, 'sale' => 3 * $reviews, 'views' => 900 * $reviews, 'likes' => 8 * $reviews, 'rating_star' => $rating, 'comment_count' => $reviews, 'image_url' => 'https://cf.shopee.vn/file/' . $id, 'raw' => isset( $pages[ $id ] ) ? wp_json_encode( [ 'base' => $pages[ $id ] ] ) : null ] );
 }
 for ( $i = 0; $i < 332; $i++ ) {
 	// 12 đơn cuối: bông tai bán mạnh trong chiến dịch của Shopee mấy ngày nay.
@@ -389,6 +394,8 @@ opl_smoke_is( [ true, true ], [ $dossier['shop']['break_even_roas'] > 2, $dossie
 opl_smoke_is( [ 'Moissanite', 'Ngọc trai biển', 'Đá quý thiên nhiên' ], array_values( array_intersect( [ 'Moissanite', 'Ngọc trai biển', 'Đá quý thiên nhiên' ], array_keys( $dossier['lines'] ) ) ), 'Chia theo dòng hàng của Opalina' );
 opl_smoke_is( 5.4, $dossier['products'][2003]['shopee_roas']['mid'], 'Có ROAS Shopee gợi ý' );
 opl_smoke_is( true, count( $dossier['months'] ) >= 13, 'Đơn cả shop đủ 14 tháng' );
+opl_smoke_is( [ [], 5, false ], [ $dossier['products'][2005]['listing']['problems'] ?? null, count( $dossier['products'][2006]['listing']['problems'] ?? [] ), isset( $dossier['products'][2004]['listing'] ) ], 'Trang bán chưa lấy được chi tiết thì không bị chê là thiếu' );
+opl_smoke_is( [ 'run', 'fix' ], [ $dossier['products'][2005]['plan']['can'], $dossier['products'][2006]['plan']['can'] ], 'Plugin xếp món chạy được ngay và món phải sửa trang trước' );
 opl_smoke_is( [ 'trang sức bạc nữ', 18200 ], [ $dossier['products'][2005]['search']['keywords'][0]['word'] ?? '', $dossier['products'][2005]['search']['keywords'][0]['searches'] ?? 0 ], 'Có từ khóa người mua tìm trên Shopee, từ tìm nhiều đứng đầu' );
 opl_smoke_is( [ 'lỗ', [ 'stop', 'fix' ] ], [ $dossier['campaigns'][22]['check']['result'], $dossier['campaigns'][22]['check']['verdicts'] ], 'Plugin tự kết luận chiến dịch lỗ, AI chỉ được chọn dừng hoặc sửa' );
 opl_smoke_is( [ true, true ], [ $dossier['products'][2005]['plan']['budget_suggest'] >= 100000, $dossier['products'][2005]['plan']['roas_suggest'] >= $dossier['products'][2005]['plan']['roas_break_even'] ], 'Cài đặt plugin gợi ý không dưới mức tối thiểu của Shopee và mức hòa vốn' );
@@ -551,7 +558,6 @@ opl_smoke_is( false, AdsAdvisor::run( $plugin, time() ), 'Phân tích làm từn
 $status = opl_smoke_ajax( 'ads_status', 'ads_status', [] );
 opl_smoke_is( [ true, 'Bước 2/4: Đánh giá từng chiến dịch' ], [ $status['busy'] ?? null, $status['step'] ?? '' ], 'Trang biết đang ở bước nào' );
 $run( Scheduler::H_ADS_ADVICE );
-WP_CLI::log( '    món 2005: ' . wp_json_encode( $dossier['products'][2005]['plan'] ?? null, JSON_UNESCAPED_UNICODE ) );
 opl_smoke_is( 4, count( $fake->asked ), 'Hỏi AI đúng 4 lần: rút ý từ web, đánh giá chiến dịch, lập kế hoạch, sửa chỗ sai' );
 $status = opl_smoke_ajax( 'ads_status', 'ads_status', [] );
 opl_smoke_is( [ false, true ], [ $status['busy'] ?? null, ( $status['report'] ?? 0 ) > $before_report ], 'Phân tích xong thì trang thấy báo cáo mới để tự hiện' );
@@ -581,8 +587,10 @@ opl_smoke_has( 'Tăng ngân sách lên 120.000 ₫.', $html, 'Chiến dịch b�
 opl_smoke_has( 'opl-who opl-who--rule', $html, 'Chiến dịch AI vẫn bỏ sót thì plugin kết luận từ số liệu' );
 opl_smoke_has( 'AI không viết về chiến dịch này', $html, 'Nói rõ dòng nào không phải của AI' );
 opl_smoke_has( 'Mỗi đơn tốn', $html, 'Có chi phí mỗi đơn so với mức cho phép' );
-opl_smoke_has( 'Còn thiếu để kết luận chắc', $html, 'Nói rõ số liệu còn thiếu gì' );
+opl_smoke_has( 'Số liệu đủ</span>', $html, 'Nói rõ số liệu đã đủ hay chưa' );
 opl_smoke_has( 'Đối chiếu câu trả lời của AI', $html, 'Có kết quả đối chiếu' );
+preg_match_all( '/(?:campaign|item)_id|campaign_reviews|next_ads|root_causes|"(?:run|fix|wait|skip|stop|more|keep)"/', html_entity_decode( wp_strip_all_tags( $html ) ), $keys );
+opl_smoke_is( [], array_values( array_unique( $keys[0] ) ), 'Trang không để lọt chữ kỹ thuật' );
 opl_smoke_has( 'Lịch việc theo ngày', $html, 'Có lịch việc theo ngày' );
 opl_smoke_has( 'Shop đã chọn', $html, 'Có phần xét sản phẩm chủ lực' );
 opl_smoke_has( 'Có đơn đều từ quảng cáo mà ROAS trên hòa vốn.', $html, 'Món chủ lực có mốc sau 30 ngày' );

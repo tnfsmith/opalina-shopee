@@ -593,6 +593,7 @@ final class AdsAdviceTest extends TestCase {
 		);
 		$this->assertSame( [ 'tên ngắn (8 ký tự, Shopee cho tới 120)', 'ít ảnh (2/9)', 'chưa có video', 'mô tả ngắn (3 ký tự)', 'thiếu thuộc tính (0 mục có giá trị)' ], $thin['problems'] );
 		$this->assertSame( 'Đẹp', $thin['description_start'] );
+		$this->assertNull( ListingAudit::read( [] ), 'Chưa lấy được chi tiết thì không phải là trang sơ sài.' );
 	}
 
 	public function test_a_long_dossier_is_shortened_to_fit(): void {

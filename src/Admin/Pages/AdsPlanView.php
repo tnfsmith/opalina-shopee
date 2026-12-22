@@ -204,7 +204,7 @@ final class AdsPlanView {
 			return esc_html( $out ? implode( ' · ', $out ) : '—' );
 		};
 		echo '<div class="opl-kpis opl-score">';
-		Html::kpi( 'Ngân sách quảng cáo mỗi ngày', esc_html( AdsEvidence::show( $now, '₫' ) . ( $after !== $now ? ' → ' . AdsEvidence::show( $after, '₫' ) : '' ) ), $after !== $now ? 'Bên phải là khi duyệt hết các đề xuất đang chờ' : 'Tổng ngân sách các chiến dịch đang chạy' );
+		Html::kpi( 'Ngân sách quảng cáo mỗi ngày', esc_html( $after !== $now ? AdsEvidence::show( $now ) . ' → ' . AdsEvidence::show( $after, '₫' ) : AdsEvidence::show( $now, '₫' ) ), $after !== $now ? 'Bên phải là khi duyệt hết các đề xuất đang chờ' : 'Tổng ngân sách các chiến dịch đang chạy' );
 		if ( $standing['count'] > 0 ) {
 			Html::kpi( $standing['count'] . ' chiến dịch đang mở', $count( $standing['result'] ), 'Plugin tính, đã xét sai số khi còn ít đơn' );
 			Html::kpi( 'Số liệu để đánh giá', $count( $standing['data'] ), 'Đủ là từ ' . AdsDiagnosis::FULL_ORDERS . ' đơn, ' . AdsDiagnosis::CLICKS . ' lượt bấm, cài đặt ổn định và có giá vốn' );

@@ -537,7 +537,7 @@ final class AdsReport {
 					$entry['to'] = '';
 			}
 			if ( 'from' !== $field && 'to' !== $field ) {
-				$entry['fixed'][] = $text;
+				$entry['fixed'][] = AdsAnswer::plain( $text, 'next_ads' );
 			}
 		}
 		if ( 'skip' !== $entry['decision'] && ! empty( $plan['roas_break_even'] ) ) {
