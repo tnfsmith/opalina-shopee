@@ -261,7 +261,7 @@ final class AdsActions extends FormHandler {
 		if ( ! $kept ) {
 			$this->back_to( 'success', 'Đã bỏ chọn sản phẩm chủ lực. AI sẽ tự đề xuất món nên làm chủ lực.', self::advice_url() );
 		}
-		$this->back_to( 'success', 'Đã lưu ' . count( $kept ) . ' sản phẩm chủ lực.' . ( count( $asked ) > count( $kept ) ? ' Chỉ giữ ' . AdsFocus::MAX . ' món đầu.' : '' ) . ' Bấm Phân tích ngay để AI xét lại theo lựa chọn này.', self::advice_url() );
+		$this->back_to( 'success', 'Đã lưu ' . count( $kept ) . ' sản phẩm chủ lực.' . ( count( $known ) > count( $kept ) ? ' Chỉ giữ ' . AdsFocus::MAX . ' món đầu.' : '' ) . ' Bấm Phân tích ngay để AI xét lại theo lựa chọn này.', self::advice_url() );
 	}
 
 	/** Files from Kênh Marketing, or forget one of them. */

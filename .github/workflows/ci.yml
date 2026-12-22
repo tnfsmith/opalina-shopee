@@ -127,17 +127,18 @@ jobs:
           DIR="$RUNNER_TEMP/wp/wp-content/plugins/opalina-shopee-sync"
           rm -rf "$DIR" && mkdir "$DIR" && git archive HEAD | tar -x -C "$DIR"
           mkdir -p "$OPL_SMOKE_PAGES"
+          (cd "$RUNNER_TEMP/wp" && cp --parents -r wp-admin/css wp-includes/css wp-includes/fonts "$OPL_SMOKE_PAGES")
+          cp -r "$DIR/assets" "$OPL_SMOKE_PAGES/plugin"
           wp eval-file tests/smoke/stock.php --path="$RUNNER_TEMP/wp"
           wp eval-file tests/smoke/catalog.php --path="$RUNNER_TEMP/wp"
           wp eval-file tests/smoke/pricelist.php --user=1 --path="$RUNNER_TEMP/wp" > "$OPL_SMOKE_PAGES/bang-gia.xlsx"
           wp eval-file tests/smoke/pricelist.php full --user=1 --path="$RUNNER_TEMP/wp" > "$OPL_SMOKE_PAGES/bang-gia-nang-cao.xlsx"
           python3 tests/smoke/pricelist-check.py "$OPL_SMOKE_PAGES/bang-gia.xlsx" "$OPL_SMOKE_PAGES/bang-gia-nang-cao.xlsx"
           wp eval-file tests/smoke/ads.php --path="$RUNNER_TEMP/wp"
-          cd "$RUNNER_TEMP/wp" && cp --parents -r wp-admin/css wp-includes/css wp-includes/fonts "$OPL_SMOKE_PAGES"
-          cp -r "$DIR/assets" "$OPL_SMOKE_PAGES/plugin"
         env:
           OPL_SMOKE_PAGES: ${{ runner.temp }}/pages
       - name: Keep the admin pages, to look at them in a browser
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: trang-quan-tri

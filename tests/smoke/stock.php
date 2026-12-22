@@ -347,4 +347,4 @@ opl_smoke_is( true, false !== strpos( $html, 'Cập nhật plugin' ) && false !=
 
 opl_smoke_is( [], $shop->unknown, 'Không gọi API Shopee nào khác' );
 opl_smoke_no_errors();
-WP_CLI::success( 'Đồng bộ tồn kho chạy đúng trên WordPress + WooCommerce thật.' );
+opl_smoke_done( 'Đồng bộ tồn kho chạy đúng trên WordPress + WooCommerce thật.' );

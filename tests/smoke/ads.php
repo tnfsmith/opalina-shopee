@@ -551,6 +551,7 @@ opl_smoke_is( false, AdsAdvisor::run( $plugin, time() ), 'Phân tích làm từn
 $status = opl_smoke_ajax( 'ads_status', 'ads_status', [] );
 opl_smoke_is( [ true, 'Bước 2/4: Đánh giá từng chiến dịch' ], [ $status['busy'] ?? null, $status['step'] ?? '' ], 'Trang biết đang ở bước nào' );
 $run( Scheduler::H_ADS_ADVICE );
+WP_CLI::log( '    món 2005: ' . wp_json_encode( $dossier['products'][2005]['plan'] ?? null, JSON_UNESCAPED_UNICODE ) );
 opl_smoke_is( 4, count( $fake->asked ), 'Hỏi AI đúng 4 lần: rút ý từ web, đánh giá chiến dịch, lập kế hoạch, sửa chỗ sai' );
 $status = opl_smoke_ajax( 'ads_status', 'ads_status', [] );
 opl_smoke_is( [ false, true ], [ $status['busy'] ?? null, ( $status['report'] ?? 0 ) > $before_report ], 'Phân tích xong thì trang thấy báo cáo mới để tự hiện' );
@@ -875,4 +876,4 @@ opl_smoke_post( 'agent_token', [ 'op' => 'revoke' ] );
 opl_smoke_is( 401, opl_smoke_mcp( $key, [ 'id' => 1, 'method' => 'ping' ] )->get_status(), 'Thu hồi khóa thì agent hết đọc được' );
 opl_smoke_is( [], array_values( array_unique( $fake->unknown ) ), 'Không gọi API Shopee nào khác' );
 opl_smoke_no_errors();
-WP_CLI::success( 'Đề xuất quảng cáo chạy đúng trên WordPress + WooCommerce thật.' );
+opl_smoke_done( 'Đề xuất quảng cáo chạy đúng trên WordPress + WooCommerce thật.' );
