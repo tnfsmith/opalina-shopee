@@ -219,6 +219,7 @@ $draft        = opl_smoke_sync( $plugin, 900 );
 $fake->writes = [];
 opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, [ 'go' => 'agree' ] ) );
 opl_smoke_is( [ DraftRepository::DONE, [], true ], [ $drafts->get( 1, (int) $draft['id'] )['state'], $fake->writes, $state( 900 )['ok'] ], 'Bấm "Hai bên đã đúng" thì không ghi gì và hết bị nhắc' );
+opl_smoke_has( 'Mô tả đã duyệt', opl_smoke_page( $page, $list + [ 's' => '900' ] ), 'Hai bài khác chữ đã duyệt thì không gọi là giống nhau' );
 $fake->items[900]['base']['description'] .= ' Thêm một câu.';
 ( new ProductSync( $plugin->context() ) )->process( [ 900 ] );
 opl_smoke_is( ContentSync::DIFFER, $state( 900 )['text'], 'Một bên sửa bài thì nhắc lại' );

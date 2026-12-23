@@ -497,7 +497,7 @@ Plugin đưa được gì lên Shopee, còn thiếu gì và vì sao: `docs/API-S
 5. **Tên**, **Video**: chỉ ghi khi sửa hoặc đánh dấu.
 6. Bấm **Lưu và kiểm tra lại**, đọc các mục nhắc, rồi **Đồng bộ các phần đã chọn**.
 
-Hai bên khác chữ nhưng đều đúng thì bấm **Hai bên đã đúng, không ghi gì**. Sản phẩm sẽ hiện lại khi một bên thay đổi.
+Hai bên khác chữ nhưng đều đúng thì bấm **Hai bên đã đúng, không ghi gì**. Danh sách khi đó ghi **đã duyệt** kèm chỗ còn khác. Sản phẩm sẽ hiện lại khi một bên thay đổi.
 
 **Chạy thử:** làm một sản phẩm bán chậm trước, mở xem trên Shopee và trên website, bấm thử **Khôi phục như trước lần ghi này**, rồi mới làm các sản phẩm khác.
 

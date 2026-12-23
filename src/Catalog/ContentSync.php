@@ -177,9 +177,10 @@ final class ContentSync {
 	 * @param array<int,array<string,mixed>>    $own      PictureLooks::woo().
 	 * @param array<string,int[]>               $files    ShopeeMedia::files().
 	 * @param array<string,string>              $agreed   Prints of the last time the owner made both sides the same.
-	 * @return array{images:string,only_shopee:int,only_woo:int,small:int,tiny:int,text:string,alike:int,video:string,agreed:bool,ok:bool}
+	 * @return array{images:string,only_shopee:int,only_woo:int,small:int,tiny:int,text:string,alike:int,video:string,agreed:string[],ok:bool}
 	 *         images: SAME, ORDER, DIFFER or WAIT (not looked at yet); text: SAME, DIFFER or BUNDLE; video: '' (neither has
-	 *         one), SAME, or the only side that has one (shopee|woo); small and tiny: Shopee pictures below the standard.
+	 *         one), SAME, or the only side that has one (shopee|woo); small and tiny: Shopee pictures below the standard;
+	 *         agreed: what counts as SAME only because the owner said so (images, text).
 	 */
 	public static function state( array $shopee, array $products, array $looks, array $own, array $files, array $agreed = [] ): array {
 		$main   = $products[0];
@@ -208,12 +209,14 @@ final class ContentSync {
 		$held = static function ( string $part ) use ( $now, $agreed ): bool {
 			return ( $agreed[ 'shopee_' . $part ] ?? '' ) === $now[ 'shopee_' . $part ] && ( $agreed[ 'woo_' . $part ] ?? '' ) === $now[ 'woo_' . $part ];
 		};
-		$both = $agreed && $held( 'images' ) && $held( 'text' ) && $held( 'video' );
-		if ( $agreed && $held( 'images' ) ) {
+		$kept = [];
+		if ( $agreed && self::SAME !== $images && $held( 'images' ) ) {
 			$images = self::SAME;
+			$kept[] = 'images';
 		}
 		if ( $agreed && self::DIFFER === $text && $held( 'text' ) ) {
-			$text = self::SAME;
+			$text   = self::SAME;
+			$kept[] = 'text';
 		}
 		$has_video = array_filter( array_column( $products, 'videos' ) );
 		$video     = $shopee['video'] ? ( $has_video ? self::SAME : 'shopee' ) : ( $has_video ? 'woo' : '' );
@@ -226,7 +229,7 @@ final class ContentSync {
 			'text'        => $text,
 			'alike'       => (int) round( 100 * $alike ),
 			'video'       => $video,
-			'agreed'      => $both,
+			'agreed'      => $kept,
 			'ok'          => self::SAME === $images && self::DIFFER !== $text && ( in_array( $video, [ '', self::SAME ], true ) || ( $agreed && $held( 'video' ) ) ),
 		];
 	}

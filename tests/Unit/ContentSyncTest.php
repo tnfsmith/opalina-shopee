@@ -162,7 +162,9 @@ final class ContentSyncTest extends TestCase {
 		$looks  = [ 'a' => 'A', 'b' => 'B' ];
 		$this->assertFalse( self::state( $looks, [ 14 => 'D', 11 => 'A' ], $text )['ok'] );
 		$state = self::state( $looks, [ 14 => 'D', 11 => 'A' ], $text, [], $agreed );
-		$this->assertSame( [ true, true, ContentSync::SAME, ContentSync::SAME ], [ $state['ok'], $state['agreed'], $state['images'], $state['text'] ] );
+		$this->assertSame( [ true, [ 'images', 'text' ], ContentSync::SAME, ContentSync::SAME ], [ $state['ok'], $state['agreed'], $state['images'], $state['text'] ] );
+		$same = self::state( [ 'a' => 'A' ], [ 11 => 'A' ], [], [], ContentSync::prints( ContentSync::shopee( self::base( [ 'a' ] ) ), self::woo( [ 11 ] ) ) );
+		$this->assertSame( [ true, [] ], [ $same['ok'], $same['agreed'] ], 'Giống thật thì không gọi là đã duyệt.' );
 		$this->assertFalse( self::state( $looks, [ 14 => 'D', 11 => 'A', 15 => 'E' ], $text, [], $agreed )['ok'], 'Website thêm ảnh.' );
 		$this->assertFalse( self::state( $looks, [ 14 => 'D', 11 => 'A' ], [ 'description' => 'Bài vừa sửa trên Shopee.' ], [], $agreed )['ok'], 'Shopee sửa bài.' );
 	}

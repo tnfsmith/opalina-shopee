@@ -212,15 +212,16 @@ final class CatalogContent {
 	 * @param array<string,mixed> $state ContentSync::state().
 	 */
 	public static function verdict( array $state ): void {
+		$apart = implode( ', ', array_filter( [ $state['only_shopee'] ? $state['only_shopee'] . ' ảnh chỉ có trên Shopee' : '', $state['only_woo'] ? $state['only_woo'] . ' ảnh chỉ có trên website' : '' ] ) );
 		$lines = [
 			[
-				ContentSync::SAME   => [ 'Ảnh giống nhau', 'ok', '' ],
+				ContentSync::SAME   => in_array( 'images', $state['agreed'], true ) ? [ 'Ảnh đã duyệt', 'ok', '' !== $apart ? $apart : 'khác thứ tự' ] : [ 'Ảnh giống nhau', 'ok', '' ],
 				ContentSync::ORDER  => [ 'Khác thứ tự ảnh', 'warn', '' ],
-				ContentSync::DIFFER => [ 'Ảnh khác nhau', 'warn', implode( ', ', array_filter( [ $state['only_shopee'] ? $state['only_shopee'] . ' ảnh chỉ có trên Shopee' : '', $state['only_woo'] ? $state['only_woo'] . ' ảnh chỉ có trên website' : '' ] ) ) ],
+				ContentSync::DIFFER => [ 'Ảnh khác nhau', 'warn', $apart ],
 				ContentSync::WAIT   => [ 'Đang chờ so ảnh', 'info', '' ],
 			][ $state['images'] ],
 			[
-				ContentSync::SAME   => [ 'Mô tả giống nhau', 'ok', $state['agreed'] ? 'đã duyệt' : '' ],
+				ContentSync::SAME   => in_array( 'text', $state['agreed'], true ) ? [ 'Mô tả đã duyệt', 'ok', 'giống ' . $state['alike'] . '%' ] : [ 'Mô tả giống nhau', 'ok', '' ],
 				ContentSync::DIFFER => [ 'Mô tả khác nhau', 'warn', 'giống ' . $state['alike'] . '%' ],
 				ContentSync::BUNDLE => [ 'Không so mô tả', 'muted', 'một bài Shopee bán nhiều sản phẩm website' ],
 			][ $state['text'] ],
