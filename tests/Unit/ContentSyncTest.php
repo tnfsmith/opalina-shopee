@@ -374,6 +374,21 @@ final class ContentSyncTest extends TestCase {
 		$this->assertSame( [ 'Citrine' ], Kinds::missing( $units( [ 'OPL-1' => 'Thạch anh tím', 'OPL-2' => 'Thạch anh vàng', 'OPL-3' => 'Topaz xanh' ] ), $web( 'Nhẫn Amethyst', [ 'OPL-3' => 'Cỡ 12' ] ) ), 'SKU đã khớp thì là có.' );
 	}
 
+	/** Nhẫn Citrine trên Shopee mang SKU của nhẫn Amethyst: không được đề xuất đưa ảnh, bài, video của món này sang món kia. */
+	public function test_products_without_a_common_photo_may_be_linked_by_mistake(): void {
+		$video = [ [ 'video_url' => 'https://cvf.shopee.vn/file/vid1', 'duration' => 21 ] ];
+		foreach ( [ 'auto', 'shopee', 'woo', 'both' ] as $prefer ) {
+			$data = self::plan( [ 'c' => 'C', 'd' => 'D' ], [ 11 => 'A', 12 => 'B' ], [ 'video_info' => $video, 'description' => 'Nhẫn citrine.' ], [], [], $prefer );
+			$this->assertSame( ContentSync::ODD, $data['state']['images'], $prefer );
+			$this->assertSame( [ false, false, false, false, false, false ], [ $data['to_shopee'], $data['to_woo'], $data['texts']['shopee']['on'], $data['texts']['woo']['on'], $data['video']['to_shopee'], $data['video']['to_woo'] ], $prefer );
+			$this->assertStringContainsString( 'có thể SKU đang ghép nhầm', self::said( $data ) );
+		}
+		$this->assertTrue( ContentCompare::is( $data['state'], 'odd' ) && ! ContentCompare::is( $data['state'], 'images' ) && ContentCompare::is( $data['state'], 'todo' ) );
+		$this->assertSame( ContentSync::DIFFER, self::state( [ 'c' => 'C' ], [ 11 => 'A', 12 => 'B' ] )['images'], 'Một tấm thì chưa đủ để nghi.' );
+		$this->assertSame( ContentSync::DIFFER, self::state( [ 'c' => 'C', 'a' => 'a' ], [ 11 => 'A', 12 => 'B' ] )['images'], 'Chung một ảnh, dù khác khung, là cùng một món.' );
+		$this->assertSame( ContentSync::WIDE, self::state( [ 'c' => 'C', 'd' => 'D' ], [ 11 => 'A', 12 => 'B' ], [], [], [], [ 'Citrine' ] )['images'] );
+	}
+
 	/** Bản so sánh soạn bằng 0.29.0 có thể nhầm ảnh: mở được, nhưng phải so lại mới ghi. */
 	public function test_an_old_comparison_must_be_made_again(): void {
 		$data = self::plan( [ 'a' => 'A', 'c' => 'C' ], [ 11 => 'A' ] );

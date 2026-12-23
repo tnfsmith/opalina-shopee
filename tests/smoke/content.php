@@ -146,7 +146,7 @@ opl_smoke_is( $before, array_column( ( new ContentCompare( 1 ) )->states(), 'sta
 opl_smoke_has( 'Mô tả khác nhau', $html, 'Một bên sửa bài thì báo lại' );
 opl_smoke_has( 'value="sync:item:900"', $html, 'Có nút So và đồng bộ' );
 opl_smoke_has( 'src="https://cf.shopee.vn/file/d_tn"', $html, 'Bảng dùng ảnh nhỏ của Shopee' );
-foreach ( [ 'todo', 'images', 'wide', 'text', 'poor', 'video', 'ok' ] as $show ) {
+foreach ( [ 'todo', 'images', 'odd', 'wide', 'text', 'poor', 'video', 'ok' ] as $show ) {
 	opl_smoke_page( $page, $list + [ 'show' => $show ] );
 }
 opl_smoke_has( 'Không có sản phẩm nào khớp bộ lọc', opl_smoke_page( $page, $list + [ 's' => 'khong co gi' ] ), 'Tìm không thấy thì nói rõ' );
@@ -365,6 +365,27 @@ opl_smoke_has( '<option value="shopee" selected=\'selected\'>Bộ ảnh Shopee</
 opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'again' ] );
 $draft = opl_smoke_sync( $plugin, 900 );
 opl_smoke_is( [ 'shopee', false, true ], [ $draft['data']['lead'], $draft['data']['to_shopee'], $draft['data']['to_woo'] ], 'Bộ ảnh chuẩn được chọn sẵn, vẫn chờ duyệt' );
+
+/* Hai bên không chung ảnh nào: có thể SKU ghép nhầm hai món khác nhau. */
+
+$framed = $fake->items[900]['base']['image'];
+foreach ( [ 'mon1', 'mon2' ] as $id ) {
+	$fake->files[ $id ] = opl_smoke_photo( $id, 1200 );
+}
+$fake->items[900]['base']['image'] = Opl_Smoke_Catalog::images( [ 'mon1', 'mon2' ] );
+( new ProductSync( $plugin->context() ) )->process( [ 900 ] );
+do_action( Scheduler::H_CATALOG );
+opl_smoke_is( ContentSync::ODD, $state( 900 )['images'], 'Không chung ảnh nào thì nghi ghép nhầm' );
+opl_smoke_has( 'hai bên không chung ảnh nào, xem lại SKU', opl_smoke_page( $page, $list + [ 'show' => 'odd' ] ), 'Bảng nhắc xem lại SKU' );
+opl_smoke_has( 'có thể ghép nhầm SKU', opl_smoke_page( $page, [ 'view' => 'standard' ] ), 'Trang kiểm tra cấu hình báo SKU có thể ghép nhầm' );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'again' ] );
+$draft = opl_smoke_sync( $plugin, 900 );
+opl_smoke_is( [ false, false, false, false, false ], [ $draft['data']['to_shopee'], $draft['data']['to_woo'], $draft['data']['texts']['shopee']['on'], $draft['data']['texts']['woo']['on'], $draft['data']['video']['to_woo'] ], 'Nghi ghép nhầm thì không chọn sẵn gì, kể cả khi đã đặt bộ ảnh chuẩn' );
+opl_smoke_has( 'có thể SKU đang ghép nhầm', opl_smoke_page( $page, $link ), 'Trang so sánh nói tên hai món đang ghép' );
+$fake->items[900]['base']['image'] = $framed;
+( new ProductSync( $plugin->context() ) )->process( [ 900 ] );
+do_action( Scheduler::H_CATALOG );
+opl_smoke_is( ContentSync::FRAME, $state( 900 )['images'], 'Sửa lại đúng món thì hết báo' );
 
 /* Bài Shopee bán thêm loại đá website chưa ghép: không đổ hết vào một sản phẩm. */
 

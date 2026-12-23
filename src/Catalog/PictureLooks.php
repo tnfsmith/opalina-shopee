@@ -24,7 +24,7 @@ final class PictureLooks {
 	const OLD_META = '_opl_shopee_look';
 
 	/** Đổi cách tính thì tăng số này để tính lại. */
-	const VERSION = 2;
+	const VERSION = 3;
 
 	/** Ảnh không tải được thì sau chừng này giây mới thử lại. */
 	const RETRY = DAY_IN_SECONDS;
