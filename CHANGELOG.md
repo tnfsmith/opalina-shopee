@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.29.2] – chờ phát hành
+
+### Fixed
+
+- **Cập nhật từ 0.29.0 lên 0.29.1 trong cùng ngày thì mọi ảnh Shopee bị coi là không đọc được cho tới hôm sau**, nên bảng Ảnh và bài đăng báo hai bên khác hẳn nhau. Nay ảnh do phiên bản cũ ghi lại được xem lại ngay sau khi cập nhật.
+- Ảnh không đọc được nay ghi rõ **không đọc được nên chưa so**, không còn bị hiểu là bên kia thiếu ảnh.
+
 ## [0.29.1] – beta
 
 Sửa phần nhận diện ảnh của 0.29.0 sau khi chạy với ảnh thật của shop, và không để ảnh của loại đá này lọt vào sản phẩm khác.

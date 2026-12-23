@@ -159,6 +159,8 @@ final class ContentSyncTest extends TestCase {
 		$this->assertSame( ContentSync::SAME, ContentSync::state( $shopee, [ self::woo( [ 11 ] ) ], [], [], [ 'a' => [ 11 ] ], self::match() )['images'] );
 		$this->assertSame( [], ContentSync::pairs( [ 'a' ], [ 11 ], [ 'a' => self::look( 'A' ) ], [ 11 => self::look( 'K' ) ], [ 'a' => [ 11 ] ], self::match() ) );
 		$this->assertSame( ContentSync::WAIT, self::state( [ 'a' => '?' ], [ 11 => 'A' ] )['images'], 'Đã xem nhưng chưa so với nhau.' );
+		$state = ContentSync::state( ContentSync::shopee( self::base( [ 'a', 'b' ] ) ), [ self::woo( [ 11, 12 ] ) ], [ 'a' => self::look( 'A' ), 'b' => [] ], [ 11 => self::look( 'A' ), 12 => [] ], [], self::match() );
+		$this->assertSame( [ ContentSync::DIFFER, 2 ], [ $state['images'], $state['unread'] ], 'Ảnh hỏng thì nói là không đọc được, không nói là bên kia thiếu.' );
 		$this->assertSame( 3, self::state( [ 'a' => 'A' ], array_combine( range( 1, 12 ), str_split( 'ABCDEFGHIJKL' ) ) )['only_woo'] - 8, 'Đếm đủ mọi ảnh thiếu, không chỉ 9 ảnh đầu.' );
 	}
 

@@ -224,7 +224,7 @@ final class CatalogContent {
 	 */
 	public static function verdict( array $state ): void {
 		$framed = ! empty( $state['framed'] ) ? $state['framed'] . ' ảnh trùng nhưng khác khung' : '';
-		$apart  = implode( ', ', array_filter( [ $state['only_shopee'] ? $state['only_shopee'] . ' ảnh chỉ có trên Shopee' : '', $state['only_woo'] ? $state['only_woo'] . ' ảnh chỉ có trên website' : '', $framed ] ) );
+		$apart  = implode( ', ', array_filter( [ $state['only_shopee'] ? $state['only_shopee'] . ' ảnh chỉ có trên Shopee' : '', $state['only_woo'] ? $state['only_woo'] . ' ảnh chỉ có trên website' : '', $framed, ! empty( $state['unread'] ) ? $state['unread'] . ' ảnh không đọc được nên chưa so' : '' ] ) );
 		$lines  = [
 			[
 				ContentSync::SAME   => in_array( 'images', $state['agreed'], true ) ? [ 'Ảnh đã duyệt', 'ok', '' !== $apart ? $apart : 'khác thứ tự' ] : [ 'Ảnh giống nhau', 'ok', '' ],

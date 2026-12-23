@@ -12,8 +12,10 @@ use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Catalog\PictureLooks;
 use Opalina\ShopeeSync\Catalog\ShopeeMedia;
 use Opalina\ShopeeSync\Catalog\ShopeeVideo;
+use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Sync\ProductSync;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -123,6 +125,24 @@ do_action( Scheduler::H_CATALOG );
 $html = opl_smoke_page( $page, $list );
 opl_smoke_is( [ 'pictures' => 0, 'products' => 0 ], ( new ContentCompare( 1 ) )->pending(), 'Một lượt nền xem và so hết ảnh' );
 opl_smoke_has( '1 ảnh chỉ có trên Shopee, 2 ảnh chỉ có trên website', $html, 'Nói đúng ảnh nào thiếu ở bên nào' );
+
+/* Cập nhật plugin trong ngày: bản ghi ảnh của phiên bản cũ phải được xem lại ngay, không phải coi như ảnh hỏng rồi chờ một ngày. */
+
+$seen_table = Tables::name( 'pictures' );
+$pictures   = [];
+foreach ( ( new ContentCompare( 1 ) )->rows() as $row ) {
+	$pictures = array_merge( $pictures, array_column( $row['shopee']['images'], 'image' ), array_map( 'intval', ContentSync::attachments( $row['products'] ) ) );
+}
+$before = array_column( ( new ContentCompare( 1 ) )->states(), 'state' );
+$GLOBALS['wpdb']->query( "UPDATE {$seen_table} SET look = REPLACE( look, '\"v\":" . PictureLooks::VERSION . ",', '\"v\":" . ( PictureLooks::VERSION - 1 ) . ",' )" );
+opl_smoke_is( count( array_unique( $pictures ) ), ( new ContentCompare( 1 ) )->pending()['pictures'], 'Bản ghi của phiên bản cũ thì xem lại mọi ảnh' );
+do_action( Scheduler::H_CATALOG );
+opl_smoke_is( [ [ 'pictures' => 0, 'products' => 0 ], $before ], [ ( new ContentCompare( 1 ) )->pending(), array_column( ( new ContentCompare( 1 ) )->states(), 'state' ) ], 'Xem lại xong thì kết quả như trước' );
+$GLOBALS['wpdb']->query( "UPDATE {$seen_table} SET look = '' WHERE image_id = 'd'" );
+opl_smoke_has( '1 ảnh không đọc được nên chưa so', opl_smoke_page( $page, $list ), 'Ảnh hỏng thì nói rõ là không đọc được' );
+$GLOBALS['wpdb']->query( "UPDATE {$seen_table} SET seen_at = 0 WHERE image_id = 'd'" );
+do_action( Scheduler::H_CATALOG );
+opl_smoke_is( $before, array_column( ( new ContentCompare( 1 ) )->states(), 'state' ), 'Qua một ngày thì thử lại ảnh hỏng' );
 opl_smoke_has( 'Mô tả khác nhau', $html, 'Một bên sửa bài thì báo lại' );
 opl_smoke_has( 'value="sync:item:900"', $html, 'Có nút So và đồng bộ' );
 opl_smoke_has( 'src="https://cf.shopee.vn/file/d_tn"', $html, 'Bảng dùng ảnh nhỏ của Shopee' );

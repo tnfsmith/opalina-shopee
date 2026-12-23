@@ -36,7 +36,8 @@ final class PictureLooks {
 
 	/**
 	 * @param string[] $ids image_id column.
-	 * @return array<string,array{look:array<string,mixed>|null,seen_at:int}> look null = not of this version, or unreadable.
+	 * @return array<string,array{look:array<string,mixed>|null,old:bool,seen_at:int}> look null = unreadable, or old: kept by
+	 *         another version of the plugin.
 	 */
 	private static function read( array $ids ): array {
 		global $wpdb;
@@ -48,6 +49,7 @@ final class PictureLooks {
 				$look                             = json_decode( (string) $row['look'], true );
 				$out[ (string) $row['image_id'] ] = [
 					'look'    => is_array( $look ) && self::VERSION === ( $look['v'] ?? 0 ) ? $look : null,
+					'old'     => is_array( $look ) && self::VERSION !== ( $look['v'] ?? 0 ),
 					'seen_at' => (int) $row['seen_at'],
 				];
 			}
@@ -77,7 +79,7 @@ final class PictureLooks {
 		foreach ( self::read( $image_ids ) as $id => $row ) {
 			if ( null !== $row['look'] ) {
 				$out[ $id ] = $row['look'];
-			} elseif ( $row['seen_at'] > time() - self::RETRY ) {
+			} elseif ( ! $row['old'] && $row['seen_at'] > time() - self::RETRY ) { // Bản ghi cũ không phải là ảnh hỏng: xem lại ngay.
 				$out[ $id ] = [];
 			}
 		}

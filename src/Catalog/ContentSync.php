@@ -219,9 +219,9 @@ final class ContentSync {
 	 * @param array<string,int[]>               $files    ShopeeMedia::files().
 	 * @param callable                          $match    PictureLooks::same().
 	 * @param array<string,string>              $agreed   Prints of the last time the owner made both sides the same.
-	 * @return array{images:string,only_shopee:int,only_woo:int,framed:int,wide:string[],small:int,tiny:int,text:string,alike:int,video:string,agreed:string[],ok:bool}
-	 *         images: SAME, FRAME, ORDER, DIFFER, WIDE or WAIT (not looked at yet); framed: photos that are framed on one
-	 *         side only; wide: what Shopee sells and the website does not have here; text: SAME, DIFFER or BUNDLE; video: ''
+	 * @return array{images:string,only_shopee:int,only_woo:int,unread:int,framed:int,wide:string[],small:int,tiny:int,text:string,alike:int,video:string,agreed:string[],ok:bool}
+	 *         images: SAME, FRAME, ORDER, DIFFER, WIDE or WAIT (not looked at yet); unread: pictures counted as only on one
+	 *         side because they could not be read; framed: photos that are framed on one side only; wide: what Shopee sells and the website does not have here; text: SAME, DIFFER or BUNDLE; video: ''
 	 *         (neither has one), SAME, or the only side that has one (shopee|woo); small and tiny: Shopee pictures below the
 	 *         standard; agreed: what counts as SAME only because the owner said so (images, text).
 	 */
@@ -273,6 +273,7 @@ final class ContentSync {
 			'images'      => $images,
 			'only_shopee' => count( $there ),
 			'only_woo'    => count( $here ),
+			'unread'      => count( array_keys( array_intersect_key( $looks, array_flip( $there ) ) + array_intersect_key( $own, array_flip( $here ) ), [], true ) ),
 			'framed'      => $framed,
 			'wide'        => $shopee['wide'],
 			'small'       => count( array_keys( $grades, Picture::SMALL, true ) ),
