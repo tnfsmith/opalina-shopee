@@ -88,6 +88,8 @@ final class CatalogSyncForm {
 			return;
 		}
 		self::start( $draft, 'opl-draft' );
+		// Nhấn Enter trong một ô thì trình duyệt bấm nút đầu tiên của biểu mẫu: phải là Lưu, không phải nút xếp lại ảnh.
+		echo '<button type="submit" class="screen-reader-text" name="go" value="save" tabindex="-1" aria-hidden="true">Lưu</button>';
 		$this->pictures( $data );
 		$this->texts( $data );
 		$this->names( $data );

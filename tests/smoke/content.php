@@ -134,6 +134,8 @@ $html = opl_smoke_page( $page, $link );
 foreach ( [ 'Bộ ảnh dùng chung', 'Quá nhỏ', 'Có ở cả hai', 'Chỉ có trên Shopee', 'Đồng bộ các phần đã chọn', 'Ảnh thứ 4 nhỏ hơn 500 px', 'data-opl-count="3000"' ] as $needle ) {
 	opl_smoke_has( $needle, $html, 'Trang so sánh có: ' . $needle );
 }
+preg_match( '/name="go" value="([a-z_]+)"/', (string) strstr( $html, 'class="opl-draft"' ), $first );
+opl_smoke_is( 'save', $first[1] ?? '', 'Nhấn Enter trong biểu mẫu là Lưu, không phải xếp lại ảnh' );
 opl_smoke_post( 'catalog_queue', [ 'op' => 'sync', 'rows' => [ 'item:900' ] ] );
 opl_smoke_is( $draft['id'], $drafts->find( 1, DraftRepository::SYNC, 900 )['id'], 'Bản đang chờ duyệt không bị soạn đè' );
 opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, [ 'go' => 'lead_shopee' ] ) );

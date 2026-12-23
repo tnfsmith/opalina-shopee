@@ -121,7 +121,7 @@ function opl_smoke_keep( $page, array $get, string $html ): void {
 		return;
 	}
 	$name = sprintf( '%s-%03d-%s.html', basename( $_SERVER['argv'][2] ?? 'trang', '.php' ), ++$number, sanitize_title( substr( strrchr( get_class( $page ), '\\' ), 1 ) . '-' . implode( '-', array_map( 'strval', $get ) ) ) );
-	$head = '';
+	$head = '<style>:root{--wp-admin-theme-color:#3858e9}</style>'; // Trang thật có biến này trong một tệp riêng của WordPress.
 	foreach ( [ 'wp-includes/css/dashicons.css', 'wp-includes/css/buttons.css', 'wp-admin/css/common.css', 'wp-admin/css/forms.css', 'wp-admin/css/list-tables.css', 'wp-admin/css/edit.css', 'plugin/admin.css' ] as $css ) {
 		$head .= '<link rel="stylesheet" href="' . $css . '">';
 	}

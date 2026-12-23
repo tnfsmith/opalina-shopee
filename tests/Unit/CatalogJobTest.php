@@ -50,6 +50,9 @@ final class CatalogJobTest extends TestCase {
 	/** @var int */
 	private $uploads = 0;
 
+	/** @var int[] Attachments that do not meet the standard. */
+	private $bad_pictures = [];
+
 	/** @var callable|null fn( path, params ): ?array, answers instead of the fake shop. */
 	private $on_call;
 
@@ -101,7 +104,10 @@ final class CatalogJobTest extends TestCase {
 	}
 
 	private function run_job( ?int $deadline = null ): ?int {
-		$picture = static function ( int $id ): array {
+		$picture = function ( int $id ): array {
+			if ( in_array( $id, $this->bad_pictures, true ) ) {
+				throw new SyncException( 'Ảnh #' . $id . ': chỉ có 300×300 px.' );
+			}
 			return [ 'bytes' . $id, 'image/jpeg', 'anh-' . $id . '.jpg' ];
 		};
 		$writer  = new ShopeeWriter( $this->ctx, $this->drafts, $picture, 0 );
@@ -221,6 +227,28 @@ final class CatalogJobTest extends TestCase {
 	}
 
 	/** Phân loại bị từ chối sau khi sản phẩm đã có: làm tiếp trên sản phẩm đó. */
+	/** Một ảnh hỏng không giữ cả sản phẩm lại, nhưng không có ảnh nào thì không tạo. */
+	public function test_a_picture_below_the_standard_is_left_out(): void {
+		$pictures           = CatalogDraftTest::product()['images'];
+		$this->bad_pictures = [ $pictures[0] ];
+		$id                 = $this->approved();
+		$this->run_job();
+		$draft = $this->draft( $id );
+		$this->assertSame( DraftRepository::DONE, $draft['state'], $draft['error'] );
+		$this->assertSame( [ 'img1' ], $this->shopee->calls_to( '/api/v2/product/add_item' )[0]['image']['image_id_list'] );
+		$this->assertStringContainsString( 'Bỏ một ảnh không đạt chuẩn. Ảnh #' . $pictures[0], implode( ' ', array_column( $draft['issues'], 'text' ) ) );
+	}
+
+	public function test_no_good_picture_means_no_product(): void {
+		$this->bad_pictures = CatalogDraftTest::product()['images'];
+		$id                 = $this->approved();
+		$this->run_job();
+		$draft = $this->draft( $id );
+		$this->assertSame( DraftRepository::ERROR, $draft['state'] );
+		$this->assertStringContainsString( 'Không có ảnh nào gửi được lên Shopee', $draft['error'] );
+		$this->assertSame( [], $this->shopee->calls_to( '/api/v2/product/add_item' ) );
+	}
+
 	public function test_variations_refused_continue_on_the_same_product(): void {
 		$id            = $this->approved();
 		$this->on_call = static function ( string $path ): ?array {
