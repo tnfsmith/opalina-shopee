@@ -227,6 +227,10 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-later .opl-thumb { width: 44px; height: 44px; }
 .opl-prices p { margin: 0 0 6px; }
 .opl-prices td { vertical-align: top; }
+.opl-policy { margin-top: 10px; }
+.opl-policy td { vertical-align: top; line-height: 1.6; }
+.opl-policy td p { margin: 0 0 6px; font-size: inherit; line-height: inherit; }
+.opl-policy th:last-child, .opl-policy td:last-child { width: 42%; }
 .opl-focus { margin-top: 12px; }
 .opl-focus__list { max-height: 340px; overflow: auto; margin: 0; padding: 8px 12px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; }
 .opl-focus__list li { margin: 0 0 6px; }
@@ -272,6 +276,8 @@ details.opl-report--detail > summary h2, details.opl-fits > summary h2 { display
 .opl-research h4 { margin: 12px 0 4px; }
 .opl-research__sources { margin-left: 2.2em; }
 .opl-tavily { width: auto; min-width: 520px; margin: 6px 0 8px; }
+.opl-tavily__pace { margin: 12px 0 4px; }
+.opl-tavily__pace select { max-width: 100%; margin-top: 4px; }
 .opl-tavily__title { margin: 16px 0 4px; }
 .opl-tavily__mode { margin: 10px 0 4px; }
 .opl-tavily__mode label { display: inline-block; margin: 4px 0; }

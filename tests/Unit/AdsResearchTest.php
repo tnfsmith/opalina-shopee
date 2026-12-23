@@ -1,6 +1,6 @@
 <?php
 /**
- * The web tools of the gateway and the weekly research through Tavily: what is asked, what is sent where, what is kept.
+ * The web tools of the gateway and the research through Tavily: what is asked and when, what is sent where, what is kept.
  *
  * @package OpalinaShopeeSync
  */
@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Ads\AdsEvidence;
 use Opalina\ShopeeSync\Ads\AdsMarket;
+use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiClient;
 use Opalina\ShopeeSync\Ai\TavilyResearch;
@@ -89,11 +90,16 @@ final class AdsResearchTest extends TestCase {
 				return $answer;
 			}
 		);
-		$this->assertSame( '123e4567-e89b-12d3-a456-426614174111', $client->start( 'Câu hỏi', 'mini', AdsResearch::schema() ) );
+		$this->assertSame( '123e4567-e89b-12d3-a456-426614174111', $client->start( 'Câu hỏi', 'mini', AdsResearch::schema( 'market' ) ) );
 		$this->assertSame( [ 'POST', 'https://api.tavily.com/research' ], [ $sent[0][0], $sent[0][1] ] );
 		$this->assertSame( [ 'Câu hỏi', 'mini', false ], [ $sent[0][2]['input'], $sent[0][2]['model'], $sent[0][2]['stream'] ] );
 		$this->assertSame( [ 'competitor_prices', 'buyers', 'trends_now', 'trends_next_year', 'events' ], $sent[0][2]['output_schema']['required'] );
 		$this->assertSame( 'string', $sent[0][2]['output_schema']['properties']['events']['type'] );
+		$this->assertArrayNotHasKey( 'include_domains', $sent[0][2], 'Hỏi về thị trường thì đọc mọi trang.' );
+		$client->start( 'Câu hỏi', 'pro', AdsResearch::schema( 'policy' ), array_merge( AdsResearch::POLICY_SITES, range( 1, 30 ) ) );
+		$this->assertSame( [ 'ads_rules', 'fees', 'news' ], $sent[1][2]['output_schema']['required'] );
+		$this->assertSame( [ 'ads.shopee.vn', TavilyResearch::DOMAINS ], [ $sent[1][2]['include_domains'][0], count( $sent[1][2]['include_domains'] ) ], 'Hỏi về chính sách thì ưu tiên trang chính thức, không quá số trang Tavily nhận.' );
+		$sent = [ $sent[0] ];
 
 		$answer = [ 202, '{"request_id":"123e4567-e89b-12d3-a456-426614174111","status":"in_progress"}' ];
 		$this->assertSame( 'in_progress', $client->check( '123e4567-e89b-12d3-a456-426614174111' )['status'] );
@@ -176,7 +182,7 @@ final class AdsResearchTest extends TestCase {
 			],
 		];
 		$input   = AdsResearch::input( $dossier, '2026-12-18' );
-		$this->assertStringContainsString( 'tháng 12/2026', $input );
+		$this->assertStringContainsString( 'Hôm nay là 18/12/2026', $input );
 		$this->assertStringContainsString( 'dòng hàng chính: Bạc, Moissanite)', $input );
 		$this->assertStringContainsString( '- Bông Tai Moissanite 4li Bạc S925 Xi Bạch (shop đang bán 289.000–359.000 ₫)', $input );
 		$this->assertStringContainsString( '- Nhẫn Garnet Bạc 925 (shop đang bán 450.000 ₫)', $input );
@@ -184,7 +190,120 @@ final class AdsResearchTest extends TestCase {
 		$this->assertStringContainsString( 'năm 2026', $input );
 		$this->assertStringContainsString( 'năm 2027', $input );
 		$this->assertStringContainsString( 'Ngày đôi 1.1 (01/01/2027), Valentine (14/02/2027)', $input );
-		$this->assertStringNotContainsString( 'OPALINA', mb_strtoupper( $input ), 'Không gửi tên shop.' );
+		foreach ( array_keys( AdsResearch::TOPICS ) as $topic ) {
+			$this->assertStringNotContainsString( 'OPALINA', mb_strtoupper( AdsResearch::input( $dossier, '2026-12-18', $topic ) ), 'Không gửi tên shop.' );
+		}
+		$policy = AdsResearch::input( $dossier, '2026-12-18', 'policy' );
+		$this->assertStringContainsString( '1. Quy định của Dịch vụ Hiển thị Shopee', $policy );
+		$this->assertStringContainsString( '2. Phí sàn Shopee', $policy );
+		$this->assertStringContainsString( 'có gì đổi từ năm 2027', $policy );
+		$this->assertStringNotContainsString( 'Bông Tai', $policy, 'Hỏi về chính sách thì không cần kể sản phẩm.' );
+		$this->assertStringNotContainsString( 'Quy định của Dịch vụ', AdsResearch::input( $dossier, '2026-12-18', 'goods' ) );
+	}
+
+	/** @param array<int,string> $days Days of the runs, "!" in front = came to nothing. */
+	private static function ran( array $days ): array {
+		$runs = [];
+		foreach ( $days as $day ) {
+			$runs[] = [ 'at' => (int) strtotime( ltrim( $day, '!' ) . ' 09:00:00 +0700' ) ] + ( '!' === $day[0] ? [ 'failed' => true ] : [] );
+		}
+		return [
+			'reports' => [],
+			'runs'    => $runs,
+		];
+	}
+
+	public function test_the_runs_of_a_week_lie_apart(): void {
+		$now = (int) strtotime( '2026-12-23 06:10:00 +0700' );
+		$this->assertSame( [ 1, 1, 2, 3, 3, 1 ], array_map( [ AdsResearch::class, 'times' ], [ null, 0, '2', 3, 9, 'x' ] ) );
+		$this->assertSame( [ 7, 3, 2 ], [ AdsResearch::gap( 1 ), AdsResearch::gap( 2 ), AdsResearch::gap( 3 ) ] );
+		$this->assertSame( '2026-12-23', AdsResearch::next_day( self::ran( [] ), 3, $now ), 'Chưa chạy lần nào thì chạy ngay.' );
+		$this->assertSame( '2026-12-24', AdsResearch::next_day( self::ran( [ '2026-12-22' ] ), 3, $now ), 'Ba lần mỗi tuần vẫn cách nhau hai ngày.' );
+		$this->assertSame( '2026-12-25', AdsResearch::next_day( self::ran( [ '2026-12-22' ] ), 2, $now ) );
+		$this->assertSame( '2026-12-29', AdsResearch::next_day( self::ran( [ '2026-12-22' ] ), 1, $now ) );
+		$this->assertSame( '2026-12-23', AdsResearch::next_day( self::ran( [ '2026-12-15', '!2026-12-22' ] ), 3, $now ), 'Lần không thành thì không tính vào nhịp.' );
+		foreach ( [ 1, 2, 3 ] as $times ) { // Ngày nào cũng phân tích, một tháng liền.
+			$days = [];
+			for ( $i = 0; $i < 30; $i++ ) {
+				$at = $now + $i * DAY_IN_SECONDS;
+				if ( AdsResearch::next_day( self::ran( $days ), $times, $at ) <= gmdate( 'Y-m-d', $at + 25200 ) ) {
+					$days[] = gmdate( 'Y-m-d', $at + 25200 );
+				}
+			}
+			foreach ( $days as $i => $day ) {
+				$week = array_filter(
+					$days,
+					static function ( string $other ) use ( $day ): bool {
+						return $other >= $day && $other < AdsMetrics::shift( $day, 7 );
+					}
+				);
+				$this->assertLessThanOrEqual( $times, count( $week ), 'Bảy ngày liền nhau không quá số lần đã chọn.' );
+				$this->assertGreaterThanOrEqual( 2, isset( $days[ $i + 1 ] ) ? AdsMetrics::between( $day, $days[ $i + 1 ] ) : 2, 'Không chạy hai ngày liền.' );
+			}
+			$this->assertGreaterThanOrEqual( 4 * $times, count( $days ), 'Vẫn đủ số lần đã chọn.' );
+		}
+	}
+
+	public function test_the_questions_take_turns(): void {
+		$state = [
+			'reports' => [],
+			'runs'    => [],
+		];
+		$asked = [];
+		for ( $i = 1; $i <= 7; $i++ ) {
+			$topic   = AdsResearch::next_topic( $state, 3 );
+			$asked[] = $topic;
+
+			$state['reports'][ $topic ] = [
+				'at'    => 1000 * $i,
+				'parts' => array_fill_keys( AdsResearch::TOPICS[ $topic ][1], 'x' ),
+			];
+		}
+		$this->assertSame( [ 'policy', 'goods', 'trends', 'policy', 'goods', 'trends', 'policy' ], $asked );
+		$this->assertSame( 'all', AdsResearch::next_topic( $state, 1 ) );
+		$this->assertSame( 'market', AdsResearch::next_topic( $state, 2 ), 'Phần nào cũ nhất thì hỏi trước.' );
+	}
+
+	public function test_a_report_from_before_the_topics_is_kept(): void {
+		$old   = [
+			'report' => [
+				'at'      => 1766000000,
+				'model'   => 'pro',
+				'key'     => 'abc',
+				'credits' => 224,
+				'parts'   => [ 'competitor_prices' => 'Giá [1]', 'buyers' => 'Ai', 'trends_now' => 'x', 'trends_next_year' => 'y', 'events' => 'z' ],
+				'sources' => [ [ 'n' => 1, 'title' => 'A', 'url' => 'https://a.vn' ] ],
+			],
+		];
+		$state = AdsResearch::normal( $old );
+		$this->assertArrayNotHasKey( 'report', $state );
+		$this->assertSame( 224, $state['reports']['market']['credits'] );
+		$this->assertSame( [ 'at' => 1766000000, 'topic' => 'market', 'model' => 'pro', 'key' => 'abc', 'credits' => 224 ], AdsResearch::last_run( $state, 'abc' ) );
+		$this->assertSame( [], AdsResearch::last_run( $state, 'khóa khác' ) );
+		$this->assertSame( $state, AdsResearch::normal( $state ), 'Đổi một lần là xong.' );
+		$this->assertSame( 'policy', AdsResearch::next_topic( $state, 3 ), 'Bản cũ chưa hỏi về chính sách nên hỏi phần đó trước.' );
+		$this->assertSame( [ 'each' => 224, 'month' => 2880, 'known' => true ], AdsResearch::pace( $state, 'pro', 3 ) );
+		$this->assertFalse( AdsResearch::pace( $state, 'mini', 3 )['known'] );
+		$this->assertSame( [ 'reports' => [], 'runs' => [] ], AdsResearch::normal( [] ) );
+	}
+
+	/** Hai báo cáo cùng ghi [1] mà là hai trang khác nhau. */
+	public function test_the_reports_are_read_as_one(): void {
+		$now    = 1766000000;
+		$source = static function ( int $n, string $url ): array {
+			return [ 'n' => $n, 'title' => $url, 'url' => 'https://' . $url ];
+		};
+		$old     = [ 'at' => $now - 5 * DAY_IN_SECONDS, 'model' => 'pro', 'parts' => [ 'fees' => 'Phí cũ [2]', 'buyers' => 'Nữ [1-3]' ], 'sources' => [ $source( 1, 'a.vn' ), $source( 2, 'b.vn' ), $source( 3, 'c.vn' ) ] ];
+		$new     = [ 'at' => $now, 'model' => 'pro', 'parts' => [ 'ads_rules' => 'Trả theo lượt hiển thị [1]', 'fees' => 'Phí mới [1, 4]' ], 'sources' => [ $source( 1, 'ads.shopee.vn' ), $source( 4, 'gov.vn' ) ] ];
+		$section = AdsResearch::section( [ 'all' => $old, 'policy' => $new ], $now );
+		$this->assertSame( [ 'Trả theo lượt hiển thị [1]', 'Phí mới [1, 4]', 'Nữ [5-7]' ], [ $section['ads_rules'], $section['fees'], $section['buyers'] ], 'Phần nào cũng lấy báo cáo mới nhất, số nguồn không lẫn nhau.' );
+		$this->assertSame( [ 1 => 'https://ads.shopee.vn', 4 => 'https://gov.vn', 5 => 'https://a.vn', 6 => 'https://b.vn', 7 => 'https://c.vn' ], array_column( $section['sources'], 'url', 'n' ) );
+		$this->assertSame( [ 'Tavily Research pro', gmdate( 'Y-m-d', $now + 25200 ), gmdate( 'Y-m-d', $now - 5 * DAY_IN_SECONDS + 25200 ) ], [ $section['by'], $section['days']['fees'], $section['days']['buyers'] ] );
+		$this->assertSame( [], AdsResearch::section( [ 'all' => [ 'at' => $now - AdsResearch::KEEP - 1 ] + $old ], $now ), 'Báo cáo quá cũ thì không đưa cho AI.' );
+
+		$short = AdsResearch::shorter( $section, 11 );
+		$this->assertLessThanOrEqual( 11, mb_strwidth( $short['ads_rules'] ) );
+		$this->assertSame( [ 5, 6, 7 ], array_column( $short['sources'], 'n' ), 'Cắt ngắn thì nguồn không còn được dẫn cũng bỏ.' );
 	}
 
 	public function test_a_finished_report_is_kept_as_plain_text(): void {

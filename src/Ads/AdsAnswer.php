@@ -587,6 +587,7 @@ final class AdsAnswer {
 	 */
 	public static function wrong_roas( string $text, array $scope, array $more = [] ): array {
 		$known = $more;
+		unset( $scope['shopee_rules'], $scope['market']['policy'], $scope['market']['facts']['policy'], $scope['market']['research']['ads_rules'], $scope['market']['research']['fees'], $scope['market']['research']['news'] ); // "ROAS … 25 đơn", "… 7 ngày" trong quy định không phải mức ROAS của shop.
 		self::collect_roas( $scope, false, $known );
 		$out = [];
 		preg_match_all( '/\bROAS\b([^\d.;\n]{0,40}?)(\d{1,3}(?:[.,]\d{1,2})?)(?![\d.,]*\d|\s*(?:%|₫|đ|đơn|ngày|nghìn|triệu|tr\b|k\b|lượt|tuần|tháng|lần|\/))/iu', $text, $found, PREG_SET_ORDER );
@@ -651,7 +652,7 @@ final class AdsAnswer {
 				array_walk_recursive( $part, $take );
 			}
 		}
-		$rest = [ $scope['market'] ?? [], $scope['events'] ?? [], $scope['advice'] ?? [], $scope['shop']['profit_unknown'] ?? '' ];
+		$rest = [ $scope['market'] ?? [], $scope['events'] ?? [], $scope['advice'] ?? [], $scope['shopee_rules'] ?? [], $scope['shop']['profit_unknown'] ?? '' ];
 		array_walk_recursive( $rest, $take );
 		return array_map( 'floatval', array_merge( $bare, AdsMarketFacts::numbers( implode( "\n", $text ) ), self::fractions( implode( "\n", $text ) ) ) );
 	}

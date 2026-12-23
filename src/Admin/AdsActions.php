@@ -18,6 +18,7 @@ use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Auth\AgentToken;
+use Opalina\ShopeeSync\Costs\AdsTax;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -149,6 +150,7 @@ final class AdsActions extends FormHandler {
 		$post  = (array) wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce trước; CostBook::save() chỉ nhận số và phần trăm.
 		$wrong = CostBook::save( (array) ( $post['cost'] ?? [] ), (array) ( $post['group'] ?? [] ), $post['packing'] ?? '' );
 		$url   = Html::url( AdsPage::SLUG, [ 'view' => 'costs' ] );
+		$this->plugin->settings()->update( [ 'ads_tax' => AdsTax::mode( $post['ads_tax'] ?? '' ) ] );
 		$this->plugin->logger()->info( 'ads', 'Người dùng #' . get_current_user_id() . ' đã sửa giá vốn.' );
 		if ( $wrong ) {
 			$this->back_to( 'error', 'Đã lưu, trừ ' . count( $wrong ) . ' ô viết chưa rõ nên giữ số cũ: ' . implode( ', ', array_slice( array_map( 'sanitize_text_field', $wrong ), 0, 8 ) ) . '. Viết số tiền như 250.000 hoặc 250k, phần trăm như 40%.', $url );

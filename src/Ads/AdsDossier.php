@@ -28,7 +28,7 @@ defined( 'ABSPATH' ) || exit;
 final class AdsDossier {
 
 	/** Các phần, theo thứ tự trong hồ sơ. */
-	const SECTIONS = [ 'date', 'coverage', 'limits', 'account', 'flagships', 'shop', 'lines', 'campaigns', 'products', 'months', 'weekdays', 'hours', 'sale_days', 'events', 'advice' ];
+	const SECTIONS = [ 'date', 'coverage', 'limits', 'account', 'flagships', 'shop', 'shopee_rules', 'lines', 'campaigns', 'products', 'months', 'weekdays', 'hours', 'sale_days', 'events', 'advice' ];
 
 	/** Kỳ số liệu: tên => [ số ngày trước hôm nay của ngày đầu, của ngày cuối ]. */
 	const WINDOWS = [
@@ -102,7 +102,7 @@ final class AdsDossier {
 		$this->extras    = $extras;
 		$this->now       = $now ?? time();
 		$this->today     = Time::format( $this->now, 'Y-m-d' );
-		$this->economics = ShopEconomics::load( $queries, $book, $this->now )->with_ads( AdsReview::by_item( $this->ads, $shop_id, $this->now ) );
+		$this->economics = ShopEconomics::load( $queries, $book, $this->now )->with_ads( AdsReview::by_item( $this->ads, $shop_id, $this->now ) )->with_ads_tax( (string) $settings->get( 'ads_tax' ), $this->today );
 	}
 
 	private function ago( int $days ): string {
@@ -121,7 +121,7 @@ final class AdsDossier {
 	/**
 	 * What a conclusion about each campaign is drawn from: the part the pages need.
 	 *
-	 * @return array<string,mixed> date, coverage, limits, account, flagships, shop, campaigns and products.
+	 * @return array<string,mixed> date, coverage, limits, account, flagships, shop, shopee_rules, campaigns and products.
 	 */
 	public function core(): array {
 		return $this->collect()[0];
@@ -186,7 +186,8 @@ final class AdsDossier {
 			'products'  => $products,
 		];
 
-		$core['campaigns'] = AdsDiagnosis::allow( $core );
+		$core['campaigns']    = AdsDiagnosis::allow( $core );
+		$core['shopee_rules'] = AdsPolicy::section( $core );
 		return [ $core, $campaigns, $goods, $promos ];
 	}
 
@@ -274,12 +275,13 @@ final class AdsDossier {
 				'paid_out_share'           => self::round( $facts['net'], 3 ),
 				'kept_share'               => self::round( $facts['kept'], 3 ),
 				'kept_share_by_orders'     => self::round( $facts['kept_orders'], 3 ),
-				'break_even_roas_at_least' => self::even( $best ),
+				'break_even_roas_at_least' => $this->even( $best ),
 				'goods_share'              => self::round( $facts['cost'], 3 ),
 				'packing_share'            => self::round( $facts['packing'], 3 ),
 				'margin'                   => self::round( $margin, 3 ),
-				'break_even_roas'          => self::even( $margin ),
-				'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
+				'break_even_roas'          => $this->even( $margin ),
+				'target_roas'              => $this->even( $margin, ShopEconomics::TARGET ),
+				'ads_tax_percent'          => $this->economics->ads_tax() > 0 ? $this->economics->ads_tax() : null,
 				'order_value'              => null === $facts['order_value'] ? null : self::dong( $facts['order_value'] ),
 				'profit_unknown'           => '' !== $this->economics->missing() ? $this->economics->missing() : null,
 			]
@@ -433,10 +435,10 @@ final class AdsDossier {
 					'roas_target'              => null === $row['roas_target'] ? null : (float) $row['roas_target'],
 					'start_date'               => 'scheduled' === $row['status'] && (int) $row['start_at'] > $this->now ? Time::format( (int) $row['start_at'], 'Y-m-d' ) : null,
 					'first_day'                => $started[ $id ] ?? null,
-					'break_even_roas'          => self::even( $margin ),
-					'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
+					'break_even_roas'          => $this->even( $margin ),
+					'target_roas'              => $this->even( $margin, ShopEconomics::TARGET ),
 					// Chưa có giá vốn: mức thấp nhất có thể của chính món này, theo tỷ lệ hủy của nó.
-					'break_even_roas_at_least' => null === $margin ? self::even( $this->economics->best_margin( $item ) ) : null,
+					'break_even_roas_at_least' => null === $margin ? $this->even( $this->economics->best_margin( $item ) ) : null,
 					'profit_unknown'           => '' !== $missing ? $missing : null,
 					'cost_by_list_price'       => null !== $margin && $this->economics->by_list_price( $item ) ? true : null,
 					'price_sold'               => null !== $margin && $this->economics->is_repriced( $item ) ? self::dong( $this->economics->sold_price( $item ) ) : null,
@@ -614,9 +616,9 @@ final class AdsDossier {
 					'likes'                    => null === $row['likes'] ? null : (int) $row['likes'],
 					'rating'                   => null === $row['rating_star'] ? null : round( (float) $row['rating_star'], 2 ),
 					'reviews'                  => null === $row['comment_count'] ? null : (int) $row['comment_count'],
-					'break_even_roas'          => self::even( $margin ),
-					'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
-					'break_even_roas_at_least' => null === $margin ? self::even( $this->economics->best_margin( $id ) ) : null,
+					'break_even_roas'          => $this->even( $margin ),
+					'target_roas'              => $this->even( $margin, ShopEconomics::TARGET ),
+					'break_even_roas_at_least' => null === $margin ? $this->even( $this->economics->best_margin( $id ) ) : null,
 					'profit_unknown'           => '' !== $missing ? $missing : null,
 					'cost_by_list_price'       => null !== $margin && $this->economics->by_list_price( $id ) ? true : null,
 					'loses_without_ads'        => null !== $margin && $margin <= 0 ? true : null,
@@ -1058,8 +1060,8 @@ final class AdsDossier {
 	}
 
 	/** Break-even ROAS of a margin times a factor, null = unknown, or the product loses money without ads. */
-	private static function even( ?float $margin, float $factor = 1.0 ): ?float {
-		$even = ShopEconomics::break_even( $margin );
+	private function even( ?float $margin, float $factor = 1.0 ): ?float {
+		$even = $this->economics->even( $margin );
 		return null === $even || is_infinite( $even ) ? null : round( $even * $factor, 2 );
 	}
 }

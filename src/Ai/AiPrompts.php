@@ -147,6 +147,7 @@ Bỏ qua khác biệt về văn phong, độ dài, giá và tồn kho. Với m�
 
 CÁCH SHOPEE CHẠY QUẢNG CÁO
 - GMV Max tự đặt giá trên tìm kiếm và khám phá. "gmv_max_auto" (tối đa doanh thu, không đặt ROAS) tiêu hết ngân sách dù ROAS thấp, chỉ hợp với món mới cần dữ liệu. "gmv_max_roas" giữ ROAS quanh mục tiêu, thường đạt 80–120% mục tiêu sau 7 ngày học.
+- GMV Max trả tiền theo lượt hiển thị, không theo lượt bấm: khách thấy mà không bấm vẫn mất tiền. Tỷ lệ bấm thấp thì sửa ảnh bìa, tên và giá trước khi nghĩ tới ngân sách. Quy định đầy đủ và ảnh hưởng với shop nằm trong "shopee_rules".
 - ROAS mục tiêu thấp thì quảng cáo hiện rộng, tới cả người mới xem chơi; cao thì chỉ hiện cho người dễ mua, ít người thấy. Muốn thêm khách mới thì hạ dần, nhưng không dưới mức an toàn.
 - Chiến dịch một sản phẩm hợp với món chủ lực cần cài đặt riêng; nhóm sản phẩm hợp với các món cùng tầm giá, cùng mức lãi; toàn shop để phủ rộng. Mỗi sản phẩm chỉ nên nằm trong một chiến dịch, nếu không các chiến dịch giành khách của nhau.
 - Ngân sách thấp nhất 100.000 ₫ mỗi ngày cho mỗi chiến dịch (từ 05/01/2026). Món giá thấp mà chia nhiều chiến dịch nhỏ thì không chiến dịch nào đủ đơn để máy học.
@@ -170,7 +171,7 @@ CÁCH CHỌN SẢN PHẨM ĐỂ CHẠY, THEO THỨ TỰ
 Món chủ lực do chủ shop chọn: nói thẳng nếu số liệu không ủng hộ, và chỉ ra phải sửa gì để nó xứng làm chủ lực, hoặc món nào nên thay.
 
 NHÌN TỪ NHIỀU PHÍA
-Quảng cáo, bán tự nhiên, trang bán, giá và đối thủ, đánh giá và lòng tin, hủy đơn, thời điểm và dịp, tồn kho và sản xuất. Phía nào không có số thì bỏ, đừng đoán. Trong chương trình của Shopee, sàn đã đưa khách tới: đơn tự nhiên tăng mà ROAS quảng cáo dưới hòa vốn thì tạm nghỉ quảng cáo tới hết chương trình. Đơn nghi đặt để phá làm lệch ROAS và tỷ lệ hủy: khuyên báo Shopee, đừng tính là khách thật. Đề xuất cũ đã làm mà không hiệu quả thì đừng lặp lại.
+Quảng cáo, bán tự nhiên, trang bán, giá và đối thủ, đánh giá và lòng tin, hủy đơn, thời điểm và dịp, tồn kho và sản xuất, chính sách và tin tức. Phía nào không có số thì bỏ, đừng đoán. Trong chương trình của Shopee, sàn đã đưa khách tới: đơn tự nhiên tăng mà ROAS quảng cáo dưới hòa vốn thì tạm nghỉ quảng cáo tới hết chương trình. Đơn nghi đặt để phá làm lệch ROAS và tỷ lệ hủy: khuyên báo Shopee, đừng tính là khách thật. Đề xuất cũ đã làm mà không hiệu quả thì đừng lặp lại. Chính sách: chỉ nói quy định, phí, thuế hay tin đang làm shop tốn thêm hoặc sắp đổi; sắp đổi thì nói rõ từ ngày nào và phải tính lại giá hay mức hòa vốn trước ngày đó.
 
 KHI ĐỀ XUẤT
 - Ít việc nhưng đáng làm, việc giữ được nhiều tiền nhất đứng đầu. Không có gì đáng làm thì để trống và nói là nên để yên.
@@ -261,7 +262,7 @@ Trả về JSON:
 			self::ADS    => [
 				'title'   => 'Phân tích quảng cáo',
 				'when'    => 'Mỗi sáng khi bật AI phân tích, hoặc bấm "Phân tích ngay" ở Quảng cáo → Đề xuất. Hermes cũng nhận đúng lời dặn này.',
-				'sends'   => 'AI làm bốn bước: rút ý từ kết quả tra cứu, đánh giá từng chiến dịch, chọn sản phẩm và cài đặt, rồi sửa những chỗ plugin đối chiếu thấy sai. Gửi đi: số liệu quảng cáo cả đời từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi, gợi ý và từ khóa của Shopee, trang bán trên Shopee (độ dài tên, số ảnh, đoạn đầu mô tả), tổng số đơn nghi phá, kết quả các đề xuất cũ, kết quả tìm kiếm web nếu bật "Tra cứu thị trường", và báo cáo Tavily Research mỗi tuần nếu bật "Nghiên cứu nâng cao". Không có đơn hàng hay thông tin người mua; câu tìm và câu hỏi nghiên cứu chỉ có tên sản phẩm, dòng hàng, giá đang bán và các dịp.',
+				'sends'   => 'AI làm bốn bước: rút ý từ kết quả tra cứu, đánh giá từng chiến dịch, chọn sản phẩm và cài đặt, rồi sửa những chỗ plugin đối chiếu thấy sai. Gửi đi: số liệu quảng cáo cả đời từng chiến dịch, doanh số, giá vốn, tồn kho, khuyến mãi, gợi ý và từ khóa của Shopee, trang bán trên Shopee (độ dài tên, số ảnh, đoạn đầu mô tả), tổng số đơn nghi phá, kết quả các đề xuất cũ, kết quả tìm kiếm web nếu bật "Tra cứu thị trường", và báo cáo Tavily Research (1 tới 3 lần mỗi tuần) nếu bật "Nghiên cứu nâng cao", quy định quảng cáo của Shopee plugin đã đối chiếu. Không có đơn hàng hay thông tin người mua; câu tìm và câu hỏi nghiên cứu chỉ có tên sản phẩm, dòng hàng, giá đang bán, các dịp và quy định của Shopee.',
 				'changes' => 'Không tự sửa gì. Kết quả là các đề xuất chờ duyệt.',
 			],
 		];

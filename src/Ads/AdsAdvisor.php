@@ -504,7 +504,7 @@ final class AdsAdvisor {
 		if ( empty( $dossier['market']['facts'] ) ) {
 			return $dossier;
 		}
-		foreach ( [ 'products', 'trends', 'events' ] as $kind ) {
+		foreach ( AdsMarket::KINDS as $kind ) {
 			foreach ( (array) ( $dossier['market'][ $kind ] ?? [] ) as $key => $row ) {
 				foreach ( (array) ( $row['sources'] ?? [] ) as $i => $source ) {
 					unset( $dossier['market'][ $kind ][ $key ]['sources'][ $i ]['snippet'] );
@@ -561,10 +561,16 @@ final class AdsAdvisor {
 				return $dossier;
 			},
 			static function ( array $dossier ): array {
-				foreach ( [ 'products', 'trends', 'events' ] as $kind ) {
+				foreach ( AdsMarket::KINDS as $kind ) {
 					foreach ( (array) ( $dossier['market'][ $kind ] ?? [] ) as $key => $row ) {
 						$dossier['market'][ $kind ][ $key ]['sources'] = array_slice( (array) ( $row['sources'] ?? [] ), 0, 2 );
 					}
+				}
+				return $dossier;
+			},
+			static function ( array $dossier ): array {
+				if ( ! empty( $dossier['market']['research'] ) ) {
+					$dossier['market']['research'] = AdsResearch::shorter( $dossier['market']['research'], 1200 );
 				}
 				return $dossier;
 			},

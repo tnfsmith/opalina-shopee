@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Costs\AdsTax;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Costs\CostParts;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
@@ -204,6 +205,25 @@ final class CostTest extends TestCase {
 		$this->assertSame( INF, ShopEconomics::break_even( -0.1 ) );
 		$this->assertNull( ShopEconomics::break_even( null ) );
 		$this->assertStringContainsString( 'chưa nhập giá vốn', ( new ShopEconomics( new CostBook( [], [] ), [ 'orders' => 0, 'cancelled' => 0, 'revenue' => 0, 'paid_out' => 0, 'settled' => 0, 'settled_revenue' => 0 ], [] ) )->missing() );
+	}
+
+	/** Shopee cộng thuế GTGT vào tiền nạp: người bán không được khấu trừ thì đó là tiền mất thật. */
+	public function test_the_tax_on_the_ads_money(): void {
+		$this->assertSame( [ 8, 8, 10, 10 ], array_map( [ AdsTax::class, 'rate' ], [ '2026-01-01', '2026-12-31', '2027-01-01', '2028-05-01' ] ) );
+		$this->assertSame( [ 'auto', 'auto', '8', '10', 'none' ], array_map( [ AdsTax::class, 'mode' ], [ '', 'x', 8, '10', 'none' ] ) );
+		$sold = [ [ 'item_id' => 1, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'units' => 10, 'revenue' => 10 * 200000000 ] ];
+		$make = static function ( string $mode, string $day, int $withheld ) use ( $sold ): ShopEconomics {
+			return self::economics( $sold, [ 'withheld' => $withheld ] )->with_ads_tax( $mode, $day );
+		};
+		$firm = $make( 'auto', '2026-12-23', 0 );
+		$home = $make( 'auto', '2026-12-23', 5000000 );
+		$this->assertSame( [ 0, false, 8, true ], [ $firm->ads_tax(), $firm->is_withheld(), $home->ads_tax(), $home->is_withheld() ], 'Tự động: Shopee có khấu trừ thuế trên đơn thì mới tính.' );
+		$this->assertSame( [ 10, 10, 0 ], [ $make( '10', '2026-12-23', 0 )->ads_tax(), $make( 'auto', '2027-01-01', 5000000 )->ads_tax(), $make( 'none', '2026-12-23', 5000000 )->ads_tax() ] );
+		$this->assertSame( $firm->margin( 1 ), $home->margin( 1 ), 'Thuế quảng cáo không nằm trong lãi của món hàng.' );
+		$this->assertEqualsWithDelta( (float) $firm->even( $firm->margin( 1 ) ) * 1.08, $home->even( $home->margin( 1 ) ), 1e-9 );
+		$sum = [ 'expense' => 100000000, 'gmv' => 500000000, 'direct_gmv' => 500000000 ];
+		$this->assertEqualsWithDelta( 8000000, $firm->profit( $sum, 1 ) - $home->profit( $sum, 1 ), 1, 'Tiêu 1.000.000 ₫ thì lãi bớt 80.000 ₫.' );
+		$this->assertNull( $home->even( null ) );
 	}
 
 	/** Như Dây Chuyền Bướm: đã có giá vốn nhưng 90 ngày qua chưa bán được món nào. */

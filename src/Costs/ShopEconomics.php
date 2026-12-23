@@ -74,11 +74,17 @@ final class ShopEconomics {
 	/** @var array<int,array<string,int>> item_id => sums of the ads of this product, see with_ads(). */
 	private $ads = [];
 
+	/** @var bool Shopee withheld tax from the payouts of these days, see AdsTax. */
+	private $withheld;
+
+	/** @var float VAT on top of every đồng of ads credit, 0.08 = 8%. */
+	private $ads_tax = 0.0;
+
 	/** @var array<int,array{cells:array<string,array{name:string,revenue:int}>,unread:array<string,int>}> item_id => what keeps its cost from being known. */
 	private $gaps = [];
 
 	/**
-	 * @param array{orders:int,cancelled:int,revenue:int,placed_revenue?:int,paid_out:int,settled:int,settled_revenue:int} $orders Queries::order_economics().
+	 * @param array{orders:int,cancelled:int,revenue:int,placed_revenue?:int,paid_out:int,settled:int,settled_revenue:int,withheld?:int} $orders Queries::order_economics().
 	 * @param array<int,array<string,mixed>>                                                            $sold   Queries::models_sold(): item_id, model_id, sku, item_name, model_name, units, revenue.
 	 * @param array<int,array{orders:int,revenue:int}>                                                  $skipped Queries::repeat_cancellers(), already left out of $orders.
 	 * @param array<int,array{orders:int,cancelled:int,revenue:int,cancelled_revenue:int}>              $cancelled Queries::cancelled_by_item() of the same orders.
@@ -92,6 +98,7 @@ final class ShopEconomics {
 			'orders'   => (int) array_sum( array_column( $skipped, 'orders' ) ),
 			'revenue'  => (int) array_sum( array_column( $skipped, 'revenue' ) ),
 		];
+		$this->withheld  = ( $orders['withheld'] ?? 0 ) > 0;
 		$valid           = $orders['orders'] - $orders['cancelled'];
 		$enough          = $orders['orders'] >= self::MIN_ORDERS;
 		$this->shop      = [
@@ -211,6 +218,27 @@ final class ShopEconomics {
 	public function with_ads( array $sums ): self {
 		$this->ads = $sums;
 		return $this;
+	}
+
+	/**
+	 * Count the VAT Shopee adds to ads credit, or not.
+	 *
+	 * @param string $mode One of AdsTax::MODES.
+	 * @param string $day  Y-m-d of today: what counts is what the next đồng of ads costs.
+	 */
+	public function with_ads_tax( string $mode, string $day ): self {
+		$this->ads_tax = AdsTax::percent( $mode, $this->withheld, $day ) / 100;
+		return $this;
+	}
+
+	/** Percent of VAT counted on top of the ads money, 0 = none. */
+	public function ads_tax(): int {
+		return (int) round( $this->ads_tax * 100 );
+	}
+
+	/** Does Shopee withhold tax from the payouts, as it does for household and individual sellers? */
+	public function is_withheld(): bool {
+		return $this->withheld;
 	}
 
 	/**
@@ -438,14 +466,25 @@ final class ShopEconomics {
 	}
 
 	/**
-	 * @return float|null ROAS at which an ad neither earns nor loses; INF = the product loses money even without ads.
+	 * ROAS at which an ad neither earns nor loses, as Shopee counts ROAS: on the ads credit, without the VAT paid for it.
+	 *
+	 * @param float|null $margin margin() or best_margin().
+	 * @return float|null INF = the product loses money even without ads.
+	 */
+	public function even( ?float $margin ): ?float {
+		$even = self::break_even( $margin );
+		return null === $even ? null : $even * ( 1 + $this->ads_tax );
+	}
+
+	/**
+	 * @return float|null The same without the VAT on ads.
 	 */
 	public static function break_even( ?float $margin ): ?float {
 		return null === $margin ? null : ( $margin > 0 ? 1 / $margin : INF );
 	}
 
 	/**
-	 * What an ad earned after everything, in minor units. Sales of other products count with the shop's average.
+	 * What an ad earned after everything, the VAT on ads included, in minor units. Sales of other products count with the shop's average.
 	 *
 	 * @param array<string,int> $sum     expense, gmv, direct_gmv.
 	 * @param int               $item_id Product of the ad, 0 = several.
@@ -457,6 +496,6 @@ final class ShopEconomics {
 			return null;
 		}
 		$direct = min( $sum['direct_gmv'] ?? 0, $sum['gmv'] ?? 0 );
-		return (int) round( $direct * $own + ( ( $sum['gmv'] ?? 0 ) - $direct ) * ( $shop ?? $own ) - ( $sum['expense'] ?? 0 ) );
+		return (int) round( $direct * $own + ( ( $sum['gmv'] ?? 0 ) - $direct ) * ( $shop ?? $own ) - ( $sum['expense'] ?? 0 ) * ( 1 + $this->ads_tax ) );
 	}
 }
