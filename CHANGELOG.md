@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.29.0] – chờ phát hành
+## [0.29.0] – beta
 
 Ảnh, bài đăng và video của sản phẩm có ở cả hai sàn được so với nhau và làm cho giống nhau, theo cả hai chiều.
 
