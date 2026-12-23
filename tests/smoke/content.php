@@ -385,7 +385,7 @@ opl_smoke_has( 'có thể SKU đang ghép nhầm', opl_smoke_page( $page, $link 
 $fake->items[900]['base']['image'] = $framed;
 ( new ProductSync( $plugin->context() ) )->process( [ 900 ] );
 do_action( Scheduler::H_CATALOG );
-opl_smoke_is( ContentSync::FRAME, $state( 900 )['images'], 'Sửa lại đúng món thì hết báo' );
+opl_smoke_is( [ false, 2 ], [ ContentSync::ODD === $state( 900 )['images'], $state( 900 )['framed'] ], 'Sửa lại đúng món thì hết báo' );
 
 /* Bài Shopee bán thêm loại đá website chưa ghép: không đổ hết vào một sản phẩm. */
 
