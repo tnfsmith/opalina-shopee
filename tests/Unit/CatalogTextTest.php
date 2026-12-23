@@ -21,6 +21,17 @@ final class CatalogTextTest extends TestCase {
 		$this->assertSame( 'mat', Text::fold( "Ma\u{0323}\u{0306}t" ) );
 	}
 
+	/** Mã sản phẩm gõ đúng như trang đang ghi thì phải tìm ra. */
+	public function test_finds_an_id_the_way_the_pages_write_it(): void {
+		$text = ' 55263313534 Bông Tai Nụ 4 Cánh Hoa Garnet OPL-E3-GAR-4 1542 Bông Tai Nụ Garnet Thiên Nhiên';
+		foreach ( [ '', '1542', '#1542', 'Website #1542', 'website 1542', 'Shopee 55263313534', 'ID 55263313534', 'opl-e3-gar', 'bong tai', 'Bông Tai Nụ Garnet' ] as $search ) {
+			$this->assertTrue( Text::finds( $search, $text ), $search );
+		}
+		foreach ( [ '#1545', 'Shopee 1545', 'nhẫn', 'website' ] as $search ) {
+			$this->assertFalse( Text::finds( $search, $text ), $search );
+		}
+	}
+
 	public function test_sizes_know_vietnamese_units(): void {
 		$this->assertSame( [ '6mm' ], Text::sizes( 'Mặt dây 6 Li' ) );
 		$this->assertSame( [ '6mm' ], Text::sizes( 'Mặt dây 6mm' ) );
@@ -111,6 +122,13 @@ final class CatalogTextTest extends TestCase {
 			'variable' => count( $units ) > 1,
 			'units'    => $units,
 		];
+	}
+
+	public function test_an_unpublished_product_is_named_in_vietnamese(): void {
+		foreach ( [ 'draft' => 'bản nháp', 'pending' => 'chờ duyệt', 'private' => 'riêng tư' ] as $status => $words ) {
+			$rows = Matcher::rows( [], [ 1 => [ 'status' => $status ] + self::product( 1, 'Bông tai', [ self::unit( 1, 'A' ) ] ) ] );
+			$this->assertContains( 'Chưa đăng trên website (' . $words . ').', array_column( $rows[0]['issues'], 'text' ) );
+		}
 	}
 
 	public function test_rows_of_both_platforms(): void {

@@ -245,7 +245,8 @@
 			return;
 		}
 		setInterval( function () {
-			if ( ! document.hidden ) {
+			var busy = document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test( document.activeElement.tagName );
+			if ( ! document.hidden && ! busy ) { // Đang gõ ô tìm thì không tải lại, kẻo mất chữ.
 				window.location.reload();
 			}
 		}, 1000 * Math.max( 5, parseInt( box.getAttribute( 'data-opl-refresh' ), 10 ) || 10 ) );

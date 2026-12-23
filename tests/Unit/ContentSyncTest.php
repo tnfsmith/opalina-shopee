@@ -323,6 +323,15 @@ final class ContentSyncTest extends TestCase {
 		$this->assertSame( [ 'both', [ true, true, false ], [ false, false, true ] ], [ $data['lead'], array_column( $data['pictures'], 'on' ), array_column( $data['pictures'], 'twin' ) ] );
 	}
 
+	/** Một ảnh đăng hai lần ở mỗi bên: ghép theo chỗ đứng, không theo số của tệp, nên hai bên vẫn là cùng thứ tự. */
+	public function test_a_picture_shown_twice_keeps_its_place(): void {
+		$looks = array_map( [ self::class, 'look' ], [ 'p1' => 'A', 'p2' => 'B', 'p3' => 'C', 'p4' => 'B' ] );
+		$own   = array_map( [ self::class, 'look' ], [ 40 => 'A', 30 => 'B', 20 => 'C', 10 => 'B' ] );
+		$this->assertSame( [ 'p1' => 40, 'p2' => 30, 'p3' => 20, 'p4' => 10 ], ContentSync::pairs( array_keys( $looks ), array_keys( $own ), $looks, $own, [], self::match() ) );
+		$state = ContentSync::state( ContentSync::shopee( self::base( array_keys( $looks ) ) ), [ self::woo( array_keys( $own ) ) ], $looks, $own, [], self::match() );
+		$this->assertSame( ContentSync::SAME, $state['images'] );
+	}
+
 	/** Ảnh plugin tự gửi lên hay tải về thì không gọi là khác khung, dù Shopee hiện nó với nền thêm vào. */
 	public function test_a_file_the_plugin_sent_is_not_framed(): void {
 		$looks = [ 'a' => self::look( 'a' ) ];

@@ -21,6 +21,7 @@ use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
 use Opalina\ShopeeSync\Admin\Pages\ProductsPage;
 use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
+use Opalina\ShopeeSync\Admin\ProductLinks;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -406,6 +407,23 @@ function opl_smoke_has( string $needle, string $html, string $what ): void {
 	opl_smoke_is( true, false !== strpos( $html, $needle ), $what );
 }
 
+/** The ids of a product, linked to what customers see and to where it is edited, in a new tab. */
+function opl_smoke_ids( string $html, int $item, int $product, string $where ): void {
+	$found = [];
+	preg_match_all( '~<a\b([^>]*)>([^<]*)</a>~', $html, $links, PREG_SET_ORDER );
+	foreach ( $links as $link ) {
+		if ( preg_match( '~href="([^"]*)"~', $link[1], $href ) && false !== strpos( $link[1], 'target="_blank"' ) ) {
+			$found[] = $link[2] . ' ' . html_entity_decode( $href[1] );
+		}
+	}
+	$need = $item ? [ 'Shopee ' . $item . ' ↗ https://shopee.vn/product/1/' . $item, 'Sửa trên Shopee ↗ https://banhang.shopee.vn/portal/product/' . $item ] : [];
+	if ( $product ) {
+		$need[] = 'Website #' . $product . ' ↗ ' . ProductLinks::woo_url( $product );
+		$need[] = 'Sửa trên website ↗ ' . get_edit_post_link( $product, 'raw' );
+	}
+	opl_smoke_is( [], array_values( array_diff( $need, $found ) ), $where . ': đủ ID và liên kết của Shopee ' . $item . ', website #' . $product );
+}
+
 /** Run the background job until the draft stops waiting. */
 function opl_smoke_draft( Plugin $plugin, string $direction, int $source ): array {
 	for ( $i = 0; $i < 8; $i++ ) {
@@ -538,10 +556,11 @@ opl_smoke_has( '1 phân loại chưa có SKU riêng', $html, 'Báo phân loại 
 opl_smoke_has( 'AI chưa bật: bài được ghép theo mẫu cố định', $html, 'Nói rõ khi chưa có AI' );
 opl_smoke_is( false, strpos( $html, 'AI rà soát' ), 'Chưa có AI thì không có nút AI' );
 opl_smoke_has( '<option value="20" selected', preg_replace( "/='selected'/", '', str_replace( " selected='selected'", ' selected', $html ) ), 'Mặc định 20 sản phẩm mỗi trang' );
-opl_smoke_page( $page, [ 'per' => '10' ] );
-opl_smoke_has( "value=\"10\" selected='selected'", opl_smoke_page( $page ), 'Nhớ số sản phẩm mỗi trang' );
-opl_smoke_page( $page, [ 'per' => '9999' ] );
-opl_smoke_is( '10', get_user_meta( 1, 'opl_shopee_catalog_per_page', true ), 'Số lạ thì bỏ qua' );
+opl_smoke_has( "value=\"10\" selected='selected'", opl_smoke_page( $page, [ 'per' => '10' ] ), 'Chọn được số sản phẩm mỗi trang' );
+opl_smoke_has( '/wp-admin/admin.php?page=opl-shopee-catalog&group=shopee&per=10"', html_entity_decode( opl_smoke_page( $page, [ 'per' => '10' ] ) ), 'Bấm ô lọc thì giữ số đang chọn' );
+opl_smoke_has( "value=\"20\" selected='selected'", opl_smoke_page( $page ), 'Mở lại tab thì về 20 sản phẩm' );
+opl_smoke_ids( $html, 900, 0, 'So sánh 2 sàn' );
+opl_smoke_ids( $html, 0, $model, 'So sánh 2 sàn' );
 foreach ( [ [ 'group' => 'shopee' ], [ 'group' => 'issues' ], [ 's' => 'GAR' ], [ 'view' => 'drafts' ], [ 'view' => 'link' ], [ 'view' => 'draft', 'id' => '99' ] ] as $get ) {
 	opl_smoke_has( 'nav-tab-active', opl_smoke_page( $page, $get ), 'Trang Ghép 2 sàn ' . wp_json_encode( $get ) );
 }
@@ -792,7 +811,8 @@ $fake->items[920]      = [
 ( new ProductSync( $plugin->context() ) )->process( [ 920 ] );
 $parent = wp_get_post_parent_id( $red );
 $html   = opl_smoke_page( $page, [ 'view' => 'link', 'item' => '920', 'product' => $parent ] );
-opl_smoke_has( '<optgroup label="Serum">', $html, 'Chọn được phân loại của sản phẩm Woo khác' );
+opl_smoke_ids( $html, 920, $parent, 'Trang ghép SKU' );
+opl_smoke_has( '<optgroup label="Serum – #' . $serum . '">', $html, 'Chọn được phân loại của sản phẩm Woo khác' );
 $form = [ 'item' => '920', 'product' => $parent, 'pairs' => [ 1 => (string) $serum, 2 => (string) $red, 3 => (string) $red, 4 => '0' ], 'link_stock' => '1' ];
 opl_smoke_post( 'catalog_link', $form + [ 'keep' => 'woo' ] );
 opl_smoke_is( [ 'SERUM', 'SON-DO', 'SON-DO', 'CHUNG' ], array_column( $fake->items[920]['models'], 'model_sku' ), 'Ghép một bài Shopee với hai sản phẩm Woo, sửa từng phần được' );
@@ -807,7 +827,15 @@ opl_smoke_is( $red, wc_get_product_id_by_sku( 'SON-DO' ), 'Một phân loại Wo
 opl_smoke_post( 'catalog_queue', [ 'one' => 'audit:item:900' ] );
 $draft = opl_smoke_draft( $plugin, DraftRepository::AUDIT, 900 );
 opl_smoke_is( [ DraftRepository::DONE, 'Shopee ghi Garnet, web ghi Ruby' ], [ $draft['state'], $draft['issues'][0]['text'] ?? $draft['error'] ], 'AI báo chỗ lệch' );
-opl_smoke_has( '1 điểm lệch', opl_smoke_page( $page, [ 'view' => 'drafts' ] ), 'Danh sách bản nháp hiện kết quả' );
+$html = opl_smoke_page( $page, [ 'view' => 'drafts' ] );
+opl_smoke_has( '1 điểm lệch', $html, 'Danh sách bản nháp hiện kết quả' );
+opl_smoke_has( "value=\"20\" selected='selected'", $html, 'Tab Bản nháp mặc định 20 sản phẩm' );
+opl_smoke_ids( $html, 900, (int) $draft['target_id'], 'Bản nháp' );
+foreach ( [ '#' . $draft['target_id'], 'Website #' . $draft['target_id'], 'Shopee 900', 'OPL-PT-GAR-6' ] as $search ) {
+	opl_smoke_has( 'view=draft&id=' . $draft['id'] . '"', html_entity_decode( opl_smoke_page( $page, [ 'view' => 'drafts', 's' => $search ] ) ), 'Bản nháp tìm ra bằng ' . $search );
+}
+opl_smoke_has( 'Không có bản nào khớp bộ lọc', opl_smoke_page( $page, [ 'view' => 'drafts', 'state' => 'error' ] ), 'Lọc bản nháp theo trạng thái' );
+opl_smoke_ids( opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 900, (int) $draft['target_id'], 'Trang một bản nháp' );
 
 /* ---------- Các trang còn lại ---------- */
 
@@ -857,6 +885,14 @@ opl_smoke_post( 'catalog_check', [] );
 $html = opl_smoke_page( $page, [ 'view' => 'quality' ] );
 opl_smoke_has( 'Thêm ảnh, cần ít nhất 3 ảnh', $html, 'Nói việc cần làm bằng tiếng Việt' );
 opl_smoke_has( 'Bị hạ hiển thị', $html, 'Báo bài bị hạ hiển thị' );
+opl_smoke_has( "value=\"20\" selected='selected'", $html, 'Tab Shopee chấm bài mặc định 20 sản phẩm' );
+opl_smoke_ids( $html, 900, wc_get_product_id_by_sku( 'OPL-PT-GAR-6' ), 'Shopee chấm bài' );
+opl_smoke_is( 1, preg_match( '~<a class="button button-primary" href="https://banhang\.shopee\.vn/portal/product/\d+" target="_blank"~', $html ), 'Bài còn việc nên làm có nút sửa trong Kênh Người Bán' );
+$html = opl_smoke_page( $page, [ 'view' => 'quality', 's' => 'Shopee 900' ] );
+opl_smoke_is( [ 1, true ], [ substr_count( $html, '>Shopee 9' ), false !== strpos( $html, '1–1 trong 1 sản phẩm' ) ], 'Tìm một bài theo ID Shopee' );
+foreach ( [ '3', '2', '1', '0', 'bad' ] as $level ) {
+	opl_smoke_has( 'nav-tab-active', opl_smoke_page( $page, [ 'view' => 'quality', 'level' => $level ] ), 'Lọc bài theo mức ' . $level );
+}
 
 $ads_page = new AdsPage( $plugin );
 opl_smoke_has( 'Bật đồng bộ quảng cáo', opl_smoke_page( $ads_page ), 'Chưa bật thì trang Quảng cáo mở phần Thiết lập' );
@@ -956,6 +992,36 @@ opl_smoke_is( false, $plugin->ai()->ready(), 'Xóa được khóa AI' );
 /* ---------- Đồng bộ ảnh, bài, video của sản phẩm có ở cả hai sàn ---------- */
 
 require __DIR__ . '/content.php';
+
+/* ---------- Nhiều sản phẩm: mỗi tab mở ra đúng 20 dòng ---------- */
+
+for ( $i = 1; $i <= 45; $i++ ) {
+	$one = new WC_Product_Simple();
+	$one->set_name( 'Thử nhiều dòng ' . $i );
+	$one->set_status( $i % 2 ? 'publish' : 'draft' );
+	$many[] = $one->save();
+	( new DraftRepository() )->queue( 1, DraftRepository::TO_SHOPEE, end( $many ), 'Thử nhiều dòng ' . $i, [], 1 );
+}
+foreach ( [ '' => 'rows[]', 'drafts' => '>Mở</a>' ] as $view => $mark ) {
+	$get = [ 's' => 'thử nhiều dòng' ] + ( '' === $view ? [] : [ 'view' => $view ] );
+	foreach ( [ [ [], 20, '1–20 trong 45' ], [ [ 'paged' => '3' ], 5, '41–45 trong 45' ], [ [ 'per' => '30' ], 30, '1–30 trong 45' ] ] as [ $more, $rows, $says ] ) {
+		$html = opl_smoke_page( $page, $get + $more );
+		opl_smoke_is( [ $rows, true ], [ substr_count( $html, $mark ), false !== strpos( $html, $says . ' sản phẩm' ) ], 'Tab "' . $view . '" ' . wp_json_encode( $more ) . ' hiện ' . $rows . ' dòng' );
+	}
+}
+$html = opl_smoke_page( $page, [ 's' => 'thử nhiều dòng', 'paged' => '2' ] );
+opl_smoke_is( [ true, true, true ], [ false !== strpos( $html, '« Trước</a>' ), false !== strpos( $html, 'Sau »</a>' ), false !== strpos( $html, 'Chưa đăng trên website (bản nháp).' ) ], 'Nút lật trang và trạng thái viết bằng tiếng Việt' );
+opl_smoke_ids( opl_smoke_page( $page, [ 's' => '#' . $many[1] ] ), 0, $many[1], 'Sản phẩm website còn là bản nháp' );
+opl_smoke_has( 'preview=true', ProductLinks::woo_url( $many[1] ), 'Bản nháp thì mở trang xem trước' );
+$from = admin_url( 'admin.php?page=opl-shopee-catalog&view=drafts&s=nhi%E1%BB%81u&paged=2' );
+$row  = ( new DraftRepository() )->find( 1, DraftRepository::TO_SHOPEE, $many[44] );
+( new DraftRepository() )->save( (int) $row['id'], [ 'state' => DraftRepository::DRAFT ], $row['data'] );
+opl_smoke_is( $from, opl_smoke_post( 'catalog_draft', [ 'id' => $row['id'], 'go' => 'delete' ], $from ), 'Xóa một bản nháp thì ở lại đúng trang đang lọc' );
+opl_smoke_is( null, ( new DraftRepository() )->find( 1, DraftRepository::TO_SHOPEE, $many[44] ), 'Bản nháp đã xóa' );
+$from = admin_url( 'admin.php?page=opl-shopee-catalog&view=content&show=odd' );
+opl_smoke_is( $from, opl_smoke_post( 'catalog_queue', [ 'op' => 'sync' ], $from ), 'Quên đánh dấu dòng thì ở lại tab Ảnh và bài đăng' );
+wp_trash_post( $many[0] );
+opl_smoke_has( 'Website #' . $many[0] . ' <span class="opl-badge opl-badge--bad">đã xóa</span>', opl_smoke_page( $page, [ 'view' => 'drafts', 's' => '#' . $many[0] ] ), 'Sản phẩm đã xóa thì nói rõ, không dẫn tới trang lỗi' );
 
 opl_smoke_is( [], $fake->unknown, 'Không gọi API Shopee nào khác' );
 opl_smoke_no_errors();

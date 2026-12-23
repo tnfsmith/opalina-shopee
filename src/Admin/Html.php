@@ -50,13 +50,17 @@ final class Html {
 	const PER_PAGE_DEFAULT = 20;
 
 	/**
-	 * Rows per page of one list, chosen with ?per= and remembered for this user.
+	 * Rows per page of one list, chosen with ?per=.
 	 *
-	 * @param string $list Name of the list: catalog, stock, products.
+	 * @param string $list Name of a list that remembers the choice for this user: stock, products. '' = it is not
+	 *                     remembered, so the list always opens with PER_PAGE_DEFAULT rows.
 	 */
-	public static function per_page( string $list ): int {
+	public static function per_page( string $list = '' ): int {
 		$meta  = 'opl_shopee_' . $list . '_per_page';
 		$asked = isset( $_GET['per'] ) ? absint( $_GET['per'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ nhớ cách hiển thị của chính người dùng.
+		if ( '' === $list ) {
+			return in_array( $asked, self::PER_PAGE, true ) ? $asked : self::PER_PAGE_DEFAULT;
+		}
 		if ( in_array( $asked, self::PER_PAGE, true ) ) {
 			update_user_meta( get_current_user_id(), $meta, $asked );
 			return $asked;

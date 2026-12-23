@@ -145,6 +145,9 @@ do_action( Scheduler::H_CATALOG );
 opl_smoke_is( $before, array_column( ( new ContentCompare( 1 ) )->states(), 'state' ), 'Qua một ngày thì thử lại ảnh hỏng' );
 opl_smoke_has( 'Mô tả khác nhau', $html, 'Một bên sửa bài thì báo lại' );
 opl_smoke_has( 'value="sync:item:900"', $html, 'Có nút So và đồng bộ' );
+opl_smoke_has( "value=\"20\" selected='selected'", $html, 'Tab Ảnh và bài đăng mặc định 20 sản phẩm' );
+opl_smoke_ids( $html, 900, $garnet, 'Ảnh và bài đăng' );
+opl_smoke_ids( opl_smoke_page( $page, $list + [ 's' => 'Website #' . $garnet ] ), 900, $garnet, 'Tìm bằng ID website' );
 opl_smoke_has( 'src="https://cf.shopee.vn/file/d_tn"', $html, 'Bảng dùng ảnh nhỏ của Shopee' );
 foreach ( [ 'todo', 'images', 'odd', 'wide', 'text', 'poor', 'video', 'ok' ] as $show ) {
 	opl_smoke_page( $page, $list + [ 'show' => $show ] );
@@ -315,6 +318,7 @@ opl_smoke_post( 'catalog_queue', [ 'op' => 'sync', 'rows' => [ 'item:920', 'item
 $draft = opl_smoke_sync( $plugin, 920 );
 $html  = opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] );
 opl_smoke_is( DraftRepository::DRAFT, $draft['state'], 'So được bài bán nhiều sản phẩm ' . $draft['error'] );
+opl_smoke_has( 'và 1 sản phẩm website khác</summary>', $html, 'Bài bán nhiều sản phẩm thì liệt kê đủ từng ID' );
 opl_smoke_has( 'Bài Shopee này bán 2 sản phẩm của website', $html, 'Nói rõ bài bán nhiều sản phẩm' );
 opl_smoke_has( '<select name="main">', $html, 'Chọn được sản phẩm website để so' );
 opl_smoke_has( 'Cả hai bên đều chưa có ảnh', $html, 'Sản phẩm chưa có ảnh vẫn mở được trang' );
@@ -376,7 +380,9 @@ $fake->items[900]['base']['image'] = Opl_Smoke_Catalog::images( [ 'mon1', 'mon2'
 ( new ProductSync( $plugin->context() ) )->process( [ 900 ] );
 do_action( Scheduler::H_CATALOG );
 opl_smoke_is( ContentSync::ODD, $state( 900 )['images'], 'Không chung ảnh nào thì nghi ghép nhầm' );
-opl_smoke_has( 'hai bên không chung ảnh nào, xem lại SKU', opl_smoke_page( $page, $list + [ 'show' => 'odd' ] ), 'Bảng nhắc xem lại SKU' );
+$html = opl_smoke_page( $page, $list + [ 'show' => 'odd' ] );
+opl_smoke_has( 'hai bên không chung ảnh nào, xem lại SKU', $html, 'Bảng nhắc xem lại SKU' );
+opl_smoke_has( '<a class="button button-primary" href="http://smoke.test/wp-admin/admin.php?page=opl-shopee-catalog&view=link&item=900&product=' . $garnet . '">Xem và sửa SKU</a>', html_entity_decode( $html ), 'Nghi ghép nhầm thì nút chính là sửa SKU' );
 opl_smoke_has( 'có thể ghép nhầm SKU', opl_smoke_page( $page, [ 'view' => 'standard' ] ), 'Trang kiểm tra cấu hình báo SKU có thể ghép nhầm' );
 opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'again' ] );
 $draft = opl_smoke_sync( $plugin, 900 );

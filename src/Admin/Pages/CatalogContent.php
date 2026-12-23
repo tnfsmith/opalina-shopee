@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\ProductLinks;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -72,22 +73,15 @@ final class CatalogContent {
 		$filter = CatalogPage::param( 'show' );
 		$filter = isset( self::FILTERS[ $filter ] ) ? $filter : '';
 		$search = CatalogPage::param( 's' );
-		$rows   = self::filter( $all, $filter, $search );
-		$total  = count( $rows );
-		$size   = Html::per_page( 'catalog' );
-		$pages  = max( 1, (int) ceil( $total / $size ) );
-		$page   = min( max( 1, (int) CatalogPage::param( 'paged' ) ), $pages );
+		$list   = CatalogPage::slice( self::filter( $all, $filter, $search ) );
 
 		echo '<div class="opl-card"><h2>Ảnh, mô tả và video của sản phẩm có ở cả hai sàn</h2>';
 		echo '<p>Bấm <strong>So và đồng bộ</strong> để chọn một bộ ảnh, một thứ tự và một nội dung dùng chung. Chưa có gì được ghi cho tới khi duyệt. Giá, tồn kho, SKU và ảnh của từng phân loại không bao giờ bị sửa ở đây.</p>';
-		echo '<form method="get" class="opl-filter"><input type="hidden" name="page" value="' . esc_attr( CatalogPage::SLUG ) . '"><input type="hidden" name="view" value="content"><select name="show"><option value="">Tất cả (' . (int) $counts['total'] . ')</option>';
+		$options = [ '' => 'Tất cả (' . $counts['total'] . ')' ];
 		foreach ( self::FILTERS as $key => $label ) {
-			echo '<option value="' . esc_attr( $key ) . '"' . selected( $filter, $key, false ) . '>' . esc_html( $label . ' (' . ( $counts[ $key ] ?? $counts['total'] - $counts['ok'] ) . ')' ) . '</option>';
+			$options[ $key ] = $label . ' (' . ( $counts[ $key ] ?? $counts['total'] - $counts['ok'] ) . ')';
 		}
-		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID"> ';
-		Html::per_page_select( $size, 'sản phẩm' );
-		submit_button( 'Lọc', 'secondary', '', false );
-		echo '</form>';
+		CatalogPage::filter_bar( 'content', 'show', $options, $filter, $search );
 
 		$state = [];
 		foreach ( $drafts as $draft ) {
@@ -96,17 +90,18 @@ final class CatalogContent {
 			}
 		}
 		Html::form_start( 'opl_shopee_catalog_queue' );
+		CatalogPage::top_pager( $list );
 		echo '<table class="widefat striped opl-catalog"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Sản phẩm</th><th>Ảnh theo thứ tự đang hiện</th><th>So hai bên</th><th>Việc cần làm</th></tr></thead><tbody>';
-		foreach ( array_slice( $rows, ( $page - 1 ) * $size, $size, true ) as $id => $row ) {
-			self::row( (int) $id, $row, $state[ (int) $id ] ?? null );
+		foreach ( $list['rows'] as $id => $row ) {
+			self::row( $shop_id, (int) $id, $row, $state[ (int) $id ] ?? null );
 		}
-		if ( ! $rows ) {
+		if ( ! $list['rows'] ) {
 			echo '<tr><td colspan="5">' . ( $all ? 'Không có sản phẩm nào khớp bộ lọc.' : 'Chưa có sản phẩm nào có ở cả hai sàn. Ghép SKU ở tab So sánh 2 sàn trước.' ) . '</td></tr>';
 		}
 		echo '</tbody></table><p class="opl-muted opl-strip__legend"><span class="opl-strip__only"></span> Viền cam: ảnh này chưa có ở bên kia. <span class="opl-strip__frame"></span> Viền xanh nét đứt: hai bên cùng một ảnh nhưng khác khung hoặc cách cắt.</p><div class="tablenav"><div class="alignleft actions">';
 		CatalogPage::button( 'op', 'sync', 'So các dòng đã chọn' );
 		echo '</div>';
-		CatalogPage::pager( $page, $pages, $total );
+		CatalogPage::pager( $list );
 		echo '</div></form></div>';
 	}
 
@@ -114,8 +109,7 @@ final class CatalogContent {
 	 * @param array<string,int> $counts ContentCompare::totals().
 	 */
 	private static function tile( string $filter, string $label, array $counts, string $hint ): void {
-		$url = Html::url(
-			CatalogPage::SLUG,
+		$url = CatalogPage::list_url(
 			[
 				'view' => 'content',
 				'show' => $filter,
@@ -129,8 +123,7 @@ final class CatalogContent {
 	 * @return array<int,array<string,mixed>> What needs work comes first.
 	 */
 	private static function filter( array $rows, string $filter, string $search ): array {
-		$search = Text::fold( $search );
-		$rows   = array_filter(
+		$rows = array_filter(
 			$rows,
 			static function ( array $row ) use ( $filter, $search ): bool {
 				if ( '' !== $filter && ! ContentCompare::is( $row['state'], $filter ) ) {
@@ -140,10 +133,10 @@ final class CatalogContent {
 				foreach ( $row['products'] as $product ) {
 					$text .= ' ' . $product['id'] . ' ' . $product['name'] . ' ' . $product['sku'];
 				}
-				return '' === $search || false !== strpos( Text::fold( $text ), $search );
+				return Text::finds( $search, $text );
 			}
 		);
-		$rank   = array_flip( [ ContentSync::ODD, ContentSync::DIFFER, ContentSync::ORDER, ContentSync::FRAME, ContentSync::WIDE, ContentSync::WAIT, ContentSync::SAME ] );
+		$rank = array_flip( [ ContentSync::ODD, ContentSync::DIFFER, ContentSync::ORDER, ContentSync::FRAME, ContentSync::WIDE, ContentSync::WAIT, ContentSync::SAME ] );
 		uasort(
 			$rows,
 			static function ( array $a, array $b ) use ( $rank ): int {
@@ -157,11 +150,11 @@ final class CatalogContent {
 	 * @param array<string,mixed>      $row   ContentCompare row with state.
 	 * @param array<string,mixed>|null $draft Its comparison.
 	 */
-	private static function row( int $item_id, array $row, ?array $draft ): void {
+	private static function row( int $shop_id, int $item_id, array $row, ?array $draft ): void {
+		$ids  = array_column( $row['products'], 'id' );
 		$main = $row['products'][0];
-		$more = count( $row['products'] ) - 1;
-		echo '<tr><th class="check-column"><input type="checkbox" name="rows[]" value="item:' . (int) $item_id . '"></th><td class="opl-content__name"><strong>' . esc_html( $row['item']['name'] ) . '</strong><br><small class="opl-muted">Shopee ' . (int) $item_id . '</small><br>';
-		echo '<a href="' . esc_url( (string) get_edit_post_link( $main['id'] ) ) . '">' . esc_html( $main['name'] ) . '</a><br><small class="opl-muted">Website #' . (int) $main['id'] . ( $more ? ' và ' . (int) $more . ' sản phẩm khác' : '' ) . '</small></td><td class="opl-content__strips">';
+		echo '<tr><th class="check-column"><input type="checkbox" name="rows[]" value="item:' . (int) $item_id . '"></th><td class="opl-content__name"><strong>' . esc_html( $row['item']['name'] ) . '</strong>' . wp_kses_post( ProductLinks::shopee( $shop_id, $item_id, $row['item']['status'] ) );
+		echo '<strong>' . esc_html( $main['name'] ) . '</strong>' . wp_kses_post( ProductLinks::woo( $main['id'] ) . ProductLinks::more( array_slice( $ids, 1 ) ) ) . '</td><td class="opl-content__strips">';
 		self::strips( $row['shopee'], $row['products'], $row['pairs'], $row['framed'] );
 		echo '</td><td>';
 		self::verdict( $row['state'] );
@@ -169,8 +162,12 @@ final class CatalogContent {
 		if ( $draft ) {
 			echo '<p><a href="' . esc_url( CatalogPage::draft_url( (int) $draft['id'] ) ) . '">Bản so sánh</a> ' . wp_kses_post( CatalogPage::state( $draft ) ) . '</p>';
 		}
+		$sku = in_array( $row['state']['images'], [ ContentSync::ODD, ContentSync::WIDE ], true ); // Phải ghép đúng món trước, đồng bộ sau.
+		if ( $sku ) {
+			CatalogPage::link_to( $item_id, $main['id'], 'Xem và sửa SKU', 'button button-primary' );
+		}
 		if ( ! $draft || in_array( $draft['state'], [ DraftRepository::DONE, DraftRepository::ERROR ], true ) ) {
-			CatalogPage::button( 'one', 'sync:item:' . $item_id, $draft ? 'So lại' : 'So và đồng bộ', $row['state']['ok'] || $draft ? 'button' : 'button button-primary' );
+			CatalogPage::button( 'one', 'sync:item:' . $item_id, $draft ? 'So lại' : 'So và đồng bộ', $row['state']['ok'] || $draft || $sku ? 'button' : 'button button-primary' );
 		}
 		echo '</td></tr>';
 	}
@@ -233,7 +230,7 @@ final class CatalogContent {
 			[
 				ContentSync::SAME   => in_array( 'images', $state['agreed'], true ) ? [ 'Ảnh đã duyệt', 'ok', '' !== $apart ? $apart : 'khác thứ tự' ] : [ 'Ảnh giống nhau', 'ok', '' ],
 				ContentSync::FRAME  => [ 'Cùng ảnh, khác khung', 'warn', $framed ],
-				ContentSync::ODD    => [ 'Có thể ghép nhầm', 'bad', 'hai bên không chung ảnh nào, xem lại SKU ở tab So sánh 2 sàn' ],
+				ContentSync::ODD    => [ 'Có thể ghép nhầm', 'bad', 'hai bên không chung ảnh nào, xem lại SKU trước khi đồng bộ' ],
 				ContentSync::WIDE   => [ 'Chưa ghép đủ phân loại', 'warn', 'Shopee bán cả ' . implode( ', ', $state['wide'] ?? [] ) ],
 				ContentSync::ORDER  => [ 'Khác thứ tự ảnh', 'warn', $framed ],
 				ContentSync::DIFFER => [ 'Ảnh khác nhau', 'warn', $apart ],

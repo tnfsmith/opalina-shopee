@@ -102,6 +102,17 @@ final class DraftRepository {
 	}
 
 	/**
+	 * Which product a draft is about, on both platforms.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 * @return array{0:int,1:int} Shopee item_id, main Woo product; 0 = not there yet.
+	 */
+	public static function sides( array $draft ): array {
+		$sides = [ (int) $draft['source_id'], (int) $draft['target_id'] ];
+		return self::TO_SHOPEE === $draft['direction'] ? array_reverse( $sides ) : $sides;
+	}
+
+	/**
 	 * @return array<string,mixed>|null Row with data and issues decoded.
 	 */
 	public function get( int $shop_id, int $id ): ?array {

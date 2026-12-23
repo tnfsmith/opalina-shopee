@@ -103,10 +103,12 @@ final class StockPage extends BasePage {
 		}
 		$links = paginate_links(
 			[
-				'base'    => add_query_arg( 'paged', '%#%' ),
-				'format'  => '',
-				'current' => $page,
-				'total'   => $pages,
+				'base'      => add_query_arg( 'paged', '%#%' ),
+				'format'    => '',
+				'current'   => $page,
+				'total'     => $pages,
+				'prev_text' => '« Trước',
+				'next_text' => 'Sau »',
 			]
 		);
 		echo '<div class="tablenav-pages"><span class="displaying-num">' . esc_html( number_format_i18n( $total ) ) . ' SKU</span> ' . wp_kses_post( (string) $links ) . '</div>';

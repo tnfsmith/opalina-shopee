@@ -98,7 +98,6 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ai-result__row.is-ok strong::before { content: "✓ "; color: #1a7f37; }
 .opl-ai-result__row.is-warn strong::before { content: "! "; color: #9a6700; }
 .opl-ai-result__row.is-bad strong::before { content: "✕ "; color: var(--opl-bad); }
-.opl-quality { margin-top: 12px; }
 .opl-costs { margin: 0 0 22px; padding: 4px 16px 16px; border: 1px solid #dcdcde; border-radius: 8px; }
 .opl-costs legend { padding: 0 6px; font-size: 15px; font-weight: 600; }
 .opl-costs table { width: auto; min-width: 360px; }
@@ -286,6 +285,15 @@ details.opl-report--detail > summary h2, details.opl-fits > summary h2 { display
 .opl-ai-bar__clock { font-variant-numeric: tabular-nums; font-weight: 600; }
 .opl-catalog .opl-todo { width: 190px; min-width: 140px; }
 .opl-catalog .opl-todo .button { margin-bottom: 6px; white-space: normal; }
+.opl-ids { display: block; margin-top: 3px; font-size: calc(var(--opl-fs) - 1px); line-height: 1.7; }
+.opl-ids a { white-space: nowrap; }
+.opl-more { margin-top: 3px; font-size: calc(var(--opl-fs) - 1px); }
+.opl-more summary { cursor: pointer; color: var(--opl-text-2); }
+.opl-more ul { margin: 4px 0 0; padding-left: 10px; border-left: 2px solid #dcdcde; list-style: none; }
+.opl-more li { margin: 0 0 6px; }
+.opl-catalog td > .opl-thumb ~ strong, .opl-catalog td > .opl-thumb ~ a, .opl-catalog td > .opl-thumb ~ .opl-ids, .opl-catalog td > .opl-thumb ~ .opl-more, .opl-catalog td > .opl-thumb ~ small { display: block; margin-left: 48px; }
+.opl-check { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.opl-filter .opl-search { min-width: 260px; }
 .opl-units, .opl-issues { margin: 6px 0 0; clear: both; }
 .opl-units li, .opl-issues li { margin: 0 0 4px; }
 .opl-choice { display: inline-block; margin: 0 14px 6px 0; }
@@ -305,6 +313,7 @@ details.opl-report--detail > summary h2, details.opl-fits > summary h2 { display
 .opl-strip__legend span { display: inline-block; width: 12px; height: 12px; margin-right: 4px; border: 2px solid #dd7a00; border-radius: 3px; vertical-align: -2px; }
 .opl-strip__legend .opl-strip__frame { margin-left: 12px; border: 2px dashed #2271b1; }
 .opl-content__name { width: 24%; }
+.opl-content__name .opl-ids + strong, .opl-content__name .opl-more + strong { display: block; margin-top: 10px; }
 .opl-content__strips { min-width: 240px; }
 .opl-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; margin: 12px 0; list-style: none; }
 .opl-pic { margin: 0; padding: 8px; border: 1px solid #dcdcde; border-radius: 8px; background: var(--opl-surface); }
