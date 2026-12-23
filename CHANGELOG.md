@@ -2,6 +2,29 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.27.6] – beta
+
+Rà soát lại toàn bộ phần quảng cáo một lượt: đọc lại mọi quy tắc, chạy giả hàng trăm nghìn lượt xem với đủ kiểu shop và người bán, rồi sửa hết các chỗ nói ngược nhau.
+
+### Added
+
+- **Báo ngay khi ROAS mục tiêu thấp hơn mức hòa vốn.** Chạy đúng mục tiêu như vậy cũng lỗ. Tab Chiến dịch và tab Đề xuất báo đỏ kèm mức nên nâng lên, lịch việc có việc **Nâng ROAS mục tiêu** ở phần làm ngay, AI phải kèm đề xuất đổi ROAS. Việc này không phải chờ máy học xong và không bị giới hạn mỗi lần 20%.
+- **Báo khi cài đặt đã đổi sau lần phân tích.** Đầu trang Đề xuất ghi chiến dịch nào đổi gì. Lời AI viết theo cài đặt cũ được thay bằng nhận định tính từ số hôm nay, kèm lý do. Đổi đúng như bản phân tích khuyên thì không báo; chỉ đổi ngân sách thì lời AI vẫn dùng được và có ghi chú.
+- Khung **Đề xuất chưa làm được hôm nay** cho các đề xuất lúc phân tích thì đúng mà theo số hôm nay thì chưa nên. Đề xuất mà cài đặt đã đổi thì tự hết hạn.
+
+### Changed
+
+- **Mọi tab dùng chung một bộ quy tắc.** Trước đây tab Chiến dịch và tab Đề xuất tính riêng nên có lúc nói khác nhau. Nay tab Chiến dịch, trang của từng chiến dịch, tab Đề xuất, lịch việc và AI cùng dựa vào một kết luận.
+- **Đổi ROAS mục tiêu liên tục vẫn là một đợt thử.** Trước đây mỗi lần đổi là mốc dừng khẩn đếm lại từ đầu nên không bao giờ tới mốc. Nay cả đợt được xét chung; bật tắt ngắn ngày cũng không làm đếm lại. Cài đặt mới chạy đủ 21 ngày thì chỉ xét bằng số của cài đặt mới.
+- **Chỉ khuyên việc làm được.** Thêm ngân sách chỉ được khuyên khi lãi chắc chắn, đủ hàng, chưa chạm hạn mức, đã chạy đủ 14 ngày; thiếu điều nào thì trang ghi rõ. Chiến dịch đã dừng vì lỗ không bị khuyên bật lại cho tới khi có người sửa cài đặt.
+- Thông báo "Mức hòa vốn đã đổi" kể thêm giá đang bán trong các lý do có thể.
+
+### Fixed
+
+- **Bước phân tích bị ngắt giữa chừng không còn treo "Đang phân tích" tới 40 phút.** Trang biết ngay, ghi đứt ở bước nào và cho bấm **Phân tích ngay** để làm tiếp; đang bật chạy tự động thì plugin tự làm tiếp.
+- Hết hàng thì khuyên dừng, hôm sau lại khuyên bật lại dù vẫn hết hàng.
+- Câu chữ khi chưa có đơn, chỉ có một đơn, hoặc đơn bị hủy hết.
+
 ## [0.27.5] – beta
 
 Sửa các chỗ thấy khi kiểm tra bản 0.27.4 với số thật của shop.

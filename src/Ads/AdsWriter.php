@@ -244,29 +244,16 @@ final class AdsWriter {
 	 * @throws SyncException When not, with the reason. The advice is closed then.
 	 */
 	private function recheck( array $advice ): array {
-		$body = $advice['body'];
 		if ( $advice['campaign_id'] ) {
-			$row = $this->refresh( $advice['campaign_id'] );
-			foreach ( [ AdviceGuard::BUDGET, AdviceGuard::ROAS, AdviceGuard::PAUSE ] as $field ) {
-				if ( ! self::matches( $row, $field, $body['old'], true ) ) {
-					$this->store->decide( $advice['id'], AdviceRepository::EXPIRED, 'Chiến dịch đã được chỉnh từ lúc có đề xuất.', get_current_user_id(), $this->now );
-					throw new SyncException( 'Chiến dịch đã được chỉnh từ lúc có đề xuất này, nên plugin không áp dụng. Hãy phân tích lại.' );
-				}
-			}
+			$this->refresh( $advice['campaign_id'] );
 		}
 		$dossier = AdsAdvisor::dossier( $this->plugin, $this->now )->build();
-		$checked = AdviceGuard::check(
-			[
-				'action'      => $advice['action'],
-				'campaign_id' => $advice['campaign_id'],
-				'item_id'     => $advice['item_id'],
-				'budget'      => $body['new']['budget'] ?? null,
-				'roas'        => $body['new']['roas'] ?? null,
-				'start_date'  => max( (string) ( $body['new']['start_date'] ?? '' ), Time::format( $this->now, 'Y-m-d' ) ),
-				'end_date'    => $body['new']['end_date'] ?? '',
-			],
-			$dossier
-		);
+		$changed = AdviceGuard::outdated( $advice, $dossier );
+		if ( '' !== $changed['why'] ) {
+			$this->store->decide( $advice['id'], $changed['done'] ? AdviceRepository::DONE : AdviceRepository::EXPIRED, $changed['why'], get_current_user_id(), $this->now );
+			throw new SyncException( $changed['why'] . ( $changed['done'] ? ' Không cần áp dụng nữa.' : ' Plugin không áp dụng. Hãy phân tích lại.' ) );
+		}
+		$checked = AdviceGuard::again( $advice, $dossier );
 		if ( '' !== $checked['problem'] ) {
 			$this->store->decide( $advice['id'], AdviceRepository::FAILED, $checked['problem'], get_current_user_id(), $this->now );
 			throw new SyncException( 'Chưa áp dụng: ' . $checked['problem'] );
@@ -274,7 +261,7 @@ final class AdsWriter {
 		return [
 			'old' => $checked['old'],
 			'new' => $checked['new'],
-		] + $body;
+		] + $advice['body'];
 	}
 
 	/**
@@ -349,9 +336,8 @@ final class AdsWriter {
 	 * @param array<string,mixed> $row    Row of ads_campaigns.
 	 * @param string              $action Which value matters.
 	 * @param array<string,mixed> $values status, budget, roas, item_id.
-	 * @param bool                $strict Compare the status exactly.
 	 */
-	public static function matches( array $row, string $action, array $values, bool $strict = false ): bool {
+	public static function matches( array $row, string $action, array $values ): bool {
 		$budget = abs( (int) ( $row['budget'] ?? 0 ) / 100 - (float) ( $values['budget'] ?? 0 ) ) < 1;
 		$roas   = abs( (float) ( $row['roas_target'] ?? 0 ) - (float) ( $values['roas'] ?? 0 ) ) < 0.06; // Shopee giữ một số lẻ: 5,5 và 5,6 là hai mức khác nhau.
 		switch ( $action ) {
@@ -362,7 +348,7 @@ final class AdsWriter {
 			case AdviceGuard::CREATE:
 				return $budget && $roas && (string) $row['items'] === (string) ( $values['item_id'] ?? '' ) && in_array( $row['status'], [ 'ongoing', 'scheduled' ], true );
 		}
-		if ( $strict || 'paused' === ( $values['status'] ?? '' ) ) {
+		if ( 'paused' === ( $values['status'] ?? '' ) ) {
 			return (string) $row['status'] === (string) ( $values['status'] ?? '' );
 		}
 		return in_array( $row['status'], [ 'ongoing', 'scheduled' ], true );

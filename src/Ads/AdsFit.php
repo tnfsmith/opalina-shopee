@@ -155,10 +155,10 @@ final class AdsFit {
 			return '';
 		}
 		if ( 0 === $orders ) {
-			return $price > 0 && $spent >= AdsVerdict::BURN * $price / $bar ? 'Quảng cáo cũ đã tiêu gấp ' . self::number( $spent * $bar / $price ) . ' lần số tiền được phép tốn cho một đơn mà không bán được món này' : '';
+			return $price > 0 && $spent >= AdsDiagnosis::BURN * $price / $bar ? 'Quảng cáo cũ đã tiêu gấp ' . self::number( $spent * $bar / $price ) . ' lần số tiền được phép tốn cho một đơn mà không bán được món này' : '';
 		}
 		$error = min( 1, AdsDiagnosis::SPREAD / sqrt( $orders ) );
-		if ( $orders < AdsVerdict::MIN_ORDERS || (float) ( $past['roas'] ?? 0 ) * ( 1 + $error ) >= $bar ) {
+		if ( $orders < AdsDiagnosis::MIN_ORDERS || (float) ( $past['roas'] ?? 0 ) * ( 1 + $error ) >= $bar ) {
 			return '';
 		}
 		return 'Quảng cáo cũ đã đủ số liệu để kết luận là lỗ (' . $orders . ' đơn, cộng cả sai số ' . (int) round( $error * 100 ) . '% vẫn dưới mức hòa vốn ' . self::number( $bar ) . ')';
@@ -231,7 +231,7 @@ final class AdsFit {
 		}
 		$line = null === $bar ? 'mức doanh số bằng tiền quảng cáo (ROAS 1)' : 'mức hòa vốn ' . self::number( $bar );
 		$bar  = $bar ?? 1.0; // Không biết gì thêm thì ít nhất doanh số phải bằng tiền quảng cáo.
-		if ( $orders < AdsVerdict::MIN_ORDERS ) {
+		if ( $orders < AdsDiagnosis::MIN_ORDERS ) {
 			return $roas < $bar ? [ -10, $said . ', dưới ' . $line . ' (ít đơn, chưa chắc)' ] : [ 5, $said . ', trên ' . $line . ' (ít đơn, chưa chắc)' ];
 		}
 		if ( $roas < $bar / 2 ) {
@@ -248,7 +248,7 @@ final class AdsFit {
 	 */
 	private static function confidence( array $product, array $past, bool $floor ): string {
 		$profit = null !== ( $product['break_even_roas'] ?? null ) || ! empty( $product['loses_without_ads'] );
-		$proof  = (int) ( $past['orders'] ?? 0 ) >= AdsVerdict::MIN_ORDERS || (int) ( $product['sold_90'] ?? 0 ) >= 10 || ( $floor && (int) ( $past['spent'] ?? 0 ) >= self::WASTED );
+		$proof  = (int) ( $past['orders'] ?? 0 ) >= AdsDiagnosis::MIN_ORDERS || (int) ( $product['sold_90'] ?? 0 ) >= 10 || ( $floor && (int) ( $past['spent'] ?? 0 ) >= self::WASTED );
 		if ( $profit && $proof ) {
 			return self::HIGH;
 		}

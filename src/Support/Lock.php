@@ -50,6 +50,37 @@ final class Lock {
 		} while ( true );
 	}
 
+	/** Does nobody hold it? With MySQL this is also true as soon as the process that held it is gone. */
+	public function is_free( string $name ): bool {
+		global $wpdb;
+		$key = $this->key( $name );
+		if ( isset( $this->held[ $key ] ) ) {
+			return false;
+		}
+		if ( 'option' !== self::$mode ) {
+			$suppress = $wpdb->suppress_errors( true );
+			$result   = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT IS_FREE_LOCK(%s)', $key ) );
+			$wpdb->suppress_errors( $suppress );
+			if ( '' !== $result ) {
+				return '1' === $result;
+			}
+		}
+		$until = (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", '_opl_shopee_lock_' . $key ) );
+		return '' === $until || (int) $until < time();
+	}
+
+	/**
+	 * Is a lock held by this process certain to stay for so long while the database is not used? MySQL drops a quiet
+	 * connection after wait_timeout, and its locks with it.
+	 */
+	public function outlasts( int $seconds ): bool {
+		global $wpdb;
+		if ( 'mysql' !== self::$mode ) {
+			return true;
+		}
+		return (int) $wpdb->get_var( 'SELECT @@SESSION.wait_timeout' ) > $seconds;
+	}
+
 	public function release( string $name ): void {
 		$this->release_key( $this->key( $name ) );
 	}

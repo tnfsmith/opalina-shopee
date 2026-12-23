@@ -57,7 +57,7 @@ final class AdsReport {
 		'keep'  => 'Giữ: để nguyên cài đặt, theo dõi tiếp.',
 		'fix'   => 'Sửa: sửa trang bán hoặc cài đặt rồi chạy tiếp.',
 		'wait'  => 'Chờ số: chưa đủ số liệu để kết luận, chờ thêm rồi xét lại.',
-		'stop'  => 'Dừng: tạm dừng chiến dịch vì đang lỗ.',
+		'stop'  => 'Dừng: tạm dừng chiến dịch vì đang lỗ, hoặc vì món này chưa bán được.',
 		'again' => 'Chạy lại: bật lại chiến dịch đang tạm dừng, vì số cũ chưa thấy lỗ.',
 		'off'   => 'Để nghỉ: chiến dịch đã tắt, nên để tắt, không chạy lại.',
 	];
@@ -254,9 +254,105 @@ final class AdsReport {
 	}
 
 	/**
-	 * The report with the numbers of now: what the plugin wrote by itself is written again, a campaign run again since
-	 * takes the plugin's finding in place of the AI's, one the report does not know is added, and each product to
-	 * advertise takes its plan of today. The other words of the AI stay as they are.
+	 * Settings a review was written about, to know later what changed since.
+	 *
+	 * @param array<string,mixed> $campaign Campaign.
+	 * @return array<string,int|float|string>
+	 */
+	private static function settings( array $campaign ): array {
+		return [
+			'roas_target' => (float) ( $campaign['roas_target'] ?? 0 ),
+			'budget'      => (int) ( $campaign['budget'] ?? 0 ),
+			'bidding'     => (string) ( $campaign['bidding'] ?? '' ),
+		];
+	}
+
+	/**
+	 * What changed in a campaign since it was analysed. A new budget alone does not make the words of the AI wrong, for
+	 * Shopee raises budgets by itself on sale days.
+	 *
+	 * @param array<string,mixed> $review Row of the report; one made before 0.27.6 only knows the status.
+	 * @param array<string,mixed> $now    Campaign as it is now.
+	 * @return array{what:string[],budget:string,told:bool} what: "ROAS mục tiêu 8,10 → 6,30", the budget left out; told: all of it
+	 *         is what the report asked for.
+	 */
+	public static function changed( array $review, array $now ): array {
+		$what    = [];
+		$told    = [];
+		$then    = (string) ( $review['status'] ?? '' );
+		$status  = (string) ( $now['status'] ?? '' );
+		$verdict = self::verdict( $review['verdict'] ?? '' );
+		// Chiến dịch hẹn giờ tới ngày thì tự chạy, không ai đổi gì.
+		if ( '' !== $then && '' !== $status && $then !== $status && [ 'scheduled', 'ongoing' ] !== [ $then, $status ] ) {
+			$what[] = 'trạng thái ' . AdsEvidence::show( $then ) . ' → ' . AdsEvidence::show( $status );
+			$told[] = in_array( $status, self::RUNNING, true ) ? 'again' === $verdict : 'stop' === $verdict;
+		}
+		$old = is_array( $review['settings'] ?? null ) ? $review['settings'] : null;
+		if ( null === $old ) {
+			return [
+				'what'   => $what,
+				'budget' => '',
+				'told'   => [ true ] === $told,
+			];
+		}
+		$new  = self::settings( $now );
+		$goal = static function ( float $roas ): string {
+			return $roas > 0 ? AdsEvidence::show( $roas ) : 'tự động';
+		};
+		$from = (float) ( $old['roas_target'] ?? 0 );
+		if ( abs( $new['roas_target'] - $from ) >= 0.05 ) {
+			$what[] = 'ROAS mục tiêu ' . $goal( $from ) . ' → ' . $goal( $new['roas_target'] );
+			$told[] = in_array( $verdict, [ 'fix', 'again' ], true ) && $new['roas_target'] > $from && empty( $now['check']['target_low'] ) && $new['roas_target'] >= (float) ( $review['check']['roas_next'] ?? 0 ) - 0.05;
+		} elseif ( $new['bidding'] !== (string) ( $old['bidding'] ?? '' ) ) {
+			$what[] = 'cách đặt giá';
+			$told[] = false;
+		}
+		$was    = (int) ( $old['budget'] ?? 0 );
+		$budget = $new['budget'] !== $was ? 'ngân sách ' . AdsEvidence::show( $was, '₫' ) . ' → ' . AdsEvidence::show( $new['budget'], '₫' ) : '';
+		if ( ! $what && '' !== $budget ) {
+			$told[] = 'more' === $verdict && $new['budget'] > $was;
+		}
+		return [
+			'what'   => $what,
+			'budget' => $budget,
+			'told'   => $told && ! in_array( false, $told, true ),
+		];
+	}
+
+	/**
+	 * Campaigns whose settings or status changed since the analysis, other than by doing what it said: the owner should know
+	 * that the AI wrote about something else. Those that run again are told by started().
+	 *
+	 * @param array<string,mixed> $body    Body of the report.
+	 * @param array<string,mixed> $dossier The dossier of now.
+	 * @return array<int,array{campaign_id:int,name:string,what:string[],low:bool}> low = the ROAS goal is now below break-even.
+	 */
+	public static function altered( array $body, array $dossier ): array {
+		$out = [];
+		foreach ( self::rows( $body['campaigns'] ?? null ) as $row ) {
+			$id  = (int) ( $row['campaign_id'] ?? 0 );
+			$now = (array) ( $dossier['campaigns'][ $id ] ?? [] );
+			if ( ! $now || self::reopened( $row, (string) ( $now['status'] ?? '' ) ) ) {
+				continue;
+			}
+			$change = self::changed( $row, $now );
+			if ( $change['what'] && ! $change['told'] ) {
+				$out[] = [
+					'campaign_id' => $id,
+					'name'        => (string) ( $now['name'] ?? '' ),
+					'what'        => array_values( array_filter( array_merge( $change['what'], [ $change['budget'] ] ) ) ),
+					'low'         => ! empty( $now['check']['target_low'] ),
+				];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The report with the numbers of now. What the plugin wrote by itself is written again. The AI's word on a campaign
+	 * stays only while it still holds: when the campaign was run again, stopped or set otherwise since, or when the numbers
+	 * of today no longer allow that verdict, the plugin's own finding takes its place and says why. A campaign the report
+	 * does not know is added, and each product to advertise takes its plan of today.
 	 *
 	 * @param array<string,mixed> $body    Body of the report.
 	 * @param array<string,mixed> $dossier The dossier of now.
@@ -272,19 +368,9 @@ final class AdsReport {
 		foreach ( self::rows( $body['campaigns'] ?? null ) as $row ) {
 			$id          = (int) ( $row['campaign_id'] ?? 0 );
 			$now         = (array) ( $dossier['campaigns'][ $id ] ?? [] );
-			$again       = self::reopened( $row, (string) ( $now['status'] ?? '' ) );
 			$seen[ $id ] = true;
-			if ( ( $again || self::BY_RULE === ( $row['by'] ?? '' ) ) && ! empty( $now['check']['verdicts'] ) && in_array( $now['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
-				$new = self::by_rule_now( $id, $now, $today, (string) ( $row['check_on'] ?? '' ) );
-				if ( $again ) {
-					$new['note']     = 'Chiến dịch được chạy lại sau lần phân tích. ' . ( self::BY_RULE === ( $row['by'] ?? '' ) ? 'Đây' : 'Lời AI viết lúc chiến dịch còn nghỉ nên không dùng nữa; đây' ) . ' là kết luận plugin tính từ số hôm nay.';
-					$new['lesson']   = (string) ( $row['lesson'] ?? '' );
-					$new['story']    = (string) ( $row['story'] ?? '' );
-					$new['evidence'] = (array) ( $row['evidence'] ?? [] );
-				}
-				$row = $new;
-			}
-			$rows['campaigns'][] = $row;
+
+			$rows['campaigns'][] = empty( $now['check']['verdicts'] ) ? $row : self::review_now( $row, $id, $now, $today );
 		}
 		foreach ( (array) ( $dossier['campaigns'] ?? [] ) as $id => $now ) {
 			if ( ! isset( $seen[ $id ] ) && ! empty( $now['check']['verdicts'] ) && in_array( $now['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
@@ -301,6 +387,44 @@ final class AdsReport {
 			$rows['next_ads'][] = $row;
 		}
 		return $rows + $body;
+	}
+
+	/**
+	 * One row of renewed().
+	 *
+	 * @param array<string,mixed> $row Row of the report.
+	 * @param array<string,mixed> $now Campaign as it is now, with "check".
+	 * @return array<string,mixed>
+	 */
+	private static function review_now( array $row, int $id, array $now, string $today ): array {
+		$ai     = self::BY_RULE !== ( $row['by'] ?? '' );
+		$live   = in_array( $now['status'] ?? '', AdsDiagnosis::LIVE, true );
+		$again  = self::reopened( $row, (string) ( $now['status'] ?? '' ) );
+		$change = self::changed( $row, $now );
+		$said   = self::verdict( $row['verdict'] ?? '' );
+		$holds  = in_array( $said, (array) $now['check']['verdicts'], true );
+		if ( ! $change['what'] && ( $live ? $ai && $holds : true ) ) {
+			if ( $live && '' !== $change['budget'] ) {
+				$row['note'] = trim( ( $row['note'] ?? '' ) . ' Sau lần phân tích đã đổi ' . $change['budget'] . ( $change['told'] ? ', đúng như bản phân tích khuyên' : '' ) . '.' );
+			}
+			return $row;
+		}
+		$new = self::by_rule_now( $id, $now, $today, (string) ( $row['check_on'] ?? '' ) );
+		if ( $again || $change['what'] || ( $ai && ! $holds ) ) {
+			$end  = ' là kết luận plugin tính từ số hôm nay.';
+			$what = $again ? array_filter( array_merge( array_slice( $change['what'], 1 ), [ $change['budget'] ] ) ) : $change['what'];
+			if ( $again ) {
+				$new['note'] = 'Chiến dịch được chạy lại sau lần phân tích' . ( $what ? ', đã đổi ' . implode( ', ', $what ) : '' ) . '. ' . ( $ai ? 'Lời AI viết lúc chiến dịch còn nghỉ nên không dùng nữa; đây' : 'Đây' ) . $end;
+			} elseif ( $what ) {
+				$new['note'] = 'Sau lần phân tích đã đổi ' . implode( ', ', $what ) . ( $change['told'] ? ', đúng như bản phân tích khuyên' : '' ) . ( '' !== $change['budget'] ? '; ' . $change['budget'] : '' ) . '. ' . ( $ai ? 'Lời AI viết trước khi đổi nên không dùng nữa; đây' : 'Đây' ) . $end;
+			} else {
+				$new['note'] = ( '' !== $change['budget'] ? 'Sau lần phân tích đã đổi ' . $change['budget'] . ( $change['told'] ? ', đúng như bản phân tích khuyên' : '' ) . '. ' : '' ) . ( '' !== $said ? 'Lúc phân tích AI ghi "' . self::VERDICTS[ $said ][0] . '", số liệu hôm nay đã khác. Đây' : 'Đây' ) . $end;
+			}
+			$new['lesson']   = (string) ( $row['lesson'] ?? '' );
+			$new['story']    = (string) ( $row['story'] ?? '' );
+			$new['evidence'] = (array) ( $row['evidence'] ?? [] );
+		}
+		return $new;
 	}
 
 	/**
@@ -491,7 +615,7 @@ final class AdsReport {
 	 *
 	 * @param mixed               $value   Answer.
 	 * @param array<string,mixed> $dossier Dossier.
-	 * @return array<int,array<string,mixed>> campaign_id, name, status, by, verdict, why, do, watch, lesson, story, check_on, note, check, evidence.
+	 * @return array<int,array<string,mixed>> campaign_id, name, status, settings, by, verdict, why, do, watch, lesson, story, check_on, note, check, evidence.
 	 */
 	public static function campaign_reviews( $value, array $dossier ): array {
 		$made = [];
@@ -508,6 +632,7 @@ final class AdsReport {
 				'campaign_id' => $id,
 				'name'        => (string) ( $campaign['name'] ?? '' ),
 				'status'      => (string) ( $campaign['status'] ?? '' ),
+				'settings'    => self::settings( $campaign ),
 				'by'          => self::BY_AI,
 				'verdict'     => $verdict,
 				'why'         => $why,
@@ -576,6 +701,22 @@ final class AdsReport {
 	}
 
 	/**
+	 * Every campaign as the numbers of now put it, for a shop that was never analysed.
+	 *
+	 * @param array<string,mixed> $dossier Dossier.
+	 * @return array<int,array<string,mixed>> Like campaign_reviews().
+	 */
+	public static function by_numbers( array $dossier ): array {
+		$out = [];
+		foreach ( (array) ( $dossier['campaigns'] ?? [] ) as $id => $campaign ) {
+			if ( ! empty( $campaign['check']['verdicts'] ) && in_array( $campaign['status'] ?? '', AdsDiagnosis::LIVE, true ) ) {
+				$out[] = [ 'note' => '' ] + self::by_rule( (int) $id, $campaign, (string) ( $dossier['date'] ?? '' ) );
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * A campaign the answer says nothing about, as the numbers alone put it.
 	 *
 	 * @param array<string,mixed> $campaign Campaign.
@@ -589,6 +730,7 @@ final class AdsReport {
 			'campaign_id' => $id,
 			'name'        => (string) ( $campaign['name'] ?? '' ),
 			'status'      => (string) ( $campaign['status'] ?? '' ),
+			'settings'    => self::settings( $campaign ),
 			'by'          => self::BY_RULE,
 			'verdict'     => $verdict,
 			'why'         => (string) ( $check['result_text'] ?? '' ),

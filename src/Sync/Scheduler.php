@@ -304,8 +304,8 @@ final class Scheduler {
 				return null;
 			}
 		}
-		$lock = 'job_' . $hook;
-		if ( ! $this->plugin->lock()->acquire( $lock, 900 ) ) {
+		$lock = self::lock_name( $hook );
+		if ( ! $this->plugin->lock()->acquire( $lock, $this->lasts( $hook ) ) ) {
 			$this->record( $hook, 'busy', 'Một lượt khác của tác vụ này đang chạy.', $started );
 			if ( $reschedule && in_array( $hook, self::CHAINED, true ) ) {
 				$this->enqueue( $hook, 120 );
@@ -336,6 +336,19 @@ final class Scheduler {
 		} finally {
 			$this->plugin->lock()->release( $lock );
 		}
+	}
+
+	/** Name of the lock a job holds while it runs. */
+	public static function lock_name( string $hook ): string {
+		return 'job_' . $hook;
+	}
+
+	/** Seconds one run of a job may take; asking an AI takes much longer than asking Shopee. */
+	private function lasts( string $hook ): int {
+		if ( self::H_ADS_ADVICE === $hook ) {
+			return max( 900, AdsAdvisor::longest( $this->plugin ) + 120 );
+		}
+		return self::H_CATALOG === $hook ? max( 900, CatalogJob::longest_chat( $this->plugin->settings() ) + 120 ) : 900;
 	}
 
 	/**
@@ -381,7 +394,7 @@ final class Scheduler {
 				);
 			case self::H_CATALOG:
 				if ( function_exists( 'set_time_limit' ) ) {
-					set_time_limit( max( 600, CatalogJob::longest_chat( $this->plugin->settings() ) + 120 ) ); // Một lần hỏi AI có thể mất nhiều phút.
+					set_time_limit( $this->lasts( $hook ) ); // Một lần hỏi AI có thể mất nhiều phút.
 				}
 				$next = ( new CatalogJob( $ctx, $this->plugin->settings() ) )->run( $deadline );
 				if ( null !== $next && $next > 0 ) {
@@ -414,7 +427,7 @@ final class Scheduler {
 				return $done;
 			case self::H_ADS_ADVICE:
 				if ( function_exists( 'set_time_limit' ) ) {
-					set_time_limit( AdsAdvisor::longest( $this->plugin ) + 120 );
+					set_time_limit( $this->lasts( $hook ) );
 				}
 				return AdsAdvisor::run( $this->plugin, time() );
 			case self::H_WAYBILLS:

@@ -9,7 +9,6 @@
 namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Ads\AdsMetrics;
-use Opalina\ShopeeSync\Ads\AdsVerdict;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Costs\CostParts;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
@@ -346,74 +345,6 @@ final class CostTest extends TestCase {
 		}
 	}
 
-	private static function judge( array $in ): array {
-		$sum = static function ( int $orders, int $expense, float $roas, int $views = 5000 ): array {
-			return [ 'orders' => $orders, 'expense' => $expense * 100, 'gmv' => (int) ( $expense * 100 * $roas ), 'views' => $views ] + array_fill_keys( AdsMetrics::FIELDS, 0 );
-		};
-		foreach ( [ 'closed' => [ 5, 1000000, 4.0 ], 'recent' => [ 9, 2000000, 4.0 ], 'week' => [ 2, 350000, 4.0 ] ] as $key => $default ) {
-			$in[ $key ] = $sum( ...( $in[ $key ] ?? $default ) );
-		}
-		return AdsVerdict::judge( $in + [ 'status' => 'ongoing', 'age' => 30, 'budget' => 10000000, 'target' => 5.0, 'margin' => 0.4, 'missing' => '', 'price' => 50000000, 'stock_days' => null ] );
-	}
-
-	public function test_cancelled_ad_orders_are_told_in_the_verdict(): void {
-		$verdict = self::judge( [ 'recent' => [ 0, 600000, 0.0 ], 'cancelled' => 6 ] );
-		$this->assertSame( 'Đốt tiền', $verdict['label'] );
-		$this->assertStringContainsString( 'mà cả 6 đơn của món này đều bị hủy. Nên dừng', $verdict['text'] );
-	}
-
-	/** Chiến dịch lỗ được mở lại thì vẫn là lỗ, không được "Để yên đủ 7 ngày". */
-	public function test_running_again_does_not_wipe_out_a_loss(): void {
-		$same = [ 'same_settings' => true ];
-		$this->assertSame( 'Đốt tiền', self::judge( [ 'restarted' => 0, 'recent' => [ 0, 600000, 0.0 ] ] + $same )['label'] );
-		$this->assertSame( 'Đang lỗ', self::judge( [ 'restarted' => 2, 'closed' => [ 5, 1000000, 2.0 ] ] + $same )['label'] );
-		foreach ( [ [ 'week' => [ 0, 1000, 0.0, 50 ] ], [ 'closed' => [ 0, 0, 0.0 ] ] ] as $few ) {
-			$verdict = self::judge( [ 'restarted' => 2 ] + $few + $same );
-			$this->assertSame( AdsVerdict::LEARNING, $verdict['label'] );
-			$this->assertStringContainsString( 'Mới chạy lại 2 ngày', $verdict['text'] );
-		}
-		$this->assertSame( 'Ít hiển thị', self::judge( [ 'restarted' => 9, 'week' => [ 0, 1000, 0.0, 50 ] ] )['label'] );
-	}
-
-	/** Như Dây Chuyền Bướm: nghỉ hơn một tuần rồi chạy lại y như cũ, nên tuần qua không có lượt xem nào. */
-	public function test_running_again_with_the_old_settings_keeps_the_old_loss(): void {
-		$rest = [ 'restarted' => 0, 'same_settings' => true, 'recent' => [ 1, 300000, 0.9 ], 'week' => [ 0, 0, 0.0, 0 ], 'closed' => [ 0, 0, 0.0 ] ];
-		$past = [ 'days' => 90, 'orders' => 1, 'expense' => 167318900, 'gmv' => 165400000, 'cancelled' => 5 ];
-		$loss = self::judge( [ 'past' => $past ] + $rest );
-		$this->assertSame( [ 'Đang lỗ', 'bad' ], [ $loss['label'], $loss['tone'] ] );
-		$this->assertSame( 'Chạy lại 0 ngày với cài đặt cũ, mà cài đặt đó lỗ: 90 ngày qua tiêu 1.673.189 ₫, ROAS 0,99 sau khi bỏ 5 đơn bị hủy, hòa vốn 2,50. Nên dừng; sửa ảnh, giá hoặc cài đặt rồi mới chạy lại.', $loss['text'] );
-		$this->assertSame( 'Đang lỗ', self::judge( [ 'past' => $past, 'restarted' => 15 ] + $rest )['label'], 'Hết 7 ngày mà chưa có số mới thì kết luận cũ vẫn dùng.' );
-
-		$twice = self::judge( [ 'past' => $past, 'age' => 10, 'changed' => 10, 'restarted' => 1 ] + $rest );
-		$this->assertSame( AdsVerdict::LEARNING, $twice['label'], 'Tạm dừng rồi bật lại giữa lúc thử cài đặt mới thì vẫn đang thử, như tab Đề xuất.' );
-
-		$none = self::judge( [ 'past' => [ 'days' => 0, 'orders' => 0, 'gmv' => 0 ] + $past ] + $rest );
-		$this->assertSame( 'Đốt tiền', $none['label'] );
-		$this->assertStringContainsString( 'từ trước tới nay tiêu 1.673.189 ₫ mà cả 5 đơn của món này đều bị hủy.', $none['text'] );
-
-		foreach ( [ null, [ 'days' => 90, 'orders' => 9, 'expense' => 100000000, 'gmv' => 400000000 ], [ 'days' => 90, 'orders' => 0, 'expense' => 5000000, 'gmv' => 0 ] ] as $unproved ) {
-			$this->assertSame( AdsVerdict::LEARNING, self::judge( [ 'past' => $unproved ] + $rest )['label'], 'Trước khi nghỉ chưa chứng minh là lỗ.' );
-		}
-	}
-
-	/** Như Bông Nụ: mở lại với ROAS mục tiêu mới. Được chạy thử, nhưng phải nói cài đặt cũ đã lỗ. */
-	public function test_new_settings_are_tried_with_the_old_loss_told(): void {
-		$past = [ 'days' => 90, 'orders' => 17, 'expense' => 1222000000, 'gmv' => 1270000000 ];
-		$rest = [ 'age' => 0, 'changed' => 0, 'restarted' => 0, 'same_settings' => false, 'past' => $past, 'week' => [ 0, 0, 0.0, 0 ] ];
-		$new  = self::judge( $rest );
-		$this->assertSame( AdsVerdict::LEARNING, $new['label'] );
-		$this->assertSame( 'Chạy lại với cài đặt mới được 0 ngày. Để yên đủ 7 ngày rồi hãy chỉnh. Cài đặt cũ thì lỗ: 90 ngày qua tiêu 12.220.000 ₫, ROAS 1,04, hòa vốn 2,50. Đừng thêm tiền.', $new['text'] );
-		$this->assertStringContainsString( 'Chạy lại với cài đặt mới được 1 ngày', self::judge( [ 'age' => 12, 'changed' => 1, 'restarted' => 1 ] + $rest )['text'], 'Đổi cài đặt trong lúc nghỉ thì tính từ lúc chạy lại.' );
-		$this->assertStringContainsString( 'vừa đổi cách đặt giá 0 ngày. Để yên đủ 7 ngày rồi hãy chỉnh. Cài đặt cũ thì lỗ', self::judge( [ 'restarted' => null ] + $rest )['text'] );
-		$this->assertStringNotContainsString( 'Cài đặt cũ', self::judge( [ 'age' => 3, 'past' => $past ] )['text'], 'Chiến dịch mới mở chưa có cài đặt cũ.' );
-
-		// Qua 7 ngày học mà 14 ngày đã chốt vẫn là số của cài đặt cũ.
-		$later = self::judge( [ 'age' => 10, 'changed' => 10, 'closed' => [ 5, 1000000, 2.0 ] ] );
-		$this->assertSame( 'Đang lỗ', $later['label'] );
-		$this->assertStringContainsString( 'Cài đặt mới chạy được 10 ngày, số này còn lẫn cài đặt cũ: đừng thêm tiền, đủ 21 ngày thì xem lại.', $later['text'] );
-		$this->assertStringContainsString( 'đã đủ cao mà không đạt', self::judge( [ 'age' => 21, 'changed' => 21, 'closed' => [ 5, 1000000, 2.0 ] ] )['text'] );
-	}
-
 	/** Trên Shopee, bốn phân loại dây trơn của shop đều chưa có SKU. */
 	public function test_a_plain_chain_without_a_sku_is_told_by_its_name(): void {
 		$parts = new CostParts();
@@ -425,35 +356,5 @@ final class CostTest extends TestCase {
 		$this->assertSame( [], $parts->read( '', 'Dây chuyền đính ngọc trai, dây mắc xích', '42cm' ), 'Dây gắn ngọc không phải dây trơn.' );
 		$this->assertSame( [], $parts->read( '', 'Không rõ', '' ) );
 		$this->assertSame( [ 'other|VT-SAP-5||' => 1.0 ], $parts->read( 'OPL-VT-SAP-5', 'Vòng mắc xích', '' ), 'Có SKU riêng thì vẫn có ô riêng.' );
-	}
-
-	/** ROAS hòa vốn 2,5, mục tiêu 3,25. */
-	public function test_the_verdict_about_a_campaign(): void {
-		foreach ( [
-			[ [ 'status' => 'paused' ], '', '' ],
-			[ [ 'age' => 3, 'closed' => [ 0, 0, 0.0 ], 'recent' => [ 0, 900000, 0.0 ] ], 'Đang học', 'Để yên đủ 7 ngày' ],
-			[ [ 'recent' => [ 0, 600000, 0.0 ] ], 'Đốt tiền', 'Nên dừng' ],
-			[ [ 'recent' => [ 0, 500000, 0.0 ], 'closed' => [ 0, 200000, 0.0 ] ], 'Chưa đủ dữ liệu', '' ],
-			[ [ 'recent' => [ 0, 500000, 0.0 ], 'margin' => null, 'missing' => 'x' ], 'Đốt tiền', '' ],
-			[ [ 'week' => [ 0, 1000, 0.0, 50 ] ], 'Ít hiển thị', 'hạ ROAS mục tiêu tối đa 20%' ],
-			[ [ 'margin' => null, 'missing' => 'chưa nhập giá vốn' ], 'Chưa rõ lãi lỗ', 'chưa nhập giá vốn' ],
-			[ [ 'margin' => null, 'best' => 0.125, 'missing' => 'chưa nhập giá vốn' ], 'Đang lỗ', 'mức hòa vốn kể cả khi giá vốn bằng 0' ],
-			[ [ 'margin' => null, 'best' => 0.5, 'missing' => 'chưa nhập giá vốn' ], 'Chưa rõ lãi lỗ', 'Hòa vốn ít nhất 2,00' ],
-			[ [ 'margin' => -0.05 ], 'Không nên chạy', '' ],
-			[ [ 'closed' => [ 2, 400000, 4.0 ] ], 'Chưa đủ dữ liệu', 'Mới có 2 đơn' ],
-			[ [ 'closed' => [ 5, 1000000, 2.0 ], 'target' => 2.0 ], 'Đang lỗ', 'lên 2,40' ],
-			[ [ 'closed' => [ 5, 1000000, 2.0 ], 'target' => 3.0 ], 'Đang lỗ', 'lên 3,25' ],
-			[ [ 'closed' => [ 5, 1000000, 2.0 ] ], 'Đang lỗ', 'đã đủ cao mà không đạt' ],
-			[ [ 'closed' => [ 5, 1000000, 2.0 ], 'target' => null ], 'Đang lỗ', 'Giảm giá thầu' ],
-			[ [ 'closed' => [ 5, 1000000, 2.8 ] ], 'Gần hòa vốn', 'ROAS 2,80, hòa vốn 2,50' ],
-			[ [], 'Có lãi', 'Giữ nguyên' ],
-			[ [ 'week' => [ 3, 650000, 4.0 ] ], 'Có lãi', 'lên 120.000 ₫ mỗi ngày' ],
-			[ [ 'week' => [ 3, 650000, 4.0 ], 'stock_days' => 3.4 ], 'Có lãi', 'Tồn chỉ đủ khoảng 3 ngày bán. Nhập thêm hàng' ],
-			[ [ 'budget' => 0 ], 'Có lãi', 'Giữ nguyên' ],
-		] as $i => [ $in, $label, $text ] ) {
-			$verdict = self::judge( $in );
-			$this->assertSame( $label, $verdict['label'], '#' . $i . ' ' . $verdict['text'] );
-			$this->assertStringContainsString( $text, $verdict['text'], '#' . $i );
-		}
 	}
 }

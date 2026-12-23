@@ -452,7 +452,7 @@
 				}
 				if ( ! state.busy ) {
 					if ( state.error ) {
-						fail( 'Lần phân tích gần nhất chưa được: ' + state.error );
+						fail( 'Lần phân tích gần nhất chưa xong: ' + state.error );
 					} else {
 						waiting( false );
 					}

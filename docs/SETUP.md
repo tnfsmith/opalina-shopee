@@ -614,17 +614,29 @@ Từ 0.27.1, mỗi món có mức hòa vốn theo tỷ lệ hủy của chính n
 
 Sản phẩm Shopee phải có SKU khớp với website, hoặc tên và phân loại ghi rõ loại đá, cỡ đá, thì mới biết giá vốn. Dây trơn mắc xích, chấm bi chưa có SKU thì nhận theo tên kiểu dây và chiều dài, ví dụ "Dây mắc xích, 42cm" (từ 0.27.4). Trang ghi "không nhận ra" phân loại nào thì đặt SKU cho phân loại đó trên Shopee, không phải điền thêm giá vốn.
 
-| Nhận định | Nghĩa là |
-|---|---|
-| Đang học | Chưa đủ 7 ngày từ khi chạy hoặc đổi ROAS. Đừng chỉnh. Cài đặt cũ đã lỗ thì ghi kèm số lỗ đó và đừng thêm tiền (từ 0.27.4) |
-| Đốt tiền | 28 ngày không có đơn mà đã tiêu từ 3 lần tiền lãi của một đơn |
-| Đang lỗ | ROAS dưới hòa vốn. Chiến dịch lỗ được chạy lại với cài đặt y như cũ thì vẫn là "Đang lỗ" hoặc "Đốt tiền", không đợi 7 ngày (từ 0.27.4) |
-| Gần hòa vốn | Trên hòa vốn dưới 30% |
-| Có lãi | Trên hòa vốn từ 30%. Tiêu gần hết ngân sách thì gợi ý tăng tối đa 20% |
-| Ít hiển thị | Dưới 200 lượt xem trong 7 ngày |
-| Chưa đủ dữ liệu, Chưa rõ lãi lỗ | Chưa kết luận được, kèm lý do. Chưa có giá vốn mà ROAS đã dưới mức hòa vốn khi giá vốn bằng 0 thì vẫn là "Đang lỗ" (từ 0.20.1) |
+Từ 0.27.6 mọi tab dùng chung một bộ quy tắc, nên tab Chiến dịch, trang của từng chiến dịch, tab Đề xuất và lịch việc luôn nói cùng một điều. Mỗi chiến dịch có hai phần: **kết quả** đo được và **nhận định** nên làm gì.
 
-Nhận định dùng 14 ngày đã chốt số, không theo khoảng ngày đang chọn. Chưa tính thuế trên tiền nạp quảng cáo, nếu có.
+| Kết quả | Nghĩa là |
+|---|---|
+| Có lãi | Trên mức hòa vốn, kể cả khi trừ sai số do ít đơn |
+| Lỗ | Dưới mức hòa vốn, kể cả khi cộng sai số; hoặc tiêu nhiều lần tiền cho phép của một đơn mà không giữ được đơn nào |
+| Chưa chắc | Còn lẫn quanh mức hòa vốn, hoặc chưa đủ đơn, đủ lượt bấm |
+| Chưa rõ | Món chưa có giá vốn. ROAS đã dưới mức hòa vốn khi giá vốn bằng 0 thì vẫn là "Lỗ" |
+
+| Nhận định | Khi nào |
+|---|---|
+| Giữ | Đang lãi hoặc chưa chắc, không có gì phải đổi |
+| Thêm tiền | Đang lãi chắc chắn, tiêu gần hết ngân sách, còn đủ hàng, chưa chạm hạn mức shop đặt, đã chạy đủ 14 ngày và lần chỉnh gần nhất đã qua ít ngày. Thiếu một điều thì là "Giữ" và trang ghi vì sao chưa tăng |
+| Sửa | Phải chỉnh mới có lãi, ví dụ ROAS mục tiêu thấp hơn mức hòa vốn |
+| Chờ số | Mới đổi cài đặt hoặc mới chạy, để yên. Cài đặt cũ đã lỗ thì không thêm tiền, tới mốc dừng khẩn thì dừng |
+| Dừng | Đang lỗ, đã tới mốc dừng khẩn, hoặc món hết hàng |
+| Chạy lại, Để nghỉ | Dành cho chiến dịch tạm dừng. Đã dừng vì lỗ thì để nghỉ cho tới khi có người chỉnh cài đặt trong lúc nghỉ |
+
+**ROAS mục tiêu thấp hơn mức hòa vốn** (từ 0.27.6): trang báo đỏ kèm mức nên nâng lên, và **Lịch việc theo ngày** có việc **Nâng ROAS mục tiêu** ở phần làm ngay. Chạy đúng mục tiêu như vậy cũng lỗ, nên không phải chờ máy học xong.
+
+**Đổi cài đặt nhiều lần** (từ 0.27.6): đổi ROAS mục tiêu, cách đặt giá hay sản phẩm khi lần đổi trước chưa chạy đủ 21 ngày thì vẫn là một đợt thử. Cả đợt được xét chung, nên đổi đi đổi lại không làm mốc dừng khẩn đếm lại từ đầu. Chạy đủ 21 ngày với cài đặt mới thì chỉ xét bằng số của cài đặt mới.
+
+Nhận định không theo khoảng ngày đang chọn. Chưa tính thuế trên tiền nạp quảng cáo, nếu có.
 
 ### 19.3. AI phân tích và đề xuất (từ 0.20.0, viết lại ở 0.27.0)
 
@@ -652,12 +664,16 @@ Tiền tối đa cho một đơn = giá trị trung bình một đơn ÷ ROAS h�
 Mốc dừng khẩn           = 3 × tiền tối đa cho một đơn, làm tròn tới 1.000 ₫
 ```
 
-- Tiền đã tiêu đếm từ hôm sau ngày có đơn quảng cáo gần nhất. Đổi ROAS mục tiêu, cách đặt giá, sản phẩm, bật lại chiến dịch tạm dừng hoặc mở lại chiến dịch đã kết thúc thì đếm lại từ hôm sau. Đổi ngân sách thì không đếm lại.
+- Tiền đã tiêu đếm từ hôm sau ngày có đơn quảng cáo gần nhất. Đổi ROAS mục tiêu, cách đặt giá hoặc sản phẩm thì đếm lại từ lần đổi đầu tiên của đợt thử, không phải từ lần đổi gần nhất (từ 0.27.6). Chạy lại sau khi nghỉ từ 7 ngày thì đếm lại từ hôm sau; nghỉ ngắn hơn thì đếm tiếp. Đổi ngân sách thì không đếm lại.
 - Đơn quảng cáo của chính món đó mà đều bị hủy thì không tính là có đơn (từ 0.27.3). Trang ghi rõ Shopee báo bao nhiêu đơn.
 - Tới mốc mà không có đơn nào: dòng đó chuyển đỏ, **Lịch việc theo ngày** có việc **Dừng khẩn**. Nên tạm dừng ngay, không đợi ngày xem lại. Plugin không tự dừng.
 - Số tính lại mỗi khi mở trang, nên nhập thêm giá vốn hay tiền đóng gói thì mốc đổi theo.
 
 Mức hòa vốn lệch từ 5% so với lúc phân tích thì đầu trang có khung nhắc bấm **Phân tích ngay**, vì phần chữ của AI vẫn theo mức cũ. Riêng dòng "Số liệu" và cài đặt gợi ý của từng món luôn theo số hôm nay; món nay không nên chạy nữa thì tự chuyển sang danh sách "Chưa nên chạy" (từ 0.27.5).
+
+**Cài đặt đổi sau lần phân tích** (từ 0.27.6): đầu trang có khung ghi chiến dịch nào đổi gì, và lời AI viết trước đó được thay bằng nhận định plugin tính từ số hôm nay. Làm đúng như bản phân tích khuyên thì không báo. Chỉ đổi ngân sách thì lời AI vẫn dùng được, dòng đó có thêm ghi chú. Đề xuất đang chờ mà cài đặt đã đổi thì tự hết hạn; đề xuất chưa hợp với số hôm nay thì chuyển xuống khung **Đề xuất chưa làm được hôm nay** kèm lý do.
+
+**Bước phân tích bị ngắt** (từ 0.27.6), ví dụ do website đang cập nhật plugin: trang nói ngay đứt ở bước nào và cho bấm **Phân tích ngay** để làm tiếp. Các bước đã xong trong 2 giờ gần đây không phải làm lại. Đang bật chạy tự động thì plugin tự làm tiếp.
 
 **Chiến dịch được mở hoặc chạy lại sau lần phân tích** (từ 0.27.3): đầu trang gọi tên chiến dịch, dòng của nó hiện kết luận plugin tính từ số hôm nay, không hiện lời AI viết lúc trước. Shop không tự mở thì vào Kênh Người Bán xem những ai đang có quyền quản lý quảng cáo.
 
