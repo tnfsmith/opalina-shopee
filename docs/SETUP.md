@@ -449,6 +449,8 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 - Nhiều phân loại Shopee là cùng một món trên Woo (mặt dây 42/45/50cm) thì chọn cùng một phân loại Woo. Chúng dùng chung SKU và mỗi phân loại đều hiện đủ tồn Woo, nên đặt số **Giữ lại** để tránh bán trùng.
 - Phân loại chưa rõ để **Bỏ qua**; làm tiếp lúc khác được.
 
+**Tìm và mở sản phẩm (từ 0.30.0).** Ở mọi tab, dưới tên sản phẩm có ID của cả hai sàn. Bấm **Shopee …** hoặc **Website #…** để xem như khách thấy; bấm **Sửa trên Shopee** (Kênh Người Bán) hoặc **Sửa trên website** (WooCommerce) để sửa. Liên kết mở ở thẻ mới nên không mất chỗ đang xem trong bảng. Ô tìm nhận tên, SKU, ID Shopee, ID website. Mỗi tab mở ra với 20 sản phẩm; chọn 10 hoặc 30 thì giữ trong lúc lọc và lật trang.
+
 ### 17.1. Plugin làm gì
 
 - **Kéo về Woo**: lấy tên, mô tả, ảnh, phân loại, giá, tồn từ Shopee. Danh mục, thuộc tính, thương hiệu, thẻ, đoạn Cam kết và Hướng dẫn bảo quản, kiểu SEO lấy theo sản phẩm mẫu của website. Ảnh được tải về thư viện, đặt tên theo SKU. Sản phẩm tạo ở trạng thái **nháp**: đọc lại rồi bấm Đăng trong WooCommerce.
@@ -480,7 +482,7 @@ WP-CLI: `wp opalina-shopee sync catalog` chạy ngay các bản nháp đang ch�
 
 ### 17.4. Shopee chấm bài (từ 0.17.0)
 
-Tab **Shopee chấm bài** hỏi Shopee chất lượng từng bài đăng: Xuất sắc, Đạt hay Cần cải thiện, còn thiếu gì (ảnh, thuộc tính, bảng size, video…), bài nào vi phạm hoặc bị hạ hiển thị và hạn sửa. Bấm **Chấm lại ngay** để lấy kết quả mới; plugin chỉ đọc, sửa bài trong Kênh Người Bán. Nên xem tab này sau khi đăng sản phẩm mới và trước khi chạy quảng cáo.
+Tab **Shopee chấm bài** hỏi Shopee chất lượng từng bài đăng: Xuất sắc, Đạt hay Cần cải thiện, còn thiếu gì (ảnh, thuộc tính, bảng size, video…), bài nào vi phạm hoặc bị hạ hiển thị và hạn sửa. Bấm **Sửa trên Shopee** ở từng dòng để mở đúng sản phẩm trong Kênh Người Bán (từ 0.30.0), sửa xong đợi vài phút rồi bấm **Chấm lại ngay** để lấy kết quả mới. Plugin chỉ đọc, không tự sửa theo kết quả chấm. Nên xem tab này sau khi đăng sản phẩm mới và trước khi chạy quảng cáo.
 
 Plugin đưa được gì lên Shopee, còn thiếu gì và vì sao: `docs/API-SHOPEE.md`.
 
@@ -511,7 +513,7 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 **Chưa ghép đủ phân loại (từ 0.29.1).** Bài Shopee bán nhiều loại đá hoặc màu mà website mới ghép được một sản phẩm thì ảnh, bài, video không được đánh dấu ghi sẵn, vì sẽ đưa ảnh của loại khác vào sản phẩm đó. Ghép SKU từng phân loại ở tab **So sánh 2 sàn** trước. Plugin nhận loại đá qua tên phân loại và tên sản phẩm; tên không ghi rõ thì không kết luận.
 
-**Có thể ghép nhầm (từ 0.29.2).** Bài Shopee và sản phẩm website ghép với nhau qua SKU nhưng không chung ảnh nào thì thường là hai món khác nhau. Mở cả hai để xem, sửa SKU cho đúng ở tab **So sánh 2 sàn**, rồi bấm **So lại từ đầu**. SKU sai còn làm lệch tồn kho và giá vốn. Nếu đúng là một món chỉ khác ảnh thì tự chọn bộ ảnh và duyệt như thường.
+**Có thể ghép nhầm (từ 0.29.2).** Bài Shopee và sản phẩm website ghép với nhau qua SKU nhưng không chung ảnh nào thì thường là hai món khác nhau. Bấm **Shopee …** và **Website #…** để xem hai món, bấm **Xem và sửa SKU** (từ 0.30.0) để nối lại cho đúng. SKU sai còn làm lệch tồn kho và giá vốn. Nếu đúng là một món chỉ khác ảnh thì tự chọn bộ ảnh và duyệt như thường.
 
 **Chạy thử:** làm một sản phẩm bán chậm trước, mở xem trên Shopee và trên website, bấm thử **Khôi phục như trước lần ghi này**, rồi mới làm các sản phẩm khác.
 

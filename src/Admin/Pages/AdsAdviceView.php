@@ -35,9 +35,6 @@ final class AdsAdviceView {
 
 	const SELLER_HOME = 'https://banhang.shopee.vn/portal/marketing/pas/index';
 
-	/** Trang sửa một sản phẩm trong Kênh Người bán. */
-	const SELLER_ITEM_URL = 'https://banhang.shopee.vn/portal/product/';
-
 	const TONES = [
 		AdviceGuard::PAUSE  => 'warn',
 		AdviceGuard::RESUME => 'ok',

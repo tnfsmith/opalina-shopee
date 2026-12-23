@@ -2,6 +2,31 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.30.0] – chờ phát hành
+
+Tìm và mở đúng sản phẩm từ mọi tab của **Shopee Sync → Ghép 2 sàn**.
+
+### Added
+
+- **Mỗi sản phẩm hiện ID của cả hai sàn, kèm liên kết**, ở cả bốn tab danh sách, trang một bản nháp và trang ghép SKU:
+  - **Shopee 55263313534** mở trang bán trên Shopee, **Sửa trên Shopee** mở đúng sản phẩm trong Kênh Người Bán.
+  - **Website #1542** mở trang sản phẩm trên website (sản phẩm chưa đăng thì mở bản xem trước), **Sửa trên website** mở WooCommerce.
+  - Bài Shopee bán nhiều sản phẩm website thì bấm **và N sản phẩm website khác** để thấy từng ID. Sản phẩm đang ẩn, còn là bản nháp hoặc đã xóa được ghi rõ.
+- **Tab Shopee chấm bài có nút "Sửa trên Shopee"** ở từng dòng, mở thẳng sản phẩm trong Kênh Người Bán. Bấm các ô Xuất sắc, Đạt, Cần cải thiện, Vi phạm để lọc.
+- **Tab Bản nháp và tab Shopee chấm bài có thanh lọc, ô tìm và chia trang** như hai tab kia. Bản nháp có thêm nút **Mở**.
+- Ô tìm nhận ID gõ đúng như trang đang ghi: `1542`, `#1542`, `Website #1542`, `Shopee 55263313534`. Tìm ra cả các sản phẩm website ghép chung một bài Shopee.
+- Sản phẩm **Có thể ghép nhầm** và **Chưa ghép đủ phân loại** có nút chính là **Xem và sửa SKU**, mở thẳng trang ghép.
+
+### Changed
+
+- Trong bảng, tên sản phẩm website không còn là liên kết; bấm **Sửa trên website** ngay dưới tên.
+
+### Fixed
+
+- **Mọi tab của Ghép 2 sàn mở ra luôn hiện 20 sản phẩm.** Trước đây số đã chọn một lần bị nhớ mãi cho tài khoản, kể cả khi chỉ mở một liên kết có sẵn số khác, còn tab Bản nháp thì không chia trang. Nay số khác chỉ giữ trong lúc đang lọc và lật trang ở tab đó.
+- Sản phẩm có một ảnh đăng hai lần không còn bị báo **Khác thứ tự ảnh** khi hai bên giống nhau.
+- Trang đang chờ việc chạy nền không tự tải lại khi đang gõ ô tìm.
+
 ## [0.29.2] – beta
 
 ### Added

@@ -174,16 +174,18 @@ final class ContentSync {
 			}
 		}
 		$found = [];
-		foreach ( $images as $image ) {
+		$place = array_flip( array_values( $attachments ) );
+		foreach ( array_values( $images ) as $i => $image ) {
 			foreach ( isset( $out[ $image ] ) || empty( $looks[ $image ] ) ? [] : array_keys( $left ) as $id ) {
 				$same = empty( $own[ $id ] ) ? null : $match( $looks[ $image ], $own[ $id ] );
 				if ( $same ) {
-					$found[] = [ $same['frame'] ? 1 : 0, -$same['score'], $image, $id ]; // Tấm giống hệt được ghép trước tấm có khung.
+					// Tấm giống hệt được ghép trước tấm có khung. Một ảnh đăng hai lần thì giống ngang nhau: ghép theo chỗ đứng gần nhau nhất.
+					$found[] = [ $same['frame'] ? 1 : 0, -round( $same['score'], 3 ), abs( $i - $place[ $id ] ), -$same['score'], $image, $id ];
 				}
 			}
 		}
 		sort( $found );
-		foreach ( $found as [ , , $image, $id ] ) {
+		foreach ( $found as [ , , , , $image, $id ] ) {
 			if ( ! isset( $out[ $image ] ) && isset( $left[ $id ] ) ) {
 				$out[ $image ] = $id;
 				unset( $left[ $id ] );

@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\ProductLinks;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
@@ -42,6 +43,13 @@ final class CatalogPage extends BasePage {
 		'standard' => 'Tiêu chuẩn và kiểm tra',
 	];
 
+	const DRAFT_STATES = [
+		DraftRepository::DRAFT => 'Chờ duyệt',
+		DraftRepository::WAIT  => 'Đang chạy',
+		DraftRepository::ERROR => 'Lỗi',
+		DraftRepository::DONE  => 'Đã xong',
+	];
+
 	const TONES = [
 		Matcher::BAD  => 'bad',
 		Matcher::WARN => 'warn',
@@ -50,6 +58,12 @@ final class CatalogPage extends BasePage {
 
 	/** @var int */
 	private $shop_id = 0;
+
+	/** @var array<int,array<string,mixed>> ShopeeCatalog::items(), read by rows(). */
+	private $items = [];
+
+	/** @var array<int,array<string,mixed>> WooCatalog::products(), read by rows(). */
+	private $products = [];
 
 	public function render(): void {
 		$this->guard( Caps::MANAGE );
@@ -76,7 +90,7 @@ final class CatalogPage extends BasePage {
 				$this->drafts( $drafts );
 				break;
 			case 'draft':
-				( new CatalogDraftForm( $this->plugin ) )->render( $this->shop_id, (int) self::param( 'id' ) );
+				( new CatalogDraftForm( $this->plugin ) )->render( $this->shop_id, (int) self::param( 'id' ), $this->index() );
 				break;
 			case 'link':
 				$this->link();
@@ -124,7 +138,134 @@ final class CatalogPage extends BasePage {
 	 * @return array<int,array<string,mixed>> Matcher::rows() of the shop.
 	 */
 	private function rows(): array {
-		return Matcher::rows( ( new ShopeeCatalog() )->items( $this->shop_id ), ( new WooCatalog() )->products() );
+		$this->items    = ( new ShopeeCatalog() )->items( $this->shop_id );
+		$this->products = ( new WooCatalog() )->products();
+		return Matcher::rows( $this->items, $this->products );
+	}
+
+	/**
+	 * Which products of the two platforms belong together.
+	 *
+	 * @return array{sold:array<int,int[]>,listed:array<int,int>,status:array<int,string>} sold: item_id => Woo products, the
+	 *         main one first; listed: Woo product => item_id; status: item_id => status on Shopee.
+	 */
+	private function index(): array {
+		$out = [
+			'sold'   => [],
+			'listed' => [],
+			'status' => [],
+		];
+		foreach ( $this->rows() as $row ) {
+			if ( ! $row['item'] ) {
+				continue;
+			}
+			$id                   = $row['item']['id'];
+			$out['sold'][ $id ]   = $row['products'];
+			$out['status'][ $id ] = $row['item']['status'];
+			$out['listed']       += array_fill_keys( $row['products'], $id );
+		}
+		return $out;
+	}
+
+	/**
+	 * The product a draft is about on both platforms, also when the draft itself does not know the other side yet.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 * @param array<string,mixed> $index index().
+	 * @return array{0:int,1:int[],2:string} item_id (0 = none), Woo products (the main one first), status on Shopee.
+	 */
+	public static function pair( array $draft, array $index ): array {
+		[ $item, $main ] = DraftRepository::sides( $draft );
+		$item            = $item ? $item : ( $index['listed'][ $main ] ?? 0 );
+		$products        = array_merge( $main ? [ $main ] : [], $index['sold'][ $item ] ?? [] );
+		return [ $item, array_values( array_unique( $products ) ), $index['status'][ $item ] ?? '' ];
+	}
+
+	/* ---------- Phần chung của các danh sách ---------- */
+
+	/**
+	 * Address of a tab or of one of its filters. The number of rows chosen in this tab stays.
+	 *
+	 * @param array<string,string> $args Query args.
+	 */
+	public static function list_url( array $args ): string {
+		$size = Html::per_page();
+		return Html::url( self::SLUG, Html::PER_PAGE_DEFAULT === $size ? $args : $args + [ 'per' => $size ] );
+	}
+
+	/**
+	 * The rows of the page being looked at. Every list opens with Html::PER_PAGE_DEFAULT rows; another number is kept in
+	 * the address only, while filtering and turning pages.
+	 *
+	 * @param array<int|string,array<string,mixed>> $rows All rows that passed the filter.
+	 * @return array{rows:array<int|string,array<string,mixed>>,total:int,size:int,page:int,pages:int}
+	 */
+	public static function slice( array $rows ): array {
+		$size  = Html::per_page();
+		$pages = max( 1, (int) ceil( count( $rows ) / $size ) );
+		$page  = min( max( 1, (int) self::param( 'paged' ) ), $pages );
+		return [
+			'rows'  => array_slice( $rows, ( $page - 1 ) * $size, $size, true ),
+			'total' => count( $rows ),
+			'size'  => $size,
+			'page'  => $page,
+			'pages' => $pages,
+		];
+	}
+
+	/**
+	 * The row above every list: one choice, a search box, rows per page.
+	 *
+	 * @param string                   $view    Tab.
+	 * @param string                   $name    Name of the choice.
+	 * @param array<int|string,string> $options Value => label; '' = everything.
+	 * @param string                   $current Value chosen now.
+	 */
+	public static function filter_bar( string $view, string $name, array $options, string $current, string $search ): void {
+		$tab = '' !== $view ? [ 'view' => $view ] : [];
+		echo '<form method="get" class="opl-filter"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '">';
+		echo $tab ? '<input type="hidden" name="view" value="' . esc_attr( $view ) . '">' : '';
+		echo '<select name="' . esc_attr( $name ) . '" data-opl-submit="1" aria-label="Lọc danh sách">';
+		foreach ( $options as $value => $label ) {
+			echo '<option value="' . esc_attr( (string) $value ) . '"' . selected( $current, (string) $value, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID Shopee, ID website" class="opl-search" aria-label="Tìm sản phẩm"> ';
+		Html::per_page_select( Html::per_page(), 'sản phẩm' );
+		submit_button( 'Lọc', 'secondary', '', false );
+		echo '' !== $current . $search ? ' <a href="' . esc_url( self::list_url( $tab ) ) . '">Bỏ lọc</a>' : '';
+		echo '</form>';
+	}
+
+	/**
+	 * @param array{rows:array<int|string,array<string,mixed>>,total:int,size:int,page:int,pages:int} $list slice().
+	 */
+	public static function pager( array $list ): void {
+		if ( ! $list['total'] ) {
+			return;
+		}
+		$first = ( $list['page'] - 1 ) * $list['size'] + 1;
+		echo '<div class="tablenav-pages"><span class="displaying-num">' . esc_html( number_format_i18n( $first ) . '–' . number_format_i18n( $first + count( $list['rows'] ) - 1 ) . ' trong ' . number_format_i18n( $list['total'] ) . ' sản phẩm' ) . '</span> ';
+		if ( $list['pages'] > 1 ) {
+			$links = paginate_links(
+				[
+					'base'    => add_query_arg( 'paged', '%#%' ),
+					'format'  => '',
+					'current' => $list['page'],
+					'total'   => $list['pages'],
+				]
+			);
+			echo wp_kses_post( (string) $links );
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * @param array{rows:array<int|string,array<string,mixed>>,total:int,size:int,page:int,pages:int} $list slice().
+	 */
+	public static function top_pager( array $list ): void {
+		echo '<div class="tablenav top">';
+		self::pager( $list );
+		echo '</div>';
 	}
 
 	/* ---------- So sánh ---------- */
@@ -138,11 +279,7 @@ final class CatalogPage extends BasePage {
 		$group  = self::param( 'group' );
 		$group  = isset( Matcher::GROUPS[ $group ] ) || 'issues' === $group ? $group : '';
 		$search = self::param( 's' );
-		$rows   = self::filter( $all, $group, $search );
-		$total  = count( $rows );
-		$size   = Html::per_page( 'catalog' );
-		$pages  = max( 1, (int) ceil( $total / $size ) );
-		$page   = min( max( 1, (int) self::param( 'paged' ) ), $pages );
+		$list   = self::slice( $this->filter( $all, $group, $search ) );
 		$hints  = [
 			Matcher::SHOPEE  => 'Kéo về để soạn bài trên website',
 			Matcher::WOO     => 'Đưa lên để soạn bài trên Shopee',
@@ -151,20 +288,17 @@ final class CatalogPage extends BasePage {
 		];
 		echo '<div class="opl-kpis">';
 		foreach ( Matcher::GROUPS as $slug => $label ) {
-			Html::kpi( $label, '<a href="' . esc_url( Html::url( self::SLUG, [ 'group' => $slug ] ) ) . '">' . Html::number( $counts[ $slug ] ) . '</a>', $hints[ $slug ] );
+			Html::kpi( $label, '<a href="' . esc_url( self::list_url( [ 'group' => $slug ] ) ) . '">' . Html::number( $counts[ $slug ] ) . '</a>', $hints[ $slug ] );
 		}
 		echo '</div><div class="opl-card"><h2>Sản phẩm của hai sàn</h2>';
 		echo '<p>Hai sản phẩm được coi là một khi <strong>SKU giống nhau</strong>. Bấm "Kéo về Woo" hoặc "Đưa lên Shopee" chỉ tạo <strong>bản nháp</strong> để xem và sửa; duyệt xong mới tạo sản phẩm thật.</p>';
 
-		echo '<form method="get" class="opl-filter"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '"><select name="group"><option value="">Tất cả (' . count( $all ) . ')</option>';
+		$options = [ '' => 'Tất cả (' . count( $all ) . ')' ];
 		foreach ( Matcher::GROUPS as $slug => $label ) {
-			echo '<option value="' . esc_attr( $slug ) . '"' . selected( $group, $slug, false ) . '>' . esc_html( $label . ' (' . $counts[ $slug ] . ')' ) . '</option>';
+			$options[ $slug ] = $label . ' (' . $counts[ $slug ] . ')';
 		}
-		echo '<option value="issues"' . selected( $group, 'issues', false ) . '>Cần sửa (' . count( self::filter( $all, 'issues', '' ) ) . ')</option>';
-		echo '</select> <input type="search" name="s" value="' . esc_attr( $search ) . '" placeholder="Tên, SKU, ID"> ';
-		Html::per_page_select( $size, 'sản phẩm' );
-		submit_button( 'Lọc', 'secondary', '', false );
-		echo '</form>';
+		$options['issues'] = 'Cần sửa (' . count( $this->filter( $all, 'issues', '' ) ) . ')';
+		self::filter_bar( '', 'group', $options, $group, $search );
 
 		$state = [];
 		foreach ( $drafts as $draft ) {
@@ -173,17 +307,14 @@ final class CatalogPage extends BasePage {
 		$ai = $this->plugin->ai()->ready();
 		Html::form_start( 'opl_shopee_catalog_queue' );
 		self::ai_bar( $ai );
-		if ( $pages > 1 ) {
-			echo '<div class="tablenav top">';
-			self::pager( $page, $pages, $total );
-			echo '</div>';
-		}
+		self::top_pager( $list );
 		echo '<table class="widefat striped opl-catalog"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Trên Shopee</th><th>Trên Woo</th><th>Khác biệt</th><th>Việc cần làm</th></tr></thead><tbody>';
-		foreach ( array_slice( $rows, ( $page - 1 ) * $size, $size ) as $row ) {
+		ProductLinks::prime( array_merge( [], ...array_column( $list['rows'], 'products' ) ) );
+		foreach ( $list['rows'] as $row ) {
 			$this->row( $row, $state, $ai );
 		}
-		if ( ! $rows ) {
-			echo '<tr><td colspan="5">Không có sản phẩm nào. Nếu shop vừa kết nối, hãy bấm "Cập nhật ngay" ở đầu trang.</td></tr>';
+		if ( ! $list['rows'] ) {
+			echo '<tr><td colspan="5">' . ( $all ? 'Không có sản phẩm nào khớp bộ lọc.' : 'Không có sản phẩm nào. Nếu shop vừa kết nối, hãy bấm "Cập nhật ngay" ở đầu trang.' ) . '</td></tr>';
 		}
 		echo '</tbody></table><div class="tablenav"><div class="alignleft actions">';
 		self::button( 'op', 'to_woo', 'Kéo các dòng đã chọn về Woo' );
@@ -192,7 +323,7 @@ final class CatalogPage extends BasePage {
 			self::button( 'op', 'audit', 'Nhờ AI rà soát các dòng đã chọn', 'button opl-ai' );
 		}
 		echo '</div>';
-		self::pager( $page, $pages, $total );
+		self::pager( $list );
 		echo '</div></form></div>';
 	}
 
@@ -208,21 +339,6 @@ final class CatalogPage extends BasePage {
 		echo '</div>';
 	}
 
-	public static function pager( int $page, int $pages, int $total ): void {
-		if ( $pages < 2 ) {
-			return;
-		}
-		$links = paginate_links(
-			[
-				'base'    => add_query_arg( 'paged', '%#%' ),
-				'format'  => '',
-				'current' => $page,
-				'total'   => $pages,
-			]
-		);
-		echo '<div class="tablenav-pages"><span class="displaying-num">' . esc_html( number_format_i18n( $total ) ) . ' sản phẩm</span> ' . wp_kses_post( (string) $links ) . '</div>';
-	}
-
 	public static function button( string $name, string $value, string $label, string $class = 'button' ): void {
 		echo '<button type="submit" class="' . esc_attr( $class ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">' . esc_html( $label ) . '</button> ';
 	}
@@ -232,26 +348,38 @@ final class CatalogPage extends BasePage {
 	 * @param string                         $group A group, "issues" or ''.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private static function filter( array $rows, string $group, string $search ): array {
-		$search = Text::fold( $search );
+	private function filter( array $rows, string $group, string $search ): array {
 		return array_values(
 			array_filter(
 				$rows,
-				static function ( array $row ) use ( $group, $search ): bool {
+				function ( array $row ) use ( $group, $search ): bool {
 					if ( 'issues' === $group ? ! array_intersect( [ Matcher::BAD, Matcher::WARN ], array_column( $row['issues'], 'level' ) ) : '' !== $group && $group !== $row['group'] ) {
 						return false;
 					}
-					if ( '' === $search ) {
-						return true;
-					}
-					$text = '';
-					foreach ( [ $row['item'], $row['product'] ] as $side ) {
-						$text .= $side ? ' ' . $side['id'] . ' ' . $side['name'] . ' ' . implode( ' ', array_column( $side['units'], 'sku' ) ) : '';
-					}
-					return false !== strpos( Text::fold( $text ), $search );
+					return Text::finds( $search, self::words( [ $row['item'] ] ) . self::words( array_map( [ $this, 'product' ], $row['products'] ) ) );
 				}
 			)
 		);
+	}
+
+	/**
+	 * @return array<string,mixed>|null A Woo product read by rows().
+	 */
+	private function product( int $id ): ?array {
+		return $this->products[ $id ] ?? null;
+	}
+
+	/**
+	 * What a search looks through: ids, names, SKUs.
+	 *
+	 * @param array<int,array<string,mixed>|null> $list Shopee items or Woo products.
+	 */
+	private static function words( array $list ): string {
+		$text = '';
+		foreach ( array_filter( $list ) as $one ) {
+			$text .= ' ' . $one['id'] . ' ' . $one['name'] . ' ' . $one['sku'] . ' ' . implode( ' ', array_column( $one['units'], 'sku' ) );
+		}
+		return $text;
 	}
 
 	/**
@@ -265,21 +393,19 @@ final class CatalogPage extends BasePage {
 		$partial = Matcher::PARTIAL === $row['group']; // Cả sản phẩm đều thiếu thì không cần tô đỏ từng SKU.
 		echo '<tr><th class="check-column"><input type="checkbox" name="rows[]" value="' . esc_attr( $key ) . '"></th><td>';
 		if ( $item ) {
-			echo '' !== $item['image'] ? '<img class="opl-thumb" loading="lazy" alt="" src="' . esc_url( $item['image'] ) . '">' : '';
-			echo '<strong>' . esc_html( $item['name'] ) . '</strong><br><small class="opl-muted">ID ' . esc_html( (string) $item['id'] ) . '</small>';
+			echo wp_kses_post( Html::thumb( $item['image'] ) ) . '<strong>' . esc_html( $item['name'] ) . '</strong>' . wp_kses_post( ProductLinks::shopee( $this->shop_id, $item['id'], $item['status'] ) );
 			self::units( $item['units'], $partial ? $row['missing_woo'] : [], 'Woo chưa có SKU này' );
 		} elseif ( $row['guess'] ) {
-			echo '<span class="opl-muted">Chưa có. Có thể là:</span><br>' . esc_html( $row['guess']['name'] );
+			echo '<span class="opl-muted">Chưa có. Có thể là:</span><br>' . esc_html( $row['guess']['name'] ) . wp_kses_post( ProductLinks::shopee( $this->shop_id, $row['guess']['id'] ) );
 		} else {
 			echo '<span class="opl-muted">Chưa có</span>';
 		}
 		echo '</td><td>';
 		if ( $product ) {
-			echo '<a href="' . esc_url( (string) get_edit_post_link( $product['id'] ) ) . '"><strong>' . esc_html( $product['name'] ) . '</strong></a>';
-			echo '<br><small class="opl-muted">#' . esc_html( (string) $product['id'] ) . ( $row['others'] ? ' và ' . (int) $row['others'] . ' sản phẩm khác' : '' ) . '</small>';
+			echo '<strong>' . esc_html( $product['name'] ) . '</strong>' . wp_kses_post( ProductLinks::woo( $product['id'] ) . ProductLinks::more( array_slice( $row['products'], 1 ) ) );
 			self::units( $product['units'], $partial ? $row['missing_shopee'] : [], 'Shopee chưa có SKU này' );
 		} elseif ( $row['guess'] ) {
-			echo '<span class="opl-muted">Chưa có. Có thể là:</span><br>' . esc_html( $row['guess']['name'] );
+			echo '<span class="opl-muted">Chưa có. Có thể là:</span><br>' . esc_html( $row['guess']['name'] ) . wp_kses_post( ProductLinks::woo( $row['guess']['id'] ) );
 		} else {
 			echo '<span class="opl-muted">Chưa có</span>';
 		}
@@ -422,7 +548,7 @@ final class CatalogPage extends BasePage {
 		self::link_to( $item_id, $product_id, 'Ghép với sản phẩm có sẵn' );
 	}
 
-	private static function link_to( int $item_id, int $product_id, string $label, string $class = 'button' ): void {
+	public static function link_to( int $item_id, int $product_id, string $label, string $class = 'button' ): void {
 		$args = array_filter(
 			[
 				'view'    => 'link',
@@ -472,27 +598,65 @@ final class CatalogPage extends BasePage {
 	/* ---------- Bản nháp ---------- */
 
 	/**
-	 * @param array<int,array<string,mixed>> $drafts DraftRepository::all().
+	 * @param array<int,array<string,mixed>> $all DraftRepository::all().
 	 */
-	private function drafts( array $drafts ): void {
-		$busy = in_array( DraftRepository::WAIT, array_column( $drafts, 'state' ), true );
-		echo '<div class="opl-card"' . ( $busy ? ' data-opl-refresh="10"' : '' ) . '><h2>Bản nháp và kết quả</h2>';
-		echo '<p class="opl-muted">Mỗi bản nháp soạn mất khoảng nửa phút, có AI thì vài phút. Các bản nháp chạy lần lượt ở nền; có thể đóng trang này.</p>';
-		echo '<table class="widefat striped"><thead><tr><th>Sản phẩm</th><th>Hướng</th><th>Trạng thái</th><th>Phải sửa</th><th>Cập nhật</th><th></th></tr></thead><tbody>';
-		foreach ( $drafts as $draft ) {
-			$bad = count( array_keys( array_column( $draft['issues'], 'level' ), Matcher::BAD, true ) );
-			echo '<tr><td><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '"><strong>' . esc_html( (string) $draft['title'] ) . '</strong></a>';
-			if ( '' !== (string) $draft['error'] ) {
-				echo '<br><small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>';
+	private function drafts( array $all ): void {
+		$index   = $this->index();
+		$counts  = array_count_values( array_column( $all, 'state' ) );
+		$options = [ '' => 'Tất cả (' . count( $all ) . ')' ];
+		foreach ( self::DRAFT_STATES as $key => $label ) {
+			$options[ $key ] = $label . ' (' . ( $counts[ $key ] ?? 0 ) . ')';
+		}
+		$state  = self::param( 'state' );
+		$state  = isset( self::DRAFT_STATES[ $state ] ) ? $state : '';
+		$search = self::param( 's' );
+		$rows   = [];
+		foreach ( $all as $draft ) {
+			$draft['pair'] = self::pair( $draft, $index );
+			$sides         = [ $this->items[ $draft['pair'][0] ] ?? null ];
+			foreach ( $draft['pair'][1] as $id ) {
+				$sides[] = $this->product( $id );
 			}
-			echo '</td><td>' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ?? '' ) . '</td><td>' . wp_kses_post( self::state( $draft ) ) . '</td><td>' . ( $bad ? '<span class="opl-bad">' . (int) $bad . '</span>' : '—' ) . '</td><td>' . Html::date( $draft['updated_at'], 'd/m H:i' ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			self::draft_buttons( $draft );
-			echo '</td></tr>';
+			$text = $draft['title'] . ' ' . $draft['source_id'] . ' ' . $draft['target_id'] . self::words( $sides );
+			if ( ( '' === $state || $state === $draft['state'] ) && Text::finds( $search, $text ) ) {
+				$rows[] = $draft;
+			}
 		}
-		if ( ! $drafts ) {
-			echo '<tr><td colspan="6">Chưa có bản nháp nào. Chọn sản phẩm ở tab So sánh 2 sàn.</td></tr>';
+		$list = self::slice( $rows );
+		$busy = isset( $counts[ DraftRepository::WAIT ] );
+		echo '<div class="opl-card"' . ( $busy ? ' data-opl-refresh="10"' : '' ) . '><h2>Bản nháp và kết quả</h2>';
+		echo '<p class="opl-muted">Bấm tên sản phẩm hoặc nút Mở để xem, duyệt hoặc khôi phục. Mỗi bản soạn mất khoảng nửa phút, có AI thì vài phút. Các bản chạy lần lượt ở nền; có thể đóng trang này.</p>';
+		self::filter_bar( 'drafts', 'state', $options, $state, $search );
+		self::top_pager( $list );
+		echo '<table class="widefat striped opl-catalog"><thead><tr><th>Sản phẩm</th><th>Hướng</th><th>Trạng thái</th><th>Phải sửa</th><th>Cập nhật</th><th>Việc cần làm</th></tr></thead><tbody>';
+		ProductLinks::prime( array_merge( [], ...array_column( array_column( $list['rows'], 'pair' ), 1 ) ) );
+		foreach ( $list['rows'] as $draft ) {
+			$this->draft_row( $draft );
 		}
-		echo '</tbody></table></div>';
+		if ( ! $list['rows'] ) {
+			echo '<tr><td colspan="6">' . ( $all ? 'Không có bản nào khớp bộ lọc.' : 'Chưa có bản nháp nào. Chọn sản phẩm ở tab So sánh 2 sàn.' ) . '</td></tr>';
+		}
+		echo '</tbody></table><div class="tablenav">';
+		self::pager( $list );
+		echo '</div></div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $draft Draft with pair().
+	 */
+	private function draft_row( array $draft ): void {
+		[ $item, $products, $status ] = $draft['pair'];
+		$bad                          = count( array_keys( array_column( $draft['issues'], 'level' ), Matcher::BAD, true ) );
+		$open                         = self::draft_url( (int) $draft['id'] );
+		echo '<tr><td>' . wp_kses_post( Html::thumb( $this->items[ $item ]['image'] ?? '' ) ) . '<a href="' . esc_url( $open ) . '"><strong>' . esc_html( (string) $draft['title'] ) . '</strong></a>';
+		echo wp_kses_post( ProductLinks::both( $this->shop_id, $item, $products, $status ) );
+		if ( '' !== (string) $draft['error'] ) {
+			echo '<small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>';
+		}
+		echo '</td><td>' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ?? '' ) . '</td><td>' . wp_kses_post( self::state( $draft ) ) . '</td><td>' . ( $bad ? '<span class="opl-bad">' . (int) $bad . '</span>' : '—' ) . '</td><td>' . Html::date( $draft['updated_at'], 'd/m H:i' ) . '</td><td class="opl-todo">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<a class="button button-small' . ( DraftRepository::DRAFT === $draft['state'] ? ' button-primary' : '' ) . '" href="' . esc_url( $open ) . '">Mở</a> ';
+		self::draft_buttons( $draft );
+		echo '</td></tr>';
 	}
 
 	/**
@@ -536,6 +700,7 @@ final class CatalogPage extends BasePage {
 			echo '<p class="opl-muted">Chọn đủ hai sản phẩm rồi bấm Xem.</p></div>';
 			return;
 		}
+		echo '<p>' . wp_kses_post( ProductLinks::both( $this->shop_id, $item['id'], [ $product['id'] ], $item['status'] ) ) . '</p>';
 		if ( Text::sizes_differ( $item['name'], $product['name'] ) ) {
 			echo '<div class="notice notice-error inline"><p>Kích thước trong hai tên khác nhau. Kiểm tra kỹ trước khi ghép, đây có thể là hai sản phẩm khác nhau.</p></div>';
 		}
@@ -553,7 +718,7 @@ final class CatalogPage extends BasePage {
 		foreach ( $item['units'] as $unit ) {
 			echo '<tr><td>' . esc_html( '' !== $unit['name'] ? $unit['name'] : 'Không có phân loại' ) . ( in_array( $unit['id'], $chosen, true ) ? ' ' . wp_kses_post( Html::badge( 'Đang đồng bộ tồn', 'ok' ) ) : '' ) . '</td><td><code>' . esc_html( '' !== $unit['own_sku'] ? $unit['own_sku'] : 'trống' ) . '</code></td><td><select class="opl-wide" name="pairs[' . (int) $unit['id'] . ']"><option value="0">Bỏ qua</option>';
 			foreach ( $groups as $group ) {
-				echo '<optgroup label="' . esc_attr( Text::clip( $group['name'], 80 ) ) . '">';
+				echo '<optgroup label="' . esc_attr( Text::clip( $group['name'], 80 ) . ' – #' . $group['id'] ) . '">';
 				foreach ( $group['units'] as $other ) {
 					$label = ( '' !== $other['name'] ? $other['name'] : 'Sản phẩm' ) . ' – ' . ( '' !== $other['sku'] ? $other['sku'] : 'chưa có SKU' ) . ' – ' . ( null === $other['stock'] ? 'không quản lý tồn' : 'tồn ' . $other['stock'] );
 					echo '<option value="' . (int) $other['id'] . '"' . selected( $pairs[ $unit['id'] ] ?? 0, $other['id'], false ) . '>' . esc_html( $label ) . '</option>';
@@ -626,7 +791,7 @@ final class CatalogPage extends BasePage {
 	private static function chooser( string $name, string $label, array $list, int $current ): void {
 		echo '<label>' . esc_html( $label ) . ' <select name="' . esc_attr( $name ) . '" class="opl-wide"><option value="">Chọn sản phẩm</option>';
 		foreach ( $list as $id => $row ) {
-			echo '<option value="' . (int) $id . '"' . selected( $current, $id, false ) . '>' . esc_html( Text::clip( $row['name'], 80 ) . ( '' !== $row['sku'] ? ' – ' . $row['sku'] : '' ) ) . '</option>';
+			echo '<option value="' . (int) $id . '"' . selected( $current, $id, false ) . '>' . esc_html( Text::clip( $row['name'], 80 ) . ( '' !== $row['sku'] ? ' – ' . $row['sku'] : '' ) . ' – ' . ( 'product' === $name ? '#' : '' ) . $id ) . '</option>';
 		}
 		echo '</select></label> ';
 	}
@@ -635,60 +800,103 @@ final class CatalogPage extends BasePage {
 
 	/** Shopee's own opinion of the listings. */
 	private function quality(): void {
-		$items = ( new ShopeeCatalog() )->items( $this->shop_id );
+		$index = $this->index();
 		$last  = ListingCheck::last( $this->shop_id );
-		$rows  = array_intersect_key( $last['rows'], $items );
+		$rows  = array_intersect_key( $last['rows'], $this->items );
 		uasort(
 			$rows,
 			static function ( array $a, array $b ): int {
 				return ListingCheck::rank( $a ) <=> ListingCheck::rank( $b );
 			}
 		);
-		$levels = array_count_values( array_column( $rows, 'level' ) );
-		$bad    = count(
-			array_filter(
-				$rows,
-				static function ( array $row ): bool {
-					return $row['problems'] || $row['deboost'];
-				}
-			)
-		);
+		$counts = array_count_values( array_column( $rows, 'level' ) ) + array_fill_keys( array_keys( ListingCheck::LEVELS ), 0 );
+		$bad    = count( array_filter( $rows, [ self::class, 'punished' ] ) );
 		if ( $rows ) {
 			echo '<div class="opl-kpis">';
-			Html::kpi( 'Xuất sắc', Html::number( $levels[3] ?? 0 ), 'Không còn gì phải bổ sung' );
-			Html::kpi( 'Đạt', Html::number( $levels[2] ?? 0 ), 'Còn việc nên làm thêm' );
-			Html::kpi( 'Cần cải thiện', Html::number( $levels[1] ?? 0 ), 'Nên sửa trước khi chạy quảng cáo' );
-			Html::kpi( 'Vi phạm, bị hạ hiển thị', Html::number( $bad ), 'Phải sửa ngay' );
+			foreach ( [
+				[ '3', 'Xuất sắc', $counts[3], 'Không còn gì phải bổ sung' ],
+				[ '2', 'Đạt', $counts[2], 'Còn việc nên làm thêm' ],
+				[ '1', 'Cần cải thiện', $counts[1], 'Nên sửa trước khi chạy quảng cáo' ],
+				[ 'bad', 'Vi phạm, bị hạ hiển thị', $bad, 'Phải sửa ngay' ],
+			] as $tile ) {
+				$url = self::list_url(
+					[
+						'view'  => 'quality',
+						'level' => $tile[0],
+					]
+				);
+				Html::kpi( $tile[1], '<a href="' . esc_url( $url ) . '">' . Html::number( $tile[2] ) . '</a>', $tile[3] );
+			}
 			echo '</div>';
 		}
-		echo '<div class="opl-card"><h2>Shopee chấm chất lượng bài đăng</h2><p>Kết quả do chính Shopee chấm. Sau khi đăng sản phẩm mới, đợi một lúc rồi bấm chấm lại để biết bài đã đạt chưa. Sửa bài đang bán trong Kênh Người Bán.</p>';
+		echo '<div class="opl-card"><h2>Shopee chấm chất lượng bài đăng</h2><p>Kết quả do chính Shopee chấm. Bấm <strong>Sửa trên Shopee</strong> để mở đúng sản phẩm trong Kênh Người Bán, sửa và lưu ở đó, đợi vài phút rồi bấm chấm lại để biết bài đã đạt chưa.</p>';
 		Html::form_start( 'opl_shopee_catalog_check', 'opl-inline' );
 		submit_button( $rows ? 'Chấm lại ngay' : 'Lấy kết quả chấm từ Shopee', $rows ? 'secondary' : 'primary', '', false );
 		echo '</form> <span class="opl-muted">' . ( $last['at'] ? 'Lần gần nhất: ' . Html::date( $last['at'] ) : '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		if ( $rows ) {
-			$size  = Html::per_page( 'catalog' );
-			$pages = max( 1, (int) ceil( count( $rows ) / $size ) );
-			$page  = min( max( 1, (int) self::param( 'paged' ) ), $pages );
-			echo '<table class="widefat striped opl-quality"><thead><tr><th>Sản phẩm</th><th>Shopee chấm</th><th>Việc nên làm</th></tr></thead><tbody>';
-			foreach ( array_slice( $rows, ( $page - 1 ) * $size, $size, true ) as $id => $row ) {
-				self::quality_row( $items[ $id ], $row );
-			}
-			echo '</tbody></table><div class="tablenav"><form method="get" class="alignleft"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '"><input type="hidden" name="view" value="quality">';
-			Html::per_page_select( $size, 'sản phẩm' );
-			echo '</form>';
-			self::pager( $page, $pages, count( $rows ) );
-			echo '</div>';
+			$this->quality_list( $rows, $counts, $bad, $index );
 		}
 		echo '</div>';
 	}
 
 	/**
-	 * @param array<string,mixed> $item Shopee item.
-	 * @param array<string,mixed> $row  ListingCheck row.
+	 * Shopee punishes the listing or hides it from buyers.
+	 *
+	 * @param array<string,mixed> $row ListingCheck row.
 	 */
-	private static function quality_row( array $item, array $row ): void {
+	private static function punished( array $row ): bool {
+		return $row['problems'] || $row['deboost'];
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows   item_id => ListingCheck row, the worst first.
+	 * @param array<int,int>                 $counts Level => count.
+	 * @param array<string,mixed>            $index  index().
+	 */
+	private function quality_list( array $rows, array $counts, int $bad, array $index ): void {
+		$options = [
+			''    => 'Tất cả (' . count( $rows ) . ')',
+			'bad' => 'Vi phạm, bị hạ hiển thị (' . $bad . ')',
+		];
+		foreach ( ListingCheck::LEVELS as $level => $label ) {
+			$options[ $level ] = $label[0] . ' (' . $counts[ $level ] . ')';
+		}
+		$level  = self::param( 'level' );
+		$level  = isset( $options[ $level ] ) ? $level : '';
+		$search = self::param( 's' );
+		$list   = self::slice(
+			array_filter(
+				$rows,
+				function ( array $row, int $id ) use ( $level, $search, $index ): bool {
+					$fits = '' === $level || ( 'bad' === $level ? self::punished( $row ) : (int) $level === $row['level'] );
+					return $fits && Text::finds( $search, self::words( [ $this->items[ $id ] ] ) . self::words( array_map( [ $this, 'product' ], $index['sold'][ $id ] ) ) );
+				},
+				ARRAY_FILTER_USE_BOTH
+			)
+		);
+		self::filter_bar( 'quality', 'level', $options, $level, $search );
+		self::top_pager( $list );
+		echo '<table class="widefat striped opl-catalog"><thead><tr><th>Sản phẩm</th><th>Shopee chấm</th><th>Việc nên làm</th><th>Sửa ở đâu</th></tr></thead><tbody>';
+		ProductLinks::prime( array_merge( [], ...array_values( array_intersect_key( $index['sold'], $list['rows'] ) ) ) );
+		foreach ( $list['rows'] as $id => $row ) {
+			$this->quality_row( $this->items[ $id ], $row, $index['sold'][ $id ] );
+		}
+		if ( ! $list['rows'] ) {
+			echo '<tr><td colspan="4">Không có sản phẩm nào khớp bộ lọc.</td></tr>';
+		}
+		echo '</tbody></table><div class="tablenav">';
+		self::pager( $list );
+		echo '</div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $item     Shopee item.
+	 * @param array<string,mixed> $row      ListingCheck row.
+	 * @param int[]               $products Its Woo products.
+	 */
+	private function quality_row( array $item, array $row, array $products ): void {
 		$level = ListingCheck::LEVELS[ $row['level'] ];
-		echo '<tr><td><strong>' . esc_html( $item['name'] ) . '</strong><br><span class="opl-muted">' . esc_html( (string) $item['id'] ) . '</span></td><td>' . wp_kses_post( Html::badge( $level[0], $level[1] ) ) . ( $row['deboost'] ? ' ' . wp_kses_post( Html::badge( 'Bị hạ hiển thị', 'bad' ) ) : '' ) . '</td><td><ul class="opl-issues">';
+		echo '<tr><td>' . wp_kses_post( Html::thumb( $item['image'] ) ) . '<strong>' . esc_html( $item['name'] ) . '</strong>' . wp_kses_post( ProductLinks::both( $this->shop_id, $item['id'], $products, $item['status'] ) ) . '</td><td>' . wp_kses_post( Html::badge( $level[0], $level[1] ) ) . ( $row['deboost'] ? ' ' . wp_kses_post( Html::badge( 'Bị hạ hiển thị', 'bad' ) ) : '' ) . '</td><td><ul class="opl-issues">';
 		foreach ( $row['problems'] as $problem ) {
 			echo '<li class="opl-bad"><strong>' . esc_html( $problem['type'] ) . '</strong>: ' . esc_html( trim( $problem['reason'] . '. ' . $problem['advice'], '. ' ) ) . ( $problem['until'] ? ' (hạn sửa ' . Html::date( $problem['until'], 'd/m/Y' ) . ')' : '' ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
@@ -698,7 +906,8 @@ final class CatalogPage extends BasePage {
 		if ( ! $row['problems'] && ! $row['tasks'] ) {
 			echo '<li class="opl-muted">Không có</li>';
 		}
-		echo '</ul></td></tr>';
+		$todo = $row['problems'] || $row['tasks'];
+		echo '</ul></td><td class="opl-todo"><a class="button' . ( $todo ? ' button-primary' : '' ) . '" href="' . esc_url( ProductLinks::seller_url( $item['id'] ) ) . '" target="_blank" rel="noopener noreferrer" title="Mở sản phẩm này trong Kênh Người Bán để sửa">Sửa trên Shopee ↗</a></td></tr>';
 	}
 
 	private function health(): void {
@@ -757,7 +966,7 @@ final class CatalogPage extends BasePage {
 		Html::form_start( 'opl_shopee_catalog_settings' );
 		echo '<table class="form-table"><tbody><tr><th scope="row"><label for="opl-template">Sản phẩm mẫu trên website</label></th><td><select id="opl-template" name="catalog_template" class="opl-wide"><option value="0">Tự chọn sản phẩm giống nhất</option>';
 		foreach ( $products as $id => $product ) {
-			echo '<option value="' . (int) $id . '"' . selected( (int) $settings->get( 'catalog_template' ), $id, false ) . '>' . esc_html( $product['name'] ) . '</option>';
+			echo '<option value="' . (int) $id . '"' . selected( (int) $settings->get( 'catalog_template' ), $id, false ) . '>' . esc_html( $product['name'] . ' – #' . $id ) . '</option>';
 		}
 		echo '</select><p class="description">Sản phẩm kéo về từ Shopee lấy theo mẫu này: danh mục, thuộc tính, thương hiệu, thẻ, đoạn Cam kết và Hướng dẫn bảo quản, cách viết SEO.</p></td></tr>';
 		echo '<tr><th scope="row"><label for="opl-pictures">Bộ ảnh chuẩn</label></th><td><select id="opl-pictures" name="catalog_pictures">';

@@ -35,6 +35,17 @@ final class Text {
 		return trim( (string) preg_replace( '/[^a-z0-9]+/', ' ', self::plain( $text ) ) );
 	}
 
+	/**
+	 * Whether a search box finds this text. An id may be typed the way the pages write it: "#1542", "Website #1542",
+	 * "Shopee 55263313534".
+	 *
+	 * @param string $text Names, SKUs and ids of one row.
+	 */
+	public static function finds( string $search, string $text ): bool {
+		$search = (string) preg_replace( '/^(?:website|woo|shopee|id) (?=\d+$)/', '', self::fold( $search ) );
+		return '' === $search || false !== strpos( self::fold( $text ), $search );
+	}
+
 	/** Lower case without accents, punctuation kept. */
 	private static function plain( string $text ): string {
 		static $map = null;

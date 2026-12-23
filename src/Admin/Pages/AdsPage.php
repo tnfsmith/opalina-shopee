@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\ProductLinks;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsDiagnosis;
@@ -524,8 +525,8 @@ final class AdsPage extends BasePage {
 	/** Product id, linked to the product in Shopee's Seller Centre, and its page on Shopee. */
 	public static function seller_item( int $shop_id, int $item_id ): string {
 		return '<span class="opl-shopee-id">'
-			. '<a href="' . esc_url( AdsAdviceView::SELLER_ITEM_URL . $item_id ) . '" target="_blank" rel="noopener noreferrer" title="Mở sản phẩm này trong Kênh Người Bán Shopee">ID ' . esc_html( (string) $item_id ) . ' ↗</a>'
-			. ' · <a href="' . esc_url( 'https://shopee.vn/product/' . $shop_id . '/' . $item_id ) . '" target="_blank" rel="noopener noreferrer">Trang bán trên Shopee ↗</a></span>';
+			. '<a href="' . esc_url( ProductLinks::seller_url( $item_id ) ) . '" target="_blank" rel="noopener noreferrer" title="Mở sản phẩm này trong Kênh Người Bán Shopee">ID ' . esc_html( (string) $item_id ) . ' ↗</a>'
+			. ' · <a href="' . esc_url( ProductLinks::shopee_url( $shop_id, $item_id ) ) . '" target="_blank" rel="noopener noreferrer">Trang bán trên Shopee ↗</a></span>';
 	}
 
 	private function campaign( int $id ): void {

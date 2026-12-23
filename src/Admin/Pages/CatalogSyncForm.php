@@ -21,13 +21,12 @@ final class CatalogSyncForm {
 	const STANDARD = 'Trước khi gửi, plugin tự chỉnh ảnh theo chuẩn: khung vuông (ảnh dài được thêm nền, không bị cắt), cạnh tối đa 2000 px, dưới 2 MB, JPG hoặc PNG.';
 
 	/**
-	 * What has been written, and where to look at it.
+	 * What has been written.
 	 *
 	 * @param array<string,mixed> $draft Draft.
 	 */
 	public static function result( array $draft ): void {
 		$data = $draft['data'];
-		echo '<p>Xem sản phẩm: <a href="' . esc_url( 'https://shopee.vn/product/' . (int) $draft['shop_id'] . '/' . (int) $draft['source_id'] ) . '" target="_blank" rel="noopener noreferrer">trên Shopee ↗</a> · <a href="' . esc_url( (string) get_permalink( (int) $draft['target_id'] ) ) . '" target="_blank" rel="noopener">trên website ↗</a> · <a href="' . esc_url( (string) get_edit_post_link( (int) $draft['target_id'] ) ) . '">sửa trong WooCommerce</a></p>';
 		if ( DraftRepository::DONE === $draft['state'] ) {
 			$parts = self::labels( (array) ( $data['done'] ?? [] ) );
 			$text  = ! empty( $data['agreed'] ) ? 'Đã ghi nhận hai bên thống nhất, không ghi gì lên hai sàn.' : ( empty( $data['undo'] ) ? 'Đã ghi: ' : 'Đã khôi phục: ' ) . $parts . '.';

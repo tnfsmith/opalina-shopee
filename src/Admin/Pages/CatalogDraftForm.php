@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\ProductLinks;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
@@ -35,7 +36,10 @@ final class CatalogDraftForm {
 		$this->plugin = $plugin;
 	}
 
-	public function render( int $shop_id, int $id ): void {
+	/**
+	 * @param array<string,mixed> $index Which products belong together, see CatalogPage::pair().
+	 */
+	public function render( int $shop_id, int $id, array $index ): void {
 		$this->shop_id = $shop_id;
 		$draft         = ( new DraftRepository() )->get( $shop_id, $id );
 		if ( ! $draft ) {
@@ -45,6 +49,8 @@ final class CatalogDraftForm {
 		$wait = DraftRepository::WAIT === $draft['state'];
 		echo '<div class="opl-card"' . ( $wait ? ' data-opl-refresh="8"' : '' ) . '><h2>' . esc_html( (string) $draft['title'] ) . ' ' . wp_kses_post( CatalogPage::state( $draft ) ) . '</h2>';
 		echo '<p class="opl-muted">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . ' · cập nhật ' . Html::date( $draft['updated_at'], 'd/m/Y H:i' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		[ $item, $products, $status ] = CatalogPage::pair( $draft, $index );
+		echo '<p>' . wp_kses_post( ProductLinks::both( $shop_id, $item, $products, $status ) ) . '</p>';
 		if ( ! empty( $draft['data']['ai_model'] ) ) {
 			echo '<p><span class="opl-ai">' . esc_html( ( DraftRepository::AUDIT === $draft['direction'] ? 'AI đã rà soát' : 'Bài do AI viết' ) . ', model ' . $draft['data']['ai_model'] ) . '</span></p>';
 		} elseif ( ! $wait && isset( $draft['data']['units'] ) && WooDraft::ADD_VARIATIONS !== ( $draft['data']['mode'] ?? '' ) ) {
