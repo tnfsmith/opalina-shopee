@@ -478,7 +478,7 @@ final class AdsPage extends BasePage {
 		$day    = $live ? (string) ( $review['check_on'] ?? '' ) : '';
 		$result = (string) ( $check['result'] ?? '' );
 		$stop   = $live ? AdsDiagnosis::stop_text( $check ) : '';
-		$why    = array_filter( [ (string) ( $check['result_text'] ?? '' ), $live && empty( $check['target_low'] ) ? (string) ( $check['target_text'] ?? '' ) : '', ! empty( $check['stop_hit'] ) ? '' : $stop ] );
+		$why    = array_filter( [ (string) ( $check['result_text'] ?? '' ), $live && empty( $check['target_low'] ) ? (string) ( $check['target_text'] ?? '' ) : '', ! empty( $check['stop_hit'] ) || 'stop' === ( $review['verdict'] ?? '' ) ? '' : $stop ] ); // Đã bảo dừng thì không nhắc mốc dừng nữa.
 		$out    = '<p class="opl-verdict__ai">' . ( AdsReport::BY_RULE === ( $review['by'] ?? '' ) ? self::who_rule() : self::who_ai() ) . ' ' . $badge . ' <strong>' . esc_html( $todo ) . '</strong>' . ( '' !== $day ? ' <span class="opl-muted">(xem lại ' . esc_html( self::day( $day ) ) . ')</span>' : '' );
 		$out   .= $live && ! empty( $check['target_low'] ) ? '<br><span class="opl-bad">' . esc_html( (string) $check['target_text'] ) . '</span>' : '';
 		$out   .= ! empty( $check['stop_hit'] ) ? '<br><span class="opl-bad">' . esc_html( 'Đã tới mốc dừng khẩn. ' . $stop ) . '</span>' : '';

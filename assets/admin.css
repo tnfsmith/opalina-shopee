@@ -252,7 +252,7 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-angle__do { padding: 4px 8px; background: #e6f4ea; border-radius: 4px; }
 details.opl-report--detail > summary, details.opl-fits > summary { cursor: pointer; list-style-position: outside; }
 details.opl-report--detail > summary h2, details.opl-fits > summary h2 { display: inline; margin: 0; }
-.opl-verdict { border-left: 5px solid var(--opl-ok); }
+.opl-verdict { border-left: 5px solid var(--opl-info); }
 .opl-shopee .opl-verdict p { max-width: 90ch; margin: 6px 0 0; line-height: 1.6; }
 .opl-stuck { border-left: 5px solid #c3c4c7; }
 .opl-stuck li { margin-bottom: 8px; line-height: 1.6; }
