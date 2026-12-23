@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.28.0] – chờ phát hành
+## [0.28.0] – beta
 
 AI nghiên cứu chính sách Shopee, tin tức và ngành trang sức đều đặn hơn, và tính lời khuyên theo quy định đang áp dụng.
 
