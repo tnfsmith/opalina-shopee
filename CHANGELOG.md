@@ -2,6 +2,19 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.30.1] – beta
+
+### Fixed
+
+- **Nút khôi phục ảnh, bài không còn bị bấm nhầm hai lần.** Trước đây khôi phục xong nút vẫn mang tên cũ, bấm lần nữa thì bản đã đồng bộ quay trở lại. Nay khôi phục xong nút đổi thành **Hoàn tác lần khôi phục**, trang ghi rõ sản phẩm đang như trước lần đồng bộ nào và không cần bấm gì thêm.
+- Bản so sánh đã khôi phục được ghi **Đã khôi phục** ở mọi danh sách, không còn ghi **Đã xong** như bản đã đồng bộ. Nhật ký cũng phân biệt khôi phục với hoàn tác.
+- Hoàn tác lần khôi phục thì sản phẩm lại được tính là đã thống nhất, vì đó là bản đã duyệt.
+- Nút có chữ dài ở cột **Việc cần làm** không còn bị giãn dòng.
+
+### Added
+
+- Trước khi bấm khôi phục hoặc hoàn tác, trang cho xem từng ảnh, mô tả, tên và video sẽ trở lại.
+
 ## [0.30.0] – beta
 
 Tìm và mở đúng sản phẩm từ mọi tab của **Shopee Sync → Ghép 2 sàn**.

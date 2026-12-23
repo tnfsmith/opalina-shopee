@@ -737,16 +737,51 @@ final class ContentSync {
 	 * The last write that changed something and can be put back.
 	 *
 	 * @param array<string,mixed> $data Draft data.
-	 * @return array<string,mixed> at, user, undo, done, ratio, want (what was there before, only the parts written); [] = none.
+	 * @return array<string,mixed> at, user, undo, done, ratio, want (what was there before, only the parts written),
+	 *         undone (it put back what was there before a sync, so putting back once more brings the sync back),
+	 *         synced (when that sync, or this one, was written, 0 = not known); [] = none.
 	 */
 	public static function last_write( array $data ): array {
-		foreach ( (array) ( $data['history'] ?? [] ) as $entry ) {
-			$entry['want'] = array_intersect_key( (array) ( $entry['want'] ?? [] ), array_flip( (array) ( $entry['done'] ?? [] ) ) );
-			if ( ! empty( $entry['done'] ) ) {
-				return $entry;
-			}
+		$done = array_values(
+			array_filter(
+				(array) ( $data['history'] ?? [] ),
+				static function ( array $entry ): bool {
+					return ! empty( $entry['done'] );
+				}
+			)
+		);
+		if ( ! $done ) {
+			return [];
 		}
-		return [];
+		$last         = $done[0];
+		$last['want'] = array_intersect_key( (array) ( $last['want'] ?? [] ), array_flip( (array) $last['done'] ) );
+		// Bản trước 0.30.1 không ghi sẵn hai mục này: mỗi lần khôi phục đảo ngược lần ngay trước nó, nên đếm ngược tới lần đồng bộ.
+		$turned = false;
+		$synced = 0;
+		foreach ( $done as $entry ) {
+			if ( isset( $entry['undone'] ) ) {
+				$turned = $turned !== $entry['undone'];
+				$synced = (int) ( $entry['synced'] ?? 0 );
+				break;
+			}
+			if ( empty( $entry['undo'] ) ) {
+				$synced = (int) ( $entry['at'] ?? 0 );
+				break;
+			}
+			$turned = ! $turned;
+		}
+		$last['undone'] = $turned;
+		$last['synced'] = $synced;
+		return $last;
+	}
+
+	/**
+	 * Does this finished comparison leave both sides as they were before the sync?
+	 *
+	 * @param array<string,mixed> $data Draft data.
+	 */
+	public static function undone( array $data ): bool {
+		return ! empty( $data['undo'] ) && ! empty( self::last_write( $data )['undone'] );
 	}
 
 	/**

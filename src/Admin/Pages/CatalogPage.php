@@ -306,7 +306,12 @@ final class CatalogPage extends BasePage {
 		foreach ( $drafts as $draft ) {
 			$state[ $draft['direction'] . ':' . $draft['source_id'] ] = $draft;
 		}
-		$ai = $this->plugin->ai()->ready();
+		$shown = [];
+		foreach ( $list['rows'] as $row ) {
+			$shown[ DraftRepository::SYNC . ':' . ( $row['item']['id'] ?? 0 ) ] = true;
+		}
+		$state = ( new DraftRepository() )->with_undone( array_intersect_key( $state, $shown ) ) + $state;
+		$ai    = $this->plugin->ai()->ready();
 		Html::form_start( 'opl_shopee_catalog_queue' );
 		self::ai_bar( $ai );
 		self::top_pager( $list );
@@ -576,7 +581,7 @@ final class CatalogPage extends BasePage {
 	}
 
 	/**
-	 * @param array<string,mixed> $draft Draft.
+	 * @param array<string,mixed> $draft Draft with its data, or a row of DraftRepository::with_undone().
 	 */
 	public static function state( array $draft ): string {
 		[ $label, $tone ] = DraftRepository::STATES[ $draft['state'] ] ?? [ (string) $draft['state'], '' ];
@@ -587,8 +592,9 @@ final class CatalogPage extends BasePage {
 				DraftRepository::CREATE  => DraftRepository::SYNC === $draft['direction'] ? 'Đang ghi lên hai sàn' : 'Đang tạo sản phẩm',
 			][ $draft['task'] ] ?? $label;
 		} elseif ( DraftRepository::SYNC === $draft['direction'] && DraftRepository::DONE === $draft['state'] ) {
-			$label = $draft['issues'] ? 'Đã ghi, cần xem lại' : 'Đã xong';
-			$tone  = $draft['issues'] ? 'warn' : 'ok';
+			$back  = $draft['undone'] ?? ContentSync::undone( (array) ( $draft['data'] ?? [] ) );
+			$label = $draft['issues'] ? ( $back ? 'Đã khôi phục' : 'Đã ghi' ) . ', cần xem lại' : ( $back ? 'Đã khôi phục' : 'Đã xong' );
+			$tone  = $draft['issues'] ? 'warn' : ( $back ? 'info' : 'ok' );
 		} elseif ( DraftRepository::AUDIT === $draft['direction'] && DraftRepository::DONE === $draft['state'] ) {
 			$bad   = count( $draft['issues'] );
 			$label = $bad ? $bad . ' điểm lệch' : 'Không lệch';
@@ -624,8 +630,9 @@ final class CatalogPage extends BasePage {
 				$rows[] = $draft;
 			}
 		}
-		$list = self::slice( $rows );
-		$busy = isset( $counts[ DraftRepository::WAIT ] );
+		$list         = self::slice( $rows );
+		$list['rows'] = ( new DraftRepository() )->with_undone( $list['rows'] );
+		$busy         = isset( $counts[ DraftRepository::WAIT ] );
 		echo '<div class="opl-card"' . ( $busy ? ' data-opl-refresh="10"' : '' ) . '><h2>Bản nháp và kết quả</h2>';
 		echo '<p class="opl-muted">Bấm tên sản phẩm hoặc nút Mở để xem, duyệt hoặc khôi phục. Mỗi bản soạn mất khoảng nửa phút, có AI thì vài phút. Các bản chạy lần lượt ở nền; có thể đóng trang này.</p>';
 		self::filter_bar( 'drafts', 'state', $options, $state, $search );

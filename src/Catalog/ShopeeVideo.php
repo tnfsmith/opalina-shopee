@@ -166,8 +166,16 @@ final class ShopeeVideo {
 	 */
 	private static function shown( int $product_id ): array {
 		$rows = get_post_meta( $product_id, self::WOODMART_META, true );
+		return self::playing( is_array( $rows ) ? $rows : [] );
+	}
+
+	/**
+	 * @param array<int,mixed> $rows What the theme keeps for the gallery.
+	 * @return array<int,array<string,mixed>> Only the pictures that show a video.
+	 */
+	public static function playing( array $rows ): array {
 		return array_filter(
-			is_array( $rows ) ? $rows : [],
+			$rows,
 			static function ( $row ): bool {
 				return is_array( $row ) && ( ! empty( $row['upload_video_id'] ) || ! empty( $row['upload_video_url'] ) || ! empty( $row['youtube_url'] ) || ! empty( $row['vimeo_url'] ) );
 			}

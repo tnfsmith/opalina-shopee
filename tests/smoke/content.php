@@ -242,8 +242,30 @@ opl_smoke_is( [ DraftRepository::DONE, '' ], [ $draft['state'], $draft['error'] 
 opl_smoke_is( [ [ 'b', 'a', 'd' ], $old_text, $old_name ], [ opl_smoke_shows( $fake, 900 ), $fake->items[900]['base']['description'], $fake->items[900]['base']['item_name'] ], 'Shopee về đúng ảnh, bài, tên cũ' );
 opl_smoke_is( [ $file_a, $file_b, $wide, $tiny ], opl_smoke_gallery( $garnet ), 'Website về đúng bộ ảnh cũ' );
 opl_smoke_is( false, isset( $fake->writes['/api/v2/media_space/upload_image'] ), 'Khôi phục không phải gửi lại ảnh' );
-opl_smoke_has( 'Đã khôi phục: ', opl_smoke_page( $page, $link ), 'Trang nói đã khôi phục' );
+$html = opl_smoke_page( $page, $link );
+opl_smoke_has( 'Đã khôi phục: ', $html, 'Trang nói đã khôi phục' );
+opl_smoke_has( 'Xong rồi, không cần bấm gì thêm.', $html, 'Trang nói không phải làm gì nữa' );
+opl_smoke_is( [ true, false ], [ false !== strpos( $html, '>Hoàn tác lần khôi phục</button>' ), false !== strpos( $html, 'Khôi phục như trước lần ghi này' ) ], 'Khôi phục xong thì nút đổi tên, không mời bấm khôi phục lần nữa' );
 opl_smoke_is( false, $state( 900 )['ok'], 'Khôi phục rồi thì lại là khác nhau' );
+foreach ( [ 'drafts', 'content', '' ] as $view ) {
+	opl_smoke_has( '>Đã khôi phục</span>', opl_smoke_page( $page, [ 's' => '900' ] + ( '' === $view ? [] : [ 'view' => $view ] ) ), 'Danh sách "' . $view . '" ghi rõ là đã khôi phục' );
+}
+
+/* Hoàn tác lần khôi phục, rồi khôi phục lại. */
+
+opl_smoke_has( '<span class="opl-strip__side">Ảnh trên website</span><ol><li>', $html, 'Cho xem trước ảnh nào trở lại' );
+opl_smoke_has( '<li class="opl-strip__none">5 ảnh</li>', $html, 'Ghi rõ bao nhiêu ảnh trở lại' );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'restore' ] );
+opl_smoke_has( 'Đang hoàn tác lần khôi phục ở nền', opl_smoke_notice(), 'Bấm nút thì nói đúng việc đang làm' );
+$draft = opl_smoke_sync( $plugin, 900 );
+$html  = opl_smoke_page( $page, $link );
+opl_smoke_is( [ DraftRepository::DONE, [ $file_b, $file_a, $file_d, $wide, $tiny ], [ 'b', 'a', 'd', $image ] ], [ $draft['state'], opl_smoke_gallery( $garnet ), opl_smoke_shows( $fake, 900 ) ], 'Hoàn tác thì hai bên lại như sau lần đồng bộ ' . $draft['error'] );
+opl_smoke_has( 'Đã hoàn tác lần khôi phục: ', $html, 'Trang nói đã hoàn tác' );
+opl_smoke_has( '>Khôi phục như trước lần ghi này</button>', $html, 'Nút lại là khôi phục' );
+opl_smoke_is( true, $state( 900 )['ok'], 'Bản đã duyệt trở lại thì vẫn tính là đã thống nhất' );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'restore' ] );
+$draft = opl_smoke_sync( $plugin, 900 );
+opl_smoke_is( [ DraftRepository::DONE, [ $file_a, $file_b, $wide, $tiny ], [ 'b', 'a', 'd' ], $old_text ], [ $draft['state'], opl_smoke_gallery( $garnet ), opl_smoke_shows( $fake, 900 ), $fake->items[900]['base']['description'] ], 'Khôi phục lại vẫn đúng bản gốc ' . $draft['error'] );
 
 /* Có người sửa trên Shopee sau khi soạn: không ghi đè. */
 

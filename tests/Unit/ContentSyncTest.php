@@ -494,6 +494,47 @@ final class ContentSyncTest extends TestCase {
 		$this->assertSame( [ 'woo_name' => 'cũ' ], $last['want'] );
 	}
 
+	/**
+	 * Bấm khôi phục lần hai là đảo ngược lần một: nút phải biết mình đang ở bên nào, kể cả với bản ghi từ trước 0.30.1.
+	 *
+	 * @dataProvider histories
+	 * @param array<int,array<string,mixed>> $history Newest first.
+	 */
+	public function test_putting_back_twice_brings_the_sync_back( array $history, bool $undone, int $synced ): void {
+		$history = array_map(
+			static function ( array $entry ): array {
+				return $entry + [ 'done' => [ 'woo_images' ], 'want' => [ 'woo_images' => [ [ 'id' => 1 ] ] ] ];
+			},
+			$history
+		);
+		$last = ContentSync::last_write( [ 'history' => $history ] );
+		$this->assertSame( [ $undone, $synced ], [ $last['undone'], $last['synced'] ] );
+		$this->assertSame( $undone, ContentSync::undone( [ 'history' => $history, 'undo' => true ] ) );
+		$this->assertFalse( ContentSync::undone( [ 'history' => $history ] ), 'So lại hoặc duyệt lại sau đó thì không còn là "đã khôi phục"' );
+	}
+
+	/** @return array<string,array{0:array<int,array<string,mixed>>,1:bool,2:int}> */
+	public static function histories(): array {
+		$sync = [ 'at' => 10, 'undo' => false ];
+		$old  = static function ( int $at ): array {
+			return [ 'at' => $at, 'undo' => true ];
+		};
+		$new  = static function ( int $at, bool $undone ): array {
+			return [ 'at' => $at, 'undo' => true, 'undone' => $undone, 'synced' => 10 ];
+		};
+		return [
+			'vừa đồng bộ'                       => [ [ $sync ], false, 10 ],
+			'bản cũ, khôi phục một lần'         => [ [ $old( 20 ), $sync ], true, 10 ],
+			'bản cũ, bấm hai lần'               => [ [ $old( 30 ), $old( 20 ), $sync ], false, 10 ],
+			'bản cũ, bấm ba lần'                => [ [ $old( 40 ), $old( 30 ), $old( 20 ), $sync ], true, 10 ],
+			'bản mới, khôi phục'                => [ [ $new( 20, true ), $sync ], true, 10 ],
+			'bản mới, hoàn tác'                 => [ [ $new( 30, false ), $new( 20, true ), $sync ], false, 10 ],
+			'bản mới, lần đồng bộ đã bị cắt đi' => [ [ $new( 70, true ), $new( 60, false ) ], true, 10 ],
+			'lần ghi hỏng không tính'           => [ [ [ 'at' => 50, 'undo' => true, 'done' => [] ], $old( 20 ), $sync ], true, 10 ],
+			'đồng bộ lại sau khi khôi phục'     => [ [ [ 'at' => 90, 'undo' => false, 'undone' => false, 'synced' => 90 ], $old( 20 ), $sync ], false, 90 ],
+		];
+	}
+
 	public function test_totals_count_what_needs_work(): void {
 		$rows   = [
 			[ 'state' => self::state( [ 'a' => 'A' ], [ 11 => 'A' ] ) ],

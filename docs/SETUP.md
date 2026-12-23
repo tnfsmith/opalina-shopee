@@ -517,6 +517,8 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 **Chạy thử:** làm một sản phẩm bán chậm trước, mở xem trên Shopee và trên website, bấm thử **Khôi phục như trước lần ghi này**, rồi mới làm các sản phẩm khác.
 
+**Khôi phục (rõ hơn từ 0.30.1).** Mở bản so sánh ở tab **Bản nháp**, xem các ảnh, bài sẽ trở lại ngay trên nút, rồi bấm **Khôi phục như trước lần ghi này** một lần. Xong thì danh sách ghi **Đã khôi phục** và nút đổi thành **Hoàn tác lần khôi phục**: chỉ bấm khi muốn lấy lại bản đã đồng bộ.
+
 **Chuẩn ảnh plugin tự làm trước khi gửi lên Shopee:** khung vuông (thêm nền cùng màu, không cắt), cạnh tối đa 2000 px, dưới 2 MB, JPG hoặc PNG. Ảnh dưới 500 px không gửi. Nên tải lên website ảnh vuông từ 1200 px trở lên. **Chuẩn video:** MP4, 10–60 giây, tối đa 30 MB, cạnh dài tối đa 1280 px; video chưa đạt thì trang nói thiếu gì, phải tự cắt hoặc nén lại.
 
 **Cần biết**
