@@ -167,6 +167,17 @@ final class ContentSyncTest extends TestCase {
 		$this->assertFalse( self::state( $looks, [ 14 => 'D', 11 => 'A' ], [ 'description' => 'Bài vừa sửa trên Shopee.' ], [], $agreed )['ok'], 'Shopee sửa bài.' );
 	}
 
+	/** Chủ shop đã duyệt hai bài khác chữ thì mở lại để làm việc khác cũng không chọn sẵn ghi đè. */
+	public function test_what_was_agreed_is_not_proposed_again(): void {
+		$shopee = ContentSync::shopee( self::base( [ 'a' ], [ 'description' => 'Bài khác hẳn, nhưng chủ shop thấy ổn.' ] ) );
+		$woo    = self::woo( [ 14 ] );
+		$plan   = static function ( array $agreed ) use ( $shopee, $woo ): array {
+			return ContentSync::plan( $shopee, [ $woo ], [ 'a' => self::look( 'A' ) ], [ 14 => self::look( 'D' ) ], [], ShopeeStandard::limits( [] ), '', [], $agreed );
+		};
+		$this->assertSame( [ 'shopee_images', 'shopee_text', 'woo_images' ], array_keys( ContentSync::wants( $plan( [] ) ) ) );
+		$this->assertSame( [], ContentSync::wants( $plan( ContentSync::prints( $shopee, $woo ) ) ) );
+	}
+
 	public function test_a_plan_puts_all_pictures_in_one_order(): void {
 		$data = self::plan( [ 'c' => 'C', 'a' => 'A' ], [ 11 => 'A', 12 => 'B' ] );
 		$this->assertSame( 'woo', $data['lead'] );

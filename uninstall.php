@@ -29,6 +29,7 @@ function opl_shopee_uninstall_site() {
 	foreach ( array( 'opl_shopee_', '_opl_shopee_', '_transient_opl_shopee_', '_transient_timeout_opl_shopee_', '_site_transient_opl_shopee_', '_site_transient_timeout_opl_shopee_' ) as $prefix ) {
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $prefix ) . '%' ) );
 	}
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key IN (%s,%s,%s)", '_opl_shopee_look', '_opl_shopee_image', '_opl_shopee_same' ) );
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key IN (%s,%s,%s,%s)", 'opl_shopee_oauth', 'opl_shopee_catalog_per_page', 'opl_shopee_stock_per_page', 'opl_shopee_products_per_page' ) );
 
 	foreach ( array( 'administrator', 'shop_manager' ) as $role_name ) {

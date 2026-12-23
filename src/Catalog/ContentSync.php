@@ -259,12 +259,13 @@ final class ContentSync {
 	 * @param array<string,int[]>               $limits   ShopeeStandard::limits().
 	 * @param string                            $html     Shopee's text written the way the website does.
 	 * @param array<int,array<string,mixed>>    $videos   ShopeeVideo::facts() of videos to choose from, the product's own first.
+	 * @param array<string,string>              $agreed   Prints of the last time the owner made both sides the same: such parts are not proposed again.
 	 * @return array<string,mixed> Draft data without item_id and history.
 	 */
-	public static function plan( array $shopee, array $products, array $looks, array $own, array $files, array $limits, string $html, array $videos ): array {
+	public static function plan( array $shopee, array $products, array $looks, array $own, array $files, array $limits, string $html, array $videos, array $agreed = [] ): array {
 		$main     = $products[0];
 		$bundle   = count( $products ) > 1;
-		$state    = self::state( $shopee, $products, $looks, $own, $files );
+		$state    = self::state( $shopee, $products, $looks, $own, $files, $agreed );
 		$ids      = array_column( $shopee['images'], 'image' );
 		$web      = self::attachments( $products );
 		$pairs    = self::pairs( $ids, $web, $looks, $own, $files );

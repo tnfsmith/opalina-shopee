@@ -138,7 +138,8 @@ final class Drafter {
 			ShopeeMedia::files( array_keys( $images ) ),
 			ShopeeStandard::limits( $this->limit( $shopee['category_id'] ) ),
 			$html . WooStandard::closing( $html, $products[0]['categories'], $products[0]['tags'] ),
-			self::videos( $products )
+			self::videos( $products ),
+			ContentCompare::agreed( $main, $item_id )
 		);
 		$history  = (array) ( $draft['data']['history'] ?? [] );
 		return $history ? $data + [ 'history' => $history ] : $data;

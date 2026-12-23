@@ -358,6 +358,7 @@ Tạo khóa ở GitHub: **Settings → Developer settings → Personal access to
 | Trang Đồng bộ báo chi tiết trả hàng "hết lượt thử" | Xem **Nhật ký**, nhóm `returns`. Lỗi `error_permission` thì bổ sung quyền Returns API trong Console. Sau khi sửa, dùng mục **Lấy lại số liệu thanh toán (escrow) và chi tiết trả hàng** ở trang Đồng bộ (mục 10). |
 | Trang Tồn kho báo SKU lỗi nhiều lần | Đọc lý do ở cột **Trạng thái**. Thường gặp: app chưa có quyền sửa sản phẩm (Product API), shop đang bật chế độ nghỉ, sản phẩm đang trong chương trình khuyến mãi. Sửa xong bấm **Kiểm tra và ghi lại tất cả** (mục 16). |
 | Tồn Shopee không đổi theo Woo | Trang **Tồn kho**: đồng bộ đã bật chưa, SKU đã được chọn chưa, cột Trạng thái ghi gì. Plugin không ghi tồn khi chưa đồng bộ được đơn hàng mới nhất, nên xem cả tác vụ **Đơn hàng** ở trang Đồng bộ. |
+| Tab Ảnh và bài đăng đứng ở "Đang chờ so ảnh" | Tác vụ nền Ghép 2 sàn chưa chạy (xem dòng dưới), hoặc máy chủ không tải được ảnh từ máy chủ ảnh của Shopee. |
 | Bản nháp Ghép 2 sàn đứng ở "Đang soạn" hoặc "Đang tạo" quá 10 phút | Tác vụ nền không chạy (WP-Cron, mục 1). Bấm **Chạy ngay** ở **Đồng bộ → Từng tác vụ nền → Ghép 2 sàn**. Lượt bị ngắt giữa chừng tự làm tiếp sau khoảng 5–15 phút, không tạo trùng sản phẩm. |
 | Shopee từ chối tạo sản phẩm | Bản nháp hiện nguyên văn lý do của Shopee. Sửa rồi bấm tạo lại. Lỗi `error_permission`: bổ sung quyền Product, Media Space, Logistics trong Console rồi kết nối lại shop. |
 | AI báo "không nhận khóa" hoặc HTTP 5xx | Trang **Cấu hình AI → Lưu và kiểm tra**. Khóa tạo trong trang quản lý 9Router. HTTP 5xx là cổng AI hoặc nhà cung cấp model đang lỗi; bản nháp vẫn dùng được, chỉ là bài theo mẫu. |
@@ -454,7 +455,7 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 - **Đưa lên Shopee**: lấy nội dung từ Woo, bỏ HTML, liên kết, số điện thoại, câu nói về website và phí vận chuyển. Ngành hàng, thương hiệu, cân nặng, kích thước gói, đơn vị vận chuyển, thuộc tính học từ sản phẩm giống nhất đang có trên shop. Sản phẩm tạo ở trạng thái **ẩn**: xem lại trong Kênh Người Bán rồi bấm **Cho hiện trên Shopee**.
 - Trước khi tạo, bản nháp được kiểm theo quy định của từng sàn. Mục **Phải sửa** chặn việc tạo; mục **Kiểm tra** chỉ nhắc.
 - Tạo xong, SKU hai bên giống nhau và được chọn vào đồng bộ tồn kho (bỏ được ở ô đánh dấu). Đồng bộ tồn kho vẫn chỉ chạy khi đã bật ở trang Tồn kho.
-- Với sản phẩm **đang bán** trên Shopee, plugin chỉ sửa SKU (khi ghép) và tồn kho (khi bật). Giá, tên, ảnh, mô tả không bao giờ bị sửa.
+- Với sản phẩm **đang bán** trên Shopee, plugin chỉ sửa SKU (khi ghép), tồn kho (khi bật) và ảnh, mô tả, tên, video (khi bấm đồng bộ từng sản phẩm, mục 17.5). Giá không bao giờ bị sửa.
 
 ### 17.2. Chạy thử
 
@@ -471,8 +472,8 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 - Thêm phân loại vào Woo chỉ làm được khi sản phẩm Woo có biến thể và hai bên có đúng một nhóm phân loại.
 - Shopee cần đủ mọi tổ hợp phân loại, tối đa 2 nhóm và 50 phân loại. Tên phân loại bị giới hạn độ dài (thường 20 ký tự) nên plugin rút gọn và báo lại.
 - Ngành hàng bắt buộc mã vạch GTIN chưa hỗ trợ.
-- Video và ảnh trong mô tả Shopee không được mang sang. Bảng size (từ 0.17.0) dùng lại của sản phẩm cùng ngành đang có trên shop; shop chưa có bảng size nào thì tạo một lần trong Kênh Người Bán.
-- Sau khi tạo, nội dung hai bên độc lập: sửa bài ở sàn này không đổi bài ở sàn kia. Plugin giữ giống nhau SKU và tồn kho.
+- Ảnh xen giữa mô tả Shopee không được mang sang. Video đưa sang ở tab **Ảnh và bài đăng** sau khi tạo (mục 17.5). Bảng size (từ 0.17.0) dùng lại của sản phẩm cùng ngành đang có trên shop; shop chưa có bảng size nào thì tạo một lần trong Kênh Người Bán.
+- Sau khi tạo, sửa bài ở sàn này không tự đổi bài ở sàn kia. Tab **Ảnh và bài đăng** báo chỗ khác nhau để đồng bộ khi muốn (mục 17.5). SKU và tồn kho thì plugin tự giữ giống nhau.
 - Đổi SKU trên Shopee thì sổ kế toán dùng SKU mới cho các đơn đặt từ lúc đó.
 
 WP-CLI: `wp opalina-shopee sync catalog` chạy ngay các bản nháp đang chờ.
@@ -482,6 +483,36 @@ WP-CLI: `wp opalina-shopee sync catalog` chạy ngay các bản nháp đang ch�
 Tab **Shopee chấm bài** hỏi Shopee chất lượng từng bài đăng: Xuất sắc, Đạt hay Cần cải thiện, còn thiếu gì (ảnh, thuộc tính, bảng size, video…), bài nào vi phạm hoặc bị hạ hiển thị và hạn sửa. Bấm **Chấm lại ngay** để lấy kết quả mới; plugin chỉ đọc, sửa bài trong Kênh Người Bán. Nên xem tab này sau khi đăng sản phẩm mới và trước khi chạy quảng cáo.
 
 Plugin đưa được gì lên Shopee, còn thiếu gì và vì sao: `docs/API-SHOPEE.md`.
+
+### 17.5. Ảnh, bài đăng, video giống nhau ở hai sàn (từ 0.29.0)
+
+**Shopee Sync → Ghép 2 sàn → tab Ảnh và bài đăng** so mọi sản phẩm có ở cả hai sàn (đã khớp ít nhất một SKU). Lần đầu mở, plugin xem hết ảnh ở nền, thường mất vài phút; ảnh đã xem thì không tải lại.
+
+**Làm từng sản phẩm**
+
+1. Bấm **So và đồng bộ** ở dòng cần sửa. Plugin đọc lại cả hai bên rồi mở trang so sánh.
+2. **Bộ ảnh dùng chung**: mỗi ô là một ảnh, ghi rõ có ở cả hai hay chỉ một bên. Xếp theo thứ tự của website, của Shopee, hoặc bấm mũi tên. Bỏ dấu ảnh không dùng. Ảnh đầu tiên là ảnh bìa.
+3. Chọn ghi bộ ảnh lên Shopee, vào website, hoặc cả hai.
+4. **Mô tả**: đánh dấu bên cần nhận bài. Website và Shopee trình bày khác nhau, nên plugin soạn lại theo cách của từng bên; sửa được trước khi ghi.
+5. **Tên**, **Video**: chỉ ghi khi sửa hoặc đánh dấu.
+6. Bấm **Lưu và kiểm tra lại**, đọc các mục nhắc, rồi **Đồng bộ các phần đã chọn**.
+
+Hai bên khác chữ nhưng đều đúng thì bấm **Hai bên đã đúng, không ghi gì**. Sản phẩm sẽ hiện lại khi một bên thay đổi.
+
+**Chạy thử:** làm một sản phẩm bán chậm trước, mở xem trên Shopee và trên website, bấm thử **Khôi phục như trước lần ghi này**, rồi mới làm các sản phẩm khác.
+
+**Chuẩn ảnh plugin tự làm trước khi gửi lên Shopee:** khung vuông (thêm nền cùng màu, không cắt), cạnh tối đa 2000 px, dưới 2 MB, JPG hoặc PNG. Ảnh dưới 500 px không gửi. Nên tải lên website ảnh vuông từ 1200 px trở lên. **Chuẩn video:** MP4, 10–60 giây, tối đa 30 MB, cạnh dài tối đa 1280 px; video chưa đạt thì trang nói thiếu gì, phải tự cắt hoặc nén lại.
+
+**Cần biết**
+
+- Không ghi tự động. Mỗi sản phẩm phải có người bấm duyệt.
+- Giá, tồn, SKU, phân loại và ảnh riêng của từng phân loại không đổi.
+- Đổi ảnh bìa hoặc tên của bài đang chạy quảng cáo có thể làm lượt bấm thay đổi. Nên đổi từng ít sản phẩm và xem lại sau một tuần.
+- Sản phẩm đang trong chương trình khuyến mãi có thể bị Shopee khóa một số phần. Trang ghi phần nào chưa xong; hết khuyến mãi thì bấm **Thử lại**.
+- Phần nào bị sửa ở nơi khác sau khi soạn thì plugin không ghi đè, bấm **So lại từ đầu**.
+- Một bài Shopee bán nhiều sản phẩm website: ảnh gom từ các sản phẩm đó, mô tả thì chọn một sản phẩm để so.
+- Video tải về website hiện trong bộ ảnh khi giao diện là WoodMart; giao diện khác thì video chỉ nằm trong Thư viện.
+- Máy chủ cần phần mở rộng **GD** của PHP. Thiếu thì trang báo đỏ.
 
 ## 18. Cấu hình AI (từ 0.15.0)
 

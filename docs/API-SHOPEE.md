@@ -1,8 +1,8 @@
 # Đối chiếu API Shopee — plugin đang dùng gì, còn gì
 
-Cập nhật: 2026-12-17, theo tài liệu chính thức của Shopee Open Platform (473 API, 32 nhóm) và quyền ghi ở từng API cho loại app **Seller In House System** của shop.
+Cập nhật: 2026-12-23, theo tài liệu chính thức của Shopee Open Platform (473 API, 32 nhóm) và quyền ghi ở từng API cho loại app **Seller In House System** của shop.
 
-**Kết luận ngắn:** trong các nhóm liên quan tới một shop bán tại Việt Nam, app được phép gọi 293 API. Plugin dùng 50, đủ cho những việc đang làm. Số còn lại không dùng vì một trong bốn lý do: Shopee không mở cho loại app này, dành cho nước khác hoặc kiểu bán khác, cố ý không dùng để an toàn, hoặc chưa cần. Đáng thêm tiếp theo là **sức khỏe shop**. Dùng hết 473 API không phải là mục tiêu đúng: mỗi API ghi là thêm một chỗ có thể làm hỏng gian hàng.
+**Kết luận ngắn:** trong các nhóm liên quan tới một shop bán tại Việt Nam, app được phép gọi 293 API. Plugin dùng 54, đủ cho những việc đang làm. Số còn lại không dùng vì một trong bốn lý do: Shopee không mở cho loại app này, dành cho nước khác hoặc kiểu bán khác, cố ý không dùng để an toàn, hoặc chưa cần. Đáng thêm tiếp theo là **sức khỏe shop**. Dùng hết 473 API không phải là mục tiêu đúng: mỗi API ghi là thêm một chỗ có thể làm hỏng gian hàng.
 
 ## 1. Từng nhóm
 
@@ -11,7 +11,7 @@ Cập nhật: 2026-12-17, theo tài liệu chính thức của Shopee Open Platf
 | Public, Auth | 6 | ✅ | Lấy và làm mới token | Đủ |
 | Shop | 9 | ✅ | `get_shop_info`, `get_profile` | Đủ. Chế độ nghỉ (`holiday_mode`): chỉ làm trong Kênh Người Bán |
 | Product | 65 | ✅ 64 | 19: danh sách, chi tiết, tạo, phân loại, SKU, tồn kho, hiện sản phẩm, gợi ý ngành và thuộc tính, chấm bài, vi phạm, khuyến mãi của từng sản phẩm (0.20.0) | Xem mục 2 |
-| MediaSpace | 6 | ✅ | `upload_image` | Thiếu video, xem mục 2 |
+| MediaSpace | 6 | ✅ | `upload_image`; video (0.29.0): `init_video_upload`, `upload_video_part`, `complete_video_upload`, `get_video_upload_result` | Đủ |
 | Order | 23 | ✅ | `get_order_list`, `get_order_detail` | Đủ để đọc. Hủy, tách, ghi chú đơn: **cố ý không dùng** |
 | Logistics | 50 | ✅ | `get_channel_list` | Giao hàng, in vận đơn làm trong Kênh Người Bán: **cố ý không dùng** |
 | Payment | 18 | ✅ | `get_escrow_detail`, `get_escrow_detail_batch` | Đủ cho báo cáo. Nên thêm `get_wallet_transaction_list` để đối chiếu ví và tiền nạp quảng cáo |
@@ -33,17 +33,37 @@ Cập nhật: 2026-12-17, theo tài liệu chính thức của Shopee Open Platf
 
 | Phần | Được chưa | Ghi chú |
 |---|---|---|
-| Tên, mô tả, ảnh (1–9) | ✅ | Độ dài lấy từ `get_item_limit` của ngành hàng. Ảnh WebP tự đổi sang JPG |
+| Tên, mô tả, ảnh (1–9) | ✅ | Độ dài lấy từ `get_item_limit` của ngành hàng. Ảnh được chỉnh đúng chuẩn trước khi gửi, xem bảng dưới |
 | Giá, tồn kho, SKU | ✅ | Tồn đọc lại đúng lúc tạo |
 | Phân loại | ✅ | Tối đa 2 nhóm, 50 phân loại (giới hạn của Shopee). Gửi theo cấu trúc mới `standardise_tier_variation`; cấu trúc cũ Shopee đã bỏ khỏi tài liệu từ 12/09/2025 |
 | Ngành hàng, thương hiệu, cân nặng, kích thước gói, vận chuyển | ✅ | Học từ sản phẩm giống nhất đang bán |
 | Thuộc tính | ✅ | Từ website, rồi sản phẩm tương tự, rồi Shopee gợi ý (0.17.0), rồi AI |
 | Bảng size | ✅ từ 0.17.0 | Dùng lại bảng size của sản phẩm cùng ngành. Shop chưa có bảng size nào thì tạo một lần trong Kênh Người Bán |
-| Video | ❌ | API có (10–60 giây, ≤ 30 MB). Làm khi website có video sản phẩm |
+| Video | ✅ từ 0.29.0 | Gửi sau khi tạo, ở tab Ảnh và bài đăng |
 | Mã vạch GTIN | Một phần | Ngành cho phép "không có mã" thì được; ngành bắt buộc mã thật thì đăng tay |
 | Ảnh trong mô tả | ❌ | Shopee chỉ mở cho shop được chọn; plugin đăng mô tả bằng chữ |
 
-**Sản phẩm đang bán: chỉ tồn kho và SKU.** API cho phép sửa cả tên, giá, mô tả, ảnh, nhưng plugin chặn ở lớp gọi API, vì một lần ghi đè nhầm có thể làm sai giá hàng loạt, mất lượt hiển thị đã có, hoặc bị từ chối khi sản phẩm đang trong khuyến mãi.
+**Sản phẩm đang bán:**
+
+| Phần | Khi nào được sửa |
+|---|---|
+| Tồn kho | Khi bật đồng bộ tồn kho |
+| SKU | Khi người quản trị bấm ghép |
+| Ảnh, mô tả, tên, video (từ 0.29.0) | Khi người quản trị xem trước rồi bấm đồng bộ **từng sản phẩm** |
+| Giá, phân loại, ảnh của phân loại, ngành hàng, vận chuyển | Không bao giờ |
+
+Shopee dùng chung API `update_item` cho tất cả các phần này, nên lớp gọi API của plugin có danh sách trường riêng (`Client::CONTENT_FIELDS`): mỗi lần gửi đúng một nhóm (ảnh, mô tả, tên hoặc video), có trường lạ như giá thì dừng lại không gửi. Trước khi ghi, plugin đọc lại sản phẩm; phần nào vừa bị sửa ở nơi khác thì không ghi đè. Shopee từ chối một phần (thường do đang khuyến mãi) thì các phần khác vẫn được ghi.
+
+**Chuẩn ảnh và video plugin áp dụng**
+
+| | Shopee quy định | Plugin gửi |
+|---|---|---|
+| Định dạng ảnh | JPG, PNG (API `upload_image`) | JPG hoặc PNG; WebP và ảnh có nền trong suốt được đổi sang JPG |
+| Dung lượng ảnh | API nhận tới 10 MB. Mức 2 MB của Kênh Người Bán là số nhiều nơi hướng dẫn, chưa thấy trong tài liệu API | Dưới 2 MB, theo mức chặt hơn |
+| Khung ảnh | 1:1; 3:4 chỉ mở cho một số shop | 1:1, hoặc 3:4 nếu bài đang dùng 3:4. Thêm nền, không cắt |
+| Cỡ ảnh | API không ghi mức nhỏ nhất. Mức 500 px và 1024 px là khuyến nghị phổ biến | 500–2000 px; dưới 1024 px thì nhắc |
+| Số ảnh | Theo ngành, `get_item_limit` | Đúng mức đó, thường là 9 |
+| Video | MP4, 10–60 giây, tối đa 30 MB, tối đa 1280 px, một video mỗi bài ([Shopee](https://banhang.shopee.vn/edu/article/6333)) | Kiểm đủ các mức này trước khi gửi. Plugin không tự cắt hay nén video |
 
 **Thêm phân loại vào bài đang bán** (`update_tier_variation`, `add_model`): API cho phép, plugin chưa làm. Cần khi Woo có thêm size, loại đá mà bài Shopee chưa có. Đây là ghi vào bài đang có đơn, nên chỉ làm khi chủ shop đồng ý, từng sản phẩm, có xem trước.
 

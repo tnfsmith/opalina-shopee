@@ -2,6 +2,30 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.29.0] – chờ phát hành
+
+Ảnh, bài đăng và video của sản phẩm có ở cả hai sàn được so với nhau và làm cho giống nhau, theo cả hai chiều.
+
+### Added
+
+- **Tab "Ảnh và bài đăng"** ở **Shopee Sync → Ghép 2 sàn**. Mỗi dòng đặt bộ ảnh của Shopee và của website cạnh nhau, đúng thứ tự khách đang thấy, và nói rõ: thiếu ảnh nào ở bên nào, khác thứ tự, ảnh chưa đủ nét, mô tả giống bao nhiêu phần trăm, video có ở bên nào. Plugin nhận ra cùng một ảnh dù hai bên khác tên, khác cỡ hay có thêm viền.
+- **Trang so sánh từng sản phẩm.** Chọn một bộ ảnh dùng chung, xếp thứ tự (theo website, theo Shopee, hoặc tự xếp), chọn bên có bài đúng, sửa tên, chọn video. Bấm **Đồng bộ các phần đã chọn** thì mới ghi. Bấm **Hai bên đã đúng, không ghi gì** thì sản phẩm hết bị nhắc cho tới khi một bên thay đổi.
+- **Khôi phục như trước lần ghi này.** Ảnh, mô tả, tên cũ của cả hai bên được giữ lại (5 lần gần nhất). Riêng video cũ trên Shopee không lấy lại được, trang có báo trước.
+- **Video hai chiều.** Video MP4 trong Thư viện gửi được lên Shopee; video trên Shopee tải được về website và hiện trong bộ ảnh sản phẩm của WoodMart. Kiểm trước theo chuẩn Shopee: MP4, 10–60 giây, tối đa 30 MB, cạnh dài tối đa 1280 px.
+- Tab **Tiêu chuẩn và kiểm tra** có thêm dòng **Ảnh và bài hai sàn**; trang **Shopee Sync → Sản phẩm** có lối sang tab mới.
+
+### Changed
+
+- **Mọi ảnh gửi lên Shopee đều được chỉnh đúng chuẩn trước**, kể cả khi tạo sản phẩm mới: khung vuông (ảnh dài được thêm nền cùng màu, không bị cắt), cạnh tối đa 2000 px, dưới 2 MB, JPG hoặc PNG, đúng chiều chụp, không nền trong suốt. Ảnh đã đúng chuẩn thì gửi nguyên bản, không nén lại.
+- Ảnh dưới 500 px không được gửi lên Shopee, ảnh dưới 1024 px thì nhắc. Một ảnh hỏng hoặc quá nhỏ không còn chặn cả sản phẩm: plugin bỏ ảnh đó và nói rõ.
+- Ảnh tải từ Shopee về Thư viện chỉ tải một lần, lần sau dùng lại. Chữ thay thế của ảnh có số thứ tự.
+- Sản phẩm đang bán trên Shopee nay sửa được ảnh, mô tả, tên, video, **chỉ khi người quản trị bấm đồng bộ từng sản phẩm**. Giá, phân loại, ảnh của phân loại vẫn không bao giờ bị sửa; plugin không tự ghi đè theo lịch.
+
+### Fixed
+
+- Ảnh chụp bằng điện thoại được gửi lên Shopee bằng bản đã xoay đúng chiều. Trước đây gửi tệp gốc nên ảnh dọc có thể nằm ngang.
+- Ảnh khác tỷ lệ được thêm nền cho đúng khung. Trước đây để Shopee tự xử lý nên có thể bị cắt mất một phần sản phẩm.
+
 ## [0.28.0] – beta
 
 AI nghiên cứu chính sách Shopee, tin tức và ngành trang sức đều đặn hơn, và tính lời khuyên theo quy định đang áp dụng.

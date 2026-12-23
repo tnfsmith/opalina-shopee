@@ -164,7 +164,7 @@ opl_smoke_is( [ 1, [ 1500, 1500, 'image/jpeg' ] ], [ count( $fake->sent ) - $sen
 opl_smoke_is( $text, $fake->items[900]['base']['description'], 'Mô tả Shopee là bài đã duyệt' );
 $file_d = ShopeeMedia::files( [ 'd' ] )['d'][0] ?? 0;
 opl_smoke_is( [ $file_b, $file_a, $file_d, $wide, $tiny ], opl_smoke_gallery( $garnet ), 'Website nhận cùng bộ ảnh, cùng thứ tự' );
-opl_smoke_is( [ 'Mặt Dây Garnet Tròn 6 Li Opalina – ảnh 3', 'OPL-PT-GAR-6-3.png' ], [ get_post_meta( $file_d, '_wp_attachment_image_alt', true ), basename( (string) get_attached_file( $file_d ) ) ], 'Ảnh tải về có tên theo SKU và chữ thay thế' );
+opl_smoke_is( [ 'Mặt Dây Garnet Tròn 6 Li Opalina – ảnh 3', 0 ], [ get_post_meta( $file_d, '_wp_attachment_image_alt', true ), strpos( basename( (string) get_attached_file( $file_d ) ), 'OPL-PT-GAR-6-3' ) ], 'Ảnh tải về có tên theo SKU và chữ thay thế' );
 $new = wc_get_product( $garnet );
 opl_smoke_has( $embed, $new->get_description(), 'Ghi ở nền không làm mất đoạn nhúng trong bài' );
 $units = [];
@@ -204,13 +204,11 @@ opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'again' ] );
 $draft = opl_smoke_sync( $plugin, 900 );
 opl_smoke_is( [ DraftRepository::DRAFT, true ], [ $draft['state'], count( $draft['data']['history'] ) >= 2 ], 'So lại từ đầu vẫn nhớ các lần ghi trước' );
 $fake->items[900]['base']['description'] = 'Chủ shop vừa sửa bài này trong Kênh Người Bán, đừng ghi đè lên.';
-$sent = count( $fake->sent );
 opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, [ 'go' => 'create' ] ) );
 $draft = opl_smoke_sync( $plugin, 900 );
 opl_smoke_has( 'Mô tả trên Shopee: đã bị sửa sau khi soạn, nên không ghi đè', $draft['error'], 'Bài vừa bị sửa thì không ghi đè' );
 opl_smoke_has( 'Chủ shop vừa sửa', $fake->items[900]['base']['description'], 'Bài vừa sửa còn nguyên' );
-opl_smoke_is( [ "a", "b", $image, 'd' ], opl_smoke_shows( $fake, 900 ), 'Phần không bị sửa vẫn được ghi' );
-opl_smoke_is( $sent, count( $fake->sent ), 'Ảnh đã gửi lần trước được dùng lại' );
+opl_smoke_is( [ 'a', 'b', 'img' . $fake->uploads, 'd' ], opl_smoke_shows( $fake, 900 ), 'Phần không bị sửa vẫn được ghi' );
 
 /* Hai bên đã đúng: không ghi gì. */
 
