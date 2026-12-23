@@ -111,13 +111,24 @@ final class CatalogSyncForm {
 		$max    = (int) $data['limits']['images'][1];
 		$bundle = count( $data['products'] ) > 1;
 		$resend = array_column( ContentSync::for_shopee( $data ), 'id' );
-		echo '<div class="opl-card"><h2>Bộ ảnh dùng chung</h2><p>Cả hai bên nhận đúng các ảnh có dấu, theo thứ tự này. Đổi thứ tự bằng mũi tên hoặc gõ số.</p>';
-		echo '<p><button type="submit" class="button" name="go" value="lead_woo">Xếp theo thứ tự trên website</button> <button type="submit" class="button" name="go" value="lead_shopee">Xếp theo thứ tự trên Shopee</button></p>';
+		echo '<div class="opl-card"><h2>Bộ ảnh dùng chung</h2><p>Chọn lấy ảnh của bên nào, rồi bỏ dấu hoặc đổi thứ tự bằng mũi tên nếu cần. Bên nào được đánh dấu ghi ở cuối khung này thì nhận đúng các ảnh có dấu, theo thứ tự này.</p><p>';
+		foreach ( [
+			'shopee' => 'Dùng bộ ảnh Shopee',
+			'woo'    => 'Dùng bộ ảnh website',
+			'both'   => 'Gộp cả hai, bỏ ảnh trùng',
+		] as $lead => $label ) {
+			$used = $lead === $data['lead'];
+			echo '<button type="submit" class="button' . ( $used ? ' button-primary' : '' ) . '" name="go" value="lead_' . esc_attr( $lead ) . '"' . ( $used ? ' aria-pressed="true"' : '' ) . '>' . esc_html( $label ) . '</button> ';
+		}
+		echo '</p>';
+		if ( ! empty( $data['state']['framed'] ) ) {
+			echo '<p class="description">Có ' . (int) $data['state']['framed'] . ' ảnh giống nhau nhưng một bên đóng khung hoặc cắt khác. Dùng bộ ảnh bên nào thì bên kia nhận đúng bản của bên đó; gộp cả hai thì mỗi bên giữ bản của mình.</p>';
+		}
 		echo '<input type="hidden" name="has_pictures" value="1"><ol class="opl-pics" data-opl-pics="' . (int) $max . '">';
 		$used = 0;
 		foreach ( $data['pictures'] as $i => $picture ) {
 			$used += $picture['on'] ? 1 : 0;
-			self::card( (int) $i, $picture, $picture['on'] ? $used : 0, $max, $data['ratio'], in_array( $picture['id'], $resend, true ) );
+			self::card( (int) $i, $picture, $picture['on'] ? $used : 0, $max, $data, in_array( $picture['id'], $resend, true ) );
 		}
 		echo '</ol>';
 		if ( ! $data['pictures'] ) {
@@ -133,10 +144,13 @@ final class CatalogSyncForm {
 	/**
 	 * @param array<string,mixed> $picture One of the pictures.
 	 * @param int                 $number  Its place among those used, 0 = not used.
+	 * @param array<string,mixed> $data    Draft data.
 	 */
-	private static function card( int $i, array $picture, int $number, int $max, string $ratio, bool $resend ): void {
-		$small = $picture['id'] ? (string) wp_get_attachment_image_url( $picture['id'], 'medium' ) : CatalogContent::shopee_thumb( $picture['url'] );
-		$full  = $picture['id'] ? (string) wp_get_attachment_image_url( $picture['id'], 'full' ) : $picture['url'];
+	private static function card( int $i, array $picture, int $number, int $max, array $data, bool $resend ): void {
+		$frame = ! empty( $picture['frame'] );
+		$file  = $picture['id'] && ! ( $frame && 'shopee' === $data['lead'] ); // Hiện đúng bản sẽ dùng.
+		$small = $file ? (string) wp_get_attachment_image_url( $picture['id'], 'medium' ) : CatalogContent::shopee_thumb( $picture['url'] );
+		$full  = $file ? (string) wp_get_attachment_image_url( $picture['id'], 'full' ) : $picture['url'];
 		$where = $picture['id'] ? ( '' !== $picture['image'] ? [ 'Có ở cả hai', 'ok' ] : [ 'Chỉ có trên website', 'warn' ] ) : [ 'Chỉ có trên Shopee', 'warn' ];
 		$sizes = array_filter(
 			[
@@ -144,7 +158,7 @@ final class CatalogSyncForm {
 				$picture['sw'] ? 'Shopee ' . $picture['sw'] . '×' . $picture['sh'] : '',
 			]
 		);
-		$grade = Picture::grade( max( $picture['w'], $picture['sw'] ), max( $picture['h'], $picture['sh'] ), $ratio );
+		$grade = Picture::grade( max( $picture['w'], $picture['sw'] ), max( $picture['h'], $picture['sh'] ), $data['ratio'] );
 		echo '<li class="opl-pic' . ( $picture['on'] ? '' : ' is-off' ) . '"><div class="opl-pic__image">';
 		echo '<a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn">';
 		CatalogContent::picture( $small, $full );
@@ -156,7 +170,18 @@ final class CatalogSyncForm {
 			echo ' ' . wp_kses_post( Html::badge( Picture::TINY === $grade ? 'Quá nhỏ' : 'Chưa đủ nét', Picture::TINY === $grade ? 'bad' : 'warn' ) );
 		}
 		echo '</div><small class="opl-muted">' . esc_html( implode( ' · ', $sizes ) );
-		echo ( $picture['twin'] ? '<br>Trùng một ảnh phía trước' : '' ) . ( $resend && '' !== $picture['image'] ? '<br>Gửi lại bản nét hơn từ website' : '' ) . '</small></li>';
+		echo $picture['twin'] ? '<br>Trùng một ảnh phía trước' : '';
+		if ( $frame ) {
+			echo '<br>Hai bên khác khung: ' . esc_html(
+				[
+					'shopee' => 'dùng bản Shopee',
+					'woo'    => 'dùng bản website',
+				][ $data['lead'] ] ?? 'mỗi bên giữ bản của mình'
+			) . ' (<a href="' . esc_url( $file ? $picture['url'] : (string) wp_get_attachment_image_url( $picture['id'], 'full' ) ) . '" target="_blank" rel="noopener noreferrer">xem bản kia</a>)';
+		} elseif ( $resend && '' !== $picture['image'] ) {
+			echo '<br>Gửi lại bản nét hơn từ website';
+		}
+		echo '</small></li>';
 	}
 
 	/** The same words are in assets/admin.js. */
@@ -177,7 +202,9 @@ final class CatalogSyncForm {
 		$woo    = $data['current']['woo'];
 		$state  = $data['state'];
 		echo '<div class="opl-card"><h2>Mô tả</h2><p>';
-		if ( ContentSync::BUNDLE === $state['text'] ) {
+		if ( ! empty( $state['wide'] ) ) {
+			echo 'Bài Shopee này bán cả ' . esc_html( implode( ', ', $state['wide'] ) ) . ' nên hai mô tả không so được. ';
+		} elseif ( ContentSync::BUNDLE === $state['text'] ) {
 			echo 'Bài Shopee này bán ' . count( $data['products'] ) . ' sản phẩm của website nên hai mô tả không thể giống nhau hoàn toàn. ';
 		} else {
 			echo 'Nội dung hai bên đang giống <strong>' . (int) $state['alike'] . '%</strong>. ';

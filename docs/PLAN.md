@@ -85,7 +85,7 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | `stock_log` | id | Lịch sử đổi tồn ở cả hai bên (giữ 180 ngày) |
 | `stock_rules` | `shop_id, item_id, model_id` | SKU có quy tắc tồn riêng, kèm lý do |
 | `catalog_drafts` | `shop_id, direction, source_id` | Bản nháp tạo sản phẩm, bản so sánh hai bên, các lỗi cần sửa, tiến độ để làm tiếp khi bị ngắt, bản cũ để khôi phục |
-| `pictures` | `image_id` | Dấu vân tay và cỡ của từng ảnh Shopee đã xem (0.29.0) |
+| `pictures` | `image_id` | Dấu vân tay, cỡ và bản thu nhỏ 96 px của từng ảnh đã xem: ảnh Shopee theo mã ảnh, ảnh website là `woo:<id>`; kết quả so từng cặp là `same:<mã>` (0.29.1) |
 
 - Tiền lưu `BIGINT` ở đơn vị nhỏ nhất (×100). Thời gian lưu Unix UTC, hiển thị theo múi giờ của site (Asia/Ho_Chi_Minh).
 - Cột `raw` giữ nguyên JSON Shopee trả về, để không mất trường nào ("lấy toàn bộ thông tin").
@@ -162,7 +162,7 @@ Giới hạn và cách bật: `docs/SETUP.md` mục 16.
 5. **Tạo** từng bước, lưu tiến độ sau mỗi bước. Lượt bị ngắt thì làm tiếp. `add_item` mất câu trả lời thì tìm sản phẩm vừa tạo theo SKU và tên; chỉ gửi lại khi sau 90 giây vẫn không thấy.
 6. **Nối** SKU hai bên và chọn vào đồng bộ tồn kho. Tồn Woo mới lấy số thật trên Shopee đúng lúc nối; tồn Shopee mới lấy số thật của Woo.
 
-**Giống nhau ở hai sàn (0.29.0).** Sản phẩm có ở cả hai sàn được so ảnh, mô tả, video (`ContentCompare`, `ContentSync`). Ảnh được nhận ra bằng dấu vân tay hình (`PictureLook`), không dựa vào tên tệp hay mã. Người dùng chọn, xem trước, bấm đồng bộ từng sản phẩm; `SyncWriter` giữ bản cũ để khôi phục, không ghi đè phần vừa bị sửa ở nơi khác, và một phần bị từ chối không chặn phần khác. Ảnh gửi lên Shopee đi qua `Picture`, video qua `ShopeeVideo`.
+**Giống nhau ở hai sàn (0.29.0).** Sản phẩm có ở cả hai sàn được so ảnh, mô tả, video (`ContentCompare`, `ContentSync`). Ảnh được nhận ra bằng hình, không dựa vào tên tệp hay mã: `PictureMatch` (0.29.1) dò phần giữa của ảnh Shopee trong ảnh website ở mọi cỡ và vị trí, rồi so màu, nên nhận ra ảnh đã đóng khung mà không nhầm hai viên đá khác màu chụp cùng góc. Ngưỡng đo trên 257 ảnh thật của shop. Bài Shopee bán nhiều loại đá hơn sản phẩm website (`Kinds`) thì không đề xuất ghi gì. Người dùng chọn, xem trước, bấm đồng bộ từng sản phẩm; `SyncWriter` giữ bản cũ để khôi phục, không ghi đè phần vừa bị sửa ở nơi khác, và một phần bị từ chối không chặn phần khác. Ảnh gửi lên Shopee đi qua `Picture`, video qua `ShopeeVideo`.
 
 Không làm: sửa giá sản phẩm đang bán, tự ghi đè ảnh hay bài theo lịch, sửa ảnh của phân loại, thêm phân loại vào sản phẩm đang bán trên Shopee, xóa sản phẩm. Cách dùng: `docs/SETUP.md` mục 17 và 18.
 

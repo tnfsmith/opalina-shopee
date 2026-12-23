@@ -50,6 +50,7 @@ final class ContentActions extends FormHandler {
 				case 'save':
 				case 'lead_woo':
 				case 'lead_shopee':
+				case 'lead_both':
 				case 'agree':
 				case 'create':
 					$message = $this->edit( $drafts, $draft, $post, $go );
@@ -133,7 +134,7 @@ final class ContentActions extends FormHandler {
 	 *
 	 * @param array<string,mixed> $draft Draft.
 	 * @param array<string,mixed> $post  Form.
-	 * @param string              $go    save|lead_woo|lead_shopee|agree|create.
+	 * @param string              $go    save|lead_woo|lead_shopee|lead_both|agree|create.
 	 * @return string What happened.
 	 * @throws SyncException When it cannot be saved or written.
 	 */
@@ -145,9 +146,9 @@ final class ContentActions extends FormHandler {
 			throw new SyncException( 'Đã ghi được một phần. Bấm "Thử lại" để ghi nốt, hoặc "So lại từ đầu".' );
 		}
 		$data = ContentSync::input( $draft['data'], $post );
-		if ( 'lead_woo' === $go || 'lead_shopee' === $go ) {
-			$data['lead']     = 'lead_woo' === $go ? 'woo' : 'shopee';
-			$data['pictures'] = ContentSync::arrange( $data['pictures'], $data['lead'] );
+		$lead = 0 === strpos( $go, 'lead_' ) ? substr( $go, 5 ) : '';
+		if ( '' !== $lead ) {
+			$data = ContentSync::lead( $data, $lead );
 		}
 		$issues  = ContentSync::check( $data );
 		$blocked = WooDraft::blocked( $issues );
@@ -160,11 +161,11 @@ final class ContentActions extends FormHandler {
 			$data,
 			$issues
 		);
+		if ( '' !== $lead ) {
+			$sides = array_filter( [ $data['to_shopee'] ? 'lên Shopee' : '', $data['to_woo'] ? 'vào website' : '' ] );
+			return 'Đang chọn: ' . mb_strtolower( ContentSync::LEADS[ $lead ] ) . '. ' . ( $sides ? 'Khi bấm Đồng bộ, bộ ảnh được ghi ' . implode( ' và ', $sides ) . '. ' : 'Chưa đánh dấu ghi vào bên nào, vì bài Shopee này bán nhiều hơn sản phẩm website. ' ) . 'Chưa ghi gì lên hai sàn.';
+		}
 		switch ( $go ) {
-			case 'lead_woo':
-				return 'Đã xếp ảnh theo thứ tự trên website. Chưa ghi gì lên hai sàn.';
-			case 'lead_shopee':
-				return 'Đã xếp ảnh theo thứ tự trên Shopee. Chưa ghi gì lên hai sàn.';
 			case 'agree':
 				ContentCompare::agree( (int) $draft['target_id'], (int) $draft['source_id'], array_diff_key( $data['now'], array_flip( [ 'shopee_name', 'woo_name' ] ) ) );
 				$data['agreed'] = true;

@@ -17,7 +17,7 @@ final class Health {
 
 	/**
 	 * @param array<int,array<string,mixed>>                                                                                                          $rows  Matcher::rows().
-	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool,content?:array{images:int,text:int,poor:int,wait:int,total:int}} $state How the website is
+	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool,content?:array{images:int,wide:int,text:int,poor:int,wait:int,total:int}} $state How the website is
 	 *        set up; content = ContentCompare::totals().
 	 * @return array<int,array{level:string,label:string,text:string,fix:string}> fix names what to open: settings, wc,
 	 *         products, stock, ai, standard, a group of Matcher::GROUPS, or ''.
@@ -69,6 +69,7 @@ final class Health {
 			$found = array_filter(
 				[
 					$content['images'] ? $content['images'] . ' sản phẩm có bộ ảnh hai bên khác nhau' : '',
+					$content['wide'] ? $content['wide'] . ' bài Shopee bán nhiều loại hơn sản phẩm website ghép với nó' : '',
 					$content['text'] ? $content['text'] . ' sản phẩm có mô tả hai bên khác nhau' : '',
 					$content['poor'] ? $content['poor'] . ' sản phẩm có ảnh Shopee dưới ' . Picture::GOOD_SIDE . ' px' : '',
 					$content['wait'] ? $content['wait'] . ' sản phẩm đang chờ so ảnh' : '',

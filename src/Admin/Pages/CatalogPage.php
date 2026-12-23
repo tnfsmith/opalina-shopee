@@ -11,6 +11,7 @@ use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
+use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Health;
 use Opalina\ShopeeSync\Catalog\ListingCheck;
@@ -759,6 +760,11 @@ final class CatalogPage extends BasePage {
 			echo '<option value="' . (int) $id . '"' . selected( (int) $settings->get( 'catalog_template' ), $id, false ) . '>' . esc_html( $product['name'] ) . '</option>';
 		}
 		echo '</select><p class="description">Sản phẩm kéo về từ Shopee lấy theo mẫu này: danh mục, thuộc tính, thương hiệu, thẻ, đoạn Cam kết và Hướng dẫn bảo quản, cách viết SEO.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="opl-pictures">Bộ ảnh chuẩn</label></th><td><select id="opl-pictures" name="catalog_pictures">';
+		foreach ( ContentSync::LEADS as $lead => $label ) {
+			echo '<option value="' . esc_attr( $lead ) . '"' . selected( $settings->get( 'catalog_pictures' ), $lead, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select><p class="description">Dùng khi bấm So và đồng bộ ở tab Ảnh và bài đăng: plugin chọn sẵn ảnh của bên này và đánh dấu ghi sang bên kia, vẫn phải duyệt từng sản phẩm. Google Mua sắm không nhận ảnh có khung, logo hoặc chữ chèn, nên website chạy Google Mua sắm thì giữ ảnh gốc.</p></td></tr>';
 		echo '<tr><th scope="row">Giá đưa lên Shopee</th><td><select name="shopee_price"><option value="sale"' . selected( $settings->get( 'shopee_price' ), 'sale', false ) . '>Giá đang bán trên web</option><option value="regular"' . selected( $settings->get( 'shopee_price' ), 'regular', false ) . '>Giá gốc trên web</option></select> cộng thêm <input type="number" min="0" max="100" class="small-text" name="shopee_price_percent" value="' . esc_attr( (string) $settings->get( 'shopee_price_percent' ) ) . '"> %<p class="description">Cộng thêm để bù phí sàn, làm tròn lên nghìn đồng. Chỉ dùng cho sản phẩm mới; giá sản phẩm đang bán trên Shopee không bao giờ bị sửa.</p></td></tr>';
 		echo '<tr><th scope="row">Gói hàng mặc định</th><td><input type="number" min="1" max="50000" class="small-text" name="shopee_weight" value="' . esc_attr( (string) $settings->get( 'shopee_weight' ) ) . '"> gam, ';
 		foreach ( [ 'shopee_length', 'shopee_width', 'shopee_height' ] as $i => $key ) {

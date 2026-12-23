@@ -1,7 +1,7 @@
 <?php
 /**
- * What a picture looks like, in a few hundred bytes, to find the same picture on both platforms after it was resized,
- * compressed again, given a border or cut to a square (pure functions, needs GD).
+ * What a picture looks like, in a few kilobytes, so that both platforms can be compared without downloading anything
+ * again (pure functions, needs GD). PictureMatch tells whether two of them show the same photo.
  *
  * @package OpalinaShopeeSync
  */
@@ -15,6 +15,9 @@ final class PictureLook {
 	const CELLS = 14;
 
 	const SAMPLE = 224;
+
+	/** Cạnh dài của bản thu nhỏ cho PictureMatch. */
+	const THUMB = 96;
 
 	/** Viền coi là nền khi lệch màu góc ảnh không quá mức này. */
 	const BORDER = 14;
@@ -31,8 +34,9 @@ final class PictureLook {
 	const MAX_SHAPE = 0.06;
 
 	/**
-	 * @return array{w:int,h:int,whole:string,centre:string,shape:float}|null null when the picture cannot be read.
-	 *         whole = without its plain border, centre = the middle square; both base64 of CELLS × CELLS × RGB.
+	 * @return array{w:int,h:int,whole:string,centre:string,shape:float,thumb:string,key:string}|null null when the picture
+	 *         cannot be read. whole = without its plain border, centre = the middle square; both base64 of CELLS × CELLS × RGB;
+	 *         thumb = base64 of a small JPG, key = its fingerprint.
 	 */
 	public static function of( string $bytes ): ?array {
 		$info = Picture::info( $bytes );
@@ -55,13 +59,30 @@ final class PictureLook {
 
 		[ $left, $top, $right, $bottom ] = self::inside( $small, $w, $h );
 		$side                            = min( $w, $h );
+		$thumb                           = self::thumb( $small, $w, $h );
 		return [
 			'w'      => $width,
 			'h'      => $height,
 			'whole'  => self::cells( $small, $left, $top, $right - $left + 1, $bottom - $top + 1 ),
 			'centre' => self::cells( $small, intdiv( $w - $side, 2 ), intdiv( $h - $side, 2 ), $side, $side ),
 			'shape'  => round( ( $right - $left + 1 ) / ( $bottom - $top + 1 ), 4 ),
+			'thumb'  => $thumb,
+			'key'    => md5( $thumb ),
 		];
+	}
+
+	/**
+	 * @param resource $picture Small picture.
+	 */
+	private static function thumb( $picture, int $width, int $height ): string {
+		$scale = min( 1.0, self::THUMB / max( $width, $height ) );
+		$w     = max( 1, (int) round( $width * $scale ) );
+		$h     = max( 1, (int) round( $height * $scale ) );
+		$small = Picture::canvas( $w, $h, [ 255, 255, 255 ] );
+		imagecopyresampled( $small, $picture, 0, 0, 0, 0, $w, $h, $width, $height );
+		ob_start();
+		imagejpeg( $small, null, 92 );
+		return base64_encode( (string) ob_get_clean() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- dữ liệu nhị phân trong cột chữ.
 	}
 
 	/**
@@ -120,11 +141,12 @@ final class PictureLook {
 	}
 
 	/**
-	 * How far apart two pictures look, 0 = the same.
+	 * How far apart two pictures look as a whole, 0 = the same. A small stone of another colour goes unnoticed here: ask
+	 * PictureMatch whether they show the same photo.
 	 *
 	 * @param array<string,mixed> $a of().
 	 * @param array<string,mixed> $b of().
-	 * @return float|null null = not the same picture.
+	 * @return float|null null = customers see two different pictures.
 	 */
 	public static function apart( array $a, array $b ): ?float {
 		$out = null;

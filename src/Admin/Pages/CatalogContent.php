@@ -24,6 +24,7 @@ final class CatalogContent {
 	const FILTERS = [
 		'todo'   => 'Cần xem',
 		'images' => 'Ảnh khác nhau',
+		'wide'   => 'Chưa ghép đủ phân loại',
 		'text'   => 'Mô tả khác nhau',
 		'poor'   => 'Ảnh Shopee chưa đủ nét',
 		'video'  => 'Video chỉ có một bên',
@@ -45,17 +46,20 @@ final class CatalogContent {
 		$all     = $compare->states();
 		$counts  = ContentCompare::totals( $all );
 		$pending = $compare->pending();
-		if ( $pending && '' === $this->plugin->sync_blocker() ) {
+		if ( array_sum( $pending ) && '' === $this->plugin->sync_blocker() ) {
 			$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
 		}
 		if ( ! Picture::available() ) {
 			echo '<div class="notice notice-error inline"><p>Máy chủ chưa bật phần mở rộng <strong>GD</strong> của PHP nên không so và không chỉnh được ảnh. Nhờ nơi cho thuê máy chủ bật GD.</p></div>';
-		} elseif ( $pending ) {
-			echo '<div class="notice notice-info inline" data-opl-refresh="20"><p>Đang xem ' . (int) $pending . ' ảnh mới ở nền để biết ảnh nào giống nhau. Trang tự tải lại; có thể đóng trang.</p></div>';
+		} elseif ( array_sum( $pending ) ) {
+			echo '<div class="notice notice-info inline" data-opl-refresh="20"><p>' . ( $pending['pictures'] ? 'Đang xem ' . (int) $pending['pictures'] . ' ảnh mới ở nền' : 'Đang so ảnh của ' . (int) $pending['products'] . ' sản phẩm ở nền' ) . ' để biết ảnh nào giống nhau. Trang tự tải lại; có thể đóng trang.</p></div>';
 		}
 		echo '<div class="opl-kpis">';
 		self::tile( 'ok', 'Đã thống nhất', $counts, 'Trên ' . $counts['total'] . ' sản phẩm có ở cả hai sàn' );
-		self::tile( 'images', 'Ảnh khác nhau', $counts, 'Thiếu ảnh ở một bên hoặc khác thứ tự' );
+		self::tile( 'images', 'Ảnh khác nhau', $counts, 'Thiếu ảnh ở một bên, khác thứ tự hoặc khác khung' );
+		if ( $counts['wide'] ) {
+			self::tile( 'wide', 'Chưa ghép đủ phân loại', $counts, 'Bài Shopee bán nhiều loại hơn sản phẩm website' );
+		}
 		self::tile( 'text', 'Mô tả khác nhau', $counts, 'Nội dung giống dưới ' . (int) ( 100 * ContentSync::ALIKE ) . '%' );
 		self::tile( 'poor', 'Ảnh Shopee chưa đủ nét', $counts, 'Có ảnh dưới ' . Picture::GOOD_SIDE . ' px' );
 		self::tile( 'video', 'Video chỉ có một bên', $counts, 'Có trên Shopee hoặc website, chưa có bên kia' );
@@ -95,7 +99,7 @@ final class CatalogContent {
 		if ( ! $rows ) {
 			echo '<tr><td colspan="5">' . ( $all ? 'Không có sản phẩm nào khớp bộ lọc.' : 'Chưa có sản phẩm nào có ở cả hai sàn. Ghép SKU ở tab So sánh 2 sàn trước.' ) . '</td></tr>';
 		}
-		echo '</tbody></table><p class="opl-muted opl-strip__legend"><span class="opl-strip__only"></span> Viền cam: ảnh này chưa có ở bên kia.</p><div class="tablenav"><div class="alignleft actions">';
+		echo '</tbody></table><p class="opl-muted opl-strip__legend"><span class="opl-strip__only"></span> Viền cam: ảnh này chưa có ở bên kia. <span class="opl-strip__frame"></span> Viền xanh nét đứt: hai bên cùng một ảnh nhưng khác khung hoặc cách cắt.</p><div class="tablenav"><div class="alignleft actions">';
 		CatalogPage::button( 'op', 'sync', 'So các dòng đã chọn' );
 		echo '</div>';
 		CatalogPage::pager( $page, $pages, $total );
@@ -135,7 +139,7 @@ final class CatalogContent {
 				return '' === $search || false !== strpos( Text::fold( $text ), $search );
 			}
 		);
-		$rank   = array_flip( [ ContentSync::DIFFER, ContentSync::ORDER, ContentSync::WAIT, ContentSync::SAME ] );
+		$rank   = array_flip( [ ContentSync::DIFFER, ContentSync::ORDER, ContentSync::FRAME, ContentSync::WIDE, ContentSync::WAIT, ContentSync::SAME ] );
 		uasort(
 			$rows,
 			static function ( array $a, array $b ) use ( $rank ): int {
@@ -154,7 +158,7 @@ final class CatalogContent {
 		$more = count( $row['products'] ) - 1;
 		echo '<tr><th class="check-column"><input type="checkbox" name="rows[]" value="item:' . (int) $item_id . '"></th><td class="opl-content__name"><strong>' . esc_html( $row['item']['name'] ) . '</strong><br><small class="opl-muted">Shopee ' . (int) $item_id . '</small><br>';
 		echo '<a href="' . esc_url( (string) get_edit_post_link( $main['id'] ) ) . '">' . esc_html( $main['name'] ) . '</a><br><small class="opl-muted">Website #' . (int) $main['id'] . ( $more ? ' và ' . (int) $more . ' sản phẩm khác' : '' ) . '</small></td><td class="opl-content__strips">';
-		self::strips( $row['shopee'], $row['products'], $row['pairs'] );
+		self::strips( $row['shopee'], $row['products'], $row['pairs'], $row['framed'] );
 		echo '</td><td>';
 		self::verdict( $row['state'] );
 		echo '</td><td class="opl-todo">';
@@ -173,17 +177,19 @@ final class CatalogContent {
 	 * @param array<string,mixed>            $shopee   ContentSync::shopee().
 	 * @param array<int,array<string,mixed>> $products WooCatalog::content().
 	 * @param array<string,int>              $pairs    ContentSync::pairs().
+	 * @param string[]                       $framed   ContentSync::framed().
 	 */
-	public static function strips( array $shopee, array $products, array $pairs ): void {
+	private static function strips( array $shopee, array $products, array $pairs, array $framed ): void {
 		echo '<div class="opl-strip"><span class="opl-strip__side">Shopee</span><ol>';
 		foreach ( $shopee['images'] as $image ) {
-			self::cell( self::shopee_thumb( $image['url'] ), $image['url'], ! isset( $pairs[ $image['image'] ] ), 'Website chưa có ảnh này' );
+			self::cell( self::shopee_thumb( $image['url'] ), $image['url'], isset( $pairs[ $image['image'] ] ) ? '' : 'Website chưa có ảnh này', in_array( $image['image'], $framed, true ) );
 		}
 		echo $shopee['images'] ? '' : '<li class="opl-strip__none">chưa có ảnh</li>';
 		echo '</ol></div><div class="opl-strip"><span class="opl-strip__side">Website</span><ol>';
 		$images = ContentSync::attachments( $products );
+		$frames = array_intersect_key( $pairs, array_flip( $framed ) );
 		foreach ( array_slice( $images, 0, 12 ) as $id ) {
-			self::cell( (string) wp_get_attachment_image_url( $id, 'thumbnail' ), (string) wp_get_attachment_image_url( $id, 'full' ), ! in_array( $id, $pairs, true ), 'Shopee chưa có ảnh này' );
+			self::cell( (string) wp_get_attachment_image_url( $id, 'thumbnail' ), (string) wp_get_attachment_image_url( $id, 'full' ), in_array( $id, $pairs, true ) ? '' : 'Shopee chưa có ảnh này', in_array( $id, $frames, true ) );
 		}
 		if ( count( $images ) > 12 ) {
 			echo '<li class="opl-strip__none">+' . (int) ( count( $images ) - 12 ) . '</li>';
@@ -192,8 +198,13 @@ final class CatalogContent {
 		echo '</ol></div>';
 	}
 
-	private static function cell( string $small, string $full, bool $only, string $why ): void {
-		echo '<li' . ( $only ? ' class="opl-strip__only" title="' . esc_attr( $why ) . '"' : '' ) . '>';
+	/**
+	 * @param string $only  Why the picture is marked as missing on the other side, '' = it is there.
+	 * @param bool   $frame The other side has it in another frame.
+	 */
+	private static function cell( string $small, string $full, string $only, bool $frame ): void {
+		$why = $frame ? 'Bên kia cũng có ảnh này nhưng khác khung hoặc cách cắt' : $only;
+		echo '<li' . ( '' !== $why ? ' class="' . ( $frame ? 'opl-strip__frame' : 'opl-strip__only' ) . '" title="' . esc_attr( $why ) . '"' : '' ) . '>';
 		self::picture( $small, $full );
 		echo '</li>';
 	}
@@ -212,18 +223,21 @@ final class CatalogContent {
 	 * @param array<string,mixed> $state ContentSync::state().
 	 */
 	public static function verdict( array $state ): void {
-		$apart = implode( ', ', array_filter( [ $state['only_shopee'] ? $state['only_shopee'] . ' ảnh chỉ có trên Shopee' : '', $state['only_woo'] ? $state['only_woo'] . ' ảnh chỉ có trên website' : '' ] ) );
-		$lines = [
+		$framed = ! empty( $state['framed'] ) ? $state['framed'] . ' ảnh trùng nhưng khác khung' : '';
+		$apart  = implode( ', ', array_filter( [ $state['only_shopee'] ? $state['only_shopee'] . ' ảnh chỉ có trên Shopee' : '', $state['only_woo'] ? $state['only_woo'] . ' ảnh chỉ có trên website' : '', $framed ] ) );
+		$lines  = [
 			[
 				ContentSync::SAME   => in_array( 'images', $state['agreed'], true ) ? [ 'Ảnh đã duyệt', 'ok', '' !== $apart ? $apart : 'khác thứ tự' ] : [ 'Ảnh giống nhau', 'ok', '' ],
-				ContentSync::ORDER  => [ 'Khác thứ tự ảnh', 'warn', '' ],
+				ContentSync::FRAME  => [ 'Cùng ảnh, khác khung', 'warn', $framed ],
+				ContentSync::WIDE   => [ 'Chưa ghép đủ phân loại', 'warn', 'Shopee bán cả ' . implode( ', ', $state['wide'] ?? [] ) ],
+				ContentSync::ORDER  => [ 'Khác thứ tự ảnh', 'warn', $framed ],
 				ContentSync::DIFFER => [ 'Ảnh khác nhau', 'warn', $apart ],
 				ContentSync::WAIT   => [ 'Đang chờ so ảnh', 'info', '' ],
 			][ $state['images'] ],
 			[
 				ContentSync::SAME   => in_array( 'text', $state['agreed'], true ) ? [ 'Mô tả đã duyệt', 'ok', 'giống ' . $state['alike'] . '%' ] : [ 'Mô tả giống nhau', 'ok', '' ],
 				ContentSync::DIFFER => [ 'Mô tả khác nhau', 'warn', 'giống ' . $state['alike'] . '%' ],
-				ContentSync::BUNDLE => [ 'Không so mô tả', 'muted', 'một bài Shopee bán nhiều sản phẩm website' ],
+				ContentSync::BUNDLE => [ 'Không so mô tả', 'muted', empty( $state['wide'] ) ? 'một bài Shopee bán nhiều sản phẩm website' : 'bài Shopee bán nhiều loại hơn' ],
 			][ $state['text'] ],
 		];
 		if ( $state['tiny'] + $state['small'] ) {

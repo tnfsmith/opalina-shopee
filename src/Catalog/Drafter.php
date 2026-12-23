@@ -123,23 +123,31 @@ final class Drafter {
 		if ( ( $products[0]['id'] ?? 0 ) !== $main ) {
 			throw new SyncException( 'Sản phẩm Woo #' . $main . ' không còn.' );
 		}
-		$shopee  = ContentSync::shopee( $base );
+		$linked  = array_intersect_key( $this->woo->products(), array_flip( $ids ) );
+		$shopee  = ContentSync::shopee( $base, Kinds::missing( $this->shopee->items( $this->ctx->shop_id )[ $item_id ]['units'] ?? [], $linked ) );
 		$images  = array_column( $shopee['images'], 'url', 'image' );
 		$website = ContentSync::attachments( $products );
 		$looks   = new PictureLooks();
 		$looks->learn( $images, $website, time() + self::LOOK_FOR, true );
+		$there = $looks->shopee( array_map( 'strval', array_keys( $images ) ) );
+		$own   = $looks->woo( $website );
+		$looks->recall( ContentCompare::couples( $there, $own ) );
 		$standard = $this->woo_standard( $base, 0 );
 		$html     = WooDraft::compose( $shopee['text'], WooDraft::facts( $base ), $standard['sections'], $standard['fengshui'] );
 		$data     = ContentSync::plan(
 			$shopee,
 			$products,
-			$looks->shopee( array_keys( $images ) ),
-			$looks->woo( $website ),
+			$there,
+			$own,
 			ShopeeMedia::files( array_keys( $images ) ),
+			static function ( array $a, array $b ) use ( $looks ) {
+				return $looks->same( $a, $b, true );
+			},
 			ShopeeStandard::limits( $this->limit( $shopee['category_id'] ) ),
 			$html . WooStandard::closing( $html, $products[0]['categories'], $products[0]['tags'] ),
 			self::videos( $products ),
-			ContentCompare::agreed( $main, $item_id )
+			ContentCompare::agreed( $main, $item_id ),
+			(string) $this->settings->get( 'catalog_pictures' )
 		);
 		$history  = (array) ( $draft['data']['history'] ?? [] );
 		return $history ? $data + [ 'history' => $history ] : $data;

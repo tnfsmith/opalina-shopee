@@ -2,6 +2,29 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.29.1] – chờ phát hành
+
+Sửa phần nhận diện ảnh của 0.29.0 sau khi chạy với ảnh thật của shop, và không để ảnh của loại đá này lọt vào sản phẩm khác.
+
+Sau khi cập nhật, plugin xem lại toàn bộ ảnh một lần ở nền, mất vài phút. Bản so sánh soạn bằng 0.29.0 mà chưa ghi thì phải bấm **So lại từ đầu**; lần ghi cũ vẫn khôi phục được.
+
+### Added
+
+- **Chọn bộ ảnh làm chuẩn** ở trang so sánh: Dùng bộ ảnh Shopee, Dùng bộ ảnh website, hoặc Gộp cả hai, bỏ ảnh trùng. Đặt sẵn cho mọi sản phẩm ở **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**, ô **Bộ ảnh chuẩn**; vẫn phải duyệt từng sản phẩm.
+- **Nói trước mỗi bên mất gì:** thay mấy ảnh, bỏ mấy ảnh đang có. Đưa ảnh có khung vào website thì nhắc chuẩn ảnh của Google Mua sắm.
+
+### Changed
+
+- Chỉ đánh dấu ghi ảnh sẵn khi đã rõ bộ nào đúng. Hai bên khác khung hoặc khác hẳn nhau thì chờ người quản trị chọn.
+
+### Fixed
+
+- **Ảnh website được đóng khung, thêm logo và chữ trước khi đăng Shopee nay được nhận ra là cùng một ảnh.** Trước đây bị coi là ảnh khác, nên bộ ảnh chung chứa mỗi ảnh hai lần.
+- **Hai viên đá khác màu chụp cùng hộp, cùng góc không còn bị coi là một ảnh.** Trước đây ảnh của một loại đá có thể bị bỏ vì tưởng là trùng.
+- **Bài Shopee bán nhiều loại đá mà website mới ghép được một sản phẩm** không còn được đề xuất ghi hết ảnh, bài, video vào sản phẩm đó. Bảng ghi **Chưa ghép đủ phân loại** và chỉ chỗ ghép SKU.
+- Đếm đủ số ảnh chỉ có trên website; trước đây chỉ đếm trong 9 ảnh đầu.
+- Nút **So và đồng bộ** không còn bị ép mỗi chữ một dòng trên màn hình hẹp.
+
 ## [0.29.0] – beta
 
 Ảnh, bài đăng và video của sản phẩm có ở cả hai sàn được so với nhau và làm cho giống nhau, theo cả hai chiều.

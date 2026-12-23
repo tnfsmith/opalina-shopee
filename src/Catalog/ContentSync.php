@@ -3,8 +3,12 @@
  * One product that is on both platforms: are its pictures, texts and video the same, and what would make them the same
  * (pure functions). Prices, stock, SKUs and variations are never part of this.
  *
- * Draft data: item_id, products (ids, the main one first), limits, ratio, lead, pictures, to_shopee, to_woo, texts,
- * names, video, now (prints of what was read), current, want, progress, history.
+ * The shop puts its photos in a frame with a logo before they go to Shopee, so one photo may look different on each side:
+ * such a pair is "framed". It counts as one photo, but only the owner knows which version is right.
+ *
+ * Draft data: item_id, products (ids, the main one first), limits, ratio, lead (whose set of pictures: shopee, woo or
+ * both), sharp, looks, pictures, to_shopee, to_woo, texts, names, video, now (prints of what was read), current, want,
+ * progress, history.
  *
  * @package OpalinaShopeeSync
  */
@@ -22,6 +26,12 @@ final class ContentSync {
 	const DIFFER = 'differ';
 	const WAIT   = 'wait';
 
+	/** Cùng ảnh, cùng thứ tự, nhưng một bên đóng khung hoặc cắt khác. */
+	const FRAME = 'frame';
+
+	/** Bài Shopee bán cả loại đá mà sản phẩm website ghép với nó không có: ảnh của các loại đó không so được. */
+	const WIDE = 'wide';
+
 	/** Một bài Shopee bán nhiều sản phẩm website: bài viết không thể giống từng bài. */
 	const BUNDLE = 'bundle';
 
@@ -35,6 +45,14 @@ final class ContentSync {
 		'woo_name'      => 'Tên trên website',
 		'woo_video'     => 'Video trên website',
 		'shopee_video'  => 'Video trên Shopee',
+	];
+
+	/** Lấy bộ ảnh của bên nào làm chuẩn. */
+	const LEADS = [
+		'auto'   => 'Tự chọn, chờ duyệt từng sản phẩm',
+		'shopee' => 'Bộ ảnh Shopee',
+		'woo'    => 'Bộ ảnh website',
+		'both'   => 'Gộp cả hai, bỏ ảnh trùng',
 	];
 
 	/** Hai mô tả giống từ mức này thì coi là cùng một nội dung. */
@@ -54,10 +72,11 @@ final class ContentSync {
 	 * The Shopee side.
 	 *
 	 * @param array<string,mixed> $base get_item_base_info.
-	 * @return array{name:string,text:string,extended:bool,kept:string[],images:array<int,array{image:string,url:string}>,ratio:string,video:array{url:string,cover:string,seconds:int}|null,category_id:int,status:string}
+	 * @param string[]            $wide Kinds::missing(): what it sells and the linked products do not have.
+	 * @return array{name:string,text:string,extended:bool,kept:string[],images:array<int,array{image:string,url:string}>,ratio:string,video:array{url:string,cover:string,seconds:int}|null,category_id:int,status:string,wide:string[]}
 	 *         kept = pictures inside an extended description.
 	 */
-	public static function shopee( array $base ): array {
+	public static function shopee( array $base, array $wide = [] ): array {
 		$image  = is_array( $base['image'] ?? null ) ? $base['image'] : [];
 		$urls   = is_array( $image['image_url_list'] ?? null ) ? array_values( $image['image_url_list'] ) : [];
 		$ids    = is_array( $image['image_id_list'] ?? null ) ? array_values( $image['image_id_list'] ) : [];
@@ -97,6 +116,7 @@ final class ContentSync {
 			] : null,
 			'category_id' => (int) ( $base['category_id'] ?? 0 ),
 			'status'      => Field::str( $base['item_status'] ?? '', 32 ),
+			'wide'        => $wide,
 		];
 	}
 
@@ -134,9 +154,10 @@ final class ContentSync {
 	 * @param array<string,array<string,mixed>> $looks       PictureLooks::shopee().
 	 * @param array<int,array<string,mixed>>    $own         PictureLooks::woo().
 	 * @param array<string,int[]>               $files       ShopeeMedia::files().
+	 * @param callable                          $match       PictureLooks::same(): (look on Shopee, look of the file) => score and frame, false or null.
 	 * @return array<string,int> image_id => attachment id.
 	 */
-	public static function pairs( array $images, array $attachments, array $looks, array $own, array $files ): array {
+	public static function pairs( array $images, array $attachments, array $looks, array $own, array $files, callable $match ): array {
 		$out  = [];
 		$left = array_fill_keys( $attachments, true );
 		foreach ( $images as $image ) {
@@ -152,20 +173,40 @@ final class ContentSync {
 		$found = [];
 		foreach ( $images as $image ) {
 			foreach ( isset( $out[ $image ] ) || empty( $looks[ $image ] ) ? [] : array_keys( $left ) as $id ) {
-				$apart = empty( $own[ $id ] ) ? null : PictureLook::apart( $looks[ $image ], $own[ $id ] );
-				if ( null !== $apart ) {
-					$found[] = [ $apart, $image, $id ];
+				$same = empty( $own[ $id ] ) ? null : $match( $looks[ $image ], $own[ $id ] );
+				if ( $same ) {
+					$found[] = [ $same['frame'] ? 1 : 0, -$same['score'], $image, $id ]; // Tấm giống hệt được ghép trước tấm có khung.
 				}
 			}
 		}
 		sort( $found );
-		foreach ( $found as [ , $image, $id ] ) {
+		foreach ( $found as [ , , $image, $id ] ) {
 			if ( ! isset( $out[ $image ] ) && isset( $left[ $id ] ) ) {
 				$out[ $image ] = $id;
 				unset( $left[ $id ] );
 			}
 		}
 		return array_intersect_key( array_merge( array_fill_keys( $images, 0 ), $out ), $out ); // Theo thứ tự ảnh trên Shopee.
+	}
+
+	/**
+	 * Pairs that are the same photo, but framed or cut differently, so that customers see two different pictures.
+	 *
+	 * @param array<string,int>                 $pairs pairs().
+	 * @param array<string,array<string,mixed>> $looks PictureLooks::shopee().
+	 * @param array<int,array<string,mixed>>    $own   PictureLooks::woo().
+	 * @param array<string,int[]>               $files ShopeeMedia::files().
+	 * @param callable                          $match PictureLooks::same().
+	 * @return string[] Shopee image ids.
+	 */
+	public static function framed( array $pairs, array $looks, array $own, array $files, callable $match ): array {
+		$out = [];
+		foreach ( $pairs as $image => $id ) {
+			if ( ! self::was_sent( (string) $image, $id, $files ) && ! empty( $looks[ $image ] ) && ! empty( $own[ $id ] ) && ! empty( $match( $looks[ $image ], $own[ $id ] )['frame'] ) ) {
+				$out[] = (string) $image;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -176,25 +217,33 @@ final class ContentSync {
 	 * @param array<string,array<string,mixed>> $looks    PictureLooks::shopee().
 	 * @param array<int,array<string,mixed>>    $own      PictureLooks::woo().
 	 * @param array<string,int[]>               $files    ShopeeMedia::files().
+	 * @param callable                          $match    PictureLooks::same().
 	 * @param array<string,string>              $agreed   Prints of the last time the owner made both sides the same.
-	 * @return array{images:string,only_shopee:int,only_woo:int,small:int,tiny:int,text:string,alike:int,video:string,agreed:string[],ok:bool}
-	 *         images: SAME, ORDER, DIFFER or WAIT (not looked at yet); text: SAME, DIFFER or BUNDLE; video: '' (neither has
-	 *         one), SAME, or the only side that has one (shopee|woo); small and tiny: Shopee pictures below the standard;
-	 *         agreed: what counts as SAME only because the owner said so (images, text).
+	 * @return array{images:string,only_shopee:int,only_woo:int,framed:int,wide:string[],small:int,tiny:int,text:string,alike:int,video:string,agreed:string[],ok:bool}
+	 *         images: SAME, FRAME, ORDER, DIFFER, WIDE or WAIT (not looked at yet); framed: photos that are framed on one
+	 *         side only; wide: what Shopee sells and the website does not have here; text: SAME, DIFFER or BUNDLE; video: ''
+	 *         (neither has one), SAME, or the only side that has one (shopee|woo); small and tiny: Shopee pictures below the
+	 *         standard; agreed: what counts as SAME only because the owner said so (images, text).
 	 */
-	public static function state( array $shopee, array $products, array $looks, array $own, array $files, array $agreed = [] ): array {
+	public static function state( array $shopee, array $products, array $looks, array $own, array $files, callable $match, array $agreed = [] ): array {
 		$main   = $products[0];
 		$bundle = count( $products ) > 1;
 		$ids    = array_column( $shopee['images'], 'image' );
 		$web    = self::attachments( $products );
-		$pairs  = self::pairs( $ids, $web, $looks, $own, $files );
-		$first  = array_slice( $web, 0, max( 9, count( $ids ) ) );
-		$there  = array_diff( $ids, array_keys( $pairs ) );
-		$here   = array_diff( $bundle ? $web : $first, $pairs );
+		$pairs  = self::pairs( $ids, $web, $looks, $own, $files, $match );
+		$framed = count( self::framed( $pairs, $looks, $own, $files, $match ) );
+		$there  = array_diff( $ids, array_map( 'strval', array_keys( $pairs ) ) );
+		$here   = array_diff( $web, $pairs );
+		$shown  = $bundle ? [] : array_intersect( $here, array_slice( $web, 0, max( 9, count( $ids ) ) ) ); // Shopee nhận 9 ảnh: ảnh website thêm ở phía sau không tính là thiếu.
 		$order  = array_values( array_intersect( $web, $pairs ) ) === array_values( $pairs );
-		$images = $there || ( $here && ! $bundle ) ? self::DIFFER : ( $order || $bundle ? self::SAME : self::ORDER );
-		if ( self::DIFFER === $images && ( array_diff( $there, array_map( 'strval', array_keys( $looks ) ) ) || array_diff( $here, array_keys( $own ) ) ) ) {
-			$images = self::WAIT;
+		$images = $framed && ! $bundle ? self::FRAME : self::SAME;
+		if ( $there || $shown ) {
+			$images = self::uncertain( $there, $here, $looks, $own, $match ) ? self::WAIT : self::DIFFER;
+		} elseif ( ! $order && ! $bundle ) {
+			$images = self::ORDER;
+		}
+		if ( $shopee['wide'] ) {
+			$images = self::WIDE;
 		}
 		$grades = [];
 		foreach ( $ids as $id ) {
@@ -202,7 +251,7 @@ final class ContentSync {
 			$grades[] = Picture::grade( max( $looks[ $id ]['w'] ?? 0, $sent['w'] ?? 0 ), max( $looks[ $id ]['h'] ?? 0, $sent['h'] ?? 0 ), $shopee['ratio'] );
 		}
 		$alike = Text::alike( ShopeeDraft::description( $main, 3000 ), $shopee['text'] );
-		$text  = $bundle ? self::BUNDLE : ( $alike >= self::ALIKE ? self::SAME : self::DIFFER );
+		$text  = $bundle || $shopee['wide'] ? self::BUNDLE : ( $alike >= self::ALIKE ? self::SAME : self::DIFFER );
 
 		// Người quản trị đã duyệt hai bên là khớp: chừng nào chưa bên nào sửa thì vẫn là khớp, dù chữ viết khác nhau.
 		$now  = self::prints( $shopee, $main );
@@ -224,6 +273,8 @@ final class ContentSync {
 			'images'      => $images,
 			'only_shopee' => count( $there ),
 			'only_woo'    => count( $here ),
+			'framed'      => $framed,
+			'wide'        => $shopee['wide'],
 			'small'       => count( array_keys( $grades, Picture::SMALL, true ) ),
 			'tiny'        => count( array_keys( $grades, Picture::TINY, true ) ),
 			'text'        => $text,
@@ -232,6 +283,29 @@ final class ContentSync {
 			'agreed'      => $kept,
 			'ok'          => self::SAME === $images && self::DIFFER !== $text && ( in_array( $video, [ '', self::SAME ], true ) || ( $agreed && $held( 'video' ) ) ),
 		];
+	}
+
+	/**
+	 * Pictures without a partner may still turn out to be the same: some were not looked at, or not compared yet.
+	 *
+	 * @param string[]                          $there Pictures only Shopee has.
+	 * @param int[]                             $here  Files only the website has.
+	 * @param array<string,array<string,mixed>> $looks PictureLooks::shopee().
+	 * @param array<int,array<string,mixed>>    $own   PictureLooks::woo().
+	 * @param callable                          $match PictureLooks::same().
+	 */
+	private static function uncertain( array $there, array $here, array $looks, array $own, callable $match ): bool {
+		if ( array_diff( $there, array_map( 'strval', array_keys( $looks ) ) ) || array_diff( $here, array_keys( $own ) ) ) {
+			return true;
+		}
+		foreach ( $there as $image ) {
+			foreach ( $here as $id ) {
+				if ( ! empty( $looks[ $image ] ) && ! empty( $own[ $id ] ) && null === $match( $looks[ $image ], $own[ $id ] ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -252,48 +326,69 @@ final class ContentSync {
 	}
 
 	/**
-	 * First version of a draft: one set of pictures for both platforms, and the texts each side would get.
+	 * First version of a draft: one set of pictures for both platforms, and the texts each side would get. Pictures are only
+	 * proposed for writing when it is clear which set is right: both sides show the same photos the same way, one side has
+	 * none, or the owner chose a side in the settings.
 	 *
 	 * @param array<string,mixed>               $shopee   shopee().
 	 * @param array<int,array<string,mixed>>    $products WooCatalog::content(), the main one first.
 	 * @param array<string,array<string,mixed>> $looks    PictureLooks::shopee().
 	 * @param array<int,array<string,mixed>>    $own      PictureLooks::woo().
 	 * @param array<string,int[]>               $files    ShopeeMedia::files().
+	 * @param callable                          $match    PictureLooks::same(), comparing at once.
 	 * @param array<string,int[]>               $limits   ShopeeStandard::limits().
 	 * @param string                            $html     Shopee's text written the way the website does.
 	 * @param array<int,array<string,mixed>>    $videos   ShopeeVideo::facts() of videos to choose from, the product's own first.
 	 * @param array<string,string>              $agreed   Prints of the last time the owner made both sides the same: such parts are not proposed again.
+	 * @param string                            $prefer   One of LEADS.
 	 * @return array<string,mixed> Draft data without item_id and history.
 	 */
-	public static function plan( array $shopee, array $products, array $looks, array $own, array $files, array $limits, string $html, array $videos, array $agreed = [] ): array {
+	public static function plan( array $shopee, array $products, array $looks, array $own, array $files, callable $match, array $limits, string $html, array $videos, array $agreed = [], string $prefer = 'auto' ): array {
 		$main     = $products[0];
 		$bundle   = count( $products ) > 1;
-		$state    = self::state( $shopee, $products, $looks, $own, $files, $agreed );
+		$state    = self::state( $shopee, $products, $looks, $own, $files, $match, $agreed );
 		$ids      = array_column( $shopee['images'], 'image' );
 		$web      = self::attachments( $products );
-		$pairs    = self::pairs( $ids, $web, $looks, $own, $files );
+		$pairs    = self::pairs( $ids, $web, $looks, $own, $files, $match );
+		$framed   = self::framed( $pairs, $looks, $own, $files, $match );
 		$pictures = [];
 		foreach ( $web as $at => $id ) {
 			$image      = (string) array_search( $id, $pairs, true );
 			$there      = '' === $image ? false : array_search( $image, $ids, true );
-			$pictures[] = [ 'sent' => self::was_sent( $image, $id, $files ) ] + self::entry( $id, false === $there ? null : $shopee['images'][ $there ], $at, false === $there ? null : (int) $there, $own[ $id ] ?? [], $looks[ $image ] ?? [] );
+			$pictures[] = [
+				'sent'  => self::was_sent( $image, $id, $files ),
+				'frame' => in_array( $image, $framed, true ),
+			] + self::entry( $id, false === $there ? null : $shopee['images'][ $there ], $at, false === $there ? null : (int) $there, $own[ $id ] ?? [], $looks[ $image ] ?? [] );
 		}
 		foreach ( $shopee['images'] as $there => $image ) {
 			if ( ! isset( $pairs[ $image['image'] ] ) ) {
 				$pictures[] = self::entry( 0, $image, null, $there, [], $looks[ $image['image'] ] ?? [] );
 			}
 		}
-		$sharp = [
+		$good = [
 			'woo'    => 0,
 			'shopee' => 0,
 		];
 		foreach ( $pictures as $picture ) {
-			$sharp['woo']    += $picture['id'] && '' === Picture::grade( $picture['w'], $picture['h'], $shopee['ratio'] ) ? 1 : 0;
-			$sharp['shopee'] += '' !== $picture['image'] && '' === Picture::grade( $picture['sw'], $picture['sh'], $shopee['ratio'] ) ? 1 : 0;
+			$good['woo']    += $picture['id'] && '' === Picture::grade( $picture['w'], $picture['h'], $shopee['ratio'] ) ? 1 : 0;
+			$good['shopee'] += '' !== $picture['image'] && '' === Picture::grade( $picture['sw'], $picture['sh'], $shopee['ratio'] ) ? 1 : 0;
 		}
-		$lead     = $bundle || $sharp['shopee'] > $sharp['woo'] ? 'shopee' : 'woo';
-		$pictures = array_slice( self::arrange( $pictures, $lead ), 0, self::MAX_PICTURES );
-		$write    = self::SAME !== $state['images'] && ! self::unread( $pictures ); // Chưa đọc được ảnh nào thì chưa chắc có trùng không: để người quản trị tự chọn.
+		$sharp = $bundle || $good['shopee'] > $good['woo'] ? 'shopee' : 'woo';
+		$lead  = $sharp;
+		$sure  = false;
+		if ( ! $ids || ! $web ) {
+			$lead = $ids ? 'shopee' : 'woo';
+			$sure = true;
+		} elseif ( $bundle || $shopee['wide'] ) {
+			$lead = 'shopee';
+		} elseif ( 'auto' !== $prefer && isset( self::LEADS[ $prefer ] ) ) {
+			$lead = $prefer;
+			$sure = true;
+		} elseif ( $pairs && ! $framed ) {
+			$lead = 'both';
+			$sure = true;
+		}
+		$pictures = array_slice( self::arrange( self::groups( $pictures, $looks, $own, $match ), 'both' === $lead ? $sharp : $lead ), 0, self::MAX_PICTURES );
 		$text     = ShopeeDraft::description( $main, $limits['description'][1] );
 		$enough   = mb_strlen( $text ) >= max( self::ENOUGH_TEXT, $limits['description'][0] );
 		$usable   = array_values(
@@ -304,15 +399,14 @@ final class ContentSync {
 				}
 			)
 		);
-		return [
-			'products'  => array_column( $products, 'id' ),
-			'limits'    => $limits,
-			'ratio'     => $shopee['ratio'],
-			'lead'      => $lead,
-			'pictures'  => self::mark_twins( $pictures, $looks, $own ),
-			'to_shopee' => $write,
-			'to_woo'    => $write && ! $bundle,
-			'texts'     => [
+		$data     = [
+			'products' => array_column( $products, 'id' ),
+			'limits'   => $limits,
+			'ratio'    => $shopee['ratio'],
+			'looks'    => PictureLooks::VERSION,
+			'sharp'    => $sharp,
+			'pictures' => $pictures,
+			'texts'    => [
 				'shopee' => [
 					'on'    => self::DIFFER === $state['text'] && $enough,
 					'value' => $text,
@@ -322,23 +416,56 @@ final class ContentSync {
 					'value' => $html,
 				],
 			],
-			'names'     => [
+			'names'    => [
 				'shopee' => $shopee['name'],
 				'woo'    => $main['name'],
 			],
-			'video'     => [
+			'video'    => [
 				'choices'   => $videos,
 				'id'        => (int) ( $usable[0]['id'] ?? $videos[0]['id'] ?? 0 ),
 				'to_shopee' => 'woo' === $state['video'] && $usable,
-				'to_woo'    => 'shopee' === $state['video'] && ! $bundle,
+				'to_woo'    => 'shopee' === $state['video'] && ! $bundle && ! $shopee['wide'],
 			],
-			'state'     => $state,
-			'current'   => [
+			'state'    => $state,
+			'current'  => [
 				'shopee' => $shopee,
 				'woo'    => $main,
 			],
-			'now'       => self::prints( $shopee, $main ),
+			'now'      => self::prints( $shopee, $main ),
 		];
+		$data     = self::lead( $data, $lead );
+		if ( ! $sure || self::SAME === $state['images'] || self::unread( $data['pictures'] ) ) { // Chưa đọc được ảnh nào thì chưa chắc có trùng không: để người quản trị tự chọn.
+			$data['to_shopee'] = false;
+			$data['to_woo']    = false;
+		}
+		return $data;
+	}
+
+	/**
+	 * Use the pictures of one side for both, or those of both together.
+	 *
+	 * @param array<string,mixed> $data Draft data.
+	 * @param string              $lead shopee, woo or both.
+	 * @return array<string,mixed> Order, ticks, and which side is written.
+	 */
+	public static function lead( array $data, string $lead ): array {
+		$wide              = (bool) ( $data['current']['shopee']['wide'] ?? [] );
+		$data['lead']      = $lead;
+		$data['pictures']  = self::arrange( $data['pictures'], 'both' === $lead ? ( $data['sharp'] ?? 'woo' ) : $lead );
+		$data['to_shopee'] = 'both' === $lead || ( 'woo' === $lead && ! $wide );
+		$data['to_woo']    = 'woo' !== $lead && ! $wide && count( $data['products'] ) < 2;
+		$seen              = [];
+		foreach ( $data['pictures'] as $i => &$picture ) {
+			$group           = $picture['group'] ?? 'i' . $i;
+			$there           = 'both' === $lead || ( 'woo' === $lead ? $picture['id'] > 0 : '' !== $picture['image'] );
+			$picture['twin'] = isset( $seen[ $group ] );
+			$picture['on']   = $there && ! $picture['twin'];
+			if ( $there ) {
+				$seen[ $group ] = true;
+			}
+		}
+		unset( $picture );
+		return $data;
 	}
 
 	/**
@@ -347,7 +474,7 @@ final class ContentSync {
 	 * @param int|null                  $there Place on Shopee.
 	 * @param array<string,mixed>       $own   Look of the file.
 	 * @param array<string,mixed>       $look  Look of the picture on Shopee.
-	 * @return array{id:int,image:string,url:string,woo_at:?int,shopee_at:?int,w:int,h:int,sw:int,sh:int,on:bool,twin:bool,sent:bool}
+	 * @return array{id:int,image:string,url:string,woo_at:?int,shopee_at:?int,w:int,h:int,sw:int,sh:int,on:bool,twin:bool,sent:bool,frame:bool}
 	 */
 	private static function entry( int $id, ?array $image, ?int $here, ?int $there, array $own, array $look ): array {
 		return [
@@ -363,6 +490,7 @@ final class ContentSync {
 			'on'        => true,
 			'twin'      => false,
 			'sent'      => false,
+			'frame'     => false,
 		];
 	}
 
@@ -399,26 +527,27 @@ final class ContentSync {
 	}
 
 	/**
-	 * The same picture twice on one side: only the first one stays ticked.
+	 * Give the same number to all pictures of one photo, so that only one of them is used.
 	 *
 	 * @param array<int,array<string,mixed>>    $pictures Pictures.
 	 * @param array<string,array<string,mixed>> $looks    PictureLooks::shopee().
 	 * @param array<int,array<string,mixed>>    $own      PictureLooks::woo().
-	 * @return array<int,array<string,mixed>>
+	 * @param callable                          $match    PictureLooks::same().
+	 * @return array<int,array<string,mixed>> With group.
 	 */
-	private static function mark_twins( array $pictures, array $looks, array $own ): array {
-		$seen = [];
-		foreach ( $pictures as &$picture ) {
-			$look = $picture['id'] ? ( $own[ $picture['id'] ] ?? [] ) : ( $looks[ $picture['image'] ] ?? [] );
-			foreach ( $look ? $seen : [] as $other ) {
-				if ( null !== PictureLook::apart( $look, $other ) ) {
-					$picture['on']   = false;
-					$picture['twin'] = true;
+	private static function groups( array $pictures, array $looks, array $own, callable $match ): array {
+		$firsts = [];
+		foreach ( $pictures as $i => &$picture ) { // Ảnh website đứng trước, nên bên đưa vào so trước luôn là ảnh Shopee nếu có.
+			$picture['group'] = $i;
+			$look             = $picture['id'] ? ( $own[ $picture['id'] ] ?? [] ) : ( $looks[ $picture['image'] ] ?? [] );
+			foreach ( $look ? $firsts : [] as $group => $first ) {
+				if ( $match( $look, $first ) ) {
+					$picture['group'] = $group;
 					break;
 				}
 			}
-			if ( $look && ! $picture['twin'] ) {
-				$seen[] = $look;
+			if ( $look && $i === $picture['group'] ) {
+				$firsts[ $i ] = $look;
 			}
 		}
 		unset( $picture );
@@ -497,8 +626,9 @@ final class ContentSync {
 			$list = [];
 			foreach ( $data['pictures'] as $picture ) {
 				if ( $picture['on'] ) {
-					$better = $picture['id'] && '' !== $picture['image'] && Picture::TINY === Picture::grade( $picture['w'], $picture['h'] ) && $picture['sw'] >= self::SHARPER * $picture['w']; // Ảnh web quá nhỏ mà Shopee có bản lớn hơn.
-					$list[] = $picture['id'] && ! $better ? [ 'id' => $picture['id'] ] : [
+					$better = Picture::TINY === Picture::grade( $picture['w'], $picture['h'] ) && $picture['sw'] >= self::SHARPER * $picture['w']; // Ảnh web quá nhỏ mà Shopee có bản lớn hơn.
+					$theirs = '' !== $picture['image'] && ( $better || self::version( $data, $picture, 'shopee' ) );
+					$list[] = $picture['id'] && ! $theirs ? [ 'id' => $picture['id'] ] : [
 						'url'   => $picture['url'],
 						'image' => $picture['image'],
 					];
@@ -557,13 +687,26 @@ final class ContentSync {
 				continue;
 			}
 			$fits = $picture['id'] && Picture::TINY !== Picture::grade( $picture['w'], $picture['h'], $data['ratio'] );
-			if ( '' !== $picture['image'] && ! ( $fits && self::sharper( $picture, $data['ratio'] ) ) ) {
+			$ours = $fits && ( self::version( $data, $picture, 'woo' ) || ( empty( $picture['frame'] ) && self::sharper( $picture, $data['ratio'] ) ) );
+			if ( '' !== $picture['image'] && ! $ours ) {
 				$out[] = [ 'image' => $picture['image'] ];
 			} elseif ( $fits ) {
 				$out[] = [ 'id' => $picture['id'] ];
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Does the other side get this side's version of a photo that is framed on one side only? With the sets of both sides
+	 * put together, each keeps its own.
+	 *
+	 * @param array<string,mixed> $data    Draft data.
+	 * @param array<string,mixed> $picture One of its pictures.
+	 * @param string              $side    shopee|woo.
+	 */
+	private static function version( array $data, array $picture, string $side ): bool {
+		return ! empty( $picture['frame'] ) && $side === $data['lead'];
 	}
 
 	/**
@@ -595,6 +738,37 @@ final class ContentSync {
 	}
 
 	/**
+	 * What each side has now and will not have any more.
+	 *
+	 * @param array<string,mixed> $data  Draft data.
+	 * @param array<string,mixed> $wants wants().
+	 * @return string[]
+	 */
+	private static function losses( array $data, array $wants ): array {
+		$out = [];
+		foreach ( [
+			'shopee' => [ 'Shopee', 'image', 'id', array_column( $data['current']['shopee']['images'], 'image' ), 'website' ],
+			'woo'    => [ 'Website', 'id', 'image', $data['current']['woo']['images'], 'Shopee' ],
+		] as $side => [ $name, $key, $other, $now, $from ] ) {
+			$list = $wants[ $side . '_images' ] ?? null;
+			if ( ! $list ) {
+				continue;
+			}
+			$gone = array_diff( $now, array_column( $list, $key ) );
+			$new  = array_column( $list, $other );
+			$swap = 0;
+			foreach ( $data['pictures'] as $picture ) {
+				$swap += $picture['on'] && in_array( $picture[ $key ], $gone, true ) && in_array( $picture[ $other ], $new, true ) ? 1 : 0;
+			}
+			$does = array_filter( [ $swap ? 'thay ' . $swap . ' ảnh bằng bản của ' . $from : '', count( $gone ) > $swap ? 'bỏ ' . ( count( $gone ) - $swap ) . ' ảnh đang có' : '' ] );
+			if ( $does ) {
+				$out[] = $name . ' sẽ ' . implode( ' và ', $does ) . '. Khôi phục lại được sau khi ghi.';
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * @param array<string,mixed> $data Draft data.
 	 * @return array<int,array{level:string,text:string}> Level bad = must not be written.
 	 */
@@ -606,13 +780,26 @@ final class ContentSync {
 		$bad    = [];
 		$warn   = [];
 		$info   = [];
+		$wide   = (array) ( $shopee['wide'] ?? [] );
 		$ticked = array_values( array_filter( array_column( $data['pictures'], 'on' ) ) );
+		if ( PictureLooks::VERSION !== ( $data['looks'] ?? 0 ) ) {
+			$bad[] = 'Bản so sánh này nhận diện ảnh theo cách cũ, có thể nhầm ảnh. Bấm So lại từ đầu.';
+		}
+		if ( $wide ) {
+			$warn[] = 'Bài Shopee này bán cả ' . implode( ', ', $wide ) . ', còn "' . $woo['name'] . '" trên website thì không. Đừng đưa ảnh và bài của các loại đó vào sản phẩm này. Ghép SKU từng phân loại trước, ở Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn, rồi bấm So lại từ đầu.';
+		}
 		if ( ( $data['to_shopee'] || $data['to_woo'] ) && ! $ticked ) {
 			$bad[] = 'Chưa đánh dấu ảnh nào.';
 		}
 		$unread = self::unread( $data['pictures'] );
 		if ( $unread ) {
 			$warn[] = 'Chưa đọc được ' . $unread . ' ảnh nên không biết có trùng với ảnh khác không. Bấm So lại từ đầu; nếu vẫn vậy thì tự bỏ dấu các ảnh trùng trước khi ghi.';
+		}
+		foreach ( self::losses( $data, $wants ) as $text ) {
+			$warn[] = $text;
+		}
+		if ( ! empty( $data['state']['framed'] ) && array_filter( array_column( $wants['woo_images'] ?? [], 'url' ) ) ) {
+			$warn[] = 'Ảnh lấy từ Shopee có khung, logo hoặc chữ chèn. Google Mua sắm không nhận ảnh như vậy: nếu website đang chạy Google Mua sắm thì nên để website giữ ảnh gốc.';
 		}
 		if ( $data['to_shopee'] && $ticked ) {
 			$list = self::for_shopee( $data );
