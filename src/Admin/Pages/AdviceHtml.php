@@ -73,6 +73,11 @@ final class AdviceHtml {
 		return '' !== $html ? '<details class="opl-proof"><summary>Căn cứ</summary>' . $html . '</details>' : '';
 	}
 
+	/** The first letter in upper case. */
+	public static function first_up( string $text ): string {
+		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
+	}
+
 	/** Badge of how sure the AI is. */
 	public static function confidence( string $level ): string {
 		$known = AdsFit::CONFIDENCE[ $level ] ?? null;

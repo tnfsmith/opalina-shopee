@@ -89,7 +89,7 @@ final class AdsEvidence {
 	const FREE = [ 'months', 'weekdays', 'sale_days', 'hours', 'lines', 'weeks', 'trends' ];
 
 	/** Các kỳ số liệu quảng cáo: ở đó "orders" là đơn từ quảng cáo, ngoài đó chỉ là số đơn. */
-	const AD_PERIODS = [ 'd7', 'd28', 'closed14', 'd90', 'all', 'ads_28', 'ads_90', 'ads_all', 'ads_old', 'weeks', 'inside', 'outside', 'lifetime', 'phases' ];
+	const AD_PERIODS = [ 'd7', 'd28', 'closed14', 'd90', 'since', 'all', 'ads_28', 'ads_90', 'ads_all', 'ads_old', 'weeks', 'inside', 'outside', 'lifetime', 'phases' ];
 
 	/** Tên của một con số khi không nằm trong kỳ số liệu quảng cáo. */
 	const PLAIN_NAMES = [
@@ -125,6 +125,10 @@ final class AdsEvidence {
 		'days_since_change'          => [ 'số ngày từ lần đổi gần nhất', '' ],
 		'new_settings_days'          => [ 'số ngày chạy với cài đặt mới', '' ],
 		'restarted_days'             => [ 'số ngày từ lúc chạy lại', '' ],
+		'trial_days'                 => [ 'số ngày từ lần đầu đổi cài đặt', '' ],
+		'trial_changes'              => [ 'số lần đổi cài đặt', '' ],
+		'settings_since'             => [ 'cài đặt hiện nay chạy từ ngày', '' ],
+		'changed_at_rest'            => [ 'đổi cài đặt lúc tạm dừng', '' ],
 		'd7_budget'                  => [ 'ngân sách 7 ngày qua cộng lại', '₫' ],
 		'shop_orders'                => [ 'đơn cả shop', '' ],
 		'shop_revenue'               => [ 'doanh số cả shop', '₫' ],
@@ -158,7 +162,6 @@ final class AdsEvidence {
 		'budget_max'                 => [ 'ngân sách cao nhất mỗi chiến dịch', '₫' ],
 		'day_cap'                    => [ 'trần chi mỗi ngày', '₫' ],
 		'month_cap'                  => [ 'trần chi mỗi tháng', '₫' ],
-		'rule_verdict'               => [ 'nhận định theo quy tắc', '' ],
 		'profit_unknown'             => [ 'chưa tính được lãi vì', '' ],
 		'low'                        => [ 'mức thấp', '' ],
 		'mid'                        => [ 'mức vừa', '' ],
@@ -221,6 +224,14 @@ final class AdsEvidence {
 		'same_product_percent'       => [ 'phần doanh số là của chính món này', '%' ],
 		'cancel_percent'             => [ 'phần tiền đơn bị hủy', '%' ],
 		'roas_safe'                  => [ 'ROAS mục tiêu an toàn', '' ],
+		'roas_next'                  => [ 'ROAS mục tiêu nên đặt lần này', '' ],
+		'budget_next'                => [ 'ngân sách nên đặt lần này', '₫' ],
+		'target_low'                 => [ 'ROAS mục tiêu thấp hơn mức hòa vốn', '' ],
+		'target_text'                => [ 'ROAS mục tiêu', '' ],
+		'likely_loss'                => [ 'nghiêng về lỗ', '' ],
+		'hold'                       => [ 'chưa thêm tiền vì', '' ],
+		'unfit'                      => [ 'chưa quảng cáo được vì', '' ],
+		'burnt'                      => [ 'tạm dừng khi đã tới mốc dừng khẩn', '' ],
 		'weak_point'                 => [ 'chỗ yếu nhất', '' ],
 		'trend'                      => [ 'chiều hướng', '' ],
 		'ads_order_value'            => [ 'giá trị một đơn từ quảng cáo', '₫' ],

@@ -195,6 +195,8 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-plan__table tr:target td { background: #fffbe6; }
 .opl-plan__why { margin: 6px 0 0; }
 .opl-plan__note { margin: 6px 0 0; padding: 4px 10px; border-left: 3px solid #dba617; background: #fcf9e8; font-size: calc(var(--opl-fs) - 1px); }
+.opl-plan__goal { color: var(--opl-text-2); }
+.opl-plan__table p.opl-bad { margin: 8px 0 0; font-weight: 600; }
 .opl-plan__stop { margin: 8px 0 0; padding: 4px 10px; border-left: 3px solid #dba617; }
 .opl-plan__stop.is-hit { border-left-color: var(--opl-bad, #b32d2e); background: #fcf0f1; }
 .opl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 12px; margin: 10px 0; align-items: start; }
@@ -250,7 +252,10 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-angle__do { padding: 4px 8px; background: #e6f4ea; border-radius: 4px; }
 details.opl-report--detail > summary, details.opl-fits > summary { cursor: pointer; list-style-position: outside; }
 details.opl-report--detail > summary h2, details.opl-fits > summary h2 { display: inline; margin: 0; }
-.opl-verdict__ai { margin: 6px 0 0; }
+.opl-verdict { border-left: 5px solid var(--opl-ok); }
+.opl-shopee .opl-verdict p { max-width: 90ch; margin: 6px 0 0; line-height: 1.6; }
+.opl-stuck { border-left: 5px solid #c3c4c7; }
+.opl-stuck li { margin-bottom: 8px; line-height: 1.6; }
 /* Thanh "Dữ liệu từ Shopee" ở đầu trang: số mới tới lúc nào, nút lấy số mới ngay tại trang. */
 .opl-syncbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 8px 0 12px; padding: 8px 12px; border: 1px solid #dcdcde; border-left: 4px solid var(--opl-info); border-radius: 6px; background: #f6f9fd; }
 .opl-syncbar__title { font-weight: 600; color: var(--opl-info); }

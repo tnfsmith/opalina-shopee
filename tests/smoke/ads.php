@@ -691,11 +691,12 @@ opl_smoke_has( 'đều bị hủy', $again, 'Nói rõ đơn Shopee ghi đều b�
 opl_smoke_has( 'Món này nay đang có chiến dịch chạy, nên đừng mở thêm.', $again, 'Món đã có chiến dịch thì không khuyên mở thêm' );
 $month  = [ 'from' => Time::format( time() - 27 * DAY_IN_SECONDS, 'Y-m-d' ), 'to' => Time::format( time(), 'Y-m-d' ), 'luc' => 'chay-lai' ];
 $listed = opl_smoke_page( $page, [ 'view' => 'campaigns' ] + $month );
-opl_smoke_has( 'Chạy lại sau lần phân tích, nên lời của bản phân tích đó không còn đúng', $listed, 'Tab Chiến dịch cũng không hiện lời AI cũ' );
+opl_smoke_has( 'Chiến dịch được chạy lại sau lần phân tích. Lời AI viết lúc chiến dịch còn nghỉ nên không dùng nữa', $listed, 'Tab Chiến dịch cũng không hiện lời AI cũ' );
 opl_smoke_has( 'đơn đều bị hủy</span>', $listed, 'Tab Chiến dịch ghi số đơn đều bị hủy' );
 opl_smoke_has( '<td colspan="8" class="opl-campaigns__said"><div><p>', $listed, 'Lời nhận định nằm một dòng riêng rộng cả bảng' );
 opl_smoke_is( false, strpos( $listed, '<th>Nhận định</th>' ), 'Nhận định không còn chen vào giữa các cột số' );
-opl_smoke_has( 'đơn của món này đều bị hủy. Nên dừng', $listed, 'Nhận định ở tab Chiến dịch khớp với tab Đề xuất, không bảo để yên 7 ngày' );
+opl_smoke_has( esc_html( $bow['check']['result_text'] ), $listed, 'Tab Chiến dịch kết luận bằng đúng câu của tab Đề xuất' );
+opl_smoke_has( esc_html( $bow['check']['result_text'] ), $again, 'Tab Đề xuất cũng câu đó' );
 opl_smoke_has( 'đơn đều bị hủy</span>', opl_smoke_page( $page, [ 'view' => 'campaign', 'id' => '23' ] + $month ), 'Trang chiến dịch ghi số đơn đều bị hủy' );
 opl_smoke_has( 'đơn đều bị hủy</span>', opl_smoke_page( $page, [ 'view' => 'products' ] + $month ), 'Tab Sản phẩm ghi số đơn đều bị hủy' );
 // Như shop thật 22/12: đã nghỉ hơn bốn tuần nên mấy tuần nay không có lượt xem nào, chỉ số trước đó mới nói lên điều gì.
@@ -705,7 +706,7 @@ $wpdb->query( $wpdb->prepare( "DELETE FROM {$prefix}ads_daily WHERE campaign_id 
 $bow = AdsAdvisor::dossier( $plugin )->build()['campaigns'][23];
 opl_smoke_is( [ true, 2, 'lỗ', [ 'stop', 'fix' ], false ], [ $bow['same_settings'] ?? false, $bow['restarted_days'] ?? -1, $bow['check']['result'], $bow['check']['verdicts'], isset( $bow['check']['budget_used_percent'] ) ], 'Chạy lại y như cũ sau khi nghỉ lâu: vẫn là lỗ, không có "Chờ số", không bảo ít người thấy' );
 $same = opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'cai-dat-cu' ] + $month );
-opl_smoke_has( 'Chạy lại 2 ngày với cài đặt cũ, mà cài đặt đó lỗ: 90 ngày qua tiêu ', $same, 'Tab Chiến dịch không bảo để yên 7 ngày khi cài đặt cũ đã lỗ' );
+opl_smoke_has( 'Chiến dịch chạy lại với đúng cài đặt cũ, nên kết luận này vẫn dùng được.', $same, 'Tab Chiến dịch không bảo để yên khi cài đặt cũ đã lỗ' );
 opl_smoke_has( 'Chiến dịch chạy lại với đúng cài đặt cũ, nên kết luận này vẫn dùng được.', opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'cai-dat-cu' ] ), 'Tab Đề xuất nói vì sao vẫn kết luận được' );
 // Cùng lúc mở lại thì đổi luôn ROAS mục tiêu: được chạy thử, nhưng phải nói cài đặt cũ đã lỗ.
 $wpdb->insert( $prefix . 'ads_changes', [ 'shop_id' => $shop_id, 'campaign_id' => 23, 'changed_at' => time() - 2 * DAY_IN_SECONDS, 'field' => 'roas_target', 'old_value' => '1', 'new_value' => '9' ] );
@@ -715,7 +716,7 @@ $fresh = AdsAdvisor::dossier( $plugin )->build();
 $bow   = $fresh['campaigns'][23];
 opl_smoke_is( [], $unnamed( $fresh ), 'Khóa mới của cài đặt mới cũng có tên tiếng Việt' );
 opl_smoke_is( [ false, 2, 'lỗ', [ 'wait', 'stop', 'fix' ], true, false ], [ isset( $bow['same_settings'] ), $bow['new_settings_days'] ?? -1, $bow['check']['result'], $bow['check']['verdicts'], ( $bow['check']['stop_spend'] ?? 0 ) > 0, isset( $bow['check']['stop_hit'] ) ], 'Cài đặt mới thì được chạy thử tới mốc dừng khẩn' );
-opl_smoke_has( 'Chạy lại với cài đặt mới được 2 ngày. Để yên đủ 7 ngày rồi hãy chỉnh. Cài đặt cũ thì lỗ: 90 ngày qua tiêu ', opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'cai-dat-moi' ] + $month ), 'Tab Chiến dịch vẫn nói cài đặt cũ đã lỗ' );
+opl_smoke_has( 'Đây là kết quả của cài đặt cũ; cài đặt mới chạy được 2 ngày, chưa đủ để biết có khá hơn không.', opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'cai-dat-moi' ] + $month ), 'Tab Chiến dịch vẫn nói cài đặt cũ đã lỗ' );
 $tried = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'cai-dat-moi' ] );
 opl_smoke_has( 'Đây là kết quả của cài đặt cũ; cài đặt mới chạy được 2 ngày, chưa đủ để biết có khá hơn không.', $tried, 'Tab Đề xuất nói rõ lỗ là của cài đặt cũ' );
 opl_smoke_has( 'không thêm tiền; tới mốc dừng khẩn thì dừng.', $tried, 'Chờ số thì không thêm tiền và có mốc dừng' );
@@ -734,6 +735,43 @@ $wpdb->delete( $prefix . 'models', [ 'item_id' => 2003 ] );
 $wpdb->delete( $prefix . 'ads_changes', [ 'id' => $reopened ] );
 $wpdb->update( $prefix . 'ads_campaigns', [ 'status' => 'paused' ], [ 'campaign_id' => 23 ] );
 $wpdb->update( $prefix . 'ads_reports', [ 'body' => wp_json_encode( $report['body'], JSON_UNESCAPED_UNICODE ) ], [ 'id' => $report['id'] ] );
+
+// Như Bông Nụ của shop ngày 23/12: sau lần phân tích có người hạ ROAS mục tiêu xuống dưới mức hòa vốn, và Shopee tự nâng ngân sách một chiến dịch khác.
+$even = (float) AdsAdvisor::dossier( $plugin )->build()['campaigns'][24]['check']['roas_break_even'];
+$less = round( 0.9 * $even, 1 );
+$wpdb->update( $prefix . 'ads_campaigns', [ 'roas_target' => $less ], [ 'campaign_id' => 24 ] );
+$wpdb->insert( $prefix . 'ads_changes', [ 'shop_id' => $shop_id, 'campaign_id' => 24, 'changed_at' => time() - 60, 'field' => 'roas_target', 'old_value' => '6', 'new_value' => (string) $less ] );
+$lowered = (int) $wpdb->insert_id;
+$wpdb->update( $prefix . 'ads_campaigns', [ 'budget' => 11000000 ], [ 'campaign_id' => 21 ] );
+$now = AdsAdvisor::dossier( $plugin )->build();
+$low = $now['campaigns'][24]['check'];
+opl_smoke_is( [], $unnamed( $now ), 'Khóa mới của ROAS mục tiêu thấp cũng có tên tiếng Việt' );
+opl_smoke_is( [ true, 'fix', true ], [ $low['target_low'] ?? false, $low['verdicts'][0], ( $low['roas_next'] ?? 0 ) > $even ], 'ROAS mục tiêu dưới hòa vốn thì khuyên nâng ngay, không chờ máy học' );
+$core = AdsAdvisor::dossier( $plugin )->core();
+opl_smoke_is( array_column( $now['campaigns'], 'check' ), array_column( $core['campaigns'], 'check' ), 'Hồ sơ gọn cho tab Chiến dịch kết luận y như hồ sơ đầy đủ' );
+$lower = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'ha-roas' ] );
+opl_smoke_has( 'Có chiến dịch đã được chỉnh sau lần phân tích này', $lower, 'Đầu trang báo cài đặt đã đổi' );
+opl_smoke_has( 'ROAS mục tiêu nay thấp hơn mức hòa vốn', $lower, 'Báo đỏ mục tiêu dưới hòa vốn' );
+opl_smoke_has( 'chạy đúng mục tiêu cũng lỗ. Nên nâng lên ', $lower, 'Nói nên nâng lên bao nhiêu' );
+opl_smoke_has( '<strong>Nâng ROAS mục tiêu:</strong> <a href="#opl-campaign-24">', $lower, 'Lịch việc có việc nâng ROAS mục tiêu làm ngay' );
+opl_smoke_has( 'Sau lần phân tích đã đổi ngân sách 100.000 ₫ → 110.000 ₫', $lower, 'Chỉ đổi ngân sách thì ghi chú, lời AI vẫn dùng' );
+$lower = opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'ha-roas' ] + $month );
+opl_smoke_has( 'chạy đúng mục tiêu cũng lỗ. Nên nâng lên ', $lower, 'Tab Chiến dịch nói cùng một câu' );
+opl_smoke_has( 'chạy đúng mục tiêu cũng lỗ. Nên nâng lên ', opl_smoke_page( $page, [ 'view' => 'campaign', 'id' => '24', 'luc' => 'ha-roas' ] + $month ), 'Trang chiến dịch cũng vậy' );
+$wpdb->update( $prefix . 'ads_campaigns', [ 'roas_target' => 6 ], [ 'campaign_id' => 24 ] );
+$wpdb->update( $prefix . 'ads_campaigns', [ 'budget' => 10000000 ], [ 'campaign_id' => 21 ] );
+$wpdb->delete( $prefix . 'ads_changes', [ 'id' => $lowered ] );
+
+// Như sáng 23/12: bước 3 đứt giữa chừng. Trang phải nói ra và cho bấm chạy lại ngay, không quay vòng "Đang phân tích".
+$state = $plugin->state()->get( 'live', $shop_id, AdsAdvisor::STATE );
+$cut   = [ 'step' => 'plan', 'started_at' => time() - 300, 'ran_at' => time() - 301, 'asked_at' => 0, 'error' => '', 'watched' => true ] + $state;
+$plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, $cut );
+$status = opl_smoke_ajax( 'ads_status', 'ads_status', [] );
+opl_smoke_is( [ false, true ], [ $status['busy'] ?? null, false !== strpos( (string) ( $status['error'] ?? '' ), 'bị ngắt giữa chừng' ) ], 'Bước nền bị ngắt thì trang biết ngay, không đợi 40 phút' );
+$broken = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'buoc-bi-ngat' ] );
+opl_smoke_has( 'data-busy="0"', $broken, 'Nút Phân tích ngay bấm được' );
+opl_smoke_has( 'Lần phân tích gần nhất chưa xong: Bước 3/4', $broken, 'Nói rõ đứt ở bước nào' );
+$plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, $state );
 
 // Như dây trơn của shop: 90 ngày qua chỉ bán được 2 đôi bông tai ngọc trai với giá gần bằng vốn, nay đang bán giá thường.
 $pearl = $wpdb->get_col( "SELECT o.order_sn FROM {$prefix}orders o JOIN {$prefix}order_items i ON i.order_sn = o.order_sn WHERE i.item_id = 2006 AND o.order_status = 'COMPLETED' ORDER BY o.create_time DESC" );
@@ -958,7 +996,7 @@ foreach ( [ 1, 2, 3 ] as $try ) {
 	}
 }
 opl_smoke_is( false, AdsAdvisor::due( $plugin, $noon ), 'Hỏng 3 lần thì đợi hôm sau, không tốn tiền hỏi mãi' );
-opl_smoke_has( 'Lần phân tích gần nhất chưa được', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Trang nói vì sao AI chưa phân tích được' );
+opl_smoke_has( 'Lần phân tích gần nhất chưa xong', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Trang nói vì sao AI chưa phân tích được' );
 $plugin->state()->set( 'live', $shop_id, AdsAdvisor::STATE, $state );
 
 // Bản phân tích của phiên bản trước không có phần chủ lực, đo lường, khách mục tiêu: trang vẫn mở được.

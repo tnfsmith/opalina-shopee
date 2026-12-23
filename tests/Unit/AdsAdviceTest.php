@@ -57,8 +57,8 @@ final class AdsAdviceTest extends TestCase {
 			'limits'    => $limits,
 			'account'   => [ 'daily_budget_of_all_ads' => 300000, 'spent_this_month' => 2000000 ],
 			'campaigns' => [
-				1 => $campaign( [ 'rule_verdict' => 'Có lãi: ROAS 4,12' ] ),
-				2 => $campaign( [ 'name' => 'Bông tai', 'item_id' => 901, 'rule_verdict' => 'Đang lỗ: ROAS 1,10', 'closed14' => [ 'spent' => 892446, 'roas' => 0.59, 'orders' => 1 ] ] ),
+				1 => $campaign( [] ),
+				2 => $campaign( [ 'name' => 'Bông tai', 'item_id' => 901, 'check' => [ 'result' => 'lỗ', 'result_text' => 'ROAS 0,59 với 1 đơn dưới mức hòa vốn.', 'verdicts' => [ 'stop', 'fix' ] ], 'closed14' => [ 'spent' => 892446, 'roas' => 0.59, 'orders' => 1 ] ] ),
 				3 => $campaign( [ 'name' => 'Mặt dây', 'item_id' => 902, 'status' => 'paused', 'days_since_change' => 20 ] ),
 				4 => $campaign( [ 'name' => 'Mới mở', 'item_id' => 903, 'learning' => true, 'bidding' => 'gmv_max_auto', 'roas_target' => null ] ),
 			],
@@ -82,7 +82,7 @@ final class AdsAdviceTest extends TestCase {
 		$this->assertStringContainsString( 'tối đa 20%', self::problem( [ 'action' => 'budget', 'campaign_id' => 1, 'budget' => 125000 ] ) );
 		$this->assertStringContainsString( 'tối đa 20%', self::problem( [ 'action' => 'budget', 'campaign_id' => 1, 'budget' => 70000 ] ) );
 		$this->assertStringContainsString( 'giống ngân sách cũ', self::problem( [ 'action' => 'budget', 'campaign_id' => 1, 'budget' => 100300 ] ) );
-		$this->assertStringContainsString( 'Đang lỗ', self::problem( [ 'action' => 'budget', 'campaign_id' => 2, 'budget' => 120000 ] ), 'Không tăng tiền cho chiến dịch đang lỗ.' );
+		$this->assertStringContainsString( 'đang lỗ', self::problem( [ 'action' => 'budget', 'campaign_id' => 2, 'budget' => 120000 ] ), 'Không tăng tiền cho chiến dịch đang lỗ.' );
 		$this->assertSame( '', self::problem( [ 'action' => 'budget', 'campaign_id' => 2, 'budget' => 80000 ] ), 'Giảm thì được.' );
 		$burnt                                       = self::dossier();
 		$burnt['campaigns'][1]['check']['stop_hit'] = true;
@@ -765,7 +765,7 @@ final class AdsAdviceTest extends TestCase {
 
 	/** Khóa nào plugin đưa vào hồ sơ cũng phải có tên cho người đọc. */
 	public function test_every_key_of_the_dossier_has_a_name(): void {
-		$inner = [ 'do', 'watch', 'check_on', 'text', 'amethyst', 'citrine', 'garnet', 'moissanite', 'topaz', 'best', 'gross', 'group', 'model_name', 'sku', 'rows', 'hash', 'refused' ]; // Chỉ dùng bên trong.
+		$inner = [ 'do', 'watch', 'check_on', 'text', 'amethyst', 'citrine', 'garnet', 'moissanite', 'topaz', 'best', 'gross', 'group', 'model_name', 'sku', 'rows', 'hash', 'refused', 'restart', 'afresh', 'rests', 'first', 'last', 'count' ]; // Chỉ dùng bên trong.
 		foreach ( [ 'AdsDossier', 'AdsLifecycle', 'AdsDiagnosis', 'AdsMarketFacts', 'AdsKeywords', 'ListingAudit', 'AdsCalendar' ] as $class ) {
 			$source = (string) file_get_contents( dirname( __DIR__, 2 ) . '/src/Ads/' . $class . '.php' );
 			preg_match_all( "/^\t{3,}'([a-z][a-z0-9_]*)'\s*=>/m", $source, $keys );

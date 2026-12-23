@@ -82,20 +82,29 @@ final class AdsAdviceView {
 		$this->store->expire( $this->shop_id, 0, time() );
 		$report = $this->store->reports( $this->shop_id )[0] ?? null;
 		$open   = $this->store->with_status( $this->shop_id, [ AdviceRepository::FRESH, AdviceRepository::CHECKING ] );
-		$past   = $this->store->with_status( $this->shop_id, [ AdviceRepository::APPLIED, AdviceRepository::FAILED, AdviceRepository::DISMISSED, AdviceRepository::DONE, AdviceRepository::UNDONE ], 20 );
-		$goods  = $this->ads->products( $this->shop_id, array_values( array_unique( array_filter( array_merge( array_column( $open, 'item_id' ), array_column( $past, 'item_id' ) ) ) ) ) );
+
+		[ $open, $stuck ] = $this->sorted( $open );
+
+		$past  = array_filter(
+			$this->store->with_status( $this->shop_id, [ AdviceRepository::APPLIED, AdviceRepository::FAILED, AdviceRepository::DISMISSED, AdviceRepository::DONE, AdviceRepository::UNDONE, AdviceRepository::EXPIRED ], 40 ),
+			static function ( array $advice ): bool {
+				return AdviceRepository::EXPIRED !== $advice['status'] || '' !== (string) $advice['result']; // Hết hạn vì để lâu thì không cần nhắc.
+			}
+		);
+		$past  = array_slice( $past, 0, 20 );
+		$goods = $this->ads->products( $this->shop_id, array_values( array_unique( array_filter( array_merge( array_column( $open, 'item_id' ), array_column( $stuck, 'item_id' ), array_column( $past, 'item_id' ) ) ) ) ) );
 		if ( ! array_filter( $open, [ self::class, 'waits' ] ) ) {
 			$this->plugin->notifier()->clear( 'ads_advice' );
 		}
 		echo '<div class="opl-advice-view" data-opl-ads="' . esc_attr( wp_create_nonce( 'opl_shopee_ads_status' ) ) . '" data-report="' . (int) ( $report['id'] ?? 0 ) . '">';
 		$this->bar( $report );
 		$this->started( $report ? AdsReport::started( $report['body'], $this->dossier() ) : [] ); // Đang tốn tiền nên báo trước.
+		$this->altered( $report ? AdsReport::altered( $report['body'], $this->dossier() ) : [] );
 		if ( $report && AdsReport::is_outdated( $report['body'] ) ) {
 			echo '<div class="notice notice-warning inline"><p><strong>Bản phân tích này viết theo cách tính cũ.</strong> Từ bản 0.27.1, mức hòa vốn của từng món tính theo tỷ lệ đơn hủy của chính món đó, không lấy tỷ lệ chung của shop, nên nhận định và mốc ROAS trong phần chữ của AI có thể không còn đúng. Các con số plugin tính trên trang đã theo cách mới. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>';
 		} elseif ( $report ) {
 			$this->moved( AdsReport::moved( $report['body'], $this->dossier() ) );
 		}
-		$open = array_values( array_reverse( $open ) ); // Đề xuất đáng làm nhất được ghi trước.
 		$plan = new AdsPlanView( $this->plugin, $this->dossier(), $report ?? [], $open, [ $this, 'prose' ] );
 		$plan->conclusion();
 		$plan->menu();
@@ -106,6 +115,7 @@ final class AdsAdviceView {
 		foreach ( $open as $i => $advice ) {
 			$this->advice( $advice, $goods, $i + 1, count( $open ) );
 		}
+		$this->stuck( $stuck );
 		$plan->audience();
 		$plan->market();
 		$plan->angles();
@@ -114,6 +124,51 @@ final class AdsAdviceView {
 		$this->past( $past, $goods );
 		echo '<p class="opl-muted">Đơn bị hủy, tài khoản nghi đặt để phá và thư soạn sẵn gửi Shopee nằm ở <a href="' . esc_url( Html::url( AdsPage::SLUG, [ 'view' => 'cancels' ] ) ) . '">tab Đơn hủy</a>.</p>';
 		echo '</div>';
+	}
+
+	/**
+	 * Proposals the owner can act on, and those that may not be applied today with the reason. One whose campaign was
+	 * changed since is closed: it would do something else than what it says.
+	 *
+	 * @param array<int,array<string,mixed>> $open Proposals waiting, newest first.
+	 * @return array{0:array<int,array<string,mixed>>,1:array<int,array<string,mixed>>} The most worth doing first; the second have "why_not".
+	 */
+	private function sorted( array $open ): array {
+		$ready = [];
+		$stuck = [];
+		foreach ( array_reverse( $open ) as $advice ) { // Đề xuất đáng làm nhất được ghi trước.
+			$changed = self::waits( $advice ) ? AdviceGuard::outdated( $advice, $this->dossier() ) : [ 'why' => '' ];
+			if ( '' !== $changed['why'] ) {
+				$this->store->decide( (int) $advice['id'], $changed['done'] ? AdviceRepository::DONE : AdviceRepository::EXPIRED, $changed['why'], 0, time() );
+				continue;
+			}
+			$problem = self::waits( $advice ) ? AdviceGuard::again( $advice, $this->dossier() )['problem'] : '';
+			if ( '' !== $problem ) {
+				$stuck[] = [ 'why_not' => $problem ] + $advice;
+			} else {
+				$ready[] = $advice;
+			}
+		}
+		return [ $ready, $stuck ];
+	}
+
+	/**
+	 * Proposals the rules refuse with the numbers of today.
+	 *
+	 * @param array<int,array<string,mixed>> $stuck sorted().
+	 */
+	private function stuck( array $stuck ): void {
+		if ( ! $stuck ) {
+			return;
+		}
+		echo '<div class="opl-card opl-stuck" id="opl-stuck"><h2>Đề xuất chưa làm được hôm nay</h2><p class="opl-muted">Lúc phân tích thì làm được, nhưng theo số hôm nay thì chưa nên. Đề xuất tự hết hạn sau ' . (int) AdviceRepository::FRESH_DAYS . ' ngày.</p><ul class="ul-disc">';
+		foreach ( $stuck as $advice ) {
+			$action = (string) $advice['action'];
+			echo '<li id="opl-advice-' . (int) $advice['id'] . '">' . wp_kses_post( Html::badge( AdviceGuard::ACTIONS[ $action ] ?? $action, 'muted' ) ) . ' <strong>' . esc_html( $this->prose( $advice['body']['title'] ?? '' ) ) . '</strong>: ' . esc_html( (string) $advice['why_not'] ) . ' ';
+			Html::form_start( 'opl_shopee_ads_advice', 'opl-inline' );
+			echo '<input type="hidden" name="id" value="' . (int) $advice['id'] . '"><button type="submit" class="button-link" name="op" value="dismiss">Bỏ qua</button></form></li>';
+		}
+		echo '</ul></div>';
 	}
 
 	/**
@@ -147,7 +202,7 @@ final class AdsAdviceView {
 		if ( $more > 0 ) {
 			$lines[] = 'Và ' . $more . ' mục khác.';
 		}
-		echo '<div class="notice notice-warning inline"><p><strong>Mức hòa vốn đã đổi từ sau lần phân tích này</strong>, vì giá vốn, tiền đóng gói, phí sàn hoặc tỷ lệ hủy đơn đã khác:</p>' . AdviceHtml::lines( $lines ) . '<p>Các con số plugin tính trên trang đã theo mức mới, còn phần chữ của AI vẫn theo mức cũ. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lines() trả HTML đã escape.
+		echo '<div class="notice notice-warning inline"><p><strong>Mức hòa vốn đã đổi từ sau lần phân tích này</strong>, vì giá vốn, tiền đóng gói, phí sàn, giá đang bán hoặc tỷ lệ hủy đơn đã khác:</p>' . AdviceHtml::lines( $lines ) . '<p>Các con số plugin tính trên trang đã theo mức mới, còn phần chữ của AI vẫn theo mức cũ. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lines() trả HTML đã escape.
 	}
 
 	/**
@@ -168,6 +223,23 @@ final class AdsAdviceView {
 		}
 		$more = count( $started ) - self::MAX_MOVED;
 		echo ( $more > 0 ? '<li>' . esc_html( 'Và ' . $more . ' chiến dịch khác.' ) . '</li>' : '' ) . '</ul><p>Nhận định của các chiến dịch này trên trang là plugin tính từ số hôm nay, không phải lời AI viết lúc trước. Nếu shop không tự mở, vào Kênh Người Bán xem những ai đang có quyền quản lý quảng cáo. Bấm <strong>Phân tích ngay</strong> ở trên để AI xét lại.</p></div>';
+	}
+
+	/**
+	 * Campaigns set otherwise after the analysis, not as it said: the AI wrote about settings that are gone.
+	 *
+	 * @param array<int,array{campaign_id:int,name:string,what:string[],low:bool}> $altered AdsReport::altered().
+	 */
+	private function altered( array $altered ): void {
+		if ( ! $altered ) {
+			return;
+		}
+		echo '<div class="notice notice-warning inline"><p><strong>Có chiến dịch đã được chỉnh sau lần phân tích này:</strong></p><ul class="ul-disc">';
+		foreach ( array_slice( $altered, 0, self::MAX_MOVED ) as $row ) {
+			echo '<li><a href="#opl-campaign-' . (int) $row['campaign_id'] . '">' . esc_html( $row['name'] ) . '</a>: ' . esc_html( implode( ', ', $row['what'] ) ) . '.' . ( $row['low'] ? ' <strong class="opl-bad">ROAS mục tiêu nay thấp hơn mức hòa vốn.</strong>' : '' ) . '</li>';
+		}
+		$more = count( $altered ) - self::MAX_MOVED;
+		echo ( $more > 0 ? '<li>' . esc_html( 'Và ' . $more . ' chiến dịch khác.' ) . '</li>' : '' ) . '</ul><p>Lời AI viết trước khi đổi nên không dùng nữa; nhận định của các chiến dịch này trên trang là plugin tính từ số hôm nay. Mỗi lần đổi ROAS mục tiêu là máy học lại từ đầu, nên đừng đổi liên tục. Nếu shop không tự chỉnh, vào Kênh Người Bán xem những ai đang có quyền quản lý quảng cáo.</p></div>';
 	}
 
 	/**
@@ -214,7 +286,8 @@ final class AdsAdviceView {
 			$this->web_status( $now );
 			echo '</details>';
 		}
-		echo '<p class="opl-bad opl-ai-bar__error"' . ( ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ? '>Lần phân tích gần nhất chưa được: ' . esc_html( (string) $state['error'] ) : ' hidden>' ) . '</p></div>';
+		$error = ! empty( $state['error'] ) && ( ! $report || (int) ( $state['ended_at'] ?? 0 ) >= $report['created_at'] ) ? (string) $state['error'] : AdsAdvisor::broken( $this->plugin, $state, $now );
+		echo '<p class="opl-bad opl-ai-bar__error"' . ( '' !== $error ? '>Lần phân tích gần nhất chưa xong: ' . esc_html( $error ) : ' hidden>' ) . '</p></div>';
 	}
 
 	/**
@@ -334,7 +407,7 @@ final class AdsAdviceView {
 			$what   = array_filter(
 				[
 					mb_strimwidth( (string) ( $body['name'] ?? '' ), 0, 80, '…' ),
-					AdviceGuard::NOTE === $action ? '' : self::first_up( AdsWriter::describe( $action, $body ) ),
+					AdviceGuard::NOTE === $action ? '' : AdviceHtml::first_up( AdsWriter::describe( $action, $body ) ),
 				]
 			);
 			echo '<li class="opl-todo__item opl-todo__item--' . esc_attr( $tone ) . '">' . Html::thumb( $goods[ $advice['item_id'] ]['image_url'] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::thumb trả HTML đã escape.
@@ -344,10 +417,6 @@ final class AdsAdviceView {
 			echo '</li>';
 		}
 		echo '</ol>';
-	}
-
-	private static function first_up( string $text ): string {
-		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
 	}
 
 	/**

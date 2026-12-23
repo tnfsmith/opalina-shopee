@@ -19,6 +19,7 @@ use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Support\Time;
+use Opalina\ShopeeSync\Sync\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -63,6 +64,9 @@ final class AdsAdvisor {
 	/** Bớt dần khi hồ sơ dài hơn context: số sản phẩm giữ lại. */
 	const PRODUCT_STEPS = [ 40, 25, 12 ];
 
+	/** @var bool Đang ở giữa một bước: PHP dừng lúc này thì phải ghi lại. */
+	private static $open = false;
+
 	/** The dossier of the shop the reports are about. */
 	public static function dossier( Plugin $plugin, ?int $now = null ): AdsDossier {
 		$shop_id = $plugin->report_shop_id();
@@ -85,14 +89,41 @@ final class AdsAdvisor {
 	 * @param array<string,mixed> $state STATE.
 	 */
 	public static function busy( Plugin $plugin, array $state, int $now ): bool {
-		if ( (int) ( $state['started_at'] ?? 0 ) > $now - self::longest( $plugin ) ) {
-			return true;
-		}
-		if ( '' !== (string) ( $state['step'] ?? '' ) && '' === (string) ( $state['error'] ?? '' ) && (int) ( $state['ran_at'] ?? 0 ) > $now - self::GAP ) {
-			return true;
+		if ( ! empty( $state['started_at'] ) ) {
+			if ( ! self::died( $plugin, $state, $now ) ) {
+				return true;
+			}
+		} elseif ( '' !== (string) ( $state['step'] ?? '' ) && '' === (string) ( $state['error'] ?? '' ) && (int) ( $state['ran_at'] ?? 0 ) > $now - self::GAP ) {
+			return true; // Vừa xong một bước, chờ tác vụ nền làm bước sau.
 		}
 		$asked = (int) ( $state['asked_at'] ?? 0 );
 		return $asked > $now - 300 && max( (int) ( $state['ended_at'] ?? 0 ), (int) ( $state['ran_at'] ?? 0 ) ) < $asked;
+	}
+
+	/**
+	 * Was the step that is marked as running cut off? Its process holds the lock of the job, so a free lock means the
+	 * process is gone; where that cannot be told, the longest time the step may take decides.
+	 *
+	 * @param array<string,mixed> $state STATE, with started_at.
+	 */
+	private static function died( Plugin $plugin, array $state, int $now ): bool {
+		return (int) $state['started_at'] <= $now - self::limit( $plugin, (string) ( $state['step'] ?? '' ) )
+			|| ( ! empty( $state['watched'] ) && $plugin->lock()->is_free( Scheduler::lock_name( Scheduler::H_ADS_ADVICE ) ) );
+	}
+
+	/**
+	 * Why an analysis that was begun is not going on, when nothing recorded an error.
+	 *
+	 * @param array<string,mixed> $state STATE.
+	 * @return string '' when it goes on, is done, or has its own error.
+	 */
+	public static function broken( Plugin $plugin, array $state, int $now ): string {
+		$step = self::progress( $state );
+		if ( '' === $step || '' !== (string) ( $state['error'] ?? '' ) || self::busy( $plugin, $state, $now ) ) {
+			return '';
+		}
+		return $step . ( empty( $state['started_at'] ) ? ': chưa có tác vụ nền nào làm tiếp.' : ': tác vụ nền bị ngắt giữa chừng, thường do website đang cập nhật plugin, khởi động lại hoặc giới hạn thời gian chạy.' )
+			. ' Bấm "Phân tích ngay" để chạy tiếp; các bước đã xong trong ' . ( self::STALE / 3600 ) . ' giờ gần đây không phải làm lại.';
 	}
 
 	/**
@@ -118,7 +149,13 @@ final class AdsAdvisor {
 		$today = Time::format( $now, 'Y-m-d' );
 		$state = $plugin->state()->get( $shop['env'], $shop['shop_id'], self::STATE );
 		$tries = ( $state['try_day'] ?? '' ) === $today ? (int) ( $state['tries'] ?? 0 ) : 0;
-		return ! self::busy( $plugin, $state, $now ) && ( $state['done_day'] ?? '' ) !== $today && $tries < self::TRIES && (int) Time::format( $now, 'G' ) >= self::HOUR
+		if ( $tries >= self::TRIES || self::busy( $plugin, $state, $now ) ) {
+			return false;
+		}
+		if ( max( (int) ( $state['started_at'] ?? 0 ), (int) ( $state['ran_at'] ?? 0 ) ) > $now - self::STALE && '' !== self::broken( $plugin, $state, $now ) ) {
+			return true; // Đứt giữa chừng thì làm tiếp, kể cả lượt do người bấm.
+		}
+		return ( $state['done_day'] ?? '' ) !== $today && (int) Time::format( $now, 'G' ) >= self::HOUR
 			&& ( $plugin->state()->get( $shop['env'], $shop['shop_id'], AdsExtras::STATE )['done_day'] ?? '' ) === $today;
 	}
 
@@ -134,11 +171,12 @@ final class AdsAdvisor {
 		$state = $ctx->state( self::STATE );
 		$work  = get_option( self::WORK . $ctx->shop_id, [] );
 		$step  = (string) ( $state['step'] ?? '' );
-		$fresh = ! isset( self::STEPS[ $step ] ) || ! is_array( $work ) || (int) ( $work['at'] ?? 0 ) < $now - self::STALE || ( 'market' !== $step && empty( $work['dossier'] ) );
+		$fresh = ! isset( self::STEPS[ $step ] ) || ! is_array( $work ) || (int) ( $work['at'] ?? 0 ) < $now - self::STALE || OPL_SHOPEE_VERSION !== ( $work['version'] ?? '' ) || ( 'market' !== $step && empty( $work['dossier'] ) );
 		if ( $fresh ) {
 			$step = 'market';
 			$work = [
 				'at'      => $now,
+				'version' => OPL_SHOPEE_VERSION, // Bản mới có thể đổi cấu trúc hồ sơ và câu trả lời.
 				'answer'  => [],
 				'notes'   => [],
 				'seconds' => 0,
@@ -151,7 +189,23 @@ final class AdsAdvisor {
 		$state['step']       = $step;
 		$state['error']      = '';
 		$state['started_at'] = $now;
+		$state['watched']    = ! $plugin->lock()->is_free( Scheduler::lock_name( Scheduler::H_ADS_ADVICE ) ) && $plugin->lock()->outlasts( self::limit( $plugin, $step ) );
 		$ctx->save_state( self::STATE, $state );
+		self::$open = true;
+		register_shutdown_function(
+			static function () use ( $ctx, $state ): void {
+				if ( ! self::$open ) {
+					return;
+				}
+				$last                = (string) ( ( error_get_last() ?? [] )['message'] ?? '' );
+				$state['error']      = self::progress( $state ) . ' bị PHP dừng giữa chừng' . ( '' === $last ? '' : ': ' . mb_substr( (string) strtok( $last, "\n" ), 0, 200 ) ) . '. Bấm "Phân tích ngay" để chạy tiếp.';
+				$state['started_at'] = 0;
+				$state['ran_at']     = time();
+				$state['ended_at']   = time();
+				$ctx->save_state( self::STATE, $state );
+				$ctx->log->error( 'ads', 'AI chưa phân tích xong quảng cáo. ' . $state['error'] );
+			}
+		);
 		try {
 			$work = self::step( $plugin, $step, $work, $now );
 			$next = (string) ( array_keys( self::STEPS )[ (int) array_search( $step, array_keys( self::STEPS ), true ) + 1 ] ?? '' );
@@ -173,6 +227,7 @@ final class AdsAdvisor {
 			$state['error'] = 'Lỗi trong plugin, xem Nhật ký.';
 			$ctx->log->error( 'ads', 'Phân tích quảng cáo lỗi: ' . $e->getMessage(), [ 'at' => basename( $e->getFile() ) . ':' . $e->getLine() ] );
 		}
+		self::$open          = false;
 		$state['started_at'] = 0;
 		$state['ran_at']     = time();
 		$done                = '' === $state['step'] || '' !== $state['error'];
@@ -281,9 +336,19 @@ final class AdsAdvisor {
 		return $dossier;
 	}
 
-	/** Seconds the AI may need: the web search and the research, then the gateway asked up to three times. */
+	/** Seconds the longest step may take. */
 	public static function longest( Plugin $plugin ): int {
-		return AdsMarket::SECONDS + AdsResearch::wait( $plugin ) + 3 * ( self::MORE_SECONDS + AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() )->timeout() );
+		return self::limit( $plugin, 'market' );
+	}
+
+	/**
+	 * Seconds one step may take: the model asked once, or twice when a proxy may cut an answer that is not streamed;
+	 * the first step searches the web before that.
+	 */
+	public static function limit( Plugin $plugin, string $step ): int {
+		$budget = AiConfig::budget( $plugin->ai()->model(), $plugin->ai()->context(), $plugin->ai()->reasoning() );
+		$asked  = ( in_array( $budget->effort(), AiClient::STREAMED, true ) ? 1 : 2 ) * ( self::MORE_SECONDS + $budget->timeout() );
+		return $asked + 90 + ( 'market' === $step ? AdsMarket::SECONDS + AdsResearch::wait( $plugin ) : 0 );
 	}
 
 	/** Tell the owner the analysis is ready; an email only when there is something to decide. */
@@ -405,7 +470,7 @@ final class AdsAdvisor {
 			return $dossier;
 		}
 		foreach ( (array) $dossier['campaigns'] as $id => $campaign ) {
-			$dossier['campaigns'][ $id ] = array_diff_key( $campaign, array_flip( [ 'weeks', 'phases', 'changes', 'lifetime', 'd7', 'd28', 'rule_verdict' ] ) );
+			$dossier['campaigns'][ $id ] = array_diff_key( $campaign, array_flip( [ 'weeks', 'phases', 'changes', 'lifetime', 'd7', 'd28' ] ) );
 		}
 		unset( $dossier['hours'], $dossier['weekdays'] );
 		return $dossier;

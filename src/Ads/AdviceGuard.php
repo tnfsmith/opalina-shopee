@@ -41,9 +41,6 @@ final class AdviceGuard {
 	/** Ngân sách làm tròn tới 1.000 ₫; Shopee chỉ giữ một số lẻ của ROAS. */
 	const BUDGET_STEP = 1000;
 
-	/** Nhận định mà với nó thì không được tiêu thêm tiền. */
-	const LOSING = [ 'Đang lỗ', 'Đốt tiền', 'Không nên chạy' ];
-
 	/**
 	 * Limits the owner set, 0 = none.
 	 *
@@ -75,6 +72,75 @@ final class AdviceGuard {
 			return self::answer( 'Không có loại việc này.' );
 		}
 		return self::CREATE === $action ? self::create( $ask, $dossier ) : self::edit( $action, $ask, $dossier );
+	}
+
+	/**
+	 * check() of a proposal that waited for the owner, as it would be sent today.
+	 *
+	 * @param array<string,mixed> $advice  Row of AdviceRepository.
+	 * @param array<string,mixed> $dossier Dossier of now.
+	 * @return array{problem:string,warnings:string[],old:array<string,mixed>,new:array<string,mixed>}
+	 */
+	public static function again( array $advice, array $dossier ): array {
+		$new = (array) ( $advice['body']['new'] ?? [] );
+		return self::check(
+			[
+				'action'      => $advice['action'],
+				'campaign_id' => $advice['campaign_id'],
+				'item_id'     => $advice['item_id'],
+				'budget'      => $new['budget'] ?? null,
+				'roas'        => $new['roas'] ?? null,
+				'start_date'  => max( (string) ( $new['start_date'] ?? '' ), (string) ( $dossier['date'] ?? '' ) ),
+				'end_date'    => $new['end_date'] ?? '',
+			],
+			$dossier
+		);
+	}
+
+	/**
+	 * Did the campaign change since this was proposed, so that the owner would approve something else than what they read?
+	 * To pause a campaign is right whatever its settings are; a new ROAS goal does not depend on the budget.
+	 *
+	 * @param array<string,mixed> $advice  Row of AdviceRepository.
+	 * @param array<string,mixed> $dossier Dossier of now.
+	 * @return array{done:bool,why:string} why '' = nothing changed; done = the campaign already is as proposed.
+	 */
+	public static function outdated( array $advice, array $dossier ): array {
+		$action = (string) $advice['action'];
+		$row    = $dossier['campaigns'][ (int) $advice['campaign_id'] ] ?? null;
+		$old    = (array) ( $advice['body']['old'] ?? [] );
+		$new    = (array) ( $advice['body']['new'] ?? [] );
+		if ( ! in_array( $action, [ self::PAUSE, self::RESUME, self::BUDGET, self::ROAS ], true ) || ! is_array( $row ) ) {
+			return self::since( false, '' ); // Chiến dịch không còn thì check() nói.
+		}
+		$status = (string) ( $row['status'] ?? '' );
+		$budget = (int) ( $row['budget'] ?? 0 );
+		$roas   = (float) ( $row['roas_target'] ?? 0 );
+		if ( $status !== (string) ( $old['status'] ?? '' ) ) {
+			$done = in_array( $action, [ self::PAUSE, self::RESUME ], true ) && $status === (string) ( $new['status'] ?? '' );
+			return self::since( $done, 'chiến dịch ' . AdsEvidence::show( $status ) );
+		}
+		if ( in_array( $action, [ self::RESUME, self::BUDGET ], true ) && abs( $budget - (float) ( $old['budget'] ?? 0 ) ) >= 1 ) {
+			return self::since( self::BUDGET === $action && abs( $budget - (float) ( $new['budget'] ?? 0 ) ) < 1, 'ngân sách đang là ' . AdsEvidence::show( $budget, '₫' ) . ', trước đó ' . AdsEvidence::show( (int) ( $old['budget'] ?? 0 ), '₫' ) );
+		}
+		if ( self::PAUSE !== $action && abs( $roas - (float) ( $old['roas'] ?? 0 ) ) >= 0.06 ) {
+			return self::since( self::ROAS === $action && abs( $roas - (float) ( $new['roas'] ?? 0 ) ) < 0.06, 'ROAS mục tiêu đang là ' . self::goal( $roas ) . ', trước đó ' . self::goal( (float) ( $old['roas'] ?? 0 ) ) );
+		}
+		return self::since( false, '' );
+	}
+
+	/**
+	 * @return array{done:bool,why:string}
+	 */
+	private static function since( bool $done, string $what ): array {
+		return [
+			'done' => $done,
+			'why'  => '' === $what ? '' : ( $done ? 'Đã làm rồi: ' : 'Đã chỉnh sau khi có đề xuất này: ' ) . $what . '.',
+		];
+	}
+
+	private static function goal( float $roas ): string {
+		return $roas > 0 ? AdsEvidence::show( $roas ) : 'tự động';
 	}
 
 	/**
@@ -120,15 +186,26 @@ final class AdviceGuard {
 			return self::resume( $campaign, $old, $dossier );
 		}
 		if ( ! in_array( $old['status'], [ 'ongoing', 'paused' ], true ) ) {
-			return self::answer( 'Chiến dịch đã kết thúc, không chỉnh được nữa.' );
-		}
-		if ( ! empty( $campaign['learning'] ) ) {
-			return self::answer( 'Chiến dịch đang trong ' . AdsVerdict::LEARNING_DAYS . ' ngày học. Chỉnh bây giờ là máy học lại từ đầu.' );
-		}
-		if ( ( $campaign['days_since_change'] ?? self::REST_DAYS ) < self::REST_DAYS ) {
-			return self::answer( 'Mới chỉnh ' . $campaign['days_since_change'] . ' ngày trước. Để yên đủ ' . self::REST_DAYS . ' ngày rồi hãy chỉnh tiếp.' );
+			return self::answer( 'scheduled' === $old['status'] ? 'Chiến dịch đang hẹn giờ, chưa chạy. Chỉnh trong Kênh Marketing.' : 'Chiến dịch đã kết thúc, không chỉnh được nữa.' );
 		}
 		return self::BUDGET === $action ? self::budget( $ask, $campaign, $old, $dossier ) : self::roas( $ask, $campaign, $old, $dossier );
+	}
+
+	/**
+	 * Shopee's advice: leave a campaign alone while it learns, and some days after each change. One that does not run has
+	 * nothing to learn.
+	 *
+	 * @param array<string,mixed> $campaign Campaign.
+	 */
+	private static function unsettled( array $campaign ): string {
+		if ( 'ongoing' !== $campaign['status'] ) {
+			return '';
+		}
+		if ( ! empty( $campaign['learning'] ) ) {
+			return 'Chiến dịch đang trong ' . AdsDiagnosis::LEARNING_DAYS . ' ngày học. Chỉnh bây giờ là máy học lại từ đầu.';
+		}
+		$days = $campaign['days_since_change'] ?? self::REST_DAYS;
+		return $days < self::REST_DAYS ? 'Mới chỉnh ' . ( $days > 0 ? $days . ' ngày trước' : 'hôm nay' ) . '. Để yên đủ ' . self::REST_DAYS . ' ngày rồi hãy chỉnh tiếp.' : '';
 	}
 
 	/**
@@ -141,9 +218,14 @@ final class AdviceGuard {
 		if ( 'paused' !== $old['status'] ) {
 			return self::answer( 'Chiến dịch không đang tạm dừng.' );
 		}
-		$product = $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ] ?? [];
-		$problem = self::unfit( $product );
+		$problem = self::unfit( $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ] ?? [] );
+		if ( '' === $problem && ! empty( $campaign['check']['target_low'] ) ) {
+			$problem = 'ROAS mục tiêu đang đặt thấp hơn mức hòa vốn, chạy lại là lỗ. Nâng ROAS mục tiêu trước.';
+		}
 		$problem = '' !== $problem ? $problem : self::over( (int) $old['budget'], $dossier );
+		if ( '' === $problem && isset( $campaign['check']['verdicts'] ) && ! in_array( 'again', $campaign['check']['verdicts'], true ) ) {
+			$problem = 'Số liệu cho thấy chạy lại như cũ sẽ lỗ. Sửa cài đặt, giá hoặc bài đăng trước.';
+		}
 		return self::answer( $problem, self::unknown_profit( $campaign ), $old, [ 'status' => 'ongoing' ] + $old );
 	}
 
@@ -155,8 +237,12 @@ final class AdviceGuard {
 	 * @return array{problem:string,warnings:string[],old:array<string,mixed>,new:array<string,mixed>}
 	 */
 	private static function budget( array $ask, array $campaign, array $old, array $dossier ): array {
-		$budget = self::round_budget( $ask['budget'] ?? 0 );
-		$before = (int) $old['budget'];
+		$budget  = self::round_budget( $ask['budget'] ?? 0 );
+		$before  = (int) $old['budget'];
+		$problem = self::unsettled( $campaign );
+		if ( '' !== $problem ) {
+			return self::answer( $problem );
+		}
 		if ( $before < 1 ) {
 			return self::answer( 'Chiến dịch này không đặt ngân sách mỗi ngày. Đặt lần đầu trong Kênh Marketing.' );
 		}
@@ -171,17 +257,33 @@ final class AdviceGuard {
 		$hints   = $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ]['shopee_budget'] ?? [];
 		$problem = self::budget_range( $budget, $dossier, (int) ( $hints['min'] ?? 0 ) );
 		if ( '' === $problem && $budget > $before ) {
-			foreach ( self::LOSING as $label ) {
-				if ( 0 === strpos( (string) ( $campaign['rule_verdict'] ?? '' ), $label ) ) {
-					$problem = 'Chiến dịch này "' . $label . '" theo số liệu, không tăng ngân sách.';
-				}
-			}
-			if ( ! empty( $campaign['check']['stop_hit'] ) ) {
-				$problem = 'Chiến dịch này đã tới mốc dừng khẩn, không tăng ngân sách.';
-			}
+			$problem = self::no_more_money( $campaign, $lift );
 			$problem = '' !== $problem || 'ongoing' !== $old['status'] ? $problem : self::over( $budget - $before, $dossier );
 		}
 		return self::answer( $problem, $budget > $before ? self::unknown_profit( $campaign ) : [], $old, [ 'budget' => $budget ] + $old );
+	}
+
+	/**
+	 * May this campaign get more money? Only when the numbers proved that it earns.
+	 *
+	 * @param array<string,mixed> $campaign Campaign with "check".
+	 * @param bool                $lift     Only up to the least Shopee takes.
+	 */
+	private static function no_more_money( array $campaign, bool $lift ): string {
+		$check = (array) ( $campaign['check'] ?? [] );
+		if ( ! empty( $check['stop_hit'] ) || ! empty( $check['burnt'] ) ) {
+			return 'Chiến dịch này đã tới mốc dừng khẩn, không tăng ngân sách.';
+		}
+		if ( AdsDiagnosis::LOSS === ( $check['result'] ?? '' ) ) {
+			return 'Chiến dịch này đang lỗ theo số liệu, không tăng ngân sách.';
+		}
+		if ( ! empty( $check['target_low'] ) ) {
+			return 'ROAS mục tiêu đang thấp hơn mức hòa vốn, không tăng ngân sách. Nâng ROAS mục tiêu trước.';
+		}
+		if ( $lift || ! isset( $check['verdicts'] ) || in_array( 'more', $check['verdicts'], true ) ) {
+			return '';
+		}
+		return ! empty( $check['hold'] ) ? 'Chưa nên tăng ngân sách. ' . $check['hold'] : 'Số liệu chưa chứng minh được là có lãi, chưa tăng ngân sách.';
 	}
 
 	/**
@@ -195,14 +297,26 @@ final class AdviceGuard {
 		if ( 0 !== strpos( (string) ( $campaign['bidding'] ?? '' ), 'gmv_max' ) ) {
 			return self::answer( 'Chiến dịch này đặt giá thầu bằng tay, không có ROAS mục tiêu.' );
 		}
-		$roas = self::round_roas( $ask['roas'] ?? 0 );
-		if ( null !== $old['roas'] && abs( $roas - (float) $old['roas'] ) < 0.05 ) {
+		$roas   = self::round_roas( $ask['roas'] ?? 0 );
+		$before = (float) $old['roas'];
+		$even   = AdsDiagnosis::bar( $campaign, (array) ( $dossier['shop'] ?? [] ) );
+		$safe   = AdsDiagnosis::safe_roas( $even );
+		// Mục tiêu cũ đặt dưới hòa vốn: nâng thẳng lên mức an toàn, không đợi học xong, không đi từng bước 20%.
+		$rescue = $before > 0 && $before < $even && $roas >= $even && $roas <= max( $safe, (float) ( $dossier['limits']['roas_min'] ?? 0 ) ) + 0.05;
+		if ( $before > 0 && abs( $roas - $before ) < 0.05 ) {
 			return self::answer( 'ROAS mục tiêu mới giống mức cũ.' );
 		}
-		if ( null !== $old['roas'] && self::too_far( (float) $old['roas'], $roas, 0.1 ) ) {
+		$problem = $rescue ? '' : self::unsettled( $campaign );
+		if ( '' !== $problem ) {
+			return self::answer( $problem );
+		}
+		if ( ! $rescue && $before > 0 && self::too_far( $before, $roas, 0.1 ) ) {
 			return self::answer( 'Mỗi lần chỉ đổi tối đa ' . self::MAX_CHANGE . '%.' );
 		}
-		$problem = self::roas_range( $roas, AdsDiagnosis::bar( $campaign, (array) ( $dossier['shop'] ?? [] ) ), $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ] ?? [], $dossier );
+		$problem = self::roas_range( $roas, $even, $dossier['products'][ (int) ( $campaign['item_id'] ?? 0 ) ] ?? [], $dossier );
+		if ( '' === $problem && $before > 0 && $roas < $before && $roas < $safe - 0.05 ) {
+			$problem = 'Hạ ROAS mục tiêu xuống ' . AdsEvidence::show( $roas ) . ' là dưới mức an toàn ' . AdsEvidence::show( $safe ) . ': Shopee thường chỉ đạt 80–120% mục tiêu, nên dễ lỗ.';
+		}
 		return self::answer( $problem, self::unknown_profit( $campaign ), $old, [ 'roas' => $roas ] + $old );
 	}
 
@@ -283,9 +397,12 @@ final class AdviceGuard {
 	}
 
 	/**
+	 * Why nothing should be spent on a product now.
+	 *
 	 * @param array<string,mixed> $product Product, [] = unknown.
+	 * @return string '' = nothing against it.
 	 */
-	private static function unfit( array $product ): string {
+	public static function unfit( array $product ): string {
 		if ( false === ( $product['on_sale'] ?? true ) ) {
 			return 'Sản phẩm không còn đăng bán.';
 		}

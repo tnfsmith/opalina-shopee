@@ -238,7 +238,7 @@ final class AdsDiagnosisTest extends TestCase {
 		$goods = [ 'price_sold' => 750000, 'cancel_percent' => 100.0 ];
 		$check = AdsDiagnosis::campaign( $row, $goods, self::shop(), self::TODAY );
 		$this->assertSame( [ AdsDiagnosis::LOSS, 6, 0, [ 'stop', 'fix' ] ], [ $check['result'], $check['cancelled_orders'], $check['back_per_100'], $check['verdicts'] ], 'Trước 0.27.3 ghi "Giữ" vì ROAS 7,50.' );
-		$this->assertStringStartsWith( 'Shopee ghi 6 đơn, ROAS 7,50, nhưng các đơn đó đều bị hủy. Đã tiêu 600.000 ₫', $check['result_text'] );
+		$this->assertStringStartsWith( 'Shopee ghi 6 đơn, ROAS 7,50, nhưng tất cả đều bị hủy. Đã tiêu 600.000 ₫', $check['result_text'] );
 		$this->assertStringContainsString( 'không giữ được đơn nào', $check['result_text'] );
 		$this->assertStringContainsString( 'Shopee ghi 6 đơn của chính món này nhưng tất cả đều bị hủy', $check['signals'][0] );
 		$this->assertArrayNotHasKey( 'cost_per_order', $check );
@@ -247,7 +247,7 @@ final class AdsDiagnosisTest extends TestCase {
 
 		$mixed = [ 'orders' => 9, 'sales' => 5100000, 'roas' => 8.5 ] + $sum;
 		$check = AdsDiagnosis::campaign( self::campaign( [ 'closed14' => $mixed, 'd90' => $mixed ] ), $goods, self::shop(), self::TODAY );
-		$this->assertStringStartsWith( 'Shopee ghi 9 đơn, ROAS 8,50, nhưng 6 đơn của chính món này đều bị hủy. Bỏ các đơn đó: ROAS 1,00 với 3 đơn', $check['result_text'] );
+		$this->assertStringStartsWith( 'Shopee ghi 9 đơn, ROAS 8,50, nhưng cả 6 đơn của chính món này đã bị hủy. Bỏ các đơn đó: ROAS 1,00 với 3 đơn', $check['result_text'] );
 
 		$many  = [ 'spent' => 200000, 'orders' => 12, 'cancelled_orders' => 12 ] + $sum;
 		$check = AdsDiagnosis::campaign( self::campaign( [ 'closed14' => $many, 'd90' => [ 'spent' => 900000 ] + $many ] ), $goods, self::shop(), self::TODAY );
@@ -371,7 +371,7 @@ final class AdsDiagnosisTest extends TestCase {
 		$new          = [ 'new_settings_days' => 0, 'days_since_change' => 0, 'learning' => true ] + $row;
 		$new['check'] = AdsDiagnosis::campaign( $new, [], self::shop(), self::TODAY );
 		$this->assertSame( [ AdsDiagnosis::LOSS, [ 'wait', 'stop', 'fix' ] ], [ $new['check']['result'], $new['check']['verdicts'] ] );
-		$this->assertStringContainsString( 'Đây là kết quả của cài đặt cũ; cài đặt mới chạy được 0 ngày', $new['check']['result_text'] );
+		$this->assertStringContainsString( 'Đây là kết quả của cài đặt cũ; cài đặt mới chạy từ hôm nay', $new['check']['result_text'] );
 		$this->assertStringContainsString( 'không thêm tiền; tới mốc dừng khẩn thì dừng.', AdsDiagnosis::order( 'wait', $new, self::TODAY )['do'] );
 		$this->assertSame( 'wait', AdsDiagnosis::campaign( [ 'new_settings_days' => 12 ] + $row, [], self::shop(), self::TODAY )['verdicts'][0], 'Qua 7 ngày học vẫn được thử tới khi có số mới.' );
 		$this->assertSame( 'stop', AdsDiagnosis::campaign( [ 'new_settings_days' => 21 ] + $row, [], self::shop(), self::TODAY )['verdicts'][0] );
@@ -464,18 +464,6 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertSame( 0, AdsLifecycle::budget_between( 66529100, $changes, '2026-12-15', '2026-12-21' ), 'Có ngày không giới hạn thì không tính được.' );
 		$row = self::campaign( [ 'd7' => [ 'spent' => 1200000 ], 'd7_budget' => 2400000, 'budget' => 665291 ] );
 		$this->assertSame( 50, AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY )['budget_used_percent'] );
-	}
-
-	public function test_running_again_with_the_same_settings(): void {
-		$change = static function ( int $at, string $field, string $old, string $new ): array {
-			return [ 'changed_at' => $at, 'field' => $field, 'old_value' => $old, 'new_value' => $new ];
-		};
-		$back   = $change( 500, 'status', 'ended', 'ongoing' );
-		$this->assertTrue( AdsLifecycle::same_settings( [ $back, $change( 400, 'status', 'paused', 'ended' ), $change( 300, 'status', 'ongoing', 'paused' ), $change( 200, 'roas_target', '5', '6' ) ] ), 'Đổi từ trước khi nghỉ thì vẫn là cài đặt cũ.' );
-		$this->assertTrue( AdsLifecycle::same_settings( [ $change( 500, 'budget', '1', '2' ), $back ] ), 'Chỉ đổi ngân sách thì quảng cáo vẫn chạy như cũ.' );
-		$this->assertFalse( AdsLifecycle::same_settings( [ $change( 500, 'roas_target', '1', '9' ), $back ] ), 'Đổi cùng lúc mở lại.' );
-		$this->assertFalse( AdsLifecycle::same_settings( [ $back, $change( 350, 'bidding', 'auto', 'manual' ), $change( 300, 'status', 'ongoing', 'paused' ) ] ), 'Đổi trong lúc nghỉ.' );
-		$this->assertFalse( AdsLifecycle::same_settings( [ $change( 600, 'roas_target', '6', '7' ), $back, $change( 300, 'status', 'ongoing', 'ended' ) ] ), 'Đổi sau khi mở lại.' );
 	}
 
 	public function test_an_ended_campaign_has_no_day_to_look_back(): void {

@@ -216,7 +216,7 @@ final class AdsActions extends FormHandler {
 			'busy'   => $busy,
 			'step'   => $busy ? AdsAdvisor::progress( $state ) : '',
 			'report' => ( new AdviceRepository() )->latest_report( $this->plugin->report_shop_id() ),
-			'error'  => (string) ( $state['error'] ?? '' ),
+			'error'  => '' !== (string) ( $state['error'] ?? '' ) ? (string) $state['error'] : AdsAdvisor::broken( $this->plugin, $state, $now ),
 			'since'  => max( (int) ( $state['started_at'] ?? 0 ), (int) ( $state['asked_at'] ?? 0 ) ),
 			'now'    => $now,
 		];

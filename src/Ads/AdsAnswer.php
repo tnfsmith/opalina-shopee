@@ -144,19 +144,15 @@ final class AdsAnswer {
 			}
 		}
 		if ( 'actions' === $part ) {
-			$needs = [
-				'stop'  => [ AdviceGuard::PAUSE, 'tạm dừng (pause)' ],
-				'again' => [ AdviceGuard::RESUME, 'chạy lại (resume)' ],
-			];
 			foreach ( self::rows( $answer['campaign_reviews'] ?? null ) as $row ) {
 				$id       = (int) ( is_numeric( $row['campaign_id'] ?? null ) ? $row['campaign_id'] : 0 );
-				$need     = $needs[ AdsReport::verdict( $row['verdict'] ?? '' ) ] ?? null;
 				$campaign = $dossier['campaigns'][ $id ] ?? [];
+				$need     = self::need( AdsReport::verdict( $row['verdict'] ?? '' ), (array) ( $campaign['check'] ?? [] ) );
 				if ( ! $need || '' !== AdviceGuard::check(
 					[
 						'action'      => $need[0],
 						'campaign_id' => $id,
-					],
+					] + $need[2],
 					$dossier
 				)['problem'] || ! in_array( AdsReport::verdict( $row['verdict'] ?? '' ), (array) ( $campaign['check']['verdicts'] ?? [] ), true ) ) {
 					continue;
@@ -171,6 +167,28 @@ final class AdsAnswer {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The proposal that has to come with a verdict: a verdict that asks for a click needs the button.
+	 *
+	 * @param array<string,mixed> $check AdsDiagnosis::campaign().
+	 * @return array{0:string,1:string,2:array<string,float|int>}|null Action, its name, its values.
+	 */
+	private static function need( string $verdict, array $check ): ?array {
+		if ( 'stop' === $verdict ) {
+			return [ AdviceGuard::PAUSE, 'tạm dừng (pause)', [] ];
+		}
+		if ( 'again' === $verdict ) {
+			return [ AdviceGuard::RESUME, 'chạy lại (resume)', [] ];
+		}
+		if ( 'fix' === $verdict && ! empty( $check['target_low'] ) && ! empty( $check['roas_next'] ) ) {
+			return [ AdviceGuard::ROAS, 'đổi ROAS mục tiêu thành ' . AdsEvidence::show( (float) $check['roas_next'] ) . ' (roas)', [ 'roas' => (float) $check['roas_next'] ] ];
+		}
+		if ( 'more' === $verdict && ! empty( $check['budget_next'] ) ) {
+			return [ AdviceGuard::BUDGET, 'tăng ngân sách lên ' . AdsEvidence::show( (int) $check['budget_next'], '₫' ) . ' (budget)', [ 'budget' => (int) $check['budget_next'] ] ];
+		}
+		return null;
 	}
 
 	/**
@@ -358,7 +376,7 @@ final class AdsAnswer {
 			if ( AdviceGuard::RESUME === $action && 'off' === $verdict ) {
 				return [ 'Đề xuất chạy lại, nhưng phần đánh giá lại ghi "Để nghỉ".' ];
 			}
-			if ( in_array( $action, [ AdviceGuard::BUDGET, AdviceGuard::ROAS ], true ) && in_array( $verdict, [ 'wait', 'stop' ], true ) ) {
+			if ( in_array( $action, [ AdviceGuard::BUDGET, AdviceGuard::ROAS ], true ) && in_array( $verdict, [ 'keep', 'wait', 'stop' ], true ) ) {
 				return [ 'Đề xuất chỉnh cài đặt, nhưng phần đánh giá lại ghi "' . AdsReport::VERDICTS[ $verdict ][0] . '".' ];
 			}
 		}
@@ -629,7 +647,7 @@ final class AdsAnswer {
 		};
 		foreach ( [ 'campaigns', 'products' ] as $kind ) {
 			foreach ( (array) ( $scope[ $kind ] ?? [] ) as $row ) {
-				$part = [ $row['check'] ?? [], $row['plan'] ?? [], $row['fit']['points'] ?? [], $row['rule_verdict'] ?? '', $row['name'] ?? '', $row['product'] ?? '', $row['best_options'] ?? [], $row['listing'] ?? [], $row['search'] ?? [], $row['changes'] ?? [], $row['phases'] ?? [] ];
+				$part = [ $row['check'] ?? [], $row['plan'] ?? [], $row['fit']['points'] ?? [], $row['name'] ?? '', $row['product'] ?? '', $row['best_options'] ?? [], $row['listing'] ?? [], $row['search'] ?? [], $row['changes'] ?? [], $row['phases'] ?? [] ];
 				array_walk_recursive( $part, $take );
 			}
 		}
@@ -745,7 +763,7 @@ final class AdsAnswer {
 		$label  = static function ( string $key ) use ( $labels ): string {
 			return $labels[ $key ][0] ?? $key;
 		};
-		$text   = (string) preg_replace( [ '/ \((?:campaign_id|item_id) \d+\)/', '/ \((?:pause|resume|bidding "roas"|run, fix, wait, skip)\)/', '/ trong "evidence"/' ], '', $text );
+		$text   = (string) preg_replace( [ '/ \((?:campaign_id|item_id) \d+\)/', '/ \((?:pause|resume|roas|budget|bidding "roas"|run, fix, wait, skip)\)/', '/ trong "evidence"/' ], '', $text );
 		$text   = (string) preg_replace( '/^campaign_id \d+ /', 'Chiến dịch này ', $text );
 		$text   = (string) preg_replace( '/^item_id \d+ /', 'Sản phẩm này ', $text );
 		$text   = (string) preg_replace( '/^Đường dẫn không có trong hồ sơ: .*$/us', 'Có căn cứ trỏ tới số không tồn tại, đã bỏ.', $text );

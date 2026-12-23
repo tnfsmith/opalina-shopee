@@ -33,12 +33,15 @@ final class AdsAgenda {
 			'campaign' => array_map( 'intval', array_column( $open, 'campaign_id' ) ),
 			'item'     => [],
 			'pause'    => [],
+			'roas'     => [],
 		];
 		foreach ( $open as $advice ) {
 			if ( AdviceGuard::CREATE === ( $advice['action'] ?? '' ) ) {
 				$asked['item'][] = (int) ( $advice['item_id'] ?? 0 );
 			} elseif ( AdviceGuard::PAUSE === ( $advice['action'] ?? '' ) ) {
 				$asked['pause'][] = (int) ( $advice['campaign_id'] ?? 0 );
+			} elseif ( AdviceGuard::ROAS === ( $advice['action'] ?? '' ) ) {
+				$asked['roas'][] = (int) ( $advice['campaign_id'] ?? 0 );
 			}
 		}
 		$burnt = [];
@@ -67,7 +70,10 @@ final class AdsAgenda {
 				$do      = (string) ( $check['result_text'] ?? '' );
 			}
 			// Chỉ đề xuất tạm dừng mới thay được việc "Dừng"; đề xuất khác hay ghi chú thì không.
-			$stop = 'stop' === $verdict && 'ongoing' === $status && ! in_array( $id, $asked['pause'], true );
+			$stop = 'stop' === $verdict && in_array( $status, AdsReport::RUNNING, true ) && ! in_array( $id, $asked['pause'], true );
+			if ( 'ongoing' === $status && 'fix' === $verdict && ! empty( $check['target_low'] ) && ! in_array( $id, $asked['roas'], true ) ) {
+				$now[] = self::job( 'Nâng ROAS mục tiêu', $name, (string) $check['target_text'], $link );
+			}
 			if ( $stop || ( 'again' === $verdict && 'paused' === $status && ! in_array( $id, $asked['campaign'], true ) ) ) {
 				$now[] = self::job( AdsReport::VERDICTS[ $verdict ][0], $name, $do, $link );
 			}

@@ -19,7 +19,6 @@ use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsResearch;
-use Opalina\ShopeeSync\Ads\AdsVerdict;
 use Opalina\ShopeeSync\Ads\AdviceGuard;
 use Opalina\ShopeeSync\Plugin;
 
@@ -86,7 +85,7 @@ final class AdsPlanView {
 		$this->ads       = new AdsRepository();
 		$this->dossier   = $dossier;
 		$this->report    = $report;
-		$this->body      = AdsReport::renewed( (array) ( $report['body'] ?? [] ), $dossier );
+		$this->body      = $report ? AdsReport::renewed( (array) $report['body'], $dossier ) : [ 'campaigns' => AdsReport::by_numbers( $dossier ) ];
 		$this->open      = $open;
 		$this->prose     = $prose;
 		$this->campaigns = $this->ads->campaigns( $this->shop_id );
@@ -373,7 +372,7 @@ final class AdsPlanView {
 		$first = array_flip( AdsReport::URGENT );
 		$order = [];
 		foreach ( $live as $id => $row ) {
-			$review         = $reviews[ $id ] ?? $this->by_numbers( $id );
+			$review         = $reviews[ $id ] ?? [ 'by' => AdsReport::BY_RULE ];
 			$check          = (array) ( $this->dossier['campaigns'][ $id ]['check'] ?? [] );
 			$check          = $check ? $check : (array) ( $review['check'] ?? [] ); // Số đo của hôm nay, không phải của lúc phân tích.
 			$reviews[ $id ] = [ 'check' => $check ] + $review;
@@ -396,25 +395,6 @@ final class AdsPlanView {
 		$this->ended( $old, $reviews );
 		$this->legend();
 		echo '</div>';
-	}
-
-	/**
-	 * A campaign with no report at all: what the numbers alone say today.
-	 *
-	 * @return array<string,mixed>
-	 */
-	private function by_numbers( int $id ): array {
-		$campaign = (array) ( $this->dossier['campaigns'][ $id ] ?? [] );
-		$check    = (array) ( $campaign['check'] ?? [] );
-		$verdict  = (string) ( $check['verdicts'][0] ?? '' );
-		return AdsDiagnosis::order( $verdict, $campaign, (string) $this->dossier['date'] ) + [
-			'campaign_id' => $id,
-			'by'          => AdsReport::BY_RULE,
-			'verdict'     => $verdict,
-			'why'         => (string) ( $check['result_text'] ?? '' ),
-			'note'        => '',
-			'check'       => $check,
-		];
 	}
 
 	/**
@@ -444,11 +424,6 @@ final class AdsPlanView {
 		echo '' !== (string) ( $review['why'] ?? '' ) ? '<p class="opl-plan__why">' . esc_html( $this->say( $review['why'] ) ) . '</p>' : '';
 		echo $this->lead( 'Bài học', $this->say( $review['lesson'] ?? '' ), 'opl-plan__lesson' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lead() trả HTML đã escape.
 		echo '' !== (string) ( $review['note'] ?? '' ) ? '<p class="opl-plan__note">' . esc_html( (string) $review['note'] ) . '</p>' : '';
-		$key = AdsReport::verdict( $review['verdict'] ?? '' );
-		$may = (array) ( $check['verdicts'] ?? [] );
-		if ( '' !== $key && $may && ! in_array( $key, $may, true ) && 'paused' !== $row['status'] ) {
-			echo '<p class="opl-plan__note">' . esc_html( 'Nhận định trên viết theo số lúc phân tích. Theo số hôm nay, plugin tính là "' . AdsReport::VERDICTS[ $may[0] ][0] . '".' ) . '</p>';
-		}
 		foreach ( $this->open as $advice ) {
 			if ( (int) $advice['campaign_id'] === $id ) {
 				echo '<p><a href="#opl-advice-' . (int) $advice['id'] . '">→ Đề xuất chờ duyệt: ' . esc_html( AdviceGuard::ACTIONS[ $advice['action'] ] ?? '' ) . '</a></p>';
@@ -489,7 +464,7 @@ final class AdsPlanView {
 		$pair   = static function ( string $value, string $mark, string $word ): string {
 			return '' === $value ? '' : $value . ( '' !== $mark ? ' (' . $word . ' ' . $mark . ')' : '' );
 		};
-		$out    = '<div class="opl-plan__say">' . ( isset( AdsDiagnosis::RESULTS[ $result ] ) ? Html::badge( mb_strtoupper( mb_substr( $result, 0, 1 ) ) . mb_substr( $result, 1 ), AdsDiagnosis::RESULTS[ $result ] ) : '' ) . ' ' . ( isset( AdsDiagnosis::DATA[ $data ] ) ? Html::badge( 'Số liệu ' . $data, AdsDiagnosis::DATA[ $data ] ) : '' ) . '</div>';
+		$out    = '<div class="opl-plan__say">' . ( isset( AdsDiagnosis::RESULTS[ $result ] ) ? Html::badge( AdviceHtml::first_up( $result ), AdsDiagnosis::RESULTS[ $result ] ) : '' ) . ' ' . ( isset( AdsDiagnosis::DATA[ $data ] ) ? Html::badge( 'Số liệu ' . $data, AdsDiagnosis::DATA[ $data ] ) : '' ) . '</div>';
 		$out   .= self::numbers(
 			[
 				'100 ₫ quảng cáo thu về' => isset( $check['back_per_100'] ) ? ( $known ? '' : 'nhiều nhất ' ) . $show( 'back_per_100', '₫' ) : '',
@@ -497,7 +472,9 @@ final class AdsPlanView {
 				'Chỗ yếu nhất'           => (string) ( $check['weak_point'] ?? '' ),
 			]
 		);
-		$more   = '<p>' . esc_html( (string) ( $check['result_text'] ?? '' ) ) . '</p>';
+		$goal   = '' !== (string) ( $check['target_text'] ?? '' ) ? '<p class="' . ( ! empty( $check['target_low'] ) ? 'opl-bad' : 'opl-plan__goal' ) . '">' . esc_html( (string) $check['target_text'] ) . '</p>' : '';
+		$out   .= ! empty( $check['target_low'] ) ? $goal : ''; // Đặt dưới hòa vốn là đang lỗ từng ngày: nói ngay, không gấp vào trong.
+		$more   = '<p>' . esc_html( (string) ( $check['result_text'] ?? '' ) ) . '</p>' . ( empty( $check['target_low'] ) ? $goal : '' );
 		$more  .= ! empty( $check['missing'] ) ? '<p><strong>Còn thiếu để kết luận chắc:</strong></p>' . AdviceHtml::lines( (array) $check['missing'] ) : '';
 		$more  .= ! empty( $check['signals'] ) ? '<p><strong>So với trung bình của shop:</strong></p>' . AdviceHtml::lines( (array) $check['signals'] ) : '';
 		$more  .= self::numbers(
@@ -540,7 +517,7 @@ final class AdsPlanView {
 				]
 			);
 			$result = (string) ( $check['result'] ?? '' );
-			$said   = AdsPage::seller_campaign( (int) $id ) . ' ' . ( isset( AdsDiagnosis::RESULTS[ $result ] ) ? Html::badge( mb_strtoupper( mb_substr( $result, 0, 1 ) ) . mb_substr( $result, 1 ), AdsDiagnosis::RESULTS[ $result ] ) . ' ' : '' ) . self::who( $review ) . ' ' . AdviceHtml::verdict( (string) ( $review['verdict'] ?? '' ), (string) $row['status'] );
+			$said   = AdsPage::seller_campaign( (int) $id ) . ' ' . ( isset( AdsDiagnosis::RESULTS[ $result ] ) ? Html::badge( AdviceHtml::first_up( $result ), AdsDiagnosis::RESULTS[ $result ] ) . ' ' : '' ) . self::who( $review ) . ' ' . AdviceHtml::verdict( (string) ( $review['verdict'] ?? '' ), (string) $row['status'] );
 			echo '<li id="opl-campaign-' . (int) $id . '"><a href="' . esc_url( $link ) . '">' . esc_html( self::short( (string) $row['name'], 80 ) ) . '</a> ' . $said; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $said là HTML đã escape.
 			echo '' !== $line ? ': ' . esc_html( $this->say( $line ) ) : '';
 			echo '' !== (string) ( $check['result_text'] ?? '' ) ? '<br><span class="opl-muted">' . esc_html( (string) $check['result_text'] ) . '</span>' : '';
@@ -553,7 +530,7 @@ final class AdsPlanView {
 	private function legend(): void {
 		echo '<details class="opl-plan__legend"><summary>Cách đọc bảng này</summary><ul class="ul-disc">';
 		echo '<li><strong>Số liệu đo được</strong> do plugin tính, không dùng AI. "Lỗ" chỉ ghi khi cộng cả sai số do ít đơn mà vẫn dưới mức hòa vốn; "Chưa chắc" là còn lẫn quanh mức hòa vốn; "Chưa rõ" là chưa có giá vốn. "Nhiều nhất" là khi chưa nhập giá vốn, nên số thật còn thấp hơn.</li>';
-		echo '<li><strong>Nhận định</strong>: ' . AdsPage::who_ai() . ' là AI ở bản phân tích mới nhất, chỉ được chọn trong các nhận định số liệu cho phép; ' . AdsPage::who_rule() . ' là plugin tự kết luận khi AI bỏ sót.</li><li><strong>Mốc dừng khẩn</strong> do plugin tính theo số hôm nay: ' . (int) AdsVerdict::BURN . ' lần tiền quảng cáo tối đa cho một đơn. Đếm từ sau đơn gần nhất; đổi ROAS mục tiêu, bật lại hoặc mở lại chiến dịch đã kết thúc thì đếm từ hôm sau. Đơn của chính món đó mà đều bị hủy thì không tính là có đơn. Chiến dịch đã chứng minh có lãi thì không có mốc này.</li><li><strong>Chiến dịch lỗ được chạy lại</strong>: cài đặt y như cũ thì vẫn kết luận là lỗ, không có "Chờ số". Đã đổi ROAS mục tiêu, cách đặt giá hoặc sản phẩm thì được chạy thử, không thêm tiền, tới mốc dừng khẩn thì dừng. Chỉ đổi ngân sách thì vẫn là cài đặt cũ.</li></ul><ul class="opl-plan__meanings">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		echo '<li><strong>Nhận định</strong>: ' . AdsPage::who_ai() . ' là AI ở bản phân tích mới nhất, chỉ được chọn trong các nhận định số liệu cho phép; ' . AdsPage::who_rule() . ' là plugin tự kết luận từ số hôm nay: khi AI bỏ sót, khi cài đặt hoặc trạng thái đã đổi sau lần phân tích, hoặc khi số hôm nay không còn cho phép lời của AI. Tab Chiến dịch ghi đúng nhận định này.</li><li><strong>Mốc dừng khẩn</strong> do plugin tính theo số hôm nay: ' . (int) AdsDiagnosis::BURN . ' lần tiền quảng cáo tối đa cho một đơn. Đếm từ sau đơn gần nhất; bật lại, mở lại chiến dịch đã kết thúc hoặc đổi ROAS mục tiêu thì đếm từ hôm sau. Đang thử cài đặt mới mà đổi tiếp thì vẫn đếm từ lần đổi đầu tiên. Đơn của chính món đó mà đều bị hủy thì không tính là có đơn. Chiến dịch đã chứng minh có lãi thì không có mốc này.</li><li><strong>Chiến dịch lỗ được chạy lại</strong>: cài đặt y như cũ thì vẫn kết luận là lỗ, không có "Chờ số". Đã đổi ROAS mục tiêu, cách đặt giá hoặc sản phẩm thì được chạy thử, không thêm tiền, tới mốc dừng khẩn thì dừng. Chỉ đổi ngân sách thì vẫn là cài đặt cũ. Đợt thử dài nhất ' . (int) AdsDiagnosis::CLOSED_FROM . ' ngày kể từ lần đổi đầu tiên: đổi thêm bao nhiêu lần cũng không được thử lại từ đầu.</li><li><strong>ROAS mục tiêu thấp hơn mức hòa vốn</strong> thì Shopee chạy đúng mục tiêu vẫn lỗ, nên plugin bảo nâng ngay, không đợi học xong.</li></ul><ul class="opl-plan__meanings">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		foreach ( array_keys( AdsReport::VERDICTS ) as $key ) {
 			echo '<li>' . AdsPage::verdict_badge( $key ) . ' ' . esc_html( substr( AdsReport::VERDICT_MEANINGS[ $key ], strpos( AdsReport::VERDICT_MEANINGS[ $key ], ':' ) + 2 ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		}

@@ -34,7 +34,7 @@ final class AdsDossier {
 	const WINDOWS = [
 		'd7'       => [ 7, 1 ],
 		'd28'      => [ 28, 1 ],
-		'closed14' => [ AdsVerdict::CLOSED_FROM, AdsVerdict::CLOSED_TO ],
+		'closed14' => [ AdsDiagnosis::CLOSED_FROM, AdsDiagnosis::CLOSED_TO ],
 		'd90'      => [ 90, 1 ],
 	];
 
@@ -113,10 +113,42 @@ final class AdsDossier {
 		return (int) gmdate( 'N', (int) strtotime( $day . ' 12:00:00 UTC' ) );
 	}
 
+	/** What the products of the shop earn, as this dossier counts it. */
+	public function economics(): ShopEconomics {
+		return $this->economics;
+	}
+
+	/**
+	 * What a conclusion about each campaign is drawn from: the part the pages need.
+	 *
+	 * @return array<string,mixed> date, coverage, limits, account, flagships, shop, campaigns and products.
+	 */
+	public function core(): array {
+		return $this->collect()[0];
+	}
+
 	/**
 	 * @return array<string,mixed> SECTIONS.
 	 */
 	public function build(): array {
+		[ $core, $campaigns, $goods, $promos ] = $this->collect();
+		$rest                                  = [
+			'lines'     => $this->lines( $core['products'] ),
+			'months'    => $this->months(),
+			'weekdays'  => $this->weekdays(),
+			'hours'     => $this->hours(),
+			'sale_days' => $this->sale_days(),
+			'events'    => $this->events( $promos, $goods, $campaigns ),
+			'advice'    => ( new AdviceRepository() )->digest( $this->shop_id, $this->ads, $this->now ),
+		];
+		return array_replace( array_flip( self::SECTIONS ), $core, $rest );
+	}
+
+	/**
+	 * @return array{0:array<string,mixed>,1:array<int,array<string,mixed>>,2:array<int,array<string,mixed>>,3:array<int,array<string,mixed>>}
+	 *         core(), and the campaigns, products and promotions as they are kept.
+	 */
+	private function collect(): array {
 		$cover     = $this->ads->coverage( $this->shop_id );
 		$campaigns = $this->ads->campaigns( $this->shop_id );
 		$sums      = [];
@@ -134,32 +166,28 @@ final class AdsDossier {
 
 		$shop['benchmark'] = AdsDiagnosis::benchmark( $shop );
 		foreach ( $rows as $id => $row ) {
-			$rows[ $id ]['check'] = AdsDiagnosis::campaign( $row, $products[ $row['item_id'] ?? 0 ] ?? [], $shop, $this->today );
+			$rows[ $id ]['check'] = AdsDiagnosis::campaign( $row, $products[ $row['item_id'] ?? 0 ] ?? [], $shop, $this->today, $limits );
 		}
 		foreach ( $products as $id => $product ) {
 			$products[ $id ]['plan'] = AdsDiagnosis::plan( $product, $rows, $shop, $limits );
 		}
-		return [
+		$core = [
 			'date'      => $this->today,
 			'coverage'  => [
 				'from'      => $this->first(),
 				'to'        => '' !== $cover['to'] ? $cover['to'] : $this->today,
-				'closed_to' => $this->ago( AdsVerdict::CLOSED_TO ),
+				'closed_to' => $this->ago( AdsDiagnosis::CLOSED_TO ),
 			],
 			'limits'    => $limits,
 			'account'   => $this->account( $sums['d7'][ AdsRepository::SHOP ] ?? [], $campaigns ),
 			'flagships' => $this->flagships( $focus, $goods ),
 			'shop'      => $shop,
-			'lines'     => $this->lines( $products ),
 			'campaigns' => $rows,
 			'products'  => $products,
-			'months'    => $this->months(),
-			'weekdays'  => $this->weekdays(),
-			'hours'     => $this->hours(),
-			'sale_days' => $this->sale_days(),
-			'events'    => $this->events( $promos, $goods, $campaigns ),
-			'advice'    => ( new AdviceRepository() )->digest( $this->shop_id, $this->ads, $this->now ),
 		];
+
+		$core['campaigns'] = AdsDiagnosis::allow( $core );
+		return [ $core, $campaigns, $goods, $promos ];
 	}
 
 	/** First day with numbers of the API. */
@@ -176,7 +204,7 @@ final class AdsDossier {
 	private function limits(): array {
 		$out = [
 			'max_change_percent' => AdviceGuard::MAX_CHANGE,
-			'learning_days'      => AdsVerdict::LEARNING_DAYS,
+			'learning_days'      => AdsDiagnosis::LEARNING_DAYS,
 			'shopee_budget_min'  => AdsDiagnosis::MIN_BUDGET,
 		];
 		foreach ( AdviceGuard::limits( $this->settings ) as $name => $value ) {
@@ -328,9 +356,19 @@ final class AdsDossier {
 	 * @return array<string,int|float>
 	 */
 	private function window( array $sum, int $item_id, string $name ): array {
-		$out  = $this->numbers( $sum, $item_id );
 		$from = isset( self::WINDOWS[ $name ] ) ? $this->ago( self::WINDOWS[ $name ][0] ) : $this->first();
 		$to   = isset( self::WINDOWS[ $name ] ) ? $this->ago( self::WINDOWS[ $name ][1] ) : $this->today;
+		return $this->between( $sum, $item_id, $from, $to );
+	}
+
+	/**
+	 * The same for any stretch of days.
+	 *
+	 * @param array<string,int> $sum AdsMetrics::FIELDS.
+	 * @return array<string,int|float>
+	 */
+	private function between( array $sum, int $item_id, string $from, string $to ): array {
+		$out  = $this->numbers( $sum, $item_id );
 		$kept = $item_id ? AdsMetrics::kept( $sum, $this->item_days( $item_id ), $from, $to ) : $sum;
 		if ( $kept === $sum ) {
 			return $out;
@@ -369,11 +407,7 @@ final class AdsDossier {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function campaigns( array $campaigns, array $sums, array $promos, array $goods ): array {
-		$judged  = ( new AdsReview( $this->shop_id, $this->ads, $this->queries, $this->economics, $this->now ) )->campaigns( $campaigns );
 		$started = $this->ads->first_days( $this->shop_id );
-		$changed = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding', 'budget' ] );
-		$bidding = $this->ads->last_changes( $this->shop_id, [ 'roas_target', 'bidding' ] );
-		$again   = AdsReview::restarts( $this->ads, $this->shop_id, $this->now );
 		$out     = [];
 		foreach ( $campaigns as $id => $row ) {
 			$runs = in_array( $row['status'], [ 'ongoing', 'paused', 'scheduled' ], true );
@@ -384,8 +418,7 @@ final class AdsDossier {
 			$margin  = $this->economics->margin( $item );
 			$missing = $this->economics->missing( $item );
 			$auto    = null === $row['roas_target'] ? 'gmv_max_auto' : 'gmv_max_roas';
-			$back    = 'ongoing' === $row['status'] ? $again[ $id ] ?? null : null;
-			$new     = AdsReview::settings_days( (int) ( $bidding[ $id ] ?? 0 ), $back, $this->now );
+			$edits   = $this->ads->changes( $this->shop_id, $id, AdsLifecycle::CHANGES );
 			$entry   = self::known(
 				[
 					'name'                     => (string) $row['name'],
@@ -400,10 +433,6 @@ final class AdsDossier {
 					'roas_target'              => null === $row['roas_target'] ? null : (float) $row['roas_target'],
 					'start_date'               => 'scheduled' === $row['status'] && (int) $row['start_at'] > $this->now ? Time::format( (int) $row['start_at'], 'Y-m-d' ) : null,
 					'first_day'                => $started[ $id ] ?? null,
-					'days_since_change'        => AdsReview::settings_days( (int) ( $changed[ $id ] ?? 0 ), $back, $this->now ),
-					'new_settings_days'        => null !== $new && $new < AdsVerdict::CLOSED_FROM ? $new : null,
-					'restarted_days'           => $back['days'] ?? null,
-					'same_settings'            => ! empty( $back['same'] ) ? true : null,
 					'break_even_roas'          => self::even( $margin ),
 					'target_roas'              => self::even( $margin, ShopEconomics::TARGET ),
 					// Chưa có giá vốn: mức thấp nhất có thể của chính món này, theo tỷ lệ hủy của nó.
@@ -413,33 +442,45 @@ final class AdsDossier {
 					'price_sold'               => null !== $margin && $this->economics->is_repriced( $item ) ? self::dong( $this->economics->sold_price( $item ) ) : null,
 					'price_now'                => null !== $margin && $this->economics->is_repriced( $item ) ? self::dong( $this->economics->price( $item ) ) : null,
 					'loses_without_ads'        => null !== $margin && $margin <= 0 ? true : null,
-					'learning'                 => AdsVerdict::LEARNING === $judged[ $id ]['label'] ? true : null,
-					'rule_verdict'             => '' !== $judged[ $id ]['label'] ? $judged[ $id ]['label'] . ': ' . $judged[ $id ]['text'] : null,
 				]
 			);
+			if ( $runs ) {
+				$entry += AdsLifecycle::facts( $edits, (string) $row['status'], $this->started( $row, (string) ( $started[ $id ] ?? '' ) ), $this->now );
+			}
 			foreach ( $sums as $name => $rows ) {
 				if ( ! empty( $rows[ $id ] ) ) {
 					$entry[ $name ] = $this->window( $rows[ $id ], $item, (string) $name );
 				}
 			}
 			if ( isset( $started[ $id ] ) ) {
-				$days  = $this->ads->days( $this->shop_id, $id, (string) $started[ $id ], $this->today );
-				$edits = $this->ads->changes( $this->shop_id, $id, 30 );
-				$life  = AdsLifecycle::read( $days, $edits );
+				$days = $this->ads->days( $this->shop_id, $id, (string) $started[ $id ], $this->today );
+				$life = AdsLifecycle::read( $days, $edits );
 				foreach ( [ 'lifetime', 'weeks', 'phases' ] as $part ) {
 					if ( $life[ $part ] ) {
 						$entry[ $part ] = $life[ $part ];
 					}
 				}
+				if ( in_array( $row['status'], [ 'ongoing', 'paused' ], true ) ) {
+					$entry['no_orders'] = AdsLifecycle::without_orders( $days, $edits, $item ? $this->item_days( $item ) : [], (string) $row['status'] );
+				}
+				$since = (string) ( $entry['settings_since'] ?? '' );
+				$sum   = [];
+				foreach ( $since > $this->ago( self::WINDOWS['d90'][0] ) ? $days : [] as $day => $numbers ) {
+					if ( (string) $day >= $since ) {
+						self::add( $sum, 'since', $numbers );
+					}
+				}
+				if ( ! empty( $sum['since']['expense'] ) ) {
+					$entry['since'] = $this->between( $sum['since'], $item, $since, $this->today );
+				}
 				if ( 'ongoing' === $row['status'] ) {
-					$entry['no_orders'] = AdsLifecycle::without_orders( $days, $edits, $item ? $this->item_days( $item ) : [] );
-					$allowed            = AdsLifecycle::budget_between( (int) $row['budget'], $edits, $this->ago( 7 ), $this->ago( 1 ) );
+					$allowed = AdsLifecycle::budget_between( (int) $row['budget'], $edits, $this->ago( 7 ), $this->ago( 1 ) );
 					if ( $allowed > 0 ) {
 						$entry['d7_budget'] = self::dong( $allowed );
 					}
 				}
 			}
-			$changes = $this->changes( $id );
+			$changes = self::changes( $edits );
 			if ( $changes ) {
 				$entry['changes'] = $changes;
 			}
@@ -466,11 +507,22 @@ final class AdsDossier {
 	}
 
 	/**
-	 * @return array<int,array<string,mixed>>
+	 * When a campaign first ran. Shopee may say that one without an end starts today: the first day with numbers knows better.
+	 *
+	 * @param array<string,mixed> $campaign Campaign.
+	 * @param string              $first    First day with numbers, '' = none.
 	 */
-	private function changes( int $campaign_id ): array {
+	private function started( array $campaign, string $first ): int {
+		return (int) min( array_filter( [ (int) $campaign['start_at'], '' !== $first ? Time::day_range( $first, $first )[0] : 0, $this->now ] ) );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $edits AdsRepository::changes().
+	 * @return array<int,array<string,mixed>> The last ones.
+	 */
+	private static function changes( array $edits ): array {
 		$out = [];
-		foreach ( $this->ads->changes( $this->shop_id, $campaign_id, 8 ) as $change ) {
+		foreach ( array_slice( $edits, 0, 8 ) as $change ) {
 			$out[] = [
 				'day'  => Time::format( (int) $change['changed_at'], 'Y-m-d' ),
 				'what' => (string) $change['field'],
@@ -781,7 +833,7 @@ final class AdsDossier {
 		$ads  = [];
 		$days = [];
 		$shop = [];
-		foreach ( $this->ads->days( $this->shop_id, AdsRepository::SHOP, $this->first(), $this->ago( AdsVerdict::CLOSED_TO ) ) as $day => $row ) {
+		foreach ( $this->ads->days( $this->shop_id, AdsRepository::SHOP, $this->first(), $this->ago( AdsDiagnosis::CLOSED_TO ) ) as $day => $row ) {
 			$name = $group( $day );
 			self::add( $ads, $name, $row );
 			$days[ $name ] = ( $days[ $name ] ?? 0 ) + 1;
