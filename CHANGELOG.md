@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.29.1] – chờ phát hành
+## [0.29.1] – beta
 
 Sửa phần nhận diện ảnh của 0.29.0 sau khi chạy với ảnh thật của shop, và không để ảnh của loại đá này lọt vào sản phẩm khác.
 
