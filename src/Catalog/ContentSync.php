@@ -32,6 +32,9 @@ final class ContentSync {
 	/** Bài Shopee bán cả loại đá mà sản phẩm website ghép với nó không có: ảnh của các loại đó không so được. */
 	const WIDE = 'wide';
 
+	/** Hai bên có ảnh nhưng không chung tấm nào: thường là SKU ghép nhầm hai sản phẩm khác nhau. */
+	const ODD = 'odd';
+
 	/** Một bài Shopee bán nhiều sản phẩm website: bài viết không thể giống từng bài. */
 	const BUNDLE = 'bundle';
 
@@ -219,9 +222,9 @@ final class ContentSync {
 	 * @param array<string,int[]>               $files    ShopeeMedia::files().
 	 * @param callable                          $match    PictureLooks::same().
 	 * @param array<string,string>              $agreed   Prints of the last time the owner made both sides the same.
-	 * @return array{images:string,only_shopee:int,only_woo:int,framed:int,wide:string[],small:int,tiny:int,text:string,alike:int,video:string,agreed:string[],ok:bool}
-	 *         images: SAME, FRAME, ORDER, DIFFER, WIDE or WAIT (not looked at yet); framed: photos that are framed on one
-	 *         side only; wide: what Shopee sells and the website does not have here; text: SAME, DIFFER or BUNDLE; video: ''
+	 * @return array{images:string,only_shopee:int,only_woo:int,unread:int,framed:int,wide:string[],small:int,tiny:int,text:string,alike:int,video:string,agreed:string[],ok:bool}
+	 *         images: SAME, FRAME, ORDER, DIFFER, ODD, WIDE or WAIT (not looked at yet); unread: pictures counted as only on one
+	 *         side because they could not be read; framed: photos that are framed on one side only; wide: what Shopee sells and the website does not have here; text: SAME, DIFFER or BUNDLE; video: ''
 	 *         (neither has one), SAME, or the only side that has one (shopee|woo); small and tiny: Shopee pictures below the
 	 *         standard; agreed: what counts as SAME only because the owner said so (images, text).
 	 */
@@ -236,9 +239,13 @@ final class ContentSync {
 		$here   = array_diff( $web, $pairs );
 		$shown  = $bundle ? [] : array_intersect( $here, array_slice( $web, 0, max( 9, count( $ids ) ) ) ); // Shopee nhận 9 ảnh: ảnh website thêm ở phía sau không tính là thiếu.
 		$order  = array_values( array_intersect( $web, $pairs ) ) === array_values( $pairs );
+		$unread = count( array_keys( array_intersect_key( $looks, array_flip( $there ) ) + array_intersect_key( $own, array_flip( $here ) ), [], true ) );
 		$images = $framed && ! $bundle ? self::FRAME : self::SAME;
 		if ( $there || $shown ) {
 			$images = self::uncertain( $there, $here, $looks, $own, $match ) ? self::WAIT : self::DIFFER;
+			if ( self::DIFFER === $images && ! $pairs && ! $bundle && ! $unread && count( $ids ) > 1 && count( $web ) > 1 ) {
+				$images = self::ODD;
+			}
 		} elseif ( ! $order && ! $bundle ) {
 			$images = self::ORDER;
 		}
@@ -273,6 +280,7 @@ final class ContentSync {
 			'images'      => $images,
 			'only_shopee' => count( $there ),
 			'only_woo'    => count( $here ),
+			'unread'      => $unread,
 			'framed'      => $framed,
 			'wide'        => $shopee['wide'],
 			'small'       => count( array_keys( $grades, Picture::SMALL, true ) ),
@@ -328,7 +336,8 @@ final class ContentSync {
 	/**
 	 * First version of a draft: one set of pictures for both platforms, and the texts each side would get. Pictures are only
 	 * proposed for writing when it is clear which set is right: both sides show the same photos the same way (at least
-	 * half of them), one side has none, or the owner chose a side in the settings.
+	 * half of them), one side has none, or the owner chose a side in the settings. Nothing is proposed when they have no
+	 * photo in common: they may be two different products.
 	 *
 	 * @param array<string,mixed>               $shopee   shopee().
 	 * @param array<int,array<string,mixed>>    $products WooCatalog::content(), the main one first.
@@ -376,10 +385,11 @@ final class ContentSync {
 		$sharp = $bundle || $good['shopee'] > $good['woo'] ? 'shopee' : 'woo';
 		$lead  = $sharp;
 		$sure  = false;
+		$odd   = self::ODD === $state['images'];
 		if ( ! $ids || ! $web ) {
 			$lead = $ids ? 'shopee' : 'woo';
 			$sure = true;
-		} elseif ( $bundle || $shopee['wide'] ) {
+		} elseif ( $bundle || $shopee['wide'] || $odd ) {
 			$lead = 'shopee';
 		} elseif ( 'auto' !== $prefer && isset( self::LEADS[ $prefer ] ) ) {
 			$lead = $prefer;
@@ -408,11 +418,11 @@ final class ContentSync {
 			'pictures' => $pictures,
 			'texts'    => [
 				'shopee' => [
-					'on'    => self::DIFFER === $state['text'] && $enough,
+					'on'    => self::DIFFER === $state['text'] && $enough && ! $odd,
 					'value' => $text,
 				],
 				'woo'    => [
-					'on'    => self::DIFFER === $state['text'] && ! $enough && mb_strlen( $shopee['text'] ) > mb_strlen( Text::to_plain( $main['description'] ) ),
+					'on'    => self::DIFFER === $state['text'] && ! $enough && ! $odd && mb_strlen( $shopee['text'] ) > mb_strlen( Text::to_plain( $main['description'] ) ),
 					'value' => $html,
 				],
 			],
@@ -423,8 +433,8 @@ final class ContentSync {
 			'video'    => [
 				'choices'   => $videos,
 				'id'        => (int) ( $usable[0]['id'] ?? $videos[0]['id'] ?? 0 ),
-				'to_shopee' => 'woo' === $state['video'] && $usable,
-				'to_woo'    => 'shopee' === $state['video'] && ! $bundle && ! $shopee['wide'],
+				'to_shopee' => 'woo' === $state['video'] && $usable && ! $odd,
+				'to_woo'    => 'shopee' === $state['video'] && ! $bundle && ! $shopee['wide'] && ! $odd,
 			],
 			'state'    => $state,
 			'current'  => [
@@ -787,6 +797,9 @@ final class ContentSync {
 		}
 		if ( $wide ) {
 			$warn[] = 'Bài Shopee này bán cả ' . implode( ', ', $wide ) . ', còn "' . $woo['name'] . '" trên website thì không. Đừng đưa ảnh và bài của các loại đó vào sản phẩm này. Ghép SKU từng phân loại trước, ở Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn, rồi bấm So lại từ đầu.';
+		}
+		if ( self::ODD === ( $data['state']['images'] ?? '' ) ) {
+			$warn[] = 'Hai bên không chung ảnh nào: có thể SKU đang ghép nhầm "' . $shopee['name'] . '" trên Shopee với "' . $woo['name'] . '" trên website. Nếu là hai sản phẩm khác nhau thì đừng ghi: sửa SKU ở Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn trước, rồi bấm So lại từ đầu.';
 		}
 		if ( ( $data['to_shopee'] || $data['to_woo'] ) && ! $ticked ) {
 			$bad[] = 'Chưa đánh dấu ảnh nào.';

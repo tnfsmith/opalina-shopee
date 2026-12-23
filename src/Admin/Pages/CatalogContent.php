@@ -24,6 +24,7 @@ final class CatalogContent {
 	const FILTERS = [
 		'todo'   => 'Cần xem',
 		'images' => 'Ảnh khác nhau',
+		'odd'    => 'Có thể ghép nhầm',
 		'wide'   => 'Chưa ghép đủ phân loại',
 		'text'   => 'Mô tả khác nhau',
 		'poor'   => 'Ảnh Shopee chưa đủ nét',
@@ -57,6 +58,9 @@ final class CatalogContent {
 		echo '<div class="opl-kpis">';
 		self::tile( 'ok', 'Đã thống nhất', $counts, 'Trên ' . $counts['total'] . ' sản phẩm có ở cả hai sàn' );
 		self::tile( 'images', 'Ảnh khác nhau', $counts, 'Thiếu ảnh ở một bên, khác thứ tự hoặc khác khung' );
+		if ( $counts['odd'] ) {
+			self::tile( 'odd', 'Có thể ghép nhầm', $counts, 'Hai bên không chung ảnh nào: xem lại SKU' );
+		}
 		if ( $counts['wide'] ) {
 			self::tile( 'wide', 'Chưa ghép đủ phân loại', $counts, 'Bài Shopee bán nhiều loại hơn sản phẩm website' );
 		}
@@ -139,7 +143,7 @@ final class CatalogContent {
 				return '' === $search || false !== strpos( Text::fold( $text ), $search );
 			}
 		);
-		$rank   = array_flip( [ ContentSync::DIFFER, ContentSync::ORDER, ContentSync::FRAME, ContentSync::WIDE, ContentSync::WAIT, ContentSync::SAME ] );
+		$rank   = array_flip( [ ContentSync::ODD, ContentSync::DIFFER, ContentSync::ORDER, ContentSync::FRAME, ContentSync::WIDE, ContentSync::WAIT, ContentSync::SAME ] );
 		uasort(
 			$rows,
 			static function ( array $a, array $b ) use ( $rank ): int {
@@ -224,11 +228,12 @@ final class CatalogContent {
 	 */
 	public static function verdict( array $state ): void {
 		$framed = ! empty( $state['framed'] ) ? $state['framed'] . ' ảnh trùng nhưng khác khung' : '';
-		$apart  = implode( ', ', array_filter( [ $state['only_shopee'] ? $state['only_shopee'] . ' ảnh chỉ có trên Shopee' : '', $state['only_woo'] ? $state['only_woo'] . ' ảnh chỉ có trên website' : '', $framed ] ) );
+		$apart  = implode( ', ', array_filter( [ $state['only_shopee'] ? $state['only_shopee'] . ' ảnh chỉ có trên Shopee' : '', $state['only_woo'] ? $state['only_woo'] . ' ảnh chỉ có trên website' : '', $framed, ! empty( $state['unread'] ) ? $state['unread'] . ' ảnh không đọc được nên chưa so' : '' ] ) );
 		$lines  = [
 			[
 				ContentSync::SAME   => in_array( 'images', $state['agreed'], true ) ? [ 'Ảnh đã duyệt', 'ok', '' !== $apart ? $apart : 'khác thứ tự' ] : [ 'Ảnh giống nhau', 'ok', '' ],
 				ContentSync::FRAME  => [ 'Cùng ảnh, khác khung', 'warn', $framed ],
+				ContentSync::ODD    => [ 'Có thể ghép nhầm', 'bad', 'hai bên không chung ảnh nào, xem lại SKU ở tab So sánh 2 sàn' ],
 				ContentSync::WIDE   => [ 'Chưa ghép đủ phân loại', 'warn', 'Shopee bán cả ' . implode( ', ', $state['wide'] ?? [] ) ],
 				ContentSync::ORDER  => [ 'Khác thứ tự ảnh', 'warn', $framed ],
 				ContentSync::DIFFER => [ 'Ảnh khác nhau', 'warn', $apart ],

@@ -98,6 +98,14 @@ final class PictureMatchTest extends TestCase {
 		}
 	}
 
+	/** Shop hay chỉnh màu viên đá cho nổi trước khi đăng Shopee: vẫn là một ảnh. */
+	public function test_a_retouched_stone_is_the_same_photo(): void {
+		foreach ( [ 3, 4, 6 ] as $scene ) {
+			$bright = self::look( self::framed( self::photo( $scene, [ 168, 22, 42 ] ) ), 80 );
+			$this->assertIsArray( PictureMatch::compare( $bright, self::look( self::photo( $scene, self::GARNET ) ) ), 'Cảnh ' . $scene );
+		}
+	}
+
 	/** Cùng hộp, cùng góc chụp, khác viên đá: là ảnh của món khác. */
 	public function test_another_stone_in_the_same_setting_is_another_photo(): void {
 		foreach ( [ 0.45, 0.66 ] as $low ) {

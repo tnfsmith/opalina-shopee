@@ -511,6 +511,8 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 **Chưa ghép đủ phân loại (từ 0.29.1).** Bài Shopee bán nhiều loại đá hoặc màu mà website mới ghép được một sản phẩm thì ảnh, bài, video không được đánh dấu ghi sẵn, vì sẽ đưa ảnh của loại khác vào sản phẩm đó. Ghép SKU từng phân loại ở tab **So sánh 2 sàn** trước. Plugin nhận loại đá qua tên phân loại và tên sản phẩm; tên không ghi rõ thì không kết luận.
 
+**Có thể ghép nhầm (từ 0.29.2).** Bài Shopee và sản phẩm website ghép với nhau qua SKU nhưng không chung ảnh nào thì thường là hai món khác nhau. Mở cả hai để xem, sửa SKU cho đúng ở tab **So sánh 2 sàn**, rồi bấm **So lại từ đầu**. SKU sai còn làm lệch tồn kho và giá vốn. Nếu đúng là một món chỉ khác ảnh thì tự chọn bộ ảnh và duyệt như thường.
+
 **Chạy thử:** làm một sản phẩm bán chậm trước, mở xem trên Shopee và trên website, bấm thử **Khôi phục như trước lần ghi này**, rồi mới làm các sản phẩm khác.
 
 **Chuẩn ảnh plugin tự làm trước khi gửi lên Shopee:** khung vuông (thêm nền cùng màu, không cắt), cạnh tối đa 2000 px, dưới 2 MB, JPG hoặc PNG. Ảnh dưới 500 px không gửi. Nên tải lên website ảnh vuông từ 1200 px trở lên. **Chuẩn video:** MP4, 10–60 giây, tối đa 30 MB, cạnh dài tối đa 1280 px; video chưa đạt thì trang nói thiếu gì, phải tự cắt hoặc nén lại.

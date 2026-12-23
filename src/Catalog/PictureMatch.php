@@ -5,8 +5,10 @@
  *
  * The middle of the first picture is looked for inside the second one, at any place and size. The same jewel with another
  * stone, taken in the same box from the same side, fits just as well, so the colours of what was found are compared too.
- * The limits were measured on the shop's own 257 pictures: the same photo scores 0.96 or more with a tint of 18 at most;
- * another stone in the same setting has a tint of 26 or more, or scores less than 0.95.
+ * The limits were measured on the shop's own 257 pictures, every one on Shopee with every one of the website: within one
+ * product all pairs were right. The same photo scores 0.978 or more; its stone may have been retouched, with a tint of up
+ * to 29. Another stone in the same setting never scores more than 0.986, and nearly always has a tint of 26 or more. Only
+ * photos worn on an ear, where the stone is a few dots, come closer: there the right one scores best.
  *
  * @package OpalinaShopeeSync
  */
@@ -20,6 +22,11 @@ final class PictureMatch {
 	const SCORE = 0.955;
 
 	const TINT = 22.0;
+
+	/** Khớp tới mức này thì chắc là cùng một ảnh: viên đá được phép chỉnh màu nhiều hơn. */
+	const SURE = 0.99;
+
+	const SURE_TINT = 30.0;
 
 	/** Chỗ thấp nhất của phép so thô mà vẫn đáng so kỹ. */
 	const HOPE = 0.64;
@@ -79,7 +86,7 @@ final class PictureMatch {
 			return false;
 		}
 		$best = self::climb( $one, $two, $best, [ 0.012, 0.006, 0.006 ], 40, 30 );
-		if ( $best[0] < self::SCORE || self::tint( $one, $two, $best ) > self::TINT ) {
+		if ( $best[0] < self::SCORE || self::tint( $one, $two, $best ) > ( $best[0] >= self::SURE ? self::SURE_TINT : self::TINT ) ) {
 			return false;
 		}
 		return [

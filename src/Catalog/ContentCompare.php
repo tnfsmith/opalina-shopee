@@ -16,7 +16,7 @@ final class ContentCompare {
 	const AGREED_META = '_opl_shopee_same';
 
 	/** Loại chênh lệch đếm được, xem is(). */
-	const KINDS = [ 'ok', 'images', 'wide', 'text', 'poor', 'video', 'wait' ];
+	const KINDS = [ 'ok', 'images', 'odd', 'wide', 'text', 'poor', 'video', 'wait' ];
 
 	/** @var int */
 	private $shop_id;
@@ -142,7 +142,7 @@ final class ContentCompare {
 
 	/**
 	 * @param array<int,array<string,mixed>> $rows states().
-	 * @return array{total:int,ok:int,images:int,wide:int,text:int,poor:int,video:int,wait:int} Number of products.
+	 * @return array{total:int,ok:int,images:int,odd:int,wide:int,text:int,poor:int,video:int,wait:int} Number of products.
 	 */
 	public static function totals( array $rows ): array {
 		$out = [ 'total' => count( $rows ) ] + array_fill_keys( self::KINDS, 0 );
@@ -166,6 +166,8 @@ final class ContentCompare {
 				return ! $state['ok'];
 			case 'images':
 				return in_array( $state['images'], [ ContentSync::DIFFER, ContentSync::ORDER, ContentSync::FRAME ], true );
+			case 'odd':
+				return ContentSync::ODD === $state['images'];
 			case 'wide':
 				return ContentSync::WIDE === $state['images'];
 			case 'text':

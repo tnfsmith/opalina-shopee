@@ -2,6 +2,20 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.29.2] – beta
+
+### Added
+
+- **Cảnh báo "Có thể ghép nhầm"** khi bài Shopee và sản phẩm website mang cùng SKU nhưng không chung ảnh nào, ví dụ nhẫn Citrine ghép với nhẫn Amethyst. Các sản phẩm này đứng đầu bảng ở **Shopee Sync → Ghép 2 sàn → tab Ảnh và bài đăng** và không được đánh dấu ghi sẵn ảnh, bài, video.
+
+### Fixed
+
+- **Cập nhật từ 0.29.0 lên 0.29.1 trong cùng ngày thì mọi ảnh Shopee bị coi là không đọc được cho tới hôm sau**, nên bảng Ảnh và bài đăng báo hai bên khác hẳn nhau. Nay ảnh do phiên bản cũ ghi lại được xem lại ngay sau khi cập nhật.
+- Ảnh không đọc được nay ghi rõ **không đọc được nên chưa so**, không còn bị hiểu là bên kia thiếu ảnh.
+- Ảnh được chỉnh màu viên đá cho nổi trước khi đăng Shopee vẫn được nhận ra là cùng một ảnh.
+
+Chạy thử trên 257 ảnh thật của shop: 64 cặp ảnh trùng trong từng sản phẩm được ghép đúng cả 64, không cặp nào nhầm loại đá. Sau khi cập nhật, plugin xem lại toàn bộ ảnh một lần ở nền, mất vài phút.
+
 ## [0.29.1] – beta
 
 Sửa phần nhận diện ảnh của 0.29.0 sau khi chạy với ảnh thật của shop, và không để ảnh của loại đá này lọt vào sản phẩm khác.
