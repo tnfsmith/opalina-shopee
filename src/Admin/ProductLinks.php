@@ -8,6 +8,7 @@
 
 namespace Opalina\ShopeeSync\Admin;
 
+use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Reports\Queries;
 
 defined( 'ABSPATH' ) || exit;
@@ -16,14 +17,6 @@ final class ProductLinks {
 
 	/** Trang sửa sản phẩm trong Kênh Người Bán, thêm mã sản phẩm vào cuối. */
 	const SELLER_ITEM_URL = 'https://banhang.shopee.vn/portal/product/';
-
-	/** Trạng thái của sản phẩm Woo mà khách chưa xem được. */
-	const NOT_PUBLIC = [
-		'draft'   => 'bản nháp',
-		'pending' => 'chờ duyệt',
-		'future'  => 'hẹn giờ đăng',
-		'private' => 'riêng tư',
-	];
 
 	/** Where the seller edits a listing. */
 	public static function seller_url( int $item_id ): string {
@@ -82,7 +75,7 @@ final class ProductLinks {
 		if ( '' === $url ) {
 			return '<span class="opl-ids">' . esc_html( $name ) . ' ' . Html::badge( 'đã xóa', 'bad' ) . '</span>';
 		}
-		$note = self::NOT_PUBLIC[ (string) get_post_status( $product_id ) ] ?? '';
+		$note = Matcher::NOT_PUBLIC[ (string) get_post_status( $product_id ) ] ?? '';
 		$edit = (string) get_edit_post_link( $product_id, 'raw' );
 		return '<span class="opl-ids">' . self::link( $url, $name, '' === $note ? 'Xem sản phẩm này trên website như khách thấy' : 'Xem trước, khách chưa thấy sản phẩm này' ) . ( '' !== $note ? ' ' . Html::badge( $note, 'muted' ) : '' )
 			. ( '' !== $edit ? ' · ' . self::link( $edit, 'Sửa trên website', 'Mở sản phẩm này trong WooCommerce để sửa' ) : '' ) . '</span>';

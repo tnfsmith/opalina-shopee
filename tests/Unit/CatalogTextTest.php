@@ -124,6 +124,13 @@ final class CatalogTextTest extends TestCase {
 		];
 	}
 
+	public function test_an_unpublished_product_is_named_in_vietnamese(): void {
+		foreach ( [ 'draft' => 'bản nháp', 'pending' => 'chờ duyệt', 'private' => 'riêng tư' ] as $status => $words ) {
+			$rows = Matcher::rows( [], [ 1 => [ 'status' => $status ] + self::product( 1, 'Bông tai', [ self::unit( 1, 'A' ) ] ) ] );
+			$this->assertContains( 'Chưa đăng trên website (' . $words . ').', array_column( $rows[0]['issues'], 'text' ) );
+		}
+	}
+
 	public function test_rows_of_both_platforms(): void {
 		$items    = [
 			1 => self::item( 1, 'Bông tai Garnet 5 li', [ self::unit( 0, 'opl-e3' ) ] ),

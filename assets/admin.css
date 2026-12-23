@@ -291,6 +291,8 @@ details.opl-report--detail > summary h2, details.opl-fits > summary h2 { display
 .opl-more summary { cursor: pointer; color: var(--opl-text-2); }
 .opl-more ul { margin: 4px 0 0; padding-left: 10px; border-left: 2px solid #dcdcde; list-style: none; }
 .opl-more li { margin: 0 0 6px; }
+.opl-catalog td > .opl-thumb ~ strong, .opl-catalog td > .opl-thumb ~ a, .opl-catalog td > .opl-thumb ~ .opl-ids, .opl-catalog td > .opl-thumb ~ .opl-more { display: block; margin-left: 48px; }
+.opl-check { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opl-filter .opl-search { min-width: 260px; }
 .opl-units, .opl-issues { margin: 6px 0 0; clear: both; }
 .opl-units li, .opl-issues li { margin: 0 0 4px; }

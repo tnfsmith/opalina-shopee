@@ -248,10 +248,12 @@ final class CatalogPage extends BasePage {
 		if ( $list['pages'] > 1 ) {
 			$links = paginate_links(
 				[
-					'base'    => add_query_arg( 'paged', '%#%' ),
-					'format'  => '',
-					'current' => $list['page'],
-					'total'   => $list['pages'],
+					'base'      => add_query_arg( 'paged', '%#%' ),
+					'format'    => '',
+					'current'   => $list['page'],
+					'total'     => $list['pages'],
+					'prev_text' => '« Trước',
+					'next_text' => 'Sau »',
 				]
 			);
 			echo wp_kses_post( (string) $links );
@@ -829,10 +831,10 @@ final class CatalogPage extends BasePage {
 			}
 			echo '</div>';
 		}
-		echo '<div class="opl-card"><h2>Shopee chấm chất lượng bài đăng</h2><p>Kết quả do chính Shopee chấm. Bấm <strong>Sửa trên Shopee</strong> để mở đúng sản phẩm trong Kênh Người Bán, sửa và lưu ở đó, đợi vài phút rồi bấm chấm lại để biết bài đã đạt chưa.</p>';
+		echo '<div class="opl-card"><h2>Shopee chấm chất lượng bài đăng</h2><p>Kết quả do chính Shopee chấm. Bấm <strong>Sửa trên Shopee</strong> để mở đúng sản phẩm trong Kênh Người Bán, sửa và lưu ở đó, đợi vài phút rồi bấm chấm lại để biết bài đã đạt chưa.</p><div class="opl-check">';
 		Html::form_start( 'opl_shopee_catalog_check', 'opl-inline' );
 		submit_button( $rows ? 'Chấm lại ngay' : 'Lấy kết quả chấm từ Shopee', $rows ? 'secondary' : 'primary', '', false );
-		echo '</form> <span class="opl-muted">' . ( $last['at'] ? 'Lần gần nhất: ' . Html::date( $last['at'] ) : '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '</form> <span class="opl-muted">' . ( $last['at'] ? 'Lần gần nhất: ' . Html::date( $last['at'] ) : '' ) . '</span></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		if ( $rows ) {
 			$this->quality_list( $rows, $counts, $bad, $index );
 		}

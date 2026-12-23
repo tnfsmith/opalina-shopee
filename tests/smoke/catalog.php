@@ -1009,6 +1009,8 @@ foreach ( [ '' => 'rows[]', 'drafts' => '>Mở</a>' ] as $view => $mark ) {
 		opl_smoke_is( [ $rows, true ], [ substr_count( $html, $mark ), false !== strpos( $html, $says . ' sản phẩm' ) ], 'Tab "' . $view . '" ' . wp_json_encode( $more ) . ' hiện ' . $rows . ' dòng' );
 	}
 }
+$html = opl_smoke_page( $page, [ 's' => 'thử nhiều dòng', 'paged' => '2' ] );
+opl_smoke_is( [ true, true, true ], [ false !== strpos( $html, '« Trước</a>' ), false !== strpos( $html, 'Sau »</a>' ), false !== strpos( $html, 'Chưa đăng trên website (bản nháp).' ) ], 'Nút lật trang và trạng thái viết bằng tiếng Việt' );
 opl_smoke_ids( opl_smoke_page( $page, [ 's' => '#' . $many[1] ] ), 0, $many[1], 'Sản phẩm website còn là bản nháp' );
 opl_smoke_has( 'preview=true', ProductLinks::woo_url( $many[1] ), 'Bản nháp thì mở trang xem trước' );
 wp_trash_post( $many[0] );

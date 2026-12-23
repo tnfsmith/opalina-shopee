@@ -36,6 +36,14 @@ final class Matcher {
 
 	const DUPLICATE = 'duplicate';
 
+	/** Trạng thái của sản phẩm Woo mà khách chưa xem được. */
+	const NOT_PUBLIC = [
+		'draft'   => 'bản nháp',
+		'pending' => 'chờ duyệt',
+		'future'  => 'hẹn giờ đăng',
+		'private' => 'riêng tư',
+	];
+
 	/**
 	 * @param array<int,array<string,mixed>> $items    ShopeeCatalog::items().
 	 * @param array<int,array<string,mixed>> $products WooCatalog::products().
@@ -382,7 +390,7 @@ final class Matcher {
 			$out[] = self::issue( self::WARN, 'Woo chưa quản lý số lượng tồn (' . $unmanaged . ' phân loại).' );
 		}
 		if ( 'publish' !== $product['status'] ) {
-			$out[] = self::issue( self::INFO, 'Chưa đăng trên website (' . $product['status'] . ').' );
+			$out[] = self::issue( self::INFO, 'Chưa đăng trên website (' . ( self::NOT_PUBLIC[ $product['status'] ] ?? $product['status'] ) . ').' );
 		}
 		return $out;
 	}
