@@ -51,7 +51,7 @@ final class SyncPage extends BasePage {
 		Scheduler::H_ESCROW   => [ 'Tiền Shopee thanh toán', 'Shopee → website', 'opl-shopee-finance' ],
 		Scheduler::H_STOCK    => [ 'Tồn kho', 'Woo ⇄ Shopee', StockPage::SLUG ],
 		Scheduler::H_ADS      => [ 'Quảng cáo', 'Shopee → website', AdsPage::SLUG ],
-		Scheduler::H_CATALOG  => [ 'Tạo sản phẩm còn thiếu', 'Woo ⇄ Shopee', CatalogPage::SLUG ],
+		Scheduler::H_CATALOG  => [ 'Tạo sản phẩm còn thiếu, đồng bộ ảnh và bài', 'Woo ⇄ Shopee', CatalogPage::SLUG ],
 	];
 
 	public function render(): void {

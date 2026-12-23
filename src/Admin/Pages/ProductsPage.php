@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Admin\Tables\ProductsTable;
+use Opalina\ShopeeSync\Caps;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,7 +45,7 @@ final class ProductsPage extends BasePage {
 		$table->search_box( 'Tìm tên / SKU / ID', 'opl-product-search' );
 		$table->display();
 		echo '</form>';
-		echo '<p class="opl-muted">* Số lượng bán trong khoảng ngày đã chọn. Khớp sản phẩm Woo theo SKU (SKU phân loại trên Shopee, nếu trống thì dùng SKU sản phẩm). Trang này chỉ đọc. Đưa tồn kho Woo lên Shopee: trang Tồn kho. Tạo sản phẩm còn thiếu ở một trong hai sàn: trang Ghép 2 sàn.</p>';
+		echo '<p class="opl-muted">* Số lượng bán trong khoảng ngày đã chọn. Khớp sản phẩm Woo theo SKU (SKU phân loại trên Shopee, nếu trống thì dùng SKU sản phẩm). Trang này chỉ đọc. Đưa tồn kho Woo lên Shopee: trang Tồn kho. Tạo sản phẩm còn thiếu ở một trong hai sàn: trang Ghép 2 sàn.' . ( Caps::can_manage() ? ' Làm cho ảnh, mô tả và video hai bên giống nhau: <a href="' . esc_url( CatalogPage::content_url() ) . '">Ghép 2 sàn → tab Ảnh và bài đăng</a>.' : '' ) . '</p>';
 		$this->export_links( $range, [ 'products' ] );
 		Html::page_end();
 	}

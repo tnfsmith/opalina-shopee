@@ -3,9 +3,11 @@
  * Low-level Shopee v2 HTTP client. Only paths in the whitelists below can be
  * called: read APIs, the stock (shop_write()), what is needed to list a new
  * product that the owner asked for (shop_write(), upload_image()), and the ad
- * settings the owner approved (ads_write()), and printing the shipping label of
- * an order the shop has already arranged (waybill()). Never changes orders,
- * shipping, or the prices of a product that is already on Shopee.
+ * settings the owner approved (ads_write()), the pictures, video and texts of a
+ * listing the owner approved (content_write(), upload_video_part()...), and
+ * printing the shipping label of an order the shop has already arranged
+ * (waybill()). Never changes orders, shipping, or the prices of a product that
+ * is already on Shopee.
  *
  * @package OpalinaShopeeSync
  */
@@ -57,6 +59,7 @@ final class Client {
 		'/api/v2/shop_flash_sale/get_shop_flash_sale_list',
 		'/api/v2/shop_flash_sale/get_shop_flash_sale_items',
 		'/api/v2/voucher/get_voucher_list',
+		'/api/v2/media_space/get_video_upload_result',
 	];
 
 	/** API đọc nhưng Shopee yêu cầu POST. */
@@ -75,7 +78,7 @@ final class Client {
 	/**
 	 * Ghi sản phẩm (Catalog\*, chỉ khi người dùng bấm nút). Không bao giờ tự gửi lại: gửi lại là tạo trùng sản phẩm.
 	 * Giá trị là các trường được phép ở lớp ngoài cùng, null = không giới hạn (sản phẩm mới). update_item và
-	 * update_model chỉ được sửa SKU của sản phẩm đang bán, không sửa được giá, tên hay mô tả.
+	 * update_model ở đây chỉ được sửa SKU của sản phẩm đang bán; ảnh, bài đăng đi đường riêng: content_write().
 	 */
 	const CATALOG_PATHS = [
 		'/api/v2/product/add_item'            => null,
@@ -87,6 +90,20 @@ final class Client {
 
 	/** Các trường được phép của mỗi phân loại trong update_model. */
 	const MODEL_FIELDS = [ 'model_id', 'model_sku' ];
+
+	/**
+	 * Sửa ảnh, video, tên, mô tả của sản phẩm đang bán (Catalog\SyncWriter, chỉ khi người quản trị đã xem trước và bấm
+	 * đồng bộ sản phẩm đó). Mỗi lần gửi đúng một nhóm dưới đây, để Shopee từ chối nhóm này thì nhóm khác không bị kéo theo.
+	 * Không có giá, tồn kho, SKU, phân loại, trạng thái.
+	 */
+	const CONTENT_PATH = '/api/v2/product/update_item';
+
+	const CONTENT_FIELDS = [
+		'image'           => [ 'image' ],
+		'description'     => [ 'description', 'description_type', 'description_info' ],
+		'item_name'       => [ 'item_name' ],
+		'video_upload_id' => [ 'video_upload_id' ],
+	];
 
 	/**
 	 * Ghi quảng cáo (Ads\AdsWriter, chỉ khi người quản trị bấm áp dụng một đề xuất): tiêu tiền thật nên chỉ có đúng các
@@ -114,6 +131,11 @@ final class Client {
 
 	/** Tải ảnh lên (public, multipart). */
 	const UPLOAD_PATH = '/api/v2/media_space/upload_image';
+
+	/** Tải video lên: mở phiên (shop), gửi từng phần (public, multipart), báo đã gửi đủ (public). */
+	const VIDEO_INIT_PATH = '/api/v2/media_space/init_video_upload';
+	const VIDEO_PART_PATH = '/api/v2/media_space/upload_video_part';
+	const VIDEO_DONE_PATH = '/api/v2/media_space/complete_video_upload';
 
 	/** API lấy/làm mới token (public, POST). */
 	const AUTH_PATHS = [
@@ -164,13 +186,7 @@ final class Client {
 		if ( ! in_array( $path, self::AUTH_PATHS, true ) ) {
 			throw new SyncException( 'API không nằm trong danh sách cho phép.' );
 		}
-		$ts    = time();
-		$query = [
-			'partner_id' => $this->partner_id,
-			'timestamp'  => $ts,
-			'sign'       => Signer::sign( $this->partner_id, $path, $ts, $this->partner_key ),
-		];
-		return $this->send( 'POST', $path, $query, self::json( $body ) );
+		return $this->send( 'POST', $path, $this->public_query( $path ), self::json( $body ) );
 	}
 
 	/**
@@ -214,6 +230,27 @@ final class Client {
 			throw new SyncException( 'Không được phép ghi trường này lên Shopee: ' . implode( ', ', $extra ) . '.' );
 		}
 		return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token, 0 );
+	}
+
+	/**
+	 * Change the pictures, the description, the name or the video of a listing. One of them at a time, and nothing else.
+	 *
+	 * @param array<string,mixed> $body item_id and the fields of one group of CONTENT_FIELDS.
+	 * @return array<string,mixed>
+	 * @throws SyncException When a field is not allowed.
+	 */
+	public function content_write( array $body, int $shop_id, string $access_token ): array {
+		$sent = array_diff( array_keys( $body ), [ 'item_id' ] );
+		foreach ( self::CONTENT_FIELDS as $main => $fields ) {
+			if ( ! in_array( $main, $sent, true ) || array_diff( $sent, $fields ) ) {
+				continue;
+			}
+			if ( (int) ( $body['item_id'] ?? 0 ) < 1 || ( 'image' === $main && ( array_diff( array_keys( (array) $body['image'] ), [ 'image_id_list', 'image_ratio' ] ) || empty( $body['image']['image_id_list'] ) ) ) ) {
+				break;
+			}
+			return $this->shop_call( 'POST', self::CONTENT_PATH, $body, $shop_id, $access_token, 0 );
+		}
+		throw new SyncException( 'Không được phép ghi các trường này lên sản phẩm đang bán: ' . implode( ', ', $sent ) . '.' );
 	}
 
 	/**
@@ -284,26 +321,98 @@ final class Client {
 	}
 
 	/**
-	 * Upload a picture to Shopee's media space. It belongs to no product until add_item uses its id.
+	 * Upload a picture to Shopee's media space. It belongs to no product until add_item or update_item uses its id.
 	 *
-	 * @param string $bytes File content (JPG or PNG).
-	 * @param string $scene normal|desc.
+	 * @param string               $bytes  File content (JPG or PNG).
+	 * @param array<string,string> $fields scene (normal|desc), ratio (1:1|3:4), proc_mode (padding|crop).
 	 * @return array<string,mixed>
 	 * @throws ApiException On API errors.
 	 */
-	public function upload_image( string $bytes, string $mime, string $filename, string $scene = 'normal' ): array {
-		$ts       = time();
-		$query    = [
-			'partner_id' => $this->partner_id,
-			'timestamp'  => $ts,
-			'sign'       => Signer::sign( $this->partner_id, self::UPLOAD_PATH, $ts, $this->partner_key ),
+	public function upload_image( string $bytes, string $mime, string $filename, array $fields = [] ): array {
+		return $this->upload( self::UPLOAD_PATH, $fields + [ 'scene' => 'normal' ], 'image', $bytes, $mime, $filename );
+	}
+
+	/**
+	 * Open an upload session for a video.
+	 *
+	 * @param string $md5 Of the whole file.
+	 * @return array<string,mixed>
+	 * @throws ApiException On API errors.
+	 */
+	public function init_video_upload( string $md5, int $size, int $shop_id, string $access_token ): array {
+		return $this->shop_call(
+			'POST',
+			self::VIDEO_INIT_PATH,
+			[
+				'file_md5'  => $md5,
+				'file_size' => $size,
+			],
+			$shop_id,
+			$access_token
+		);
+	}
+
+	/**
+	 * One part of a video. Sending a part again replaces it.
+	 *
+	 * @param string $bytes Exactly 4 MB, except for the last part.
+	 * @return array<string,mixed>
+	 * @throws ApiException On API errors.
+	 */
+	public function upload_video_part( string $upload_id, int $number, string $bytes ): array {
+		$fields = [
+			'video_upload_id' => $upload_id,
+			'part_seq'        => (string) $number,
+			'content_md5'     => md5( $bytes ),
 		];
+		return $this->upload( self::VIDEO_PART_PATH, $fields, 'part_content', $bytes, 'application/octet-stream', 'part-' . $number );
+	}
+
+	/**
+	 * Every part is there: Shopee starts to convert the video.
+	 *
+	 * @param int $milliseconds How long the upload took.
+	 * @return array<string,mixed>
+	 * @throws ApiException On API errors.
+	 */
+	public function complete_video_upload( string $upload_id, int $parts, int $milliseconds ): array {
+		$body = [
+			'video_upload_id' => $upload_id,
+			'part_seq_list'   => range( 0, max( 0, $parts - 1 ) ),
+			'report_data'     => [ 'upload_cost' => max( 1, $milliseconds ) ],
+		];
+		return $this->send( 'POST', self::VIDEO_DONE_PATH, $this->public_query( self::VIDEO_DONE_PATH ), self::json( $body ) );
+	}
+
+	/**
+	 * Multipart request signed without the shop's token.
+	 *
+	 * @param array<string,string> $fields Text fields.
+	 * @param string               $file   Name of the file field.
+	 * @return array<string,mixed>
+	 * @throws ApiException On API errors.
+	 */
+	private function upload( string $path, array $fields, string $file, string $bytes, string $mime, string $filename ): array {
 		$boundary = 'opl' . bin2hex( random_bytes( 16 ) );
 		$filename = (string) preg_replace( '/[^A-Za-z0-9._-]/', '-', $filename );
-		$payload  = "--{$boundary}\r\nContent-Disposition: form-data; name=\"scene\"\r\n\r\n{$scene}\r\n"
-			. "--{$boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{$filename}\"\r\nContent-Type: {$mime}\r\n\r\n{$bytes}\r\n"
-			. "--{$boundary}--\r\n";
-		return $this->send( 'POST', self::UPLOAD_PATH, $query, $payload, 'multipart/form-data; boundary=' . $boundary );
+		$payload  = '';
+		foreach ( $fields as $name => $value ) {
+			$payload .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$name}\"\r\n\r\n{$value}\r\n";
+		}
+		$payload .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$file}\"; filename=\"{$filename}\"\r\nContent-Type: {$mime}\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
+		return $this->send( 'POST', $path, $this->public_query( $path ), $payload, 'multipart/form-data; boundary=' . $boundary );
+	}
+
+	/**
+	 * @return array<string,mixed> Query of a call that needs no token.
+	 */
+	private function public_query( string $path ): array {
+		$ts = time();
+		return [
+			'partner_id' => $this->partner_id,
+			'timestamp'  => $ts,
+			'sign'       => Signer::sign( $this->partner_id, $path, $ts, $this->partner_key ),
+		];
 	}
 
 	/**

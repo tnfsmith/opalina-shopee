@@ -125,7 +125,26 @@ function opl_smoke_keep( $page, array $get, string $html ): void {
 	foreach ( [ 'wp-includes/css/dashicons.css', 'wp-includes/css/buttons.css', 'wp-admin/css/common.css', 'wp-admin/css/forms.css', 'wp-admin/css/list-tables.css', 'wp-admin/css/edit.css', 'plugin/admin.css' ] as $css ) {
 		$head .= '<link rel="stylesheet" href="' . $css . '">';
 	}
+	// Ảnh của website và của Shopee giả được chép vào hai thư mục bên cạnh, xem opl_smoke_keep_pictures().
+	$html = str_replace( [ content_url( 'uploads/' ), 'https://cf.shopee.vn/file/' ], [ 'uploads/', 'shopee/' ], $html );
 	file_put_contents( $folder . '/' . $name, '<!DOCTYPE html><html><head><meta charset="utf-8">' . $head . '</head><body class="wp-admin wp-core-ui"><div id="wpbody-content" style="padding:10px 20px">' . $html . '</div><script src="plugin/admin.js"></script></body></html>' );
+}
+
+/**
+ * The pictures the kept pages show.
+ *
+ * @param array<string,string> $files Files of the fake picture server, id => bytes.
+ */
+function opl_smoke_keep_pictures( array $files ): void {
+	$folder = (string) getenv( 'OPL_SMOKE_PAGES' );
+	if ( '' === $folder ) {
+		return;
+	}
+	wp_mkdir_p( $folder . '/shopee' );
+	foreach ( $files as $id => $bytes ) {
+		file_put_contents( $folder . '/shopee/' . $id, $bytes );
+	}
+	exec( 'cp -r ' . escapeshellarg( wp_upload_dir()['basedir'] ) . ' ' . escapeshellarg( $folder . '/uploads' ) );
 }
 
 /** Nothing may be left in the plugin's log, and no query may have failed. */

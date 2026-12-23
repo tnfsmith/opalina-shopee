@@ -23,7 +23,7 @@ function opl_shopee_uninstall_site() {
 		return;
 	}
 
-	foreach ( array( 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns', 'log', 'ledger', 'closings', 'exports', 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts', 'ads_campaigns', 'ads_changes', 'ads_daily', 'ads_hourly', 'ads_items', 'ads_periods', 'ads_promos', 'ads_reports', 'ads_advice' ) as $table ) {
+	foreach ( array( 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns', 'log', 'ledger', 'closings', 'exports', 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts', 'pictures', 'ads_campaigns', 'ads_changes', 'ads_daily', 'ads_hourly', 'ads_items', 'ads_periods', 'ads_promos', 'ads_reports', 'ads_advice', 'waybills' ) as $table ) {
 		$wpdb->query( 'DROP TABLE IF EXISTS ' . $wpdb->prefix . 'opl_shopee_' . $table ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange -- fixed names.
 	}
 	foreach ( array( 'opl_shopee_', '_opl_shopee_', '_transient_opl_shopee_', '_transient_timeout_opl_shopee_', '_site_transient_opl_shopee_', '_site_transient_timeout_opl_shopee_' ) as $prefix ) {

@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Ads\AdsSync;
 use Opalina\ShopeeSync\Ads\AdsWriter;
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
+use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Plugin;
@@ -77,7 +78,7 @@ final class Scheduler {
 		self::H_MAINTENANCE      => 'Dọn dẹp',
 		self::H_ACCOUNTING       => 'Chốt sổ kế toán',
 		self::H_STOCK            => 'Tồn kho Woo → Shopee',
-		self::H_CATALOG          => 'Ghép 2 sàn (soạn và tạo sản phẩm)',
+		self::H_CATALOG          => 'Ghép 2 sàn (soạn, tạo sản phẩm, đồng bộ ảnh và bài)',
 		self::H_ADS              => 'Quảng cáo',
 		self::H_ADS_BACKFILL     => 'Quảng cáo (lịch sử 6 tháng)',
 		self::H_ADS_EXTRAS       => 'Quảng cáo (sự kiện, gợi ý của Shopee)',
@@ -329,6 +330,9 @@ final class Scheduler {
 			if ( $reschedule && $done && in_array( $hook, [ self::H_ORDERS, self::H_PUSH, self::H_PRODUCTS, self::H_PRODUCTS_FULL ], true ) ) {
 				$this->stock_after( $hook );
 			}
+			if ( $reschedule && $done && self::H_PRODUCTS_FULL === $hook ) {
+				$this->enqueue( self::H_CATALOG, 60 );
+			}
 			return $done;
 		} catch ( \Throwable $e ) {
 			$this->failed( $hook, $e, $started, $reschedule );
@@ -400,7 +404,8 @@ final class Scheduler {
 				if ( null !== $next && $next > 0 ) {
 					$this->enqueue( self::H_CATALOG, $next + 5 );
 				}
-				return 0 !== $next;
+				// Xong bản nháp thì xem trước ảnh mới của hai sàn, để trang so sánh mở ra là có kết quả.
+				return 0 !== $next && ( new ContentCompare( $ctx->shop_id ) )->learn( $deadline );
 			case self::H_ADS:
 				$ads         = new AdsSync( $ctx, $this->plugin->settings() );
 				$done        = $ads->run( $deadline );

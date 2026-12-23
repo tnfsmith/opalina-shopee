@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Health;
 use Opalina\ShopeeSync\Catalog\ListingCheck;
@@ -34,6 +35,7 @@ final class CatalogPage extends BasePage {
 
 	const VIEWS = [
 		''         => 'So sánh 2 sàn',
+		'content'  => 'Ảnh và bài đăng',
 		'drafts'   => 'Bản nháp',
 		'quality'  => 'Shopee chấm bài',
 		'standard' => 'Tiêu chuẩn và kiểm tra',
@@ -66,6 +68,9 @@ final class CatalogPage extends BasePage {
 		$view   = self::param( 'view' );
 		$this->tabs( $view, $drafts );
 		switch ( $view ) {
+			case 'content':
+				( new CatalogContent( $this->plugin ) )->render( $this->shop_id, $drafts );
+				break;
 			case 'drafts':
 				$this->drafts( $drafts );
 				break;
@@ -89,7 +94,7 @@ final class CatalogPage extends BasePage {
 		Html::page_end();
 	}
 
-	private static function param( string $name ): string {
+	public static function param( string $name ): string {
 		return isset( $_GET[ $name ] ) && is_scalar( $_GET[ $name ] ) ? sanitize_text_field( wp_unslash( $_GET[ $name ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
 	}
 
@@ -202,7 +207,7 @@ final class CatalogPage extends BasePage {
 		echo '</div>';
 	}
 
-	private static function pager( int $page, int $pages, int $total ): void {
+	public static function pager( int $page, int $pages, int $total ): void {
 		if ( $pages < 2 ) {
 			return;
 		}
@@ -217,7 +222,7 @@ final class CatalogPage extends BasePage {
 		echo '<div class="tablenav-pages"><span class="displaying-num">' . esc_html( number_format_i18n( $total ) ) . ' sản phẩm</span> ' . wp_kses_post( (string) $links ) . '</div>';
 	}
 
-	private static function button( string $name, string $value, string $label, string $class = 'button' ): void {
+	public static function button( string $name, string $value, string $label, string $class = 'button' ): void {
 		echo '<button type="submit" class="' . esc_attr( $class ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">' . esc_html( $label ) . '</button> ';
 	}
 
@@ -357,13 +362,14 @@ final class CatalogPage extends BasePage {
 		if ( $item ) {
 			$found[] = $drafts[ DraftRepository::TO_WOO . ':' . $item['id'] ] ?? null;
 			$found[] = $drafts[ DraftRepository::AUDIT . ':' . $item['id'] ] ?? null;
+			$found[] = $drafts[ DraftRepository::SYNC . ':' . $item['id'] ] ?? null;
 		}
 		if ( $product ) {
 			$found[] = $drafts[ DraftRepository::TO_SHOPEE . ':' . $product['id'] ] ?? null;
 		}
 		$open = false;
 		foreach ( array_filter( $found ) as $draft ) {
-			$open = $open || ( DraftRepository::AUDIT !== $draft['direction'] && DraftRepository::DONE !== $draft['state'] );
+			$open = $open || ( ! in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC ], true ) && DraftRepository::DONE !== $draft['state'] );
 			echo '<p><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . '</a> ' . wp_kses_post( self::state( $draft ) ) . '</p>';
 		}
 		if ( $open ) {
@@ -393,6 +399,9 @@ final class CatalogPage extends BasePage {
 				return;
 		}
 		self::link_to( $item['id'], $product['id'], 'Xem SKU' );
+		if ( ! isset( $drafts[ DraftRepository::SYNC . ':' . $item['id'] ] ) ) {
+			self::button( 'one', 'sync:item:' . $item['id'], 'So ảnh và bài' );
+		}
 		if ( $ai ) {
 			self::button( 'one', 'audit:item:' . $item['id'], 'AI rà soát', 'button opl-ai' );
 		}
@@ -423,6 +432,10 @@ final class CatalogPage extends BasePage {
 		echo '<a class="' . esc_attr( $class ) . '" href="' . esc_url( Html::url( self::SLUG, $args ) ) . '">' . esc_html( $label ) . '</a> ';
 	}
 
+	public static function content_url(): string {
+		return Html::url( self::SLUG, [ 'view' => 'content' ] );
+	}
+
 	public static function draft_url( int $id ): string {
 		return Html::url(
 			self::SLUG,
@@ -442,8 +455,11 @@ final class CatalogPage extends BasePage {
 			$label = [
 				DraftRepository::PREPARE => 'Đang đọc dữ liệu',
 				DraftRepository::WRITE   => DraftRepository::AUDIT === $draft['direction'] ? 'AI đang rà soát' : 'AI đang viết bài',
-				DraftRepository::CREATE  => 'Đang tạo sản phẩm',
+				DraftRepository::CREATE  => DraftRepository::SYNC === $draft['direction'] ? 'Đang ghi lên hai sàn' : 'Đang tạo sản phẩm',
 			][ $draft['task'] ] ?? $label;
+		} elseif ( DraftRepository::SYNC === $draft['direction'] && DraftRepository::DONE === $draft['state'] ) {
+			$label = $draft['issues'] ? 'Đã ghi, cần xem lại' : 'Đã xong';
+			$tone  = $draft['issues'] ? 'warn' : 'ok';
 		} elseif ( DraftRepository::AUDIT === $draft['direction'] && DraftRepository::DONE === $draft['state'] ) {
 			$bad   = count( $draft['issues'] );
 			$label = $bad ? $bad . ' điểm lệch' : 'Không lệch';
@@ -493,7 +509,8 @@ final class CatalogPage extends BasePage {
 		}
 		Html::form_start( 'opl_shopee_catalog_draft', 'opl-inline' );
 		echo '<input type="hidden" name="id" value="' . (int) $draft['id'] . '">';
-		echo '<button type="submit" class="button button-small" name="go" value="delete" onclick="return confirm(\'Xóa bản nháp này? Sản phẩm đã tạo trên Woo hoặc Shopee vẫn còn.\');">Xóa bản nháp</button></form>';
+		$warn = DraftRepository::SYNC === $draft['direction'] ? 'Xóa bản so sánh này? Ảnh và bài đã ghi vẫn giữ nguyên, nhưng không khôi phục được nữa.' : 'Xóa bản nháp này? Sản phẩm đã tạo trên Woo hoặc Shopee vẫn còn.';
+		echo '<button type="submit" class="button button-small" name="go" value="delete" onclick="return confirm(\'' . esc_js( $warn ) . '\');">' . ( DraftRepository::SYNC === $draft['direction'] ? 'Xóa bản so sánh' : 'Xóa bản nháp' ) . '</button></form>';
 	}
 
 	/* ---------- Ghép SKU ---------- */
@@ -700,6 +717,7 @@ final class CatalogPage extends BasePage {
 				'ruled'        => count( StockList::filter( ( new StockList() )->rows( $this->shop_id, 0 ), 'rule' ) ),
 				'template'     => (int) $settings->get( 'catalog_template' ),
 				'ai_ready'     => $this->plugin->ai()->ready(),
+				'content'      => ContentCompare::totals( ( new ContentCompare( $this->shop_id ) )->states() ),
 			],
 			time()
 		);
@@ -711,6 +729,7 @@ final class CatalogPage extends BasePage {
 			'ai'       => [ Html::url( AiPage::SLUG ), 'Mở Cấu hình AI' ],
 			'standard' => [ '#opl-standard', 'Chọn bên dưới' ],
 			'issues'   => [ Html::url( self::SLUG, [ 'group' => 'issues' ] ), 'Xem các dòng cần sửa' ],
+			'content'  => [ self::content_url(), 'Mở Ảnh và bài đăng' ],
 		];
 		echo '<div class="opl-card"><h2>Kiểm tra cấu hình hai sàn</h2><table class="widefat striped"><tbody>';
 		foreach ( $checks as $check ) {

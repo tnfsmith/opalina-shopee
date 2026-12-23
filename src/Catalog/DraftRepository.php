@@ -25,10 +25,14 @@ final class DraftRepository {
 	/** AI so hai bên của một sản phẩm đã ghép: source = item_id, target = mã sản phẩm Woo. */
 	const AUDIT = 'audit';
 
+	/** Làm cho ảnh, bài, video hai bên của một sản phẩm đã ghép giống nhau: source = item_id, target = mã sản phẩm Woo. */
+	const SYNC = 'sync';
+
 	const DIRECTIONS = [
 		self::TO_WOO    => 'Shopee → Woo',
 		self::TO_SHOPEE => 'Woo → Shopee',
 		self::AUDIT     => 'AI rà soát',
+		self::SYNC      => 'Đồng bộ ảnh, bài',
 	];
 
 	const WAIT  = 'wait';
@@ -58,6 +62,9 @@ final class DraftRepository {
 		$old = $this->find( $shop_id, $direction, $source_id );
 		if ( $old && ( self::CREATE === $old['task'] || self::started( $old['data'] ) ) ) {
 			return 0;
+		}
+		if ( $old && self::SYNC === $direction && ! empty( $old['data']['history'] ) ) {
+			$data['history'] = $old['data']['history']; // Còn khôi phục được các lần ghi trước.
 		}
 		$now = time();
 		Db::upsert(

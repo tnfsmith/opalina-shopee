@@ -1,0 +1,335 @@
+<?php
+/**
+ * Pictures and texts of a product that is on both platforms: what is the same, what would be written, what must not be.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Tests\Unit;
+
+use Opalina\ShopeeSync\Catalog\ContentCompare;
+use Opalina\ShopeeSync\Catalog\ContentSync;
+use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\PictureLook;
+use Opalina\ShopeeSync\Catalog\ShopeeMedia;
+use Opalina\ShopeeSync\Catalog\ShopeeStandard;
+use Opalina\ShopeeSync\Catalog\ShopeeVideo;
+use PHPUnit\Framework\TestCase;
+
+final class ContentSyncTest extends TestCase {
+
+	const TEXT = 'Mặt dây garnet tròn 6 li được gia công từ bạc S925 xi bạch kim, viên đá đỏ sâu và trong, ổ chấu ôm chắc quanh viên đá nên đeo hằng ngày không lo rơi. Mặt nhỏ, hợp với dây mảnh 42 hoặc 45 cm, đi làm hay đi tiệc đều gọn gàng. Garnet là đá sinh của người sinh tháng một, thường được chọn làm quà sinh nhật hoặc quà kỷ niệm. Khi không đeo, cất riêng trong túi vải để bạc lâu xỉn màu.';
+
+	/** A look without a picture: one colour per letter, so equal letters look the same. */
+	private static function look( string $letter, int $width = 1200, int $height = 0 ): array {
+		$n    = 3 * PictureLook::CELLS * PictureLook::CELLS;
+		$cell = chr( 37 * ord( $letter ) % 256 ) . chr( 91 * ord( $letter ) % 256 ) . chr( 153 * ord( $letter ) % 256 );
+		$data = base64_encode( str_repeat( $cell, intdiv( $n, 3 ) ) );
+		return [
+			'w'      => $width,
+			'h'      => $height ? $height : $width,
+			'whole'  => $data,
+			'centre' => $data,
+			'shape'  => 1.0,
+		];
+	}
+
+	/**
+	 * @param string[]            $images Shopee ids.
+	 * @param array<string,mixed> $change Changes.
+	 */
+	private static function base( array $images, array $change = [] ): array {
+		return $change + [
+			'item_id'          => 900,
+			'item_name'        => 'Mặt Dây Garnet 6 Li Bạc S925',
+			'item_status'      => 'NORMAL',
+			'category_id'      => 100,
+			'description_type' => 'normal',
+			'description'      => self::TEXT,
+			'image'            => [
+				'image_id_list'  => $images,
+				'image_url_list' => array_map(
+					static function ( string $id ): string {
+						return 'https://cf.shopee.vn/file/' . $id;
+					},
+					$images
+				),
+				'image_ratio'    => '1:1',
+			],
+		];
+	}
+
+	/**
+	 * @param int[]               $images Attachments.
+	 * @param array<string,mixed> $change Changes.
+	 */
+	private static function woo( array $images, array $change = [] ): array {
+		return $change + [
+			'id'          => 200,
+			'name'        => 'Mặt Dây Garnet Tròn 6 Li – Bạc S925 Xi Bạch Kim',
+			'sku'         => 'OPL-PC-GAR-6',
+			'status'      => 'publish',
+			'short'       => 'Mặt dây garnet.',
+			'description' => '<p>' . self::TEXT . '</p>',
+			'tags'        => [],
+			'categories'  => [],
+			'images'      => $images,
+			'videos'      => [],
+		];
+	}
+
+	/**
+	 * @param array<string,string> $looks  image_id => letter.
+	 * @param array<int,string>    $own    attachment => letter.
+	 * @param array<string,mixed>  $change Changes of the Shopee item.
+	 * @param array<string,mixed>  $woo    Changes of the Woo product.
+	 */
+	private static function plan( array $looks, array $own, array $change = [], array $woo = [], array $videos = [] ): array {
+		return ContentSync::plan(
+			ContentSync::shopee( self::base( array_keys( $looks ), $change ) ),
+			[ self::woo( array_keys( $own ), $woo ) ],
+			array_map( [ self::class, 'look' ], $looks ),
+			array_map( [ self::class, 'look' ], $own ),
+			[],
+			ShopeeStandard::limits( [] ),
+			'<p>bài từ Shopee</p>',
+			$videos
+		);
+	}
+
+	private static function state( array $looks, array $own, array $change = [], array $woo = [], array $agreed = [] ): array {
+		return ContentSync::state( ContentSync::shopee( self::base( array_keys( $looks ), $change ) ), [ self::woo( array_keys( $own ), $woo ) ], array_map( [ self::class, 'look' ], $looks ), array_map( [ self::class, 'look' ], $own ), [], $agreed );
+	}
+
+	public function test_the_shopee_side_is_read_with_everything_it_shows(): void {
+		$side = ContentSync::shopee(
+			self::base(
+				[ 'a', 'b' ],
+				[
+					'description_type' => 'extended',
+					'description_info' => [
+						'extended_description' => [
+							'field_list' => [
+								[ 'field_type' => 'text', 'text' => "Dòng một  \r\nDòng hai" ],
+								[ 'field_type' => 'image', 'image_info' => [ 'image_id' => 'giua' ] ],
+							],
+						],
+					],
+					'video_info'       => [ [ 'video_url' => 'https://cvf.shopee.vn/file/vid1', 'duration' => 21 ] ],
+				]
+			)
+		);
+		$this->assertSame( "Dòng một\nDòng hai", $side['text'] );
+		$this->assertSame( [ true, [ 'giua' ], 21 ], [ $side['extended'], $side['kept'], $side['video']['seconds'] ] );
+		$this->assertSame( [ 'a', 'b' ], array_column( $side['images'], 'image' ) );
+		$this->assertSame( [ 'sg-11-abc', 'sg-11-abc', 'x' ], [ ShopeeMedia::id( 'https://cf.shopee.vn/file/sg-11-abc_tn' ), ShopeeMedia::id( 'https://down-vn.img.susercontent.com/file/sg-11-abc.webp' ), ShopeeMedia::id( 'https://cf.shopee.vn/file/x?v=2' ) ] );
+		$this->assertTrue( ShopeeMedia::is_shopee( 'https://down-vn.img.susercontent.com/file/a' ) );
+		foreach ( [ 'http://cf.shopee.vn/file/a', 'https://cf.shopee.vn.evil.com/a', 'https://evilshopee.vn/a', 'https://192.168.1.1/a' ] as $url ) {
+			$this->assertFalse( ShopeeMedia::is_shopee( $url ), $url );
+		}
+	}
+
+	public function test_same_order_and_different_pictures(): void {
+		$this->assertSame( ContentSync::SAME, self::state( [ 'a' => 'A', 'b' => 'B' ], [ 11 => 'A', 12 => 'B' ] )['images'] );
+		$this->assertSame( ContentSync::ORDER, self::state( [ 'a' => 'A', 'b' => 'B' ], [ 12 => 'B', 11 => 'A' ] )['images'] );
+		$state = self::state( [ 'a' => 'A', 'b' => 'B', 'c' => 'C' ], [ 11 => 'A', 14 => 'D' ] );
+		$this->assertSame( [ ContentSync::DIFFER, 2, 1, false ], [ $state['images'], $state['only_shopee'], $state['only_woo'], $state['ok'] ] );
+		// Ảnh chưa xem thì chưa kết luận là khác.
+		$shopee = ContentSync::shopee( self::base( [ 'a' ] ) );
+		$this->assertSame( ContentSync::WAIT, ContentSync::state( $shopee, [ self::woo( [ 11 ] ) ], [], [], [] )['images'] );
+		// Tệp đã gửi lên Shopee thì biết ngay, không cần nhìn; nhưng tệp bị thay ảnh khác thì không còn đúng.
+		$this->assertSame( ContentSync::SAME, ContentSync::state( $shopee, [ self::woo( [ 11 ] ) ], [], [], [ 'a' => [ 11 ] ] )['images'] );
+		$this->assertSame( [], ContentSync::pairs( [ 'a' ], [ 11 ], [ 'a' => self::look( 'A' ) ], [ 11 => self::look( 'K' ) ], [ 'a' => [ 11 ] ] ) );
+	}
+
+	public function test_a_file_stands_for_one_picture_only(): void {
+		$looks = array_map( [ self::class, 'look' ], [ 'a' => 'A', 'a2' => 'A' ] );
+		$this->assertSame( [ 'a' => 11 ], ContentSync::pairs( [ 'a', 'a2' ], [ 11 ], $looks, [ 11 => self::look( 'A' ) ], [] ) );
+	}
+
+	public function test_texts_with_the_same_content_are_the_same(): void {
+		$this->assertSame( ContentSync::SAME, self::state( [], [] )['text'] );
+		$state = self::state( [], [], [ 'description' => 'Hàng đẹp giá tốt, mua ngay kẻo hết, giao nhanh toàn quốc.' ] );
+		$this->assertSame( ContentSync::DIFFER, $state['text'] );
+		$this->assertLessThan( 20, $state['alike'] );
+	}
+
+	/** Người quản trị đã duyệt là khớp thì không nhắc nữa, cho tới khi một bên bị sửa. */
+	public function test_what_was_agreed_holds_until_a_side_changes(): void {
+		$text   = [ 'description' => 'Bài khác hẳn, nhưng chủ shop thấy ổn.' ];
+		$shopee = ContentSync::shopee( self::base( [ 'a', 'b' ], $text ) );
+		$agreed = ContentSync::prints( $shopee, self::woo( [ 14, 11 ] ) );
+		$looks  = [ 'a' => 'A', 'b' => 'B' ];
+		$this->assertFalse( self::state( $looks, [ 14 => 'D', 11 => 'A' ], $text )['ok'] );
+		$state = self::state( $looks, [ 14 => 'D', 11 => 'A' ], $text, [], $agreed );
+		$this->assertSame( [ true, true, ContentSync::SAME, ContentSync::SAME ], [ $state['ok'], $state['agreed'], $state['images'], $state['text'] ] );
+		$this->assertFalse( self::state( $looks, [ 14 => 'D', 11 => 'A', 15 => 'E' ], $text, [], $agreed )['ok'], 'Website thêm ảnh.' );
+		$this->assertFalse( self::state( $looks, [ 14 => 'D', 11 => 'A' ], [ 'description' => 'Bài vừa sửa trên Shopee.' ], [], $agreed )['ok'], 'Shopee sửa bài.' );
+	}
+
+	public function test_a_plan_puts_all_pictures_in_one_order(): void {
+		$data = self::plan( [ 'c' => 'C', 'a' => 'A' ], [ 11 => 'A', 12 => 'B' ] );
+		$this->assertSame( 'woo', $data['lead'] );
+		$this->assertSame( [ [ 11, 'a' ], [ 12, '' ], [ 0, 'c' ] ], array_map( static function ( array $p ): array { return [ $p['id'], $p['image'] ]; }, $data['pictures'] ) );
+		$this->assertSame( [ true, true ], [ $data['to_shopee'], $data['to_woo'] ] );
+		$this->assertSame( [ 0, 1, 2 ], array_keys( $data['pictures'] ) );
+		$wants = ContentSync::wants( $data );
+		$this->assertSame( [ [ 'image' => 'a' ], [ 'id' => 12 ], [ 'image' => 'c' ] ], $wants['shopee_images'] );
+		$this->assertSame( [ [ 'id' => 11 ], [ 'id' => 12 ], [ 'url' => 'https://cf.shopee.vn/file/c', 'image' => 'c' ] ], $wants['woo_images'] );
+		$this->assertSame( [ 'shopee_images', 'woo_images' ], array_keys( $wants ), 'Mô tả đã giống thì không ghi.' );
+		$this->assertSame( [ 'c', 'a', '' ], array_column( ContentSync::arrange( $data['pictures'], 'shopee' ), 'image' ) );
+	}
+
+	public function test_nothing_is_written_when_both_sides_are_the_same(): void {
+		$data = self::plan( [ 'a' => 'A', 'b' => 'B' ], [ 11 => 'A', 12 => 'B' ] );
+		$this->assertTrue( $data['state']['ok'] );
+		$this->assertSame( [], ContentSync::wants( $data ) );
+		$this->assertSame( [], ContentSync::wants( ContentSync::input( $data, [ 'has_pictures' => '1', 'on' => [ '0', '1' ], 'pos' => [ '1', '2' ], 'to_shopee' => '1', 'to_woo' => '1' ] ) ) );
+		$this->assertSame( [ Matcher::INFO ], array_unique( array_column( ContentSync::check( $data ), 'level' ) ) );
+	}
+
+	public function test_the_form_orders_and_drops_pictures(): void {
+		$data = self::plan( [ 'c' => 'C', 'a' => 'A' ], [ 11 => 'A', 12 => 'B' ] );
+		$data = ContentSync::input( $data, [ 'has_pictures' => '1', 'on' => [ '0', '2' ], 'pos' => [ '3', '2', '1' ], 'to_shopee' => '1' ] );
+		$this->assertSame( [ 'c', '', 'a' ], array_column( $data['pictures'], 'image' ) );
+		$this->assertSame( [ true, false, true ], array_column( $data['pictures'], 'on' ) );
+		$this->assertSame( [], ContentSync::wants( $data ), 'Đúng ảnh và thứ tự Shopee đang có, website không chọn.' );
+		// Ô bị xóa trống hay gõ chữ thì ảnh đó xuống cuối, không làm hỏng danh sách.
+		$data = ContentSync::input( $data, [ 'has_pictures' => '1', 'pos' => [ 'abc', '', '1' ] ] );
+		$this->assertCount( 3, $data['pictures'] );
+		$this->assertContains( 'Chưa đánh dấu ảnh nào.', array_column( ContentSync::check( [ 'to_woo' => true ] + $data ), 'text' ) );
+	}
+
+	/** Ảnh quá nhỏ không gửi; ảnh Shopee mờ mà website có bản nét thì gửi lại bản nét; ảnh quá số lượng chỉ ở website. */
+	public function test_only_good_pictures_go_to_shopee(): void {
+		$looks = [ 'a' => self::look( 'A', 600 ), 'b' => self::look( 'B', 1000 ) ];
+		$own   = [ 11 => self::look( 'A', 1500 ), 12 => self::look( 'B', 1040 ), 13 => self::look( 'D', 300 ) ];
+		for ( $i = 0; $i < 9; $i++ ) {
+			$own[ 20 + $i ] = self::look( chr( 71 + $i ) );
+		}
+		$data = ContentSync::plan( ContentSync::shopee( self::base( [ 'a', 'b' ] ) ), [ self::woo( array_keys( $own ) ) ], $looks, $own, [], ShopeeStandard::limits( [] ), '', [] );
+		$list = ContentSync::for_shopee( $data );
+		$this->assertCount( 9, $list );
+		$this->assertSame( [ [ 'id' => 11 ], [ 'image' => 'b' ], [ 'id' => 20 ] ], array_slice( $list, 0, 3 ) );
+		$text = implode( ' ', array_column( ContentSync::check( $data ), 'text' ) );
+		$this->assertStringContainsString( 'Ảnh thứ 3 nhỏ hơn 500 px', $text );
+		$this->assertStringContainsString( 'tối đa 9 ảnh', $text );
+		$this->assertStringContainsString( 'Ảnh bìa trên Shopee sẽ đổi', $text );
+	}
+
+	/** Shopee tự thu nhỏ ảnh đã nhận thì không gửi lại mãi, cũng không báo ảnh kém nét. */
+	public function test_a_picture_shopee_made_smaller_is_not_sent_again(): void {
+		$side = ContentSync::shopee( self::base( [ 'a' ] ) );
+		$web  = [ self::woo( [ 11 ] ) ];
+		$look = [ 'a' => self::look( 'A', 800 ) ];
+		$own  = [ 11 => self::look( 'A', 2000 ) ];
+		$data = ContentSync::plan( $side, $web, $look, $own, [], ShopeeStandard::limits( [] ), '', [] );
+		$this->assertSame( [ [ [ 'id' => 11 ] ], 1 ], [ ContentSync::for_shopee( $data ), $data['state']['small'] ] );
+		$data = ContentSync::plan( $side, $web, $look, $own, [ 'a' => [ 11 ] ], ShopeeStandard::limits( [] ), '', [] );
+		$this->assertSame( [ [ [ 'image' => 'a' ] ], 0 ], [ ContentSync::for_shopee( $data ), $data['state']['small'] ] );
+		// Tệp tải từ Shopee về thì vẫn là ảnh kém nét.
+		$this->assertSame( 1, ContentSync::state( $side, $web, $look, [ 11 => self::look( 'A', 800 ) ], [ 'a' => [ 11 ] ] )['small'] );
+	}
+
+	/** Không tải được ảnh nào về xem thì không tự chọn ghi, kẻo hai bên có ảnh trùng. */
+	public function test_pictures_that_cannot_be_read_are_left_to_the_owner(): void {
+		$data = ContentSync::plan( ContentSync::shopee( self::base( [ 'a' ] ) ), [ self::woo( [ 11 ] ) ], [ 'a' => [] ], [ 11 => self::look( 'A' ) ], [], ShopeeStandard::limits( [] ), '', [] );
+		$this->assertSame( [ ContentSync::DIFFER, false, false ], [ $data['state']['images'], $data['to_shopee'], $data['to_woo'] ] );
+		$this->assertStringContainsString( 'Chưa đọc được 1 ảnh', implode( ' ', array_column( ContentSync::check( $data ), 'text' ) ) );
+	}
+
+	/** Ngược lại: ảnh website quá nhỏ mà Shopee có bản lớn thì website nhận bản lớn. */
+	public function test_the_website_gets_the_bigger_file(): void {
+		$data = ContentSync::plan( ContentSync::shopee( self::base( [ 'a' ] ) ), [ self::woo( [ 11 ] ) ], [ 'a' => self::look( 'A', 1000 ) ], [ 11 => self::look( 'A', 300 ) ], [], ShopeeStandard::limits( [] ), '', [] );
+		$this->assertSame( [], ContentSync::wants( $data ) );
+		$wants = ContentSync::wants( [ 'to_woo' => true, 'to_shopee' => true ] + $data );
+		$this->assertSame( [ 'woo_images' => [ [ 'url' => 'https://cf.shopee.vn/file/a', 'image' => 'a' ] ] ], $wants );
+	}
+
+	public function test_the_same_picture_twice_is_unticked(): void {
+		$data = self::plan( [ 'a' => 'A' ], [ 11 => 'A', 12 => 'A', 13 => 'B' ] );
+		$this->assertSame( [ [ 11, true ], [ 12, false ], [ 13, true ] ], array_map( static function ( array $p ): array { return [ $p['id'], $p['on'] ]; }, $data['pictures'] ) );
+	}
+
+	/** Bài Shopee trống trải thì mặc định lấy bài của website; bài website quá ngắn thì ngược lại. */
+	public function test_the_better_text_is_proposed(): void {
+		$data = self::plan( [], [], [ 'description' => 'Mặt dây đẹp.' ] );
+		$this->assertSame( [ true, false ], [ $data['texts']['shopee']['on'], $data['texts']['woo']['on'] ] );
+		$this->assertSame( [ 'text', 'kept' ], array_keys( ContentSync::wants( $data )['shopee_text'] ) );
+		$data = self::plan( [], [], [], [ 'description' => '<p>Mặt dây.</p>', 'short' => '' ] );
+		$this->assertSame( [ false, true ], [ $data['texts']['shopee']['on'], $data['texts']['woo']['on'] ] );
+		$this->assertSame( [ 'woo_text' => '<p>bài từ Shopee</p>' ], ContentSync::wants( $data ) );
+	}
+
+	public function test_a_text_shopee_punishes_is_stopped(): void {
+		$data = self::plan( [ 'a' => 'A' ], [ 11 => 'A' ] );
+		$post = [ 'use_text_shopee' => '1', 'name_shopee' => $data['names']['shopee'], 'name_woo' => $data['names']['woo'] ];
+		$bad  = static function ( array $post ) use ( $data ): string {
+			$issues = array_filter( ContentSync::check( ContentSync::input( $data, $post ) ), static function ( array $i ): bool { return Matcher::BAD === $i['level']; } );
+			return implode( ' ', array_column( $issues, 'text' ) );
+		};
+		$this->assertStringContainsString( 'liên kết, số điện thoại', $bad( [ 'text_shopee' => self::TEXT . ' Gọi 0901234567.' ] + $post ) );
+		$this->assertStringContainsString( 'cần từ 100 đến 3000', $bad( [ 'text_shopee' => 'ngắn' ] + $post ) );
+		$this->assertSame( '', $bad( [ 'text_shopee' => self::TEXT . "\n\n\n\nThêm  một   dòng." ] + $post ), 'Thừa khoảng trắng không phải lỗi.' );
+		$this->assertNotSame( '', $bad( [ 'text_shopee' => self::TEXT, 'name_shopee' => 'ngắn' ] + $post ) );
+	}
+
+	/** Mô tả Shopee có ảnh xen giữa: ảnh được giữ lại. */
+	public function test_pictures_inside_a_description_are_kept(): void {
+		$fields = [ [ 'field_type' => 'text', 'text' => 'Mặt dây đẹp.' ], [ 'field_type' => 'image', 'image_info' => [ 'image_id' => 'giua' ] ] ];
+		$data   = self::plan( [], [], [ 'description_type' => 'extended', 'description_info' => [ 'extended_description' => [ 'field_list' => $fields ] ] ] );
+		$this->assertSame( [ 'giua' ], ContentSync::wants( $data )['shopee_text']['kept'] );
+		$this->assertNull( ContentSync::wants( self::plan( [], [], [ 'description' => 'Mặt dây đẹp.' ] ) )['shopee_text']['kept'] );
+	}
+
+	public function test_a_bundle_only_offers_shopee_the_pictures(): void {
+		$data = ContentSync::plan(
+			ContentSync::shopee( self::base( [ 'a' ] ) ),
+			[ self::woo( [ 11 ] ), self::woo( [ 12 ], [ 'id' => 201, 'name' => 'Mặt Dây Citrine 6 Li' ] ) ],
+			[ 'a' => self::look( 'A' ) ],
+			[ 11 => self::look( 'A' ), 12 => self::look( 'B' ) ],
+			[],
+			ShopeeStandard::limits( [] ),
+			'',
+			[]
+		);
+		$this->assertSame( [ ContentSync::BUNDLE, ContentSync::SAME ], [ $data['state']['text'], $data['state']['images'] ] );
+		$this->assertSame( [ 200, 201 ], $data['products'] );
+		$this->assertSame( [], ContentSync::wants( $data ) );
+		$this->assertStringContainsString( 'bán 2 sản phẩm', implode( ' ', array_column( ContentSync::check( $data ), 'text' ) ) );
+	}
+
+	public function test_videos_must_meet_the_standard(): void {
+		$good  = [ 'id' => 31, 'name' => 'a.mp4', 'url' => '', 'bytes' => 5000000, 'seconds' => 20, 'w' => 1080, 'h' => 1080, 'mime' => 'video/mp4' ];
+		$this->assertSame( [], ShopeeVideo::problems( $good ) );
+		$bad   = [ 'id' => 32, 'name' => 'b.mov', 'bytes' => 40000000, 'seconds' => 75, 'w' => 1080, 'h' => 1920, 'mime' => 'video/quicktime' ] + $good;
+		$this->assertCount( 4, ShopeeVideo::problems( $bad ) );
+		$videos = [ $good + [ 'problems' => [] ], $bad + [ 'problems' => ShopeeVideo::problems( $bad ) ] ];
+		$data   = self::plan( [ 'a' => 'A' ], [ 11 => 'A' ], [], [ 'videos' => [ 31 ] ], $videos );
+		$this->assertSame( 'woo', $data['state']['video'] );
+		$this->assertSame( [ 'shopee_video' => 31 ], ContentSync::wants( $data ) );
+		$data = ContentSync::input( $data, [ 'has_video' => '1', 'video' => '32', 'video_to_shopee' => '1' ] );
+		$this->assertStringContainsString( 'chưa đạt chuẩn Shopee', implode( ' ', array_column( ContentSync::check( $data ), 'text' ) ) );
+		$this->assertSame( 0, ContentSync::input( $data, [ 'has_video' => '1', 'video' => '999', 'video_to_shopee' => '1' ] )['video']['id'], 'Chỉ nhận video trong danh sách.' );
+	}
+
+	/** Khôi phục lấy lần ghi gần nhất thật sự đổi được gì, và chỉ những phần đã ghi. */
+	public function test_the_last_write_that_can_be_put_back(): void {
+		$this->assertSame( [], ContentSync::last_write( [] ) );
+		$entry = static function ( array $done ): array {
+			return [ 'at' => 5, 'done' => $done, 'want' => [ 'woo_name' => 'cũ', 'woo_text' => 'cũ' ] ];
+		};
+		$last = ContentSync::last_write( [ 'history' => [ $entry( [] ), $entry( [ 'woo_name', 'shopee_video' ] ) ] ] );
+		$this->assertSame( [ 'woo_name' => 'cũ' ], $last['want'] );
+	}
+
+	public function test_totals_count_what_needs_work(): void {
+		$rows   = [
+			[ 'state' => self::state( [ 'a' => 'A' ], [ 11 => 'A' ] ) ],
+			[ 'state' => self::state( [ 'a' => 'A' ], [ 11 => 'B' ], [ 'description' => 'khác' ] ) ],
+			[ 'state' => self::state( [ 'a' => 'A' ], [ 11 => 'A' ], [], [ 'videos' => [ 31 ] ] ) ],
+		];
+		$totals = ContentCompare::totals( $rows );
+		$this->assertSame( [ 3, 1, 1, 1, 1 ], [ $totals['total'], $totals['ok'], $totals['images'], $totals['text'], $totals['video'] ] );
+	}
+}

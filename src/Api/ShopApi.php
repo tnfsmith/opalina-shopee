@@ -11,6 +11,8 @@ namespace Opalina\ShopeeSync\Api;
 
 use Opalina\ShopeeSync\Ads\AdsKeywords;
 use Opalina\ShopeeSync\Auth\TokenManager;
+use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Mapper\Field;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -899,11 +901,17 @@ final class ShopApi {
 
 	/**
 	 * @param string $bytes JPG or PNG, at most 10 MB.
+	 * @param string $ratio Picture::SQUARE, or Picture::TALL for shops Shopee lets use it.
 	 * @return string image_id.
 	 * @throws ApiException When Shopee refused the picture.
 	 */
-	public function upload_image( string $bytes, string $mime, string $filename ): string {
-		$data = $this->client->upload_image( $bytes, $mime, $filename );
+	public function upload_image( string $bytes, string $mime, string $filename, string $ratio = Picture::SQUARE ): string {
+		$fields = Picture::SQUARE === $ratio ? [] : [ 'ratio' => $ratio ];
+		$size   = Picture::info( $bytes );
+		if ( $size && ! Picture::has_shape( $size[0], $size[1], $ratio ) ) {
+			$fields['proc_mode'] = 'padding'; // Ảnh chưa đúng khuôn thì để Shopee thêm viền, đừng cắt mất sản phẩm.
+		}
+		$data = $this->client->upload_image( $bytes, $mime, $filename, $fields );
 		$r    = is_array( $data['response'] ?? null ) ? $data['response'] : [];
 		$row  = self::list_of( $r['image_info_list'] ?? [] )[0] ?? [];
 		$id   = $r['image_info']['image_id'] ?? $row['image_info']['image_id'] ?? '';
@@ -1004,6 +1012,118 @@ final class ShopApi {
 	 */
 	private static function is_set( $value ): bool {
 		return null !== $value;
+	}
+
+	/* ---------- Ảnh, video, bài của sản phẩm đang bán: chỉ sau khi người quản trị bấm đồng bộ ---------- */
+
+	/**
+	 * @param string[] $image_ids In order; the first one is the cover.
+	 * @throws ApiException On API errors.
+	 */
+	public function set_pictures( int $item_id, array $image_ids, string $ratio = Picture::SQUARE ): void {
+		$image = [ 'image_id_list' => array_values( $image_ids ) ];
+		if ( Picture::SQUARE !== $ratio ) {
+			$image['image_ratio'] = $ratio;
+		}
+		$this->content( $item_id, [ 'image' => $image ] );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $fields Parts of an extended description (text, image); [] = plain text.
+	 * @throws ApiException On API errors.
+	 */
+	public function set_description( int $item_id, string $text, array $fields = [] ): void {
+		$this->content(
+			$item_id,
+			$fields ? [
+				'description'      => $text,
+				'description_type' => 'extended',
+				'description_info' => [ 'extended_description' => [ 'field_list' => $fields ] ],
+			] : [
+				'description'      => $text,
+				'description_type' => 'normal',
+			]
+		);
+	}
+
+	/**
+	 * @throws ApiException On API errors.
+	 */
+	public function set_name( int $item_id, string $name ): void {
+		$this->content( $item_id, [ 'item_name' => $name ] );
+	}
+
+	/**
+	 * @param string $upload_id Session of a converted video, '' = take the video away.
+	 * @throws ApiException On API errors.
+	 */
+	public function set_video( int $item_id, string $upload_id ): void {
+		$this->content( $item_id, [ 'video_upload_id' => [ $upload_id ] ] );
+	}
+
+	/**
+	 * @param array<string,mixed> $fields One group of Client::CONTENT_FIELDS.
+	 * @throws ApiException On API errors.
+	 */
+	private function content( int $item_id, array $fields ): void {
+		$body  = [ 'item_id' => $item_id ] + $fields;
+		$creds = $this->tokens->valid_credentials( $this->env );
+		try {
+			$this->client->content_write( $body, $this->shop_id, (string) $creds['access_token'] );
+		} catch ( ApiException $e ) {
+			if ( ! $e->is_token_error() ) {
+				throw $e;
+			}
+			$creds = $this->tokens->valid_credentials( $this->env, (string) $creds['access_token'] );
+			$this->client->content_write( $body, $this->shop_id, (string) $creds['access_token'] );
+		}
+	}
+
+	/**
+	 * Open an upload session for a video.
+	 *
+	 * @return string video_upload_id.
+	 * @throws ApiException On API errors.
+	 */
+	public function start_video( string $md5, int $size ): string {
+		$creds = $this->tokens->valid_credentials( $this->env );
+		$data  = $this->client->init_video_upload( $md5, $size, $this->shop_id, (string) $creds['access_token'] );
+		$id    = $data['response']['video_upload_id'] ?? '';
+		if ( ! is_string( $id ) || '' === $id ) {
+			throw new ApiException( 'empty_body', 'Shopee không mở được phiên tải video.' );
+		}
+		return $id;
+	}
+
+	/**
+	 * @throws ApiException On API errors.
+	 */
+	public function send_video_part( string $upload_id, int $number, string $bytes ): void {
+		$this->client->upload_video_part( $upload_id, $number, $bytes );
+	}
+
+	/**
+	 * @throws ApiException On API errors.
+	 */
+	public function finish_video( string $upload_id, int $parts, int $milliseconds ): void {
+		try {
+			$this->client->complete_video_upload( $upload_id, $parts, $milliseconds );
+		} catch ( ApiException $e ) {
+			if ( 'error_already_completed' !== $e->short_code() ) {
+				throw $e;
+			}
+		}
+	}
+
+	/**
+	 * @return array{status:string,message:string} status: INITIATED, TRANSCODING, SUCCEEDED, FAILED, CANCELLED.
+	 */
+	public function video_status( string $upload_id ): array {
+		$data = $this->get( '/api/v2/media_space/get_video_upload_result', [ 'video_upload_id' => $upload_id ] );
+		return [
+			'status'  => strtoupper( Field::str( $data['response']['status'] ?? '', 32 ) ),
+			'message' => Field::str( $data['response']['message'] ?? '', 255 ),
+		];
 	}
 
 	/** Change only the SKU of a product. */

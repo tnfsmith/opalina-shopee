@@ -18,15 +18,6 @@ final class WooWriter {
 	/** Đánh dấu sản phẩm đang tạo dở của bản nháp này, xóa khi xong. */
 	const CREATING_META = '_opl_shopee_creating';
 
-	/** Chỉ tải ảnh từ máy chủ ảnh của Shopee. */
-	const IMAGE_HOSTS = [ 'shopee.vn', 'shopee.sg', 'shopee.com', 'susercontent.com', 'shopeemobile.com' ];
-
-	const IMAGE_TYPES = [
-		'image/jpeg' => 'jpg',
-		'image/png'  => 'png',
-		'image/webp' => 'webp',
-	];
-
 	/** @var Context */
 	private $ctx;
 
@@ -61,14 +52,14 @@ final class WooWriter {
 		}
 		$urls = $add ? [] : $data['images'];
 		$urls = array_values( array_unique( Text::filled( array_merge( $urls, array_column( $data['units'], 'image' ) ) ) ) );
-		$alt  = self::alt( $add ? $product->get_name() : $data['name'] );
+		$name = $add ? $product->get_name() : $data['name'];
 		foreach ( $urls as $i => $url ) {
 			if ( isset( $progress['images'][ $url ] ) ) {
 				continue;
 			}
 			$number                     = $i + 1 + ( $add ? count( $product->get_gallery_image_ids() ) + 1 : 0 );
 			$file                       = sanitize_file_name( ( $add ? $product->get_sku() : $data['sku'] ) . ( $number > 1 ? '-' . $number : '' ) );
-			$progress['images'][ $url ] = self::sideload( $url, $product->get_id(), '' !== trim( $file, '-' ) ? $file : 'opalina-' . $number, $alt );
+			$progress['images'][ $url ] = ShopeeMedia::picture( $url, $product->get_id(), '' !== trim( $file, '-' ) ? $file : 'opalina-' . $number, self::alt( $name, $number ) );
 			$data['progress']           = $progress;
 			$this->drafts->save( (int) $draft['id'], [], $data );
 			if ( time() >= $deadline ) {
@@ -334,6 +325,9 @@ final class WooWriter {
 		}
 		delete_post_meta( $product->get_id(), self::CREATING_META );
 		wc_delete_product_transients( $product->get_id() );
+		if ( WooDraft::ADD_VARIATIONS !== $data['mode'] ) {
+			ContentCompare::created( $this->ctx->shop_id, $product->get_id(), $item_id );
+		}
 		unset( $data['progress'] );
 		$this->drafts->save(
 			(int) $draft['id'],
@@ -365,59 +359,10 @@ final class WooWriter {
 		return $out;
 	}
 
-	/** "Mặt Dây Cỏ Bốn Lá Amethyst 6 Li – Bạc S925 Xi Bạch Kim" → first part + the shop's name. */
-	private static function alt( string $name ): string {
+	/** "Mặt Dây Cỏ Bốn Lá Amethyst 6 Li – Bạc S925 Xi Bạch Kim" → first part + the shop's name, + the number of the picture. */
+	public static function alt( string $name, int $number = 1 ): string {
 		$parts = (array) preg_split( '/\s+[–|-]\s+/u', $name );
 		$alt   = Text::clip( (string) reset( $parts ), 100 );
-		return false === mb_stripos( $alt, 'opalina' ) ? $alt . ' Opalina' : $alt;
-	}
-
-	public static function is_shopee_image( string $url ): bool {
-		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
-		if ( 'https' !== wp_parse_url( $url, PHP_URL_SCHEME ) ) {
-			return false;
-		}
-		foreach ( self::IMAGE_HOSTS as $allowed ) {
-			if ( $host === $allowed || substr( $host, -strlen( $allowed ) - 1 ) === '.' . $allowed ) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/**
-	 * Download a picture into the media library.
-	 *
-	 * @return int Attachment id.
-	 * @throws SyncException When it cannot be downloaded or is not a picture.
-	 */
-	private static function sideload( string $url, int $product_id, string $file, string $alt ): int {
-		if ( ! self::is_shopee_image( $url ) ) {
-			throw new SyncException( 'Ảnh không nằm trên máy chủ của Shopee: ' . $url );
-		}
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/media.php';
-		require_once ABSPATH . 'wp-admin/includes/image.php';
-		$tmp = download_url( $url, 30 );
-		if ( is_wp_error( $tmp ) ) {
-			throw new SyncException( 'Không tải được ảnh từ Shopee: ' . $tmp->get_error_message(), true );
-		}
-		$type = self::IMAGE_TYPES[ (string) wp_get_image_mime( $tmp ) ] ?? '';
-		$id   = '' === $type ? new \WP_Error( 'type', 'tệp không phải ảnh JPG, PNG hay WebP' ) : media_handle_sideload(
-			[
-				'name'     => $file . '.' . $type,
-				'tmp_name' => $tmp,
-			],
-			$product_id,
-			$alt
-		);
-		if ( is_wp_error( $id ) ) {
-			if ( file_exists( $tmp ) ) {
-				wp_delete_file( $tmp );
-			}
-			throw new SyncException( 'Không lưu được ảnh vào thư viện: ' . $id->get_error_message() );
-		}
-		update_post_meta( $id, '_wp_attachment_image_alt', $alt );
-		return $id;
+		return ( false === mb_stripos( $alt, 'opalina' ) ? $alt . ' Opalina' : $alt ) . ( $number > 1 ? ' – ảnh ' . $number : '' );
 	}
 }

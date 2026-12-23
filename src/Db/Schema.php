@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '10';
+	const VERSION = '11';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -56,6 +56,7 @@ final class Schema {
 		$stock_moves  = Tables::name( 'stock_moves' );
 		$stock_log    = Tables::name( 'stock_log' );
 		$stock_rules  = Tables::name( 'stock_rules' );
+		$pictures     = Tables::name( 'pictures' );
 		$drafts       = Tables::name( 'catalog_drafts' );
 		$ads          = Tables::name( 'ads_campaigns' );
 		$ads_changes  = Tables::name( 'ads_changes' );
@@ -425,6 +426,15 @@ final class Schema {
 	KEY shop_task (shop_id,task)
 ) {$collate};",
 
+			"CREATE TABLE {$pictures} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	image_id varchar(150) NOT NULL,
+	look text,
+	seen_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY image_id (image_id)
+) {$collate};",
+
 			"CREATE TABLE {$ads} (
 	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 	shop_id bigint(20) unsigned NOT NULL,
@@ -597,7 +607,7 @@ final class Schema {
 	/**
 	 * Xóa dữ liệu đã đồng bộ (giữ cấu trúc bảng, nhật ký, sổ kế toán đã chốt và các lần xuất cho kế toán).
 	 * Giữ cả các bảng stock_*: xóa stock_moves thì đơn tải lại sẽ bị trừ tồn Woo lần thứ hai. Giữ catalog_drafts: mất
-	 * bản nháp đang tạo dở thì lần sau sẽ tạo trùng sản phẩm. Giữ ads_*: Shopee chỉ cho lấy lại 6 tháng gần nhất.
+	 * bản nháp đang tạo dở thì lần sau sẽ tạo trùng sản phẩm. Giữ pictures: chỉ là hình dạng ảnh, tải lại mất công. Giữ ads_*: Shopee chỉ cho lấy lại 6 tháng gần nhất.
 	 */
 	public static function truncate_data(): void {
 		global $wpdb;

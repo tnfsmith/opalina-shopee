@@ -46,6 +46,7 @@ final class Admin {
 		add_filter( 'plugin_action_links_' . plugin_basename( OPL_SHOPEE_FILE ), [ $this, 'action_links' ] );
 		( new Actions( $this->plugin ) )->register();
 		( new CatalogActions( $this->plugin ) )->register();
+		( new ContentActions( $this->plugin ) )->register();
 		( new AdsActions( $this->plugin ) )->register();
 	}
 
