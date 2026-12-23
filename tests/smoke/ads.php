@@ -765,6 +765,15 @@ $wpdb->update( $prefix . 'ads_campaigns', [ 'roas_target' => 6 ], [ 'campaign_id
 $wpdb->update( $prefix . 'ads_campaigns', [ 'budget' => 10000000 ], [ 'campaign_id' => 21 ] );
 $wpdb->delete( $prefix . 'ads_changes', [ 'id' => $lowered ] );
 
+// Nhẫn Citrine hết hàng sau lần phân tích: đề xuất mở chiến dịch chưa làm được, có hàng lại thì hiện lại.
+$wpdb->update( $prefix . 'items', [ 'stock_total' => 0 ], [ 'item_id' => 2005 ] );
+$empty = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'het-hang' ] );
+opl_smoke_has( 'Đề xuất chưa làm được hôm nay', $empty, 'Đề xuất không hợp với số hôm nay nằm khung riêng' );
+opl_smoke_is( 1, preg_match( '/id="opl-stuck">.*Mở chiến dịch cho Nhẫn Citrine<\/strong>: [^<]*hết hàng/su', $empty ), 'Có lý do vì sao chưa làm được' );
+opl_smoke_has( 'Đề xuất 1/3', $empty, 'Đề xuất chưa làm được không tính vào số chờ quyết định' );
+$wpdb->update( $prefix . 'items', [ 'stock_total' => $goods[2005][3] ], [ 'item_id' => 2005 ] );
+opl_smoke_is( false, strpos( opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'co-hang' ] ), 'id="opl-stuck"' ), 'Có hàng lại thì đề xuất trở về chỗ cũ' );
+
 // Như sáng 23/12: bước 3 đứt giữa chừng. Trang phải nói ra và cho bấm chạy lại ngay, không quay vòng "Đang phân tích".
 $state = $plugin->state()->get( 'live', $shop_id, AdsAdvisor::STATE );
 $cut   = [ 'step' => 'plan', 'started_at' => time() - 300, 'ran_at' => time() - 301, 'asked_at' => 0, 'error' => '', 'watched' => true ] + $state;
