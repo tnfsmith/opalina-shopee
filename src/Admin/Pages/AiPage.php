@@ -77,7 +77,7 @@ final class AiPage extends BasePage {
 	}
 
 	/**
-	 * Market search through 9Router, and the weekly research through Tavily.
+	 * Market search through 9Router, and the research of each week through Tavily.
 	 */
 	private function web_rows( AiConfig $config ): void {
 		$search = AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
@@ -99,7 +99,7 @@ final class AiPage extends BasePage {
 			}
 		}
 		echo '<p class="description"><strong>' . esc_html( $seen ) . '</strong></p>';
-		echo '<p class="description">Khi AI phân tích quảng cáo, plugin tìm trên web qua công cụ tìm kiếm của 9Router (<code>/v1/search</code>): giá các món tương tự trên Shopee và sàn khác, xu hướng trang sức năm nay và năm sau, các dịp sale và tặng quà sắp tới. Thêm công cụ ở trang quản lý 9Router → Media Providers → Web Fetch &amp; Search (Tavily có 1.000 credit miễn phí mỗi tháng), rồi chọn tên ở ô này, kể cả tên combo. Câu tìm chỉ có tên sản phẩm của shop và từ khóa thị trường, không có gì về đơn hàng hay người mua. Mỗi ngày tìm một lần, tối đa 11 câu, dùng lại cho cả agent.</p></td></tr>';
+		echo '<p class="description">Khi AI phân tích quảng cáo, plugin tìm trên web qua công cụ tìm kiếm của 9Router (<code>/v1/search</code>): giá các món tương tự trên Shopee và sàn khác, quy định quảng cáo và phí sàn mới, xu hướng trang sức năm nay và năm sau, các dịp sale và tặng quà sắp tới. Thêm công cụ ở trang quản lý 9Router → Media Providers → Web Fetch &amp; Search (Tavily có 1.000 credit miễn phí mỗi tháng), rồi chọn tên ở ô này, kể cả tên combo. Câu tìm chỉ có tên sản phẩm của shop và từ khóa thị trường, không có gì về đơn hàng hay người mua. Mỗi ngày tìm một lần, tối đa 13 câu, dùng lại cho cả agent.</p></td></tr>';
 
 		$level  = $config->research();
 		$in_cfg = AiConfig::tavily_in_config();
@@ -107,9 +107,10 @@ final class AiPage extends BasePage {
 		echo '<tr><th scope="row"><label for="opl-ai-research">Nghiên cứu nâng cao</label></th><td><select id="opl-ai-research" name="ai_research">';
 		foreach ( TavilyResearch::LEVELS as $value => $label ) {
 			$cost = TavilyResearch::CREDITS[ $value ] ?? null;
-			echo '<option value="' . esc_attr( $value ) . '"' . selected( $level, $value, false ) . '>' . esc_html( $label . ( $cost ? ' – ' . $cost[0] . '–' . $cost[1] . ' credit mỗi tuần' : '' ) ) . '</option>';
+			echo '<option value="' . esc_attr( $value ) . '"' . selected( $level, $value, false ) . '>' . esc_html( $label . ( $cost ? ' – ' . $cost[0] . '–' . $cost[1] . ' credit mỗi lần' : '' ) ) . '</option>';
 		}
-		echo '</select><p class="description">Tìm kiếm chỉ lấy vài đoạn trích. Nghiên cứu nâng cao gửi Tavily Research một câu hỏi mỗi tuần: giá đối thủ của các món đang chạy quảng cáo, xu hướng năm nay và năm sau, các dịp sắp tới. Tavily tự tìm, đọc nhiều trang và viết báo cáo có nguồn; AI đọc báo cáo cùng hồ sơ nên nhận định về thị trường chính xác hơn. 9Router chưa có phần này nên plugin gọi thẳng <code>api.tavily.com</code>. Mức mini hợp với câu hỏi rõ phạm vi như của shop (nên dùng); pro đọc rộng hơn, chậm hơn, tốn credit hơn: một báo cáo pro có thể tốn hơn 200 credit, bốn tuần là gần hết 1.000 credit miễn phí của một tài khoản. Câu hỏi chỉ có tên sản phẩm, dòng hàng, giá đang bán và các dịp; không có tên shop, đơn hàng hay người mua.</p>';
+		echo '</select><p class="description">Tìm kiếm chỉ lấy vài đoạn trích. Nghiên cứu nâng cao gửi Tavily Research một câu hỏi: Tavily tự tìm, đọc nhiều trang rồi viết báo cáo có nguồn, và AI đọc báo cáo cùng hồ sơ quảng cáo. 9Router chưa có phần này nên plugin gọi thẳng <code>api.tavily.com</code>. Mức pro đọc rộng hơn, chậm hơn, tốn credit hơn mức mini. Câu hỏi chỉ có tên sản phẩm, dòng hàng, giá đang bán, các dịp và quy định của Shopee; không có tên shop, đơn hàng hay người mua.</p>';
+		$this->pace( $config, $level, $keys );
 
 		echo '<h4 class="opl-tavily__title">Khóa Tavily</h4>';
 		if ( $in_cfg ) {
@@ -135,6 +136,41 @@ final class AiPage extends BasePage {
 	}
 
 	/**
+	 * How many researches a week, what each asks, and what that takes of the credits.
+	 *
+	 * @param array<string,string> $keys Id => last four characters.
+	 */
+	private function pace( AiConfig $config, string $level, array $keys ): void {
+		$times = $config->research_times();
+		$state = AdsResearch::state( $this->plugin );
+		echo '<p class="opl-tavily__pace"><label for="opl-ai-research-times"><strong>Số lần nghiên cứu mỗi tuần</strong></label><br><select id="opl-ai-research-times" name="ai_research_times">';
+		foreach ( AdsResearch::PLANS as $value => $topics ) {
+			$names = [];
+			foreach ( $topics as $topic ) {
+				$names[] = mb_strtolower( mb_substr( AdsResearch::TOPICS[ $topic ][0], 0, 1 ) ) . mb_substr( AdsResearch::TOPICS[ $topic ][0], 1 );
+			}
+			echo '<option value="' . (int) $value . '"' . selected( $times, $value, false ) . '>' . esc_html( $value . ' lần mỗi tuần: ' . implode( '; ', $names ) ) . '</option>';
+		}
+		echo '</select></p><p class="description">Mỗi lần hỏi một chủ đề, thay phiên nhau, nên mỗi chủ đề được đọc kỹ hơn và không dồn dữ liệu vào một lúc. Hai lần luôn cách nhau: 3 lần mỗi tuần thì cách ít nhất ' . (int) AdsResearch::gap( 3 ) . ' ngày, 2 lần thì ' . (int) AdsResearch::gap( 2 ) . ' ngày; không bao giờ chạy hai ngày liền. Tới ngày thì lần phân tích quảng cáo kế tiếp sẽ nghiên cứu trước rồi mới phân tích. Chủ đề chính sách đọc ưu tiên trang của Shopee và cơ quan nhà nước.</p>';
+		if ( '' === $level ) {
+			return;
+		}
+		$total = TavilyKeys::total( array_keys( $keys ) );
+		$lines = [];
+		foreach ( array_keys( AdsResearch::PLANS ) as $value ) {
+			$lines[] = $value . ' lần mỗi tuần khoảng ' . Money::number( AdsResearch::pace( $state, $level, $value )['month'] );
+		}
+		$pace = AdsResearch::pace( $state, $level, $times );
+		$have = $total['known'] > 0 ? $total['limit'] : 0;
+		echo '<p class="description"><strong>Credit mỗi tháng ở mức ' . esc_html( $level ) . ':</strong> ' . esc_html( implode( '; ', $lines ) . '. ' . ( $pace['known'] ? 'Tính theo các báo cáo gần đây của shop, trung bình ' . Money::number( $pace['each'] ) . ' credit một báo cáo.' : 'Chưa có báo cáo nào ở mức này nên tạm tính ' . Money::number( $pace['each'] ) . ' credit một báo cáo.' ) ) . '</p>';
+		if ( $have > 0 && $pace['month'] > $have ) {
+			echo '<p class="opl-bad">' . esc_html( 'Các khóa đang có cộng lại ' . Money::number( $have ) . ' credit mỗi tháng, chưa đủ cho ' . $times . ' lần mỗi tuần (cần khoảng ' . Money::number( $pace['month'] ) . '). Hết credit thì plugin dừng nghiên cứu tới tháng sau, phân tích vẫn chạy với báo cáo cũ. Thêm khóa của tài khoản Tavily khác, nâng gói Tavily, hoặc giảm số lần.' ) . '</p>';
+		} elseif ( $have > 0 ) {
+			echo '<p class="description">' . esc_html( 'Các khóa đang có cộng lại ' . Money::number( $have ) . ' credit mỗi tháng, đủ cho mức đang chọn.' ) . '</p>';
+		}
+	}
+
+	/**
 	 * The keys kept, with the credits Tavily last reported for each.
 	 *
 	 * @param array<string,string> $keys   Id => last four characters.
@@ -144,13 +180,14 @@ final class AiPage extends BasePage {
 		if ( ! $keys ) {
 			return;
 		}
-		$state  = TavilyKeys::state();
-		$report = (array) ( AdsResearch::state( $this->plugin )['report'] ?? [] );
+		$state = TavilyKeys::state();
+		$ran   = AdsResearch::state( $this->plugin );
 		echo '<table class="widefat striped opl-tavily"><thead><tr><th>Khóa</th><th>Credit tháng này</th><th>Lần gần nhất</th>' . ( $remove ? '<th></th>' : '' ) . '</tr></thead><tbody>';
 		$i = 0;
 		foreach ( $keys as $id => $tail ) {
 			$usage = (array) ( $state['usage'][ $id ] ?? [] );
 			$left  = TavilyKeys::left( $usage );
+			$last  = AdsResearch::last_run( $ran, $id );
 			$tags  = [];
 			if ( count( $keys ) > 1 && ( $state['current'] ?? '' ) === $id ) {
 				$tags[] = Html::badge( 'Đang dùng', 'info' );
@@ -161,15 +198,15 @@ final class AiPage extends BasePage {
 			echo '<tr><td><strong>Khóa ' . (int) ( ++$i ) . '</strong> <code>' . esc_html( $tail ) . '</code> ' . wp_kses_post( implode( ' ', $tags ) ) . '</td><td>';
 			if ( null !== $left ) {
 				echo esc_html( 'Đã dùng ' . Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) . ', còn ' . Money::number( $left ) . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' · gói ' . $usage['plan'] : '' ) );
-				echo '<br><span class="opl-muted">' . esc_html( 'Tavily báo lúc ' . Time::format( (int) $usage['at'], 'H:i d/m/Y' ) . self::lag( $usage, $report, $id ) ) . '</span>';
+				echo '<br><span class="opl-muted">' . esc_html( 'Tavily báo lúc ' . Time::format( (int) $usage['at'], 'H:i d/m/Y' ) . self::lag( $usage, $last ) ) . '</span>';
 			} else {
 				echo '<span class="opl-muted">Chưa đọc: bấm "Lưu và kiểm tra".</span>';
 			}
 			echo '</td><td>';
 			if ( ! empty( $usage['error'] ) && ! empty( $usage['error_at'] ) ) {
 				echo '<span class="opl-bad">' . esc_html( 'Bị từ chối lúc ' . Time::format( (int) $usage['error_at'], 'H:i d/m/Y' ) . ': ' . (string) $usage['error'] ) . '</span>';
-			} elseif ( ( $report['key'] ?? '' ) === $id && ! empty( $report['at'] ) ) {
-				echo esc_html( 'Viết báo cáo ' . Time::format( (int) $report['at'], 'd/m/Y' ) . ( ! empty( $report['credits'] ) ? ', ' . (int) $report['credits'] . ' credit' : '' ) );
+			} elseif ( $last ) {
+				echo esc_html( 'Viết báo cáo ' . Time::format( $last['at'], 'd/m/Y' ) . ( $last['credits'] > 0 ? ', ' . $last['credits'] . ' credit' : '' ) );
 			} else {
 				echo '—';
 			}
@@ -189,12 +226,12 @@ final class AiPage extends BasePage {
 	/**
 	 * Tavily often counts a research a few minutes after it ends.
 	 *
-	 * @param array<string,mixed> $usage  Credits of the key.
-	 * @param array<string,mixed> $report Last report.
+	 * @param array<string,mixed> $usage Credits of the key.
+	 * @param array<string,mixed> $last  AdsResearch::last_run() with this key.
 	 */
-	public static function lag( array $usage, array $report, string $id ): string {
-		$fresh = ! empty( $report['at'] ) && ( $report['key'] ?? '' ) === $id && (int) $usage['at'] - (int) $report['at'] < 900 && (int) $usage['at'] >= (int) $report['at'];
-		return $fresh && (int) ( $usage['used'] ?? 0 ) < (int) ( $report['credits'] ?? 0 ) ? ' (có thể chưa cộng báo cáo vừa xong; lần đọc sau sẽ đúng)' : '';
+	public static function lag( array $usage, array $last ): string {
+		$fresh = ! empty( $last['at'] ) && (int) $usage['at'] - (int) $last['at'] < 900 && (int) $usage['at'] >= (int) $last['at'];
+		return $fresh && (int) ( $usage['used'] ?? 0 ) < (int) ( $last['credits'] ?? 0 ) ? ' (có thể chưa cộng báo cáo vừa xong; lần đọc sau sẽ đúng)' : '';
 	}
 
 	/**

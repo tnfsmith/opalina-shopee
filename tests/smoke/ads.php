@@ -100,6 +100,9 @@ final class Opl_Smoke_Ads {
 				[
 					'status'  => 'completed',
 					'content' => [
+						'ads_rules'         => 'GMV Max tính tiền theo lượt hiển thị từ 29/05/2026 [3].',
+						'fees'              => 'Phí cố định ngành phụ kiện tăng từ 14,5% lên 16,5% từ 01/02/2027 [3].',
+						'news'              => 'Đơn vị vận chuyển nghỉ Tết Dương lịch [2].',
 						'competitor_prices' => 'Bông tai Moissanite 4 li bán 250.000–400.000 ₫ [1].',
 						'buyers'            => 'Nữ đi làm mua tự thưởng, sợ bạc giả [1].',
 						'trends_now'        => 'Bạc tối giản và ngọc trai [2].',
@@ -109,6 +112,7 @@ final class Opl_Smoke_Ads {
 					'sources' => [
 						[ 'title' => 'Bông tai Moissanite', 'url' => 'https://shopee.vn/nghien-cuu-bong-tai' ],
 						[ 'title' => 'Xu hướng 2027', 'url' => 'https://bao.example.vn/xu-huong-2027' ],
+						[ 'title' => 'Shopee: chính sách phí', 'url' => 'https://banhang.shopee.vn/edu/article/phi-2027' ],
 					],
 					'usage'   => [ 'credits' => 18 ],
 				]
@@ -435,7 +439,7 @@ $plugin->ai()->save_key( 'sk-thu-nghiem' );
 $bar = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Đang bật: tavily', $bar, 'Thanh Phân tích ngay cho biết công cụ tìm kiếm đang dùng' );
 opl_smoke_has( 'Nghiên cứu nâng cao (Tavily Research):', $bar, 'Thanh Phân tích ngay cho biết mức nghiên cứu' );
-opl_smoke_has( 'Nên bật mức mini', $bar, 'Chưa bật nghiên cứu thì khuyên bật' );
+opl_smoke_has( 'Nên bật: mỗi tuần 1 tới 3 lần', $bar, 'Chưa bật nghiên cứu thì khuyên bật' );
 $plugin->settings()->update( [ 'ai_search' => 'exa' ] );
 opl_smoke_has( '9Router chưa có công cụ &quot;exa&quot;', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Chọn công cụ 9Router chưa có thì báo ngay' );
 $plugin->settings()->update( [ 'ai_search' => 'tavily', 'ai_research' => 'mini' ] );
@@ -473,6 +477,10 @@ $fake->replies['rút ra những ý có nguồn'] = (string) wp_json_encode(
 		'demand'    => [
 			[ 'line' => 'Ngọc trai', 'now' => 'Bạc tối giản và ngọc trai được chuộng.', 'next_year' => 'Đá màu tự nhiên.', 'sources' => [ 'https://bao.example.vn/xu-huong-2027' ] ],
 			[ 'line' => 'Ý không có nguồn', 'now' => 'Bịa.', 'sources' => [ 'https://lua-dao.example/x' ] ],
+		],
+		'policy'    => [
+			[ 'title' => 'Phí cố định ngành phụ kiện từ 14,5% lên 16,5%', 'day' => '2027-02-01', 'means' => 'Mỗi đơn nhận về ít hơn, mức hòa vốn cao lên.', 'do' => 'Tính lại giá bán trước ngày đó.', 'sources' => [ 'https://banhang.shopee.vn/edu/article/phi-2027' ] ],
+			[ 'title' => 'Phí cố định lên 21%', 'means' => 'Số bịa.', 'sources' => [ 'https://banhang.shopee.vn/edu/article/phi-2027' ] ],
 		],
 		'audience'  => [ [ 'who' => 'Nữ đi làm', 'why' => 'Tự thưởng', 'worry' => 'Sợ bạc giả', 'look' => 'Xem giấy kiểm định', 'sources' => [ 'https://shopee.vn/nghien-cuu-bong-tai' ] ] ],
 		'unknown'   => [ 'Giá nhẫn Garnet tương tự' ],
@@ -542,6 +550,7 @@ $fake->replies['BƯỚC NÀY: các chiến dịch đã được đánh giá xong
 			[ 'who' => 'Nữ mua nhẫn đá hộ mệnh', 'buys' => 'Nhẫn đá quý dịp sinh nhật.', 'worry' => 'Sợ đá giả.', 'reach' => 'Từ khóa nhẫn đá quý, ảnh giấy kiểm định.', 'items' => [ 2005 ], 'evidence' => [ 'products.2005.sold_90' ], 'sources' => [ 'https://shopee.vn/nghien-cuu-bong-tai' ] ],
 		],
 		'angles'          => [
+			[ 'angle' => 'policy', 'finding' => 'GMV Max tính tiền theo lượt hiển thị nên ít người bấm là mất tiền.', 'lesson' => 'Ảnh bìa quyết định tiền mỗi đơn.', 'action' => 'Thay ảnh bìa của món đang chạy.', 'evidence' => [ 'shopee_rules.rule_charge.for_shop' ], 'sources' => [ 'https://ads.shopee.vn/learn/faq/396/2283' ] ],
 			[ 'angle' => 'cancel', 'finding' => 'Nhiều đơn bị hủy làm ROAS đẹp giả.', 'lesson' => 'Đừng tin ROAS khi tỷ lệ hủy cao.', 'action' => 'Báo Shopee các tài khoản phá đơn.', 'evidence' => [ 'shop.kept_share' ] ],
 		],
 		'product_reviews' => [
@@ -629,6 +638,8 @@ opl_smoke_has( 'opl-who opl-who--ai', $html, 'Chữ AI có nhãn riêng' );
 opl_smoke_has( 'Cách đọc bảng này', $html, 'Có chú thích bảng chiến dịch' );
 opl_smoke_has( 'Phân tích đa chiều', $html, 'Có phần phân tích đa chiều' );
 opl_smoke_has( 'Bài học:</strong> Đừng tin ROAS khi tỷ lệ hủy cao.', $html, 'Mỗi góc nhìn có bài học' );
+opl_smoke_has( '<h3>Chính sách và tin tức</h3>', $html, 'Có góc nhìn về chính sách' );
+opl_smoke_has( 'href="https://ads.shopee.vn/learn/faq/396/2283"', $html, 'AI dẫn được trang chính thức của Shopee' );
 opl_smoke_is( true, strpos( $html, 'id="opl-todo"' ) < strpos( $html, 'id="opl-plan"' ), 'Việc cần làm nằm trên phần đánh giá chiến dịch' );
 opl_smoke_is( false, strpos( $html, 'Thư soạn sẵn gửi Shopee' ), 'Thư gửi Shopee đã chuyển sang tab Đơn hủy' );
 opl_smoke_has( 'Tạm dừng tới hết chiến dịch của Shopee', opl_smoke_page( $page, [ 'view' => 'campaigns' ] ), 'Tab Chiến dịch có việc AI đề xuất cho từng chiến dịch' );
@@ -829,13 +840,21 @@ opl_smoke_has( 'href="https://shopee.vn/bong-tai-moissanite-4li"', $html, 'Ghi n
 opl_smoke_is( false, strpos( $html, 'lua-dao.example' ), 'Nguồn không có trong kết quả tìm kiếm bị bỏ' );
 opl_smoke_has( 'Ngân sách 150.000 ₫ mỗi ngày', $html, 'Kế hoạch cho dịp có ngân sách cụ thể' );
 $researched = (string) ( $fake->researched[0]['input'] ?? '' );
-opl_smoke_is( [ 1, 'mini', true ], [ count( $fake->researched ), $fake->researched[0]['model'] ?? '', isset( $fake->researched[0]['output_schema']['properties']['competitor_prices'], $fake->researched[0]['output_schema']['properties']['buyers'] ) ], 'Nghiên cứu nâng cao gửi Tavily một câu hỏi mức mini' );
+opl_smoke_is( [ 1, 'mini', true ], [ count( $fake->researched ), $fake->researched[0]['model'] ?? '', isset( $fake->researched[0]['output_schema']['properties']['competitor_prices'], $fake->researched[0]['output_schema']['properties']['ads_rules'] ) ], 'Mỗi tuần một lần: gửi Tavily một câu hỏi đủ cả chính sách và thị trường' );
 opl_smoke_is( [ true, false, false ], [ false !== strpos( $researched, 'Giá đối thủ' ), strpos( $researched, 'khach_bi_mat' ), strpos( $researched, 'ADS00001' ) ], 'Câu hỏi nghiên cứu không có người mua hay mã đơn' );
 opl_smoke_is( [ 'Bearer tvly-thu-nghiem-12345' ], array_values( array_unique( $fake->tavily_keys ) ), 'Khóa Tavily chỉ đi tới Tavily' );
 opl_smoke_is( false, strpos( implode( ' ', $fake->asked ), 'tvly-thu-nghiem' ), 'Khóa Tavily không đi tới 9Router' );
 opl_smoke_is( [ true, true ], [ false !== strpos( $said, '"research":{' ), false !== strpos( $said, 'https://shopee.vn/nghien-cuu-bong-tai' ) ], 'AI nhận báo cáo nghiên cứu cùng hồ sơ' );
 opl_smoke_has( 'Báo cáo nghiên cứu của Tavily Research mini', $html, 'Trang Đề xuất có báo cáo nghiên cứu' );
-opl_smoke_has( 'Báo cáo gần nhất', $html, 'Thanh Phân tích ngay cho biết báo cáo gần nhất' );
+opl_smoke_has( 'Báo cáo đang có:', $html, 'Thanh Phân tích ngay cho biết các báo cáo đang có' );
+opl_smoke_has( 'Lần tới từ ' . Time::format( time() + 7 * DAY_IN_SECONDS, 'd/m/Y' ), $html, 'Thanh Phân tích ngay cho biết ngày nghiên cứu lần tới' );
+opl_smoke_has( 'id="opl-policy"', $html, 'Có phần chính sách và tin ảnh hưởng quảng cáo' );
+opl_smoke_has( 'Phí cố định ngành phụ kiện từ 14,5% lên 16,5%', $html, 'Tin về phí có số đúng như nguồn thì hiện' );
+opl_smoke_has( 'Có trang chính thức', $html, 'Tin lấy từ trang của Shopee được ghi rõ' );
+opl_smoke_is( false, strpos( $html, 'Phí cố định lên 21%' ), 'Tin có phần trăm không thấy trong nguồn bị bỏ' );
+opl_smoke_has( 'GMV Max tính tiền theo lượt hiển thị', $html, 'Có quy định đã đối chiếu của Shopee' );
+opl_smoke_has( 'lượt bấm. Khách lướt qua không bấm vẫn mất tiền', $html, 'Quy định nói rõ với số của shop thì sao' );
+opl_smoke_is( true, false !== strpos( $said, '"shopee_rules":{' ), 'AI nhận quy định của Shopee cùng hồ sơ' );
 opl_smoke_has( 'đã dùng 40/1.000 credit', $html, 'Thanh Phân tích ngay cho biết credit Tavily' );
 $searched = count( $fake->searched );
 AdsAdvisor::full( $plugin, time(), $plugin->ai()->client() );
@@ -849,8 +868,13 @@ $key2 = 'Bearer tvly-thu-nghiem-67890';
 opl_smoke_is( 1, $plugin->ai()->add_tavily_keys( 'tvly-thu-nghiem-67890, tvly-thu-nghiem-12345' ), 'Thêm khóa Tavily thứ hai, khóa đã có không thêm lại' );
 opl_smoke_is( [ 'tvly-thu-nghiem-12345', 'tvly-thu-nghiem-67890' ], $plugin->ai()->tavily_keys(), 'Giữ các khóa theo thứ tự thêm' );
 $age_report = static function () use ( $plugin ): void {
-	$state                 = AdsResearch::state( $plugin );
-	$state['report']['at'] = time() - AdsResearch::EVERY - 60;
+	$state = AdsResearch::state( $plugin );
+	foreach ( $state['runs'] as $i => $run ) {
+		$state['runs'][ $i ]['at'] = (int) $run['at'] - 8 * DAY_IN_SECONDS;
+	}
+	foreach ( $state['reports'] as $topic => $kept ) {
+		$state['reports'][ $topic ]['at'] = (int) $kept['at'] - 8 * DAY_IN_SECONDS;
+	}
 	update_option( AdsResearch::OPTION . $plugin->report_shop_id(), $state, false );
 };
 $research_now = static function () use ( $plugin ): void {
@@ -860,7 +884,7 @@ $age_report();
 $fake->tavily_refuse = [ $key1 => 432 ];
 $research_now();
 opl_smoke_is( [ $key1, $key2 ], array_slice( $fake->research_keys, -2 ), 'Khóa đang dùng hết credit thì tự chuyển sang khóa kế tiếp ngay trong lần đó' );
-opl_smoke_is( [ TavilyKeys::id( 'tvly-thu-nghiem-67890' ), TavilyKeys::id( 'tvly-thu-nghiem-67890' ) ], [ AdsResearch::state( $plugin )['report']['key'] ?? '', TavilyKeys::state()['current'] ?? '' ], 'Báo cáo ghi khóa đã viết nó, khóa đó thành khóa đang dùng' );
+opl_smoke_is( [ TavilyKeys::id( 'tvly-thu-nghiem-67890' ), TavilyKeys::id( 'tvly-thu-nghiem-67890' ) ], [ AdsResearch::last_run( AdsResearch::state( $plugin ) )['key'] ?? '', TavilyKeys::state()['current'] ?? '' ], 'Báo cáo ghi khóa đã viết nó, khóa đó thành khóa đang dùng' );
 opl_smoke_has( 'hết credit', (string) ( TavilyKeys::state()['usage'][ TavilyKeys::id( 'tvly-thu-nghiem-12345' ) ]['error'] ?? '' ), 'Nhớ khóa nào vừa bị Tavily từ chối' );
 opl_smoke_has( '2 khóa Tavily', opl_smoke_page( $page, [ 'view' => 'advice' ] ), 'Thanh Phân tích ngay cho biết đang có mấy khóa' );
 $ai_html = opl_smoke_page( new AiPage( $plugin ) );
@@ -879,6 +903,19 @@ opl_smoke_is( $key1, end( $fake->research_keys ), 'Xoay vòng: lần sau dùng k
 $age_report();
 $research_now();
 opl_smoke_is( $key2, end( $fake->research_keys ), 'Xoay vòng: rồi lại tới khóa sau' );
+
+// Ba lần mỗi tuần: mỗi lần một chủ đề, không chạy hai lần sát nhau.
+opl_smoke_has( 'name="ai_research_times"', $ai_html, 'Trang Cấu hình AI chọn được số lần nghiên cứu mỗi tuần' );
+opl_smoke_post( 'ai_settings', [ 'ai_enabled' => '1', 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_model' => 'cc/claude-opus-5-5', 'ai_search' => 'tavily', 'ai_research' => 'pro', 'ai_research_times' => '3', 'ai_tavily_rotate' => 'turn', 'save' => '1' ] );
+opl_smoke_is( [ 'pro', 3 ], [ $plugin->ai()->research(), $plugin->ai()->research_times() ], 'Lưu mức pro, 3 lần mỗi tuần' );
+$asked_before = count( $fake->researched );
+$age_report();
+$research_now();
+$research_now();
+$first = end( $fake->researched );
+opl_smoke_is( [ $asked_before + 1, 'pro', [ 'ads_rules', 'fees', 'news' ], true ], [ count( $fake->researched ), $first['model'] ?? '', $first['output_schema']['required'] ?? [], in_array( 'ads.shopee.vn', (array) ( $first['include_domains'] ?? [] ), true ) ], 'Hỏi chính sách trước, ưu tiên trang của Shopee; cùng ngày không hỏi thêm' );
+opl_smoke_has( 'khoảng ', opl_smoke_page( new AiPage( $plugin ) ), 'Trang Cấu hình AI ước tính credit mỗi tháng' );
+$plugin->settings()->update( [ 'ai_research' => 'mini', 'ai_research_times' => 1 ] );
 
 opl_smoke_post( 'ai_settings', [ 'forget_tavily_key' => TavilyKeys::id( 'tvly-thu-nghiem-67890' ) ] );
 opl_smoke_is( [ 'tvly-thu-nghiem-12345' ], $plugin->ai()->tavily_keys(), 'Xóa được từng khóa Tavily' );

@@ -35,7 +35,7 @@ final class AdsReport {
 	const MAX_PRODUCT  = 6;
 	const MAX_NEXT     = 10;
 	const MAX_AUDIENCE = 4;
-	const MAX_ANGLES   = 8;
+	const MAX_ANGLES   = 9;
 
 	/** Nhận định cho một chiến dịch, theo thứ tự nên đọc. */
 	const VERDICTS = [
@@ -80,6 +80,7 @@ final class AdsReport {
 		'cancel'  => 'Hủy đơn',
 		'timing'  => 'Thời điểm và dịp',
 		'stock'   => 'Tồn kho và sản xuất',
+		'policy'  => 'Chính sách và tin tức',
 	];
 
 	const MAX_ACTIONS = 12;
@@ -129,7 +130,8 @@ final class AdsReport {
 				$accepted[]   = $made;
 			}
 		}
-		$web    = AdsMarket::urls( is_array( $dossier['market'] ?? null ) ? $dossier['market'] : [] );
+		$pages  = AdsMarket::urls( is_array( $dossier['market'] ?? null ) ? $dossier['market'] : [] );
+		$web    = $pages + AdsPolicy::urls();
 		$market = is_array( $answer['market'] ?? null ) ? $answer['market'] : [];
 		$body   = [
 			'headline'    => self::text( $answer['headline'] ?? '', 300 ),
@@ -149,7 +151,7 @@ final class AdsReport {
 				]
 			),
 			'facts'       => (array) ( $dossier['market']['facts'] ?? [] ),
-			'pages'       => array_slice( $web, 0, 60, true ),
+			'pages'       => array_slice( $pages, 0, 80, true ),
 			'strategy'    => self::text( $answer['strategy'] ?? '', 3000 ),
 			'events'      => self::events( $answer['events'] ?? null, $dossier, $web ),
 			'missing'     => self::texts( $answer['missing'] ?? null, 8, 300 ),
@@ -833,7 +835,7 @@ final class AdsReport {
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function next_ads( $value, array $dossier ): array {
-		$web  = AdsMarket::urls( is_array( $dossier['market'] ?? null ) ? $dossier['market'] : [] );
+		$web  = AdsMarket::urls( is_array( $dossier['market'] ?? null ) ? $dossier['market'] : [] ) + AdsPolicy::urls();
 		$out  = [];
 		$seen = [];
 		foreach ( self::rows( $value ) as $row ) {

@@ -1,8 +1,9 @@
 <?php
 /**
  * Turns what the web search and the Tavily research brought into facts the analysis can use: prices of similar goods,
- * what rivals do, who buys and why, what is wanted this year and next. The AI reads the pages, the plugin checks it:
- * a price that is not in the text it read, or a source nobody found, is thrown away.
+ * what rivals do, who buys and why, what is wanted this year and next, and what Shopee or the state changes for the ads.
+ * The AI reads the pages, the plugin checks it: a price that is not in the text it read, or a source nobody found, is
+ * thrown away.
  *
  * @package OpalinaShopeeSync
  */
@@ -21,12 +22,16 @@ final class AdsMarketFacts {
 
 	const OPTION = 'opl_shopee_market_facts_';
 
-	const ANSWER_TOKENS = 9000;
+	const ANSWER_TOKENS = 11000;
 
 	const MAX_PRODUCTS  = 6;
 	const MAX_DEMAND    = 5;
 	const MAX_OCCASIONS = 5;
 	const MAX_AUDIENCE  = 4;
+	const MAX_POLICY    = 8;
+
+	/** Trang của Shopee và của cơ quan nhà nước: quy định đọc ở đây thì tin được, nơi khác phải kiểm tra lại. */
+	const OFFICIAL = [ 'shopee.vn', 'gov.vn', 'chinhphu.vn' ];
 
 	/** Giá phổ biến cách giá shop quá chừng này lần thì nhiều khả năng là món khác. */
 	const FAR = 5;
@@ -90,7 +95,7 @@ final class AdsMarketFacts {
 	public static function material( array $dossier ): array {
 		$market = (array) ( $dossier['market'] ?? [] );
 		$found  = [];
-		foreach ( [ 'products', 'trends', 'events', 'research' ] as $kind ) {
+		foreach ( array_merge( AdsMarket::KINDS, [ 'research' ] ) as $kind ) {
 			if ( ! empty( $market[ $kind ] ) ) {
 				$found[ $kind ] = $market[ $kind ];
 			}
@@ -117,7 +122,7 @@ final class AdsMarketFacts {
 	}
 
 	/**
-	 * The material as text; long page excerpts are cut first when the context is small (pure).
+	 * The material as text; long page excerpts are cut first when the context is small, then the research (pure).
 	 *
 	 * @param array<string,mixed> $material material().
 	 */
@@ -128,7 +133,7 @@ final class AdsMarketFacts {
 			if ( AiBudget::tokens( $text ) <= $tokens ) {
 				break;
 			}
-			foreach ( [ 'products', 'trends', 'events' ] as $kind ) {
+			foreach ( AdsMarket::KINDS as $kind ) {
 				foreach ( (array) ( $material[ $kind ] ?? [] ) as $key => $row ) {
 					foreach ( (array) ( $row['sources'] ?? [] ) as $i => $source ) {
 						$material[ $kind ][ $key ]['sources'][ $i ]['snippet'] = mb_strimwidth( (string) ( $source['snippet'] ?? '' ), 0, $width, '…' );
@@ -136,6 +141,13 @@ final class AdsMarketFacts {
 				}
 			}
 			$text = (string) wp_json_encode( $material, $flags );
+		}
+		foreach ( [ 2000, 900 ] as $width ) {
+			if ( AiBudget::tokens( $text ) <= $tokens || empty( $material['research'] ) ) {
+				break;
+			}
+			$material['research'] = AdsResearch::shorter( $material['research'], $width );
+			$text                 = (string) wp_json_encode( $material, $flags );
 		}
 		return $text;
 	}
@@ -145,7 +157,7 @@ final class AdsMarketFacts {
 	 *
 	 * @param array<string,mixed> $answer  Answer of the AI.
 	 * @param array<string,mixed> $dossier Dossier with "market".
-	 * @return array<string,mixed> products, demand, occasions, audience, conflicts, unknown, checked{kept,dropped}; [] = nothing left.
+	 * @return array<string,mixed> products, policy, demand, occasions, audience, conflicts, unknown, checked{kept,dropped}; [] = nothing left.
 	 */
 	public static function read( array $answer, array $dossier ): array {
 		$market  = (array) ( $dossier['market'] ?? [] );
@@ -187,6 +199,18 @@ final class AdsMarketFacts {
 				$out['products'][ $id ] = $fact;
 			}
 		}
+		foreach ( self::rows( $answer['policy'] ?? null ) as $row ) {
+			if ( '' === self::text( $row['title'] ?? '', 200 ) || count( $out['policy'] ?? [] ) >= self::MAX_POLICY ) {
+				continue;
+			}
+			$fact = self::policy( $row, self::sources( $row['sources'] ?? null, $web ), $prices );
+			if ( $fact ) {
+				$out['policy'][] = $fact;
+				++$kept;
+			} else {
+				++$dropped;
+			}
+		}
 		$shapes = [
 			'demand'    => [ self::MAX_DEMAND, 'line', [ 'line', 'now', 'next_year' ] ],
 			'occasions' => [ self::MAX_OCCASIONS, 'name', [ 'day', 'name', 'buy', 'start' ] ],
@@ -225,6 +249,79 @@ final class AdsMarketFacts {
 			'dropped' => $dropped,
 		];
 		return $out;
+	}
+
+	/**
+	 * A rule, a fee, a tax or a piece of news, only with numbers the text really held.
+	 *
+	 * @param array<string,mixed> $row     Answer of the AI.
+	 * @param string[]            $sources Pages.
+	 * @param int[]               $known   numbers() of everything read.
+	 * @return array<string,mixed> title, day, means, do, official, sources; [] = not proved.
+	 */
+	private static function policy( array $row, array $sources, array $known ): array {
+		$title = self::text( $row['title'] ?? '', 200 );
+		if ( ! $sources || ! self::is_read( $title, $known ) ) {
+			return [];
+		}
+		$fact = [];
+		foreach ( [ 'means', 'do' ] as $key ) {
+			$text = self::text( $row[ $key ] ?? '', 500 );
+			if ( '' !== $text && self::is_read( $text, $known ) ) {
+				$fact[ $key ] = $text;
+			}
+		}
+		if ( ! $fact ) {
+			return [];
+		}
+		$day = self::text( $row['day'] ?? '', 10 );
+		return [ 'title' => $title ]
+			+ ( 1 === preg_match( '/^20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/D', $day ) ? [ 'day' => $day ] : [] )
+			+ $fact
+			+ [
+				'official' => (bool) array_filter( $sources, [ self::class, 'is_official' ] ),
+				'sources'  => $sources,
+			];
+	}
+
+	/** Is this a page of Shopee or of the state? */
+	public static function is_official( string $url ): bool {
+		$host = mb_strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		foreach ( self::OFFICIAL as $site ) {
+			if ( $host === $site || substr( $host, -strlen( $site ) - 1 ) === '.' . $site ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Are the percents and the amounts of this text in what was read? Dates, years and small counts are left aside.
+	 *
+	 * @param int[] $known numbers() of everything read.
+	 */
+	private static function is_read( string $text, array $known ): bool {
+		$text = (string) preg_replace( '#\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b\d{1,2}/\d{4}\b#u', ' ', $text );
+		preg_match_all( '/(\d[\d.,]*\d|\d)\s*%/u', $text, $percents );
+		foreach ( self::numbers( implode( ' ; ', $percents[1] ) ) as $number ) {
+			if ( ! self::has( $known, $number ) ) {
+				return false;
+			}
+		}
+		preg_match_all( '/(\d[\d.,]*\d|\d)\s*(triệu|tr(?!\p{L})|nghìn|ngàn|k(?!\p{L}))?(?!\s*%)/iu', $text, $found, PREG_SET_ORDER );
+		foreach ( $found as $m ) {
+			$values = self::numbers( $m[0] );
+			$value  = $values ? max( $values ) : 0;
+			if ( $value > AdsEvidence::SMALL && ! ( $value >= 2020 && $value <= 2040 ) && ! array_filter(
+				$values,
+				static function ( int $one ) use ( $known ): bool {
+					return self::has( $known, $one );
+				}
+			) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Lines about how the material is written down tell the owner nothing about the market. */

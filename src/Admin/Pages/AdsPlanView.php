@@ -16,6 +16,7 @@ use Opalina\ShopeeSync\Ads\AdsDiagnosis;
 use Opalina\ShopeeSync\Ads\AdsEvidence;
 use Opalina\ShopeeSync\Ads\AdsFocus;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Ads\AdsPolicy;
 use Opalina\ShopeeSync\Ads\AdsReport;
 use Opalina\ShopeeSync\Ads\AdsRepository;
 use Opalina\ShopeeSync\Ads\AdsResearch;
@@ -38,6 +39,7 @@ final class AdsPlanView {
 		'opl-flagships' => 'Sản phẩm chủ lực',
 		'opl-plan'      => 'Từng chiến dịch',
 		'opl-next'      => 'Nên chạy món nào',
+		'opl-policy'    => 'Chính sách và tin',
 		'opl-audience'  => 'Khách mục tiêu',
 		'opl-market'    => 'Thị trường',
 		'opl-detail'    => 'Phân tích chi tiết',
@@ -150,6 +152,7 @@ final class AdsPlanView {
 				'opl-flagships' => true,
 				'opl-plan'      => (bool) $this->campaigns,
 				'opl-next'      => (bool) $this->report,
+				'opl-policy'    => ! empty( $this->dossier['shopee_rules'] ),
 				'opl-audience'  => (bool) $this->part( 'audience' ),
 				'opl-market'    => (bool) $this->report,
 				'opl-detail'    => (bool) $this->report,
@@ -413,7 +416,7 @@ final class AdsPlanView {
 		$check = (array) $review['check'];
 		echo '<tr id="opl-campaign-' . (int) $id . '"><td class="opl-ads__name">' . AdsPage::picture( $row, $this->goods ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 		echo '<a href="' . esc_url( $link ) . '"><strong>' . esc_html( self::short( (string) $row['name'] ) ) . '</strong></a><br>' . wp_kses_post( AdsPage::status( (string) $row['status'] ) ) . ' <span class="opl-muted">' . esc_html( AdsPage::budget( $row['budget'] ) . '/ngày' . ( ! empty( $now['roas_target'] ) ? ', ROAS mục tiêu ' . AdsEvidence::show( $now['roas_target'] ) : '' ) ) . '</span>';
-		echo '<br>' . AdsPage::seller_campaign( $id ) . '</td><td>' . $this->measured( $check, isset( $now['break_even_roas'] ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+		echo '<br>' . AdsPage::seller_campaign( $id ) . '</td><td>' . $this->measured( $check, isset( $now['break_even_roas'] ), (string) ( $review['verdict'] ?? '' ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		$said = AdviceHtml::verdict( (string) ( $review['verdict'] ?? '' ), (string) $row['status'] );
 		echo '' !== $said ? '<div class="opl-plan__say">' . self::who( $review ) . ' ' . $said . '</div>' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
 		if ( '' !== (string) ( $review['do'] ?? '' ) ) {
@@ -448,11 +451,12 @@ final class AdsPlanView {
 	/**
 	 * What was measured, how far it can be trusted and where buyers drop off.
 	 *
-	 * @param array<string,mixed> $check AdsDiagnosis::campaign().
-	 * @param bool                $known Cost of the goods is known.
+	 * @param array<string,mixed> $check   AdsDiagnosis::campaign().
+	 * @param bool                $known   Cost of the goods is known.
+	 * @param string              $verdict Key of AdsReport::VERDICTS.
 	 * @return string HTML.
 	 */
-	private function measured( array $check, bool $known ): string {
+	private function measured( array $check, bool $known, string $verdict ): string {
 		if ( ! $check ) {
 			return '<span class="opl-muted">—</span>';
 		}
@@ -472,7 +476,8 @@ final class AdsPlanView {
 				'Chỗ yếu nhất'           => (string) ( $check['weak_point'] ?? '' ),
 			]
 		);
-		$goal   = '' !== (string) ( $check['target_text'] ?? '' ) ? '<p class="' . ( ! empty( $check['target_low'] ) ? 'opl-bad' : 'opl-plan__goal' ) . '">' . esc_html( (string) $check['target_text'] ) . '</p>' : '';
+		$goal   = AdsDiagnosis::goal_text( $check, $verdict );
+		$goal   = '' !== $goal ? '<p class="' . ( ! empty( $check['target_low'] ) ? 'opl-bad' : 'opl-plan__goal' ) . '">' . esc_html( $goal ) . '</p>' : '';
 		$out   .= ! empty( $check['target_low'] ) ? $goal : ''; // Đặt dưới hòa vốn là đang lỗ từng ngày: nói ngay, không gấp vào trong.
 		$more   = '<p>' . esc_html( (string) ( $check['result_text'] ?? '' ) ) . '</p>' . ( empty( $check['target_low'] ) ? $goal : '' );
 		$more  .= ! empty( $check['missing'] ) ? '<p><strong>Còn thiếu để kết luận chắc:</strong></p>' . AdviceHtml::lines( (array) $check['missing'] ) : '';
@@ -811,18 +816,69 @@ final class AdsPlanView {
 		echo '</div>';
 	}
 
-	/**
-	 * The last report of Tavily Research, folded: the parts in plain text and the sources by number, as the report cites
-	 * them.
-	 */
-	private function research(): void {
-		$state  = AdsResearch::state( $this->plugin );
-		$report = (array) ( $state['report'] ?? [] );
-		if ( '' === $this->plugin->ai()->research() || empty( $report['parts'] ) ) {
+	/** Rules, fees and news that touch the ads: what the AI just read, then what was checked against Shopee's own pages. */
+	public function policy(): void {
+		$rules = (array) ( $this->dossier['shopee_rules'] ?? [] );
+		if ( ! $rules ) {
 			return;
 		}
+		$titles = array_map( 'strval', (array) ( $this->body['pages'] ?? [] ) );
+		$news   = array_filter( (array) ( $this->body['facts']['policy'] ?? [] ), 'is_array' );
+		echo '<div class="opl-card" id="opl-policy"><h2>Chính sách Shopee và tin ảnh hưởng quảng cáo</h2>';
+		if ( $news ) {
+			echo '<h3>Mới đọc được trên web</h3><p class="description">AI rút ra lúc phân tích; plugin bỏ ý không có trang nguồn hoặc có số không thấy trong trang đó. Ý không lấy từ trang chính thức thì nên mở nguồn kiểm tra trước khi làm theo.</p><div class="opl-cards">';
+			foreach ( $news as $row ) {
+				echo '<section class="opl-item"><h4>' . esc_html( $this->say( $row['title'] ?? '' ) ) . '</h4><p>' . wp_kses_post( empty( $row['official'] ) ? Html::badge( 'Báo, blog', 'warn' ) : Html::badge( 'Có trang chính thức', 'ok' ) ) . ( ! empty( $row['day'] ) ? ' ' . esc_html( AdviceHtml::day( (string) $row['day'] ) ) : '' ) . '</p>';
+				echo $this->lead( 'Ảnh hưởng', $this->say( $row['means'] ?? '' ) ) . $this->lead( 'Nên làm', $this->say( $row['do'] ?? '' ), 'opl-angle__do' ) . AdviceHtml::pages( $row['sources'] ?? [], $titles ) . '</section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML đã escape.
+			}
+			echo '</div>';
+		}
+		$checked = (string) ( $rules['checked'] ?? '' );
+		echo '<h3>Quy định đang áp dụng</h3><p class="description">' . esc_html( 'Đối chiếu với trang chính thức của Shopee ngày ' . AdviceHtml::day( $checked ) . '. Cột bên phải plugin tính từ số của shop hôm nay; AI cũng đọc đúng bảng này.' . ( AdsPolicy::is_old( (string) $this->dossier['date'] ) ? ' Đã lâu chưa đối chiếu lại: nên mở trang nguồn xem có gì đổi.' : '' ) ) . '</p>';
+		echo '<table class="widefat striped opl-policy"><thead><tr><th>Quy định</th><th>Với shop hôm nay</th></tr></thead><tbody>';
+		foreach ( array_keys( AdsPolicy::RULES ) as $key ) {
+			$row = (array) ( $rules[ $key ] ?? [] );
+			if ( empty( $row['name'] ) ) {
+				continue;
+			}
+			echo '<tr><td><strong>' . esc_html( (string) $row['name'] ) . '</strong>' . ( ! empty( $row['from'] ) ? ' <span class="opl-muted">từ ' . esc_html( AdviceHtml::day( (string) $row['from'] ) ) . '</span>' : '' ) . '<p>' . esc_html( (string) $row['rule'] ) . '</p><p><a href="' . esc_url( (string) $row['url'] ) . '" target="_blank" rel="noopener noreferrer">Trang của Shopee</a></p></td><td>' . ( ! empty( $row['for_shop'] ) ? esc_html( (string) $row['for_shop'] ) : '<span class="opl-muted">Không có gì phải làm.</span>' ) . '</td></tr>';
+		}
+		echo '</tbody></table></div>';
+	}
+
+	/**
+	 * The reports of Tavily Research the AI reads, newest first, each folded: the parts in plain text and the sources by
+	 * number, as the report cites them.
+	 */
+	private function research(): void {
+		if ( '' === $this->plugin->ai()->research() ) {
+			return;
+		}
+		$reports = array_filter(
+			AdsResearch::state( $this->plugin )['reports'],
+			static function ( array $report ): bool {
+				return ! empty( $report['parts'] ) && ! empty( $report['at'] );
+			}
+		);
+		uasort(
+			$reports,
+			static function ( array $a, array $b ): int {
+				return (int) $b['at'] <=> (int) $a['at'];
+			}
+		);
+		foreach ( $reports as $topic => $report ) {
+			$this->report_of( (string) $topic, $report );
+		}
+		echo $reports ? '<p class="opl-muted">Báo cáo là tư liệu từ web, có thể cũ hoặc sai. Plugin không gửi tên shop, đơn hàng hay người mua cho Tavily.</p>' : '';
+	}
+
+	/**
+	 * @param string              $topic  Key of AdsResearch::TOPICS.
+	 * @param array<string,mixed> $report AdsResearch::read().
+	 */
+	private function report_of( string $topic, array $report ): void {
 		$count = (int) ( $report['total'] ?? count( (array) ( $report['sources'] ?? [] ) ) );
-		echo '<details class="opl-research"><summary>Báo cáo nghiên cứu của Tavily Research ' . esc_html( (string) ( $report['model'] ?? '' ) ) . ', ngày ' . Html::date( (int) $report['at'], 'd/m/Y' ) . ' (' . (int) $count . ' nguồn)</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
+		echo '<details class="opl-research"><summary>' . esc_html( 'Báo cáo nghiên cứu của Tavily Research ' . (string) ( $report['model'] ?? '' ) . ': ' . AdsResearch::TOPICS[ $topic ][0] ) . ', ngày ' . Html::date( (int) $report['at'], 'd/m/Y' ) . ' (' . (int) $count . ' nguồn)</summary>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::date trả HTML đã escape.
 		foreach ( AdsResearch::PARTS as $key => $label ) {
 			if ( ! empty( $report['parts'][ $key ] ) ) {
 				echo '<h4>' . esc_html( $label ) . '</h4>' . wp_kses_post( wpautop( esc_html( (string) $report['parts'][ $key ] ) ) );
@@ -837,7 +893,7 @@ final class AdsPlanView {
 			}
 			echo '</ol>';
 		}
-		echo '<p class="opl-muted">Tư liệu từ web, có thể cũ hoặc sai. Plugin không gửi tên shop, đơn hàng hay người mua cho Tavily.</p></details>';
+		echo '</details>';
 	}
 
 	/* ---------- Chi tiết ---------- */

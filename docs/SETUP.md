@@ -603,6 +603,16 @@ ROAS hòa vốn            = 1 ÷ còn lại trước quảng cáo
 
 Tiền Shopee thực trả và tỷ lệ hủy lấy từ đơn thật của shop trong 90 ngày, bỏ 14 ngày gần nhất. Shop cần ít nhất 10 đơn trong kỳ.
 
+**Thuế trên tiền nạp quảng cáo** (từ 0.28.0). Nạp 1.000.000 ₫ thì Shopee thu 1.080.000 ₫: 8% thuế GTGT tới hết 31/12/2026, từ 01/01/2027 là 10% nếu Nhà nước không kéo dài mức giảm. Báo cáo và ROAS của Shopee chỉ ghi phần chưa thuế. Shop không được khấu trừ thuế này thì nó là chi phí thật, mức hòa vốn cao thêm đúng bấy nhiêu phần trăm (6,00 thành 6,48). Chọn cách tính ở **Shopee Sync → Quảng cáo → tab Giá vốn**, phần **Thuế trên tiền nạp quảng cáo**:
+
+| Cách | Plugin làm gì |
+|---|---|
+| Tự động (mặc định) | Tính khi thấy Shopee khấu trừ thuế trên đơn của shop, là cách sàn làm với hộ kinh doanh và cá nhân. Không thấy thì không tính. Trang ghi rõ đang tính hay không |
+| Tính 8%, Tính 10% | Luôn tính mức đó |
+| Không tính | Shop kê khai theo phương pháp khấu trừ, được trừ thuế này |
+
+Chưa chắc shop thuộc trường hợp nào thì hỏi kế toán.
+
 Từ 0.27.1, mỗi món có mức hòa vốn theo tỷ lệ hủy của chính nó:
 
 - Từ 10 đơn trong kỳ: chỉ dùng tỷ lệ hủy của món đó. Ít hơn thì trộn với tỷ lệ của shop, ví dụ 5 đơn là một nửa của món, một nửa của shop. Chưa có đơn nào thì dùng của shop.
@@ -636,7 +646,7 @@ Từ 0.27.6 mọi tab dùng chung một bộ quy tắc, nên tab Chiến dịch,
 
 **Đổi cài đặt nhiều lần** (từ 0.27.6): đổi ROAS mục tiêu, cách đặt giá hay sản phẩm khi lần đổi trước chưa chạy đủ 21 ngày thì vẫn là một đợt thử. Cả đợt được xét chung, nên đổi đi đổi lại không làm mốc dừng khẩn đếm lại từ đầu. Chạy đủ 21 ngày với cài đặt mới thì chỉ xét bằng số của cài đặt mới.
 
-Nhận định không theo khoảng ngày đang chọn. Chưa tính thuế trên tiền nạp quảng cáo, nếu có.
+Nhận định không theo khoảng ngày đang chọn.
 
 ### 19.3. AI phân tích và đề xuất (từ 0.20.0, viết lại ở 0.27.0)
 
@@ -649,13 +659,13 @@ Nhận định không theo khoảng ngày đang chọn. Chưa tính thuế trên
 
 | Bước | Làm gì |
 |---|---|
-| Trước khi hỏi AI | Plugin tính sẵn từ số của Shopee: ROAS và mức hòa vốn từng chiến dịch, tiền mỗi đơn với mức tối đa được phép, tỷ lệ bấm và tỷ lệ mua so với cả shop, phần ngân sách đã dùng, tỷ lệ hủy, số liệu đủ hay chưa, và những hướng xử lý hợp với số đó |
-| 1. Đọc thị trường | AI đọc kết quả tìm web và báo cáo Tavily, rút ra giá món tương tự, nhu cầu, khách mua. Ý không có nguồn, giá không có trong trang nào thì plugin bỏ. Chưa bật nguồn web nào thì bỏ qua bước này |
+| Trước khi hỏi AI | Plugin gửi kèm các quy định của Shopee đã đối chiếu với trang chính thức (mục 19.10) và tính sẵn từ số của Shopee: ROAS và mức hòa vốn từng chiến dịch, tiền mỗi đơn với mức tối đa được phép, tỷ lệ bấm và tỷ lệ mua so với cả shop, phần ngân sách đã dùng, tỷ lệ hủy, số liệu đủ hay chưa, và những hướng xử lý hợp với số đó |
+| 1. Đọc thị trường | AI đọc kết quả tìm web và báo cáo Tavily, rút ra giá món tương tự, nhu cầu, khách mua, quy định và tin mới. Ý không có nguồn, giá hay mức phí không có trong trang nào thì plugin bỏ. Chưa bật nguồn web nào thì bỏ qua bước này |
 | 2. Đánh giá từng chiến dịch | Đang chạy, chờ chạy, tạm dừng đều có nhận định; tìm gốc rễ |
 | 3. Lập kế hoạch | Món chủ lực, món nên chạy và cài đặt, khách mục tiêu, thị trường, các dịp |
 | 4. Đối chiếu | Plugin so từng căn cứ, mốc ROAS, ngân sách, ngày với dữ liệu, gửi chỗ sai cho AI sửa một lượt. Chỗ nào vẫn sai thì plugin thay bằng số của mình và ghi rõ |
 
-**Trang Đề xuất, từ trên xuống:** kết luận và gốc rễ; **Việc cần làm** (đề xuất chờ quyết định, rồi lịch việc theo ngày); **Sản phẩm chủ lực**; **Đánh giá từng chiến dịch**; **Nên chạy quảng cáo sản phẩm nào** (mỗi món một phiếu cài đặt); các thẻ đề xuất; **Khách mục tiêu**; **Thị trường và đối thủ**; **Phân tích chi tiết**. Nhãn **AI** là nhận định của AI, nhãn **Quy tắc** là plugin tự kết luận từ số liệu.
+**Trang Đề xuất, từ trên xuống:** kết luận và gốc rễ; **Việc cần làm** (đề xuất chờ quyết định, rồi lịch việc theo ngày); **Sản phẩm chủ lực**; **Đánh giá từng chiến dịch**; **Nên chạy quảng cáo sản phẩm nào** (mỗi món một phiếu cài đặt); các thẻ đề xuất; **Chính sách Shopee và tin ảnh hưởng quảng cáo**; **Khách mục tiêu**; **Thị trường và đối thủ**; **Phân tích chi tiết**. Nhãn **AI** là nhận định của AI, nhãn **Quy tắc** là plugin tự kết luận từ số liệu.
 
 **Mốc dừng khẩn** (từ 0.27.2): chiến dịch chưa chứng minh có lãi có thêm một mốc ở cột **Ngày xem lại và mốc quyết định**.
 
@@ -818,23 +828,38 @@ Dưới nút **Phân tích ngay** ở Shopee Sync → Quảng cáo → Đề xu�
 | Dòng | Cho biết |
 |---|---|
 | Tìm kiếm web qua 9Router | Công cụ đang chọn ở ô Tra cứu thị trường; 9Router đang có công cụ nào (plugin tự dò qua `/v1/models/web`, nhớ 6 giờ); lần tìm gần nhất được mấy câu, lỗi gì. Chọn công cụ mà 9Router chưa có kết nối thì báo **Chưa dùng được**. |
-| Nghiên cứu nâng cao (Tavily Research) | Tắt hay mức nào; báo cáo gần nhất ngày nào, bao nhiêu nguồn, tốn bao nhiêu credit; báo cáo mới từ ngày nào; Tavily đã dùng bao nhiêu credit (nhiều khóa thì có mấy khóa, đang dùng khóa nào, cộng còn bao nhiêu). |
+| Nghiên cứu nâng cao (Tavily Research) | Tắt hay mức nào, mấy lần mỗi tuần; đang có báo cáo chủ đề nào, ngày nào, bao nhiêu nguồn, tốn bao nhiêu credit; lần tới từ ngày nào; Tavily đã dùng bao nhiêu credit (nhiều khóa thì có mấy khóa, đang dùng khóa nào, cộng còn bao nhiêu). |
 
 **Hai mức đọc web khác nhau thế nào.**
 
 | | Tìm kiếm (9Router) | Nghiên cứu nâng cao (Tavily Research) |
 |---|---|---|
-| Cách làm | Plugin hỏi tối đa 11 câu, giữ vài đoạn trích của mỗi câu | Tavily tự đặt nhiều câu tìm, đọc cả trang, so các nguồn rồi viết báo cáo có số nguồn |
-| Bao lâu một lần | Mỗi ngày | Mỗi tuần |
+| Cách làm | Plugin hỏi tối đa 13 câu, giữ vài đoạn trích của mỗi câu | Tavily tự đặt nhiều câu tìm, đọc cả trang, so các nguồn rồi viết báo cáo có số nguồn |
+| Bao lâu một lần | Mỗi ngày | 1, 2 hoặc 3 lần mỗi tuần, không bao giờ hai ngày liền nhau |
 | Đi qua | 9Router, khóa 9Router | Thẳng api.tavily.com, khóa Tavily |
 | Credit Tavily | 1 credit mỗi câu (nếu công cụ là Tavily) | mini 4–110, pro 15–250 credit mỗi lần |
 
-Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm tiền) dựa trên số của chính shop, nên không cần web. Web giúp phần so giá với đối thủ, xu hướng và kế hoạch cho các dịp. Nên bật cả hai, nghiên cứu ở mức **mini**: câu hỏi của shop có phạm vi rõ, đúng loại mà Tavily khuyên dùng mini. Gói miễn phí của Tavily có 1.000 credit mỗi tháng, đủ cho mini mỗi tuần cùng phần tìm kiếm hằng ngày. Mức **pro** có thể tốn hơn 200 credit một báo cáo (shop đã gặp 224 credit), bốn tuần là gần hết 1.000 credit của một tài khoản: muốn dùng pro thì nên thêm khóa của tài khoản Tavily khác.
+Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm tiền) dựa trên số của chính shop, nên không cần web. Web giúp phần quy định mới, phí sàn, so giá với đối thủ, xu hướng và kế hoạch cho các dịp. Nên bật cả hai.
+
+**Số lần nghiên cứu mỗi tuần (từ 0.28.0).** Ở **Shopee Sync → Cấu hình AI**, ô **Số lần nghiên cứu mỗi tuần**. Mỗi lần hỏi một chủ đề, thay phiên nhau, nên mỗi chủ đề được đọc kỹ hơn và dữ liệu không dồn vào một lúc:
+
+| Số lần | Chủ đề | Hai lần cách nhau ít nhất |
+|---|---|---|
+| 1 (mặc định) | Một báo cáo chung cho mọi chủ đề | 7 ngày |
+| 2 | Chính sách Shopee và tin tức; Đối thủ, khách mua và xu hướng | 3 ngày |
+| 3 | Chính sách Shopee và tin tức; Đối thủ và khách mua; Xu hướng và các dịp sắp tới | 2 ngày |
+
+- Trong 7 ngày bất kỳ không bao giờ quá số lần đã chọn, kể cả khi bấm **Phân tích ngay** nhiều lần.
+- AI đọc tất cả báo cáo còn mới cùng lúc, nguồn được đánh số chung một dãy.
+- Lần hỏng không tính vào số lần, 6 giờ sau mới thử lại.
+- Chủ đề chính sách ưu tiên đọc các trang chính thức của Shopee.
+
+**Tốn bao nhiêu credit.** Trang Cấu hình AI tính theo báo cáo thật của shop và báo khi các khóa đang có không đủ. Báo cáo pro shop đã gặp tốn 224 credit, vậy mỗi tháng khoảng 960 credit cho 1 lần mỗi tuần, 1.920 cho 2 lần, 2.880 cho 3 lần, chưa kể phần tìm kiếm hằng ngày. Một tài khoản miễn phí có 1.000 credit mỗi tháng, nên dùng pro 2–3 lần mỗi tuần thì cần thêm khóa của tài khoản Tavily khác hoặc gói trả phí. Hết credit thì nghiên cứu tạm dừng, phân tích vẫn chạy với báo cáo cũ.
 
 **Bật nghiên cứu nâng cao.**
 
 1. Lấy khóa ở app.tavily.com → API Keys (bắt đầu bằng `tvly-`). Có thể dùng chung khóa đã nhập trong 9Router.
-2. Mở **Shopee Sync → Cấu hình AI**, ô **Nghiên cứu nâng cao**, chọn **Tavily Research mini**, dán khóa vào ô **Khóa Tavily**. Hoặc khai báo trong wp-config.php: `define( 'OPL_SHOPEE_TAVILY_KEY', 'tvly-...' );`.
+2. Mở **Shopee Sync → Cấu hình AI**, ô **Nghiên cứu nâng cao**, chọn mức **mini** hoặc **pro** và số lần mỗi tuần, dán khóa vào ô **Khóa Tavily**. Hoặc khai báo trong wp-config.php: `define( 'OPL_SHOPEE_TAVILY_KEY', 'tvly-...' );`.
 3. Bấm **Lưu và kiểm tra**: plugin dò công cụ của 9Router, thử một câu tìm qua công cụ đã chọn, kiểm khóa Tavily và số credit.
 4. Mở **Shopee Sync → Quảng cáo → Đề xuất**, bấm **Phân tích ngay**. Lần đầu chờ thêm tối đa 4 phút (pro: 7 phút) để Tavily viết xong. Chưa xong thì lần phân tích sau lấy báo cáo, không tốn thêm credit.
 
@@ -847,6 +872,25 @@ Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm ti�
 
 Cách nào cũng vậy: Tavily từ chối khóa (hết credit, gọi quá dày, khóa sai) thì chuyển ngay sang khóa kế tiếp trong cùng lần, khóa bị từ chối 6 giờ sau mới được thử trước các khóa khác. Nhật ký ghi khóa nào bị từ chối, khóa nào viết báo cáo (chỉ bằng 4 ký tự cuối). Credit chỉ cộng dồn khi các khóa thuộc **các tài khoản Tavily khác nhau**; nhiều khóa của cùng một tài khoản dùng chung credit của tài khoản đó. Trong wp-config.php: `define( 'OPL_SHOPEE_TAVILY_KEY', 'tvly-aaa,tvly-bbb' );`.
 
-Câu hỏi gửi Tavily có tên rút gọn của tối đa 6 sản phẩm (món chủ lực trước, rồi món tốn tiền quảng cáo nhất, rồi món điểm cao) cùng giá đang bán, các dòng hàng chính, năm nay và năm sau, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Không có tên shop, đơn hàng hay người mua. Báo cáo hiện ở tab Đề xuất, trong khung Thị trường và đối thủ, bấm để mở; danh sách nguồn đánh số đúng như số [n] trong báo cáo. Lỗi (hết credit, khóa sai) thì 6 giờ sau mới thử lại. Hermes đọc được báo cáo trong tuần qua `get_dossier` (phần `market.research`).
+Tùy chủ đề của lần đó, câu hỏi gửi Tavily có tên rút gọn của tối đa 6 sản phẩm (món chủ lực trước, rồi món tốn tiền quảng cáo nhất, rồi món điểm cao) cùng giá đang bán, các dòng hàng chính, năm nay và năm sau, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Không có tên shop, đơn hàng hay người mua. Báo cáo hiện ở tab Đề xuất, trong khung Thị trường và đối thủ, bấm để mở; danh sách nguồn đánh số đúng như số [n] trong báo cáo. Lỗi (hết credit, khóa sai) thì 6 giờ sau mới thử lại. Hermes đọc được các báo cáo còn mới qua `get_dossier` (phần `market.research`).
+
+### 19.10. Chính sách Shopee và tin ảnh hưởng quảng cáo (từ 0.28.0)
+
+Khung này ở **Shopee Sync → Quảng cáo → tab Đề xuất**, có hai phần:
+
+- **Tin và quy định mới** do AI rút ra từ kết quả tìm web và báo cáo Tavily: chuyện gì, ngày nào, ảnh hưởng gì tới shop, nên làm gì. Nhãn **Có trang chính thức** là có nguồn của Shopee hoặc cơ quan nhà nước; **Báo, blog** thì nên kiểm lại trước khi làm theo.
+- **Bảng quy định đã đối chiếu**: bảy quy định quyết định quảng cáo tốn bao nhiêu và cài đặt nào chạy được, kèm trang chính thức và ý nghĩa **Với shop hôm nay** tính từ số của shop. Có từ sẵn trong plugin, không tốn credit, chưa bật nguồn web vẫn có.
+
+| Quy định | Trang chính thức |
+|---|---|
+| GMV Max tính tiền theo lượt hiển thị, từ 29/05/2026 | [ads.shopee.vn/learn/faq/396/2283](https://ads.shopee.vn/learn/faq/396/2283) |
+| Bảy ngày đầu không chỉnh; ROAS mục tiêu không quá 125% mức gợi ý cao nhất | [banhang.shopee.vn/edu/article/26970](https://banhang.shopee.vn/edu/article/26970) |
+| Mỗi lần đổi ROAS mục tiêu tối đa 20% | [ads.shopee.vn/learn/faq/398/1824](https://ads.shopee.vn/learn/faq/398/1824) |
+| Bảo vệ ROAS: chỉ hoàn tiền khi có từ 25 đơn quảng cáo mỗi tuần, từ 14/09/2026 | [ads.shopee.vn/learn/terms-and-conditions/2019](https://ads.shopee.vn/learn/terms-and-conditions/2019) |
+| Tối ưu Giá thầu Ngày Sale tự hạ ROAS mục tiêu tới 30% | [ads.shopee.vn/learn/faq/398/2082](https://ads.shopee.vn/learn/faq/398/2082) |
+| Thuế GTGT trên tiền nạp quảng cáo | [banhang.shopee.vn/edu/article/25329](https://banhang.shopee.vn/edu/article/25329) |
+| GMV Max chỉ trả tiền cho đơn hoàn tất, đang thử theo lời mời | [ads.shopee.vn/learn/terms-and-conditions/2377](https://ads.shopee.vn/learn/terms-and-conditions/2377) |
+
+AI chỉ được nói về quy định và phí dựa trên bảng này, tin đã có nguồn và báo cáo nghiên cứu. Trang chính thức mới hơn mà nghiên cứu tìm được thì dùng trang mới. Bảng ghi ngày đối chiếu gần nhất; quá 120 ngày thì trang nhắc xem lại trang nguồn.
 
 **Điểm "nên chạy" tính theo hàng bán thật.** Shopee tính cho quảng cáo mọi đơn đặt trong vài ngày sau lượt bấm, kể cả đơn mua món khác và đơn bị hủy sau đó. Khi số đơn quảng cáo báo nhiều hơn số món chính món đó bán được cùng kỳ (không tính đơn hủy), plugin thu số đơn, ROAS và tỷ lệ mua lại theo tỷ lệ đó rồi mới chấm, và ghi rõ trong bảng.

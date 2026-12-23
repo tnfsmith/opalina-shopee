@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Costs\AdsTax;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Costs\CostParts;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
@@ -37,9 +38,13 @@ final class CostForm {
 	/** @var ShopEconomics */
 	private $economics;
 
-	public function __construct( CostBook $book, ShopEconomics $economics ) {
+	/** @var string One of AdsTax::MODES. */
+	private $tax;
+
+	public function __construct( CostBook $book, ShopEconomics $economics, string $tax = AdsTax::AUTO ) {
 		$this->book      = $book;
 		$this->economics = $economics;
+		$this->tax       = AdsTax::mode( $tax );
 	}
 
 	public function render(): void {
@@ -58,11 +63,29 @@ final class CostForm {
 		}
 		$packing = $this->book->packing();
 		echo '<h3>Đóng gói mỗi đơn</h3><p><label>Hộp, khăn lau, thẻ bảo hành, túi, băng keo: <input type="text" class="opl-cost" inputmode="decimal" name="packing" value="' . esc_attr( $packing ? number_format( $packing / 100, 0, ',', '.' ) : '' ) . '" placeholder="ví dụ 15.000"> ₫ mỗi đơn</label></p>';
+		$this->tax();
 		echo '<p>';
 		submit_button( 'Lưu giá vốn', 'primary', '', false );
 		echo '</p></form></div>';
 		$this->shop();
 		$this->review();
+	}
+
+	/** The VAT Shopee adds when ads credit is bought: whether it is a cost to this shop. */
+	private function tax(): void {
+		echo '<h3>Thuế trên tiền nạp quảng cáo</h3><p><label>Tính vào mức hòa vốn và lãi lỗ: <select name="ads_tax">';
+		foreach ( AdsTax::MODES as $mode => $label ) {
+			echo '<option value="' . esc_attr( (string) $mode ) . '"' . selected( $this->tax, (string) $mode, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		$percent = $this->economics->ads_tax();
+		if ( AdsTax::AUTO !== $this->tax ) {
+			$now = $percent > 0 ? 'Đang tính ' . $percent . '%.' : 'Đang không tính.';
+		} else {
+			$now = $this->economics->is_withheld()
+				? 'Đang tính ' . $percent . '%, vì Shopee có khấu trừ thuế trên đơn của shop: đó là cách sàn làm với hộ kinh doanh và cá nhân, những người không được khấu trừ thuế GTGT.'
+				: 'Đang không tính, vì chưa thấy Shopee khấu trừ thuế trên đơn nào của shop, thường là doanh nghiệp tự kê khai và được khấu trừ. Shop không được khấu trừ thì chọn mức thuế ở ô trên.';
+		}
+		echo '</select></label></p><p><strong>' . esc_html( $now ) . '</strong></p><p class="description">Nạp 1.000.000 ₫ tiền quảng cáo thì Shopee thu 1.080.000 ₫: 8% thuế GTGT tới hết 31/12/2026, từ 01/01/2027 là 10% nếu Nhà nước không kéo dài mức giảm. Báo cáo quảng cáo và ROAS của Shopee chỉ ghi phần chưa thuế, nên không tính khoản này thì mức hòa vốn thấp hơn thật.</p>';
 	}
 
 	/**
@@ -121,7 +144,8 @@ final class CostForm {
 	private function shop(): void {
 		$shop   = $this->economics->shop();
 		$margin = $this->economics->margin();
-		$even   = ShopEconomics::break_even( $margin );
+		$even   = $this->economics->even( $margin );
+		$tax    = $this->economics->ads_tax();
 		echo '<div class="opl-card"><h2>Mỗi 100 ₫ bán được trên Shopee còn lại bao nhiêu</h2><p>Tính từ ' . esc_html( number_format_i18n( $shop['orders'] ) ) . ' đơn thật trong ' . (int) ShopEconomics::DAYS . ' ngày (bỏ ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất vì chưa chốt tiền).</p>';
 		Html::kv(
 			[
@@ -130,6 +154,7 @@ final class CostForm {
 				'Trừ đóng gói'                           => esc_html( self::per_hundred( $shop['packing'] ) ),
 				'Nhân với phần tiền đơn không bị hủy'    => esc_html( null === $shop['kept'] ? '—' : number_format_i18n( $shop['kept'] * 100, 1 ) . '%' . ( null === $shop['kept_orders'] ? '' : ' (tính theo số đơn: ' . number_format_i18n( $shop['kept_orders'] * 100, 1 ) . '%)' ) ),
 				'Còn lại trước quảng cáo'                => '<strong>' . esc_html( self::per_hundred( $margin ) ) . '</strong>',
+				'Thuế trên tiền quảng cáo'               => esc_html( $tax > 0 ? $tax . '%: 100 ₫ quảng cáo tốn ' . ( 100 + $tax ) . ' ₫' : 'Không tính' ),
 				'ROAS hòa vốn trung bình của shop'       => '<strong>' . esc_html( null === $even ? '—' : ( is_infinite( $even ) ? 'Không có, đang bán lỗ' : number_format_i18n( $even, 2 ) ) ) . '</strong>',
 			]
 		);

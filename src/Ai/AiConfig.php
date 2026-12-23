@@ -9,6 +9,7 @@
 
 namespace Opalina\ShopeeSync\Ai;
 
+use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Crypto\Vault;
 use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -225,6 +226,11 @@ final class AiConfig {
 	/** "Nghiên cứu nâng cao" through Tavily Research: '' = off, mini or pro. */
 	public function research(): string {
 		return TavilyResearch::level( $this->settings->get( 'ai_research' ) );
+	}
+
+	/** How many times a week it may run: 1 to AdsResearch::MOST. */
+	public function research_times(): int {
+		return AdsResearch::times( $this->settings->get( 'ai_research_times' ) );
 	}
 
 	public static function tavily_in_config(): bool {

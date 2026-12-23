@@ -341,7 +341,8 @@ final class Queries {
 					SUM(COALESCE(x.revenue,0)) AS placed_revenue,
 					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE i.escrow_amount END) AS paid_out,
 					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE 1 END) AS settled,
-					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE COALESCE(x.revenue,0) END) AS settled_revenue
+					SUM(CASE WHEN {$gone} OR i.escrow_amount IS NULL THEN 0 ELSE COALESCE(x.revenue,0) END) AS settled_revenue,
+					SUM(CASE WHEN {$gone} THEN 0 ELSE ABS(COALESCE(i.withholding_tax,0)) + ABS(COALESCE(i.withholding_vat_tax,0)) + ABS(COALESCE(i.withholding_pit_tax,0)) END) AS withheld
 				FROM {$o} o LEFT JOIN {$i} i ON i.shop_id = o.shop_id AND i.order_sn = o.order_sn
 				LEFT JOIN (SELECT order_sn, SUM(COALESCE(discounted_price,0) * quantity) AS revenue FROM {$oi} WHERE shop_id = %d GROUP BY order_sn) x ON x.order_sn = o.order_sn
 				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status <> 'UNPAID'{$skip}",
@@ -360,6 +361,7 @@ final class Queries {
 			'paid_out'        => (int) ( $row['paid_out'] ?? 0 ),
 			'settled'         => (int) ( $row['settled'] ?? 0 ),
 			'settled_revenue' => (int) ( $row['settled_revenue'] ?? 0 ),
+			'withheld'        => (int) ( $row['withheld'] ?? 0 ),
 		];
 	}
 

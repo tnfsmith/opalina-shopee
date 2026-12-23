@@ -83,6 +83,15 @@ final class AdsEvidence {
 		'checked'               => 'plugin đối chiếu',
 		'sources'               => 'nguồn trên web',
 		'san_pham_cua_shop'     => 'sản phẩm của shop',
+		'policy'                => 'chính sách và tin tức',
+		'shopee_rules'          => 'Quy định của Shopee',
+		'rule_charge'           => 'cách tính tiền',
+		'rule_target'           => 'bảy ngày đầu và mức ROAS mục tiêu',
+		'rule_change'           => 'mức đổi mỗi lần',
+		'rule_refund'           => 'bảo vệ ROAS',
+		'rule_sale_bid'         => 'tối ưu giá thầu ngày sale',
+		'rule_tax'              => 'thuế trên tiền nạp',
+		'rule_net'              => 'trả tiền theo đơn hoàn tất',
 	];
 
 	/** Phần mà mỗi khóa bên trong là ngày, tháng, giờ hay tên gọi, không phải khóa của plugin. */
@@ -183,6 +192,7 @@ final class AdsEvidence {
 		'goods_share'                => [ 'phần giá vốn trên giá bán', '' ],
 		'packing_share'              => [ 'phần đóng gói trên giá bán', '' ],
 		'margin'                     => [ 'phần lãi trên giá bán', '' ],
+		'ads_tax_percent'            => [ 'thuế GTGT trên tiền nạp quảng cáo', '%' ],
 		'loses_without_ads'          => [ 'lỗ kể cả không quảng cáo', '' ],
 		'auto_raise_on_sale_days'    => [ 'Shopee tự tăng ngân sách ngày sale', '' ],
 		'auto_top_up'                => [ 'tự nạp tiền', '' ],
@@ -249,7 +259,7 @@ final class AdsEvidence {
 		'stop_spent'                 => [ 'đã tiêu từ ngày đó mà chưa có đơn', '₫' ],
 		'stop_hit'                   => [ 'đã tới mốc dừng khẩn', '' ],
 		'stop_cancelled'             => [ 'đơn từ ngày đó đều bị hủy nên không tính', '' ],
-		'cancelled_orders'           => [ 'đơn Shopee ghi nhưng đều bị hủy', '' ],
+		'cancelled_orders'           => [ 'đơn Shopee ghi nhưng đã bị hủy', '' ],
 		'cancelled_sales'            => [ 'doanh số của các đơn đều bị hủy', '₫' ],
 		'cancelled'                  => [ 'đơn đều bị hủy nên không tính', '' ],
 		'cost_by_list_price'         => [ 'giá vốn so theo giá đang bán', '' ],
@@ -345,6 +355,14 @@ final class AdsEvidence {
 		'trends_next_year'           => [ 'dự báo năm sau', '' ],
 		'events'                     => [ 'các dịp sắp tới', '' ],
 		'report'                     => [ 'báo cáo', '' ],
+		'ads_rules'                  => [ 'quy định quảng cáo', '' ],
+		'fees'                       => [ 'phí sàn và thuế', '' ],
+		'news'                       => [ 'tin tức', '' ],
+		'rule'                       => [ 'quy định', '' ],
+		'for_shop'                   => [ 'với shop này', '' ],
+		'means'                      => [ 'ảnh hưởng', '' ],
+		'do'                         => [ 'nên làm', '' ],
+		'official'                   => [ 'lấy từ trang chính thức', '' ],
 	];
 
 	/** Giá trị là khóa của plugin => chữ cho người đọc. */

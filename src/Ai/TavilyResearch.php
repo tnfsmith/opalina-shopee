@@ -19,8 +19,8 @@ final class TavilyResearch {
 	/** Mức nghiên cứu => tên cho chủ shop. */
 	const LEVELS = [
 		''     => 'Tắt',
-		'mini' => 'Tavily Research mini (nên dùng)',
-		'pro'  => 'Tavily Research pro',
+		'mini' => 'Tavily Research mini: gọn, ít tốn credit',
+		'pro'  => 'Tavily Research pro: đọc rộng và kỹ hơn',
 	];
 
 	/** Credit mỗi lần, theo tài liệu Tavily. */
@@ -30,6 +30,9 @@ final class TavilyResearch {
 	];
 
 	const MAX_BODY = 2097152;
+
+	/** Tavily nhận nhiều nhất chừng này trang ưu tiên. */
+	const DOMAINS = 20;
 
 	/** @var string */
 	private $key;
@@ -56,17 +59,18 @@ final class TavilyResearch {
 	/**
 	 * Ask Tavily to research. It answers at once with an id; the report comes later through check().
 	 *
-	 * @param array<string,mixed> $schema JSON schema of the report, [] = free text.
+	 * @param array<string,mixed> $schema  JSON schema of the report, [] = free text.
+	 * @param string[]            $domains Sites to look at first; others may still be used.
 	 * @return string Id of the research.
 	 * @throws SyncException When Tavily does not take it.
 	 */
-	public function start( string $input, string $model, array $schema = [] ): string {
+	public function start( string $input, string $model, array $schema = [], array $domains = [] ): string {
 		$body = [
 			'input'           => $input,
 			'model'           => '' !== self::level( $model ) ? $model : 'mini',
 			'stream'          => false,
 			'citation_format' => 'numbered',
-		] + ( $schema ? [ 'output_schema' => $schema ] : [] );
+		] + ( $schema ? [ 'output_schema' => $schema ] : [] ) + ( $domains ? [ 'include_domains' => array_slice( $domains, 0, self::DOMAINS ) ] : [] );
 		$data = $this->send( 'POST', '/research', (string) wp_json_encode( $body, JSON_UNESCAPED_UNICODE ), 30 );
 		$id   = is_string( $data['request_id'] ?? null ) ? $data['request_id'] : '';
 		if ( 1 !== preg_match( '/^[A-Za-z0-9-]{8,80}$/D', $id ) ) {

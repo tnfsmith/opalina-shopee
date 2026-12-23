@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class AdsProse {
 
 	/** Đường dẫn trong hồ sơ bắt đầu bằng một trong các khóa này. */
-	const ROOTS = [ 'shop', 'account', 'limits', 'campaigns', 'products', 'events', 'advice', 'market', 'research', 'facts', 'check', 'plan', 'search', 'listing', 'fit', 'flagships' ];
+	const ROOTS = [ 'shop', 'account', 'limits', 'campaigns', 'products', 'events', 'advice', 'market', 'research', 'facts', 'check', 'plan', 'search', 'listing', 'fit', 'flagships', 'shopee_rules' ];
 
 	/** Tên dài hơn chừng này ký tự thì cắt bớt. */
 	const NAME_WIDTH = 60;

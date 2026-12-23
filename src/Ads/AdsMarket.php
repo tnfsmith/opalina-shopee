@@ -1,7 +1,7 @@
 <?php
 /**
  * A look at the market before the AI analyses the ads: what similar products sell for, what is in fashion this year
- * and next, and what the coming sale days bring. Searched on the public web through the search tools of the AI gateway
+ * and next, what Shopee changes in its rules and fees, and what the coming sale days bring. Searched on the public web through the search tools of the AI gateway
  * (9Router /v1/search: Tavily, Exa, TinyFish, SearXNG). The questions hold only the shop's own product names and
  * market words, never anything about a buyer or an order.
  *
@@ -50,7 +50,10 @@ final class AdsMarket {
 	const SOURCES = 4;
 
 	/** Tổng thời gian được tìm, giây. */
-	const SECONDS = 150;
+	const SECONDS = 180;
+
+	/** Các loại câu tìm, cũng là các phần của kết quả. */
+	const KINDS = [ 'products', 'policy', 'trends', 'events' ];
 
 	const TIMEOUT = 40;
 
@@ -173,7 +176,7 @@ final class AdsMarket {
 	 */
 	public static function urls( array $market ): array {
 		$out = [];
-		foreach ( [ 'products', 'trends', 'events' ] as $kind ) {
+		foreach ( self::KINDS as $kind ) {
 			foreach ( (array) ( $market[ $kind ] ?? [] ) as $row ) {
 				foreach ( is_array( $row ) ? (array) ( $row['sources'] ?? [] ) : [] as $source ) {
 					if ( is_array( $source ) && '' !== (string) ( $source['url'] ?? '' ) ) {
@@ -191,8 +194,8 @@ final class AdsMarket {
 	}
 
 	/**
-	 * What to search (pure): competitor prices of the products the money goes to, trends of this year and next, and the
-	 * coming sale days and gift days.
+	 * What to search (pure): competitor prices of the products the money goes to, what Shopee and the state change for the
+	 * ads, trends of this year and next, and the coming sale days and gift days.
 	 *
 	 * @param array<string,mixed> $dossier AdsDossier::build().
 	 * @return array<int,array{kind:string,key:string,query:string,time_range?:string}>
@@ -211,6 +214,19 @@ final class AdsMarket {
 				];
 			}
 		}
+		$month = substr( $today, 5, 2 ) . '/' . $year;
+		$out[] = [
+			'kind'       => 'policy',
+			'key'        => 'ads_rules',
+			'query'      => 'Shopee Ads GMV Max ROAS thay đổi quy định quảng cáo người bán Việt Nam tháng ' . $month,
+			'time_range' => 'month',
+		];
+		$out[] = [
+			'kind'       => 'policy',
+			'key'        => 'fees',
+			'query'      => 'Shopee Việt Nam thay đổi phí sàn, thuế người bán tháng ' . $month,
+			'time_range' => 'month',
+		];
 		$out[] = [
 			'kind'       => 'trends',
 			'key'        => 'now',
@@ -318,7 +334,7 @@ final class AdsMarket {
 	 * @param array<int,array{kind:string,key:string,query:string,time_range?:string}> $queries  queries().
 	 * @param callable                                                                 $search   fn( array $request ): array, the gateway's answer.
 	 * @param int                                                                      $deadline Unix time to stop asking.
-	 * @return array<string,mixed> products, trends, events, errors.
+	 * @return array<string,mixed> KINDS, errors.
 	 */
 	public static function research( array $queries, callable $search, string $provider, int $deadline ): array {
 		$out = [];

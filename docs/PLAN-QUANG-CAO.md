@@ -39,7 +39,7 @@ Loại app của shop (Seller In House System) được gọi 22 trên 25 API qu
 
 **Đã kiểm chứng trên shop thật (2026-12-17):** app đọc được quảng cáo, có 20 chiến dịch. Shopee giới hạn số lần hỏi chặt và báo bằng mã `ads_rate_limit_shop_api`, khác tài liệu; từ 0.19.1 plugin giãn nhịp và đi tiếp từng phần.
 
-**Chưa xác nhận:** vài trang ngoài Shopee nói từ 29/05/2026 Dịch vụ Hiển thị ở Việt Nam tính tiền theo lượt hiển thị thay vì lượt bấm. Chưa thấy thông báo của Shopee, nên AI chỉ được dặn thận trọng khi so số trước và sau mốc này.
+**Đã xác nhận (2026-12-23):** từ 29/05/2026 GMV Max tính tiền theo lượt hiển thị thay vì lượt bấm ([Shopee Ads](https://ads.shopee.vn/learn/faq/396/2283)). Từ 0.28.0 các quy định kiểu này nằm trong `src/Ads/AdsPolicy.php`, mỗi dòng có trang chính thức và ngày đối chiếu; đọc lại trang thì sửa ngày `CHECKED`.
 
 ## 3. Con số quyết định: ROAS hòa vốn
 
@@ -50,6 +50,8 @@ Lãi trước quảng cáo = giá bán − giá vốn − phí sàn và thuế �
 ROAS hòa vốn        = giá bán ÷ lãi trước quảng cáo
 ROAS mục tiêu       = ROAS hòa vốn × 1,3   (để còn lãi và bù đơn hủy)
 ```
+
+Từ 0.28.0, shop không được khấu trừ thuế GTGT trên tiền nạp quảng cáo thì ROAS hòa vốn nhân thêm 1,08 (từ 2027 là 1,10).
 
 Ví dụ minh họa (không phải số của shop): bán 500.000 ₫, giá vốn 200.000 ₫, phí sàn 75.000 ₫, đóng gói 10.000 ₫. Lãi trước quảng cáo 215.000 ₫, ROAS hòa vốn 2,3, mục tiêu 3,0. Chiến dịch báo ROAS 2,0 nghĩa là **bán càng nhiều càng lỗ**, dù nhìn vẫn có đơn.
 

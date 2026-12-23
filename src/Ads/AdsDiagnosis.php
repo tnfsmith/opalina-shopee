@@ -75,6 +75,8 @@ final class AdsDiagnosis {
 
 	const LIVE = [ 'ongoing', 'paused', 'scheduled' ];
 
+	const RAISE = 'Nên nâng lên ';
+
 	/** Nhận định còn phải xem lại sau. */
 	const WATCHED = [ 'more', 'keep', 'fix', 'wait', 'again' ];
 
@@ -435,7 +437,7 @@ final class AdsDiagnosis {
 		$text = '';
 		if ( $low ) {
 			$text = 'ROAS mục tiêu đang đặt ' . self::number( $goal ) . ', thấp hơn mức hòa vốn ' . self::number( $bar ) . ': chạy đúng mục tiêu cũng lỗ. ' . ( $fits
-				? 'Nên nâng lên ' . self::number( $next ) . '.'
+				? self::RAISE . self::number( $next ) . '.'
 				: 'Muốn không lỗ phải đặt từ ' . self::number( $safe ) . ', cao hơn mức ' . ( $high > 0 && $high * AdsFit::TOO_HIGH <= $top + 0.1 ? 'quảng cáo còn hiện được (Shopee gợi ý cao nhất ' . self::number( $high ) . ')' : 'cao nhất được phép đặt (' . self::number( $top ) . ')' ) . '.' );
 		} elseif ( $goal > 0 ) {
 			$text = 'ROAS mục tiêu đang đặt ' . self::number( $goal ) . ( $goal * self::NEAR > $bar ? ' trên mức hòa vốn ' : ' sát mức hòa vốn ' ) . self::number( $bar ) . ' nhưng dưới mức an toàn ' . self::number( $safe ) . ': Shopee thường chỉ đạt 80–120% mục tiêu, nên vẫn có thể lỗ. Đừng hạ thêm.';
@@ -447,6 +449,18 @@ final class AdsDiagnosis {
 				'roas_next'   => $fits ? $next : null,
 			]
 		);
+	}
+
+	/**
+	 * What to say of the ROAS goal next to a verdict: a campaign that has to stop is not told to raise its goal, only what
+	 * the goal must be when it runs again.
+	 *
+	 * @param array<string,mixed> $check   "check" of the campaign.
+	 * @param string              $verdict Key of AdsReport::VERDICTS.
+	 */
+	public static function goal_text( array $check, string $verdict ): string {
+		$text = (string) ( $check['target_text'] ?? '' );
+		return in_array( $verdict, [ 'stop', 'off' ], true ) ? str_replace( self::RAISE, 'Khi chạy lại phải đặt từ ', $text ) : str_replace( 'Khi chạy lại phải đặt từ ', self::RAISE, $text );
 	}
 
 	/**
@@ -832,6 +846,9 @@ final class AdsDiagnosis {
 			}
 			if ( $drop ) {
 				$check['verdicts'] = array_values( array_diff( $check['verdicts'], $drop ) );
+			}
+			if ( isset( $check['target_text'] ) ) {
+				$check['target_text'] = self::goal_text( $check, (string) ( $check['verdicts'][0] ?? '' ) );
 			}
 			$rows[ $id ]['check'] = $check;
 		}

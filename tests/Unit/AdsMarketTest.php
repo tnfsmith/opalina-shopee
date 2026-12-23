@@ -119,6 +119,8 @@ final class AdsMarketTest extends TestCase {
 		$this->assertSame( [ '11', '12', '13' ], array_column( array_filter( $asked, static function ( array $row ): bool { return 'products' === $row['kind']; } ), 'key' ) ); // phpcs:ignore
 		$this->assertContains( 'Bông tai Moissanite nụ 4li giá bao nhiêu shopee', $queries );
 		$this->assertContains( 'xu hướng trang sức 2027 dự báo', $queries );
+		$this->assertSame( [ 'ads_rules', 'fees' ], array_column( array_filter( $asked, static function ( array $row ): bool { return 'policy' === $row['kind']; } ), 'key' ), 'Mỗi ngày tìm tin về quy định và phí.' ); // phpcs:ignore
+		$this->assertStringContainsString( 'tháng 12/2026', implode( ' ', $queries ) );
 		$this->assertContains( 'trang sức Ngọc trai xu hướng 2026 2027 Việt Nam', $queries );
 		$this->assertContains( 'trang sức Moissanite xu hướng 2026 2027 Việt Nam', $queries );
 		$this->assertNotContains( 'trang sức Garnet xu hướng 2026 2027 Việt Nam', $queries );

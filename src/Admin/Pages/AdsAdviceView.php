@@ -116,6 +116,7 @@ final class AdsAdviceView {
 			$this->advice( $advice, $goods, $i + 1, count( $open ) );
 		}
 		$this->stuck( $stuck );
+		$plan->policy();
 		$plan->audience();
 		$plan->market();
 		$plan->angles();
@@ -202,7 +203,7 @@ final class AdsAdviceView {
 		if ( $more > 0 ) {
 			$lines[] = 'Và ' . $more . ' mục khác.';
 		}
-		echo '<div class="notice notice-warning inline"><p><strong>Mức hòa vốn đã đổi từ sau lần phân tích này</strong>, vì giá vốn, tiền đóng gói, phí sàn, giá đang bán hoặc tỷ lệ hủy đơn đã khác:</p>' . AdviceHtml::lines( $lines ) . '<p>Các con số plugin tính trên trang đã theo mức mới, còn phần chữ của AI vẫn theo mức cũ. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lines() trả HTML đã escape.
+		echo '<div class="notice notice-warning inline"><p><strong>Mức hòa vốn đã đổi từ sau lần phân tích này</strong>, vì giá vốn, tiền đóng gói, phí sàn, thuế trên tiền quảng cáo, giá đang bán hoặc tỷ lệ hủy đơn đã khác:</p>' . AdviceHtml::lines( $lines ) . '<p>Các con số plugin tính trên trang đã theo mức mới, còn phần chữ của AI vẫn theo mức cũ. Bấm <strong>Phân tích ngay</strong> ở trên để có bản mới trước khi làm theo.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lines() trả HTML đã escape.
 	}
 
 	/**
@@ -323,32 +324,36 @@ final class AdsAdviceView {
 		echo '</li><li><strong>Nghiên cứu nâng cao (Tavily Research):</strong> ';
 		$level = $config->research();
 		if ( '' === $level ) {
-			echo wp_kses_post( Html::badge( 'Chưa bật', 'warn' ) ) . ' ' . esc_html( 'Nên bật mức mini: mỗi tuần Tavily tự tìm và đọc nhiều trang rồi viết một báo cáo có nguồn về giá đối thủ của các món đang chạy, xu hướng năm nay và năm sau, các dịp sắp tới. AI nhận định chính xác hơn so với chỉ đọc vài đoạn trích tìm kiếm. Mức mini tốn khoảng 4–110 credit mỗi lần, nằm trong 1.000 credit miễn phí mỗi tháng của Tavily. Bật ở ' );
+			echo wp_kses_post( Html::badge( 'Chưa bật', 'warn' ) ) . ' ' . esc_html( 'Nên bật: mỗi tuần 1 tới 3 lần, Tavily tự tìm và đọc nhiều trang rồi viết báo cáo có nguồn về quy định quảng cáo, phí sàn, tin tức, giá đối thủ của các món đang chạy, xu hướng và các dịp sắp tới. AI nhận định chính xác hơn so với chỉ đọc vài đoạn trích tìm kiếm. Bật và chọn số lần ở ' );
 			echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
 		} elseif ( ! $config->tavily_keys() ) {
 			echo wp_kses_post( Html::badge( 'Thiếu khóa Tavily', 'bad' ) ) . ' ' . esc_html( 'Lấy khóa ở app.tavily.com → API Keys rồi nhập ở ' );
 			echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
 		} else {
-			$state  = AdsResearch::state( $this->plugin );
-			$report = (array) ( $state['report'] ?? [] );
-			$text   = [];
+			$state = AdsResearch::state( $this->plugin );
+			$times = $config->research_times();
+			$last  = AdsResearch::last_run( $state );
+			$text  = [ $times . ' lần mỗi tuần, mỗi lần một chủ đề.' ];
 			if ( ! empty( $state['pending']['at'] ) ) {
-				$text[] = 'Tavily đang viết báo cáo (bắt đầu ' . Time::format( (int) $state['pending']['at'], 'H:i d/m/Y' ) . '); lần phân tích sau sẽ lấy, không tốn thêm credit.';
-			}
-			if ( ! empty( $report['at'] ) ) {
-				$text[] = 'Báo cáo gần nhất ' . Time::format( (int) $report['at'], 'd/m/Y' ) . ': ' . count( (array) ( $report['sources'] ?? [] ) ) . ' nguồn' . ( ! empty( $report['credits'] ) ? ', ' . (int) $report['credits'] . ' credit' : '' ) . '. Báo cáo mới từ ' . Time::format( (int) $report['at'] + AdsResearch::EVERY, 'd/m/Y' ) . '.';
-			} elseif ( empty( $state['pending'] ) ) {
-				$text[] = 'Chưa có báo cáo: lần phân tích tới sẽ nghiên cứu, chờ thêm tối đa ' . (int) round( AdsResearch::WAIT[ $level ] / 60 ) . ' phút.';
+				$text[] = 'Tavily đang viết báo cáo "' . ( AdsResearch::TOPICS[ $state['pending']['topic'] ?? '' ][0] ?? 'Thị trường' ) . '" (bắt đầu ' . Time::format( (int) $state['pending']['at'], 'H:i d/m/Y' ) . '); lần phân tích sau sẽ lấy, không tốn thêm credit.';
+			} else {
+				$day    = AdsResearch::next_day( $state, $times, $now );
+				$topic  = AdsResearch::TOPICS[ AdsResearch::next_topic( $state, $times ) ][0];
+				$text[] = $day <= Time::format( $now, 'Y-m-d' )
+					? 'Lần phân tích tới sẽ nghiên cứu "' . $topic . '" trước, chờ thêm tối đa ' . (int) round( AdsResearch::WAIT[ $level ] / 60 ) . ' phút.'
+					: 'Lần tới từ ' . AdviceHtml::day( $day ) . ': "' . $topic . '".';
 			}
 			if ( ! empty( $state['error'] ) && ! empty( $state['error_at'] ) ) {
 				$text[] = 'Lần gần nhất chưa được (' . Time::format( (int) $state['error_at'], 'H:i d/m/Y' ) . '): ' . (string) $state['error'];
 			}
-			$text[] = self::credits( $config->tavily_ids(), $config->tavily_rotate(), $report );
-			echo wp_kses_post( Html::badge( 'Đang bật: ' . $level, empty( $state['error'] ) ? 'ok' : 'warn' ) ) . ' ' . esc_html( implode( ' ', array_filter( $text ) ) );
-			if ( 'pro' === $level ) {
-				echo ' ' . esc_html( 'Mức pro tốn nhiều credit (một báo cáo có thể hơn 200 credit); mức mini thường đủ cho câu hỏi của shop, đổi ở ' );
-				echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
+			$text[] = self::credits( $config->tavily_ids(), $config->tavily_rotate(), $state );
+			echo wp_kses_post( Html::badge( 'Đang bật: ' . $level, empty( $state['error'] ) ? 'ok' : 'warn' ) ) . ' ' . esc_html( implode( ' ', array_filter( $text ) ) ) . ' Đổi số lần ở ';
+			echo $setup . esc_html( ' → Nghiên cứu nâng cao.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $setup đã escape.
+			$rows = [];
+			foreach ( $state['reports'] as $topic => $report ) {
+				$rows[] = AdsResearch::TOPICS[ $topic ][0] . ': ' . Time::format( (int) $report['at'], 'd/m/Y' ) . ', ' . count( (array) ( $report['sources'] ?? [] ) ) . ' nguồn' . ( ! empty( $report['credits'] ) ? ', ' . (int) $report['credits'] . ' credit' : '' ) . ( $now - (int) $report['at'] > AdsResearch::KEEP ? ' (đã cũ, AI không đọc nữa)' : '' );
 			}
+			echo $rows ? '<br>Báo cáo đang có:' . AdviceHtml::lines( $rows ) : ( $last ? '' : '<br>Chưa có báo cáo nào.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- lines() trả HTML đã escape.
 		}
 		echo '</li></ul>';
 	}
@@ -356,15 +361,15 @@ final class AdsAdviceView {
 	/**
 	 * What the Tavily keys have left, as Tavily last said.
 	 *
-	 * @param array<string,string> $keys   Id => last four characters.
-	 * @param array<string,mixed>  $report Last report.
+	 * @param array<string,string> $keys Id => last four characters.
+	 * @param array<string,mixed>  $ran  AdsResearch::state().
 	 */
-	private static function credits( array $keys, string $mode, array $report ): string {
+	private static function credits( array $keys, string $mode, array $ran ): string {
 		$state = TavilyKeys::state();
 		if ( count( $keys ) < 2 ) {
 			$id    = (string) array_key_first( $keys );
 			$usage = (array) ( $state['usage'][ $id ] ?? [] );
-			return ! empty( $usage['limit'] ) ? 'Tavily: đã dùng ' . Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) . ' credit' . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' của gói ' . $usage['plan'] : '' ) . ' (Tavily báo lúc ' . Time::format( (int) $usage['at'], 'H:i d/m' ) . AiPage::lag( $usage, $report, $id ) . ').' : '';
+			return ! empty( $usage['limit'] ) ? 'Tavily: đã dùng ' . Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) . ' credit' . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' của gói ' . $usage['plan'] : '' ) . ' (Tavily báo lúc ' . Time::format( (int) $usage['at'], 'H:i d/m' ) . AiPage::lag( $usage, AdsResearch::last_run( $ran, $id ) ) . ').' : '';
 		}
 		$total = TavilyKeys::total( array_keys( $keys ) );
 		$now   = (string) ( $state['current'] ?? '' );

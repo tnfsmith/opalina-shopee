@@ -479,15 +479,16 @@ final class CatalogActions extends FormHandler {
 			}
 			$this->plugin->settings()->update(
 				[
-					'ai_enabled'       => ! empty( $post['ai_enabled'] ),
-					'ai_lan'           => $typed['lan'],
-					'ai_url'           => $typed['url'],
-					'ai_model'         => $typed['model'],
-					'ai_context'       => $typed['context'],
-					'ai_reasoning'     => $typed['reasoning'],
-					'ai_search'        => AdsMarket::provider( $post['ai_search'] ?? '' ),
-					'ai_research'      => TavilyResearch::level( $post['ai_research'] ?? '' ),
-					'ai_tavily_rotate' => TavilyKeys::mode( $post['ai_tavily_rotate'] ?? '' ),
+					'ai_enabled'        => ! empty( $post['ai_enabled'] ),
+					'ai_lan'            => $typed['lan'],
+					'ai_url'            => $typed['url'],
+					'ai_model'          => $typed['model'],
+					'ai_context'        => $typed['context'],
+					'ai_reasoning'      => $typed['reasoning'],
+					'ai_search'         => AdsMarket::provider( $post['ai_search'] ?? '' ),
+					'ai_research'       => TavilyResearch::level( $post['ai_research'] ?? '' ),
+					'ai_research_times' => AdsResearch::times( $post['ai_research_times'] ?? 1 ),
+					'ai_tavily_rotate'  => TavilyKeys::mode( $post['ai_tavily_rotate'] ?? '' ),
 				]
 			);
 			if ( '' !== $typed['key'] ) {

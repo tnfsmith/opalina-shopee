@@ -126,7 +126,7 @@ final class AdsPage extends BasePage {
 			$this->dossier   = AdsAdvisor::dossier( $this->plugin );
 			$this->economics = $this->dossier->economics();
 			if ( 'costs' === $view ) {
-				( new CostForm( CostBook::load(), $this->economics ) )->render();
+				( new CostForm( CostBook::load(), $this->economics, (string) $this->plugin->settings()->get( 'ads_tax' ) ) )->render();
 				Html::page_end();
 				return;
 			}
@@ -233,7 +233,7 @@ final class AdsPage extends BasePage {
 		Html::kpi( 'Doanh số từ quảng cáo', Html::money( $sum['gmv'] ?? 0 ), 'Riêng sản phẩm quảng cáo: ' . Money::format( (int) ( $sum['direct_gmv'] ?? 0 ) ) );
 		Html::kpi( 'ROAS', self::decimal( $rates['roas'] ), $this->even( 0 ) );
 		if ( $this->economics ) {
-			Html::kpi( 'Lãi sau quảng cáo', Html::money( $this->economics->profit( $sum ) ), '' !== $this->economics->missing() ? 'Chưa tính được: ' . $this->economics->missing() : 'Ước tính theo mức lãi trung bình của shop' );
+			Html::kpi( 'Lãi sau quảng cáo', Html::money( $this->economics->profit( $sum ) ), '' !== $this->economics->missing() ? 'Chưa tính được: ' . $this->economics->missing() : 'Ước tính theo mức lãi trung bình của shop' . ( $this->economics->ads_tax() > 0 ? ', đã trừ thuế quảng cáo ' . $this->economics->ads_tax() . '%' : '' ) );
 		}
 		Html::kpi( 'Đơn từ quảng cáo', Html::number( $sum['orders'] ?? 0 ), null === $rates['cpa'] ? '' : 'Mỗi đơn tốn ' . Money::format( $rates['cpa'] ) );
 		Html::kpi( 'Lượt bấm', Html::number( $sum['clicks'] ?? 0 ), null === $rates['ctr'] ? '' : 'CTR ' . self::decimal( $rates['ctr'] ) . '% · mỗi lượt ' . Money::format( $rates['cpc'] ) );
@@ -254,7 +254,7 @@ final class AdsPage extends BasePage {
 		$this->cancelled();
 		$this->charts( AdsRepository::SHOP, $range );
 		$this->hour_charts( AdsRepository::SHOP, $range );
-		echo '<p class="opl-muted">ROAS = doanh số từ quảng cáo ÷ tiền quảng cáo. ROAS hòa vốn tính từ giá vốn, tiền Shopee thực trả và tỷ lệ hủy đơn thật của shop. Số của từng sản phẩm trong GMV Max toàn shop xem ở tab Sản phẩm.</p>';
+		echo '<p class="opl-muted">ROAS = doanh số từ quảng cáo ÷ tiền quảng cáo. ROAS hòa vốn tính từ giá vốn, tiền Shopee thực trả, tỷ lệ hủy đơn thật của shop' . ( $this->economics && $this->economics->ads_tax() > 0 ? ' và thuế GTGT ' . (int) $this->economics->ads_tax() . '% Shopee cộng khi nạp tiền quảng cáo' : '' ) . '. Số của từng sản phẩm trong GMV Max toàn shop xem ở tab Sản phẩm.</p>';
 	}
 
 	/**
@@ -302,8 +302,8 @@ final class AdsPage extends BasePage {
 		if ( null === $shop['kept'] || $shop['kept'] > 0.8 ) {
 			return;
 		}
-		$best = $this->economics->best_margin();
-		echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( ( 1 - $shop['kept'] ) * 100, 0 ) . '% tiền đơn đặt bị hủy' ) . '</strong> ' . esc_html( $this->period() ) . ' (' . esc_html( number_format_i18n( ( 1 - (float) $shop['kept_orders'] ) * 100, 0 ) ) . '% số đơn)' . ( $skip['orders'] > 0 ? ', không tính các tài khoản trên' : '' ) . '. Plugin bỏ ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất vì đơn mới chưa biết có bị hủy không. Shopee vẫn tính các đơn này vào doanh số và ROAS quảng cáo: mỗi 100 ₫ doanh số quảng cáo chỉ còn khoảng ' . esc_html( number_format_i18n( $shop['kept'] * 100, 0 ) ) . ' ₫ đơn thật.' . ( null !== $best && $best > 0 ? ' Vì vậy tính trung bình cả shop, ROAS dưới <strong>' . esc_html( self::decimal( 1 / $best ) ) . '</strong> là lỗ kể cả khi giá vốn bằng 0; món ít bị hủy có mức thấp hơn, món hay bị hủy có mức cao hơn, xem từng món ở tab Chiến dịch trên trang này.' : '' ) . ' Lý do hủy xem ở tab Đơn hủy trên trang này.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- các phần đã escape.
+		$best = $this->economics->even( $this->economics->best_margin() );
+		echo '<div class="notice notice-warning inline"><p><strong>' . esc_html( number_format_i18n( ( 1 - $shop['kept'] ) * 100, 0 ) . '% tiền đơn đặt bị hủy' ) . '</strong> ' . esc_html( $this->period() ) . ' (' . esc_html( number_format_i18n( ( 1 - (float) $shop['kept_orders'] ) * 100, 0 ) ) . '% số đơn)' . ( $skip['orders'] > 0 ? ', không tính các tài khoản trên' : '' ) . '. Plugin bỏ ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất vì đơn mới chưa biết có bị hủy không. Shopee vẫn tính các đơn này vào doanh số và ROAS quảng cáo: mỗi 100 ₫ doanh số quảng cáo chỉ còn khoảng ' . esc_html( number_format_i18n( $shop['kept'] * 100, 0 ) ) . ' ₫ đơn thật.' . ( null !== $best && ! is_infinite( $best ) ? ' Vì vậy tính trung bình cả shop, ROAS dưới <strong>' . esc_html( self::decimal( $best ) ) . '</strong> là lỗ kể cả khi giá vốn bằng 0; món ít bị hủy có mức thấp hơn, món hay bị hủy có mức cao hơn, xem từng món ở tab Chiến dịch trên trang này.' : '' ) . ' Lý do hủy xem ở tab Đơn hủy trên trang này.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- các phần đã escape.
 	}
 
 	/**
@@ -480,7 +480,7 @@ final class AdsPage extends BasePage {
 		$stop   = $live ? AdsDiagnosis::stop_text( $check ) : '';
 		$why    = array_filter( [ (string) ( $check['result_text'] ?? '' ), $live && empty( $check['target_low'] ) ? (string) ( $check['target_text'] ?? '' ) : '', ! empty( $check['stop_hit'] ) || 'stop' === ( $review['verdict'] ?? '' ) ? '' : $stop ] ); // Đã bảo dừng thì không nhắc mốc dừng nữa.
 		$out    = '<p class="opl-verdict__ai">' . ( AdsReport::BY_RULE === ( $review['by'] ?? '' ) ? self::who_rule() : self::who_ai() ) . ' ' . $badge . ' <strong>' . esc_html( $todo ) . '</strong>' . ( '' !== $day ? ' <span class="opl-muted">(xem lại ' . esc_html( self::day( $day ) ) . ')</span>' : '' );
-		$out   .= $live && ! empty( $check['target_low'] ) ? '<br><span class="opl-bad">' . esc_html( (string) $check['target_text'] ) . '</span>' : '';
+		$out   .= $live && ! empty( $check['target_low'] ) ? '<br><span class="opl-bad">' . esc_html( AdsDiagnosis::goal_text( $check, (string) ( $review['verdict'] ?? '' ) ) ) . '</span>' : '';
 		$out   .= ! empty( $check['stop_hit'] ) ? '<br><span class="opl-bad">' . esc_html( 'Đã tới mốc dừng khẩn. ' . $stop ) . '</span>' : '';
 		$out   .= '' !== (string) ( $review['note'] ?? '' ) ? '<br><span class="opl-muted">' . esc_html( (string) $review['note'] ) . '</span>' : '';
 		return $out . '</p>' . ( $why ? '<p>' . ( isset( AdsDiagnosis::RESULTS[ $result ] ) ? Html::badge( AdviceHtml::first_up( $result ), AdsDiagnosis::RESULTS[ $result ] ) . ' ' : '' ) . esc_html( implode( ' ', $why ) ) . '</p>' : '' );
@@ -560,7 +560,7 @@ final class AdsPage extends BasePage {
 		$kept = AdsMetrics::kept( $sum, $days, $range['from'], $range['to'] );
 		Html::kpi( 'ROAS', self::decimal( $rates['roas'] ), ( null === $row['roas_target'] ? 'Không đặt mục tiêu' : 'Mục tiêu ' . self::target( $row ) ) . ', ' . $this->even( $item ) );
 		if ( $this->economics ) {
-			Html::kpi( 'Lãi sau quảng cáo', $this->profit( $kept, $item ), '' !== $this->economics->missing( $item ) ? 'Chưa tính được: ' . $this->economics->missing( $item ) : 'Đã trừ giá vốn, phí sàn, đóng gói, đơn hủy' );
+			Html::kpi( 'Lãi sau quảng cáo', $this->profit( $kept, $item ), '' !== $this->economics->missing( $item ) ? 'Chưa tính được: ' . $this->economics->missing( $item ) : 'Đã trừ giá vốn, phí sàn, đóng gói, đơn hủy' . ( $this->economics->ads_tax() > 0 ? ', thuế quảng cáo ' . $this->economics->ads_tax() . '%' : '' ) );
 		}
 		Html::kpi( 'Đơn', Html::number( $sum['orders'] ?? 0 ) . self::lost( $sum, $kept ), null === $rates['cpa'] ? '' : 'Mỗi đơn tốn ' . Money::format( $rates['cpa'] ) );
 		Html::kpi( 'Lượt xem', Html::number( $sum['views'] ?? 0 ), null === $rates['ctr'] ? '' : 'CTR ' . self::decimal( $rates['ctr'] ) . '%' );
@@ -803,10 +803,10 @@ final class AdsPage extends BasePage {
 
 	/** "hòa vốn 2,30" of a product, 0 = the shop's average. */
 	private function even( int $item_id ): string {
-		$even = $this->economics ? ShopEconomics::break_even( $this->economics->margin( $item_id ) ) : null;
+		$even = $this->economics ? $this->economics->even( $this->economics->margin( $item_id ) ) : null;
 		if ( null === $even ) {
-			$best = $this->economics ? $this->economics->best_margin( $item_id ) : null;
-			return null !== $best && $best > 0 ? 'hòa vốn ≥ ' . self::decimal( 1 / $best ) : 'chưa rõ hòa vốn';
+			$best = $this->economics ? $this->economics->even( $this->economics->best_margin( $item_id ) ) : null;
+			return null !== $best && ! is_infinite( $best ) ? 'hòa vốn ≥ ' . self::decimal( $best ) : 'chưa rõ hòa vốn';
 		}
 		return is_infinite( $even ) ? 'bán lỗ sẵn' : 'hòa vốn ' . self::decimal( $even );
 	}

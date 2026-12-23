@@ -2,6 +2,25 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.28.0] – chờ phát hành
+
+AI nghiên cứu chính sách Shopee, tin tức và ngành trang sức đều đặn hơn, và tính lời khuyên theo quy định đang áp dụng.
+
+### Added
+
+- **Nghiên cứu nâng cao chạy được 1, 2 hoặc 3 lần mỗi tuần,** cả mức pro. Chọn ở **Shopee Sync → Cấu hình AI**, ô **Số lần nghiên cứu mỗi tuần**. Mỗi lần một chủ đề, thay phiên: chính sách Shopee và tin tức; đối thủ và khách mua; xu hướng và các dịp sắp tới. Hai lần cách nhau ít nhất 2 ngày (3 lần mỗi tuần) hoặc 3 ngày (2 lần), không bao giờ hai ngày liền. Trang tính sẵn mỗi tháng tốn bao nhiêu credit và báo khi các khóa không đủ. Mặc định vẫn 1 lần, không tốn thêm.
+- **Khung "Chính sách Shopee và tin ảnh hưởng quảng cáo"** ở **Shopee Sync → Quảng cáo → tab Đề xuất**: tin mới có nguồn, và bảy quy định đã đối chiếu với trang chính thức của Shopee kèm ý nghĩa với shop hôm nay (cách tính tiền của GMV Max, mức ROAS mục tiêu cao nhất, khi nào được hoàn tiền, giá thầu ngày sale, thuế). Tìm kiếm hằng ngày có thêm hai câu về quy định quảng cáo và phí sàn.
+- **Thuế trên tiền nạp quảng cáo.** Shopee cộng 8% thuế GTGT khi nạp (10% từ 01/01/2027 nếu không gia hạn) mà báo cáo quảng cáo không ghi. Shop không được khấu trừ thì mức hòa vốn cao thêm đúng bấy nhiêu. Mặc định plugin tự nhận qua việc Shopee có khấu trừ thuế trên đơn hay không; đổi được ở **Shopee Sync → Quảng cáo → tab Giá vốn**.
+
+### Changed
+
+- AI chỉ được nói về quy định, phí sàn dựa trên bảng đã đối chiếu, tin có nguồn hoặc báo cáo nghiên cứu; mức phí không có trong trang nào thì plugin bỏ.
+- AI đọc tất cả báo cáo còn mới cùng lúc, nguồn đánh số chung một dãy.
+
+### Fixed
+
+- **Chiến dịch được khuyên dừng không còn kèm câu "Nên nâng ROAS mục tiêu lên …".** Hai lời này ngược nhau; nay câu sau ghi "Khi chạy lại phải đặt từ …".
+
 ## [0.27.6] – beta
 
 Rà soát lại toàn bộ phần quảng cáo một lượt: đọc lại mọi quy tắc, chạy giả hàng trăm nghìn lượt xem với đủ kiểu shop và người bán, rồi sửa hết các chỗ nói ngược nhau.

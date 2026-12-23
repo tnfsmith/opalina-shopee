@@ -10,6 +10,7 @@ use Opalina\ShopeeSync\Ads\AdsFocus;
 use Opalina\ShopeeSync\Ads\AdsKeywords;
 use Opalina\ShopeeSync\Ads\AdsLifecycle;
 use Opalina\ShopeeSync\Ads\AdsMarketFacts;
+use Opalina\ShopeeSync\Ads\AdsPolicy;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsPrompt;
 use Opalina\ShopeeSync\Ads\AdsReport;
@@ -804,6 +805,94 @@ final class AdsDiagnosisTest extends TestCase {
 		}
 		$far = AdsMarketFacts::read( [ 'products' => [ [ 'item_id' => 902, 'price' => [ 'low' => 450000 ], 'price_sources' => [ 'https://a.vn/x' ] ] ] ], [ 'products' => [ 902 => [ 'price_sold' => 5000000 ] ] ] + $dossier );
 		$this->assertStringContainsString( 'món khác', $far['products'][902]['price']['doubt'] );
+	}
+
+	public function test_policy_news_is_checked(): void {
+		$dossier = [
+			'market' => [
+				'policy'   => [ 'fees' => [ 'query' => 'phí', 'sources' => [ [ 'title' => 'Báo', 'url' => 'https://bao.vn/phi', 'snippet' => 'Từ 01/02/2027 phí cố định ngành phụ kiện tăng từ 14,5% lên 16,5%, phí hạ tầng 3.000đ mỗi đơn.' ] ] ] ],
+				'research' => [ 'ads_rules' => 'ROAS thực tế dưới 80% mục tiêu thì được hoàn, cần 25 đơn mỗi tuần [1].', 'sources' => [ [ 'n' => 1, 'title' => 'Shopee', 'url' => 'https://ads.shopee.vn/hoan' ], [ 'n' => 2, 'title' => 'Giả', 'url' => 'https://ads-shopee.vn.example/x' ] ] ],
+			],
+		] + self::dossier();
+		$row     = static function ( string $title, array $more = [] ): array {
+			return $more + [ 'title' => $title, 'day' => '2027-02-01', 'means' => 'Mỗi đơn nhận về ít hơn.', 'do' => 'Tính lại giá.', 'sources' => [ 'https://bao.vn/phi' ] ];
+		};
+		$facts   = AdsMarketFacts::read(
+			[
+				'policy' => [
+					$row( 'Phí cố định phụ kiện từ 14,5% lên 16,5%' ),
+					$row( 'Shopee hoàn tiền khi ROAS dưới 80% mục tiêu', [ 'day' => 'không rõ', 'do' => 'Đặt mục tiêu 9,9% thấp hơn.', 'sources' => [ 'https://ads.shopee.vn/hoan' ] ] ),
+					$row( 'Phí cố định lên 19%' ),
+					$row( 'Phí hạ tầng 5.000 ₫ mỗi đơn' ),
+					$row( 'Không có nguồn', [ 'sources' => [ 'https://bia.vn' ] ] ),
+					$row( 'Phí hạ tầng 3.000 ₫ mỗi đơn từ 01/02/2027', [ 'sources' => [ 'https://ads-shopee.vn.example/x' ] ] ),
+				],
+			],
+			$dossier
+		);
+		$this->assertSame( [ 'Phí cố định phụ kiện từ 14,5% lên 16,5%', 'Shopee hoàn tiền khi ROAS dưới 80% mục tiêu', 'Phí hạ tầng 3.000 ₫ mỗi đơn từ 01/02/2027' ], array_column( $facts['policy'], 'title' ), 'Số không có trong tư liệu, ý không có nguồn thì bỏ.' );
+		$this->assertSame( [ false, true, false ], array_column( $facts['policy'], 'official' ), 'Tên miền nhái không phải trang chính thức.' );
+		$this->assertSame( [ '2027-02-01', '2027-02-01' ], array_column( $facts['policy'], 'day' ) );
+		$this->assertArrayNotHasKey( 'do', $facts['policy'][1], 'Câu có phần trăm bịa thì bỏ câu đó.' );
+		$this->assertSame( [ 'kept' => 3, 'dropped' => 3 ], $facts['checked'] );
+		$this->assertSame( [ true, true, false, false ], array_map( [ AdsMarketFacts::class, 'is_official' ], [ 'https://banhang.shopee.vn/edu/1', 'https://www.chinhphu.vn/x', 'https://shopee.vn.example.com', 'https://notshopee.vn' ] ) );
+
+		$dossier['market']['facts'] = $facts;
+		$this->assertSame( [ '25' ], AdsAnswer::wrong_roas( 'Đặt ROAS mục tiêu 25', $dossier ), '"25 đơn" trong quy định không phải một mức ROAS.' );
+		$this->assertStringContainsString( 'chính sách và tin tức · "Phí cố định phụ kiện', AdsEvidence::explain( $dossier, 'market.facts.policy.0.means' ) );
+	}
+
+	/** Quy định chung ai cũng đọc được; điều chủ shop cần là với số của shop thì sao. */
+	public function test_the_rules_of_shopee_with_the_numbers_of_the_shop(): void {
+		foreach ( AdsPolicy::RULES as $key => [ $name, $rule, $from, $url ] ) {
+			$this->assertTrue( AdsMarketFacts::is_official( $url ), $name );
+			$this->assertTrue( AdsEvidence::is_named( $key ), $key );
+			$this->assertStringNotContainsString( '—', $rule );
+			$this->assertMatchesRegularExpression( '/^(20\d\d-\d\d-\d\d)?$/', $from );
+		}
+		$this->assertCount( count( AdsPolicy::RULES ), AdsPolicy::urls() );
+		$this->assertSame( [ false, true ], [ AdsPolicy::is_old( AdsPolicy::CHECKED ), AdsPolicy::is_old( '2027-12-01' ) ] );
+
+		$campaign = [ 'name' => 'Bông Nụ', 'status' => 'ongoing', 'item_id' => 1, 'roas_target' => 8.5, 'break_even_roas' => 6.79, 'd7' => [ 'orders' => 3 ], 'trial_changes' => 3, 'trial_days' => 20 ];
+		$dossier  = [
+			'account'   => [ 'auto_raise_on_sale_days' => false ],
+			'shop'      => [ 'd28' => [ 'ctr' => 1.9 ], 'kept_share' => 0.62, 'ads_tax_percent' => 8 ],
+			'campaigns' => [ 5 => $campaign, 6 => [ 'name' => 'Đã nghỉ', 'status' => 'paused', 'roas_target' => 50, 'd7' => [ 'orders' => 90 ] ] + $campaign ],
+			'products'  => [ 1 => [ 'shopee_roas' => [ 'low' => 0.9, 'high' => 1.3 ] ] ],
+		];
+		$rules    = AdsPolicy::section( $dossier );
+		$this->assertSame( AdsPolicy::CHECKED, $rules['checked'] );
+		$this->assertStringContainsString( 'cứ 100 lượt xem có 1,90 lượt bấm', $rules['rule_charge']['for_shop'] );
+		$this->assertStringContainsString( '"Bông Nụ" đặt 8,50, Shopee gợi ý cao nhất 1,30.', $rules['rule_target']['for_shop'] );
+		$this->assertStringContainsString( 'đổi ROAS mục tiêu không cứu được', $rules['rule_target']['for_shop'] );
+		$this->assertStringNotContainsString( 'Đã nghỉ', $rules['rule_target']['for_shop'] );
+		$this->assertStringContainsString( 'đã đổi 3 lần trong 20 ngày', $rules['rule_change']['for_shop'] );
+		$this->assertStringContainsString( 'chỉ có 3 đơn, chưa đủ điều kiện', $rules['rule_refund']['for_shop'] );
+		$this->assertStringContainsString( 'đang tắt', $rules['rule_sale_bid']['for_shop'] );
+		$this->assertStringContainsString( 'đã cộng 8%', $rules['rule_tax']['for_shop'] );
+		$this->assertStringContainsString( '38% tiền đơn bị hủy', $rules['rule_net']['for_shop'] );
+
+		$dossier['campaigns'] = [ 5 => [ 'roas_target' => 1.5, 'd7' => [ 'orders' => 31 ], 'trial_changes' => 1 ] + $campaign ];
+		$dossier['shop']      = [ 'kept_share' => 0.97 ];
+		$rules                = AdsPolicy::section( $dossier );
+		$this->assertSame( 'Chiến dịch đang chạy không có mức nào vượt quá.', $rules['rule_target']['for_shop'] );
+		$this->assertStringContainsString( '31 đơn trong 7 ngày qua, đủ số đơn', $rules['rule_refund']['for_shop'] );
+		$this->assertStringContainsString( 'chưa cộng thuế này', $rules['rule_tax']['for_shop'] );
+		foreach ( [ 'rule_charge', 'rule_change', 'rule_net' ] as $key ) {
+			$this->assertArrayNotHasKey( 'for_shop', $rules[ $key ], 'Không có số hoặc không đụng tới shop thì không nói.' );
+		}
+		$this->assertArrayNotHasKey( 'for_shop', AdsPolicy::section( [] )['rule_refund'] );
+		$whole = AdsReport::build( [ 'angles' => [ [ 'angle' => 'policy', 'finding' => 'Tiền nạp quảng cáo cộng 8% thuế.', 'evidence' => [ 'shopee_rules.rule_tax.for_shop' ], 'sources' => [ AdsPolicy::RULES['rule_tax'][3], 'https://bia.vn' ] ] ] ], [ 'shopee_rules' => $rules ] + self::dossier() )['body'];
+		$this->assertSame( [ 'Chính sách và tin tức', [ AdsPolicy::RULES['rule_tax'][3] ] ], [ $whole['angles'][0]['label'], array_column( $whole['angles'][0]['sources'], 'url' ) ], 'AI dẫn được trang của Shopee mà không cần tìm lại.' );
+		$this->assertStringContainsString( 'Quy định của Shopee · thuế trên tiền nạp · với shop này: ', $whole['angles'][0]['evidence'][0]['text'] );
+	}
+
+	/** Đã nói phải dừng thì không bảo "nên nâng lên" như thể chiến dịch còn chạy tiếp. */
+	public function test_a_campaign_to_stop_is_not_told_to_raise_its_goal(): void {
+		$check = [ 'target_low' => true, 'target_text' => 'Đang đặt 3, thấp hơn mức hòa vốn 6,79. ' . AdsDiagnosis::RAISE . '7,50.' ];
+		$this->assertStringContainsString( 'Nên nâng lên 7,50', AdsDiagnosis::goal_text( $check, 'fix' ) );
+		$this->assertStringContainsString( 'Khi chạy lại phải đặt từ 7,50', AdsDiagnosis::goal_text( $check, 'stop' ) );
+		$this->assertStringNotContainsString( 'Nên nâng', AdsDiagnosis::goal_text( $check, 'off' ) );
 	}
 
 	public function test_what_buyers_search_for(): void {
