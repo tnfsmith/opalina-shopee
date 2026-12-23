@@ -64,6 +64,13 @@ final class CatalogActions extends FormHandler {
 		return 'Người dùng #' . get_current_user_id();
 	}
 
+	/** The list the button was pressed on, with its filter and page; that list from the start when pressed elsewhere. */
+	private static function list_url( string $view ): string {
+		$from = SyncBar::back( 'catalog', (string) wp_get_referer() );
+		parse_str( (string) wp_parse_url( $from, PHP_URL_QUERY ), $args );
+		return $view === ( $args['view'] ?? '' ) ? $from : Html::url( CatalogPage::SLUG, [ 'view' => $view ] );
+	}
+
 	/** Put products into the queue: to Woo, to Shopee, to be compared by the AI, or to get the same pictures and texts. */
 	public function catalog_queue(): void {
 		$this->guard( 'opl_shopee_catalog_queue' );
@@ -78,7 +85,7 @@ final class CatalogActions extends FormHandler {
 			}
 		}
 		if ( ! $list ) {
-			$this->back( 'error', 'Chưa đánh dấu sản phẩm nào.', 'catalog' );
+			$this->back_to( 'error', 'Chưa đánh dấu sản phẩm nào.', SyncBar::back( 'catalog', (string) wp_get_referer() ) );
 		}
 		$shop_id = $this->shop_id();
 		$rows    = [];
@@ -99,14 +106,14 @@ final class CatalogActions extends FormHandler {
 				}
 			}
 		} catch ( SyncException $e ) {
-			$this->back( 'error', $e->getMessage(), 'catalog' );
+			$this->back_to( 'error', $e->getMessage(), SyncBar::back( 'catalog', (string) wp_get_referer() ) );
 		}
 		$message = '';
 		foreach ( $skip as $why => $times ) {
 			$message .= ' Bỏ qua ' . $times . ': ' . $why . '.';
 		}
 		if ( ! $queued ) {
-			$this->back( 'error', trim( $message ), 'catalog' );
+			$this->back_to( 'error', trim( $message ), SyncBar::back( 'catalog', (string) wp_get_referer() ) );
 		}
 		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
 		$draft = 1 === count( $list ) && 'sync' === $list[0][0] ? ( new DraftRepository() )->find( $shop_id, DraftRepository::SYNC, (int) $list[0][2] ) : null;
@@ -188,7 +195,7 @@ final class CatalogActions extends FormHandler {
 		$shop_id = $this->shop_id();
 		$drafts  = new DraftRepository();
 		$draft   = $drafts->get( $shop_id, absint( $post['id'] ?? 0 ) );
-		$list    = Html::url( CatalogPage::SLUG, [ 'view' => 'drafts' ] );
+		$list    = self::list_url( 'drafts' );
 		if ( ! $draft ) {
 			$this->back_to( 'error', 'Không có bản nháp này.', $list );
 		}
@@ -398,7 +405,7 @@ final class CatalogActions extends FormHandler {
 	/** Ask Shopee what it thinks of every listing. */
 	public function catalog_check(): void {
 		$this->guard( 'opl_shopee_catalog_check' );
-		$url     = Html::url( CatalogPage::SLUG, [ 'view' => 'quality' ] );
+		$url     = self::list_url( 'quality' );
 		$shop_id = $this->shop_id();
 		$blocker = $this->plugin->sync_blocker();
 		try {

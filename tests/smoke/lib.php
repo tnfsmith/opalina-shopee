@@ -35,17 +35,22 @@ function opl_smoke_done( string $message ): void {
 	WP_CLI::success( $message );
 }
 
-/** Press a button of the admin page. */
-function opl_smoke_post( string $action, array $post ): void {
-	$_POST                = $post;
-	$_REQUEST['_wpnonce'] = wp_create_nonce( 'opl_shopee_' . $action );
+/** Press a button of the admin page, maybe while looking at the address $from; returns where it leads. */
+function opl_smoke_post( string $action, array $post, string $from = '' ): string {
+	$to                           = '';
+	$_POST                        = $post;
+	$_REQUEST['_wpnonce']         = wp_create_nonce( 'opl_shopee_' . $action );
+	$_REQUEST['_wp_http_referer'] = $from;
 	try {
 		do_action( 'admin_post_opl_shopee_' . $action );
 		WP_CLI::error( 'Nút ' . $action . ' không chuyển trang.' );
 	} catch ( Opl_Smoke_Redirect $e ) {
-		WP_CLI::log( '    ' . $action . ' → ' . $e->getMessage() );
+		$to = $e->getMessage();
+		WP_CLI::log( '    ' . $action . ' → ' . $to );
 	}
 	$_POST = [];
+	unset( $_REQUEST['_wp_http_referer'] );
+	return $to;
 }
 
 /** The message the last button left for the next page. */

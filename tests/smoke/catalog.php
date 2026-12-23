@@ -1013,6 +1013,13 @@ $html = opl_smoke_page( $page, [ 's' => 'thử nhiều dòng', 'paged' => '2' ] 
 opl_smoke_is( [ true, true, true ], [ false !== strpos( $html, '« Trước</a>' ), false !== strpos( $html, 'Sau »</a>' ), false !== strpos( $html, 'Chưa đăng trên website (bản nháp).' ) ], 'Nút lật trang và trạng thái viết bằng tiếng Việt' );
 opl_smoke_ids( opl_smoke_page( $page, [ 's' => '#' . $many[1] ] ), 0, $many[1], 'Sản phẩm website còn là bản nháp' );
 opl_smoke_has( 'preview=true', ProductLinks::woo_url( $many[1] ), 'Bản nháp thì mở trang xem trước' );
+$from = admin_url( 'admin.php?page=opl-shopee-catalog&view=drafts&s=nhi%E1%BB%81u&paged=2' );
+$row  = ( new DraftRepository() )->find( 1, DraftRepository::TO_SHOPEE, $many[44] );
+( new DraftRepository() )->save( (int) $row['id'], [ 'state' => DraftRepository::DRAFT ], $row['data'] );
+opl_smoke_is( $from, opl_smoke_post( 'catalog_draft', [ 'id' => $row['id'], 'go' => 'delete' ], $from ), 'Xóa một bản nháp thì ở lại đúng trang đang lọc' );
+opl_smoke_is( null, ( new DraftRepository() )->find( 1, DraftRepository::TO_SHOPEE, $many[44] ), 'Bản nháp đã xóa' );
+$from = admin_url( 'admin.php?page=opl-shopee-catalog&view=content&show=odd' );
+opl_smoke_is( $from, opl_smoke_post( 'catalog_queue', [ 'op' => 'sync' ], $from ), 'Quên đánh dấu dòng thì ở lại tab Ảnh và bài đăng' );
 wp_trash_post( $many[0] );
 opl_smoke_has( 'Website #' . $many[0] . ' <span class="opl-badge opl-badge--bad">đã xóa</span>', opl_smoke_page( $page, [ 'view' => 'drafts', 's' => '#' . $many[0] ] ), 'Sản phẩm đã xóa thì nói rõ, không dẫn tới trang lỗi' );
 

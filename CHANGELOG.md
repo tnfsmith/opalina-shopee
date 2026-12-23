@@ -26,6 +26,7 @@ Tìm và mở đúng sản phẩm từ mọi tab của **Shopee Sync → Ghép 2
 - **Mọi tab của Ghép 2 sàn mở ra luôn hiện 20 sản phẩm.** Trước đây số đã chọn một lần bị nhớ mãi cho tài khoản, kể cả khi chỉ mở một liên kết có sẵn số khác, còn tab Bản nháp thì không chia trang. Nay số khác chỉ giữ trong lúc đang lọc và lật trang ở tab đó.
 - Sản phẩm có một ảnh đăng hai lần không còn bị báo **Khác thứ tự ảnh** khi hai bên giống nhau.
 - Trang đang chờ việc chạy nền không tự tải lại khi đang gõ ô tìm.
+- Xóa một bản nháp, bấm **Chấm lại ngay** hoặc quên đánh dấu dòng thì vẫn ở đúng tab, bộ lọc và trang đang xem. Trước đây bị đưa về đầu danh sách, có lúc sang tab khác.
 - Nút lật trang (**« Trước**, **Sau »**) và trạng thái sản phẩm website (**bản nháp**, **chờ duyệt**…) luôn viết bằng tiếng Việt.
 
 ## [0.29.2] – beta
