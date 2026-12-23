@@ -303,6 +303,14 @@ final class ContentSyncTest extends TestCase {
 		$this->assertSame( [ 'shopee_images' => [ [ 'image' => 'a' ], [ 'image' => 'b' ], [ 'id' => 13 ] ] ], ContentSync::wants( $both ), 'Gộp thì mỗi bên giữ bản của mình.' );
 	}
 
+	/** Hai bên chỉ chung một tấm (bảng size chẳng hạn) thì chưa phải là cùng bộ ảnh: không tự gộp. */
+	public function test_one_common_picture_is_not_a_common_set(): void {
+		$data = self::plan( [ 's' => 'S', 'b' => 'B', 'c' => 'C' ], [ 11 => 'S', 12 => 'E', 13 => 'F' ] );
+		$this->assertSame( [ 'woo', [] ], [ $data['lead'], ContentSync::wants( $data ) ] );
+		$data = self::plan( [ 's' => 'S', 'b' => 'B', 'c' => 'C' ], [ 11 => 'S', 12 => 'B', 13 => 'F' ] );
+		$this->assertSame( [ 'both', true, true ], [ $data['lead'], $data['to_shopee'], $data['to_woo'] ] );
+	}
+
 	/** Bản có khung không được ghép trước bản giống hệt, và bản thừa thì không dùng. */
 	public function test_the_identical_copy_is_paired_first(): void {
 		$looks = array_map( [ self::class, 'look' ], [ 'khung' => 'a', 'goc' => 'A' ] );

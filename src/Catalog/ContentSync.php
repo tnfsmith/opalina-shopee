@@ -327,8 +327,8 @@ final class ContentSync {
 
 	/**
 	 * First version of a draft: one set of pictures for both platforms, and the texts each side would get. Pictures are only
-	 * proposed for writing when it is clear which set is right: both sides show the same photos the same way, one side has
-	 * none, or the owner chose a side in the settings.
+	 * proposed for writing when it is clear which set is right: both sides show the same photos the same way (at least
+	 * half of them), one side has none, or the owner chose a side in the settings.
 	 *
 	 * @param array<string,mixed>               $shopee   shopee().
 	 * @param array<int,array<string,mixed>>    $products WooCatalog::content(), the main one first.
@@ -384,7 +384,7 @@ final class ContentSync {
 		} elseif ( 'auto' !== $prefer && isset( self::LEADS[ $prefer ] ) ) {
 			$lead = $prefer;
 			$sure = true;
-		} elseif ( $pairs && ! $framed ) {
+		} elseif ( ! $framed && 2 * count( $pairs ) >= min( count( $ids ), count( $web ) ) ) { // Chỉ chung một bảng size thì chưa phải là cùng bộ ảnh.
 			$lead = 'both';
 			$sure = true;
 		}

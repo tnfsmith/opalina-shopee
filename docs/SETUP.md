@@ -507,7 +507,7 @@ Hai bên khác chữ nhưng đều đúng thì bấm **Hai bên đã đúng, kh�
 | Dùng bộ ảnh website | Shopee nhận ảnh gốc của website, được thêm nền cho vuông |
 | Gộp cả hai | Mỗi bên giữ bản của mình, ảnh nào thiếu thì lấy từ bên kia |
 
-Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** ở **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**. Vẫn phải duyệt từng sản phẩm. Khi chưa đặt, plugin chỉ đánh dấu ghi sẵn nếu ảnh trùng của hai bên không khác khung, hoặc một bên chưa có ảnh nào.
+Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** ở **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**. Vẫn phải duyệt từng sản phẩm. Khi chưa đặt, plugin chỉ đánh dấu ghi sẵn khi hai bên trùng ít nhất một nửa số ảnh và không khác khung, hoặc khi một bên chưa có ảnh nào.
 
 **Chưa ghép đủ phân loại (từ 0.29.1).** Bài Shopee bán nhiều loại đá hoặc màu mà website mới ghép được một sản phẩm thì ảnh, bài, video không được đánh dấu ghi sẵn, vì sẽ đưa ảnh của loại khác vào sản phẩm đó. Ghép SKU từng phân loại ở tab **So sánh 2 sàn** trước. Plugin nhận loại đá qua tên phân loại và tên sản phẩm; tên không ghi rõ thì không kết luận.
 
