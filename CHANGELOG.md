@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.30.0] – chờ phát hành
+## [0.30.0] – beta
 
 Tìm và mở đúng sản phẩm từ mọi tab của **Shopee Sync → Ghép 2 sàn**.
 
