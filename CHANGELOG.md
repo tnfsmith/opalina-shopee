@@ -8,7 +8,7 @@ Sửa các chỗ thấy khi kiểm tra bản 0.27.4 với số thật của shop
 
 ### Changed
 
-- **Món mới bán được ít mà giá đã đổi thì mức hòa vốn tính theo giá đang bán.** Áp dụng khi 90 ngày qua bán dưới 10 món và giá đang bán của đúng những phân loại đó lệch trên 20% so với giá lúc bán. Trước đây dây chuyền trơn chỉ bán được 2 sợi giá thấp nên bị ghi "chạy kiểu nào cũng lỗ", dù nay đang bán giá cao hơn nhiều. Trang và AI đều thấy cả hai giá.
+- **Món mới bán được ít mà giá đã đổi thì mức hòa vốn tính theo giá đang bán.** Áp dụng khi 90 ngày qua bán dưới 10 món và giá đang bán của đúng những phân loại đó lệch trên 20% so với giá lúc bán (phân loại đã xóa trên Shopee thì lấy trung bình các phân loại đang bán). Trước đây dây chuyền trơn chỉ bán được 2 sợi giá thấp nên bị ghi "chạy kiểu nào cũng lỗ", dù nay đang bán giá cao hơn nhiều. Trang và AI đều thấy cả hai giá.
 - **Tab Shopee Sync → Quảng cáo → Chiến dịch: lời nhận định và việc AI đề xuất nằm một dòng riêng, rộng cả bảng, ngay dưới các con số của chiến dịch.** Trước đây hai lời này bị ép vào một cột hẹp nên mỗi chiến dịch dài gần hết màn hình.
 
 ### Fixed

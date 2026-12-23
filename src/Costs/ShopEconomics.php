@@ -108,8 +108,10 @@ final class ShopEconomics {
 				$prices[ (int) $row['item_id'] . '-' . (int) $row['model_id'] ] = (int) $row['price'];
 			}
 		}
-		$sums  = [];
-		$total = [ 0.0, 0.0, 0.0 ];
+		$offers = $this->offers( $offered, array_flip( array_column( $sold, 'item_id' ) ) );
+		$sums   = [];
+		$today  = [];
+		$total  = [ 0.0, 0.0, 0.0 ];
 		foreach ( $sold as $row ) {
 			$units   = (int) $row['units'];
 			$revenue = (int) $row['revenue'];
@@ -117,13 +119,10 @@ final class ShopEconomics {
 			$cost    = $parts ? $book->cost( $parts ) : null;
 			$id      = (int) $row['item_id'];
 			$price   = $prices[ $id . '-' . (int) ( $row['model_id'] ?? -1 ) ] ?? 0;
-			$today   = $price > 0 && $units > 0 ? $units * $price : $revenue; // Đúng những phân loại đã bán, theo giá hôm nay.
 
-			$sums[ $id ]     = $sums[ $id ] ?? [ 0.0, 0.0, 0.0, 0, 0.0, 0.0 ];
+			$sums[ $id ]     = $sums[ $id ] ?? [ 0.0, 0.0, 0.0, 0 ];
 			$sums[ $id ][0] += $revenue;
 			$sums[ $id ][3] += $units;
-			$sums[ $id ][4] += $today;
-			$sums[ $id ][5] += $cost ? $today : 0;
 			$total[0]       += $revenue;
 			if ( $cost ) {
 				$sums[ $id ][1] += $revenue;
@@ -133,43 +132,56 @@ final class ShopEconomics {
 			} elseif ( $units > 0 ) {
 				$this->gap( $id, $parts, $row, $revenue );
 			}
+
+			// Cùng số món đó nếu bán hôm nay: đúng phân loại ấy theo giá hôm nay; phân loại không còn trên Shopee thì lấy trung bình các phân loại đang bán.
+			$now = [ $revenue, $cost ? $revenue : 0, $cost ? $units * $cost['cost'] : 0 ];
+			if ( $price > 0 ) {
+				$now = [ $units * $price, $cost ? $units * $price : 0, $now[2] ];
+			} elseif ( isset( $offers[ $id ] ) && null !== self::share( $offers[ $id ] )['cost'] ) {
+				$now = [ $units * $offers[ $id ][0] / $offers[ $id ][3], $units * $offers[ $id ][1] / $offers[ $id ][3], $units * $offers[ $id ][2] / $offers[ $id ][3] ];
+			}
+			foreach ( $now as $i => $value ) {
+				$today[ $id ][ $i ] = ( $today[ $id ][ $i ] ?? 0.0 ) + $value;
+			}
 		}
 		foreach ( $sums as $id => $sum ) {
 			$real  = $sum[3] > 0 ? (int) round( $sum[0] / $sum[3] ) : 0;
-			$moved = $sum[3] > 0 && $sum[3] < self::FEW_UNITS && $sum[0] > 0 && abs( $sum[4] / $sum[0] - 1 ) > self::PRICE_MOVED;
+			$moved = $sum[3] > 0 && $sum[3] < self::FEW_UNITS && $sum[0] > 0 && abs( $today[ $id ][0] / $sum[0] - 1 ) > self::PRICE_MOVED;
 
-			$this->items[ $id ] = self::share( $moved ? [ $sum[4], $sum[5], $sum[2] ] : $sum ) + [
-				'price' => $moved ? (int) round( $sum[4] / $sum[3] ) : $real,
+			$this->items[ $id ] = self::share( $moved ? $today[ $id ] : $sum ) + [
+				'price' => $moved ? (int) round( $today[ $id ][0] / $sum[3] ) : $real,
 				'sold'  => $real,
 			];
 		}
-		$this->all = self::share( $total );
-		$this->offer( $offered );
+		$this->all    = self::share( $total );
+		$this->listed = array_map( [ self::class, 'share' ], array_diff_key( $offers, $sums ) );
 	}
 
 	/**
-	 * Products nobody bought in these days have a cost price all the same: its share of the prices they are on sale at now,
-	 * every variation counted once. They stay out of the shop's average.
+	 * What the variations on sale now cost and sell for, every one counted once. Products nobody bought in these days have
+	 * a cost price by these all the same; they stay out of the shop's average.
 	 *
 	 * @param array<int,array<string,mixed>> $offered Queries::models_offered().
+	 * @param array<int|string,int>          $sold    Its keys are the products that were bought: the gaps of those come from what was sold.
+	 * @return array<int,array<int,int>> item_id => prices, prices with a known cost, those costs, how many variations.
 	 */
-	private function offer( array $offered ): void {
+	private function offers( array $offered, array $sold ): array {
 		$sums = [];
 		foreach ( $offered as $row ) {
 			$id    = (int) $row['item_id'];
 			$price = (int) $row['price'];
-			if ( $price < 1 || isset( $this->items[ $id ] ) ) {
+			if ( $price < 1 ) {
 				continue;
 			}
 			$parts       = $this->book->parts()->read( (string) $row['sku'], (string) $row['item_name'], (string) $row['model_name'] );
 			$cost        = $parts ? $this->book->cost( $parts ) : null;
-			$sums[ $id ] = $sums[ $id ] ?? [ 0, 0, 0 ];
-			$sums[ $id ] = [ $sums[ $id ][0] + $price, $sums[ $id ][1] + ( $cost ? $price : 0 ), $sums[ $id ][2] + ( $cost ? $cost['cost'] : 0 ) ];
-			if ( ! $cost ) {
+			$sum         = $sums[ $id ] ?? [ 0, 0, 0, 0 ];
+			$sums[ $id ] = [ $sum[0] + $price, $sum[1] + ( $cost ? $price : 0 ), $sum[2] + ( $cost ? $cost['cost'] : 0 ), $sum[3] + 1 ];
+			if ( ! $cost && ! isset( $sold[ $id ] ) ) {
 				$this->gap( $id, $parts, $row, 0 );
 			}
 		}
-		$this->listed = array_map( [ self::class, 'share' ], $sums );
+		return $sums;
 	}
 
 	/** Is the cost share of this product taken from the prices on sale now, because nobody bought it in these days? */
@@ -418,8 +430,8 @@ final class ShopEconomics {
 	}
 
 	/**
-	 * Only a few units were sold, and those same variations cost something else now: the numbers go by the price of today,
-	 * as an ad would sell at that one.
+	 * Only a few units were sold, and those same variations (or, when Shopee no longer has them, the ones on sale) cost
+	 * something else now: the numbers go by the price of today, as an ad would sell at that one.
 	 */
 	public function is_repriced( int $item_id ): bool {
 		return $this->price( $item_id ) !== $this->sold_price( $item_id );

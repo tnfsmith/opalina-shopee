@@ -247,7 +247,7 @@ final class CostTest extends TestCase {
 			return [
 				[ 'item_id' => 1, 'model_id' => 11, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'price' => 400000000 ],
 				[ 'item_id' => 2, 'model_id' => 21, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => '', 'price' => $price ],
-				[ 'item_id' => 2, 'model_id' => 22, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => 'Bản lớn', 'price' => 900000000 ],
+				[ 'item_id' => 2, 'model_id' => 22, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => 'Bản nhỏ', 'price' => 90000000 ],
 			];
 		};
 		$make   = static function ( array $sold, array $offered ) use ( $book, $orders ): ShopEconomics {
@@ -261,6 +261,13 @@ final class CostTest extends TestCase {
 		$this->assertFalse( $shop->by_list_price( 2 ), 'Món này có bán, không phải chưa bán được.' );
 		$this->assertSame( $old->margin(), $shop->margin(), 'Mức trung bình của shop không đổi.' );
 		$this->assertSame( [ false, 200000000 ], [ $shop->is_repriced( 1 ), $shop->price( 1 ) ], 'Đã bán từ 10 món thì giá bán thực tế đáng tin hơn.' );
+
+		$gone = $make( $sale( 2, 80000000 ), array_slice( $now( 150000000 ), 0, 1 ) );
+		$this->assertSame( [ false, $old->margin( 2 ) ], [ $gone->is_repriced( 2 ), $gone->margin( 2 ) ], 'Món không còn phân loại nào đang bán thì giữ giá bán thực tế.' );
+		$other = $make( $sale( 2, 80000000 ), array_replace( $now( 150000000 ), [ 1 => [ 'model_id' => 23 ] + $now( 150000000 )[1] ] ) );
+		$this->assertSame( [ true, 120000000 ], [ $other->is_repriced( 2 ), $other->price( 2 ) ], 'Phân loại đã bán bị xóa trên Shopee thì lấy trung bình các phân loại đang bán (1.500.000 và 900.000).' );
+		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 0.5 - 0.015 ), $other->margin( 2 ), 1e-9 );
+		$this->assertFalse( $other->by_list_price( 2 ) );
 
 		$cheaper = $make( $sale( 2, 150000000 ), $now( 90000000 ) );
 		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 600000 / 900000 - 0.015 ), $cheaper->margin( 2 ), 1e-9, 'Giảm giá thì mức hòa vốn cũng phải tăng theo.' );
