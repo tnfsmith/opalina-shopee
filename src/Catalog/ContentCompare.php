@@ -15,6 +15,9 @@ final class ContentCompare {
 	/** Dấu vân tay hai bên của lần gần nhất người quản trị làm cho khớp, theo mã sản phẩm Shopee. */
 	const AGREED_META = '_opl_shopee_same';
 
+	/** Loại chênh lệch đếm được, xem is(). */
+	const KINDS = [ 'ok', 'images', 'wide', 'text', 'poor', 'video', 'wait' ];
+
 	/** @var int */
 	private $shop_id;
 
@@ -40,8 +43,9 @@ final class ContentCompare {
 		$shopee = new ShopeeCatalog();
 		$woo    = new WooCatalog();
 		$bases  = $shopee->bases( $this->shop_id );
+		$all    = $woo->products();
 		$out    = [];
-		foreach ( Matcher::rows( $shopee->items( $this->shop_id ), $woo->products() ) as $row ) {
+		foreach ( Matcher::rows( $shopee->items( $this->shop_id ), $all ) as $row ) {
 			if ( ! $row['item'] || ! $row['product'] || ! isset( $bases[ $row['item']['id'] ] ) ) {
 				continue;
 			}
@@ -49,7 +53,7 @@ final class ContentCompare {
 			if ( $products ) {
 				$out[ $row['item']['id'] ] = [
 					'item'     => $row['item'],
-					'shopee'   => ContentSync::shopee( $bases[ $row['item']['id'] ] ),
+					'shopee'   => ContentSync::shopee( $bases[ $row['item']['id'] ], Kinds::missing( $row['item']['units'], array_intersect_key( $all, array_flip( $row['products'] ) ) ) ),
 					'products' => $products,
 				];
 			}
@@ -59,22 +63,78 @@ final class ContentCompare {
 	}
 
 	/**
-	 * @return array<int,array<string,mixed>> rows() with state (ContentSync::state()) and pairs (ContentSync::pairs()).
+	 * What is remembered of the pictures of all rows.
+	 *
+	 * @return array{0:array<string,array<string,mixed>>,1:array<int,array<string,mixed>>} PictureLooks::shopee() and woo().
 	 */
-	public function states(): array {
-		$rows    = $this->rows();
+	private function seen(): array {
 		$shopee  = [];
 		$website = [];
-		foreach ( $rows as $row ) {
+		foreach ( $this->rows() as $row ) {
 			$shopee  = array_merge( $shopee, array_column( $row['shopee']['images'], 'image' ) );
 			$website = array_merge( $website, ContentSync::attachments( $row['products'] ) );
 		}
-		$looks = $this->looks->shopee( $shopee );
-		$own   = $this->looks->woo( $website );
-		$files = ShopeeMedia::files( $shopee );
+		return [ $this->looks->shopee( $shopee ), $this->looks->woo( $website ) ];
+	}
+
+	/**
+	 * Every picture of Shopee with every file of the website.
+	 *
+	 * @param array<int|string,array<string,mixed>> $looks PictureLooks::shopee().
+	 * @param array<int|string,array<string,mixed>> $own   PictureLooks::woo().
+	 * @return array<int,array{0:array<string,mixed>,1:array<string,mixed>}> Those that could be read.
+	 */
+	public static function couples( array $looks, array $own ): array {
+		$out = [];
+		foreach ( array_filter( $looks ) as $a ) {
+			foreach ( array_filter( $own ) as $b ) {
+				$out[] = [ $a, $b ];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<string,array<string,mixed>> $looks PictureLooks::shopee().
+	 * @param array<int,array<string,mixed>>    $own   PictureLooks::woo().
+	 * @return array<int,array<int,array{0:array<string,mixed>,1:array<string,mixed>}>> item_id => couples(), remembered ones ready.
+	 */
+	private function meet( array $looks, array $own ): array {
+		$out = [];
+		foreach ( $this->rows() as $id => $row ) {
+			$out[ $id ] = self::couples( array_intersect_key( $looks, array_flip( array_column( $row['shopee']['images'], 'image' ) ) ), array_intersect_key( $own, array_flip( ContentSync::attachments( $row['products'] ) ) ) );
+		}
+		$this->looks->recall( array_merge( [], ...array_values( $out ) ) );
+		return $out;
+	}
+
+	/**
+	 * @return array<int,array<string,mixed>> rows() with state (ContentSync::state()), pairs (ContentSync::pairs()) and framed
+	 *         (ContentSync::framed()).
+	 */
+	public function states(): array {
+		$rows            = $this->rows();
+		[ $looks, $own ] = $this->seen();
+		$this->meet( $looks, $own );
+		$files = ShopeeMedia::files(
+			array_map(
+				'strval',
+				array_merge(
+					[],
+					...array_map(
+						static function ( array $row ): array {
+							return array_column( $row['shopee']['images'], 'image' );
+						},
+						array_values( $rows )
+					)
+				)
+			)
+		);
+		$match = [ $this->looks, 'same' ];
 		foreach ( $rows as $id => &$row ) {
-			$row['pairs'] = ContentSync::pairs( array_column( $row['shopee']['images'], 'image' ), ContentSync::attachments( $row['products'] ), $looks, $own, $files );
-			$row['state'] = ContentSync::state( $row['shopee'], $row['products'], $looks, $own, $files, self::agreed( $row['products'][0]['id'], $id ) );
+			$row['pairs']  = ContentSync::pairs( array_column( $row['shopee']['images'], 'image' ), ContentSync::attachments( $row['products'] ), $looks, $own, $files, $match );
+			$row['framed'] = ContentSync::framed( $row['pairs'], $looks, $own, $files, $match );
+			$row['state']  = ContentSync::state( $row['shopee'], $row['products'], $looks, $own, $files, $match, self::agreed( $row['products'][0]['id'], $id ) );
 		}
 		unset( $row );
 		return $rows;
@@ -82,12 +142,12 @@ final class ContentCompare {
 
 	/**
 	 * @param array<int,array<string,mixed>> $rows states().
-	 * @return array{total:int,ok:int,images:int,text:int,poor:int,video:int,wait:int} Number of products.
+	 * @return array{total:int,ok:int,images:int,wide:int,text:int,poor:int,video:int,wait:int} Number of products.
 	 */
 	public static function totals( array $rows ): array {
-		$out = [ 'total' => count( $rows ) ] + array_fill_keys( [ 'ok', 'images', 'text', 'poor', 'video', 'wait' ], 0 );
+		$out = [ 'total' => count( $rows ) ] + array_fill_keys( self::KINDS, 0 );
 		foreach ( $rows as $row ) {
-			foreach ( [ 'ok', 'images', 'text', 'poor', 'video', 'wait' ] as $kind ) {
+			foreach ( self::KINDS as $kind ) {
 				$out[ $kind ] += self::is( $row['state'], $kind ) ? 1 : 0;
 			}
 		}
@@ -96,7 +156,7 @@ final class ContentCompare {
 
 	/**
 	 * @param array<string,mixed> $state ContentSync::state().
-	 * @param string              $kind  ok, todo, images, text, poor, video, wait.
+	 * @param string              $kind  todo or one of KINDS.
 	 */
 	public static function is( array $state, string $kind ): bool {
 		switch ( $kind ) {
@@ -105,7 +165,9 @@ final class ContentCompare {
 			case 'todo':
 				return ! $state['ok'];
 			case 'images':
-				return in_array( $state['images'], [ ContentSync::DIFFER, ContentSync::ORDER ], true );
+				return in_array( $state['images'], [ ContentSync::DIFFER, ContentSync::ORDER, ContentSync::FRAME ], true );
+			case 'wide':
+				return ContentSync::WIDE === $state['images'];
 			case 'text':
 				return ContentSync::DIFFER === $state['text'];
 			case 'poor':
@@ -132,19 +194,58 @@ final class ContentCompare {
 		return [ $urls, array_values( array_diff( array_unique( $website ), array_keys( $this->looks->woo( $website ) ) ) ) ];
 	}
 
-	/** How many pictures have not been looked at yet. */
-	public function pending(): int {
-		return Picture::available() ? count( $this->unseen(), COUNT_RECURSIVE ) - 2 : 0;
+	/**
+	 * @return array{pictures:int,products:int} Pictures nobody has looked at yet, and products with pictures nobody has compared yet.
+	 */
+	public function pending(): array {
+		$out = [
+			'pictures' => 0,
+			'products' => 0,
+		];
+		if ( Picture::available() ) {
+			$out['pictures'] = count( $this->unseen(), COUNT_RECURSIVE ) - 2;
+			foreach ( $this->meet( ...$this->seen() ) as $couples ) {
+				$out['products'] += $this->open( $couples ) ? 1 : 0;
+			}
+		}
+		return $out;
 	}
 
 	/**
-	 * Look at new pictures in the background.
+	 * @param array<int,array{0:array<string,mixed>,1:array<string,mixed>}> $couples couples().
+	 * @return array<int,array{0:array<string,mixed>,1:array<string,mixed>}> Those nobody has compared yet.
+	 */
+	private function open( array $couples ): array {
+		return array_filter(
+			$couples,
+			function ( array $couple ): bool {
+				return null === $this->looks->same( $couple[0], $couple[1] );
+			}
+		);
+	}
+
+	/**
+	 * Look at new pictures in the background, then compare them.
 	 *
 	 * @return bool true when nothing is left.
 	 */
 	public function learn( int $deadline ): bool {
+		if ( ! Picture::available() ) {
+			return true;
+		}
 		[ $urls, $website ] = $this->unseen();
-		return $this->looks->learn( $urls, $website, $deadline );
+		if ( ! $this->looks->learn( $urls, $website, $deadline ) ) {
+			return false;
+		}
+		foreach ( $this->meet( ...$this->seen() ) as $couples ) {
+			foreach ( $this->open( $couples ) as [ $a, $b ] ) {
+				if ( time() >= $deadline ) {
+					return false;
+				}
+				$this->looks->same( $a, $b, true );
+			}
+		}
+		return true;
 	}
 
 	/**

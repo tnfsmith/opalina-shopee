@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ai\TavilyResearch;
 use Opalina\ShopeeSync\Api\Environment;
+use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Costs\AdsTax;
 
 defined( 'ABSPATH' ) || exit;
@@ -41,6 +42,7 @@ final class Settings {
 		'waybills'                 => false,
 		'stock_buffer'             => 0,
 		'catalog_template'         => 0,
+		'catalog_pictures'         => 'auto',
 		'shopee_price'             => 'sale',
 		'shopee_price_percent'     => 0,
 		'shopee_weight'            => 100,
@@ -130,6 +132,7 @@ final class Settings {
 		$out['waybills']                 = ! empty( $v['waybills'] );
 		$out['stock_buffer']             = max( 0, min( 999, (int) ( $v['stock_buffer'] ?? 0 ) ) );
 		$out['catalog_template']         = max( 0, (int) ( $v['catalog_template'] ?? 0 ) );
+		$out['catalog_pictures']         = isset( ContentSync::LEADS[ $v['catalog_pictures'] ?? '' ] ) ? (string) $v['catalog_pictures'] : 'auto';
 		$out['shopee_price']             = 'regular' === ( $v['shopee_price'] ?? '' ) ? 'regular' : 'sale';
 		$out['shopee_price_percent']     = max( 0, min( 100, (int) ( $v['shopee_price_percent'] ?? 0 ) ) );
 		$out['shopee_weight']            = max( 1, min( 50000, (int) ( $v['shopee_weight'] ?? self::DEFAULTS['shopee_weight'] ) ) );

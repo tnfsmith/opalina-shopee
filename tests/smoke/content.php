@@ -64,6 +64,19 @@ function opl_smoke_form( array $draft, array $change = [] ): array {
 	);
 }
 
+/** What the shop makes of a photo before it goes to Shopee: cut to a square, a frame, the logo, a dark foot. */
+function opl_smoke_frame( string $bytes ): string {
+	$photo = imagecreatefromstring( $bytes );
+	$out   = imagecreatetruecolor( 1200, 1200 );
+	imagefill( $out, 0, 0, imagecolorallocate( $out, 214, 190, 150 ) );
+	imagecopyresampled( $out, $photo, 72, 132, 0, 0, 1056, 996, imagesx( $photo ), (int) ( imagesx( $photo ) * 996 / 1056 ) );
+	imagefilledrectangle( $out, 0, 1116, 1200, 1200, imagecolorallocate( $out, 22, 34, 60 ) );
+	imagestring( $out, 5, 540, 60, 'O P A L I N A', imagecolorallocate( $out, 90, 60, 40 ) );
+	ob_start();
+	imagejpeg( $out, null, 85 );
+	return (string) ob_get_clean();
+}
+
 /** Pictures customers see, the cover first. */
 function opl_smoke_gallery( int $product_id ): array {
 	$product = wc_get_product( $product_id );
@@ -108,11 +121,12 @@ opl_smoke_has( 'Đang xem 3 ảnh mới ở nền', $html, 'Ảnh mới được
 opl_smoke_has( 'Đang chờ so ảnh', $html, 'Chưa xem ảnh thì chưa kết luận' );
 do_action( Scheduler::H_CATALOG );
 $html = opl_smoke_page( $page, $list );
+opl_smoke_is( [ 'pictures' => 0, 'products' => 0 ], ( new ContentCompare( 1 ) )->pending(), 'Một lượt nền xem và so hết ảnh' );
 opl_smoke_has( '1 ảnh chỉ có trên Shopee, 2 ảnh chỉ có trên website', $html, 'Nói đúng ảnh nào thiếu ở bên nào' );
 opl_smoke_has( 'Mô tả khác nhau', $html, 'Một bên sửa bài thì báo lại' );
 opl_smoke_has( 'value="sync:item:900"', $html, 'Có nút So và đồng bộ' );
 opl_smoke_has( 'src="https://cf.shopee.vn/file/d_tn"', $html, 'Bảng dùng ảnh nhỏ của Shopee' );
-foreach ( [ 'todo', 'images', 'text', 'poor', 'video', 'ok' ] as $show ) {
+foreach ( [ 'todo', 'images', 'wide', 'text', 'poor', 'video', 'ok' ] as $show ) {
 	opl_smoke_page( $page, $list + [ 'show' => $show ] );
 }
 opl_smoke_has( 'Không có sản phẩm nào khớp bộ lọc', opl_smoke_page( $page, $list + [ 's' => 'khong co gi' ] ), 'Tìm không thấy thì nói rõ' );
@@ -127,11 +141,11 @@ opl_smoke_is( [ DraftRepository::DRAFT, '' ], [ $draft['state'], $draft['error']
 $order = static function ( array $draft ): array {
 	return array_map( static function ( $p ) { return $p['image'] . '/' . $p['id']; }, $draft['data']['pictures'] );
 };
-opl_smoke_is( [ 'woo', [ "a/$file_a", "b/$file_b", "/$wide", "/$tiny", 'd/0' ] ], [ $draft['data']['lead'], $order( $draft ) ], 'Một bộ ảnh chung, ảnh giống nhau được gộp làm một' );
+opl_smoke_is( [ 'both', [ "a/$file_a", "b/$file_b", "/$wide", "/$tiny", 'd/0' ] ], [ $draft['data']['lead'], $order( $draft ) ], 'Một bộ ảnh chung, ảnh giống nhau được gộp làm một' );
 opl_smoke_is( [ true, true, true, false ], [ $draft['data']['to_shopee'], $draft['data']['to_woo'], $draft['data']['texts']['shopee']['on'], $draft['data']['texts']['woo']['on'] ], 'Đề xuất sẵn: ảnh cho cả hai bên, bài đầy đủ của website cho Shopee' );
 $link = [ 'view' => 'draft', 'id' => $draft['id'] ];
 $html = opl_smoke_page( $page, $link );
-foreach ( [ 'Bộ ảnh dùng chung', 'Quá nhỏ', 'Có ở cả hai', 'Chỉ có trên Shopee', 'Đồng bộ các phần đã chọn', 'Ảnh thứ 4 nhỏ hơn 500 px', 'data-opl-count="3000"' ] as $needle ) {
+foreach ( [ 'Bộ ảnh dùng chung', 'Dùng bộ ảnh Shopee', 'Dùng bộ ảnh website', 'Quá nhỏ', 'Có ở cả hai', 'Chỉ có trên Shopee', 'Đồng bộ các phần đã chọn', 'Ảnh thứ 4 nhỏ hơn 500 px', 'data-opl-count="3000"' ] as $needle ) {
 	opl_smoke_has( $needle, $html, 'Trang so sánh có: ' . $needle );
 }
 preg_match( '/name="go" value="([a-z_]+)"/', (string) strstr( $html, 'class="opl-draft"' ), $first );
@@ -140,7 +154,15 @@ opl_smoke_post( 'catalog_queue', [ 'op' => 'sync', 'rows' => [ 'item:900' ] ] );
 opl_smoke_is( $draft['id'], $drafts->find( 1, DraftRepository::SYNC, 900 )['id'], 'Bản đang chờ duyệt không bị soạn đè' );
 opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, [ 'go' => 'lead_shopee' ] ) );
 $draft = $drafts->get( 1, (int) $draft['id'] );
-opl_smoke_is( [ "b/$file_b", "a/$file_a", 'd/0', "/$wide", "/$tiny" ], $order( $draft ), 'Xếp ảnh theo thứ tự trên Shopee' );
+opl_smoke_is( [ "b/$file_b", "a/$file_a", 'd/0', "/$wide", "/$tiny" ], $order( $draft ), 'Dùng bộ ảnh Shopee thì xếp theo Shopee' );
+opl_smoke_is( [ [ true, true, true, false, false ], false, true ], [ array_column( $draft['data']['pictures'], 'on' ), $draft['data']['to_shopee'], $draft['data']['to_woo'] ], 'Dùng bộ ảnh Shopee thì chỉ website nhận ảnh, đúng các ảnh của Shopee' );
+opl_smoke_has( 'Website sẽ bỏ 2 ảnh đang có', opl_smoke_page( $page, $link ), 'Báo trước website mất ảnh nào' );
+opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, [ 'go' => 'lead_both' ] ) );
+$draft = $drafts->get( 1, (int) $draft['id'] );
+opl_smoke_is( [ 5, true, true ], [ count( array_filter( array_column( $draft['data']['pictures'], 'on' ) ) ), $draft['data']['to_shopee'], $draft['data']['to_woo'] ], 'Gộp cả hai thì hai bên cùng nhận đủ ảnh' );
+opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, [ 'go' => 'save', 'pos' => [ '2', '1', '4', '5', '3' ] ] ) );
+$draft = $drafts->get( 1, (int) $draft['id'] );
+opl_smoke_is( [ "b/$file_b", "a/$file_a", 'd/0', "/$wide", "/$tiny" ], $order( $draft ), 'Tự xếp thứ tự được' );
 opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, [ 'go' => 'create', 'text_shopee' => wp_slash( $draft['data']['texts']['shopee']['value'] . "\nGọi 0901234567" ) ] ) );
 opl_smoke_is( DraftRepository::DRAFT, $drafts->get( 1, (int) $draft['id'] )['state'], 'Bài có số điện thoại thì không cho ghi' );
 opl_smoke_is( [], $fake->writes, 'Chưa duyệt thì chưa ghi gì lên Shopee' );
@@ -280,6 +302,64 @@ opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, [ 'go' => 'create', 'to_
 opl_smoke_is( DraftRepository::DRAFT, $drafts->get( 1, (int) $draft['id'] )['state'], 'Không có ảnh thì không ghi được ảnh' );
 opl_smoke_page( $page, $list );
 opl_smoke_page( $page, [ 'view' => 'drafts' ] );
+
+/* Ảnh website đã đóng khung trước khi đăng Shopee: là một ảnh, nhưng lấy bản nào thì phải chọn. */
+
+$fake->files['khung1']           = opl_smoke_frame( $fake->files['a'] );
+$fake->files['khung2']           = opl_smoke_frame( $fake->files['b'] );
+$fake->items[900]['base']['image'] = Opl_Smoke_Catalog::images( [ 'khung1', 'khung2' ] );
+$ours                            = opl_smoke_gallery( $garnet );
+( new ProductSync( $plugin->context() ) )->process( [ 900 ] );
+do_action( Scheduler::H_CATALOG );
+opl_smoke_is( [ 2, 0 ], [ $state( 900 )['framed'], $state( 900 )['only_shopee'] ], 'Nhận ra ảnh website trong khung của shop' );
+$html = opl_smoke_page( $page, $list + [ 's' => '900' ] );
+opl_smoke_has( '2 ảnh trùng nhưng khác khung', $html, 'Bảng nói rõ ảnh trùng nhưng khác khung' );
+opl_smoke_has( '<li class="opl-strip__frame"', $html, 'Ảnh khác khung có viền riêng' );
+$draft = $drafts->find( 1, DraftRepository::SYNC, 900 );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'again' ] );
+$draft = opl_smoke_sync( $plugin, 900 );
+$quiet = [ 'use_text_shopee' => null, 'use_text_woo' => null, 'video_to_shopee' => null, 'video_to_woo' => null ];
+opl_smoke_is( [ DraftRepository::DRAFT, false, false, count( $ours ) ], [ $draft['state'], $draft['data']['to_shopee'], $draft['data']['to_woo'], count( $draft['data']['pictures'] ) ], 'Khác khung thì không tự chọn ghi bên nào, không ảnh nào hiện hai lần ' . $draft['error'] );
+opl_smoke_has( '2 ảnh giống nhau nhưng một bên đóng khung', opl_smoke_page( $page, $link ), 'Trang so sánh giải thích ảnh khác khung' );
+opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, $quiet + [ 'go' => 'lead_shopee' ] ) );
+$draft = $drafts->get( 1, (int) $draft['id'] );
+$html  = opl_smoke_page( $page, $link );
+opl_smoke_has( 'dùng bản Shopee', $html, 'Ô ảnh ghi rõ dùng bản nào' );
+opl_smoke_has( 'Google Mua sắm không nhận ảnh như vậy', $html, 'Nhắc chuẩn ảnh của Google khi đưa ảnh có khung vào website' );
+opl_smoke_has( 'Website sẽ thay 2 ảnh bằng bản của Shopee', $html, 'Báo trước ảnh nào bị thay' );
+opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, $quiet + [ 'go' => 'lead_woo' ] ) );
+$draft = $drafts->get( 1, (int) $draft['id'] );
+opl_smoke_post( 'catalog_sync', opl_smoke_form( $draft, $quiet + [ 'go' => 'create' ] ) );
+$draft = opl_smoke_sync( $plugin, 900 );
+$shown = opl_smoke_shows( $fake, 900 );
+opl_smoke_is( [ DraftRepository::DONE, false, $ours ], [ $draft['state'], (bool) array_intersect( $shown, [ 'khung1', 'khung2' ] ), opl_smoke_gallery( $garnet ) ], 'Dùng bộ ảnh website thì Shopee nhận bản của website, website giữ nguyên ' . $draft['error'] );
+opl_smoke_is( [ ContentSync::SAME, 0 ], [ $state( 900 )['images'], $state( 900 )['framed'] ], 'Ghi xong thì hai bên giống nhau' );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'restore' ] );
+$draft = opl_smoke_sync( $plugin, 900 );
+opl_smoke_is( [ 'khung1', 'khung2' ], opl_smoke_shows( $fake, 900 ), 'Khôi phục thì Shopee về lại ảnh có khung' );
+
+/* Chọn sẵn bộ ảnh chuẩn cho cả shop. */
+
+opl_smoke_post( 'catalog_settings', [ 'catalog_pictures' => 'shopee', 'shopee_price' => 'sale' ] );
+opl_smoke_has( '<option value="shopee" selected=\'selected\'>Bộ ảnh Shopee</option>', opl_smoke_page( $page, [ 'view' => 'standard' ] ), 'Lưu được bộ ảnh chuẩn' );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'again' ] );
+$draft = opl_smoke_sync( $plugin, 900 );
+opl_smoke_is( [ 'shopee', false, true ], [ $draft['data']['lead'], $draft['data']['to_shopee'], $draft['data']['to_woo'] ], 'Bộ ảnh chuẩn được chọn sẵn, vẫn chờ duyệt' );
+
+/* Bài Shopee bán thêm loại đá website chưa ghép: không đổ hết vào một sản phẩm. */
+
+$fake->items[900]['tiers'][0]['option_list'] = [ [ 'option' => 'Garnet' ], [ 'option' => 'Citrine' ] ];
+$fake->items[900]['models'][2]['model_sku']  = '';
+( new ProductSync( $plugin->context() ) )->process( [ 900 ] );
+opl_smoke_is( [ ContentSync::WIDE, [ 'Citrine' ] ], [ $state( 900 )['images'], $state( 900 )['wide'] ], 'Nhận ra bài Shopee bán nhiều loại hơn' );
+opl_smoke_has( 'Shopee bán cả Citrine', opl_smoke_page( $page, $list + [ 'show' => 'wide' ] ), 'Bảng nói rõ loại nào chưa ghép' );
+opl_smoke_has( 'bán nhiều loại hơn sản phẩm website', opl_smoke_page( $page, [ 'view' => 'standard' ] ), 'Trang kiểm tra cấu hình báo bài bán nhiều loại' );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'again' ] );
+$draft = opl_smoke_sync( $plugin, 900 );
+opl_smoke_is( [ false, false, false, false, false ], [ $draft['data']['to_shopee'], $draft['data']['to_woo'], $draft['data']['texts']['shopee']['on'], $draft['data']['texts']['woo']['on'], $draft['data']['video']['to_woo'] ], 'Bài bán nhiều loại thì không chọn sẵn gì, kể cả khi đã đặt bộ ảnh chuẩn' );
+opl_smoke_has( 'Đừng đưa ảnh và bài của các loại đó vào sản phẩm này', opl_smoke_page( $page, $link ), 'Trang so sánh dặn ghép SKU trước' );
+opl_smoke_post( 'catalog_settings', [ 'catalog_pictures' => 'la', 'shopee_price' => 'sale' ] );
+opl_smoke_is( 'auto', $plugin->settings()->get( 'catalog_pictures' ), 'Giá trị lạ thì về tự chọn' );
 
 /* Mọi ảnh từng gửi lên Shopee, kể cả khi tạo sản phẩm, đều đúng chuẩn. */
 

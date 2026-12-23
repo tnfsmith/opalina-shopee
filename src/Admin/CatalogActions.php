@@ -416,7 +416,10 @@ final class CatalogActions extends FormHandler {
 	public function catalog_settings(): void {
 		$this->guard( 'opl_shopee_catalog_settings' );
 		$post   = self::post();
-		$values = [ 'shopee_price' => sanitize_key( (string) ( $post['shopee_price'] ?? '' ) ) ];
+		$values = [
+			'shopee_price'     => sanitize_key( (string) ( $post['shopee_price'] ?? '' ) ),
+			'catalog_pictures' => sanitize_key( (string) ( $post['catalog_pictures'] ?? '' ) ),
+		];
 		foreach ( [ 'catalog_template', 'shopee_price_percent', 'shopee_weight', 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
 			$values[ $key ] = absint( $post[ $key ] ?? 0 );
 		}

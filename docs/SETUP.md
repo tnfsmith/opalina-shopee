@@ -491,13 +491,25 @@ Plugin đưa được gì lên Shopee, còn thiếu gì và vì sao: `docs/API-S
 **Làm từng sản phẩm**
 
 1. Bấm **So và đồng bộ** ở dòng cần sửa. Plugin đọc lại cả hai bên rồi mở trang so sánh.
-2. **Bộ ảnh dùng chung**: mỗi ô là một ảnh, ghi rõ có ở cả hai hay chỉ một bên. Xếp theo thứ tự của website, của Shopee, hoặc bấm mũi tên. Bỏ dấu ảnh không dùng. Ảnh đầu tiên là ảnh bìa.
-3. Chọn ghi bộ ảnh lên Shopee, vào website, hoặc cả hai.
+2. **Bộ ảnh dùng chung**: chọn **Dùng bộ ảnh Shopee**, **Dùng bộ ảnh website** hoặc **Gộp cả hai, bỏ ảnh trùng** (từ 0.29.1). Mỗi ô là một ảnh, ghi rõ có ở cả hai hay chỉ một bên. Đổi thứ tự bằng mũi tên, bỏ dấu ảnh không dùng. Ảnh đầu tiên là ảnh bìa.
+3. Xem ô ghi lên Shopee, ghi vào website. Dùng bộ ảnh một bên thì ô của bên kia được đánh dấu sẵn.
 4. **Mô tả**: đánh dấu bên cần nhận bài. Website và Shopee trình bày khác nhau, nên plugin soạn lại theo cách của từng bên; sửa được trước khi ghi.
 5. **Tên**, **Video**: chỉ ghi khi sửa hoặc đánh dấu.
 6. Bấm **Lưu và kiểm tra lại**, đọc các mục nhắc, rồi **Đồng bộ các phần đã chọn**.
 
 Hai bên khác chữ nhưng đều đúng thì bấm **Hai bên đã đúng, không ghi gì**. Danh sách khi đó ghi **đã duyệt** kèm chỗ còn khác. Sản phẩm sẽ hiện lại khi một bên thay đổi.
+
+**Ảnh có khung (từ 0.29.1).** Ảnh trên Shopee thường là ảnh website được cắt vuông rồi thêm khung, logo và chữ. Plugin nhận ra đó là cùng một ảnh và viền xanh nét đứt trong bảng. Bản nào đúng thì người quản trị chọn:
+
+| Chọn | Kết quả |
+|---|---|
+| Dùng bộ ảnh Shopee | Website nhận ảnh có khung, đúng thứ tự Shopee. Google Mua sắm không nhận ảnh có khung, logo hay chữ chèn |
+| Dùng bộ ảnh website | Shopee nhận ảnh gốc của website, được thêm nền cho vuông |
+| Gộp cả hai | Mỗi bên giữ bản của mình, ảnh nào thiếu thì lấy từ bên kia |
+
+Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** ở **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**. Vẫn phải duyệt từng sản phẩm. Khi chưa đặt, plugin chỉ đánh dấu ghi sẵn khi hai bên trùng ít nhất một nửa số ảnh và không khác khung, hoặc khi một bên chưa có ảnh nào.
+
+**Chưa ghép đủ phân loại (từ 0.29.1).** Bài Shopee bán nhiều loại đá hoặc màu mà website mới ghép được một sản phẩm thì ảnh, bài, video không được đánh dấu ghi sẵn, vì sẽ đưa ảnh của loại khác vào sản phẩm đó. Ghép SKU từng phân loại ở tab **So sánh 2 sàn** trước. Plugin nhận loại đá qua tên phân loại và tên sản phẩm; tên không ghi rõ thì không kết luận.
 
 **Chạy thử:** làm một sản phẩm bán chậm trước, mở xem trên Shopee và trên website, bấm thử **Khôi phục như trước lần ghi này**, rồi mới làm các sản phẩm khác.
 
