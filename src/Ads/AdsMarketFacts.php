@@ -267,7 +267,7 @@ final class AdsMarketFacts {
 			'low'  => $low,
 			'high' => $high,
 		] + ( null !== $common ? [ 'common' => $common ] : [] );
-		$shop   = (int) ( $product['price_sold'] ?? $product['price_min'] ?? 0 );
+		$shop   = AdsDiagnosis::price( $product );
 		$middle = $common ?? (int) round( ( $low + $high ) / 2 );
 		if ( $shop > 0 ) {
 			$made['shop'] = $shop;

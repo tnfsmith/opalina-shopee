@@ -233,6 +233,44 @@ final class CostTest extends TestCase {
 		$this->assertStringContainsString( 'chưa bán được', $shop->missing( 8 ) );
 	}
 
+	/** Như dây trơn của shop: 90 ngày qua chỉ bán 2 sợi giá 216.000, nay đang bán 399.000. */
+	public function test_few_sales_at_another_price_go_by_the_price_of_today(): void {
+		$book   = new CostBook( self::products(), [ 'parts' => [ 'pendant|PC|6|garnet' => '600000', 'ring|RG|7|garnet' => '800000' ], 'packing' => '15000' ] );
+		$orders = [ 'orders' => 100, 'cancelled' => 10, 'revenue' => 90 * 100000000, 'paid_out' => 80 * 100000000, 'settled' => 90, 'settled_revenue' => 100 * 100000000 ];
+		$sale   = static function ( int $units, int $price ): array {
+			return [
+				[ 'item_id' => 1, 'model_id' => 11, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'units' => 10, 'revenue' => 10 * 200000000 ],
+				[ 'item_id' => 2, 'model_id' => 21, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => '', 'units' => $units, 'revenue' => $units * $price ],
+			];
+		};
+		$now    = static function ( int $price ): array {
+			return [
+				[ 'item_id' => 1, 'model_id' => 11, 'sku' => 'OPL-RG-GAR-7-S9', 'item_name' => 'Nhẫn', 'model_name' => 'Size 9', 'price' => 400000000 ],
+				[ 'item_id' => 2, 'model_id' => 21, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => '', 'price' => $price ],
+				[ 'item_id' => 2, 'model_id' => 22, 'sku' => 'OPL-PC-GAR-6-M', 'item_name' => 'Mặt dây', 'model_name' => 'Bản lớn', 'price' => 900000000 ],
+			];
+		};
+		$make   = static function ( array $sold, array $offered ) use ( $book, $orders ): ShopEconomics {
+			return new ShopEconomics( $book, $orders, $sold, [], [], $offered );
+		};
+		$old    = $make( $sale( 2, 80000000 ), [] );
+		$shop   = $make( $sale( 2, 80000000 ), $now( 150000000 ) );
+		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 0.75 - 0.015 ), $old->margin( 2 ), 1e-9 );
+		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 0.4 - 0.015 ), $shop->margin( 2 ), 1e-9, 'Vốn 600.000 trên giá đang bán 1.500.000; phân loại chưa bán không chen vào.' );
+		$this->assertSame( [ true, 150000000, 80000000 ], [ $shop->is_repriced( 2 ), $shop->price( 2 ), $shop->sold_price( 2 ) ] );
+		$this->assertFalse( $shop->by_list_price( 2 ), 'Món này có bán, không phải chưa bán được.' );
+		$this->assertSame( $old->margin(), $shop->margin(), 'Mức trung bình của shop không đổi.' );
+		$this->assertSame( [ false, 200000000 ], [ $shop->is_repriced( 1 ), $shop->price( 1 ) ], 'Đã bán từ 10 món thì giá bán thực tế đáng tin hơn.' );
+
+		$cheaper = $make( $sale( 2, 150000000 ), $now( 90000000 ) );
+		$this->assertEqualsWithDelta( 0.9 * ( 0.8 - 600000 / 900000 - 0.015 ), $cheaper->margin( 2 ), 1e-9, 'Giảm giá thì mức hòa vốn cũng phải tăng theo.' );
+		foreach ( [ $make( $sale( 2, 140000000 ), $now( 150000000 ) ), $make( $sale( 9, 150000000 ), $now( 170000000 ) ), $make( $sale( 10, 80000000 ), $now( 150000000 ) ) ] as $same ) {
+			$this->assertFalse( $same->is_repriced( 2 ), 'Lệch dưới 20% hoặc bán đủ nhiều thì giữ giá bán thực tế.' );
+		}
+		$ads = [ 'orders' => 20, 'expense' => 0, 'gmv' => 400000000, 'direct_gmv' => 400000000 ];
+		$this->assertEqualsWithDelta( 0, $shop->with_ads( [ 2 => $ads ] )->profit( [ 'expense' => (int) round( 400000000 * $shop->margin( 2 ) ) ] + $ads, 2 ), 1, 'Ở đúng mức hòa vốn thì lãi vẫn bằng 0.' );
+	}
+
 	/** Như shop thật: cả shop bị hủy 55% tiền, riêng mặt dây chỉ 23%. */
 	public function test_each_product_counts_with_its_own_cancelled_orders(): void {
 		$sold   = [

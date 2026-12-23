@@ -302,7 +302,7 @@ final class AdsAnswer {
 		} elseif ( 'skip' === $can && 'skip' !== $decision ) {
 			$out[] = [ 'decision', 'Món này không chạy được: ' . $why . ' Quyết định phải là "skip".' ];
 		}
-		if ( 'skip' === $decision || empty( $plan['roas_break_even'] ) ) {
+		if ( 'skip' === $decision || 'skip' === $can || empty( $plan['roas_break_even'] ) ) {
 			return $out;
 		}
 		$budget = AdviceGuard::round_budget( $row['budget'] ?? 0 );

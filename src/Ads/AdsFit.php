@@ -58,7 +58,7 @@ final class AdsFit {
 		$bar    = null !== $even ? (float) $even : $floor; // Chưa biết giá vốn: ít nhất phải qua mức hòa vốn khi vốn bằng 0.
 		$high   = self::reach( $product );
 		$past   = self::real( self::past( $product ), $product );
-		$lost   = $past ? self::lost( $past, $bar, (int) ( $product['price_sold'] ?? $product['price_min'] ?? 0 ) ) : '';
+		$lost   = $past ? self::lost( $past, $bar, AdsDiagnosis::price( $product ) ) : '';
 		if ( ! empty( $product['loses_without_ads'] ) ) {
 			$points[] = [ -50, 'Giá bán trừ giá vốn và phí sàn đã không còn lãi' ];
 		} elseif ( null === $even ) {

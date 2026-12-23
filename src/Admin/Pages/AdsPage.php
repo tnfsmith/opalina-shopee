@@ -94,7 +94,7 @@ final class AdsPage extends BasePage {
 	private $economics = null;
 
 	/** Mức hòa vốn của từng món từ đâu ra. */
-	const HOW_EVEN = 'Mức hòa vốn của từng món tính theo tỷ lệ đơn hủy của chính món đó khi đã có từ ' . ShopEconomics::MIN_ORDERS . ' đơn trong ' . ShopEconomics::DAYS . ' ngày (ít đơn hơn thì trộn với tỷ lệ của cả shop); phần doanh số quảng cáo là món khác thì tính theo mức trung bình của shop.';
+	const HOW_EVEN = 'Mức hòa vốn của từng món tính theo tỷ lệ đơn hủy của chính món đó khi đã có từ ' . ShopEconomics::MIN_ORDERS . ' đơn trong ' . ShopEconomics::DAYS . ' ngày (ít đơn hơn thì trộn với tỷ lệ của cả shop); phần doanh số quảng cáo là món khác thì tính theo mức trung bình của shop. Món mới bán được dưới ' . ShopEconomics::FEW_UNITS . ' cái mà giá đang bán lệch trên 20% so với lúc đó thì tính theo giá đang bán.';
 
 	/** @var array<string,mixed> AdsSync::STATE. */
 	private $state = [];
@@ -407,22 +407,26 @@ final class AdsPage extends BasePage {
 		$goods  = $this->ads->products( $this->shop_id, self::first_items( $rows ) );
 		$plans  = $this->plans();
 		$days   = $this->economics ? $this->queries()->order_days( $range['from_ts'], $range['to_ts'] + AdsMetrics::OPEN_DAYS * DAY_IN_SECONDS ) : [];
-		echo '</ul><table class="widefat striped opl-ads"><thead><tr><th>Chiến dịch</th><th>Nhận định</th><th class="num">Ngân sách/ngày</th><th class="num">ROAS</th><th class="num">Đã tiêu</th><th class="num">Doanh số</th><th class="num">Lãi sau QC</th><th class="num">Đơn</th><th class="num">Bấm (CTR)</th></tr></thead><tbody>';
+		echo '</ul><table class="widefat opl-ads opl-campaigns"><thead><tr><th>Chiến dịch</th><th class="num">Ngân sách/ngày</th><th class="num">ROAS</th><th class="num">Đã tiêu</th><th class="num">Doanh số</th><th class="num">Lãi sau QC</th><th class="num">Đơn</th><th class="num">Bấm (CTR)</th></tr></thead>';
 		foreach ( $rows as $id => $row ) {
 			$sum   = $sums[ $id ] ?? [];
 			$rates = AdsMetrics::rates( $sum );
 			$item  = AdsReview::item( $row );
 			$kept  = AdsMetrics::kept( $sum, $days[ $item ] ?? [], $range['from'], $range['to'] );
-			echo '<tr><td class="opl-ads__name">' . self::picture( $row, $goods ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
+			$said  = self::said( $judged[ $id ] ?? null, $plans[ $id ] ?? null, (string) $row['status'] );
+			echo '<tbody><tr><td class="opl-ads__name">' . self::picture( $row, $goods ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 			echo '<a href="' . esc_url( self::link( $range, 'campaign', [ 'id' => $id ] ) ) . '"><strong>' . esc_html( self::name( $row, $id ) ) . '</strong></a> ' . wp_kses_post( self::status( $row['status'] ) ) . '<br><span class="opl-muted">' . esc_html( self::kind( $row ) ) . '</span></td>';
-			echo '<td class="opl-verdict">' . wp_kses_post( self::verdict( $judged[ $id ] ?? null ) . self::plan( $plans[ $id ] ?? null, (string) $row['status'] ) ) . '</td><td class="num">' . esc_html( self::budget( $row['budget'] ) ) . '</td><td class="num"><strong>' . esc_html( self::decimal( $rates['roas'] ) ) . '</strong><br><span class="opl-muted">mục tiêu ' . esc_html( self::target( $row ) ) . '<br>' . esc_html( $this->even( $item ) ) . '</span></td>';
+			echo '<td class="num">' . esc_html( self::budget( $row['budget'] ) ) . '</td><td class="num"><strong>' . esc_html( self::decimal( $rates['roas'] ) ) . '</strong><br><span class="opl-muted">mục tiêu ' . esc_html( self::target( $row ) ) . '<br>' . esc_html( $this->even( $item ) ) . '</span></td>';
 			echo '<td class="num">' . Html::money( $sum['expense'] ?? 0 ) . '</td><td class="num">' . Html::money( $sum['gmv'] ?? 0 ) . '</td><td class="num">' . wp_kses_post( $this->profit( $kept, $item ) ) . '</td><td class="num">' . Html::number( $sum['orders'] ?? 0 ) . self::lost( $sum, $kept ) . ( null === $rates['cpa'] ? '' : '<br><span class="opl-muted">' . Html::money( $rates['cpa'] ) . '/đơn</span>' ) . '</td><td class="num">' . esc_html( self::clicks( $sum, $rates ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::* trả HTML đã escape.
+			// Lời nhận định dài, nên nằm một dòng riêng rộng cả bảng, không chen vào giữa các cột số.
+			echo ( '' !== $said ? '<tr><td colspan="8" class="opl-campaigns__said"><div>' . wp_kses_post( $said ) . '</div></td></tr>' : '' ) . '</tbody>';
 		}
+		echo '<tbody>';
 		if ( ! $rows ) {
-			echo '<tr><td colspan="9">Không có chiến dịch nào.</td></tr>';
+			echo '<tr><td colspan="8">Không có chiến dịch nào.</td></tr>';
 		}
 		if ( $old && '1' !== self::param( 'all' ) ) {
-			echo '<tr><td colspan="9"><a href="' . esc_url( self::link( $range, 'campaigns', [ 'all' => '1' ] ) ) . '">Hiện thêm ' . (int) $old . ' chiến dịch đã kết thúc hoặc đã đóng, không tiêu đồng nào trong khoảng này</a></td></tr>';
+			echo '<tr><td colspan="8"><a href="' . esc_url( self::link( $range, 'campaigns', [ 'all' => '1' ] ) ) . '">Hiện thêm ' . (int) $old . ' chiến dịch đã kết thúc hoặc đã đóng, không tiêu đồng nào trong khoảng này</a></td></tr>';
 		}
 		echo '</tbody></table><p class="opl-muted">Nhận định tính trên các ngày Shopee đã chốt số, không theo khoảng ngày đang chọn. ' . esc_html( self::HOW_EVEN ) . ' Dòng "AI" là việc cần làm theo bản phân tích mới nhất; đủ kế hoạch và lý do ở tab Đề xuất.' . ( $this->outdated ? ' <strong>Bản phân tích đó viết theo mức hòa vốn cũ, nên phân tích lại trước khi làm theo.</strong>' : '' ) . '</p>';
 	}
@@ -489,7 +493,18 @@ final class AdsPage extends BasePage {
 	}
 
 	/**
-	 * The step of the newest analysis for one campaign, under the plugin's own verdict.
+	 * What the plugin makes of a campaign, and next to it the step of the newest analysis.
+	 *
+	 * @param array{label:string,tone:string,text:string}|null $verdict AdsVerdict::judge().
+	 * @param array<string,mixed>|null                         $review  One of plans().
+	 * @return string HTML, '' = nothing to say.
+	 */
+	private static function said( ?array $verdict, ?array $review, string $status ): string {
+		return ( ! $verdict || '' === $verdict['label'] ? '' : '<p>' . self::verdict( $verdict ) . '</p>' ) . self::plan( $review, $status );
+	}
+
+	/**
+	 * The step of the newest analysis for one campaign.
 	 *
 	 * @param array<string,mixed>|null $review One of plans().
 	 * @return string HTML.

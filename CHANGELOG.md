@@ -2,6 +2,20 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.27.5] – beta
+
+Sửa các chỗ thấy khi kiểm tra bản 0.27.4 với số thật của shop.
+
+### Changed
+
+- **Món mới bán được ít mà giá đã đổi thì mức hòa vốn tính theo giá đang bán.** Áp dụng khi 90 ngày qua bán dưới 10 món và giá đang bán của đúng những phân loại đó lệch trên 20% so với giá lúc bán. Trước đây dây chuyền trơn chỉ bán được 2 sợi giá thấp nên bị ghi "chạy kiểu nào cũng lỗ", dù nay đang bán giá cao hơn nhiều. Trang và AI đều thấy cả hai giá.
+- **Tab Shopee Sync → Quảng cáo → Chiến dịch: lời nhận định và việc AI đề xuất nằm một dòng riêng, rộng cả bảng, ngay dưới các con số của chiến dịch.** Trước đây hai lời này bị ép vào một cột hẹp nên mỗi chiến dịch dài gần hết màn hình.
+
+### Fixed
+
+- **Tab Đề xuất, danh sách "Chưa nên chạy": dòng "Số liệu" theo số hôm nay,** không giữ số lúc phân tích. Danh sách chiến dịch đã nghỉ cũng vậy.
+- Món lúc phân tích được khuyên chạy mà theo số hôm nay thì không nên (hết hàng, có đơn cũng lỗ) được chuyển sang danh sách "Chưa nên chạy" kèm lý do, lịch việc không còn nhắc mở chiến dịch. Ngược lại, món lúc phân tích không chạy được mà nay được thì trang nhắc bấm **Phân tích ngay**.
+
 ## [0.27.4] – beta
 
 Sửa các chỗ thấy khi kiểm tra bản 0.27.3 với số thật của shop.

@@ -302,7 +302,7 @@ final class AdsPlanView {
 		echo '<br>' . AdsPage::seller_item( $this->shop_id, $id ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- seller_item() trả HTML đã escape.
 		$facts = [
 			'Bán 90 ngày'     => isset( $product['sold_90'] ) ? $product['sold_90'] . ' món' : '',
-			'Giá bán thực tế' => isset( $product['price_sold'] ) ? AdsEvidence::show( (int) $product['price_sold'], '₫' ) : '',
+			'Giá bán thực tế' => isset( $product['price_sold'] ) ? AdsEvidence::show( (int) $product['price_sold'], '₫' ) . ( isset( $product['price_now'] ) ? ', nay bán ' . AdsEvidence::show( (int) $product['price_now'], '₫' ) : '' ) : '',
 			'Tồn kho'         => isset( $product['stock'] ) ? AdsEvidence::show( (int) $product['stock'] ) : '',
 			'Đánh giá'        => ! empty( $product['reviews'] ) ? AdsEvidence::show( (float) ( $product['rating'] ?? 0 ) ) . ' (' . (int) $product['reviews'] . ')' : '',
 			'Tiền đơn bị hủy' => isset( $product['cancel_percent'] ) ? AdsEvidence::show( $product['cancel_percent'] ) . '%' : '',
@@ -529,8 +529,8 @@ final class AdsPlanView {
 		echo '<details class="opl-plan__old"><summary>' . count( $campaigns ) . ' chiến dịch đã nghỉ: kết quả và bài học</summary><ul class="ul-disc">';
 		foreach ( $campaigns as $id => $row ) {
 			$review = $reviews[ $id ];
-			$check  = (array) ( $review['check'] ?? [] );
-			$check  = $check ? $check : (array) ( $this->dossier['campaigns'][ $id ]['check'] ?? [] );
+			$check  = (array) ( $this->dossier['campaigns'][ $id ]['check'] ?? [] );
+			$check  = $check ? $check : (array) ( $review['check'] ?? [] );
 			$line   = '' !== (string) ( $review['lesson'] ?? '' ) ? (string) $review['lesson'] : (string) ( $review['do'] ?? '' );
 			$link   = Html::url(
 				AdsPage::SLUG,
@@ -589,6 +589,7 @@ final class AdsPlanView {
 				$plan = (array) ( $row['plan'] ?? [] );
 				echo '<li id="opl-next-' . (int) $row['item_id'] . '">' . $this->picture( (int) $row['item_id'] ) . wp_kses_post( AdviceHtml::chip( AdsReport::DECISIONS, (string) $row['decision'] ) ) . ' <strong>' . esc_html( self::short( (string) $row['name'] ) ) . '</strong><br>' . esc_html( $this->say( $row['why'] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- picture() trả HTML đã escape.
 				echo ! empty( $plan['reasons'] ) ? '<br><span class="opl-muted">' . esc_html( 'Số liệu: ' . implode( ' ', (array) $plan['reasons'] ) ) . '</span>' : '';
+				echo ! empty( $row['note'] ) ? '<p class="opl-plan__note">' . esc_html( (string) $row['note'] ) . '</p>' : '';
 				echo $this->has_campaign( $row ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- has_campaign() trả HTML đã escape.
 				echo AdviceHtml::proof( $row ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- proof() trả HTML đã escape.
 			}

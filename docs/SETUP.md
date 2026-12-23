@@ -608,6 +608,7 @@ Từ 0.27.1, mỗi món có mức hòa vốn theo tỷ lệ hủy của chính n
 - Từ 10 đơn trong kỳ: chỉ dùng tỷ lệ hủy của món đó. Ít hơn thì trộn với tỷ lệ của shop, ví dụ 5 đơn là một nửa của món, một nửa của shop. Chưa có đơn nào thì dùng của shop.
 - Quảng cáo của một món cũng bán được món khác. Phần doanh số đó tính theo mức trung bình của shop, đúng như khi tính lãi.
 - Món đã có giá vốn mà 90 ngày qua chưa bán được thì giá vốn so theo giá đang bán trên Shopee, trang có ghi chú (từ 0.27.3).
+- Món 90 ngày qua bán dưới 10 cái mà giá đang bán của các phân loại đó lệch trên 20% so với lúc bán thì cũng tính theo giá đang bán (từ 0.27.5). Bán từ 10 cái trở lên thì luôn theo giá bán thực tế.
 - Mọi đơn của món đó trong kỳ đều bị hủy thì đơn, doanh số và ROAS Shopee báo cho quảng cáo của nó không được dùng để kết luận (từ 0.27.3).
 - Tổng quan vẫn ghi mức trung bình của cả shop. Xem từng món ở **Shopee Sync → Quảng cáo → tab Chiến dịch**.
 
@@ -656,7 +657,7 @@ Mốc dừng khẩn           = 3 × tiền tối đa cho một đơn, làm trò
 - Tới mốc mà không có đơn nào: dòng đó chuyển đỏ, **Lịch việc theo ngày** có việc **Dừng khẩn**. Nên tạm dừng ngay, không đợi ngày xem lại. Plugin không tự dừng.
 - Số tính lại mỗi khi mở trang, nên nhập thêm giá vốn hay tiền đóng gói thì mốc đổi theo.
 
-Mức hòa vốn lệch từ 5% so với lúc phân tích thì đầu trang có khung nhắc bấm **Phân tích ngay**, vì phần chữ của AI vẫn theo mức cũ.
+Mức hòa vốn lệch từ 5% so với lúc phân tích thì đầu trang có khung nhắc bấm **Phân tích ngay**, vì phần chữ của AI vẫn theo mức cũ. Riêng dòng "Số liệu" và cài đặt gợi ý của từng món luôn theo số hôm nay; món nay không nên chạy nữa thì tự chuyển sang danh sách "Chưa nên chạy" (từ 0.27.5).
 
 **Chiến dịch được mở hoặc chạy lại sau lần phân tích** (từ 0.27.3): đầu trang gọi tên chiến dịch, dòng của nó hiện kết luận plugin tính từ số hôm nay, không hiện lời AI viết lúc trước. Shop không tự mở thì vào Kênh Người Bán xem những ai đang có quyền quản lý quảng cáo.
 

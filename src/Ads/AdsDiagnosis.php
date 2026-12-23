@@ -177,6 +177,16 @@ final class AdsDiagnosis {
 		return $orders > 0 ? $roas * ( 1 + min( 1, self::SPREAD / sqrt( $orders ) ) ) < $bar : $allowed > 0 && $spent >= AdsVerdict::BURN * $allowed;
 	}
 
+	/**
+	 * What one unit of a product brings in from now on, in đồng.
+	 *
+	 * @param array<string,mixed> $product Product of the dossier.
+	 * @param int                 $none    When the product has no price.
+	 */
+	public static function price( array $product, int $none = 0 ): int {
+		return (int) ( $product['price_now'] ?? $product['price_sold'] ?? $product['price_min'] ?? $none );
+	}
+
 	/* ---------- Một chiến dịch ---------- */
 
 	/**
@@ -193,7 +203,7 @@ final class AdsDiagnosis {
 		$bar   = self::bar( $row, $shop );
 		$earns = empty( $row['loses_without_ads'] );
 		if ( '' === $basis ) {
-			$value   = (int) ( $product['price_sold'] ?? $product['price_min'] ?? $shop['benchmark']['ads_order_value'] ?? 0 );
+			$value   = self::price( $product, (int) ( $shop['benchmark']['ads_order_value'] ?? 0 ) );
 			$allowed = $bar > 0 && $value > 0 ? (int) round( $value / $bar ) : 0;
 			$result  = $earns ? self::UNSURE : self::LOSS;
 			$out     = self::known(
@@ -219,7 +229,7 @@ final class AdsDiagnosis {
 		$orders  = (int) ( $sum['orders'] ?? 0 );
 		$clicks  = (int) ( $sum['clicks'] ?? 0 );
 		$roas    = (float) ( $sum['roas'] ?? 0 );
-		$value   = $orders >= AdsVerdict::MIN_ORDERS ? (int) round( $sales / $orders ) : (int) ( $product['price_sold'] ?? $product['price_min'] ?? $mark['ads_order_value'] ?? 0 );
+		$value   = $orders >= AdsVerdict::MIN_ORDERS ? (int) round( $sales / $orders ) : self::price( $product, (int) ( $mark['ads_order_value'] ?? 0 ) );
 		$allowed = $bar > 0 && $value > 0 ? (int) round( $value / $bar ) : 0;
 		$error   = $orders > 0 ? self::SPREAD / sqrt( $orders ) : null;
 		$rate    = $clicks > 0 ? round( $orders * 100 / $clicks, 2 ) : null;
@@ -319,6 +329,8 @@ final class AdsDiagnosis {
 			$line .= ' (mức thấp nhất có thể, coi như giá vốn bằng 0)';
 		} elseif ( ! empty( $row['cost_by_list_price'] ) ) {
 			$line .= ' (tính theo giá đang bán, vì chưa có đơn nào để lấy giá bán thực tế)';
+		} elseif ( isset( $row['price_now'], $row['price_sold'] ) ) {
+			$line .= ' (tính theo giá đang bán ' . self::money( (int) $row['price_now'] ) . ', vì mới bán được ít món, lúc đó giá trung bình ' . self::money( (int) $row['price_sold'] ) . ')';
 		}
 		if ( 0 === $orders ) {
 			if ( self::loses( $spent, 0, 0.0, $bar, $allowed ) ) {
@@ -630,14 +642,14 @@ final class AdsDiagnosis {
 			}
 		}
 		$bar   = self::bar( $product, $shop );
-		$price = (int) ( $product['price_sold'] ?? $product['price_min'] ?? 0 );
+		$price = self::price( $product );
 		$high  = AdsFit::reach( $product );
 		$no    = self::never( $product, $bar, $high );
 		if ( $no ) {
 			return [
 				'can'     => 'skip',
 				'reasons' => $no,
-			];
+			] + ( $bar > 0 ? [ 'roas_break_even' => $bar ] : [] ); // Để lần sau biết mức hòa vốn đã đổi.
 		}
 		$out = $bar > 0 && $price > 0 ? self::setup( $product, $shop, $limits, $bar, $price ) : [];
 

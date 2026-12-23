@@ -293,14 +293,35 @@ final class AdsReport {
 		}
 		foreach ( self::rows( $body['next_ads'] ?? null ) as $row ) {
 			$plan = (array) ( $dossier['products'][ (int) ( $row['item_id'] ?? 0 ) ]['plan'] ?? [] );
-			if ( ! empty( $plan['roas_break_even'] ) ) {
-				$row['plan'] = $plan;
-			} elseif ( ! empty( $plan['campaign_id'] ) ) {
+			if ( ! empty( $plan['campaign_id'] ) ) {
 				$row['campaign_id'] = (int) $plan['campaign_id']; // Đã có chiến dịch từ sau lần phân tích: đừng mở thêm.
+			} elseif ( $plan ) {
+				$row = self::next_now( $row, $plan );
 			}
 			$rows['next_ads'][] = $row;
 		}
 		return $rows + $body;
+	}
+
+	/**
+	 * A product of next_ads with the plan of today. One that may not run any more is not told to run, and one that was out
+	 * of the question and is not now says so.
+	 *
+	 * @param array<string,mixed> $row  Row of the report.
+	 * @param array<string,mixed> $plan AdsDiagnosis::plan() of today.
+	 * @return array<string,mixed>
+	 */
+	private static function next_now( array $row, array $plan ): array {
+		$never = 'skip' === ( $plan['can'] ?? '' );
+		$said  = (string) ( $row['decision'] ?? '' );
+		$note  = '';
+		if ( $never && 'skip' !== $said && isset( self::DECISIONS[ $said ] ) ) {
+			$note = 'Lúc phân tích ghi "' . self::DECISIONS[ $said ][0] . '", nhưng theo số hôm nay thì không nên chạy món này.';
+		} elseif ( ! $never && 'skip' === $said && 'skip' === ( $row['plan']['can'] ?? '' ) ) {
+			$note = 'Lúc phân tích, plugin xếp món này vào nhóm không chạy được; theo số hôm nay thì không còn như vậy. Bấm Phân tích ngay để AI xét lại.';
+		}
+		$new = [ 'plan' => $plan ] + ( '' !== $note ? [ 'note' => $note ] : [] );
+		return $new + ( $never ? [ 'decision' => 'skip' ] : [] ) + $row;
 	}
 
 	/**

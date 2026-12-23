@@ -693,6 +693,8 @@ $month  = [ 'from' => Time::format( time() - 27 * DAY_IN_SECONDS, 'Y-m-d' ), 'to
 $listed = opl_smoke_page( $page, [ 'view' => 'campaigns' ] + $month );
 opl_smoke_has( 'Chạy lại sau lần phân tích, nên lời của bản phân tích đó không còn đúng', $listed, 'Tab Chiến dịch cũng không hiện lời AI cũ' );
 opl_smoke_has( 'đơn đều bị hủy</span>', $listed, 'Tab Chiến dịch ghi số đơn đều bị hủy' );
+opl_smoke_has( '<td colspan="8" class="opl-campaigns__said"><div><p>', $listed, 'Lời nhận định nằm một dòng riêng rộng cả bảng' );
+opl_smoke_is( false, strpos( $listed, '<th>Nhận định</th>' ), 'Nhận định không còn chen vào giữa các cột số' );
 opl_smoke_has( 'đơn của món này đều bị hủy. Nên dừng', $listed, 'Nhận định ở tab Chiến dịch khớp với tab Đề xuất, không bảo để yên 7 ngày' );
 opl_smoke_has( 'đơn đều bị hủy</span>', opl_smoke_page( $page, [ 'view' => 'campaign', 'id' => '23' ] + $month ), 'Trang chiến dịch ghi số đơn đều bị hủy' );
 opl_smoke_has( 'đơn đều bị hủy</span>', opl_smoke_page( $page, [ 'view' => 'products' ] + $month ), 'Tab Sản phẩm ghi số đơn đều bị hủy' );
@@ -731,6 +733,35 @@ $wpdb->delete( $prefix . 'order_items', [ 'order_sn' => 'BUOMHOMNAY' ] );
 $wpdb->delete( $prefix . 'models', [ 'item_id' => 2003 ] );
 $wpdb->delete( $prefix . 'ads_changes', [ 'id' => $reopened ] );
 $wpdb->update( $prefix . 'ads_campaigns', [ 'status' => 'paused' ], [ 'campaign_id' => 23 ] );
+$wpdb->update( $prefix . 'ads_reports', [ 'body' => wp_json_encode( $report['body'], JSON_UNESCAPED_UNICODE ) ], [ 'id' => $report['id'] ] );
+
+// Như dây trơn của shop: 90 ngày qua chỉ bán được 2 đôi bông tai ngọc trai với giá gần bằng vốn, nay đang bán giá thường.
+$pearl = $wpdb->get_col( "SELECT o.order_sn FROM {$prefix}orders o JOIN {$prefix}order_items i ON i.order_sn = o.order_sn WHERE i.item_id = 2006 AND o.order_status = 'COMPLETED' ORDER BY o.create_time DESC" );
+foreach ( $pearl as $i => $sn ) {
+	$i < 2 ? $wpdb->update( $prefix . 'order_items', [ 'discounted_price' => 40000000 ], [ 'order_sn' => $sn ] ) : $wpdb->update( $prefix . 'orders', [ 'order_status' => 'UNPAID' ], [ 'order_sn' => $sn ] );
+}
+$cheap = AdsAdvisor::dossier( $plugin )->build()['products'][2006];
+opl_smoke_is( [ 'skip', 400000, false ], [ $cheap['plan']['can'], $cheap['price_sold'], isset( $cheap['price_now'] ) ], 'Chỉ biết giá đã bán gần bằng vốn thì không nên chạy' );
+$page_then = opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'gia-da-ban' ] );
+opl_smoke_has( 'nhưng theo số hôm nay thì không nên chạy món này.', $page_then, 'Món nay không chạy được thì trang nói ngay, không chờ phân tích lại' );
+opl_smoke_has( 'Số liệu: ' . esc_html( implode( ' ', $cheap['plan']['reasons'] ) ), $page_then, 'Dòng Số liệu theo số hôm nay' );
+$wpdb->insert( $prefix . 'models', [ 'shop_id' => $shop_id, 'item_id' => 2006, 'model_id' => 0, 'sku' => $goods[2006][1], 'current_price' => 100 * $goods[2006][2] ] );
+$body = $report['body'];
+foreach ( $body['next_ads'] as $i => $row ) {
+	if ( 2006 === (int) $row['item_id'] ) {
+		$body['next_ads'][ $i ] = [ 'decision' => 'skip', 'plan' => $cheap['plan'] ] + $row;
+	}
+}
+$wpdb->update( $prefix . 'ads_reports', [ 'body' => wp_json_encode( $body, JSON_UNESCAPED_UNICODE ) ], [ 'id' => $report['id'] ] );
+$dear = AdsAdvisor::dossier( $plugin )->build();
+opl_smoke_is( [], $unnamed( $dear ), 'Giá đang bán cũng có tên tiếng Việt' );
+$dear = $dear['products'][2006];
+opl_smoke_is( [ true, 400000, 990000, true ], [ in_array( $dear['plan']['can'], [ 'fix', 'wait' ], true ), $dear['price_sold'], $dear['price_now'] ?? 0, ( $dear['break_even_roas'] ?? 0 ) > 1 && $dear['break_even_roas'] < 10 ], 'Mới bán được ít món mà nay bán giá khác hẳn thì mức hòa vốn tính theo giá đang bán' );
+opl_smoke_has( 'theo số hôm nay thì không còn như vậy. Bấm Phân tích ngay để AI xét lại.', opl_smoke_page( $page, [ 'view' => 'advice', 'luc' => 'gia-dang-ban' ] ), 'Món trước đây không chạy được mà nay được thì trang nhắc phân tích lại' );
+$wpdb->delete( $prefix . 'models', [ 'item_id' => 2006 ] );
+foreach ( $pearl as $i => $sn ) {
+	$i < 2 ? $wpdb->update( $prefix . 'order_items', [ 'discounted_price' => 100 * $goods[2006][2] ], [ 'order_sn' => $sn ] ) : $wpdb->update( $prefix . 'orders', [ 'order_status' => 'COMPLETED' ], [ 'order_sn' => $sn ] );
+}
 $wpdb->update( $prefix . 'ads_reports', [ 'body' => wp_json_encode( $report['body'], JSON_UNESCAPED_UNICODE ) ], [ 'id' => $report['id'] ] );
 
 opl_smoke_is( true, isset( $plugin->notifier()->all()['ads_advice'] ), 'Báo cho chủ shop có đề xuất mới' );
