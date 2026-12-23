@@ -407,20 +407,21 @@ function opl_smoke_has( string $needle, string $html, string $what ): void {
 	opl_smoke_is( true, false !== strpos( $html, $needle ), $what );
 }
 
-/** The ids of a product, linked to what customers see and to where it is edited. */
+/** The ids of a product, linked to what customers see and to where it is edited, in a new tab. */
 function opl_smoke_ids( string $html, int $item, int $product, string $where ): void {
-	$links = $item ? [
-		'>Shopee ' . $item . ' ↗</a>' => 'https://shopee.vn/product/1/' . $item,
-		'>Sửa trên Shopee ↗</a>'      => 'https://banhang.shopee.vn/portal/product/' . $item,
-	] : [];
-	$links += $product ? [
-		'>Website #' . $product . ' ↗</a>' => ProductLinks::woo_url( $product ),
-		'>Sửa trên website ↗</a>'         => (string) get_edit_post_link( $product, 'raw' ),
-	] : [];
-	foreach ( $links as $label => $url ) {
-		$found = preg_match( '~<a href="' . preg_quote( esc_url( $url ), '~' ) . '" target="_blank"[^>]*' . preg_quote( $label, '~' ) . '~', $html );
-		opl_smoke_is( [ true, 1 ], [ '' !== $url, $found ], $where . ': liên kết ' . trim( $label, '></a' ) . ' → ' . $url );
+	$found = [];
+	preg_match_all( '~<a\b([^>]*)>([^<]*)</a>~', $html, $links, PREG_SET_ORDER );
+	foreach ( $links as $link ) {
+		if ( preg_match( '~href="([^"]*)"~', $link[1], $href ) && false !== strpos( $link[1], 'target="_blank"' ) ) {
+			$found[] = $link[2] . ' ' . html_entity_decode( $href[1] );
+		}
 	}
+	$need = $item ? [ 'Shopee ' . $item . ' ↗ https://shopee.vn/product/1/' . $item, 'Sửa trên Shopee ↗ https://banhang.shopee.vn/portal/product/' . $item ] : [];
+	if ( $product ) {
+		$need[] = 'Website #' . $product . ' ↗ ' . ProductLinks::woo_url( $product );
+		$need[] = 'Sửa trên website ↗ ' . get_edit_post_link( $product, 'raw' );
+	}
+	opl_smoke_is( [], array_values( array_diff( $need, $found ) ), $where . ': đủ ID và liên kết của Shopee ' . $item . ', website #' . $product );
 }
 
 /** Run the background job until the draft stops waiting. */
@@ -556,7 +557,7 @@ opl_smoke_has( 'AI chưa bật: bài được ghép theo mẫu cố định', $h
 opl_smoke_is( false, strpos( $html, 'AI rà soát' ), 'Chưa có AI thì không có nút AI' );
 opl_smoke_has( '<option value="20" selected', preg_replace( "/='selected'/", '', str_replace( " selected='selected'", ' selected', $html ) ), 'Mặc định 20 sản phẩm mỗi trang' );
 opl_smoke_has( "value=\"10\" selected='selected'", opl_smoke_page( $page, [ 'per' => '10' ] ), 'Chọn được số sản phẩm mỗi trang' );
-opl_smoke_has( '/wp-admin/admin.php?page=opl-shopee-catalog&#038;group=shopee&#038;per=10', opl_smoke_page( $page, [ 'per' => '10' ] ), 'Bấm ô lọc thì giữ số đang chọn' );
+opl_smoke_has( '/wp-admin/admin.php?page=opl-shopee-catalog&group=shopee&per=10"', html_entity_decode( opl_smoke_page( $page, [ 'per' => '10' ] ) ), 'Bấm ô lọc thì giữ số đang chọn' );
 opl_smoke_has( "value=\"20\" selected='selected'", opl_smoke_page( $page ), 'Mở lại tab thì về 20 sản phẩm' );
 opl_smoke_ids( $html, 900, 0, 'So sánh 2 sàn' );
 opl_smoke_ids( $html, 0, $model, 'So sánh 2 sàn' );
@@ -831,7 +832,7 @@ opl_smoke_has( '1 điểm lệch', $html, 'Danh sách bản nháp hiện kết q
 opl_smoke_has( "value=\"20\" selected='selected'", $html, 'Tab Bản nháp mặc định 20 sản phẩm' );
 opl_smoke_ids( $html, 900, (int) $draft['target_id'], 'Bản nháp' );
 foreach ( [ '#' . $draft['target_id'], 'Website #' . $draft['target_id'], 'Shopee 900', 'OPL-PT-GAR-6' ] as $search ) {
-	opl_smoke_has( 'view=draft&#038;id=' . $draft['id'], opl_smoke_page( $page, [ 'view' => 'drafts', 's' => $search ] ), 'Bản nháp tìm ra bằng ' . $search );
+	opl_smoke_has( 'view=draft&id=' . $draft['id'] . '"', html_entity_decode( opl_smoke_page( $page, [ 'view' => 'drafts', 's' => $search ] ) ), 'Bản nháp tìm ra bằng ' . $search );
 }
 opl_smoke_has( 'Không có bản nào khớp bộ lọc', opl_smoke_page( $page, [ 'view' => 'drafts', 'state' => 'error' ] ), 'Lọc bản nháp theo trạng thái' );
 opl_smoke_ids( opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 900, (int) $draft['target_id'], 'Trang một bản nháp' );
