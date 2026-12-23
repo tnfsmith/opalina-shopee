@@ -333,7 +333,7 @@ final class AdsAdviceView {
 			$state = AdsResearch::state( $this->plugin );
 			$times = $config->research_times();
 			$last  = AdsResearch::last_run( $state );
-			$text  = [ $times . ' lần mỗi tuần, mỗi lần một chủ đề.' ];
+			$text  = [ $times . ( $times > 1 ? ' lần mỗi tuần, mỗi lần một chủ đề.' : ' lần mỗi tuần, hỏi gộp mọi chủ đề.' ) ];
 			if ( ! empty( $state['pending']['at'] ) ) {
 				$text[] = 'Tavily đang viết báo cáo "' . ( AdsResearch::TOPICS[ $state['pending']['topic'] ?? '' ][0] ?? 'Thị trường' ) . '" (bắt đầu ' . Time::format( (int) $state['pending']['at'], 'H:i d/m/Y' ) . '); lần phân tích sau sẽ lấy, không tốn thêm credit.';
 			} else {

@@ -151,7 +151,7 @@ final class AiPage extends BasePage {
 			}
 			echo '<option value="' . (int) $value . '"' . selected( $times, $value, false ) . '>' . esc_html( $value . ' lần mỗi tuần: ' . implode( '; ', $names ) ) . '</option>';
 		}
-		echo '</select></p><p class="description">Mỗi lần hỏi một chủ đề, thay phiên nhau, nên mỗi chủ đề được đọc kỹ hơn và không dồn dữ liệu vào một lúc. Hai lần luôn cách nhau: 3 lần mỗi tuần thì cách ít nhất ' . (int) AdsResearch::gap( 3 ) . ' ngày, 2 lần thì ' . (int) AdsResearch::gap( 2 ) . ' ngày; không bao giờ chạy hai ngày liền. Tới ngày thì lần phân tích quảng cáo kế tiếp sẽ nghiên cứu trước rồi mới phân tích. Chủ đề chính sách đọc ưu tiên trang của Shopee và cơ quan nhà nước.</p>';
+		echo '</select></p><p class="description">Chọn 2 hoặc 3 lần thì mỗi lần hỏi một chủ đề, thay phiên nhau, nên mỗi chủ đề được đọc kỹ hơn và không dồn dữ liệu vào một lúc. Hai lần luôn cách nhau: 3 lần mỗi tuần thì cách ít nhất ' . (int) AdsResearch::gap( 3 ) . ' ngày, 2 lần thì ' . (int) AdsResearch::gap( 2 ) . ' ngày; không bao giờ chạy hai ngày liền. Tới ngày thì lần phân tích quảng cáo kế tiếp sẽ nghiên cứu trước rồi mới phân tích. Chủ đề chính sách đọc ưu tiên trang của Shopee và cơ quan nhà nước.</p>';
 		if ( '' === $level ) {
 			return;
 		}

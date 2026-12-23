@@ -841,7 +841,7 @@ Dưới nút **Phân tích ngay** ở Shopee Sync → Quảng cáo → Đề xu�
 
 Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm tiền) dựa trên số của chính shop, nên không cần web. Web giúp phần quy định mới, phí sàn, so giá với đối thủ, xu hướng và kế hoạch cho các dịp. Nên bật cả hai.
 
-**Số lần nghiên cứu mỗi tuần (từ 0.28.0).** Ở **Shopee Sync → Cấu hình AI**, ô **Số lần nghiên cứu mỗi tuần**. Mỗi lần hỏi một chủ đề, thay phiên nhau, nên mỗi chủ đề được đọc kỹ hơn và dữ liệu không dồn vào một lúc:
+**Số lần nghiên cứu mỗi tuần (từ 0.28.0).** Ở **Shopee Sync → Cấu hình AI**, ô **Số lần nghiên cứu mỗi tuần**. Chọn 2 hoặc 3 lần thì mỗi lần hỏi một chủ đề, thay phiên nhau, nên mỗi chủ đề được đọc kỹ hơn và dữ liệu không dồn vào một lúc:
 
 | Số lần | Chủ đề | Hai lần cách nhau ít nhất |
 |---|---|---|

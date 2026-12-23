@@ -229,7 +229,7 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-prices td { vertical-align: top; }
 .opl-policy { margin-top: 10px; }
 .opl-policy td { vertical-align: top; line-height: 1.6; }
-.opl-policy td p { margin: 0 0 6px; }
+.opl-policy td p { margin: 0 0 6px; font-size: inherit; line-height: inherit; }
 .opl-policy th:last-child, .opl-policy td:last-child { width: 42%; }
 .opl-focus { margin-top: 12px; }
 .opl-focus__list { max-height: 340px; overflow: auto; margin: 0; padding: 8px 12px; border: 1px solid #dcdcde; border-radius: 4px; background: #fff; }
