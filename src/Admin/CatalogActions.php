@@ -64,7 +64,7 @@ final class CatalogActions extends FormHandler {
 		return 'Người dùng #' . get_current_user_id();
 	}
 
-	/** Put products into the queue: to Woo, to Shopee, or to be compared by the AI. */
+	/** Put products into the queue: to Woo, to Shopee, to be compared by the AI, or to get the same pictures and texts. */
 	public function catalog_queue(): void {
 		$this->guard( 'opl_shopee_catalog_queue' );
 		$post = self::post();
@@ -109,6 +109,10 @@ final class CatalogActions extends FormHandler {
 			$this->back( 'error', trim( $message ), 'catalog' );
 		}
 		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+		$draft = 1 === count( $list ) && 'sync' === $list[0][0] ? ( new DraftRepository() )->find( $shop_id, DraftRepository::SYNC, (int) $list[0][2] ) : null;
+		if ( $draft ) {
+			$this->back_to( 'success', 'Đang đọc hai bên, thường mất dưới một phút.', CatalogPage::draft_url( (int) $draft['id'] ) );
+		}
 		$this->back_to( 'success', 'Đã xếp ' . $queued . ' sản phẩm. Bản nháp hiện ở đây trong ít phút.' . $message, Html::url( CatalogPage::SLUG, [ 'view' => 'drafts' ] ) );
 	}
 
@@ -156,12 +160,24 @@ final class CatalogActions extends FormHandler {
 				$direction = DraftRepository::AUDIT;
 				$target    = $product['id'];
 				break;
+			case 'sync':
+				if ( ! $item || ! $product ) {
+					return 'chưa có ở cả hai sàn nên chưa đồng bộ ảnh, bài được';
+				}
+				$old = ( new DraftRepository() )->find( $shop_id, DraftRepository::SYNC, $item['id'] );
+				if ( $old && in_array( $old['state'], [ DraftRepository::DRAFT, DraftRepository::WAIT ], true ) ) {
+					return 'đã có bản đang chờ, xem tab Bản nháp';
+				}
+				$direction = DraftRepository::SYNC;
+				$target    = $product['id'];
+				$data      = [ 'products' => $row['products'] ];
+				break;
 			default:
 				return 'thao tác không hợp lệ';
 		}
 		$source = DraftRepository::TO_SHOPEE === $direction ? $product : $item;
 		$id     = ( new DraftRepository() )->queue( $shop_id, $direction, $source['id'], $source['name'], $data, get_current_user_id(), $target );
-		return $id ? '' : 'đang được tạo dở, xem tab Bản nháp';
+		return $id ? '' : 'đang được xử lý dở, xem tab Bản nháp';
 	}
 
 	/** Buttons of one draft. */

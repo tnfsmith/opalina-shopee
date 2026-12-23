@@ -65,10 +65,10 @@ final class ShopeeCatalog {
 	 *
 	 * @return array<int,array<string,mixed>> item_id => base info.
 	 */
-	public function bases( int $shop_id ): array {
+	public function bases( int $shop_id, int $item_id = 0 ): array {
 		global $wpdb;
 		$items = Tables::name( 'items' );
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, raw FROM {$items} WHERE shop_id = %d AND item_status IN ('NORMAL','UNLIST')", $shop_id ), ARRAY_A );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT item_id, raw FROM {$items} WHERE shop_id = %d AND item_status IN ('NORMAL','UNLIST') AND ( 0 = %d OR item_id = %d )", $shop_id, $item_id, $item_id ), ARRAY_A );
 		$out   = [];
 		foreach ( (array) $rows as $row ) {
 			$raw = json_decode( (string) $row['raw'], true );

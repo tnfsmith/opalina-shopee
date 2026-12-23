@@ -60,6 +60,22 @@ final class Text {
 		return $score > 0.4 && self::sizes_differ( $a, $b ) ? $score * 0.6 : $score;
 	}
 
+	/** How much of two long texts is the same, 0–1, by their runs of three words; layout and punctuation do not count. */
+	public static function alike( string $a, string $b ): float {
+		$runs = static function ( string $text ): array {
+			$words = self::filled( explode( ' ', self::fold( $text ) ) );
+			$words = array_values( $words );
+			$out   = [];
+			for ( $i = 0, $last = max( 1, count( $words ) - 2 ); $i < $last; $i++ ) {
+				$out[ implode( ' ', array_slice( $words, $i, 3 ) ) ] = true;
+			}
+			return $words ? $out : [];
+		};
+		$ra   = $runs( $a );
+		$rb   = $runs( $b );
+		return $ra && $rb ? 2 * count( array_intersect_key( $ra, $rb ) ) / ( count( $ra ) + count( $rb ) ) : ( $ra || $rb ? 0.0 : 1.0 );
+	}
+
 	/**
 	 * @return string[] Distinct words that tell products apart.
 	 */

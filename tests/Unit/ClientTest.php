@@ -135,6 +135,88 @@ final class ClientTest extends TestCase {
 		$client->shop_request( 'POST', '/api/v2/product/update_stock', [], 1, 'tok' );
 	}
 
+	/** Ảnh, bài, tên, video của sản phẩm đang bán đi đường riêng: mỗi lần đúng một nhóm, không kèm gì khác, không tự gửi lại. */
+	public function test_what_can_be_written_to_a_live_listing(): void {
+		$this->assertSame( [ 'image', 'description', 'item_name', 'video_upload_id' ], array_keys( Client::CONTENT_FIELDS ) );
+		$sent   = [];
+		$client = new Client(
+			'live',
+			1,
+			'key',
+			static function ( $method, $url, $body ) use ( &$sent ) {
+				$sent[] = [ $method, (string) parse_url( $url, PHP_URL_PATH ), $body ];
+				if ( 5 === count( $sent ) ) {
+					throw new ApiException( 'transport', 'timeout' );
+				}
+				return [ 200, '{"error":"","response":{}}' ];
+			},
+			2
+		);
+		$client->content_write( [ 'item_id' => 5, 'image' => [ 'image_id_list' => [ 'a', 'b' ] ] ], 1, 'tok' );
+		$client->content_write( [ 'item_id' => 5, 'description' => 'x', 'description_type' => 'normal' ], 1, 'tok' );
+		$client->content_write( [ 'item_id' => 5, 'item_name' => 'x' ], 1, 'tok' );
+		$client->content_write( [ 'item_id' => 5, 'video_upload_id' => [ 'v' ] ], 1, 'tok' );
+		$this->assertSame( [ 'POST', Client::CONTENT_PATH, '{"item_id":5,"image":{"image_id_list":["a","b"]}}' ], $sent[0] );
+		foreach ( [
+			[ 'item_id' => 5, 'original_price' => 1 ],
+			[ 'item_id' => 5, 'item_name' => 'x', 'original_price' => 1 ],
+			[ 'item_id' => 5, 'item_name' => 'x', 'description' => 'x' ],
+			[ 'item_id' => 5, 'item_sku' => 'x' ],
+			[ 'item_id' => 5, 'description_type' => 'normal' ],
+			[ 'item_id' => 5, 'image' => [ 'image_id_list' => [] ] ],
+			[ 'item_id' => 5, 'image' => [ 'image_id_list' => [ 'a' ], 'price' => 1 ] ],
+			[ 'item_id' => 5, 'item_status' => 'UNLIST' ],
+			[ 'item_id' => 5, 'seller_stock' => [] ],
+			[ 'item_name' => 'x' ],
+			[ 'item_id' => 5 ],
+		] as $body ) {
+			try {
+				$client->content_write( $body, 1, 'tok' );
+				$this->fail( (string) json_encode( $body ) );
+			} catch ( SyncException $e ) {
+				$this->assertStringContainsString( 'Không được phép', $e->getMessage() );
+			}
+		}
+		$this->assertCount( 4, $sent );
+		// Đường ghi chung không nhận các trường này.
+		try {
+			$client->shop_write( Client::CONTENT_PATH, [ 'item_id' => 5, 'item_name' => 'x' ], 1, 'tok' );
+			$this->fail( 'shop_write' );
+		} catch ( SyncException $e ) {
+			$this->assertStringContainsString( 'item_name', $e->getMessage() );
+		}
+		try {
+			$client->content_write( [ 'item_id' => 5, 'item_name' => 'x' ], 1, 'tok' );
+			$this->fail( 'Expected exception' );
+		} catch ( ApiException $e ) {
+			$this->assertTrue( $e->is_retryable() );
+		}
+		$this->assertCount( 5, $sent, 'Mất mạng thì không tự gửi lại.' );
+	}
+
+	public function test_a_video_is_sent_in_parts(): void {
+		$sent   = [];
+		$client = new Client(
+			'live',
+			7,
+			'key',
+			static function ( $method, $url, $body ) use ( &$sent ) {
+				parse_str( (string) parse_url( $url, PHP_URL_QUERY ), $query );
+				$sent[] = [ (string) parse_url( $url, PHP_URL_PATH ), $body, isset( $query['access_token'] ) ];
+				return [ 200, '{"error":"","response":{"video_upload_id":"v1"}}' ];
+			}
+		);
+		$client->init_video_upload( 'abc', 10, 1, 'tok' );
+		$client->upload_video_part( 'v1', 0, 'bytes' );
+		$client->complete_video_upload( 'v1', 2, 1500 );
+		$this->assertSame( [ [ Client::VIDEO_INIT_PATH, '{"file_md5":"abc","file_size":10}', true ] ], array_slice( $sent, 0, 1 ) );
+		$this->assertSame( [ Client::VIDEO_PART_PATH, false ], [ $sent[1][0], $sent[1][2] ] );
+		foreach ( [ "name=\"video_upload_id\"\r\n\r\nv1", "name=\"part_seq\"\r\n\r\n0", "name=\"content_md5\"\r\n\r\n" . md5( 'bytes' ), "name=\"part_content\"; filename=\"part-0\"" ] as $piece ) {
+			$this->assertStringContainsString( $piece, $sent[1][1] );
+		}
+		$this->assertSame( [ Client::VIDEO_DONE_PATH, '{"video_upload_id":"v1","part_seq_list":[0,1],"report_data":{"upload_cost":1500}}', false ], $sent[2] );
+	}
+
 	/** Mạng đứt giữa chừng khi tạo sản phẩm: gửi lại ngay là có hai sản phẩm giống nhau. */
 	public function test_creating_a_product_is_never_sent_twice(): void {
 		$calls  = 0;

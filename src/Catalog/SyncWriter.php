@@ -1,0 +1,491 @@
+<?php
+/**
+ * Writes the pictures, texts and video the owner approved, to Shopee and to the website, one part after the other.
+ *
+ * Every part first checks that nobody changed it since the owner saw it, and what was there is kept, so it can be put
+ * back. A part that is refused does not stop the others. Prices, stock, SKUs and variations are never touched.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog;
+
+use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Mapper\Field;
+use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Sync\Context;
+use Opalina\ShopeeSync\Sync\ProductSync;
+
+defined( 'ABSPATH' ) || exit;
+
+final class SyncWriter {
+
+	/** Lỗi của Shopee nói theo việc phải làm. */
+	const REFUSALS = [
+		'/in_promotion|promotion_\w*lock|item_lock/i' => 'sản phẩm đang chạy khuyến mãi nên Shopee khóa phần này. Chờ hết chương trình hoặc gỡ sản phẩm khỏi chương trình rồi bấm Thử lại',
+		'/item_uneditable/i'                          => 'Shopee đang không cho sửa sản phẩm này (đang bị khóa hoặc chờ duyệt)',
+		'/image_unavailable/i'                        => 'Shopee báo một ảnh không dùng được nữa. Bấm So lại từ đầu',
+	];
+
+	/** @var Context */
+	private $ctx;
+
+	/** @var DraftRepository */
+	private $drafts;
+
+	/** @var callable fn( int attachment_id, string ratio ): array{0:string,1:string,2:string}. */
+	private $picture;
+
+	/** @var WooCatalog */
+	private $woo;
+
+	/** @var array<string,mixed> */
+	private $draft = [];
+
+	/** @var array<string,mixed> */
+	private $data = [];
+
+	/** @var array<string,mixed> */
+	private $progress = [];
+
+	/**
+	 * @param callable|null $picture Replaces the media library in tests.
+	 */
+	public function __construct( Context $ctx, DraftRepository $drafts, ?callable $picture = null ) {
+		$this->ctx     = $ctx;
+		$this->drafts  = $drafts;
+		$this->picture = $picture ?? [ Picture::class, 'for_shopee' ];
+		$this->woo     = new WooCatalog();
+	}
+
+	/**
+	 * @param array<string,mixed> $draft DraftRepository row; data: want (ContentSync::wants()), now (prints the owner saw).
+	 * @return int|null null when everything is done, 0 = go on in the next run, else seconds to wait.
+	 * @throws SyncException When a part could not be written.
+	 */
+	public function run( array $draft, int $deadline ): ?int {
+		$this->draft    = $draft;
+		$this->data     = $draft['data'];
+		$this->progress = ( $this->data['progress'] ?? [] ) + [
+			'kept'   => false,
+			'done'   => [],
+			'failed' => [],
+			'sent'   => [],
+			'files'  => [],
+			'video'  => [],
+		];
+
+		[ $base, $shopee, $woo ] = $this->live();
+		if ( ! $this->progress['kept'] ) {
+			$this->keep( $base, $shopee, $woo );
+		}
+		$now  = ContentSync::prints( $shopee, $woo );
+		$undo = ! empty( $this->data['undo'] ); // Khôi phục thì ghi thẳng: người quản trị đã được báo là mất phần sửa sau đó.
+		foreach ( $this->data['want'] as $part => $value ) {
+			if ( isset( $this->progress['done'][ $part ] ) || isset( $this->progress['failed'][ $part ] ) ) {
+				continue;
+			}
+			try {
+				$changed = ! $undo && $now[ $part ] !== ( $this->data['now'][ $part ] ?? '' );
+				if ( $changed && ! isset( $this->progress['sent'][ $part ] ) ) {
+					throw new SyncException( 'đã bị sửa sau khi soạn, nên không ghi đè. Bấm So lại từ đầu' );
+				}
+				// Đã gửi ở lượt trước và nội dung đã khác lúc soạn: lệnh đó đã tới nơi, chỉ mất câu trả lời.
+				$wait = $changed ? null : $this->write( (string) $part, $value, $woo, $deadline );
+			} catch ( SyncException $e ) {
+				if ( $e instanceof ApiException && $e->is_token_error() ) {
+					throw $e;
+				}
+				if ( $e->is_retryable() && (int) ( $this->data['tries'] ?? 0 ) < CatalogJob::MAX_TRIES ) {
+					throw new SyncException( ContentSync::PARTS[ $part ] . ': ' . $e->getMessage(), true, $e );
+				}
+				$this->progress['failed'][ $part ] = self::reason( $e );
+				$this->save();
+				continue;
+			} catch ( \WC_Data_Exception $e ) {
+				$this->progress['failed'][ $part ] = 'WooCommerce từ chối: ' . $e->getMessage();
+				$this->save();
+				continue;
+			}
+			if ( null !== $wait ) {
+				return $wait;
+			}
+			$this->progress['done'][ $part ]    = time();
+			$this->data['history'][0]['done'][] = (string) $part;
+			$this->save();
+			if ( time() >= $deadline ) {
+				return 0;
+			}
+		}
+		$this->finish();
+		return null;
+	}
+
+	private function save(): void {
+		$this->data['progress'] = $this->progress;
+		$this->drafts->save( (int) $this->draft['id'], [], $this->data );
+	}
+
+	/** The next command changes something: from now on another content on that side is ours. */
+	private function sending( string $part ): void {
+		$this->progress['sent'][ $part ] = time();
+		$this->save();
+	}
+
+	private static function reason( SyncException $e ): string {
+		$said = ( $e instanceof ApiException ? $e->error_code() . ' ' : '' ) . $e->getMessage();
+		foreach ( self::REFUSALS as $pattern => $text ) {
+			if ( preg_match( $pattern, $said ) ) {
+				return $text;
+			}
+		}
+		return rtrim( $e->getMessage(), '. ' );
+	}
+
+	/**
+	 * @return array{0:array<string,mixed>,1:array<string,mixed>,2:array<string,mixed>} Base info, ContentSync::shopee(), WooCatalog::content().
+	 * @throws SyncException When a side is gone.
+	 */
+	private function live(): array {
+		$base = $this->ctx->api->item_base_info( [ (int) $this->draft['source_id'] ] )[0] ?? null;
+		$woo  = $this->woo->content( (int) $this->draft['target_id'] );
+		if ( ! $base || ! $woo ) {
+			throw new SyncException( ! $base ? 'Shopee không trả sản phẩm này (có thể đã xóa).' : 'Sản phẩm Woo #' . $this->draft['target_id'] . ' không còn.' );
+		}
+		return [ $base, ContentSync::shopee( $base ), $woo ];
+	}
+
+	/**
+	 * Remember what is there now, for "Khôi phục".
+	 *
+	 * @param array<string,mixed> $base   Base info.
+	 * @param array<string,mixed> $shopee Shopee side.
+	 * @param array<string,mixed> $woo    Website side.
+	 */
+	private function keep( array $base, array $shopee, array $woo ): void {
+		$fields = Field::dig( $base, [ 'description_info', 'extended_description', 'field_list' ] );
+		$shown  = get_post_meta( $woo['id'], ShopeeVideo::WOODMART_META, true );
+		$old    = [
+			'shopee_images' => array_map(
+				static function ( array $image ): array {
+					return [ 'image' => $image['image'] ];
+				},
+				$shopee['images']
+			),
+			'shopee_text'   => [
+				'text'   => $shopee['text'],
+				'fields' => $shopee['extended'] && is_array( $fields ) ? $fields : [],
+			],
+			'shopee_name'   => $shopee['name'],
+			'woo_images'    => array_map(
+				static function ( int $id ): array {
+					return [ 'id' => $id ];
+				},
+				$woo['images']
+			),
+			'woo_text'      => $woo['description'],
+			'woo_name'      => $woo['name'],
+			'woo_video'     => [ 'shown' => is_array( $shown ) ? $shown : [] ],
+		];
+		if ( ! $shopee['video'] ) {
+			$old['shopee_video'] = 0; // Video cũ của Shopee không lấy lại được mã để gắn lại, chỉ gỡ được video mới.
+		}
+		// Lần trước chưa ghi được gì thì không có gì để khôi phục, đừng giữ chỗ.
+		$history = array_values(
+			array_filter(
+				(array) ( $this->data['history'] ?? [] ),
+				static function ( array $entry ): bool {
+					return ! empty( $entry['done'] );
+				}
+			)
+		);
+		array_unshift(
+			$history,
+			[
+				'at'    => time(),
+				'user'  => (int) ( $this->data['by'] ?? $this->draft['user_id'] ),
+				'undo'  => ! empty( $this->data['undo'] ),
+				'done'  => [],
+				'ratio' => $shopee['ratio'],
+				'want'  => array_intersect_key( $old, $this->data['want'] ),
+			]
+		);
+		$this->data['history']  = array_slice( $history, 0, ContentSync::HISTORY );
+		$this->progress['kept'] = true;
+		$this->save();
+	}
+
+	/**
+	 * @param mixed               $value Of ContentSync::wants(), or of an earlier version.
+	 * @param array<string,mixed> $woo   Website side.
+	 * @return int|null null when it is written, else seconds to wait.
+	 * @throws SyncException When it is refused.
+	 */
+	private function write( string $part, $value, array $woo, int $deadline ): ?int {
+		$item_id = (int) $this->draft['source_id'];
+		$api     = $this->ctx->api;
+		switch ( $part ) {
+			case 'shopee_images':
+				return $this->shopee_images( $value, $deadline );
+			case 'shopee_text':
+				$fields = (array) ( $value['fields'] ?? [] );
+				if ( ! $fields && null !== ( $value['kept'] ?? null ) ) {
+					$fields[] = [
+						'field_type' => 'text',
+						'text'       => $value['text'],
+					];
+					foreach ( $value['kept'] as $image ) {
+						$fields[] = [
+							'field_type' => 'image',
+							'image_info' => [ 'image_id' => $image ],
+						];
+					}
+				}
+				$this->sending( $part );
+				$api->set_description( $item_id, $value['text'], $fields );
+				return null;
+			case 'shopee_name':
+				$this->sending( $part );
+				$api->set_name( $item_id, $value );
+				return null;
+			case 'shopee_video':
+				return $this->shopee_video( (int) $value, $deadline );
+			case 'woo_images':
+				return $this->woo_images( $value, $woo, $deadline );
+			case 'woo_video':
+				$this->woo_video( $value, $woo );
+				return null;
+			case 'woo_text':
+			case 'woo_name':
+				$product = $this->product( $woo['id'] );
+				if ( 'woo_text' === $part ) {
+					$product->set_description( empty( $this->data['undo'] ) ? wp_kses_post( $value ) : $value );
+				} else {
+					$product->set_name( $value );
+				}
+				$this->sending( $part );
+				self::save_post( $product );
+				return null;
+		}
+		throw new SyncException( 'việc không hợp lệ' );
+	}
+
+	/**
+	 * Nobody is signed in while a background job runs, so WordPress would filter the whole post and drop what the owner
+	 * may use in it, such as embedded players. What is new here has been cleaned already.
+	 */
+	private static function save_post( \WC_Product $product ): void {
+		$product->set_date_modified( time() ); // Có ngày sửa mới thì WordPress mới báo cho plugin bộ nhớ đệm làm mới trang này.
+		$filtered = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+		if ( $filtered ) {
+			kses_remove_filters();
+		}
+		try {
+			$product->save();
+		} finally {
+			if ( $filtered ) {
+				kses_init_filters();
+			}
+		}
+	}
+
+	/**
+	 * @throws SyncException When it is gone.
+	 */
+	private function product( int $id ): \WC_Product {
+		$product = wc_get_product( $id );
+		if ( ! $product instanceof \WC_Product ) {
+			throw new SyncException( 'sản phẩm Woo #' . $id . ' không còn' );
+		}
+		return $product;
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $list Pictures in order: image (id on Shopee) or id (file to send).
+	 */
+	private function shopee_images( array $list, int $deadline ): ?int {
+		$ratio = (string) ( $this->data['ratio'] ?? Picture::SQUARE );
+		$ids   = [];
+		foreach ( $list as $entry ) {
+			$file = (int) ( $entry['id'] ?? 0 );
+			if ( $file && ! isset( $this->progress['files'][ $file ] ) ) {
+				[ $bytes, $mime, $name ]          = call_user_func( $this->picture, $file, $ratio );
+				$this->progress['files'][ $file ] = $this->ctx->api->upload_image( $bytes, $mime, $name, $ratio );
+				$this->save();
+				ShopeeMedia::remember( $file, $this->progress['files'][ $file ] );
+				if ( time() >= $deadline ) {
+					return 0;
+				}
+			}
+			$ids[] = (string) ( $file ? $this->progress['files'][ $file ] : $entry['image'] );
+		}
+		$this->sending( 'shopee_images' );
+		$this->ctx->api->set_pictures( (int) $this->draft['source_id'], array_values( array_unique( $ids ) ), $ratio );
+		return null;
+	}
+
+	/** @param int $attachment_id 0 = take the video away. */
+	private function shopee_video( int $attachment_id, int $deadline ): ?int {
+		$id = '';
+		if ( $attachment_id ) {
+			$wait = ShopeeVideo::send(
+				$this->ctx,
+				$attachment_id,
+				$this->progress['video'],
+				function (): void {
+					$this->save();
+				},
+				$deadline
+			);
+			if ( null !== $wait ) {
+				return $wait;
+			}
+			$id = (string) $this->progress['video']['id'];
+		}
+		$this->sending( 'shopee_video' );
+		$this->ctx->api->set_video( (int) $this->draft['source_id'], $id );
+		return null;
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $list Pictures in order: id (file) or url (to download).
+	 * @param array<string,mixed>            $woo  Website side.
+	 */
+	private function woo_images( array $list, array $woo, int $deadline ): ?int {
+		$ids  = [];
+		$name = '' !== $woo['sku'] ? $woo['sku'] : 'opalina-' . $woo['id'];
+		foreach ( $list as $i => $entry ) {
+			$url = (string) ( $entry['url'] ?? '' );
+			if ( '' !== $url && ! isset( $this->progress['files'][ $url ] ) ) {
+				$this->progress['files'][ $url ] = ShopeeMedia::picture( $url, $woo['id'], sanitize_file_name( $name . '-' . ( $i + 1 ) ), WooWriter::alt( $woo['name'], $i + 1 ) );
+				$this->save();
+				if ( time() >= $deadline ) {
+					return 0;
+				}
+			}
+			$ids[] = (int) ( '' !== $url ? $this->progress['files'][ $url ] : $entry['id'] );
+		}
+		$ids     = array_values( array_unique( array_filter( $ids ) ) );
+		$all     = $ids;
+		$product = $this->product( $woo['id'] );
+		$product->set_image_id( (int) array_shift( $ids ) );
+		$product->set_gallery_image_ids( $ids );
+		$this->sending( 'woo_images' );
+		self::save_post( $product );
+		if ( ! ShopeeVideo::follow( $woo['id'], $woo['images'], $all ) ) {
+			$this->progress['notes'][] = 'Ảnh đang gắn video trên website đã bị bỏ khỏi bộ ảnh và không còn ảnh nào để gắn lại video đó.';
+		}
+		return null;
+	}
+
+	/**
+	 * @param string|array<string,mixed> $value Address of the video on Shopee, or what the gallery showed before.
+	 * @param array<string,mixed>        $woo   Website side.
+	 */
+	private function woo_video( $value, array $woo ): void {
+		$this->sending( 'woo_video' );
+		if ( is_array( $value ) ) {
+			update_post_meta( $woo['id'], ShopeeVideo::WOODMART_META, $value['shown'] );
+			self::save_post( $this->product( $woo['id'] ) );
+			return;
+		}
+		$file = ShopeeMedia::video( $value, $woo['id'], sanitize_file_name( ( '' !== $woo['sku'] ? $woo['sku'] : 'opalina-' . $woo['id'] ) . '-video' ), $woo['name'] );
+		if ( ! ShopeeVideo::show( $woo['id'], $file ) ) {
+			$this->progress['notes'][] = 'Video đã có trong thư viện (#' . $file . ') nhưng chưa gắn được vào bộ ảnh của sản phẩm: ' . ( ShopeeVideo::theme_shows_videos() ? 'cần ít nhất một ảnh phụ chưa có video.' : 'giao diện website không phải WoodMart.' );
+		}
+		self::save_post( $this->product( $woo['id'] ) );
+	}
+
+	/**
+	 * Read both sides back and say what is done.
+	 *
+	 * @throws SyncException When a part failed; the draft then waits for "Thử lại", which only does what is left.
+	 */
+	private function finish(): void {
+		$item_id = (int) $this->draft['source_id'];
+		( new ProductSync( $this->ctx ) )->process( [ $item_id ] );
+		[ , $shopee, $woo ] = $this->live();
+		wc_delete_product_transients( $woo['id'] );
+
+		$want   = $this->data['want'];
+		$done   = array_intersect_key( $want, $this->progress['done'] );
+		$issues = [];
+		if ( isset( $done['shopee_images'] ) ) {
+			$there = array_column( $shopee['images'], 'image' );
+			if ( count( $there ) !== count( $done['shopee_images'] ) ) {
+				$issues[] = Matcher::issue( Matcher::WARN, 'Đã gửi ' . count( $done['shopee_images'] ) . ' ảnh nhưng Shopee đang trả ' . count( $there ) . ' ảnh. Có thể Shopee còn đang xử lý, hãy xem lại sau vài phút.' );
+			} else {
+				foreach ( $done['shopee_images'] as $i => $entry ) {
+					if ( ! empty( $entry['id'] ) ) {
+						ShopeeMedia::remember( (int) $entry['id'], $there[ $i ] ); // Shopee có thể đặt mã khác sau khi xử lý ảnh.
+					}
+				}
+			}
+		}
+		if ( isset( $done['shopee_text'] ) && Text::alike( $done['shopee_text']['text'], $shopee['text'] ) < 0.95 ) {
+			$issues[] = Matcher::issue( Matcher::WARN, 'Mô tả đang hiện trên Shopee chưa giống bài vừa gửi. Có thể Shopee còn đang duyệt.' );
+		}
+		if ( isset( $done['shopee_name'] ) && $done['shopee_name'] !== $shopee['name'] ) {
+			$issues[] = Matcher::issue( Matcher::WARN, 'Tên đang hiện trên Shopee chưa đổi. Có thể Shopee còn đang duyệt.' );
+		}
+		foreach ( (array) ( $this->progress['notes'] ?? [] ) as $note ) {
+			$issues[] = Matcher::issue( Matcher::WARN, $note );
+		}
+		$now = ContentSync::prints( $shopee, $woo );
+		$this->remember( $now, array_keys( $done ) );
+		$labels = static function ( array $parts ): string {
+			return implode( ', ', array_intersect_key( ContentSync::PARTS, array_flip( $parts ) ) );
+		};
+		$failed = $this->progress['failed'];
+		if ( $done ) {
+			$this->ctx->log->info( 'catalog', ( empty( $this->data['undo'] ) ? 'Đã đồng bộ' : 'Đã khôi phục' ) . ' Shopee ' . $item_id . ' ⇄ Woo #' . $woo['id'] . ': ' . $labels( array_keys( $done ) ) . '.' );
+		}
+		if ( $failed ) {
+			$this->progress['failed'] = []; // "Thử lại" làm tiếp đúng những phần này.
+			$this->save();
+			$text = $done ? 'Xong: ' . $labels( array_keys( $done ) ) . '. ' : '';
+			foreach ( $failed as $part => $why ) {
+				$text .= 'Chưa xong – ' . ContentSync::PARTS[ $part ] . ': ' . $why . '. ';
+			}
+			throw new SyncException( trim( $text ) );
+		}
+		$this->data['now']  = $now;
+		$this->data['done'] = array_keys( $done );
+		unset( $this->data['progress'], $this->data['want'], $this->data['tries'] );
+		$this->drafts->save(
+			(int) $this->draft['id'],
+			[
+				'state' => DraftRepository::DONE,
+				'task'  => '',
+				'error' => '',
+			],
+			$this->data,
+			$issues
+		);
+	}
+
+	/**
+	 * What the owner just approved counts as the same from now on, until one side is changed.
+	 *
+	 * @param array<string,string> $now   Prints after writing.
+	 * @param string[]             $parts Parts that were written.
+	 */
+	private function remember( array $now, array $parts ): void {
+		$product_id = (int) $this->draft['target_id'];
+		$item_id    = (int) $this->draft['source_id'];
+		if ( ! empty( $this->data['undo'] ) ) {
+			ContentCompare::agree( $product_id, $item_id, [] );
+			return;
+		}
+		$same = [];
+		foreach ( [ 'images', 'text', 'video' ] as $kind ) {
+			if ( array_intersect( [ 'shopee_' . $kind, 'woo_' . $kind ], $parts ) ) {
+				$same[ 'shopee_' . $kind ] = $now[ 'shopee_' . $kind ];
+				$same[ 'woo_' . $kind ]    = $now[ 'woo_' . $kind ];
+			}
+		}
+		if ( $same ) {
+			ContentCompare::agree( $product_id, $item_id, $same );
+		}
+	}
+}

@@ -40,7 +40,7 @@ final class Matcher {
 	 * @param array<int,array<string,mixed>> $items    ShopeeCatalog::items().
 	 * @param array<int,array<string,mixed>> $products WooCatalog::products().
 	 * @return array<int,array<string,mixed>> Rows: group (self::GROUPS), item (?Shopee item), product (?Woo product),
-	 *         others (how many more Woo products share this item), missing_woo (Shopee units Woo does not have),
+	 *         products (ids of every Woo product sharing this item, the one above first), others (how many more of them), missing_woo (Shopee units Woo does not have),
 	 *         addable (those of them that could become Woo variations as they are),
 	 *         missing_shopee (Woo units Shopee does not have), guess (?array{id:int,name:string,score:float}: the product
 	 *         on the other side that looks the same), issues (array of array{level:string,text:string}).
@@ -94,6 +94,7 @@ final class Matcher {
 				'group'          => $product ? ( $missing ? self::PARTIAL : self::LINKED ) : self::SHOPEE,
 				'item'           => $item,
 				'product'        => $product,
+				'products'       => array_map( 'intval', array_keys( $counts ) ),
 				'others'         => max( 0, count( $counts ) - 1 ),
 				'missing_woo'    => $missing,
 				'addable'        => $product ? self::addable( $missing, $item, $parents ) : [],
@@ -130,6 +131,7 @@ final class Matcher {
 				'group'          => self::WOO,
 				'item'           => null,
 				'product'        => $product,
+				'products'       => [ $product['id'] ],
 				'others'         => 0,
 				'missing_woo'    => [],
 				'addable'        => [],

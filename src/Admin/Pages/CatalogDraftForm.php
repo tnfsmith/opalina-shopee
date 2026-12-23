@@ -55,15 +55,27 @@ final class CatalogDraftForm {
 		}
 		$this->result( $draft );
 		if ( ! $wait ) {
+			if ( DraftRepository::SYNC === $draft['direction'] ) {
+				CatalogSyncForm::result( $draft );
+			}
 			echo '<h3>' . esc_html( DraftRepository::AUDIT === $draft['direction'] ? 'AI thấy các điểm lệch' : 'Cần kiểm tra' ) . '</h3>';
 			CatalogPage::issues( $draft['issues'], 30 );
 			echo '<div class="opl-actions">';
+			if ( DraftRepository::SYNC === $draft['direction'] ) {
+				CatalogSyncForm::buttons( $draft );
+			}
 			CatalogPage::draft_buttons( $draft );
 			echo '</div>';
 		} else {
 			echo '<p>Trang tự tải lại khi xong. Có thể đóng trang, việc vẫn chạy ở nền.</p>';
 		}
 		echo '</div>';
+		if ( DraftRepository::SYNC === $draft['direction'] ) {
+			if ( ! $wait && isset( $draft['data']['pictures'] ) ) {
+				( new CatalogSyncForm() )->render( $shop_id, $draft );
+			}
+			return;
+		}
 		if ( $wait || DraftRepository::DONE === $draft['state'] || ! isset( $draft['data']['units'] ) ) {
 			return;
 		}
@@ -81,7 +93,7 @@ final class CatalogDraftForm {
 	 */
 	private function result( array $draft ): void {
 		$target = (int) $draft['target_id'];
-		if ( ! $target || DraftRepository::AUDIT === $draft['direction'] ) {
+		if ( ! $target || in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC ], true ) ) {
 			return;
 		}
 		if ( DraftRepository::TO_WOO === $draft['direction'] ) {
@@ -251,7 +263,7 @@ final class CatalogDraftForm {
 	 * @param int|null              $max    Limit of the platform.
 	 */
 	private function images( array $images, ?int $max ): void {
-		echo '<div class="opl-card"><h2>Ảnh</h2><p class="opl-muted">Ảnh đầu là ảnh đại diện. Bỏ dấu ảnh không dùng' . ( $max ? ', tối đa ' . (int) $max . ' ảnh' : '' ) . '.</p><input type="hidden" name="has_images" value="1"><div class="opl-images">';
+		echo '<div class="opl-card"><h2>Ảnh</h2><p class="opl-muted">Ảnh đầu là ảnh đại diện. Bỏ dấu ảnh không dùng' . ( $max ? ', tối đa ' . (int) $max . ' ảnh. ' . esc_html( CatalogSyncForm::STANDARD ) : '.' ) . '</p><input type="hidden" name="has_images" value="1"><div class="opl-images">';
 		foreach ( $images as $i => $image ) {
 			$url = is_int( $image ) ? (string) wp_get_attachment_image_url( $image, 'thumbnail' ) : $image;
 			echo '<label><input type="checkbox" name="images[]" value="' . (int) $i . '" checked><img loading="lazy" alt="" src="' . esc_url( $url ) . '"></label>';

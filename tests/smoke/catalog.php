@@ -24,7 +24,6 @@ use Opalina\ShopeeSync\Admin\Pages\SyncPage;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
-use Opalina\ShopeeSync\Catalog\ShopeeWriter;
 use Opalina\ShopeeSync\Costs\CostBook;
 use Opalina\ShopeeSync\Costs\ShopEconomics;
 use Opalina\ShopeeSync\Plugin;
@@ -33,7 +32,22 @@ use Opalina\ShopeeSync\Sync\Scheduler;
 
 require __DIR__ . '/lib.php';
 
-const OPL_SMOKE_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+/** Ảnh vẽ bằng máy: mỗi tên một hình khác hẳn nhau, cùng tên thì giống nhau dù khác cỡ. */
+function opl_smoke_photo( string $name, int $width, int $height = 0, string $type = 'png' ): string {
+	$height = $height ? $height : $width;
+	$seed   = array_values( unpack( 'C*', md5( $name, true ) . md5( 'hai' . $name, true ) ) );
+	$canvas = imagecreatetruecolor( $width, $height );
+	imagefilledrectangle( $canvas, 0, 0, $width, $height, imagecolorallocate( $canvas, 244, 241, 236 ) );
+	$side = min( $width, $height );
+	for ( $i = 0; $i < 25; $i += 5 ) {
+		$x = (int) ( $width / 2 + ( $seed[ $i ] / 255 - 0.5 ) * 0.5 * $side );
+		$y = (int) ( $height / 2 + ( $seed[ $i + 1 ] / 255 - 0.5 ) * 0.5 * $side );
+		imagefilledellipse( $canvas, $x, $y, (int) ( 0.4 * $side ), (int) ( ( 0.2 + $seed[ $i ] / 1000 ) * $side ), imagecolorallocate( $canvas, $seed[ $i + 2 ], $seed[ $i + 3 ], $seed[ $i + 4 ] ) );
+	}
+	ob_start();
+	call_user_func( 'image' . $type, $canvas );
+	return (string) ob_get_clean();
+}
 
 /** Shopee và cổng AI giả lập. */
 final class Opl_Smoke_Catalog {
@@ -65,6 +79,39 @@ final class Opl_Smoke_Catalog {
 	/** @var int */
 	public $uploads = 0;
 
+	/** @var array<string,string> Files on Shopee's picture server, id => bytes. */
+	public $files = [];
+
+	/** @var array<int,array{0:int,1:int,2:string,3:int}> Width, height, type and bytes of every picture the shop got. */
+	public $sent = [];
+
+	/** @var array<string,string> Field of update_item => error Shopee answers. */
+	public $refuse = [];
+
+	/** @var int[] Bytes of every part of a video. */
+	public $parts = [];
+
+	/** @var int How often Shopee says it is still converting the video. */
+	public $converting = 1;
+
+	/** @var string Body of the request being answered. */
+	private $body = '';
+
+	public function __construct() {
+		foreach ( [ 'a' => 1200, 'b' => 1200, 'c' => 800, 'd' => 900 ] as $id => $size ) {
+			$this->files[ $id ] = opl_smoke_photo( $id, $size );
+		}
+	}
+
+	/** @param string[] $ids Pictures. */
+	public static function images( array $ids ): array {
+		return [
+			'image_id_list'  => $ids,
+			'image_url_list' => array_map( static function ( $id ) { return 'https://cf.shopee.vn/file/' . $id; }, $ids ),
+			'image_ratio'    => '1:1',
+		];
+	}
+
 	public static function stock( int $stock ): array {
 		return [
 			'summary_info' => [ 'total_available_stock' => $stock, 'total_reserved_stock' => 0 ],
@@ -90,9 +137,12 @@ final class Opl_Smoke_Catalog {
 	public function http( $short, $args, $url ) {
 		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
 		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
-		if ( 'cf.shopee.vn' === $host ) {
-			file_put_contents( $args['filename'], base64_decode( OPL_SMOKE_PNG ) );
-			return self::answer( '', 200 );
+		if ( 'cf.shopee.vn' === $host || 'cvf.shopee.vn' === $host ) {
+			$file = $this->files[ basename( $path ) ] ?? '';
+			if ( ! empty( $args['filename'] ) ) {
+				file_put_contents( $args['filename'], $file );
+			}
+			return self::answer( empty( $args['filename'] ) ? $file : '', '' === $file ? 404 : 200 );
 		}
 		if ( '9router.aivnd.com' === $host || '192.168.1.10' === $host ) {
 			$this->keys[]   = $args['headers']['Authorization'] ?? '';
@@ -104,8 +154,14 @@ final class Opl_Smoke_Catalog {
 		}
 		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
 		$data = 'POST' === $args['method'] ? (array) json_decode( (string) $args['body'], true ) : $query;
+		$this->body = 'POST' === $args['method'] ? (string) $args['body'] : '';
 		if ( 'POST' === $args['method'] ) {
 			$this->writes[ $path ][] = $data;
+		}
+		foreach ( '/api/v2/product/update_item' === $path ? $this->refuse : [] as $field => $error ) {
+			if ( isset( $data[ $field ] ) ) {
+				return self::answer( (string) wp_json_encode( [ 'error' => $error, 'message' => 'Item is locked.' ] ), 200 );
+			}
 		}
 		return self::answer( (string) wp_json_encode( [ 'error' => '', 'response' => $this->shopee( $path, $data ) ] ), 200 );
 	}
@@ -137,6 +193,12 @@ final class Opl_Smoke_Catalog {
 			'cookies'  => [],
 			'filename' => null,
 		];
+	}
+
+	/** One file of the multipart body. */
+	private function part( string $name ): string {
+		$from = strpos( $this->body, "\r\n\r\n", (int) strpos( $this->body, 'name="' . $name . '"' ) ) + 4;
+		return substr( $this->body, $from, strrpos( $this->body, "\r\n--" ) - $from );
 	}
 
 	private function shopee( string $path, array $data ): array {
@@ -179,7 +241,20 @@ final class Opl_Smoke_Catalog {
 			case '/api/v2/logistics/get_channel_list':
 				return [ 'logistics_channel_list' => [ [ 'logistics_channel_id' => 5001, 'logistics_channel_name' => 'Nhanh', 'enabled' => true ] ] ];
 			case '/api/v2/media_space/upload_image':
-				return [ 'image_info' => [ 'image_id' => 'img' . ( ++$this->uploads ) ] ];
+				$id                 = 'img' . ( ++$this->uploads );
+				$this->files[ $id ] = $this->part( 'image' );
+				$size               = getimagesizefromstring( $this->files[ $id ] );
+				$this->sent[]       = [ $size[0], $size[1], $size['mime'], strlen( $this->files[ $id ] ) ];
+				return [ 'image_info' => [ 'image_id' => $id ] ];
+			case '/api/v2/media_space/init_video_upload':
+				return [ 'video_upload_id' => 'vid-' . substr( $data['file_md5'], 0, 6 ) . '-' . $data['file_size'] ];
+			case '/api/v2/media_space/upload_video_part':
+				$this->parts[] = strlen( $this->part( 'part_content' ) );
+				return [];
+			case '/api/v2/media_space/complete_video_upload':
+				return [];
+			case '/api/v2/media_space/get_video_upload_result':
+				return [ 'status' => $this->converting-- > 0 ? 'TRANSCODING' : 'SUCCEEDED' ];
 			case '/api/v2/product/add_item':
 				$this->items[1000] = [
 					'base'   => [
@@ -190,6 +265,8 @@ final class Opl_Smoke_Catalog {
 						'has_model'     => false,
 						'category_id'   => $data['category_id'],
 						'create_time'   => time(),
+						'image'         => self::images( $data['image']['image_id_list'] ),
+						'description'   => $data['description'],
 						'stock_info_v2' => self::stock( $data['seller_stock'][0]['stock'] ),
 					],
 					'tiers'  => [],
@@ -209,7 +286,16 @@ final class Opl_Smoke_Catalog {
 				$this->items[ $item ]['base']['has_model'] = true;
 				return [];
 			case '/api/v2/product/update_item':
-				$this->items[ $item ]['base']['item_sku'] = $data['item_sku'];
+				$base = &$this->items[ $item ]['base'];
+				foreach ( array_intersect_key( $data, array_flip( [ 'item_sku', 'item_name', 'description', 'description_type' ] ) ) as $field => $value ) {
+					$base[ $field ] = $value;
+				}
+				if ( isset( $data['image'] ) ) {
+					$base['image'] = self::images( $data['image']['image_id_list'] );
+				}
+				if ( isset( $data['video_upload_id'] ) ) {
+					$base['video_info'] = '' === $data['video_upload_id'][0] ? [] : [ [ 'video_url' => 'https://cvf.shopee.vn/file/' . $data['video_upload_id'][0] . '.mp4', 'duration' => 20 ] ];
+				}
 				return [];
 			case '/api/v2/product/update_model':
 				foreach ( $data['model'] as $model ) {
@@ -333,10 +419,12 @@ function opl_smoke_draft( Plugin $plugin, string $direction, int $source ): arra
 	WP_CLI::error( 'Bản nháp chạy mãi không xong: ' . $draft['error'] );
 }
 
-function opl_smoke_picture( string $file ): int {
-	$upload = wp_upload_bits( $file, null, base64_decode( OPL_SMOKE_PNG ) );
-	$id     = wp_insert_attachment( [ 'post_title' => $file, 'post_mime_type' => 'image/png' ], $upload['file'] );
-	update_attached_file( $id, $upload['file'] );
+function opl_smoke_picture( string $file, int $width = 1200, int $height = 0 ): int {
+	$type   = pathinfo( $file, PATHINFO_EXTENSION );
+	$height = $height ? $height : $width;
+	$upload = wp_upload_bits( $file, null, opl_smoke_photo( $file, $width, $height, $type ) );
+	$id     = wp_insert_attachment( [ 'post_title' => $file, 'post_mime_type' => 'image/' . $type ], $upload['file'] );
+	wp_update_attachment_metadata( $id, [ 'width' => $width, 'height' => $height, 'file' => _wp_relative_upload_path( $upload['file'] ) ] );
 	return $id;
 }
 
@@ -865,19 +953,9 @@ opl_smoke_is( [], preg_grep( '#/ads/(?!get_)#', array_keys( $fake->writes ) ), '
 opl_smoke_post( 'ai_settings', [ 'forget' => '1' ] );
 opl_smoke_is( false, $plugin->ai()->ready(), 'Xóa được khóa AI' );
 
-/* ---------- Ảnh WebP ---------- */
+/* ---------- Đồng bộ ảnh, bài, video của sản phẩm có ở cả hai sàn ---------- */
 
-if ( function_exists( 'imagewebp' ) && wp_image_editor_supports( [ 'mime_type' => 'image/webp' ] ) ) {
-	$canvas = imagecreatetruecolor( 40, 30 );
-	$upload = wp_upload_bits( 'anh.webp', null, 'x' );
-	imagewebp( $canvas, $upload['file'] );
-	$webp = wp_insert_attachment( [ 'post_title' => 'anh', 'post_mime_type' => 'image/webp' ], $upload['file'] );
-	update_attached_file( $webp, $upload['file'] );
-	[ $bytes, $mime, $name ] = ShopeeWriter::picture( $webp );
-	opl_smoke_is( [ 'image/jpeg', 'anh.jpg', "\xFF\xD8\xFF" ], [ $mime, $name, substr( $bytes, 0, 3 ) ], 'Ảnh WebP được đổi sang JPG cho Shopee' );
-} else {
-	WP_CLI::warning( 'Máy chạy thử không có GD WebP, bỏ qua phần đổi ảnh.' );
-}
+require __DIR__ . '/content.php';
 
 opl_smoke_is( [], $fake->unknown, 'Không gọi API Shopee nào khác' );
 opl_smoke_no_errors();

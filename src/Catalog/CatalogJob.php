@@ -41,12 +41,16 @@ final class CatalogJob {
 	/** @var ShopeeWriter */
 	private $shopee_writer;
 
-	public function __construct( Context $ctx, Settings $settings, ?DraftRepository $drafts = null, ?ShopeeWriter $shopee_writer = null ) {
+	/** @var SyncWriter */
+	private $sync_writer;
+
+	public function __construct( Context $ctx, Settings $settings, ?DraftRepository $drafts = null, ?ShopeeWriter $shopee_writer = null, ?SyncWriter $sync_writer = null ) {
 		$this->ctx           = $ctx;
 		$this->settings      = $settings;
 		$this->drafts        = $drafts ?? new DraftRepository();
 		$this->drafter       = new Drafter( $ctx, $settings );
 		$this->shopee_writer = $shopee_writer ?? new ShopeeWriter( $ctx, $this->drafts );
+		$this->sync_writer   = $sync_writer ?? new SyncWriter( $ctx, $this->drafts );
 	}
 
 	/**
@@ -94,9 +98,16 @@ final class CatalogJob {
 					$this->ready( $draft, $this->drafter->write( $draft ), false );
 					return;
 				case DraftRepository::CREATE:
+					if ( DraftRepository::SYNC === $draft['direction'] ) {
+						$wait = $this->sync_writer->run( $draft, $deadline );
+						if ( null !== $wait ) {
+							$this->pause( $draft, $wait );
+						}
+						return;
+					}
 					$done = DraftRepository::TO_WOO === $draft['direction'] ? ( new WooWriter( $this->ctx, $this->drafts ) )->run( $draft, $deadline ) : $this->shopee_writer->run( $draft, $deadline );
 					if ( ! $done ) {
-						$this->later( $draft, 0, '' );
+						$this->pause( $draft, 0 );
 					}
 					return;
 			}
@@ -171,22 +182,34 @@ final class CatalogJob {
 	/**
 	 * Try again later; the progress saved meanwhile is kept.
 	 *
-	 * @param array<string,mixed> $draft   Draft.
-	 * @param int                 $seconds 0 = it is going well, only out of time.
+	 * @param array<string,mixed> $draft Draft.
 	 */
 	private function later( array $draft, int $seconds, string $error ): void {
+		$this->drafts->save(
+			(int) $draft['id'],
+			[
+				'next_at' => time() + $seconds,
+				'error'   => $error,
+			]
+		);
+	}
+
+	/**
+	 * It is going well, only out of time or waiting for Shopee: go on later, and do not count this as a failed try.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 */
+	private function pause( array $draft, int $seconds ): void {
 		$fresh = $this->drafts->get( $this->ctx->shop_id, (int) $draft['id'] );
 		if ( ! $fresh ) {
 			return;
 		}
-		if ( 0 === $seconds ) {
-			unset( $fresh['data']['tries'] );
-		}
+		unset( $fresh['data']['tries'] );
 		$this->drafts->save(
 			(int) $draft['id'],
 			[
 				'next_at' => $seconds ? time() + $seconds : 0,
-				'error'   => $error,
+				'error'   => '',
 			],
 			$fresh['data']
 		);

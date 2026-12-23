@@ -20,6 +20,12 @@ defined( 'ABSPATH' ) || exit;
 
 final class Drafter {
 
+	/** Xem ảnh của một sản phẩm trong chừng này giây; ảnh nào chưa kịp thì hiện là chưa so. */
+	const LOOK_FOR = 90;
+
+	/** Số video gần nhất trong thư viện được đưa ra để chọn. */
+	const MAX_VIDEOS = 15;
+
 	/** @var Context */
 	private $ctx;
 
@@ -48,6 +54,9 @@ final class Drafter {
 	 * @throws SyncException When the source cannot be read.
 	 */
 	public function prepare( array $draft ): array {
+		if ( DraftRepository::SYNC === $draft['direction'] ) {
+			return $this->prepare_sync( $draft );
+		}
 		return DraftRepository::TO_WOO === $draft['direction'] ? $this->prepare_woo( $draft ) : $this->prepare_shopee( $draft );
 	}
 
@@ -90,6 +99,91 @@ final class Drafter {
 		$data['name'] = $product->get_name();
 		$data['sku']  = $product->get_sku();
 		return $data;
+	}
+
+	/**
+	 * Both sides of a product that is on both platforms, read now.
+	 *
+	 * @param array<string,mixed> $draft Draft; data: products (ids of the linked Woo products), history.
+	 * @return array<string,mixed> ContentSync::plan().
+	 * @throws SyncException When a side is gone.
+	 */
+	private function prepare_sync( array $draft ): array {
+		if ( ! Picture::available() ) {
+			throw new SyncException( 'Máy chủ chưa bật phần mở rộng GD của PHP nên không so và không chỉnh được ảnh. Nhờ nơi cho thuê máy chủ bật GD rồi bấm Thử lại.' );
+		}
+		$item_id  = (int) $draft['source_id'];
+		$main     = (int) $draft['target_id'];
+		$base     = $this->ctx->api->item_base_info( [ $item_id ] )[0] ?? null;
+		$ids      = array_unique( array_merge( [ $main ], array_map( 'intval', (array) ( $draft['data']['products'] ?? [] ) ) ) );
+		$products = array_values( array_filter( array_map( [ $this->woo, 'content' ], $ids ) ) );
+		if ( ! $base ) {
+			throw new SyncException( 'Shopee không trả sản phẩm ' . $item_id . ' (có thể đã xóa).' );
+		}
+		if ( ( $products[0]['id'] ?? 0 ) !== $main ) {
+			throw new SyncException( 'Sản phẩm Woo #' . $main . ' không còn.' );
+		}
+		$shopee  = ContentSync::shopee( $base );
+		$images  = array_column( $shopee['images'], 'url', 'image' );
+		$website = ContentSync::attachments( $products );
+		$looks   = new PictureLooks();
+		$looks->learn( $images, $website, time() + self::LOOK_FOR, true );
+		$standard = $this->woo_standard( $base, 0 );
+		$html     = WooDraft::compose( $shopee['text'], WooDraft::facts( $base ), $standard['sections'], $standard['fengshui'] );
+		$data     = ContentSync::plan(
+			$shopee,
+			$products,
+			$looks->shopee( array_keys( $images ) ),
+			$looks->woo( $website ),
+			ShopeeMedia::files( array_keys( $images ) ),
+			ShopeeStandard::limits( $this->limit( $shopee['category_id'] ) ),
+			$html . WooStandard::closing( $html, $products[0]['categories'], $products[0]['tags'] ),
+			self::videos( $products ),
+			ContentCompare::agreed( $main, $item_id )
+		);
+		$history  = (array) ( $draft['data']['history'] ?? [] );
+		return $history ? $data + [ 'history' => $history ] : $data;
+	}
+
+	/**
+	 * @return array<string,mixed> get_item_limit, [] when Shopee does not answer: the usual limits do.
+	 * @throws ApiException When the shop has to be connected again.
+	 */
+	private function limit( int $category_id ): array {
+		try {
+			return $category_id ? $this->ctx->api->item_limit( $category_id ) : [];
+		} catch ( ApiException $e ) {
+			if ( $e->is_token_error() ) {
+				throw $e;
+			}
+			return [];
+		}
+	}
+
+	/**
+	 * Videos to choose from: those of the products first, then the newest ones of the media library.
+	 *
+	 * @param array<int,array<string,mixed>> $products WooCatalog::content().
+	 * @return array<int,array<string,mixed>> ShopeeVideo::facts() with problems.
+	 */
+	private static function videos( array $products ): array {
+		$newest = get_posts(
+			[
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'post_mime_type' => 'video/mp4',
+				'numberposts'    => self::MAX_VIDEOS,
+				'fields'         => 'ids',
+			]
+		);
+		$out    = [];
+		foreach ( array_unique( array_merge( ...array_column( $products, 'videos' ), ...[ array_map( 'intval', $newest ) ] ) ) as $id ) {
+			$facts = ShopeeVideo::facts( (int) $id );
+			if ( $facts ) {
+				$out[] = $facts + [ 'problems' => ShopeeVideo::problems( $facts ) ];
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -255,6 +349,9 @@ final class Drafter {
 	 * @return array<int,array{level:string,text:string}>
 	 */
 	public function issues( array $draft, array $data ): array {
+		if ( DraftRepository::SYNC === $draft['direction'] ) {
+			return ContentSync::check( $data );
+		}
 		$to_woo = DraftRepository::TO_WOO === $draft['direction'];
 		$out    = $to_woo ? WooDraft::check( $data ) : ShopeeDraft::check( $data );
 		// Sản phẩm đã tạo dở thì SKU của chính nó có mặt ở sàn kia là đúng.
@@ -267,6 +364,31 @@ final class Drafter {
 		}
 		foreach ( (array) ( $data['ai_notes'] ?? [] ) as $note ) {
 			$out[] = Matcher::issue( Matcher::WARN, 'AI: ' . $note );
+		}
+		return $to_woo ? $out : array_merge( $out, self::picture_issues( $data['images'] ) );
+	}
+
+	/**
+	 * Pictures of a new listing that Shopee would not take, or that will not be sharp.
+	 *
+	 * @param array<int,int|string> $images Attachment ids.
+	 * @return array<int,array{level:string,text:string}>
+	 */
+	private static function picture_issues( array $images ): array {
+		$grades = [];
+		foreach ( array_values( $images ) as $i => $id ) {
+			$meta               = wp_get_attachment_metadata( (int) $id );
+			$grade              = Picture::grade( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ) );
+			$grades[ $grade ][] = $i + 1;
+		}
+		$out  = [];
+		$tiny = $grades[ Picture::TINY ] ?? [];
+		if ( $tiny ) {
+			$all   = count( $tiny ) === count( $images );
+			$out[] = Matcher::issue( $all ? Matcher::BAD : Matcher::WARN, 'Ảnh thứ ' . implode( ', ', $tiny ) . ' nhỏ hơn ' . Picture::MIN_SIDE . ' px nên ' . ( $all ? 'không có ảnh nào gửi được lên Shopee' : 'không gửi lên Shopee' ) . '. Hãy thay bằng ảnh lớn hơn trên website.' );
+		}
+		if ( ! empty( $grades[ Picture::SMALL ] ) ) {
+			$out[] = Matcher::issue( Matcher::WARN, 'Ảnh thứ ' . implode( ', ', $grades[ Picture::SMALL ] ) . ' dưới ' . Picture::GOOD_SIDE . ' px: vẫn gửi được nhưng người mua phóng to sẽ mờ.' );
 		}
 		return $out;
 	}

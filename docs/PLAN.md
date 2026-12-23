@@ -34,7 +34,8 @@ Plugin phát triển từ snippet `Opalina Shopee Reports` 0.1.0. Snippet đó c
 
 - `add_item` không chống trùng: gửi lại là có hai sản phẩm. Phân loại thêm bằng `init_tier_variation` sau khi tạo vài giây (2 nhóm, 50 phân loại, đủ mọi tổ hợp). Ảnh phải tải trước qua `media_space/upload_image` (JPG/PNG, ≤ 10 MB, không nhận WebP).
 - Giới hạn tên, mô tả, ảnh, giá, tên phân loại khác nhau theo ngành hàng, lấy từ `get_item_limit`. Thuộc tính bắt buộc lấy từ `get_attribute_tree`, thương hiệu từ `get_brand_list`.
-- `update_item` và `update_model` chỉ đổi trường được gửi, nên dùng được để sửa riêng SKU.
+- `update_item` và `update_model` chỉ đổi trường được gửi, nên dùng được để sửa riêng SKU, ảnh, mô tả, tên hoặc video. Ảnh thì gửi cả danh sách: thiếu ảnh nào là bài mất ảnh đó.
+- Video: `init_video_upload` (md5 và cỡ tệp) → `upload_video_part` từng phần 4 MB → `complete_video_upload` → hỏi `get_video_upload_result` tới khi `SUCCEEDED` → gắn vào bài bằng `video_upload_id`.
 - Đối chiếu toàn bộ 473 API với plugin: `docs/API-SHOPEE.md`.
 
 ## 4. Kiến trúc
@@ -83,7 +84,8 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | `stock_moves` | `shop_id, order_sn, item_id, model_id` | Số lượng mỗi đơn Shopee đang giữ khỏi tồn Woo; nhờ bảng này mỗi đơn chỉ trừ một lần |
 | `stock_log` | id | Lịch sử đổi tồn ở cả hai bên (giữ 180 ngày) |
 | `stock_rules` | `shop_id, item_id, model_id` | SKU có quy tắc tồn riêng, kèm lý do |
-| `catalog_drafts` | `shop_id, direction, source_id` | Bản nháp tạo sản phẩm, các lỗi cần sửa, tiến độ tạo để làm tiếp khi bị ngắt |
+| `catalog_drafts` | `shop_id, direction, source_id` | Bản nháp tạo sản phẩm, bản so sánh hai bên, các lỗi cần sửa, tiến độ để làm tiếp khi bị ngắt, bản cũ để khôi phục |
+| `pictures` | `image_id` | Dấu vân tay và cỡ của từng ảnh Shopee đã xem (0.29.0) |
 
 - Tiền lưu `BIGINT` ở đơn vị nhỏ nhất (×100). Thời gian lưu Unix UTC, hiển thị theo múi giờ của site (Asia/Ho_Chi_Minh).
 - Cột `raw` giữ nguyên JSON Shopee trả về, để không mất trường nào ("lấy toàn bộ thông tin").
@@ -132,9 +134,9 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 
 - Partner Key và token được mã hóa AES-256-GCM. Có thể khai báo khóa bằng hằng số trong `wp-config.php`.
 - OAuth `state` ràng buộc phiên đăng nhập, dùng 1 lần, hết hạn sau 10 phút.
-- Client chỉ gọi được các API trong danh sách cho phép: các API đọc, `update_stock`, và 5 API sản phẩm (`add_item`, `init_tier_variation`, `update_item`, `update_model`, `unlist_item`). `update_item` và `update_model` bị khóa ở lớp Client: chỉ gửi được SKU. Không có API giá, đơn hàng, giao hàng, xóa sản phẩm.
+- Client chỉ gọi được các API trong danh sách cho phép: các API đọc, `update_stock`, và 5 API sản phẩm (`add_item`, `init_tier_variation`, `update_item`, `update_model`, `unlist_item`). `update_item` và `update_model` bị khóa ở lớp Client: đường thường chỉ gửi được SKU; từ 0.29.0 `update_item` có thêm đường riêng `content_write()`, mỗi lần đúng một nhóm: ảnh, mô tả, tên hoặc video. Không có API giá, đơn hàng, giao hàng, xóa sản phẩm.
 - Khóa AI mã hóa như Partner Key, không hiện lại, không ghi nhật ký, không theo chuyển hướng. Địa chỉ ngoài Internet phải là https; http chỉ dùng được cho IP và tên máy nội bộ, khi chủ shop cho phép; đổi sang máy chủ khác thì khóa cũ bị xóa.
-- Chỉ tải ảnh từ máy chủ ảnh của Shopee. Bài AI viết bị lọc còn thẻ trình bày đơn giản, không liên kết, không ảnh, không script.
+- Chỉ tải ảnh và video từ máy chủ của Shopee. Bài AI viết bị lọc còn thẻ trình bày đơn giản, không liên kết, không ảnh, không script.
 - Nonce và kiểm tra quyền cho mọi thao tác, escape toàn bộ output, SQL dùng prepared statement.
 - Push được kiểm chữ ký bằng `hash_equals` và giới hạn kích thước body.
 - Tự nhập cấu hình từ snippet cũ (`opl_sr_sandbox`, `opl_sr_live`). Khi snippet cũ còn chạy, plugin tạm dừng đồng bộ để hai bên không cùng làm mới token.
@@ -160,12 +162,14 @@ Giới hạn và cách bật: `docs/SETUP.md` mục 16.
 5. **Tạo** từng bước, lưu tiến độ sau mỗi bước. Lượt bị ngắt thì làm tiếp. `add_item` mất câu trả lời thì tìm sản phẩm vừa tạo theo SKU và tên; chỉ gửi lại khi sau 90 giây vẫn không thấy.
 6. **Nối** SKU hai bên và chọn vào đồng bộ tồn kho. Tồn Woo mới lấy số thật trên Shopee đúng lúc nối; tồn Shopee mới lấy số thật của Woo.
 
-Không làm: sửa nội dung hay giá sản phẩm đang bán, thêm phân loại vào sản phẩm đang bán trên Shopee, xóa sản phẩm. Cách dùng: `docs/SETUP.md` mục 17 và 18.
+**Giống nhau ở hai sàn (0.29.0).** Sản phẩm có ở cả hai sàn được so ảnh, mô tả, video (`ContentCompare`, `ContentSync`). Ảnh được nhận ra bằng dấu vân tay hình (`PictureLook`), không dựa vào tên tệp hay mã. Người dùng chọn, xem trước, bấm đồng bộ từng sản phẩm; `SyncWriter` giữ bản cũ để khôi phục, không ghi đè phần vừa bị sửa ở nơi khác, và một phần bị từ chối không chặn phần khác. Ảnh gửi lên Shopee đi qua `Picture`, video qua `ShopeeVideo`.
+
+Không làm: sửa giá sản phẩm đang bán, tự ghi đè ảnh hay bài theo lịch, sửa ảnh của phân loại, thêm phân loại vào sản phẩm đang bán trên Shopee, xóa sản phẩm. Cách dùng: `docs/SETUP.md` mục 17 và 18.
 
 ## 5. Quản lý trên GitHub
 
 - `main` chứa code ổn định. Tính năng làm trên nhánh `feature/*` và gộp qua PR.
-- CI (`.github/workflows/ci.yml`): lint PHP 7.4–8.4, PHPCS (WordPress + PHPCompatibilityWP), PHPStan, PHPUnit, và chạy thử đồng bộ tồn kho, tạo sản phẩm hai chiều trên WordPress + WooCommerce + MySQL (`tests/smoke/stock.php`, `tests/smoke/catalog.php`; Shopee và AI giả lập).
+- CI (`.github/workflows/ci.yml`): lint PHP 7.4–8.4, PHPCS (WordPress + PHPCompatibilityWP), PHPStan, PHPUnit, và chạy thử đồng bộ tồn kho, tạo sản phẩm hai chiều trên WordPress + WooCommerce + MySQL (`tests/smoke/stock.php`, `tests/smoke/catalog.php`, `tests/smoke/content.php`; Shopee và AI giả lập).
 - Release (`.github/workflows/release.yml`): phiên bản mới vào `main`, CI đạt → tạo tag `vX.Y.Z`, build `opalina-shopee-sync.zip`, đính kèm vào GitHub Release. Tiêu đề phiên bản trong `CHANGELOG.md` ghi "chờ phát hành" thì chưa phát hành. Đẩy tag bằng tay vẫn được.
 - Tự cập nhật: header `Update URI` và filter `update_plugins_github.com`. Repo private cần `define( 'OPL_SHOPEE_GITHUB_TOKEN', '...' );` (fine-grained token, chỉ quyền Contents: Read).
 
@@ -184,7 +188,8 @@ Không làm: sửa nội dung hay giá sản phẩm đang bán, thêm phân lo�
 | M8 | Giai đoạn 3: ghép 2 sàn, AI, quy tắc tồn riêng (0.15.0) | ✅ code, ⏳ chạy thử trên shop thật |
 | M9 | Test model, context, suy luận; Shopee chấm bài; kiểm tra quyền quảng cáo (0.17.0) | ✅ code |
 | M10 | Quản lý quảng cáo, theo `docs/PLAN-QUANG-CAO.md`. Giai đoạn 1: đồng bộ chỉ đọc (0.18.0). Giai đoạn 2: giá vốn, hòa vốn, nhận định (0.19.0). Giai đoạn 3–5: AI và Hermes đề xuất, duyệt rồi ghi lên Shopee (0.20.0) | ✅ code, ⏳ chạy thử trên shop thật; chế độ AI tự chỉnh làm sau |
-| M11 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
+| M11 | Đồng bộ ảnh, bài đăng, video hai chiều cho sản phẩm có ở cả hai sàn (0.29.0) | ✅ code, ⏳ chạy thử trên shop thật |
+| M12 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử
 

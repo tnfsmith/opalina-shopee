@@ -134,8 +134,7 @@ final class WooCatalog {
 		} else {
 			$units[] = self::detail_unit( $product, [] );
 		}
-		$images = array_values( array_unique( array_filter( array_map( 'intval', array_merge( [ $product->get_image_id() ], $product->get_gallery_image_ids() ) ) ) ) );
-		$tags   = get_the_terms( $product_id, 'product_tag' );
+		$tags = get_the_terms( $product_id, 'product_tag' );
 		return [
 			'id'          => $product_id,
 			'name'        => $product->get_name(),
@@ -143,7 +142,7 @@ final class WooCatalog {
 			'status'      => $product->get_status(),
 			'short'       => $product->get_short_description(),
 			'description' => $product->get_description(),
-			'images'      => $images,
+			'images'      => self::images( $product ),
 			'tags'        => is_array( $tags ) ? array_map( 'strval', wp_list_pluck( $tags, 'name' ) ) : [],
 			'attributes'  => $facts,
 			'weight'      => is_numeric( $product->get_weight() ) ? (float) wc_get_weight( (float) $product->get_weight(), 'kg' ) : null,
@@ -156,6 +155,40 @@ final class WooCatalog {
 			'tiers'       => array_values( $tiers ),
 			'units'       => $units,
 		];
+	}
+
+	/**
+	 * What a product shows to customers: texts, pictures in order, videos.
+	 *
+	 * @return array{id:int,name:string,sku:string,status:string,short:string,description:string,tags:string[],categories:int[],images:int[],videos:int[]}|null
+	 *         null when it does not exist. images and videos are attachment ids.
+	 */
+	public function content( int $product_id ): ?array {
+		$product = wc_get_product( $product_id );
+		if ( ! $product instanceof \WC_Product || ! in_array( $product->get_type(), self::TYPES, true ) || 'trash' === $product->get_status() ) {
+			return null;
+		}
+		$tags = get_the_terms( $product_id, 'product_tag' );
+		return [
+			'id'          => $product_id,
+			'name'        => $product->get_name(),
+			'sku'         => $product->get_sku(),
+			'status'      => $product->get_status(),
+			'short'       => $product->get_short_description(),
+			'description' => $product->get_description(),
+			'tags'        => is_array( $tags ) ? array_map( 'strval', wp_list_pluck( $tags, 'name' ) ) : [],
+			'categories'  => array_map( 'intval', $product->get_category_ids() ),
+			'images'      => self::images( $product ),
+			'videos'      => ShopeeVideo::of_product( $product_id ),
+		];
+	}
+
+	/**
+	 * @return int[] Attachment ids, the cover first; files that were deleted are left out.
+	 */
+	private static function images( \WC_Product $product ): array {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', array_merge( [ $product->get_image_id() ], $product->get_gallery_image_ids() ) ) ) ) );
+		return array_values( array_filter( $ids, 'wp_attachment_is_image' ) );
 	}
 
 	/**

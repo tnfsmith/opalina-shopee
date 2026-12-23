@@ -50,6 +50,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+          extensions: gd
       - uses: ramsey/composer-install@v3
       - name: Folder for the sample Excel files
         run: mkdir -p "$RUNNER_TEMP/xlsx-samples"
@@ -100,7 +101,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
-          extensions: mysqli
+          extensions: mysqli, gd
           tools: wp-cli
       - name: Install WordPress and WooCommerce
         run: |

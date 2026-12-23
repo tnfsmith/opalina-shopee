@@ -85,6 +85,22 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 		$GLOBALS['opl_test_meta'][ $post_id ][ $key ] = $value;
 		return true;
 	}
+	function add_post_meta( $post_id, $key, $value ) {
+		$GLOBALS['opl_test_meta'][ $post_id ][ $key . '[]' ][] = $value;
+		return true;
+	}
+	function get_post_meta( $post_id, $key, $single = false ) {
+		$meta = $GLOBALS['opl_test_meta'][ $post_id ] ?? [];
+		return $single ? ( $meta[ $key ] ?? '' ) : ( $meta[ $key . '[]' ] ?? ( isset( $meta[ $key ] ) ? [ $meta[ $key ] ] : [] ) );
+	}
+	function get_posts( $args = [] ) {
+		return [];
+	}
+}
+if ( ! function_exists( 'wc_get_product' ) ) {
+	function wc_get_product( $id = 0 ) {
+		return false;
+	}
 }
 if ( ! defined( 'ARRAY_A' ) ) {
 	define( 'ARRAY_A', 'ARRAY_A' );

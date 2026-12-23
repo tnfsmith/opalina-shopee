@@ -156,10 +156,7 @@ final class ShopeeStandard {
 	 */
 	public static function shape( int $category_id, array $path, array $limit, array $tree, array $brands, array $channels ): array {
 		$pair       = static function ( string $key, int $min, int $max ) use ( $limit ): array {
-			return [
-				is_numeric( $limit[ $key ]['min_limit'] ?? null ) ? (int) $limit[ $key ]['min_limit'] : $min,
-				! empty( $limit[ $key ]['max_limit'] ) ? (int) $limit[ $key ]['max_limit'] : $max,
-			];
+			return self::pair( $limit, $key, $min, $max );
 		};
 		$attributes = [];
 		foreach ( $tree as $row ) {
@@ -198,11 +195,8 @@ final class ShopeeStandard {
 			'category_id'    => $category_id,
 			'category'       => $path['name'],
 			'leaf'           => $path['leaf'],
-			'name'           => $pair( 'item_name_length_limit', 10, 120 ),
-			'description'    => $pair( 'item_description_length_limit', 100, 3000 ),
 			'price'          => $pair( 'price_limit', 1000, 0 ),
 			'stock'          => $pair( 'stock_limit', 0, 0 ),
-			'images'         => $pair( 'item_image_count_limit', 1, 9 ),
 			'tier'           => $pair( 'tier_variation_name_length_limit', 1, 14 )[1],
 			'option'         => $pair( 'tier_variation_option_length_limit', 1, 20 )[1],
 			'days'           => [ (int) ( $days['min_limit'] ?? 0 ), (int) ( $days['max_limit'] ?? 0 ) ],
@@ -213,6 +207,31 @@ final class ShopeeStandard {
 			'brands'         => $brands['brands'],
 			'attributes'     => $attributes,
 			'channels'       => $list,
+		] + self::limits( $limit );
+	}
+
+	/**
+	 * What limits the texts and pictures of a listing.
+	 *
+	 * @param array<string,mixed> $limit get_item_limit, [] = the usual limits.
+	 * @return array{name:int[],description:int[],images:int[]} Pairs of [ min, max ].
+	 */
+	public static function limits( array $limit ): array {
+		return [
+			'name'        => self::pair( $limit, 'item_name_length_limit', 10, 120 ),
+			'description' => self::pair( $limit, 'item_description_length_limit', 100, 3000 ),
+			'images'      => self::pair( $limit, 'item_image_count_limit', 1, 9 ),
+		];
+	}
+
+	/**
+	 * @param array<string,mixed> $limit get_item_limit.
+	 * @return int[] [ min, max ].
+	 */
+	private static function pair( array $limit, string $key, int $min, int $max ): array {
+		return [
+			is_numeric( $limit[ $key ]['min_limit'] ?? null ) ? (int) $limit[ $key ]['min_limit'] : $min,
+			! empty( $limit[ $key ]['max_limit'] ) ? (int) $limit[ $key ]['max_limit'] : $max,
 		];
 	}
 

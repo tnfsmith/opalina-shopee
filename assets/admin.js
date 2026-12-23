@@ -202,6 +202,7 @@
 		adsAnalyze();
 		autoRefresh();
 		counters();
+		pictures();
 		submitOnChange();
 		syncBar();
 		aiTest();
@@ -352,6 +353,48 @@
 			}
 			field.addEventListener( 'input', show );
 			show();
+		} );
+	}
+
+	/** Bộ ảnh dùng chung của hai sàn: đổi thứ tự bằng mũi tên hoặc gõ số, và nói ảnh nào là bìa. */
+	function pictures() {
+		Array.prototype.forEach.call( document.querySelectorAll( '[data-opl-pics]' ), function ( list ) {
+			var max = parseInt( list.getAttribute( 'data-opl-pics' ), 10 ) || 9;
+			var show = function () {
+				var used = 0;
+				Array.prototype.forEach.call( list.children, function ( card, at ) {
+					var on = card.querySelector( '[type="checkbox"]' ).checked;
+					card.querySelector( '[type="number"]' ).value = at + 1;
+					card.classList.toggle( 'is-off', ! on );
+					used += on ? 1 : 0;
+					card.querySelector( '.opl-pic__role' ).textContent = ! on ? 'Không dùng' : 1 === used ? 'Ảnh bìa' : used > max ? 'Chỉ lên website' : 'Ảnh ' + used;
+				} );
+			};
+			list.addEventListener( 'click', function ( event ) {
+				var button = event.target.closest( '[data-opl-move]' );
+				if ( ! button ) {
+					return;
+				}
+				var card = button.closest( 'li' );
+				if ( '1' === button.getAttribute( 'data-opl-move' ) ) {
+					if ( card.nextElementSibling ) {
+						list.insertBefore( card.nextElementSibling, card );
+					}
+				} else if ( card.previousElementSibling ) {
+					list.insertBefore( card, card.previousElementSibling );
+				}
+				show();
+				button.focus();
+			} );
+			list.addEventListener( 'change', function ( event ) {
+				if ( 'number' === event.target.type ) {
+					var card = event.target.closest( 'li' );
+					var place = Math.max( 1, parseInt( event.target.value, 10 ) || 1 );
+					list.removeChild( card );
+					list.insertBefore( card, list.children[ place - 1 ] || null );
+				}
+				show();
+			} );
 		} );
 	}
 
