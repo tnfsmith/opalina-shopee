@@ -163,7 +163,7 @@ final class ContentActions extends FormHandler {
 		);
 		if ( '' !== $lead ) {
 			$sides = array_filter( [ $data['to_shopee'] ? 'lên Shopee' : '', $data['to_woo'] ? 'vào website' : '' ] );
-			return 'Đang chọn: ' . mb_strtolower( ContentSync::LEADS[ $lead ] ) . '. ' . ( $sides ? 'Khi bấm Đồng bộ, bộ ảnh được ghi ' . implode( ' và ', $sides ) . '. ' : 'Chưa đánh dấu ghi vào bên nào, vì bài Shopee này bán nhiều hơn sản phẩm website. ' ) . 'Chưa ghi gì lên hai sàn.';
+			return 'Đang chọn: ' . lcfirst( ContentSync::LEADS[ $lead ] ) . '. ' . ( $sides ? 'Khi bấm Đồng bộ, bộ ảnh được ghi ' . implode( ' và ', $sides ) . '. ' : 'Chưa đánh dấu ghi vào bên nào, vì bài Shopee này bán nhiều hơn sản phẩm website. ' ) . 'Chưa ghi gì lên hai sàn.';
 		}
 		switch ( $go ) {
 			case 'agree':
