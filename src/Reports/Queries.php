@@ -557,9 +557,9 @@ final class Queries {
 	}
 
 	/**
-	 * Variations on sale now, for the cost of products nobody bought lately.
+	 * Variations on sale now, for the cost of products nobody bought lately or that sell at another price now.
 	 *
-	 * @return array<int,array<string,mixed>> item_id, item_name, model_name, sku, price: what the buyer pays now, in minor units.
+	 * @return array<int,array<string,mixed>> item_id, model_id, item_name, model_name, sku, price: what the buyer pays now, in minor units.
 	 */
 	public function models_offered(): array {
 		global $wpdb;
@@ -567,7 +567,7 @@ final class Queries {
 		$m = Tables::name( 'models' );
 		return (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT m.item_id, i.item_name, m.model_name, m.sku, COALESCE(m.current_price, m.original_price) AS price
+				"SELECT m.item_id, m.model_id, i.item_name, m.model_name, m.sku, COALESCE(m.current_price, m.original_price) AS price
 				FROM {$m} m JOIN {$i} i ON i.shop_id = m.shop_id AND i.item_id = m.item_id
 				WHERE m.shop_id = %d AND i.item_status = 'NORMAL' AND COALESCE(m.current_price, m.original_price) > 0",
 				$this->shop_id

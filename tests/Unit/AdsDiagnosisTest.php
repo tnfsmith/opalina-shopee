@@ -2,6 +2,7 @@
 
 namespace Opalina\ShopeeSync\Tests\Unit;
 
+use Opalina\ShopeeSync\Ads\AdsAgenda;
 use Opalina\ShopeeSync\Ads\AdsAnswer;
 use Opalina\ShopeeSync\Ads\AdsDiagnosis;
 use Opalina\ShopeeSync\Ads\AdsEvidence;
@@ -351,7 +352,8 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertStringContainsString( 'dưới 5,00 thì tạm dừng', $new['campaigns'][0]['watch'] );
 		$this->assertSame( [ 'more', '2026-12-30' ], [ $new['campaigns'][0]['verdict'], $new['campaigns'][0]['check_on'] ], 'Ngày đã hẹn thì giữ.' );
 		$this->assertSame( array_slice( $old['campaigns'], 1 ), array_slice( $new['campaigns'], 1 ), 'Lời của AI giữ nguyên.' );
-		$this->assertSame( [ 5.0, 4.2 ], [ $new['next_ads'][0]['plan']['roas_break_even'], $new['next_ads'][1]['plan']['roas_break_even'] ], 'Món hết hàng không còn cài đặt mới thì giữ số cũ.' );
+		$this->assertSame( [ 5.0, 5.0 ], array_column( array_column( $new['next_ads'], 'plan' ), 'roas_break_even' ) );
+		$this->assertSame( [ null, 'skip', 'skip' ], [ $new['next_ads'][0]['decision'] ?? null, $new['next_ads'][1]['decision'], $new['next_ads'][1]['plan']['can'] ], 'Món nay hết hàng thì không bảo chạy nữa.' );
 		$this->assertSame( [], AdsReport::renewed( [], $dossier ) );
 	}
 
@@ -382,6 +384,42 @@ final class AdsDiagnosisTest extends TestCase {
 		$row['check'] = AdsDiagnosis::campaign( $row, [ 'price_min' => 2990000 ], self::shop(), self::TODAY );
 		$this->assertSame( [ 0, 'Đặt rồi hủy' ], [ $row['check']['budget_used_percent'], $row['check']['weak_point'] ] );
 		$this->assertStringContainsString( 'Đơn của món này lại bị hủy hết thì tạm dừng, dù ROAS Shopee ghi cao.', AdsDiagnosis::order( 'fix', $row, self::TODAY )['watch'] );
+	}
+
+	public function test_the_price_of_today_is_told(): void {
+		$row = self::campaign( [ 'price_now' => 399000, 'price_sold' => 216000 ] );
+		$this->assertStringContainsString( 'mức hòa vốn 5 (tính theo giá đang bán 399.000 ₫, vì mới bán được ít món, lúc đó giá trung bình 216.000 ₫)', str_replace( '5,00', '5', AdsDiagnosis::campaign( $row, [], self::shop(), self::TODAY )['result_text'] ) );
+		$this->assertSame( [ 399000, 216000, 90000, 5 ], [ AdsDiagnosis::price( [ 'price_now' => 399000, 'price_sold' => 216000, 'price_min' => 90000 ] ), AdsDiagnosis::price( [ 'price_sold' => 216000, 'price_min' => 90000 ] ), AdsDiagnosis::price( [ 'price_min' => 90000 ] ), AdsDiagnosis::price( [], 5 ) ] );
+	}
+
+	/** Dòng "Số liệu" của món "Không chạy" phải theo số hôm nay, và mức hòa vốn đổi thì trang phải nhắc. */
+	public function test_products_left_out_follow_the_numbers_of_today(): void {
+		$dossier = self::dossier();
+		$never   = AdsDiagnosis::plan( self::product( [ 'break_even_roas' => 35.51, 'shopee_roas' => [ 'high' => 9.4 ] ] ), [], self::shop(), [] );
+		$this->assertSame( [ 'skip', 35.51 ], [ $never['can'], $never['roas_break_even'] ] );
+		$body = static function ( string $decision, array $plan ): array {
+			return [ 'next_ads' => [ [ 'item_id' => 902, 'name' => 'Dây trơn', 'decision' => $decision, 'why' => 'x', 'plan' => $plan ] ] ];
+		};
+		$dossier['products'][902]['plan']            = [ 'reasons' => [ 'Mức hòa vốn ROAS 36,15 cao hơn hẳn mức cao nhất Shopee gợi ý (9,40): chạy kiểu nào cũng lỗ.' ], 'roas_break_even' => 36.15 ] + $never;
+		$dossier['products'][902]['break_even_roas'] = 36.15;
+
+		$row = AdsReport::renewed( $body( 'skip', $never ), $dossier )['next_ads'][0];
+		$this->assertStringContainsString( '36,15', $row['plan']['reasons'][0] );
+		$this->assertArrayNotHasKey( 'note', $row );
+		$this->assertSame( [], AdsReport::moved( $body( 'skip', $never ), $dossier ), 'Lệch dưới 5% thì không nhắc.' );
+
+		$row = AdsReport::renewed( $body( 'run', [ 'can' => 'run', 'roas_break_even' => 5.0 ] ), $dossier )['next_ads'][0];
+		$this->assertSame( 'skip', $row['decision'], 'Hôm nay không chạy được nữa thì không bảo mở chiến dịch.' );
+		$this->assertStringContainsString( 'Lúc phân tích ghi "Chạy ngay"', $row['note'] );
+		$this->assertSame( [], AdsAgenda::build( [ 'next_ads' => [ $row ] ], [], [], self::TODAY ) );
+		$this->assertNotSame( [], AdsAgenda::build( [ 'next_ads' => [ [ 'decision' => 'run' ] + $row ] ], [], [], self::TODAY ) );
+
+		$dossier['products'][902]['plan']            = [ 'can' => 'wait', 'reasons' => [ 'Điểm nên chạy 30/100.' ], 'roas_break_even' => 8.2 ];
+		$dossier['products'][902]['break_even_roas'] = 8.2;
+		$row = AdsReport::renewed( $body( 'skip', $never ), $dossier )['next_ads'][0];
+		$this->assertSame( 'skip', $row['decision'], 'Lời của AI thì giữ, chỉ ghi chú.' );
+		$this->assertStringContainsString( 'theo số hôm nay thì không còn như vậy', $row['note'] );
+		$this->assertSame( [ [ 'name' => 'Dây trơn', 'safe' => false, 'from' => 35.51, 'to' => 8.2 ] ], AdsReport::moved( $body( 'skip', $never ), $dossier ) );
 	}
 
 	/** Mức hòa vốn đã gồm phần đơn bị hủy: so với ROAS đã bỏ đơn hủy là trừ hai lần. */

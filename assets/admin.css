@@ -107,11 +107,15 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-costs td input { display: block; margin-bottom: 2px; }
 .opl-cost { width: 108px; text-align: right; }
 .opl-cost--percent { width: 64px; }
-.opl-verdict { max-width: 360px; }
-.opl-card.opl-verdict { max-width: none; }
 .opl-ads { clear: both; }
 .opl-ads .num { white-space: nowrap; }
 .opl-ads__name { min-width: 260px; }
+/* Tab Chiến dịch: mỗi chiến dịch một khối, dòng số ở trên, lời nhận định rộng cả bảng ở dưới. */
+.opl-campaigns > tbody:nth-of-type(odd) { background: #f6f7f7; }
+.opl-campaigns > tbody + tbody > tr:first-child > td { border-top: 1px solid #dcdcde; }
+.opl-campaigns__said { padding-top: 0; }
+.opl-campaigns__said > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 6px 28px; }
+.opl-shopee .opl-campaigns__said p { max-width: 90ch; margin: 0 0 4px; font-size: inherit; line-height: 1.6; }
 .opl-ads__picture { position: relative; float: left; margin: 0 12px 4px 0; line-height: 0; }
 .opl-ads__picture:empty { display: none; }
 .opl-ads__picture .opl-thumb, .opl-ads__name > .opl-thumb { width: 56px; height: 56px; border-radius: 6px; border: 1px solid #dcdcde; }

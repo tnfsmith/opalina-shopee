@@ -225,6 +225,7 @@ final class AdsEvidence {
 		'trend'                      => [ 'chiều hướng', '' ],
 		'ads_order_value'            => [ 'giá trị một đơn từ quảng cáo', '₫' ],
 		'price_sold'                 => [ 'giá bán thực tế trung bình', '₫' ],
+		'price_now'                  => [ 'giá đang bán của các phân loại đã bán được', '₫' ],
 		'days_on_shopee'             => [ 'số ngày đã đăng trên Shopee', '' ],
 		'room_per_day'               => [ 'còn được thêm ngân sách mỗi ngày', '₫' ],
 		'shopee_budget_min'          => [ 'ngân sách thấp nhất Shopee nhận', '₫' ],
