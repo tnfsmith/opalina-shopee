@@ -693,7 +693,7 @@ $month  = [ 'from' => Time::format( time() - 27 * DAY_IN_SECONDS, 'Y-m-d' ), 'to
 $listed = opl_smoke_page( $page, [ 'view' => 'campaigns' ] + $month );
 opl_smoke_has( 'Chiến dịch được chạy lại sau lần phân tích. Lời AI viết lúc chiến dịch còn nghỉ nên không dùng nữa', $listed, 'Tab Chiến dịch cũng không hiện lời AI cũ' );
 opl_smoke_has( 'đơn đều bị hủy</span>', $listed, 'Tab Chiến dịch ghi số đơn đều bị hủy' );
-opl_smoke_has( '<td colspan="8" class="opl-campaigns__said"><div><p>', $listed, 'Lời nhận định nằm một dòng riêng rộng cả bảng' );
+opl_smoke_has( '<td colspan="8" class="opl-campaigns__said"><div><p class="opl-verdict__ai">', $listed, 'Lời nhận định nằm một dòng riêng rộng cả bảng' );
 opl_smoke_is( false, strpos( $listed, '<th>Nhận định</th>' ), 'Nhận định không còn chen vào giữa các cột số' );
 opl_smoke_has( esc_html( $bow['check']['result_text'] ), $listed, 'Tab Chiến dịch kết luận bằng đúng câu của tab Đề xuất' );
 opl_smoke_has( esc_html( $bow['check']['result_text'] ), $again, 'Tab Đề xuất cũng câu đó' );
@@ -754,6 +754,9 @@ opl_smoke_has( 'Có chiến dịch đã được chỉnh sau lần phân tích n
 opl_smoke_has( 'ROAS mục tiêu nay thấp hơn mức hòa vốn', $lower, 'Báo đỏ mục tiêu dưới hòa vốn' );
 opl_smoke_has( 'chạy đúng mục tiêu cũng lỗ. Nên nâng lên ', $lower, 'Nói nên nâng lên bao nhiêu' );
 opl_smoke_has( '<strong>Nâng ROAS mục tiêu:</strong> <a href="#opl-campaign-24">', $lower, 'Lịch việc có việc nâng ROAS mục tiêu làm ngay' );
+$gone = $wpdb->get_row( "SELECT id, status, result FROM {$prefix}ads_advice WHERE campaign_id = 21 AND action = 'budget' ORDER BY id DESC LIMIT 1", ARRAY_A );
+opl_smoke_is( [ AdviceRepository::EXPIRED, true ], [ $gone['status'], false !== strpos( (string) $gone['result'], 'ngân sách đang là 110.000 ₫, trước đó 100.000 ₫' ) ], 'Đề xuất tăng ngân sách viết theo mức cũ thì tự hết hạn, có lý do' );
+$wpdb->update( $prefix . 'ads_advice', [ 'status' => AdviceRepository::FRESH, 'result' => '' ], [ 'id' => $gone['id'] ] );
 opl_smoke_has( 'Sau lần phân tích đã đổi ngân sách 100.000 ₫ → 110.000 ₫', $lower, 'Chỉ đổi ngân sách thì ghi chú, lời AI vẫn dùng' );
 $lower = opl_smoke_page( $page, [ 'view' => 'campaigns', 'luc' => 'ha-roas' ] + $month );
 opl_smoke_has( 'chạy đúng mục tiêu cũng lỗ. Nên nâng lên ', $lower, 'Tab Chiến dịch nói cùng một câu' );

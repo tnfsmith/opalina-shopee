@@ -157,6 +157,8 @@ final class AdviceRepository {
 		if ( $by ) {
 			$set['decided_by'] = $by;
 			$set['decided_at'] = $now;
+		} elseif ( in_array( $status, [ self::DONE, self::EXPIRED ], true ) ) {
+			$set['decided_at'] = $now; // Tự đóng thì không có người quyết định, nhưng vẫn có ngày.
 		}
 		Db::check( $wpdb->update( Tables::name( 'ads_advice' ), $set, [ 'id' => $id ] ) );
 	}
