@@ -89,6 +89,7 @@ final class CatalogContent {
 				$state[ (int) $draft['source_id'] ] = $draft;
 			}
 		}
+		$state = ( new DraftRepository() )->with_undone( array_intersect_key( $state, $list['rows'] ) );
 		Html::form_start( 'opl_shopee_catalog_queue' );
 		CatalogPage::top_pager( $list );
 		echo '<table class="widefat striped opl-catalog"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Sản phẩm</th><th>Ảnh theo thứ tự đang hiện</th><th>So hai bên</th><th>Việc cần làm</th></tr></thead><tbody>';

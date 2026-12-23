@@ -168,7 +168,10 @@ final class SyncWriter {
 		$old    = [
 			'shopee_images' => array_map(
 				static function ( array $image ): array {
-					return [ 'image' => $image['image'] ];
+					return [
+						'image' => $image['image'],
+						'url'   => $image['url'], // Chỉ để cho xem trước ảnh nào sẽ trở lại.
+					];
 				},
 				$shopee['images']
 			),
@@ -190,6 +193,8 @@ final class SyncWriter {
 		if ( ! $shopee['video'] ) {
 			$old['shopee_video'] = 0; // Video cũ của Shopee không lấy lại được mã để gắn lại, chỉ gỡ được video mới.
 		}
+		$last = ContentSync::last_write( $this->data );
+		$undo = ! empty( $this->data['undo'] );
 		// Lần trước chưa ghi được gì thì không có gì để khôi phục, đừng giữ chỗ.
 		$history = array_values(
 			array_filter(
@@ -202,12 +207,14 @@ final class SyncWriter {
 		array_unshift(
 			$history,
 			[
-				'at'    => time(),
-				'user'  => (int) ( $this->data['by'] ?? $this->draft['user_id'] ),
-				'undo'  => ! empty( $this->data['undo'] ),
-				'done'  => [],
-				'ratio' => $shopee['ratio'],
-				'want'  => array_intersect_key( $old, $this->data['want'] ),
+				'at'     => time(),
+				'user'   => (int) ( $this->data['by'] ?? $this->draft['user_id'] ),
+				'undo'   => $undo,
+				'undone' => $undo && empty( $last['undone'] ),
+				'synced' => $undo ? (int) ( $last['synced'] ?? 0 ) : time(),
+				'done'   => [],
+				'ratio'  => $shopee['ratio'],
+				'want'   => array_intersect_key( $old, $this->data['want'] ),
 			]
 		);
 		$this->data['history']  = array_slice( $history, 0, ContentSync::HISTORY );
@@ -438,7 +445,8 @@ final class SyncWriter {
 		};
 		$failed = $this->progress['failed'];
 		if ( $done ) {
-			$this->ctx->log->info( 'catalog', ( empty( $this->data['undo'] ) ? 'Đã đồng bộ' : 'Đã khôi phục' ) . ' Shopee ' . $item_id . ' ⇄ Woo #' . $woo['id'] . ': ' . $labels( array_keys( $done ) ) . '.' );
+			$did = empty( $this->data['undo'] ) ? 'Đã đồng bộ' : ( ContentSync::undone( $this->data ) ? 'Đã khôi phục' : 'Đã hoàn tác lần khôi phục' );
+			$this->ctx->log->info( 'catalog', $did . ' Shopee ' . $item_id . ' ⇄ Woo #' . $woo['id'] . ': ' . $labels( array_keys( $done ) ) . '.' );
 		}
 		if ( $failed ) {
 			$this->progress['failed'] = []; // "Thử lại" làm tiếp đúng những phần này.
@@ -465,7 +473,8 @@ final class SyncWriter {
 	}
 
 	/**
-	 * What the owner just approved counts as the same from now on, until one side is changed.
+	 * What the owner just approved counts as the same from now on, until one side is changed. Undoing a restore brings
+	 * back what was approved.
 	 *
 	 * @param array<string,string> $now   Prints after writing.
 	 * @param string[]             $parts Parts that were written.
@@ -473,7 +482,7 @@ final class SyncWriter {
 	private function remember( array $now, array $parts ): void {
 		$product_id = (int) $this->draft['target_id'];
 		$item_id    = (int) $this->draft['source_id'];
-		if ( ! empty( $this->data['undo'] ) ) {
+		if ( ContentSync::undone( $this->data ) ) {
 			ContentCompare::agree( $product_id, $item_id, [] );
 			return;
 		}

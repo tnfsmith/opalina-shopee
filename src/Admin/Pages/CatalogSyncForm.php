@@ -12,6 +12,7 @@ use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Catalog\ShopeeVideo;
+use Opalina\ShopeeSync\Catalog\Text;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,16 +28,88 @@ final class CatalogSyncForm {
 	 */
 	public static function result( array $draft ): void {
 		$data = $draft['data'];
+		$last = ContentSync::last_write( $data );
 		if ( DraftRepository::DONE === $draft['state'] ) {
 			$parts = self::labels( (array) ( $data['done'] ?? [] ) );
-			$text  = ! empty( $data['agreed'] ) ? 'Đã ghi nhận hai bên thống nhất, không ghi gì lên hai sàn.' : ( empty( $data['undo'] ) ? 'Đã ghi: ' : 'Đã khôi phục: ' ) . $parts . '.';
-			echo '<div class="notice notice-success inline"><p><strong>' . esc_html( $text ) . '</strong></p></div>';
+			$text  = 'Đã ghi: ' . $parts . '.';
+			$more  = '';
+			if ( ! empty( $data['agreed'] ) ) {
+				$text = 'Đã ghi nhận hai bên thống nhất, không ghi gì lên hai sàn.';
+			} elseif ( ContentSync::undone( $data ) ) {
+				$text = 'Đã khôi phục: ' . $parts . '.';
+				$more = ' Sản phẩm đang như trước ' . self::sync_time( $last ) . '. Xong rồi, không cần bấm gì thêm.';
+			} elseif ( ! empty( $data['undo'] ) ) {
+				$text = 'Đã hoàn tác lần khôi phục: ' . $parts . '.';
+				$more = ' Sản phẩm lại như sau ' . self::sync_time( $last ) . '.';
+			}
+			echo '<div class="notice notice-success inline"><p><strong>' . esc_html( $text ) . '</strong>' . esc_html( $more ) . '</p></div>';
 		}
-		$last = ContentSync::last_write( $data );
 		if ( $last ) {
 			$gone = array_diff( $last['done'], array_keys( $last['want'] ) );
 			echo '<p class="opl-muted">Lần ghi gần nhất: ' . Html::date( $last['at'] ) . ', ' . esc_html( self::labels( $last['done'] ) ) . '.' . ( $gone ? ' Không khôi phục được: ' . esc_html( self::labels( $gone ) ) . '.' : '' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
+	}
+
+	/**
+	 * @param array<string,mixed> $last ContentSync::last_write().
+	 */
+	private static function sync_time( array $last ): string {
+		return 'lần đồng bộ' . ( empty( $last['synced'] ) ? '' : ' lúc ' . wp_date( 'd/m/Y H:i', (int) $last['synced'] ) );
+	}
+
+	/**
+	 * What the button that puts back would bring back, shown before it is pressed.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 * @param array<string,mixed> $last  ContentSync::last_write() with want.
+	 */
+	private static function preview( array $draft, array $last, string $button ): void {
+		echo '<details class="opl-back"' . ( DraftRepository::DONE === $draft['state'] ? ' open' : '' ) . '><summary>Bấm <strong>' . esc_html( $button ) . '</strong> thì đưa trở lại:</summary>';
+		foreach ( array_intersect_key( ContentSync::PARTS, $last['want'] ) as $part => $label ) {
+			$value = $last['want'][ $part ];
+			echo '<div class="opl-strip"><span class="opl-strip__side">' . esc_html( $label ) . '</span>';
+			if ( in_array( $part, [ 'shopee_images', 'woo_images' ], true ) ) {
+				self::strip( (array) $value );
+			} else {
+				echo '<span>' . esc_html( self::said( $part, $value ) ) . '</span>';
+			}
+			echo '</div>';
+		}
+		echo '</details>';
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $list Pictures: id (file on the website) or image and url (on Shopee).
+	 */
+	private static function strip( array $list ): void {
+		echo '<ol>';
+		foreach ( $list as $entry ) {
+			$file  = (int) ( $entry['id'] ?? 0 );
+			$full  = $file ? (string) wp_get_attachment_image_url( $file, 'full' ) : (string) ( $entry['url'] ?? '' );
+			$small = $file ? (string) wp_get_attachment_image_url( $file, 'thumbnail' ) : CatalogContent::shopee_thumb( $full );
+			if ( '' !== $full ) {
+				echo '<li>';
+				CatalogContent::picture( $small, $full );
+				echo '</li>';
+			}
+		}
+		echo '<li class="opl-strip__none">' . count( $list ) . ' ảnh</li></ol>';
+	}
+
+	/**
+	 * @param mixed $value What ContentSync::last_write() keeps of this part.
+	 */
+	private static function said( string $part, $value ): string {
+		switch ( $part ) {
+			case 'shopee_video':
+				return 'không có video';
+			case 'woo_video':
+				return ShopeeVideo::playing( (array) ( $value['shown'] ?? [] ) ) ? 'có video' : 'không có video';
+			case 'shopee_text':
+				$value = $value['text'] ?? '';
+		}
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $value ) ) );
+		return '' === $text ? 'để trống' : '"' . Text::clip( $text, 160 ) . '"';
 	}
 
 	/**
@@ -55,9 +128,12 @@ final class CatalogSyncForm {
 		$last     = ContentSync::last_write( $draft['data'] );
 		$products = (array) ( $draft['data']['products'] ?? [] );
 		if ( ! empty( $last['want'] ) ) {
-			$ask = 'Đưa ' . self::labels( array_keys( $last['want'] ) ) . ' về như trước lần ghi lúc ' . wp_date( 'd/m/Y H:i', (int) $last['at'] ) . '? Phần sửa sau lúc đó sẽ mất.';
+			$parts  = self::labels( array_keys( $last['want'] ) );
+			$button = $last['undone'] ? 'Hoàn tác lần khôi phục' : 'Khôi phục như trước lần ghi này';
+			$ask    = $last['undone'] ? 'Bỏ kết quả vừa khôi phục và đưa ' . $parts . ' trở lại như sau ' . self::sync_time( $last ) . '?' : 'Đưa ' . $parts . ' về như trước ' . self::sync_time( $last ) . '? Phần sửa sau lúc đó sẽ mất.';
+			self::preview( $draft, $last, $button );
 			self::start( $draft, 'opl-inline' );
-			echo '<button type="submit" class="button button-small" name="go" value="restore" onclick="return confirm(\'' . esc_js( $ask ) . '\');">Khôi phục như trước lần ghi này</button></form>';
+			echo '<button type="submit" class="button button-small" name="go" value="restore" onclick="return confirm(\'' . esc_js( $ask ) . '\');">' . esc_html( $button ) . '</button></form>';
 		}
 		self::start( $draft, 'opl-inline' );
 		if ( count( $products ) > 1 ) {

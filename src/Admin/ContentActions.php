@@ -106,8 +106,8 @@ final class ContentActions extends FormHandler {
 		$data['undo']  = true;
 		$data['ratio'] = $last['ratio'];
 		$this->start( $drafts, $draft, $data );
-		$this->log( $draft, 'khôi phục ảnh, bài (' . self::labels( $want ) . ') của' );
-		return 'Đang khôi phục ở nền: ' . self::labels( $want ) . '.';
+		$this->log( $draft, ( $last['undone'] ? 'hoàn tác lần khôi phục' : 'khôi phục' ) . ' ảnh, bài (' . self::labels( $want ) . ') của' );
+		return ( $last['undone'] ? 'Đang hoàn tác lần khôi phục ở nền: ' : 'Đang khôi phục ở nền: ' ) . self::labels( $want ) . '.';
 	}
 
 	/**

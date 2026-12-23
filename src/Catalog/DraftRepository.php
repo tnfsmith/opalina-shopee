@@ -148,6 +148,35 @@ final class DraftRepository {
 	}
 
 	/**
+	 * all() leaves out the data, but a finished comparison that was put back should not look like one that was written.
+	 *
+	 * @param array<int|string,array<string,mixed>> $drafts Rows of all(), only those that are shown.
+	 * @return array<int|string,array<string,mixed>> The same with undone.
+	 */
+	public function with_undone( array $drafts ): array {
+		global $wpdb;
+		$ids = [];
+		foreach ( $drafts as $draft ) {
+			if ( self::SYNC === $draft['direction'] && self::DONE === $draft['state'] ) {
+				$ids[] = (int) $draft['id'];
+			}
+		}
+		if ( ! $ids ) {
+			return $drafts;
+		}
+		$undone = [];
+		$table  = Tables::name( 'catalog_drafts' );
+		$marks  = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, data FROM {$table} WHERE id IN ({$marks})", $ids ), ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			$undone[ (int) $row['id'] ] = ContentSync::undone( self::json( $row['data'] ) );
+		}
+		foreach ( $drafts as $key => $draft ) {
+			$drafts[ $key ]['undone'] = $undone[ (int) $draft['id'] ] ?? false;
+		}
+		return $drafts;
+	}
+
+	/**
 	 * The next draft with work to do, taken: whoever dies while working on it leaves the attempt counted, so a draft
 	 * that kills the process every time is not tried forever.
 	 *
