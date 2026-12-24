@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.32.0] – chờ phát hành
+## [0.32.0] – beta
 
 Kho ảnh trên Cloudflare R2: bộ ảnh trang trí được ghép sẵn, cất ngoài website, lấy ra dùng khi cần. Ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**.
 

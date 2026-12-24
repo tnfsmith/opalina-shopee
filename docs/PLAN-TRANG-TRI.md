@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành, website đang chạy, **chờ đổi thử trên shop thật** · 0.32.0 (PR #53, kho ảnh R2, mục 12) **chờ nối kho thật và duyệt phát hành**
+Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành, website đang chạy, **chờ đổi thử trên shop thật** · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, **chờ cập nhật website và nối kho thật**
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -161,6 +161,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-24 | Thêm mẫu thứ tư, riêng cho Opalina | Chủ shop |
 | 2026-12-24 | Duyệt PR #52 (gồm mẫu Vòng Ngọc) và phát hành 0.31.0 | Chủ shop |
 | 2026-12-24 | Cất các bộ ảnh ghép sẵn trên Cloudflare R2, tài khoản Cloudflare của Opalina, khi cần thì kéo về đưa lên website và Shopee | Chủ shop |
+| 2026-12-24 | Duyệt PR #53 và phát hành 0.32.0 | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
