@@ -1,6 +1,6 @@
 <?php
 /**
- * The library of styles: the four that come with the plugin (drawn once, see docs/trang-tri) and the frames the owner
+ * The library of styles: the five that come with the plugin (drawn once, see docs/trang-tri) and the frames the owner
  * uploaded. A style has one frame for every kind of picture; all sizes in a frame are in units of its w and h.
  *
  * @package OpalinaShopeeSync

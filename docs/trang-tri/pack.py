@@ -7,6 +7,7 @@ META={
  'lua':['Lụa Ngà','Quanh năm, 8/3, 20/10','Tà lụa ngà và viền vàng, ba cam kết xếp dọc bên phải ảnh.',['Tinh hoa ngọc trai','nghệ thuật chế tác','Ngọc trai biển, đá quý, bạc S925']],
  'dem':['Đêm Ngọc','Ngày đôi 9.9–12.12, Noel, năm mới','Nền xanh đêm, khung vòm viền vàng, cam kết nằm ngang phía dưới.',['Lấp lánh đêm hội','trao gửi yêu thương','Nhẫn, bông tai, mặt dây Moissanite']],
  'xuan':['Xuân Son','Tết, Valentine','Nền đỏ Garnet, mai vàng ở góc, khung vòm.',['Lộc xuân trao tay','ngọc sáng cả năm','Trang sức Garnet thiên nhiên, bạc S925']],
+ 'trang':['Nền Trắng','Quanh năm, khi cần thấy rõ sản phẩm nhất','Trang trắng, logo phía trên, món hàng to và rõ, chữ đen. Ảnh sản phẩm nền trắng được đặt trọn và liền với trang.',['Sáng trong','từng đường nét','Ngọc trai biển, đá quý, bạc S925']],
 }
 r=lambda v:(int(v) if float(v).is_integer() else round(v,2)) if isinstance(v,(int,float)) else v
 out={'v':2,'styles':{}}
@@ -15,6 +16,8 @@ for s,(name,when,about,banner) in META.items():
     for k,(w,h) in SIZE.items():
         o=j[s][k]
         kinds[k]={'w':w,'h':h,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']]}
+    if s=='trang':
+        for k in kinds: kinds[k]['white']=1 # ảnh nền trắng: đặt trọn, không cắt
     out['styles'][s]={'name':name,'when':when,'about':about,'banner':banner,'kinds':kinds}
 json.dump(out,open(sys.argv[1]+'/frames.json','w',encoding='utf8',newline='\n'),ensure_ascii=False,separators=(',',':'))
 print(len(json.dumps(out)))

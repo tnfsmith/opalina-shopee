@@ -209,7 +209,7 @@ final class CatalogDecor {
 		$frame  = $this->decor->frames->kind( $spec['style'], $spec['kind'] );
 		$photos = [];
 		foreach ( $spec['sources'] as $i => $id ) {
-			$photos[] = array_merge( [ $id, (string) wp_get_attachment_image_url( $id, $size ) ], $spec['focus'][ $i ] );
+			$photos[] = array_merge( [ $id, (string) wp_get_attachment_image_url( $id, $size ) ], $spec['focus'][ $i ], array_filter( [ $spec['white'][ $i ] ?? null ] ) );
 		}
 		$data = [
 			's' => $spec['style'],
@@ -281,7 +281,7 @@ final class CatalogDecor {
 			}
 			echo '<li><a class="opl-style' . ( $id === $current ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( $target( $id ) ) . '">';
 			if ( $row ) {
-				$photo = [ (int) $row['use'][0] ];
+				$photo = [ (int) $this->decor->lead( (string) $id, $row['use'] )[0] ];
 				$this->picture( Frames::PLAIN === $id ? [ 'id' => $photo[0] ] : [ 'deco' => $this->decor->spec( $id, $kind, $photo, $row['focus'], $row['line'], $row['name'] ) ] );
 			}
 			echo '<strong>' . esc_html( $this->decor->frames->name( $id ) ) . '</strong><small>' . esc_html( (string) $style['when'] ) . '</small>';
@@ -354,6 +354,20 @@ final class CatalogDecor {
 		if ( 'shopee' !== $choice['to'] && Frames::PLAIN !== $choice['style'] ) {
 			echo '<p class="notice notice-warning inline opl-decor__warn">Google Mua sắm không nhận ảnh có khung, logo hoặc chữ. Nếu website đang chạy Google Mua sắm thì nên chọn "Chỉ Shopee". Ảnh gốc trên website luôn được giữ trong Thư viện.</p>';
 		}
+	}
+
+	/**
+	 * The style stands on a white page, but no photo of this product does.
+	 *
+	 * @param array<string,mixed> $row DecorRows row.
+	 */
+	private function lacks_white( array $row, string $style ): bool {
+		return $row['use'] && $this->decor->wants_white( $style ) && ! $this->decor->white( (int) $this->decor->lead( $style, $row['use'] )[0] );
+	}
+
+	/** How to get the best out of a style on a white page. */
+	private static function white_tip( string $what ): void {
+		echo '<p class="notice notice-info inline opl-decor__warn">' . esc_html( $what ) . ' Muốn món hàng nằm trên nền trắng trơn thì thêm vào sản phẩm trên website một ảnh chụp nền trắng, hoặc ảnh PNG đã tách nền. Plugin tự nhận ra, đặt làm ảnh đại diện của mẫu này và không cắt mất phần nào.</p>';
 	}
 
 	/* ---------- Đổi ảnh nhiều sản phẩm ---------- */
@@ -454,6 +468,13 @@ final class CatalogDecor {
 			}
 		);
 		$this->options( $choice, [] );
+		$lack = 0;
+		foreach ( $rows as $row ) {
+			$lack += $this->lacks_white( $row, $choice['style'] ) ? 1 : 0;
+		}
+		if ( $lack ) {
+			self::white_tip( $lack . ' trên ' . count( $rows ) . ' sản phẩm chưa có ảnh nền trắng, nên ảnh đại diện vẫn thấy cảnh chụp phía sau.' );
+		}
 		echo '</div>';
 
 		echo '<div class="opl-card"><h2>2. Xem trước rồi đổi ảnh</h2>';
@@ -569,6 +590,9 @@ final class CatalogDecor {
 		if ( $row['tiny'] ) {
 			$lines[] = [ $row['tiny'] . ' ảnh quá nhỏ', 'muted', 'không dùng để trang trí' ];
 		}
+		if ( $this->lacks_white( $row, $choice['style'] ) ) {
+			$lines[] = [ 'Chưa có ảnh nền trắng', 'muted', 'ảnh đại diện vẫn thấy cảnh chụp' ];
+		}
 		if ( DecorPlan::NO_LINE === $row['line'] && Frames::PLAIN !== $choice['style'] ) {
 			$lines[] = [ 'Không viết cam kết', 'muted', 'tên và bài không nói rõ chất liệu' ];
 		}
@@ -617,6 +641,11 @@ final class CatalogDecor {
 			}
 		);
 		$this->options( $choice, [ 'item' => (string) $item_id ] );
+		if ( $this->lacks_white( $row, $choice['style'] ) ) {
+			self::white_tip( 'Sản phẩm này chưa có ảnh nền trắng.' );
+		} elseif ( $this->decor->wants_white( $choice['style'] ) ) {
+			echo '<p class="description">Mẫu này lấy ảnh nền trắng đầu tiên làm ảnh đại diện, dù ảnh đó đứng sau trong danh sách.</p>';
+		}
 		echo '</div>';
 
 		Html::form_start( 'opl_shopee_decor_item' );
@@ -677,7 +706,7 @@ final class CatalogDecor {
 			$full  = (string) wp_get_attachment_image_url( $id, 'full' );
 			echo '<li class="opl-pic' . ( $on ? '' : ' is-off' ) . '"><div class="opl-pic__image"><a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn">';
 			CatalogContent::picture( (string) wp_get_attachment_image_url( $id, 'medium' ), $full );
-			echo '</a><span class="opl-pic__role">' . esc_html( ! $on ? 'Không dùng' : ( $i ? 'Ảnh ' . ( $i + 1 ) : 'Ảnh bìa' ) ) . '</span></div>';
+			echo '</a><span class="opl-pic__role">' . esc_html( ! $on ? 'Không dùng' : ( $i ? 'Ảnh ' . ( $i + 1 ) : 'Ảnh bìa' ) ) . ( $this->decor->white( $id ) ? ' · nền trắng' : '' ) . '</span></div>';
 			echo '<div class="opl-pic__move"><button type="button" class="button button-small" data-opl-move="-1" aria-label="Đưa ảnh lên trước">←</button><input type="number" min="1" max="99" name="pos[' . (int) $id . ']" value="' . (int) ( $i + 1 ) . '" aria-label="Thứ tự của ảnh"><button type="button" class="button button-small" data-opl-move="1" aria-label="Đưa ảnh ra sau">→</button></div>';
 			echo '<label><input type="checkbox" name="on[]" value="' . (int) $id . '"' . checked( $on, true, false ) . '> Dùng ảnh này</label>';
 			self::sliders( 'focus[' . $id . ']', $id, $focus );
@@ -717,7 +746,7 @@ final class CatalogDecor {
 			echo '<option value="' . esc_attr( $line ) . '"' . selected( $row['chosen']['line'], $line, false ) . '>' . esc_html( $said( $line ) ) . '</option>';
 		}
 		echo '</select><p class="description">Sửa lời cam kết dùng chung ở <a href="' . esc_url( self::url( [ 'part' => 'library' ] ) ) . '#opl-lines">Kho mẫu</a>. Chỉ chọn cam kết đúng với món hàng này.</p></td></tr>';
-		echo '<tr><th scope="row"><label for="opl-short">Tên ngắn trên ảnh ghép</label></th><td><input type="text" class="large-text" id="opl-short" name="name" maxlength="' . (int) DecorConfig::MAX_NAME . '" value="' . esc_attr( $row['chosen']['name'] ) . '" placeholder="' . esc_attr( DecorPlan::short_name( $main['name'] ) ) . '"><p class="description">Để trống thì lấy phần đầu của tên trên website.</p></td></tr></tbody></table></div>';
+		echo '<tr><th scope="row"><label for="opl-short">Tên ngắn trên ảnh</label></th><td><input type="text" class="large-text" id="opl-short" name="name" maxlength="' . (int) DecorConfig::MAX_NAME . '" value="' . esc_attr( $row['chosen']['name'] ) . '" placeholder="' . esc_attr( DecorPlan::short_name( $main['name'] ) ) . '"><p class="description">Để trống thì lấy phần đầu của tên trên website.</p></td></tr></tbody></table></div>';
 	}
 
 	/**
@@ -748,9 +777,10 @@ final class CatalogDecor {
 			echo '<div class="opl-card"><h2>' . esc_html( $style['name'] ) . ' ' . ( $season === $id ? wp_kses_post( Html::badge( 'Hợp dịp này', 'ok' ) ) . ' ' : '' ) . wp_kses_post( Html::badge( ( $used[ $id ] ?? 0 ) . ' sản phẩm đang dùng', isset( $used[ $id ] ) ? 'info' : 'muted' ) ) . '</h2>';
 			echo '<p><strong>Dùng cho:</strong> ' . esc_html( '' !== $style['when'] ? $style['when'] : 'mọi dịp' ) . ( '' !== $style['about'] ? '. ' . esc_html( $style['about'] ) : '' ) . '</p>';
 			if ( $sample ) {
+				$use = $this->decor->lead( (string) $id, $sample['use'] );
 				echo '<div class="opl-library__pictures">';
 				foreach ( array_intersect( [ Frames::COVER, Frames::PHOTO, Frames::TRIO ], array_keys( $style['kinds'] ) ) as $kind ) {
-					$photos = Frames::TRIO === $kind ? array_pad( array_slice( $sample['use'], 0, 3 ), 3, $sample['use'][0] ) : [ $sample['use'][ Frames::PHOTO === $kind ? min( 1, count( $sample['use'] ) - 1 ) : 0 ] ];
+					$photos = Frames::TRIO === $kind ? array_pad( array_slice( $use, 0, 3 ), 3, $use[0] ) : [ $use[ Frames::PHOTO === $kind ? min( 1, count( $use ) - 1 ) : 0 ] ];
 					echo $this->preview( $this->decor->spec( $id, $kind, $photos, $sample['focus'], $sample['line'], $sample['name'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().
 				}
 				echo '</div>';

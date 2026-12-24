@@ -132,6 +132,7 @@ final class DecorPlan {
 			$all[ 'b' . $i ] = $second;
 			$all[ 'l' . $i ] = trim( $first . ' ' . $second );
 		}
+		$all['all'] = implode( ' · ', array_filter( array_intersect_key( $all, array_flip( [ 'l0', 'l1', 'l2' ] ) ) ) );
 		return [
 			array_diff( array_intersect_key( $all, array_flip( array_column( $frame['texts'], 'k' ) ) ), [ '' ] ),
 			$frame['icons'] ? array_column( $line, 0 ) : [],

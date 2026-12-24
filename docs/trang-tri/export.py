@@ -1,4 +1,5 @@
 # Xuất khung cho plugin: chụp mỗi khung trên nền trắng và nền đen vào exp/, rồi overlay.php tính phần trong suốt.
+# Chỉ xuất vài mẫu: python export.py trang
 import json,os,subprocess,sys,time
 K=os.path.dirname(os.path.abspath(__file__)).replace('\\','/'); O=K+'/exp'; os.makedirs(O,exist_ok=True)
 E='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
@@ -30,7 +31,7 @@ def sheet(name,cells,cols,scale):
     W=max(p[3]+p[5] for p in pos); H=max(p[4]+p[6] for p in pos)
     r=edge([f'--force-device-scale-factor={scale}',f'--window-size={round(W/scale)},{round(H/scale)}',f'--screenshot={out}',f'file:///{K}/_x_{name}.html'],out)
     json.dump(pos,open(f'{O}/{name}.json','w')); print(name,W,H,r)
-ST=['vong','lua','dem','xuan']; t=time.time()
+ST=['vong','lua','dem','xuan','trang']; ST=[s for s in ST if s in sys.argv] or ST; t=time.time()
 for s in ST if 'nhanh' not in sys.argv else []: sheet(s,[(s,k,f) for f in ('#fff','#000') for k in ('cover','photo','trio')],3,5/3)
 if 'nhanh' not in sys.argv: sheet('shop',[(s,'shop',f) for s in ST for f in ('#fff','#000')],2,1)
 if 'nhanh' not in sys.argv: sheet('wide',[(s,'wide',f) for s in ST for f in ('#fff','#000')],2,1.6)

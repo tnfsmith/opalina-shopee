@@ -30,6 +30,11 @@ final class PictureLook {
 
 	const PEAK_CELLS = 5;
 
+	/** Mép ảnh sáng từ mức này, không ngả màu quá WHITE_TINT và chiếm từ WHITE_EDGE quanh ảnh thì là nền trắng. */
+	const WHITE      = 240;
+	const WHITE_TINT = 8;
+	const WHITE_EDGE = 0.9;
+
 	/** Tỷ lệ rộng/cao của phần có hình được lệch tới mức này. */
 	const MAX_SHAPE = 0.06;
 
@@ -83,6 +88,53 @@ final class PictureLook {
 		ob_start();
 		imagejpeg( $small, null, 92 );
 		return base64_encode( (string) ob_get_clean() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- dữ liệu nhị phân trong cột chữ.
+	}
+
+	/**
+	 * Is it a product on a white background, and where in the picture is it?
+	 *
+	 * @param array<string,mixed> $look of().
+	 * @return array{0:float,1:float,2:float,3:float,4:int,5:float}|null Left, top, width and height of the product in percent of
+	 *         the picture, how much the background is darker than white, width / height of the picture. null = no white background.
+	 */
+	public static function white( array $look ): ?array {
+		$bytes = (string) base64_decode( (string) ( $look['thumb'] ?? '' ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- see thumb().
+		$small = '' !== $bytes ? @imagecreatefromstring( $bytes ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- dữ liệu hỏng thì trả false kèm cảnh báo.
+		if ( ! $small ) {
+			return null;
+		}
+		$w    = imagesx( $small );
+		$h    = imagesy( $small );
+		$edge = [];
+		for ( $x = 0; $x < $w; $x++ ) {
+			array_push( $edge, imagecolorat( $small, $x, 0 ), imagecolorat( $small, $x, $h - 1 ) );
+		}
+		for ( $y = 0; $y < $h; $y++ ) {
+			array_push( $edge, imagecolorat( $small, 0, $y ), imagecolorat( $small, $w - 1, $y ) );
+		}
+		$light = [];
+		foreach ( $edge as $colour ) {
+			$parts = [ $colour >> 16 & 255, $colour >> 8 & 255, $colour & 255 ];
+			if ( min( $parts ) >= self::WHITE && max( $parts ) - min( $parts ) <= self::WHITE_TINT ) {
+				$light[] = min( $parts );
+			}
+		}
+		if ( count( $light ) < self::WHITE_EDGE * count( $edge ) ) {
+			return null;
+		}
+		sort( $light );
+		[ $left, $top, $right, $bottom ] = self::inside( $small, $w, $h );
+
+		$left = max( 0, $left - 1 );
+		$top  = max( 0, $top - 1 );
+		return [
+			round( 100 * $left / $w, 2 ),
+			round( 100 * $top / $h, 2 ),
+			round( 100 * ( min( $w, $right + 2 ) - $left ) / $w, 2 ),
+			round( 100 * ( min( $h, $bottom + 2 ) - $top ) / $h, 2 ),
+			255 - $light[ intdiv( count( $light ), 2 ) ],
+			round( $look['w'] / $look['h'], 4 ),
+		];
 	}
 
 	/**

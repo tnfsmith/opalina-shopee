@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành, **chờ cập nhật website** · **chờ đổi thử trên shop thật**
+Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, **chờ cập nhật website** · **chờ đổi thử trên shop thật**
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -13,6 +13,7 @@ Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SET
 5. Duyệt mẫu xong mới viết hoàn chỉnh.
 6. Ghi đủ thông tin vào repo để agent khác đọc được tiến độ và phối hợp.
 7. Thêm một mẫu riêng cho Opalina, thật đặc biệt, tinh tế, đơn giản. Tổng cộng **bốn mẫu**.
+8. Thêm mẫu ảnh bìa nền trắng: thấy rõ sản phẩm, chữ đen, logo phía trên (0.34.0). Tổng cộng **năm mẫu**.
 
 ## 2. Đã kiểm chứng
 
@@ -40,9 +41,9 @@ Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SET
 - Kích thước banner quay vòng: các nguồn ghi khác nhau. Plugin xuất 1920 × 960, phải thử trên trang Trang Trí Shop.
 - **Chưa ghi thử lên shop thật.** Lần đầu nên đổi một sản phẩm bán chậm.
 
-## 3. Bốn mẫu
+## 3. Năm mẫu
 
-Xem: mở `docs/trang-tri/xem-mau/index.html`.
+Xem: mở `docs/trang-tri/xem-mau/index.html` (bốn mẫu đầu), hoặc **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** (đủ năm).
 
 | Mẫu | Mã | Dịp | Ảnh đại diện | Màu chính | Trạng thái |
 |---|---|---|---|---|---|
@@ -50,6 +51,7 @@ Xem: mở `docs/trang-tri/xem-mau/index.html`.
 | Lụa Ngà | `lua` | Quanh năm, 8/3, 20/10 | Ảnh gần tràn viền, tà lụa ôm logo phía trên, thẻ cam kết bên phải | Ngà, vàng, nâu | Đã duyệt |
 | Đêm Ngọc | `dem` | Ngày đôi 9.9–12.12, Noel, năm mới | Khung cong, logo trên, cam kết nằm ngang dưới | Xanh đêm, vàng | Đã duyệt |
 | Xuân Son | `xuan` | Tết, Valentine | Khung vòm, mai vàng ở góc, logo và cam kết ở dưới | Đỏ Garnet, vàng | Đã duyệt |
+| Nền Trắng | `trang` | Quanh năm, khi cần thấy rõ sản phẩm nhất | Trang trắng, logo trên cùng, món hàng to, tên và cam kết chữ đen ở dưới. Ảnh nền trắng được đặt trọn (mục 14) | Trắng, đen | Làm theo yêu cầu của chủ shop |
 
 Mỗi mẫu có năm loại ảnh:
 
@@ -77,7 +79,7 @@ Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`Deco
 **Shopee Sync → Ghép 2 sàn → tab Trang trí**, bốn phần:
 
 1. **Đổi ảnh sản phẩm.** Chọn mẫu, chọn ghi vào Shopee, website hay cả hai. Bảng cho thấy ảnh đang có và ảnh sau khi đổi của từng sản phẩm, 20 dòng mỗi trang, có ID và liên kết. Một nút đổi hết, một nút đổi các dòng đã đánh dấu, một nút đưa về ảnh trước khi trang trí. **Chỉnh ảnh** mở riêng một sản phẩm: chọn ảnh, thứ tự, canh ảnh trong khung, lời cam kết, tên ngắn.
-2. **Kho mẫu.** Bốn mẫu có sẵn, khung PNG tự tải lên (dùng cho ảnh đại diện), sửa lời cam kết.
+2. **Kho mẫu.** Năm mẫu có sẵn, khung PNG tự tải lên (dùng cho ảnh đại diện), sửa lời cam kết.
 3. **Ảnh bìa gian hàng.** Chọn mẫu và ảnh, canh, sửa lời, tải về, có liên kết mở trang Trang Trí Shop bản di động và máy tính. Bước tải lên Shopee làm bằng tay vì không có API.
 4. **Kho ảnh R2** (0.32.0). Nối kho, chọn mẫu muốn có sẵn, xem từng bộ. Chi tiết ở mục 12.
 
@@ -149,6 +151,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T16 | Kiểm tra 0.32.0 trên website thật (chỉ đọc), đo chất lượng ảnh | Claude Code | ✅ 2026-12-24 | Chạy đúng, không lỗi. Ảnh chưa nét nhất: số đo ở mục 13 |
 | T17 | Ảnh nét nhất, dưới 2 MB (0.33.0, nhánh `feat/0.33.0-anh-net`) | Claude Code | ✅ PR #54 | `PictureTest`, `ColoursTest`, `ComposerTest`, `tests/smoke/decor.php`; ghép thử bốn ảnh thật của shop: 2000 × 2000, 0,8–1,1 MB |
 | T18 | Sau khi website chạy 0.33.0: xem kho tự ghép lại, đo ảnh thật | Agent | ⬜ | |
+| T19 | Mẫu Nền Trắng, nhận ra ảnh nền trắng (0.34.0, nhánh `feat/0.34.0-nen-trang`) | Claude Code | ✅ PR #55 | `PictureTest`, `ComposerTest`, `DecorPlanTest`, `tests/smoke/decor.php`; ghép thử ảnh thật có cảnh, ảnh nền gần trắng, ảnh PNG tách nền |
+| T20 | Thêm ảnh nền trắng hoặc ảnh tách nền cho sản phẩm muốn dùng mẫu Nền Trắng | Chủ shop | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
@@ -181,6 +185,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-24, Claude Code:** chủ shop duyệt, gộp PR #52, phát hành 0.31.0.
 - **2026-12-24, Claude Code:** website chạy 0.31.0, kiểm tra xong T12. Thấy ảnh khung cũ chỉ có trên Shopee vẫn nằm cuối bài sau khi đổi mẫu, nên thêm lựa chọn giữ hay bỏ. Viết T13.
 - **2026-12-24, Claude Code:** website chạy 0.32.0, kho R2 thật nối được, xong T16. Đo ảnh thấy chưa nét nhất, viết T17. Chưa ghi gì lên Shopee.
+- **2026-12-24, Claude Code:** chủ shop duyệt, gộp PR #54, phát hành 0.33.0. Viết xong T19. Chưa ghi gì lên Shopee.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -226,3 +231,23 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 4. `Picture::jpeg()` thử từ mức 98 xuống, lấy mức đầu tiên dưới 2.000.000 byte. Nén bằng ImageMagick (đủ màu 4:4:4 từ mức 90); máy chủ không có thì GD làm, chỉ còn 4:2:0.
 5. Bản cho website đi qua `Picture::lighter()`: cùng cỡ, mức 90.
 6. `Composer::MADE` nằm trong mã nhận biết ảnh. Tăng số này thì kho R2 tự ghép lại ở nền.
+
+## 14. Mẫu Nền Trắng (0.34.0)
+
+**Chủ shop yêu cầu (2026-12-24):** ảnh bìa để nền trắng, thể hiện rõ sản phẩm, chữ đen, logo phía trên. Kèm hai ảnh tham khảo của shop trang sức khác, không đưa vào repo.
+
+**Cân nhắc khi làm theo**
+
+| Trong ảnh tham khảo | Ở Opalina |
+|---|---|
+| Món hàng trên nền trắng trơn | 104 ảnh trên website đều chụp có cảnh, chưa có ảnh nền trắng nào. Mẫu dùng được cả hai: ảnh có cảnh nằm gọn trên trang trắng, ảnh nền trắng thì liền với trang |
+| Nhãn "Shopee Mall" cạnh logo | Không vẽ. Đó là nhãn của Shopee, sàn tự gắn |
+| Chữ "kim cương nhân tạo" | Không dùng. Lời cam kết ghi đúng tên đá: Moissanite kiểm định GRA |
+| Dây chuyền chạy ra mép trên | Mờ dần ở mép trên, không bị cắt ngang dưới logo |
+
+**Cách làm**
+
+1. `PictureLook::white()` xem viền ảnh thu nhỏ đã có sẵn trong bảng `pictures`: từ 90% viền sáng từ 240 và không ngả màu thì là ảnh nền trắng. Trả về chỗ của món hàng trong ảnh và nền còn thiếu bao nhiêu thì trắng hẳn. Không tải hay đọc lại ảnh nào.
+2. `DecorRows::lead()`: với mẫu có `white` trong `frames.json`, ảnh nền trắng đầu tiên đứng đầu. Thứ tự trên website không đổi.
+3. `Composer::place()` đặt trọn món hàng vào 96% chỗ đặt ảnh thay vì cắt cho đầy. Thanh Ngang, Dọc, Phóng vẫn dùng được. `assets/decor.js` tính giống hệt.
+4. Chỉ ảnh của mẫu này có thêm khóa `white`, nên mã nhận biết của ảnh bốn mẫu cũ không đổi, kho R2 không phải làm lại.

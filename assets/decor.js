@@ -3,6 +3,7 @@
  *
  * <span data-opl-deco='{"s":"vong","k":"cover","p":[[id,url,x,y,zoom]],"t":{"name":"…"},"i":["gem"]}'>
  * The same numbers as src/Catalog/Decor/Composer.php: photo behind, frame on top, then icons and words.
+ * A sixth value of a photo is PictureLook::white(): a product on white, shown whole.
  */
 ( function () {
 	'use strict';
@@ -14,6 +15,8 @@
 	var data = JSON.parse( source.textContent );
 	var NS = 'http://www.w3.org/2000/svg';
 	var SMALLEST = 0.62; // Composer::SMALLEST.
+	var ROOM = 0.96; // Composer::ROOM.
+	var FADE = 0.1; // Composer::FADE.
 	var MARK = 96; // Cạnh một ô trong icons.webp, hình vẽ chiếm 88.
 
 	function svg( name, attrs, parent ) {
@@ -25,8 +28,36 @@
 		return node;
 	}
 
+	/** Composer::place(): all of the product, on the white of the page. */
+	function whole( node, slot, white, focus ) {
+		var wide = white[ 2 ] * white[ 5 ];
+		var high = white[ 3 ];
+		var scale = ROOM * Math.min( slot.w / wide, slot.h / high ) * focus[ 2 ];
+		var from = function ( start, part ) {
+			return part < 100 ? 100 * start / ( 100 - part ) + '%' : '0%';
+		};
+		var style = node.style;
+		style.right = 'auto';
+		style.bottom = 'auto';
+		style.width = 100 * wide * scale / slot.w + '%';
+		style.height = 100 * high * scale / slot.h + '%';
+		style.left = ( slot.w - wide * scale ) * focus[ 0 ] / slot.w + '%';
+		style.top = ( slot.h - high * scale ) * focus[ 1 ] / slot.h + '%';
+		style.backgroundSize = 10000 / white[ 2 ] + '% ' + 10000 / white[ 3 ] + '%';
+		style.backgroundPosition = from( white[ 0 ], white[ 2 ] ) + ' ' + from( white[ 1 ], white[ 3 ] );
+		style.filter = white[ 4 ] ? 'brightness(' + 255 / ( 255 - white[ 4 ] ) + ')' : '';
+		if ( white[ 1 ] <= 0 ) {
+			style.webkitMaskImage = 'linear-gradient(transparent,#000 ' + 100 * FADE + '%)';
+			style.maskImage = style.webkitMaskImage;
+		}
+	}
+
 	/** Move and zoom a photo inside its window. */
 	function aim( node, focus ) {
+		if ( node.oplWhite ) {
+			whole( node, node.oplSlot, node.oplWhite, focus );
+			return;
+		}
 		var at = focus[ 0 ] + '% ' + focus[ 1 ] + '%';
 		node.style.backgroundPosition = at;
 		node.style.objectPosition = at;
@@ -70,7 +101,9 @@
 			var inner = document.createElement( 'span' );
 			inner.setAttribute( 'data-opl-photo', photo[ 0 ] );
 			inner.style.backgroundImage = 'url("' + String( photo[ 1 ] ).replace( /["\\\n]/g, encodeURIComponent ) + '")';
-			aim( inner, photo.slice( 2 ) );
+			inner.oplSlot = slot;
+			inner.oplWhite = photo[ 5 ];
+			aim( inner, photo.slice( 2, 5 ) );
 			hole.appendChild( inner );
 			box.appendChild( hole );
 		} );

@@ -38,7 +38,8 @@ function opl_smoke_photo( string $name, int $width, int $height = 0, string $typ
 	$height = $height ? $height : $width;
 	$seed   = array_values( unpack( 'C*', md5( $name, true ) . md5( 'hai' . $name, true ) ) );
 	$canvas = imagecreatetruecolor( $width, $height );
-	imagefilledrectangle( $canvas, 0, 0, $width, $height, imagecolorallocate( $canvas, 244, 241, 236 ) );
+	$back   = 0 === strpos( $name, 'trang' ) ? [ 252, 252, 252 ] : [ 244, 241, 236 ];
+	imagefilledrectangle( $canvas, 0, 0, $width, $height, imagecolorallocate( $canvas, $back[0], $back[1], $back[2] ) );
 	$side = min( $width, $height );
 	for ( $i = 0; $i < 25; $i += 5 ) {
 		$x = (int) ( $width / 2 + ( $seed[ $i ] / 255 - 0.5 ) * 0.5 * $side );

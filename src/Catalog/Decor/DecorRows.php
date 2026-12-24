@@ -11,6 +11,7 @@ namespace Opalina\ShopeeSync\Catalog\Decor;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Catalog\PictureLook;
 use Opalina\ShopeeSync\Catalog\PictureLooks;
 use Opalina\ShopeeSync\Catalog\ShopLimits;
 use Opalina\ShopeeSync\Catalog\Text;
@@ -38,6 +39,9 @@ final class DecorRows {
 	/** @var Frames */
 	public $frames;
 
+	/** @var array<int,array<int,float|int>|null> Photo => PictureLook::white(). */
+	private $white = [];
+
 	public function __construct( int $shop_id, Settings $settings ) {
 		$this->shop_id  = $shop_id;
 		$this->settings = $settings;
@@ -55,7 +59,45 @@ final class DecorRows {
 		foreach ( ( new ContentCompare( $this->shop_id ) )->states() as $id => $row ) {
 			$out[ $id ] = $this->row( $row );
 		}
+		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
 		return $out;
+	}
+
+	/** @param int[] $photos Photos of the website. */
+	private function look( array $photos ): void {
+		$photos = array_diff( $photos, array_keys( $this->white ) );
+		$looks  = $photos ? ( new PictureLooks() )->woo( $photos ) : [];
+		foreach ( $photos as $id ) {
+			$this->white[ $id ] = empty( $looks[ $id ] ) ? null : PictureLook::white( $looks[ $id ] );
+		}
+	}
+
+	/**
+	 * @return array<int,float|int>|null PictureLook::white().
+	 */
+	public function white( int $photo ): ?array {
+		$this->look( [ $photo ] );
+		return $this->white[ $photo ] ?? null;
+	}
+
+	/** Does this style stand on a white page, so that a photo on white shows the product best? */
+	public function wants_white( string $style ): bool {
+		return ! empty( ( (array) $this->frames->kind( $style, Frames::COVER ) )['white'] );
+	}
+
+	/**
+	 * The photos in the order this style uses them: on a white page the first photo on white leads.
+	 *
+	 * @param int[] $photos Photos in the order of the product.
+	 * @return int[]
+	 */
+	public function lead( string $style, array $photos ): array {
+		foreach ( $this->wants_white( $style ) ? $photos : [] as $id ) {
+			if ( $this->white( $id ) ) {
+				return array_values( array_unique( array_merge( [ $id ], $photos ) ) );
+			}
+		}
+		return $photos;
 	}
 
 	/**
@@ -167,7 +209,8 @@ final class DecorRows {
 	 * @param int[]                                         $sources Photos.
 	 * @param array<int,array{0:float,1:float,2:float}> $focus   Photo => centre and zoom.
 	 * @param string[]                                      $banner  Words of a banner.
-	 * @return array{key:string,style:string,kind:string,sources:int[],focus:array<int,array{0:float,1:float,2:float}>,texts:array<string,string>,icons:string[]}
+	 * @return array{key:string,style:string,kind:string,sources:int[],focus:array<int,array{0:float,1:float,2:float}>,texts:array<string,string>,icons:string[],white?:array<int,array<int,float|int>>}
+	 *         white = white() of the photos that are shown whole, by their place in sources.
 	 */
 	public function spec( string $style, string $kind, array $sources, array $focus, string $line, string $name, array $banner = [] ): array {
 		$frame             = (array) $this->frames->kind( $style, $kind );
@@ -186,6 +229,10 @@ final class DecorRows {
 			'texts'   => $texts,
 			'icons'   => $icons,
 		];
+		$white             = empty( $frame['white'] ) ? [] : array_filter( array_map( [ $this, 'white' ], $spec['sources'] ) );
+		if ( $white ) {
+			$spec['white'] = $white;
+		}
 		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style ), array_map( [ PictureLooks::class, 'stamp' ], $spec['sources'] ) ] ) ) ] + $spec;
 	}
 
@@ -208,7 +255,7 @@ final class DecorRows {
 	 */
 	private function entries( array $row, string $style, array $wish, array $photos, int $max ): array {
 		$out = [];
-		foreach ( DecorPlan::arrange( $photos, $this->kinds( $style, $row['line'] ), $wish, $max ) as $step ) {
+		foreach ( DecorPlan::arrange( $this->lead( $style, $photos ), $this->kinds( $style, $row['line'] ), $wish, $max ) as $step ) {
 			$out[] = Frames::CLEAN === $step['kind'] ? [ 'id' => $step['sources'][0] ] : [ 'deco' => $this->spec( $style, $step['kind'], $step['sources'], $row['focus'], $row['line'], $row['name'] ) ];
 		}
 		return $out;

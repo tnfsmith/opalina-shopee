@@ -251,4 +251,27 @@ final class PictureTest extends TestCase {
 		$this->assertTrue( PictureLook::clash( $own, PictureLook::of( self::jpeg( self::draw( 1200, 1200, [ 30, 30, 34 ], [ 20, 200, 90 ], 1 ) ) ) ) );
 		$this->assertNull( PictureLook::of( 'không phải ảnh' ) );
 	}
+
+	public function test_a_product_on_white_is_found(): void {
+		$white = static function ( string $bytes ): ?array {
+			return PictureLook::white( (array) PictureLook::of( $bytes ) );
+		};
+		$box   = (array) $white( self::jpeg( self::draw( 1500, 1200, [ 250, 250, 250 ] ) ) );
+		foreach ( [ 22, 15, 56, 70, 5, 1.25 ] as $i => $about ) {
+			$this->assertEqualsWithDelta( $about, $box[ $i ], $i < 4 ? 5 : 1.01, 'số ' . $i );
+			$this->assertTrue( $i > 1 || $box[ $i ] <= $about, 'Không cắt mất mép món hàng.' );
+		}
+		$chain = self::draw( 1200, 1200, [ 255, 255, 255 ] );
+		imagefilledrectangle( $chain, 590, 0, 610, 400, imagecolorallocate( $chain, 120, 120, 128 ) );
+		$this->assertSame( 0.0, (float) ( (array) $white( self::jpeg( $chain ) ) )[1], 'Dây chuyền chạm mép trên vẫn là ảnh nền trắng.' );
+
+		$cut = self::draw( 1000, 1000, [ 255, 255, 255 ] );
+		imagecolortransparent( $cut, imagecolorallocate( $cut, 255, 255, 255 ) );
+		$this->assertSame( 0, ( (array) $white( self::png( $cut ) ) )[4], 'Ảnh PNG đã tách nền.' );
+
+		foreach ( [ [ 240, 236, 230 ], [ 255, 250, 240 ], [ 225, 225, 225 ], [ 30, 30, 34 ] ] as $back ) {
+			$this->assertNull( $white( self::jpeg( self::draw( 1200, 1200, $back ) ) ), implode( ',', $back ) );
+		}
+		$this->assertNull( PictureLook::white( [] ) );
+	}
 }
