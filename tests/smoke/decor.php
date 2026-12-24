@@ -286,11 +286,11 @@ opl_smoke_page( $page, $mine );
 
 /* Ảnh gốc lớn: WordPress thu nhỏ và nén lại, plugin vẫn lấy tệp đã tải lên. */
 
-$large  = opl_smoke_picture( 'anh-lon-scaled.jpeg', 1000 );
-$folder = dirname( get_attached_file( $large ) );
-file_put_contents( $folder . '/anh-lon.jpeg', opl_smoke_photo( 'anh-lon', 2600, 3000, 'jpeg' ) );
-wp_update_attachment_metadata( $large, [ 'original_image' => 'anh-lon.jpeg' ] + wp_get_attachment_metadata( $large ) );
-opl_smoke_is( 'anh-lon.jpeg', basename( Picture::source( $large ) ), 'Dùng ảnh gốc, không dùng bản thu nhỏ' );
+$large = opl_smoke_picture( 'anh-lon.jpeg', 2600, 3000 );
+add_filter( 'intermediate_image_sizes_advanced', '__return_empty_array' );
+wp_update_attachment_metadata( $large, wp_generate_attachment_metadata( $large, get_attached_file( $large ) ) );
+remove_filter( 'intermediate_image_sizes_advanced', '__return_empty_array' );
+opl_smoke_is( [ 'anh-lon-scaled.jpeg', 'anh-lon.jpeg' ], [ basename( get_attached_file( $large ) ), basename( Picture::source( $large ) ) ], 'Dùng ảnh gốc, không dùng bản thu nhỏ' );
 [ $bytes, $mime ] = Picture::for_shopee( $large );
 opl_smoke_is( [ 2000, 2000, 'image/jpeg', true ], [ getimagesizefromstring( $bytes )[0], getimagesizefromstring( $bytes )[1], $mime, strlen( $bytes ) <= Picture::MAX_BYTES ], 'Ảnh không khung gửi lên cũng lấy từ ảnh gốc' );
 wp_delete_attachment( $large, true );

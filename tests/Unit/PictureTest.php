@@ -157,6 +157,12 @@ final class PictureTest extends TestCase {
 		$picture = self::draw( 2000, 2000 );
 		$line    = imagecolorallocate( $picture, 210, 30, 40 );
 		imageline( $picture, 100, 101, 1900, 101, $line );
+		mt_srand( 7 ); // Vân đá, ánh bạc: ảnh trơn thì mức nén nào cũng nặng như nhau.
+		for ( $i = 0; $i < 4000; $i++ ) {
+			$x = mt_rand( 0, 1990 );
+			$y = mt_rand( 300, 1990 );
+			imagefilledrectangle( $picture, $x, $y, $x + mt_rand( 2, 9 ), $y + mt_rand( 2, 9 ), imagecolorallocate( $picture, mt_rand( 120, 250 ), mt_rand( 120, 250 ), mt_rand( 120, 250 ) ) );
+		}
 		$best = Picture::jpeg( $picture );
 		$this->assertSame( [ 2000, 2000, IMAGETYPE_JPEG ], array_slice( getimagesizefromstring( $best ), 0, 3 ) );
 		$this->assertColour( [ 240, 236, 230 ], self::colour( $best, 20, 20 ) );
@@ -166,6 +172,7 @@ final class PictureTest extends TestCase {
 		} else {
 			$this->assertSame( self::jpeg( $picture, 98 ), $best );
 		}
+		$this->assertLessThanOrEqual( Picture::MAX_BYTES, strlen( $best ) );
 		$light = Picture::lighter( $best );
 		$this->assertLessThan( strlen( $best ), strlen( $light ), 'Bản cho website nhẹ hơn.' );
 		$this->assertSame( [ 2000, 2000 ], array_slice( getimagesizefromstring( $light ), 0, 2 ), 'Vẫn đủ cỡ.' );

@@ -50,7 +50,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-          extensions: ${{ matrix.php == '8.3' && 'gd, imagick' || 'gd' }}
+          extensions: ${{ matrix.php == '8.3' && 'gd, imagick' || 'gd, :imagick' }} # Hai cách nén ảnh: có và không có ImageMagick.
       - uses: ramsey/composer-install@v3
       - name: Folder for the sample Excel files
         run: mkdir -p "$RUNNER_TEMP/xlsx-samples"
