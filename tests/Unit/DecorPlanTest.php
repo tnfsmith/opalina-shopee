@@ -99,6 +99,9 @@ final class DecorPlanTest extends TestCase {
 		[ $texts, $icons ] = DecorPlan::words( (array) $frames->kind( 'lua', 'trio' ), $lines['moi'], 'Nhẫn Sao Mai' );
 		$this->assertSame( [ 'gem', 'cert', 'shield' ], $icons );
 		$this->assertSame( [ 'Nhẫn Sao Mai', 'Moissanite', 'kiểm định GRA' ], [ $texts['name'], $texts['a1'], $texts['b1'] ] );
+		$white = (array) $frames->kind( 'trang', 'cover' );
+		$this->assertSame( [ [ 'name' => 'Nhẫn Sao Mai', 'all' => 'Bạc S925 cao cấp · Moissanite kiểm định GRA · Bảo hành 12 tháng' ], [] ], DecorPlan::words( $white, $lines['moi'], 'Nhẫn Sao Mai' ), 'Cả ba cam kết nằm trên một dòng.' );
+		$this->assertSame( 'Nhẫn', implode( '', DecorPlan::words( $white, [], 'Nhẫn' )[0] ), 'Không rõ chất liệu thì chỉ có tên.' );
 		$this->assertSame( [ [], [] ], DecorPlan::words( (array) $frames->kind( 'lua', 'photo' ), $lines['moi'], 'Nhẫn' ), 'Khung mỏng không có chữ.' );
 		$this->assertSame( [ 'h1' => 'Một', 'sub' => 'ba' ], DecorPlan::words( (array) $frames->kind( 'dem', 'wide' ), [], '', [ 'Một', '', 'ba' ] )[0] );
 		$this->assertSame( 'Mặt Dây Garnet 4 Li', DecorPlan::short_name( 'Mặt Dây Garnet 4 Li (Kèm hộp) – Bạc S925 Xi Bạch Kim' ) );
@@ -173,7 +176,7 @@ final class DecorPlanTest extends TestCase {
 
 	public function test_every_style_is_complete(): void {
 		$frames = new Frames();
-		$this->assertSame( [ 'vong', 'lua', 'dem', 'xuan' ], array_keys( $frames->styles() ) );
+		$this->assertSame( [ 'vong', 'lua', 'dem', 'xuan', 'trang' ], array_keys( $frames->styles() ) );
 		foreach ( $frames->styles() as $id => $style ) {
 			$this->assertNotSame( '', $style['name'] . $style['when'], $id );
 			$this->assertCount( 3, $style['banner'], $id );
@@ -189,6 +192,7 @@ final class DecorPlanTest extends TestCase {
 					$this->assertFileExists( Frames::icons( $id ) );
 				}
 			}
+			$this->assertSame( 'trang' === $id ? 5 : 0, count( array_filter( array_column( $style['kinds'], 'white' ) ) ), $id . ': chỉ trang trắng mới đặt trọn ảnh nền trắng' );
 			$cover = $style['kinds']['cover']['photos'][0];
 			$this->assertGreaterThanOrEqual( 0.4, $cover['w'] * $cover['h'] / 1440000, $id . ': Shopee muốn sản phẩm chiếm từ 40% ảnh' );
 		}

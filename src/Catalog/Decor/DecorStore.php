@@ -193,7 +193,7 @@ final class DecorStore {
 		wp_raise_memory_limit( 'image' );
 		$photos = [];
 		foreach ( $spec['sources'] as $i => $id ) {
-			$photos[] = array_merge( [ self::bytes( (int) $id ) ], DecorPlan::focus( $spec['focus'][ $i ] ?? [] ) );
+			$photos[] = array_merge( [ self::bytes( (int) $id ) ], DecorPlan::focus( $spec['focus'][ $i ] ?? [] ), array_filter( [ $spec['white'][ $i ] ?? null ] ) );
 		}
 		return Composer::draw( $frame, $frames->overlay( (string) $spec['style'], (string) $spec['kind'] ), Frames::icons( (string) $spec['style'] ), $photos, $spec['texts'], $spec['icons'] );
 	}

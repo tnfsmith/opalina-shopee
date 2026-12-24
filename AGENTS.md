@@ -19,11 +19,12 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 
 | Việc | Nhánh | Trạng thái (2026-12-24) | Chi tiết |
 |---|---|---|---|
-| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành. **Chờ đổi thử một sản phẩm bán chậm, nên đợi 0.33.0** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
+| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành. **Chờ đổi thử một sản phẩm bán chậm, nên đợi 0.34.0** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
 | 0.32.0: kho ảnh trang trí trên Cloudflare R2, chọn giữ hay bỏ ảnh cũ | Đã gộp, PR #53 | Đã phát hành, website đang chạy, kho thật đã nối, đã kiểm tra bằng cách đọc trang | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 12 |
-| 0.33.0: ảnh trang trí nét nhất, dưới 2 MB | Đã gộp, PR #54 | Đã phát hành. **Chờ chủ shop cập nhật website** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 13 |
+| 0.33.0: ảnh trang trí nét nhất, dưới 2 MB | Đã gộp, PR #54 | Đã phát hành | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 13 |
+| 0.34.0: mẫu trang trí thứ năm, Nền Trắng | Đã gộp, PR #55 | Đã phát hành. **Chờ chủ shop cập nhật website** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 14 |
 
-Bản mới nhất đã phát hành: 0.33.0.
+Bản mới nhất đã phát hành: 0.34.0.
 
 ## 3. Luật không được phá
 

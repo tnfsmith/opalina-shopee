@@ -561,6 +561,14 @@ Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba g
 
 **Lời cam kết** lấy theo loại đá trong tên sản phẩm và chỉ viết điều mà tên hoặc bài có nói. Sửa ở phần **Kho mẫu**. Đặt sẵn: Moissanite ghi "kiểm định GRA", đá quý thiên nhiên ghi "Kiểm định GRA theo yêu cầu".
 
+**Mẫu Nền Trắng (từ 0.34.0):** trang trắng, logo phía trên, món hàng to và rõ, chữ đen. Đẹp nhất khi sản phẩm có ảnh chụp nền trắng hoặc ảnh đã tách nền:
+
+1. Tách nền: trên iPhone, giữ tay vào món hàng trong ảnh rồi bấm **Chia sẻ → Lưu hình ảnh**; hoặc dùng công cụ xóa nền của Canva, tải về dạng PNG. Nên dùng ảnh từ 2000 px, thấy trọn món hàng.
+2. Mở sản phẩm trên website, thêm ảnh đó vào thư viện ảnh của sản phẩm, đứng ở đâu cũng được, rồi lưu.
+3. Chờ ít phút, mở lại tab Trang trí. Plugin tự nhận ra, dùng làm ảnh đại diện của mẫu này và không cắt mất phần nào.
+
+Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền trắng**, ảnh đại diện là ảnh chụp có cảnh đặt trên trang trắng. Ảnh thêm vào sản phẩm cũng hiện trên trang bán hàng của website.
+
 **Thêm khung riêng:** ở **Kho mẫu**, tải tệp PNG nền trong, vuông, nên 2000×2000 px (ít nhất 1200×1200), chỗ đặt ảnh để trong suốt và chiếm từ 40% ảnh. Khung riêng dùng cho ảnh đại diện.
 
 **Chất lượng ảnh (từ 0.33.0):** ảnh có khung là 2000×2000 px, ghép từ ảnh gốc đã tải lên website, luôn dưới 2 MB. Đừng xóa ảnh gốc trong thư mục tải lên và đừng để công cụ dọn dẹp xóa chúng. Nên tải ảnh chụp cạnh ngắn từ 2000 px trở lên. Máy chủ có ImageMagick thì viền vàng và viên đá nhỏ giữ màu tốt hơn.
@@ -596,7 +604,7 @@ Sau đó chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**.
 | Cả kho về `0/8 ảnh` sau khi cập nhật plugin | Bản mới ghép ảnh nét hơn nên làm lại cả kho. Tự chạy ở nền, không cần bấm gì |
 | Sản phẩm không có trong bảng | Thuộc loại **Phải xem riêng**. Mở ra chọn ảnh rồi lưu |
 
-Chi phí: Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản, và không tính tiền tải ra. Bốn mẫu của toàn bộ sản phẩm hiện có dưới 0,5 GB.
+Chi phí: Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản, và không tính tiền tải ra. Năm mẫu của toàn bộ sản phẩm hiện có dưới 0,6 GB.
 
 Trong kho, ảnh nằm theo thư mục đọc được: `san-pham/<ID Shopee>-<tên>/<mẫu>/dai-dien-….jpg`. Plugin không xóa gì trong kho.
 

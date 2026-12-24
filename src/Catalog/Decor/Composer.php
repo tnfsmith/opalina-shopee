@@ -25,6 +25,12 @@ final class Composer {
 	/** Ảnh nằm quá mép khung một chút, để không hở viền trắng. */
 	const BLEED = 2;
 
+	/** Món hàng chụp nền trắng chiếm chừng này chỗ đặt ảnh, để không chạm mép. */
+	const ROOM = 0.96;
+
+	/** Dây chuyền bị cắt ở mép trên của ảnh nền trắng: mờ dần trong chừng này chiều cao. */
+	const FADE = 0.1;
+
 	/** Vùng trong suốt nhỏ hơn mức này thì sản phẩm chiếm dưới 40% ảnh, trái quy định của Shopee. */
 	const LEAST_WINDOW = 0.4;
 
@@ -46,7 +52,7 @@ final class Composer {
 	 * @param array<string,mixed>                             $frame   Frames::kind().
 	 * @param string                                          $overlay File of the frame.
 	 * @param string                                          $icons   File with the row of icons.
-	 * @param array<int,array{0:string,1:float,2:float,3:float}> $photos  Bytes, focus left to right and top to bottom (0–100), how much closer (1 = whole photo).
+	 * @param array<int,array{0:string,1:float,2:float,3:float,4?:array<int,float|int>}> $photos  Bytes, focus left to right and top to bottom (0–100), how much closer (1 = whole photo); PictureLook::white() when the product has to be seen whole.
 	 * @param array<string,string>                            $texts   Key in the frame => words.
 	 * @param string[]                                        $marks   Names of the icons, in the order of the frame.
 	 * @return string JPG.
@@ -134,9 +140,49 @@ final class Composer {
 	}
 
 	/**
-	 * @param resource                                $canvas Picture.
-	 * @param array<string,mixed>                     $slot   x, y, w, h; round = a circle.
-	 * @param array{0:string,1:float,2:float,3:float} $photo  See draw().
+	 * Where a product on white goes, so that all of it is seen. The numbers for the focus mean the same as in crop().
+	 *
+	 * @return array{0:float,1:float,2:float,3:float} Left, top, width, height in the window; more than the window when zoomed.
+	 */
+	public static function place( float $width, float $height, float $slot_width, float $slot_height, float $x, float $y, float $zoom ): array {
+		$scale = self::ROOM * min( $slot_width / $width, $slot_height / $height ) * max( 1.0, $zoom );
+		return [ ( $slot_width - $width * $scale ) * $x / 100, ( $slot_height - $height * $scale ) * $y / 100, $width * $scale, $height * $scale ];
+	}
+
+	/**
+	 * @param resource                                                        $window  White, as large as the window.
+	 * @param resource                                                        $picture Photo on a white background.
+	 * @param array{0:string,1:float,2:float,3:float,4:array<int,float|int>} $photo   See draw().
+	 */
+	private static function whole( $window, $picture, array $photo ): void {
+		[ $left, $top, $wide, $high, $dark ] = $photo[4];
+
+		// Đặt cả tấm ảnh, không cắt theo món hàng: bóng mờ quanh món vẫn còn. Phần nằm ngoài chỗ đặt ảnh thì bỏ.
+		$width  = imagesx( $picture );
+		$height = imagesy( $picture );
+		$to     = self::place( $width * $wide / 100, $height * $high / 100, imagesx( $window ), imagesy( $window ), $photo[1], $photo[2], $photo[3] );
+		$scale  = $to[2] / ( $width * $wide / 100 );
+		$x      = $to[0] - $width * $scale * $left / 100;
+		$y      = $to[1] - $height * $scale * $top / 100;
+		$from   = [ max( 0.0, $x ), max( 0.0, $y ) ];
+		$size   = [ min( (float) imagesx( $window ), $x + $width * $scale ) - $from[0], min( (float) imagesy( $window ), $y + $height * $scale ) - $from[1] ];
+		imagecopyresampled( $window, $picture, (int) round( $from[0] ), (int) round( $from[1] ), (int) round( ( $from[0] - $x ) / $scale ), (int) round( ( $from[1] - $y ) / $scale ), (int) round( $size[0] ), (int) round( $size[1] ), max( 1, (int) round( $size[0] / $scale ) ), max( 1, (int) round( $size[1] / $scale ) ) );
+		if ( $dark > 0 ) {
+			imagefilter( $window, IMG_FILTER_BRIGHTNESS, (int) $dark ); // Nền gần trắng thành trắng hẳn, để liền với trang.
+		}
+		if ( $top <= 0 ) {
+			$rows = (int) round( self::FADE * $to[3] );
+			for ( $i = 0; $i < $rows; $i++ ) {
+				$line = (int) round( $y ) + $i;
+				imagefilledrectangle( $window, 0, $line, imagesx( $window ), $line, (int) imagecolorallocatealpha( $window, 255, 255, 255, (int) round( 127 * $i / $rows ) ) );
+			}
+		}
+	}
+
+	/**
+	 * @param resource                                                         $canvas Picture.
+	 * @param array<string,mixed>                                              $slot   x, y, w, h; round = a circle.
+	 * @param array{0:string,1:float,2:float,3:float,4?:array<int,float|int>} $photo  See draw().
 	 * @throws SyncException When it cannot be read.
 	 */
 	private static function photo( $canvas, array $slot, float $scale, array $photo ): void {
@@ -154,9 +200,13 @@ final class Composer {
 		if ( ! $picture ) {
 			throw new SyncException( 'một ảnh gốc không đọc được.' );
 		}
-		$from   = self::crop( imagesx( $picture ), imagesy( $picture ), $width, $height, $photo[1], $photo[2], $photo[3] );
 		$window = Picture::canvas( $width, $height, [ 255, 255, 255 ] );
-		imagecopyresampled( $window, $picture, 0, 0, (int) round( $from[0] ), (int) round( $from[1] ), $width, $height, max( 1, (int) round( $from[2] ) ), max( 1, (int) round( $from[3] ) ) );
+		if ( ! empty( $photo[4] ) ) {
+			self::whole( $window, $picture, $photo );
+		} else {
+			$from = self::crop( imagesx( $picture ), imagesy( $picture ), $width, $height, $photo[1], $photo[2], $photo[3] );
+			imagecopyresampled( $window, $picture, 0, 0, (int) round( $from[0] ), (int) round( $from[1] ), $width, $height, max( 1, (int) round( $from[2] ) ), max( 1, (int) round( $from[3] ) ) );
+		}
 		unset( $picture );
 		Colours::fix( $window, Colours::of( $photo[0] ) );
 		if ( empty( $slot['round'] ) ) {

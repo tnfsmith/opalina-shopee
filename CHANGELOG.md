@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.34.0] – beta
+
+Mẫu trang trí thứ năm: Nền Trắng.
+
+### Added
+
+- **Mẫu Nền Trắng** ở **Shopee Sync → Ghép 2 sàn → tab Trang trí**: trang trắng, logo phía trên, món hàng to và rõ, tên và cam kết chữ đen ở dưới. Đủ năm loại ảnh như các mẫu khác: ảnh đại diện, ghép ba góc, ảnh chi tiết, ảnh bìa shop, banner.
+- **Plugin tự nhận ra ảnh sản phẩm nền trắng** (ảnh chụp nền trắng hoặc PNG đã tách nền). Trong mẫu này ảnh đó được đặt làm ảnh đại diện, thấy trọn món hàng, nền liền với trang. Dây chuyền chạm mép trên thì mờ dần.
+- Bảng ghi rõ sản phẩm nào chưa có ảnh nền trắng. Những sản phẩm đó vẫn dùng được mẫu này, chỉ là ảnh đại diện còn thấy cảnh chụp.
+
+### Ghi chú
+
+- Bốn mẫu cũ không đổi. Ảnh đã ghép và ảnh trong kho R2 giữ nguyên.
+- Muốn có sẵn mẫu mới trong kho: **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**, đánh dấu thêm Nền Trắng rồi bấm **Ghép và cất vào kho**.
+
 ## [0.33.0] – beta
 
 Ảnh trang trí nét nhất có thể, luôn dưới 2 MB khi lên Shopee.

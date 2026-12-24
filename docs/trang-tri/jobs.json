@@ -154,5 +154,56 @@
  "xuan-wide": {
   "s": "xuan",
   "k": "wide"
+ },
+ "trang-cover": {
+  "s": "trang",
+  "k": "cover",
+  "p": [
+   "RG-MSW-7-2"
+  ],
+  "l": "moi",
+  "o": {
+   "name": "Nhẫn Moissanite Trắng 7 Li"
+  }
+ },
+ "trang-cover2": {
+  "s": "trang",
+  "k": "cover",
+  "p": [
+   "PC-GAR-6"
+  ],
+  "l": "da",
+  "o": {
+   "name": "Mặt Dây Garnet 6 Li"
+  }
+ },
+ "trang-photo": {
+  "s": "trang",
+  "k": "photo",
+  "p": [
+   "NK-PRL-1-5"
+  ],
+  "l": "ngoc"
+ },
+ "trang-trio": {
+  "s": "trang",
+  "k": "trio",
+  "p": [
+   "PC-GAR-6-2",
+   "PC-GAR-6",
+   "PC-GAR-6-3"
+  ],
+  "l": "da",
+  "o": {
+   "name": "Mặt Dây Garnet 6 Li"
+  }
+ },
+ "trang-shop": {
+  "s": "trang",
+  "k": "shop"
+ },
+ "trang-wide": {
+  "s": "trang",
+  "k": "wide"
  }
 }

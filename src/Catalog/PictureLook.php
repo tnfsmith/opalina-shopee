@@ -30,6 +30,14 @@ final class PictureLook {
 
 	const PEAK_CELLS = 5;
 
+	/** Mép ảnh sáng từ mức này, không ngả màu quá WHITE_TINT và chiếm từ WHITE_EDGE quanh ảnh thì là nền trắng. */
+	const WHITE      = 240;
+	const WHITE_TINT = 8;
+	const WHITE_EDGE = 0.9;
+
+	/** Món hàng nhỏ hơn chừng này so với ảnh nền trắng thì không phóng lên: sẽ mờ. */
+	const WHITE_PART = 0.2;
+
 	/** Tỷ lệ rộng/cao của phần có hình được lệch tới mức này. */
 	const MAX_SHAPE = 0.06;
 
@@ -83,6 +91,58 @@ final class PictureLook {
 		ob_start();
 		imagejpeg( $small, null, 92 );
 		return base64_encode( (string) ob_get_clean() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- dữ liệu nhị phân trong cột chữ.
+	}
+
+	/**
+	 * Is it a product on a white background, and where in the picture is it?
+	 *
+	 * @param array<string,mixed> $look of().
+	 * @return array{0:float,1:float,2:float,3:float,4:int,5:float}|null Left, top, width and height of the product in percent of
+	 *         the picture (top 0 = it runs out of the picture there), how much the background is darker than white, width /
+	 *         height of the picture. null = no white background.
+	 */
+	public static function white( array $look ): ?array {
+		$bytes = (string) base64_decode( (string) ( $look['thumb'] ?? '' ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- see thumb().
+		$small = '' !== $bytes ? @imagecreatefromstring( $bytes ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- dữ liệu hỏng thì trả false kèm cảnh báo.
+		if ( ! $small ) {
+			return null;
+		}
+		$w     = imagesx( $small );
+		$h     = imagesy( $small );
+		$edge  = 0;
+		$light = [];
+		$box   = [ $w, $h, -1, -1 ];
+		for ( $y = 0; $y < $h; $y++ ) {
+			for ( $x = 0; $x < $w; $x++ ) {
+				$colour = imagecolorat( $small, $x, $y );
+				$parts  = [ $colour >> 16 & 255, $colour >> 8 & 255, $colour & 255 ];
+				$tint   = max( $parts ) - min( $parts );
+				if ( 0 === $x || 0 === $y || $w - 1 === $x || $h - 1 === $y ) {
+					++$edge;
+					if ( min( $parts ) >= self::WHITE && $tint <= self::WHITE_TINT ) {
+						$light[] = min( $parts );
+					}
+				}
+				// Ảnh nhỏ nén JPG lem nhẹ quanh chỗ đậm màu: chỉ tính chỗ tối hẳn đi hoặc có màu rõ.
+				if ( 0.299 * $parts[0] + 0.587 * $parts[1] + 0.114 * $parts[2] < self::WHITE - self::BORDER || $tint > 3 * self::BORDER ) {
+					$box = [ min( $box[0], $x ), min( $box[1], $y ), max( $box[2], $x ), max( $box[3], $y ) ];
+				}
+			}
+		}
+		$wide = $box[2] - $box[0] + 1;
+		$high = $box[3] - $box[1] + 1;
+		if ( count( $light ) < self::WHITE_EDGE * $edge || max( $wide / $w, $high / $h ) < self::WHITE_PART ) {
+			return null;
+		}
+		sort( $light );
+		return [
+			round( 100 * $box[0] / $w, 2 ),
+			round( 100 * $box[1] / $h, 2 ),
+			round( 100 * $wide / $w, 2 ),
+			round( 100 * $high / $h, 2 ),
+			255 - $light[ intdiv( count( $light ), 2 ) ],
+			round( $look['w'] / $look['h'], 4 ),
+		];
 	}
 
 	/**

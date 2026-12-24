@@ -1,16 +1,16 @@
-# Nguồn thiết kế bốn mẫu trang trí
+# Nguồn thiết kế năm mẫu trang trí
 
 Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN-TRANG-TRI.md). Thư mục này không vào file zip phát hành. Khung mà plugin dùng nằm ở `assets/frames/`, được xuất ra từ đây.
 
 | Tệp | Là gì |
 |---|---|
 | `logo.js` | Logo chuẩn vẽ bằng nét, đo từ ảnh logo chủ shop gửi 2026-12-24 |
-| `frames.js` | Bản vẽ của bốn mẫu `vong`, `lua`, `dem`, `xuan`, mỗi mẫu năm loại ảnh: `cover`, `photo`, `trio`, `shop`, `wide`. Đơn vị: 1200 = cạnh ảnh vuông |
+| `frames.js` | Bản vẽ của năm mẫu `vong`, `lua`, `dem`, `xuan`, `trang`, mỗi mẫu năm loại ảnh: `cover`, `photo`, `trio`, `shop`, `wide`. Đơn vị: 1200 = cạnh ảnh vuông |
 | `jobs.json`, `render.py`, `cut.php` | Vẽ ảnh mẫu trên ảnh sản phẩm thật, cắt thành từng JPG trong `out/` để xem |
 | `export.py`, `overlay.php` | Xuất khung nền trong suốt cho plugin: 2000 px cạnh ảnh vuông, WebP không mất nét; bản `-s` để xem trước |
 | `slots.js`, `pack.py` | Xuất vị trí ảnh, chữ, biểu tượng thành `assets/frames/frames.json`. Tên mẫu, dịp dùng và lời banner nằm trong `pack.py` |
 | `img/wordmark.png` | Chữ OPALINA của website (thư viện ảnh #1223) |
-| `xem-mau/` | Trang chủ shop dùng để duyệt. Mở `index.html` bằng trình duyệt |
+| `xem-mau/` | Trang chủ shop dùng để duyệt bốn mẫu đầu. Mở `index.html` bằng trình duyệt. Mẫu `trang` xem ở Kho mẫu của plugin |
 
 Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, mỗi lần một tiến trình.
 
@@ -22,8 +22,9 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 **Đưa bản vẽ mới vào plugin** (chạy trong thư mục này)
 
 1. `python -X utf8 export.py` (tự chạy cả `slots.js`)
-2. `php overlay.php ../../assets/frames vong lua dem xuan shop wide icons`
-3. Tăng số `v` trong `pack.py`, rồi chạy `python -X utf8 pack.py ../../assets/frames`. Số `v` mới làm plugin coi ảnh đã đóng khung trước đó là bản cũ, cần đổi lại.
+2. `php overlay.php ../../assets/frames vong lua dem xuan trang shop wide icons`
+   Chỉ thêm hoặc sửa một mẫu: `python -X utf8 export.py trang`, rồi `php overlay.php ../../assets/frames trang shop wide`. Các mẫu khác giữ nguyên tệp.
+3. Sửa mẫu có sẵn thì tăng số `v` trong `pack.py` (thêm mẫu mới thì không cần), rồi chạy `python -X utf8 pack.py ../../assets/frames`. Số `v` mới làm plugin coi ảnh đã đóng khung trước đó là bản cũ, cần đổi lại.
 4. Bộ ảnh cất trên R2 tự được ghép lại theo số `v` mới ở lần cất sau.
 5. Chạy `composer test`, mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** xem lại.
 

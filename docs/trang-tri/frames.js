@@ -136,7 +136,21 @@ const VONG={
 const SHR='<defs><filter id="shr" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#2b2214" flood-opacity=".3"/></filter></defs>';
 VONG.shop=()=>svg(1200,518,SHR+paper(1200,518)+VONG.loop('RG-MSW-7-2',905,259,236,{q:{fy:.5}})+crown(905,259,231,-134,.34,-20));
 VONG.wide=()=>svg(1200,600,SHR+paper(1200,600)+VONG.loop('NK-PRL-1-5',880,300,268,{q:{fy:.52}})+crown(880,300,263,-134,.38,-20)+logo(330,84,330,VONG.gold)+T(330,408,40,'Tôn vinh nét đẹp',{f:'Lora',w:400,c:'#3f3522',k:'h1',mw:500})+T(330,460,40,'nguyên bản',{f:'Lora',w:400,c:'#3f3522',k:'h2',mw:500})+T(330,520,23,'Ngọc trai biển, đá quý, bạc S925',{c:VONG.ink,w:400,k:'sub',mw:500}));
-const STYLES={vong:VONG,lua:LUA,dem:DEM,xuan:XUAN};
+/* ───────────── MẪU 5 · NỀN TRẮNG ─────────────
+   Trang trắng, logo phía trên, món hàng to và rõ, chữ đen. Không viền: ảnh sản phẩm nền trắng thì liền với trang. */
+const TRANG={
+ ink:'#141414',soft:'#333333',
+ page:(w,h)=>`<rect width="${w}" height="${h}" fill="#fff"/>`,
+ all:l=>LINES[l].map(([,a,b])=>a+' '+b).join(' · '),
+ cover(p,line,o){return svg(1200,1200,this.page(1200,1200)+logo(600,22,204,this.ink)+photo(p[0],48,190,1104,790,null,o)
+  +T(600,1068,52,o.name,{f:'Lora',w:600,c:this.ink,k:'name',mw:1104})+T(600,1128,27,this.all(line),{c:this.soft,w:400,k:'all',mw:1104}))},
+ photo(p,line,o){return svg(1200,1200,this.page(1200,1200)+logo(600,34,232,this.ink,{bare:1})+photo(p[0],48,100,1104,1052,null,o))},
+ trio(p,line,o){return svg(1200,1200,this.page(1200,1200)+logo(600,20,178,this.ink)+T(600,212,46,o.name,{f:'Lora',w:600,c:this.ink,k:'name',mw:1104})
+  +photo(p[0],48,246,640,812,null,o.q0)+photo(p[1],704,246,448,398,null,o.q1)+photo(p[2],704,660,448,398,null,o.q2)+T(600,1128,27,this.all(line),{c:this.soft,w:400,k:'all',mw:1104}))},
+};
+TRANG.shop=()=>svg(1200,518,TRANG.page(1200,518)+photo('RG-MSW-7-2',540,0,660,518,null,{fy:.47}));
+TRANG.wide=()=>svg(1200,600,TRANG.page(1200,600)+photo('PC-GAR-6',600,40,560,520,null,{fy:.6})+logo(310,66,300,TRANG.ink)+T(310,380,46,'Sáng trong',{f:'Lora',w:600,c:TRANG.ink,k:'h1',mw:500})+T(310,438,46,'từng đường nét',{f:'Lora',w:600,c:TRANG.ink,k:'h2',mw:500})+T(310,500,24,'Ngọc trai biển, đá quý, bạc S925',{c:TRANG.soft,w:400,k:'sub',mw:500}));
+const STYLES={vong:VONG,lua:LUA,dem:DEM,xuan:XUAN,trang:TRANG};
 
 /* Bản xuất cho plugin: SVG của khung và chỗ đặt ảnh, chữ, biểu tượng */
 function frame(style,kind,fill){MODE=fill;SLOT={photos:[],texts:[],icons:[],keyed:1};const s=STYLES[style],svg=s[kind](['RG-MSW-7','RG-MSW-7','RG-MSW-7'],'moi',{name:'x'});const out={svg,slot:SLOT};delete out.slot.keyed;MODE=null;SLOT=null;return out}

@@ -405,12 +405,37 @@ $fake->bucket_error = 0;
 opl_smoke_post( 'decor_bucket', [ 'go' => 'forget' ] );
 opl_smoke_is( [ false, [] ], [ get_option( R2Config::OPTION ), SetJob::state()['styles'] ], 'Xóa được khóa' );
 
+/* Mẫu Nền Trắng: ảnh nền trắng tự lên làm ảnh đại diện, thấy trọn món hàng, không đổi gì ở các mẫu khác. */
+
+$bare = opl_smoke_pair( $fake, 2004, 'Nhẫn Moissanite 6 Li – Bạc S925', 'Nhẫn bạc S925 đính Moissanite trắng.', [ 'canh1.png', 'trang1.png', 'canh2.png' ], [ 'canh1.png', 'trang1.png' ] );
+( new ProductSync( $plugin->context() ) )->process( [ 2004 ] );
+do_action( Scheduler::H_CATALOG );
+$ours = opl_smoke_gallery( $bare );
+$pick = [ 'style' => 'trang', 'old' => '1' ] + $pick;
+$html = opl_smoke_page( $page, $mine + $pick );
+opl_smoke_has( '5 trên 6 sản phẩm chưa có ảnh nền trắng', $html, 'Nói rõ mấy sản phẩm chưa có ảnh nền trắng' );
+opl_smoke_is( 3, substr_count( $html, 'ảnh đại diện vẫn thấy cảnh chụp</' ), 'Đánh dấu đúng dòng chưa có ảnh nền trắng' );
+$html = opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2004' ] + $pick );
+opl_smoke_has( ' · nền trắng</span>', $html, 'Trang một sản phẩm chỉ ra ảnh nền trắng' );
+opl_smoke_has( 'lấy ảnh nền trắng đầu tiên làm ảnh đại diện', $html, 'Nói rõ mẫu này chọn ảnh nào' );
+opl_smoke_has( ',50,50,1,[', html_entity_decode( $html ), 'Bản xem trước biết chỗ của món hàng trong ảnh' );
+opl_smoke_post( 'decor_apply', $pick + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
+$draft = opl_smoke_decorate( $plugin, 2004 );
+opl_smoke_is( [ DraftRepository::DONE, [ 'trang cover', 'trang trio', 'trang photo', 'ảnh gốc' ] ], [ $draft['state'], opl_smoke_styles( $fake, 2004 ) ], 'Đổi sang mẫu Nền Trắng ' . $draft['error'] );
+$made = array_values( DecorStore::made( opl_smoke_shows( $fake, 2004 ), [] )[0] );
+opl_smoke_is( [ [ $ours[1] ], [ $ours[1], $ours[0], $ours[2] ] ], [ $made[0]['sources'], $made[1]['sources'] ], 'Ảnh nền trắng làm ảnh đại diện' );
+$shown = imagecreatefromstring( $fake->files[ opl_smoke_shows( $fake, 2004 )[0] ] );
+$tones = array_map( static function ( array $at ) use ( $shown ): int { return imagecolorat( $shown, $at[0], $at[1] ) & 255; }, [ [ 100, 400 ], [ 100, 1000 ], [ 1900, 1500 ] ] );
+opl_smoke_is( [ 2000, true ], [ imagesx( $shown ), min( $tones ) >= 253 ], 'Ảnh lên Shopee trắng liền tới mép: ' . implode( ' ', $tones ) );
+$html = opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2004', 'style' => 'vong' ] + $pick );
+opl_smoke_is( false, strpos( (string) strstr( html_entity_decode( $html ), 'opl-deco-grid' ), ',50,50,1,[' ), 'Mẫu khác vẫn đặt ảnh như cũ' );
+
 /* Cài đặt: khai báo mức của hai loại shop. */
 
 $saved = $plugin->settings()->all();
 opl_smoke_is( [ 'mall', 9, 5000, 9, 3000 ], [ $saved['shop_kind'], $saved['mall_images'], $saved['mall_description'], $saved['normal_images'], $saved['normal_description'] ], 'Mức tối đa khai báo sẵn' );
 
-foreach ( [ 2001, 2002, 2003 ] as $id ) {
+foreach ( [ 2001, 2002, 2003, 2004 ] as $id ) {
 	unset( $fake->items[ $id ] );
 }
 

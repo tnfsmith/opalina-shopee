@@ -195,6 +195,7 @@ Không làm: sửa giá sản phẩm đang bán, tự ghi đè ảnh hay bài th
 | M12 | Trang trí ảnh sản phẩm và gian hàng, kho mẫu, giới hạn shop thường và Mall (0.31.0), theo `docs/PLAN-TRANG-TRI.md` | ✅ phát hành 2026-12-24, chờ chạy thử trên shop thật |
 | M12b | Kho ảnh trang trí trên Cloudflare R2 (0.32.0) | ✅ phát hành 2026-12-24, kho thật đã nối |
 | M12c | Ảnh trang trí nét nhất, dưới 2 MB (0.33.0) | ✅ phát hành 2026-12-24, chờ cập nhật website |
+| M12d | Mẫu trang trí thứ năm: Nền Trắng, tự nhận ra ảnh sản phẩm nền trắng (0.34.0) | ✅ phát hành 2026-12-24, chờ cập nhật website |
 | M13 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử

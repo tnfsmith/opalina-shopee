@@ -12,6 +12,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Catalog\PictureLook;
 use Opalina\ShopeeSync\Support\SyncException;
 use PHPUnit\Framework\TestCase;
 
@@ -77,6 +78,33 @@ final class ComposerTest extends TestCase {
 				arsort( $at );
 				$this->assertSame( [ 'red', 'green', 'blue' ][ $i ], array_key_first( $at ), $style . ' ' . $kind . ': ảnh ' . $i . ' đúng chỗ' );
 			}
+		}
+	}
+
+	public function test_a_product_on_white_is_shown_whole(): void {
+		$this->assertSame( [ 276.0, 10.0, 48.0, 480.0 ], array_map( static function ( float $n ): float { return round( $n, 3 ); }, Composer::place( 100, 1000, 600, 500, 50, 50, 1 ) ), 'Nằm giữa, không chạm mép.' );
+		$this->assertSame( [ 0.0, 0.0 ], array_slice( Composer::place( 100, 1000, 600, 500, 0, 0, 1 ), 0, 2 ) );
+		$this->assertSame( -460.0, round( Composer::place( 100, 1000, 600, 500, 50, 100, 2 )[1], 3 ), 'Phóng to thì phần thừa nằm ngoài chỗ đặt ảnh.' );
+
+		$photo = imagecreatetruecolor( 800, 1600 );
+		imagefill( $photo, 0, 0, imagecolorallocate( $photo, 248, 248, 248 ) );
+		imagefilledrectangle( $photo, 300, 100, 499, 1499, imagecolorallocate( $photo, 200, 30, 30 ) );
+		ob_start();
+		imagejpeg( $photo, null, 95 );
+		$bytes  = (string) ob_get_clean();
+		$box    = PictureLook::white( (array) PictureLook::of( $bytes ) );
+		$frames = new Frames();
+		$frame  = (array) $frames->kind( 'trang', 'cover' );
+		$made   = imagecreatefromstring( Composer::draw( $frame, $frames->overlay( 'trang', 'cover' ), '', [ [ $bytes, 50.0, 50.0, 1.0, $box ] ], [], [] ) );
+		$slot   = $frame['photos'][0];
+		$at     = static function ( float $x, float $y ) use ( $made, $slot, $frame ): array {
+			return array_slice( array_values( imagecolorsforindex( $made, imagecolorat( $made, (int) ( ( $slot['x'] + $x * $slot['w'] ) * 2000 / $frame['w'] ), (int) ( ( $slot['y'] + $y * $slot['h'] ) * 2000 / $frame['w'] ) ) ) ), 0, 3 );
+		};
+		foreach ( [ 0.06, 0.5, 0.94 ] as $y ) {
+			$this->assertTrue( $at( 0.5, $y )[0] > 180 && $at( 0.5, $y )[1] < 60, 'Thấy cả đầu lẫn cuối món hàng: ' . $y );
+		}
+		foreach ( [ [ 0.1, 0.5 ], [ 0.42, 0.5 ], [ 0.9, 0.1 ] ] as [ $x, $y ] ) {
+			$this->assertGreaterThanOrEqual( 253, min( $at( $x, $y ) ), 'Nền gần trắng thành trắng hẳn: ' . $x );
 		}
 	}
 
