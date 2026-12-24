@@ -19,9 +19,10 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 
 | Việc | Nhánh | Trạng thái (2026-12-24) | Chi tiết |
 |---|---|---|---|
-| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành. **Chờ chủ shop cập nhật website và đổi thử một sản phẩm bán chậm** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
+| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành, website đang chạy, đã kiểm tra bằng cách đọc trang. **Chờ đổi thử một sản phẩm bán chậm** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
+| 0.32.0: kho ảnh trang trí trên Cloudflare R2, chọn giữ hay bỏ ảnh cũ | Đã gộp, PR #53 | Đã phát hành. **Chờ chủ shop cập nhật website, dán khóa R2 và cất bộ ảnh** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 12 |
 
-Bản mới nhất đã phát hành: 0.31.0.
+Bản mới nhất đã phát hành: 0.32.0.
 
 ## 3. Luật không được phá
 
@@ -32,6 +33,7 @@ Bản mới nhất đã phát hành: 0.31.0.
 
 **Bí mật và người mua.**
 
+- Kho Cloudflare R2: plugin chỉ ghi và đọc ảnh trang trí trong đúng một kho riêng tư. Không thêm lệnh xóa, không bật truy cập công khai, không cất đơn hàng hay thông tin người mua vào đó.
 - Không đưa khóa, token, mật khẩu vào mã, commit, issue, PR hay nhật ký. Người dùng tự nhập khóa trong trang quản trị hoặc `wp-config.php`.
 - Không gửi đơn hàng hay thông tin người mua cho AI, tìm kiếm web hoặc dịch vụ ngoài. Không chép tên người mua vào tài liệu.
 

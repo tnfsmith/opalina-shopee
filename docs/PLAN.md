@@ -88,6 +88,7 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | `catalog_drafts` | `shop_id, direction, source_id` | Bản nháp tạo sản phẩm, bản so sánh hai bên, các lỗi cần sửa, tiến độ để làm tiếp khi bị ngắt, bản cũ để khôi phục |
 | `pictures` | `image_id` | Dấu vân tay, cỡ và bản thu nhỏ 96 px của từng ảnh đã xem: ảnh Shopee theo mã ảnh, ảnh website là `woo:<id>`; kết quả so từng cặp là `same:<mã>` (0.29.1) |
 | `decor` | id | Ảnh đã đóng khung: mã ảnh Shopee hoặc tệp website, mẫu, loại, các ảnh gốc (0.31.0) |
+| `decor_sets` | `style, item_id, slot` | Ảnh ghép sẵn nằm trong kho Cloudflare R2: đường dẫn, mã nhận biết, MD5, cỡ tệp (0.32.0) |
 
 - Tiền lưu `BIGINT` ở đơn vị nhỏ nhất (×100). Thời gian lưu Unix UTC, hiển thị theo múi giờ của site (Asia/Ho_Chi_Minh).
 - Cột `raw` giữ nguyên JSON Shopee trả về, để không mất trường nào ("lấy toàn bộ thông tin").
@@ -192,6 +193,7 @@ Không làm: sửa giá sản phẩm đang bán, tự ghi đè ảnh hay bài th
 | M10 | Quản lý quảng cáo, theo `docs/PLAN-QUANG-CAO.md`. Giai đoạn 1: đồng bộ chỉ đọc (0.18.0). Giai đoạn 2: giá vốn, hòa vốn, nhận định (0.19.0). Giai đoạn 3–5: AI và Hermes đề xuất, duyệt rồi ghi lên Shopee (0.20.0) | ✅ code, ⏳ chạy thử trên shop thật; chế độ AI tự chỉnh làm sau |
 | M11 | Đồng bộ ảnh, bài đăng, video hai chiều cho sản phẩm có ở cả hai sàn (0.29.0) | ✅ code, ⏳ chạy thử trên shop thật |
 | M12 | Trang trí ảnh sản phẩm và gian hàng, kho mẫu, giới hạn shop thường và Mall (0.31.0), theo `docs/PLAN-TRANG-TRI.md` | ✅ phát hành 2026-12-24, chờ chạy thử trên shop thật |
+| M12b | Kho ảnh trang trí trên Cloudflare R2 (0.32.0) | ✅ phát hành 2026-12-24, chờ nối kho thật |
 | M13 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử

@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.32.0] – beta
+
+Kho ảnh trên Cloudflare R2: bộ ảnh trang trí được ghép sẵn, cất ngoài website, lấy ra dùng khi cần. Ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**.
+
+### Added
+
+- **Ghép sẵn cả bộ, cất vào kho riêng.** Chọn mẫu muốn có sẵn rồi bấm một lần. Plugin ghép từng ít ảnh ở nền, có nghỉ giữa các lượt để website vẫn nhanh. Mỗi ngày tự thêm sản phẩm mới và ảnh vừa đổi.
+- **Đổi mẫu thì lấy ảnh từ kho.** Các nút đổi ảnh cho Shopee và website dùng như trước, máy chủ không phải ghép lại. Kho trục trặc hoặc thiếu tệp thì plugin tự ghép tại chỗ.
+- **Xem kho:** mỗi sản phẩm, mỗi mẫu có bao nhiêu ảnh sẵn; mở từng bộ để xem, tải ảnh thẳng từ Cloudflare. Ảnh bìa và banner đã tải về cũng được cất vào kho.
+- **Ảnh cũ chỉ có trên Shopee:** khi đổi mẫu, chọn giữ ở phía sau hay bỏ khỏi bài, để bài đăng không lẫn khung cũ với khung mới. Mặc định là giữ. Đã bỏ vẫn đưa về được.
+
+### Ghi chú
+
+- Khóa R2 dán trong trang quản trị, được mã hóa và không hiện lại. Plugin chỉ ghi và đọc trong đúng một kho, không xóa gì.
+- Kho để riêng tư. Liên kết xem ảnh tự hết hạn sau một giờ.
+- Chưa nối kho thì mọi thứ chạy như bản 0.31.0.
+- Cơ sở dữ liệu lên phiên bản 13: thêm bảng ghi nhớ ảnh trong kho.
+
 ## [0.31.0] – beta
 
 Trang trí ảnh sản phẩm và gian hàng theo mẫu của thương hiệu, ở **Shopee Sync → Ghép 2 sàn → tab Trang trí**.

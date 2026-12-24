@@ -30,6 +30,7 @@ final class CatalogDecor {
 		''        => 'Đổi ảnh sản phẩm',
 		'library' => 'Kho mẫu',
 		'cover'   => 'Ảnh bìa gian hàng',
+		'sets'    => 'Kho ảnh R2',
 	];
 
 	const FILTERS = [
@@ -71,7 +72,7 @@ final class CatalogDecor {
 	 *
 	 * @param array<string,mixed> $from  $_GET or $_POST, unslashed.
 	 * @param string              $usual Style when none is asked for.
-	 * @return array{style:string,wish:array{trio:bool,frames:bool},to:string}
+	 * @return array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string}
 	 */
 	public static function choice( array $from, Frames $frames, string $usual = 'vong' ): array {
 		$style = is_string( $from['style'] ?? null ) ? sanitize_key( $from['style'] ) : '';
@@ -81,13 +82,14 @@ final class CatalogDecor {
 			'wish'  => [
 				'trio'   => '0' !== (string) ( $from['trio'] ?? '1' ),
 				'frames' => '0' !== (string) ( $from['frames'] ?? '1' ),
+				'old'    => '0' !== (string) ( $from['old'] ?? '1' ),
 			],
 			'to'    => isset( DecorRows::TARGETS[ $to ] ) ? $to : 'shopee',
 		];
 	}
 
 	/**
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 * @return array<string,string> For an address or hidden fields.
 	 */
 	public static function args( array $choice ): array {
@@ -95,6 +97,7 @@ final class CatalogDecor {
 			'style'  => $choice['style'],
 			'trio'   => $choice['wish']['trio'] ? '1' : '0',
 			'frames' => $choice['wish']['frames'] ? '1' : '0',
+			'old'    => $choice['wish']['old'] ? '1' : '0',
 			'to'     => $choice['to'],
 		];
 	}
@@ -145,6 +148,8 @@ final class CatalogDecor {
 			$this->library( $rows );
 		} elseif ( 'cover' === $part ) {
 			$this->cover( $rows, $choice );
+		} elseif ( 'sets' === $part ) {
+			( new DecorSets( $this->plugin, $this->decor ) )->render( $rows, $item, $choice['style'] );
 		} elseif ( $item ) {
 			$this->item( $item, $rows[ $item ] ?? null, $choice, $state[ $item ] ?? null );
 		} else {
@@ -297,7 +302,7 @@ final class CatalogDecor {
 	/**
 	 * How the chosen style is used.
 	 *
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 * @param array<string,string>                                            $keep   Other query args.
 	 */
 	private function options( array $choice, array $keep ): void {
@@ -325,9 +330,16 @@ final class CatalogDecor {
 					'0' => 'Không',
 				],
 			],
+			'old'    => [
+				'Ảnh cũ chỉ có trên Shopee',
+				[
+					'1' => 'Giữ ở phía sau',
+					'0' => 'Bỏ khỏi bài',
+				],
+			],
 			'to'     => [ 'Ghi vào', DecorRows::TARGETS ],
 		] as $name => [ $label, $values ] ) {
-			if ( Frames::PLAIN === $choice['style'] && 'to' !== $name ) {
+			if ( ( Frames::PLAIN === $choice['style'] && in_array( $name, [ 'frames', 'trio' ], true ) ) || ( 'woo' === $choice['to'] && 'old' === $name ) ) {
 				continue;
 			}
 			echo '<label>' . esc_html( $label ) . ' <select name="' . esc_attr( $name ) . '" data-opl-submit="1">';
@@ -350,7 +362,7 @@ final class CatalogDecor {
 	 * Products of the list that can be changed now.
 	 *
 	 * @param array<string,mixed>                                             $row    DecorRows row.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 * @return array{0:array<string,mixed>,1:array<string,mixed>,2:string} Plan, what would be written, and todo, done or skip.
 	 */
 	public static function outlook( DecorRows $decor, array $row, array $choice ): array {
@@ -366,7 +378,7 @@ final class CatalogDecor {
 	 * Only the website was chosen, but it has several products behind this one listing.
 	 *
 	 * @param array<string,mixed>                                             $row    DecorRows row.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 */
 	public static function shopee_only( array $row, array $choice ): bool {
 		return 'woo' === $choice['to'] && count( $row['products'] ) > 1;
@@ -391,7 +403,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 * @param array<int,array<string,mixed>>                                  $state  Item => its draft.
 	 */
 	private function products( array $rows, array $choice, array $state ): void {
@@ -507,7 +519,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<string,mixed>                                             $row    Row with plan, want and kind.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 * @param array<string,mixed>|null                                        $draft  Its last change.
 	 */
 	private function row( int $item_id, array $row, array $choice, ?array $draft ): void {
@@ -534,7 +546,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<string,mixed>                                             $row    Row with plan, want and kind.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 * @param array<string,mixed>|null                                        $draft  Its last change.
 	 */
 	private function verdict( array $row, array $choice, ?array $draft ): void {
@@ -550,6 +562,9 @@ final class CatalogDecor {
 		}
 		if ( ! empty( $row['plan']['left'] ) && 'woo' !== $choice['to'] ) {
 			$lines[] = [ $row['plan']['left'] . ' ảnh không đủ chỗ', 'muted', 'Shopee nhận tối đa ' . $row['max'] . ' ảnh' ];
+		}
+		if ( ! empty( $row['plan']['gone'] ) && isset( $row['want']['shopee_images'] ) ) {
+			$lines[] = [ 'Bỏ ' . $row['plan']['gone'] . ' ảnh cũ', 'warn', 'chỉ có trên Shopee, đưa về được bằng nút "ảnh trước khi trang trí"' ];
 		}
 		if ( $row['tiny'] ) {
 			$lines[] = [ $row['tiny'] . ' ảnh quá nhỏ', 'muted', 'không dùng để trang trí' ];
@@ -571,7 +586,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<string,mixed>|null                                        $row    DecorRows row.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 * @param array<string,mixed>|null                                        $draft  Its last change.
 	 */
 	private function item( int $item_id, ?array $row, array $choice, ?array $draft ): void {
@@ -807,7 +822,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().
-	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
 	 */
 	private function cover( array $rows, array $choice ): void {
 		$rows   = array_filter( $rows, [ self::class, 'has_photos' ] );

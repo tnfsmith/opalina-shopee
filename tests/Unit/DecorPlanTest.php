@@ -199,10 +199,11 @@ final class DecorPlanTest extends TestCase {
 
 	public function test_the_choices_of_the_page(): void {
 		$frames = new Frames();
-		$usual  = [ 'style' => 'vong', 'wish' => self::WISH, 'to' => 'shopee' ];
+		$usual  = [ 'style' => 'vong', 'wish' => self::WISH + [ 'old' => true ], 'to' => 'shopee' ];
 		$this->assertSame( $usual, CatalogDecor::choice( [], $frames ), 'Không chọn gì thì chỉ ghi Shopee.' );
 		$this->assertSame( $usual, CatalogDecor::choice( [ 'style' => [ 'x' ], 'to' => 'x', 'trio' => '1' ], $frames ) );
-		$choice = CatalogDecor::choice( [ 'style' => 'none', 'to' => 'both', 'trio' => '0', 'frames' => '0' ], $frames );
+		$choice = CatalogDecor::choice( [ 'style' => 'none', 'to' => 'both', 'trio' => '0', 'frames' => '0', 'old' => '0' ], $frames );
+		$this->assertFalse( $choice['wish']['old'] );
 		$this->assertSame( $choice, CatalogDecor::choice( CatalogDecor::args( $choice ), $frames ) );
 		$this->assertSame( [ 'xuan', 'dem', 'vong' ], array_map( [ CatalogDecor::class, 'season' ], [ 2, 12, 6 ] ) );
 	}

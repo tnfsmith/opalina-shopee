@@ -166,6 +166,18 @@ final class DecorStore {
 	}
 
 	/**
+	 * A decorated picture to use: the one that waits in the bucket, or a new one.
+	 *
+	 * @param array<string,mixed> $spec DecorRows::spec().
+	 * @return string JPG.
+	 * @throws SyncException When it is not there and cannot be drawn.
+	 */
+	public static function picture( array $spec ): string {
+		$ready = ( new SetStore() )->get( $spec );
+		return '' !== $ready ? $ready : self::compose( $spec );
+	}
+
+	/**
 	 * Draw a decorated picture.
 	 *
 	 * @param array<string,mixed> $spec DecorRows::spec().
@@ -218,7 +230,7 @@ final class DecorStore {
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 		$tmp = wp_tempnam( 'opl-trang-tri' );
-		file_put_contents( $tmp, self::compose( $spec ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
+		file_put_contents( $tmp, self::picture( $spec ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
 		$id = ShopeeMedia::store( $tmp, $name . '.jpg', $product_id, $alt, 'không ghép được ảnh' );
 		update_post_meta( $id, '_wp_attachment_image_alt', $alt );
 		self::add( $spec, '', $id );

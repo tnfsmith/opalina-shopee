@@ -136,15 +136,17 @@ function opl_smoke_keep( $page, array $get, string $html ): void {
 	}
 	// Ảnh của website và của Shopee giả được chép vào hai thư mục bên cạnh, xem opl_smoke_keep_pictures().
 	$html = str_replace( [ content_url( 'uploads/' ), 'https://cf.shopee.vn/file/', OPL_SHOPEE_URL . 'assets/' ], [ 'uploads/', 'shopee/', 'plugin/' ], $html );
+	$html = (string) preg_replace( '~https://c{32}\.r2\.cloudflarestorage\.com/kho-thu/([^?"]+)\?[^"]*~', 'kho/$1', $html );
 	file_put_contents( $folder . '/' . $name, '<!DOCTYPE html><html><head><meta charset="utf-8">' . $head . '</head><body class="wp-admin wp-core-ui"><div id="wpbody-content" style="padding:10px 20px">' . $html . '</div><script src="plugin/admin.js"></script><script src="plugin/decor.js"></script></body></html>' );
 }
 
 /**
  * The pictures the kept pages show.
  *
- * @param array<string,string> $files Files of the fake picture server, id => bytes.
+ * @param array<string,string> $files  Files of the fake picture server, id => bytes.
+ * @param array<string,string> $bucket Files of the fake bucket, path => bytes.
  */
-function opl_smoke_keep_pictures( array $files ): void {
+function opl_smoke_keep_pictures( array $files, array $bucket ): void {
 	$folder = (string) getenv( 'OPL_SMOKE_PAGES' );
 	if ( '' === $folder ) {
 		return;
@@ -152,6 +154,10 @@ function opl_smoke_keep_pictures( array $files ): void {
 	wp_mkdir_p( $folder . '/shopee' );
 	foreach ( $files as $id => $bytes ) {
 		file_put_contents( $folder . '/shopee/' . $id, $bytes );
+	}
+	foreach ( $bucket as $path => $bytes ) {
+		wp_mkdir_p( dirname( $folder . '/kho/' . $path ) );
+		file_put_contents( $folder . '/kho/' . $path, $bytes );
 	}
 	exec( 'cp -r ' . escapeshellarg( wp_upload_dir()['basedir'] ) . ' ' . escapeshellarg( $folder . '/uploads' ) );
 }
