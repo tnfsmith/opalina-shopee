@@ -103,11 +103,11 @@ function opl_smoke_jpg( string $action, array $get, array $post ): array {
 	return $size ? [ $size[0], $size[1], $size['mime'] ] : [];
 }
 
-$five = [ 'nhan1.jpg', 'nhan2.jpg', 'nhan3.jpg', 'nhan4.jpg', 'nhan5.jpg' ];
-$ten  = array_map( static function ( $i ) { return 'day' . $i . '.jpg'; }, range( 1, 10 ) );
-$gem  = opl_smoke_pair( $fake, 2001, 'Nhẫn Moissanite 5 Li – Bạc S925', 'Nhẫn bạc S925 đính Moissanite trắng.', $five, [ 'nhan1.jpg', 'nhan2.jpg', 'nhan3.jpg', 'rieng.jpg' ] );
-$sea  = opl_smoke_pair( $fake, 2002, 'Dây Chuyền Ngọc Trai Biển 8 Li', 'Ngọc trai nước mặn, dây bạc S925.', $ten, [ 'day1.jpg', 'day2.jpg' ] );
-$gift = opl_smoke_pair( $fake, 2003, 'Hộp quà nhung', 'Hộp nhung đựng quà.', [ 'hop1.jpg' ], [ 'hop1.jpg' ] );
+$five = [ 'nhan1.png', 'nhan2.png', 'nhan3.png', 'nhan4.png', 'nhan5.png' ];
+$ten  = array_map( static function ( $i ) { return 'day' . $i . '.png'; }, range( 1, 10 ) );
+$gem  = opl_smoke_pair( $fake, 2001, 'Nhẫn Moissanite 5 Li – Bạc S925', 'Nhẫn bạc S925 đính Moissanite trắng.', $five, [ 'nhan1.png', 'nhan2.png', 'nhan3.png', 'rieng.png' ] );
+$sea  = opl_smoke_pair( $fake, 2002, 'Dây Chuyền Ngọc Trai Biển 8 Li', 'Ngọc trai nước mặn, dây bạc S925.', $ten, [ 'day1.png', 'day2.png' ] );
+$gift = opl_smoke_pair( $fake, 2003, 'Hộp quà nhung', 'Hộp nhung đựng quà.', [ 'hop1.png' ], [ 'hop1.png' ] );
 ( new ProductSync( $plugin->context() ) )->process( [ 2001, 2002, 2003 ] );
 do_action( Scheduler::H_CATALOG );
 $first = opl_smoke_shows( $fake, 2001 );
@@ -139,7 +139,7 @@ opl_smoke_has( 'đang được đổi ở nền', opl_smoke_notice(), 'Bấm l�
 $draft = opl_smoke_decorate( $plugin, 2001 );
 opl_smoke_is( [ DraftRepository::DONE, '' ], [ $draft['state'], $draft['error'] ], 'Đổi ảnh xong' );
 opl_smoke_is( [ 'vong cover', 'vong trio', 'vong photo', 'vong photo', 'vong photo', 'ảnh gốc', 'ảnh gốc' ], opl_smoke_styles( $fake, 2001 ), 'Đúng thứ tự: đại diện, ghép ba góc, khung mỏng, ảnh thật, rồi ảnh chỉ có trên Shopee' );
-opl_smoke_is( 's-rieng.jpg', opl_smoke_shows( $fake, 2001 )[6], 'Ảnh chỉ có trên Shopee được giữ' );
+opl_smoke_is( 's-rieng.png', opl_smoke_shows( $fake, 2001 )[6], 'Ảnh chỉ có trên Shopee được giữ' );
 opl_smoke_is( [ 9, 'ảnh gốc' ], [ count( opl_smoke_shows( $fake, 2002 ) ), opl_smoke_styles( $fake, 2002 )[8] ], 'Mười ảnh thì chỉ gửi đúng 9, tấm cuối là ảnh thật' );
 opl_smoke_is( [ 'vong cover', 'ảnh gốc' ], opl_smoke_styles( $fake, 2003 ), 'Một ảnh thì vừa có khung vừa để nguyên' );
 opl_smoke_is( [ '/api/v2/media_space/upload_image', '/api/v2/product/update_item' ], array_values( array_unique( array_keys( $fake->writes ) ) ), 'Chỉ gửi ảnh và đổi bộ ảnh' );
@@ -189,7 +189,7 @@ opl_smoke_is( [ DraftRepository::DONE, 'dem cover' ], [ $draft['state'], opl_smo
 opl_smoke_post( 'decor_apply', $pick + [ 'go' => 'before', 'rows' => [ '2001', '2003' ] ] );
 $draft = opl_smoke_decorate( $plugin, 2001 );
 opl_smoke_is( [ DraftRepository::DONE, $first ], [ $draft['state'], opl_smoke_shows( $fake, 2001 ) ], 'Về đúng bộ ảnh trước khi trang trí lần đầu ' . $draft['error'] );
-opl_smoke_is( [ 's-hop1.jpg' ], opl_smoke_shows( $fake, 2003 ), 'Nhiều sản phẩm cùng về được' );
+opl_smoke_is( [ 's-hop1.png' ], opl_smoke_shows( $fake, 2003 ), 'Nhiều sản phẩm cùng về được' );
 opl_smoke_post( 'decor_apply', $pick + [ 'go' => 'before', 'rows' => [ '2001' ] ] );
 opl_smoke_has( 'chưa từng trang trí hoặc đang như trước khi trang trí', opl_smoke_notice(), 'Đã về rồi thì không làm lại' );
 
