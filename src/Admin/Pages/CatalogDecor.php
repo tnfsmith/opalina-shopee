@@ -784,7 +784,7 @@ final class CatalogDecor {
 	}
 
 	private function own_form(): void {
-		echo '<div class="opl-card"><h2>Thêm khung của riêng mình</h2><p>Khung thiết kế ở Canva hay Photoshop dùng được cho ảnh đại diện. Xuất tệp <strong>PNG nền trong</strong>, vuông 1200×1200 px trở lên, chừa trong suốt phần đặt ảnh ở giữa (từ 40% diện tích, theo quy định của Shopee).</p>';
+		echo '<div class="opl-card"><h2>Thêm khung của riêng mình</h2><p>Khung thiết kế ở Canva hay Photoshop dùng được cho ảnh đại diện. Xuất tệp <strong>PNG nền trong</strong>, vuông, nên 2000×2000 px (ít nhất 1200×1200), chừa trong suốt phần đặt ảnh ở giữa (từ 40% diện tích, theo quy định của Shopee).</p>';
 		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="opl_shopee_decor_frame">';
 		wp_nonce_field( 'opl_shopee_decor_frame' );
 		echo '<p><label>Tên khung <input type="text" name="name" maxlength="40" required></label> <label>Dùng cho dịp <input type="text" name="when" maxlength="80" placeholder="Ví dụ: Sinh nhật shop"></label> <input type="file" name="file" accept="image/png,image/webp" required aria-label="Tệp khung"> <button type="submit" class="button" name="go" value="add">Thêm vào kho</button></p></form></div>';

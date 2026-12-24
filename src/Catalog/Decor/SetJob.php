@@ -37,11 +37,12 @@ final class SetJob {
 	public static function state(): array {
 		$saved = get_option( self::OPTION, [] );
 		$saved = is_array( $saved ) ? $saved : [];
+		$same  = Composer::MADE === (int) ( $saved['made'] ?? 1 ); // Bản mới ghép ảnh khác đi thì cả kho phải làm lại.
 		return [
 			'styles' => array_values( array_filter( (array) ( $saved['styles'] ?? [] ), 'is_string' ) ),
-			'done'   => ! empty( $saved['done'] ),
+			'done'   => $same && ! empty( $saved['done'] ),
 			'at'     => (int) ( $saved['at'] ?? 0 ),
-			'failed' => array_filter( (array) ( $saved['failed'] ?? [] ), 'is_string' ),
+			'failed' => $same ? array_filter( (array) ( $saved['failed'] ?? [] ), 'is_string' ) : [],
 		];
 	}
 
@@ -67,7 +68,7 @@ final class SetJob {
 	 * @param array<string,mixed> $state state().
 	 */
 	private static function save( array $state ): void {
-		update_option( self::OPTION, $state, false );
+		update_option( self::OPTION, [ 'made' => Composer::MADE ] + $state, false );
 	}
 
 	/**

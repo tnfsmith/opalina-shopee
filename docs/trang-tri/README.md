@@ -7,7 +7,7 @@ Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN
 | `logo.js` | Logo chuẩn vẽ bằng nét, đo từ ảnh logo chủ shop gửi 2026-12-24 |
 | `frames.js` | Bản vẽ của bốn mẫu `vong`, `lua`, `dem`, `xuan`, mỗi mẫu năm loại ảnh: `cover`, `photo`, `trio`, `shop`, `wide`. Đơn vị: 1200 = cạnh ảnh vuông |
 | `jobs.json`, `render.py`, `cut.php` | Vẽ ảnh mẫu trên ảnh sản phẩm thật, cắt thành từng JPG trong `out/` để xem |
-| `export.py`, `overlay.php` | Xuất khung nền trong suốt cho plugin |
+| `export.py`, `overlay.php` | Xuất khung nền trong suốt cho plugin: 2000 px cạnh ảnh vuông, WebP không mất nét; bản `-s` để xem trước |
 | `slots.js`, `pack.py` | Xuất vị trí ảnh, chữ, biểu tượng thành `assets/frames/frames.json`. Tên mẫu, dịp dùng và lời banner nằm trong `pack.py` |
 | `img/wordmark.png` | Chữ OPALINA của website (thư viện ảnh #1223) |
 | `xem-mau/` | Trang chủ shop dùng để duyệt. Mở `index.html` bằng trình duyệt |

@@ -115,9 +115,12 @@ final class DecorSets {
 		$counts = [];
 		$total  = [ 0, 0 ];
 		$bytes  = 0;
+		$most   = 0;
 		foreach ( $have as $items ) {
 			foreach ( $items as $slots ) {
-				$bytes += array_sum( array_column( $slots, 'bytes' ) );
+				$sizes  = array_column( $slots, 'bytes' );
+				$bytes += array_sum( $sizes );
+				$most   = max( $most, 0, ...$sizes );
 			}
 		}
 		foreach ( $wanted as $item => $sets ) {
@@ -142,6 +145,7 @@ final class DecorSets {
 			[
 				'Kho'        => '<strong>' . esc_html( $this->config->bucket() ) . '</strong> <span class="opl-muted">nối được lúc ' . Html::date( $this->config->checked_at() ) . '</span>',
 				'Đã cất'     => '<strong>' . number_format_i18n( $total[0] ) . ' trên ' . number_format_i18n( $total[1] ) . ' ảnh</strong>' . ( $bytes ? ', ' . esc_html( (string) size_format( $bytes, 1 ) ) : '' ) . '. <span class="opl-muted">Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản.</span>',
+				'Nặng nhất'  => $most ? '<strong>' . esc_html( (string) size_format( $most, 1 ) ) . '</strong> một ảnh. <span class="opl-muted">Plugin giữ mọi ảnh dưới 2 MB.</span>' : '—',
 				'Tình trạng' => $now,
 			]
 		);
@@ -256,12 +260,14 @@ final class DecorSets {
 		foreach ( $set as $slot => $spec ) {
 			$what = Frames::KINDS[ $spec['kind'] ];
 			echo '<li>';
-			if ( ( $have[ $slot ]['key'] ?? '' ) === $spec['key'] ) {
-				self::thumb( $this->sets->link( $have[ $slot ]['path'] ), $what );
+			$file = $have[ $slot ] ?? null;
+			if ( $file && $file['key'] === $spec['key'] ) {
+				self::thumb( $this->sets->link( $file['path'] ), $what );
 			} else {
 				echo '<span class="opl-deco-grid__none">chưa cất</span>';
+				$file = null;
 			}
-			echo '<small>' . esc_html( $what ) . '</small></li>';
+			echo '<small>' . esc_html( $what . ( $file ? ' · ' . size_format( $file['bytes'], 1 ) : '' ) ) . '</small></li>';
 		}
 		echo '</ul></div>';
 	}

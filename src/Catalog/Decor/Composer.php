@@ -8,12 +8,16 @@
 
 namespace Opalina\ShopeeSync\Catalog\Decor;
 
+use Opalina\ShopeeSync\Catalog\Colours;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
 
 final class Composer {
+
+	/** Tăng khi cách ghép cho ra ảnh khác trước, để ảnh đã ghép được làm lại. */
+	const MADE = 2;
 
 	/** Chữ dài thì thu nhỏ, nhưng không nhỏ hơn mức này; vẫn không vừa thì bớt chữ. */
 	const SMALLEST = 0.62;
@@ -53,7 +57,7 @@ final class Composer {
 		if ( '' !== $problem ) {
 			throw new SyncException( $problem );
 		}
-		$top    = self::open( $overlay );
+		$top    = self::smaller( self::open( $overlay ) );
 		$width  = imagesx( $top );
 		$height = imagesy( $top );
 		$scale  = $width / $frame['w'];
@@ -96,6 +100,25 @@ final class Composer {
 	}
 
 	/**
+	 * An uploaded frame may be larger than what Shopee takes.
+	 *
+	 * @param resource $frame Frame.
+	 * @return resource
+	 */
+	private static function smaller( $frame ) {
+		$width  = imagesx( $frame );
+		$height = imagesy( $frame );
+		$scale  = Picture::MAX_SIDE / max( $width, $height );
+		if ( $scale >= 1 ) {
+			return $frame;
+		}
+		$small = Picture::canvas( (int) round( $width * $scale ), (int) round( $height * $scale ), [ 255, 255, 255 ] );
+		imagealphablending( $small, false );
+		imagecopyresampled( $small, $frame, 0, 0, 0, 0, imagesx( $small ), imagesy( $small ), $width, $height );
+		return $small;
+	}
+
+	/**
 	 * The part of the photo that fills the window, the same as background-size: cover with background-position in a browser.
 	 *
 	 * @return array{0:float,1:float,2:float,3:float} Left, top, width, height in the photo.
@@ -125,8 +148,9 @@ final class Composer {
 		$top    = (int) floor( $slot['y'] * $scale ) - self::BLEED;
 		$width  = (int) ceil( $slot['w'] * $scale ) + 2 * self::BLEED;
 		$height = (int) ceil( $slot['h'] * $scale ) + 2 * self::BLEED;
-		Picture::need_memory( 2 * $info[0] * $info[1] + $width * $height );
-		$picture = Picture::read( $photo[0], Picture::orientation( $photo[0], (int) $info[2] ) );
+		$turn   = Picture::orientation( $photo[0], (int) $info[2] );
+		Picture::need_memory( Picture::weight( $info, $turn ) + $width * $height );
+		$picture = Picture::read( $photo[0], $turn );
 		if ( ! $picture ) {
 			throw new SyncException( 'một ảnh gốc không đọc được.' );
 		}
@@ -134,6 +158,7 @@ final class Composer {
 		$window = Picture::canvas( $width, $height, [ 255, 255, 255 ] );
 		imagecopyresampled( $window, $picture, 0, 0, (int) round( $from[0] ), (int) round( $from[1] ), $width, $height, max( 1, (int) round( $from[2] ) ), max( 1, (int) round( $from[3] ) ) );
 		unset( $picture );
+		Colours::fix( $window, Colours::of( $photo[0] ) );
 		if ( empty( $slot['round'] ) ) {
 			imagecopy( $canvas, $window, $left, $top, 0, 0, $width, $height );
 			return;
