@@ -56,14 +56,15 @@ src/  (namespace Opalina\ShopeeSync, autoload PSR-4)
   Push/      PushController (REST nhận webhook)
   Stock/     StockSync, StockPlan (luật), StockRepository, WooStock, StockHooks, StockList (đồng bộ tồn Woo → Shopee)
   Catalog/   WooCatalog, ShopeeCatalog, Matcher (so khớp), WooStandard, ShopeeStandard (học theo mẫu),
-             SkuGuide (cách đặt SKU), WooDraft, ShopeeDraft (soạn và kiểm bản nháp), WooWriter, ShopeeWriter (tạo), SkuMerge, CatalogJob, Health
+             SkuGuide (cách đặt SKU), WooDraft, ShopeeDraft (soạn và kiểm bản nháp), WooWriter, ShopeeWriter (tạo), SkuMerge, CatalogJob, Health,
+             ShopLimits (giới hạn ảnh, chữ), Decor/ (trang trí ảnh, xem PLAN-TRANG-TRI.md)
   Ai/        AiConfig, AiClient, AiPrompts (lời dặn sửa được), AiWriter (cổng AI kiểu OpenAI)
   Reports/   Queries (truy vấn tổng hợp, dùng chung cho Admin, REST và CSV)
   Admin/     Admin, Pages (Tổng quan, Đơn hàng, Sản phẩm, Ghép 2 sàn, Tồn kho, Tài chính, Trả hàng, Đồng bộ, Cấu hình AI, Cài đặt), ListTables, Csv
   Rest/      DataController (API chỉ đọc cho BI)
   Cli/       Command (WP-CLI)
   Updater/   GitHubUpdater (tự cập nhật từ GitHub Releases)
-assets/  admin.css, admin.js (biểu đồ SVG tự viết, không dùng CDN)
+assets/  admin.css, admin.js (biểu đồ SVG tự viết, không dùng CDN), decor.css, decor.js, frames/, fonts/ (trang trí ảnh)
 tests/   PHPUnit (unit)
 docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 ```
@@ -86,6 +87,7 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | `stock_rules` | `shop_id, item_id, model_id` | SKU có quy tắc tồn riêng, kèm lý do |
 | `catalog_drafts` | `shop_id, direction, source_id` | Bản nháp tạo sản phẩm, bản so sánh hai bên, các lỗi cần sửa, tiến độ để làm tiếp khi bị ngắt, bản cũ để khôi phục |
 | `pictures` | `image_id` | Dấu vân tay, cỡ và bản thu nhỏ 96 px của từng ảnh đã xem: ảnh Shopee theo mã ảnh, ảnh website là `woo:<id>`; kết quả so từng cặp là `same:<mã>` (0.29.1) |
+| `decor` | id | Ảnh đã đóng khung: mã ảnh Shopee hoặc tệp website, mẫu, loại, các ảnh gốc (0.31.0) |
 
 - Tiền lưu `BIGINT` ở đơn vị nhỏ nhất (×100). Thời gian lưu Unix UTC, hiển thị theo múi giờ của site (Asia/Ho_Chi_Minh).
 - Cột `raw` giữ nguyên JSON Shopee trả về, để không mất trường nào ("lấy toàn bộ thông tin").

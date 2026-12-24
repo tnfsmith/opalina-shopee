@@ -1,19 +1,18 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-24 · Bản dự kiến: 0.31.0 · Nhánh: `feat/0.31.0-trang-tri` · Trạng thái: **chờ chủ shop duyệt mẫu, chưa viết mã plugin**
+Cập nhật: 2026-12-24 · Bản: 0.31.0 · Nhánh: `feat/0.31.0-trang-tri` · PR #52 · Trạng thái: **mã đã xong, chờ chủ shop xem mẫu Vòng Ngọc và cho phép phát hành**
 
-Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
+Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
 ## 1. Chủ shop yêu cầu gì (2026-12-24)
 
 1. Ở **Shopee Sync → Ghép 2 sàn**, thêm phần trang trí: lấy ảnh trên opalina.vn, ghép khung thương hiệu, đưa lên Shopee, đúng sản phẩm tương ứng hai bên.
-2. Có sẵn mẫu để đổi qua lại khi cần làm mới, dùng chung cho website và Shopee. Khoảng 3 mẫu cho các dịp, theo phong cách Opalina.
+2. Có sẵn mẫu để đổi qua lại khi cần làm mới, dùng chung cho website và Shopee, theo phong cách Opalina.
 3. Có kho lưu mẫu để dùng cho các dịp.
-4. Khai báo được giới hạn của shop thường và shop Mall: số ảnh tối đa, số ký tự mô tả tối đa. Shop đang là **Mall: 9 ảnh, 5.000 ký tự mỗi sản phẩm**. Khi đồng bộ không được lỗi vì quá ảnh hay quá chữ.
-5. Thiết kế ít nhất 3 mẫu, **duyệt xong mới viết hoàn chỉnh**.
+4. Khai báo được giới hạn của shop thường và shop Mall: số ảnh, số ký tự mô tả. Shop đang là **Mall: 9 ảnh, 5.000 ký tự mỗi sản phẩm**. Khi đồng bộ không được lỗi vì quá ảnh hay quá chữ.
+5. Duyệt mẫu xong mới viết hoàn chỉnh.
 6. Ghi đủ thông tin vào repo để agent khác đọc được tiến độ và phối hợp.
-
-Ảnh đang có trên sàn: liên kết từng ảnh nằm trong file **Xuất bảng giá** có đánh dấu **Nâng cao** (Shopee Sync → Tổng quan, Shopee Sync → Sản phẩm), và trong bảng `opl_shopee_items`.
+7. Thêm một mẫu riêng cho Opalina, thật đặc biệt, tinh tế, đơn giản. Tổng cộng **bốn mẫu**.
 
 ## 2. Đã kiểm chứng
 
@@ -36,99 +35,115 @@ Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Nguồn thiết k�
 
 **Chưa kiểm chứng**
 
-- Mức 5.000 ký tự của Mall là do chủ shop cho biết. Chưa thấy trong tài liệu công khai, chưa đối chiếu với số `get_item_limit` trả cho từng ngành của shop.
-- Mức 3.000 ký tự của shop thường là số plugin đang dùng khi Shopee không trả lời. Cũng chưa thấy trong tài liệu.
-- Kích thước banner quay vòng: các nguồn ghi khác nhau. 1200 × 600 là đề xuất, phải thử trên trang Trang Trí Shop.
+- Mức 5.000 ký tự của Mall là do chủ shop cho biết. Chưa thấy trong tài liệu công khai, chưa đối chiếu với số `get_item_limit` trả cho từng ngành của shop. Plugin luôn lấy số nhỏ hơn nên không gửi quá.
+- Mức 3.000 ký tự của shop thường là số plugin dùng từ trước khi Shopee không trả lời.
+- Kích thước banner quay vòng: các nguồn ghi khác nhau. Plugin xuất 1920 × 960, phải thử trên trang Trang Trí Shop.
+- **Chưa ghi thử lên shop thật.** Lần đầu nên đổi một sản phẩm bán chậm.
 
-## 3. Ba mẫu đang chờ duyệt
+## 3. Bốn mẫu
 
 Xem: mở `docs/trang-tri/xem-mau/index.html`.
 
-| Mẫu | Mã | Dịp | Bố cục ảnh đại diện | Màu chính |
-|---|---|---|---|---|
-| Lụa Ngà | `lua` | Quanh năm, 8/3, 20/10 | Ảnh gần tràn viền, tà lụa ôm logo phía trên, thẻ cam kết bên phải | Ngà `#f9f0e0`, vàng `#d8b26a`, nâu `#3a2c1e` |
-| Đêm Ngọc | `dem` | Ngày đôi 9.9–12.12, Noel, năm mới | Khung cong, logo trên, cam kết nằm ngang dưới | Xanh đêm `#152c55`, vàng `#d3a860` |
-| Xuân Son | `xuan` | Tết, Valentine | Khung vòm, mai vàng ở góc, logo và cam kết ở dưới | Đỏ Garnet `#941520`, vàng `#ffe2a4` |
+| Mẫu | Mã | Dịp | Ảnh đại diện | Màu chính | Trạng thái |
+|---|---|---|---|---|---|
+| Vòng Ngọc | `vong` | Quanh năm, mẫu riêng của thương hiệu | Chiếc vòng và viên ngọc của logo ôm món hàng, nền giấy sáng, nhiều khoảng trống, hai dòng cam kết nhỏ | Trắng ngà, vàng champagne của logo | **Chờ chủ shop xem** |
+| Lụa Ngà | `lua` | Quanh năm, 8/3, 20/10 | Ảnh gần tràn viền, tà lụa ôm logo phía trên, thẻ cam kết bên phải | Ngà, vàng, nâu | Đã duyệt |
+| Đêm Ngọc | `dem` | Ngày đôi 9.9–12.12, Noel, năm mới | Khung cong, logo trên, cam kết nằm ngang dưới | Xanh đêm, vàng | Đã duyệt |
+| Xuân Son | `xuan` | Tết, Valentine | Khung vòm, mai vàng ở góc, logo và cam kết ở dưới | Đỏ Garnet, vàng | Đã duyệt |
 
 Mỗi mẫu có năm loại ảnh:
 
-| Loại | Mã | Cỡ | Đưa đi đâu |
+| Loại | Mã | Cỡ xuất ra | Đưa đi đâu |
 |---|---|---|---|
-| Ảnh đại diện | `cover` | 1:1 | Ảnh đầu của sản phẩm |
-| Ảnh chi tiết | `photo` | 1:1 | Các ảnh sau |
-| Ảnh ghép ba góc | `trio` | 1:1 | Tùy chọn, có tên món |
+| Ảnh đại diện | `cover` | 1500 × 1500 | Ảnh đầu của sản phẩm |
+| Ảnh ghép ba góc | `trio` | 1500 × 1500 | Vị trí thứ hai, tùy chọn, có tên món, cần từ 3 ảnh |
+| Ảnh chi tiết | `photo` | 1500 × 1500 | Các ảnh sau, khung mỏng, tùy chọn |
 | Ảnh bìa shop | `shop` | 1200 × 518 | Trang Trí Shop, không đặt chữ |
-| Banner | `wide` | 1200 × 600 | Banner quay vòng, đầu trang website |
+| Banner | `wide` | 1920 × 960 | Banner Trang Trí Shop, trang chủ website |
 
-**Cam kết theo dòng hàng**, đúng lời trên trang chủ website:
+**Lời cam kết** (`DecorConfig::LINES`, sửa được ở phần Kho mẫu):
 
-| Dòng | Ba câu |
-|---|---|
-| Moissanite | Bạc S925 cao cấp · Moissanite kiểm định GRA · Bảo hành 12 tháng |
-| Đá thiên nhiên | Đá quý thiên nhiên · Làm sạch trọn đời · Bảo hành 12 tháng |
-| Ngọc trai | Ngọc trai nước mặn · Bạc S925 cao cấp · Bảo hành 12 tháng |
+| Dòng | Mã | Ba câu |
+|---|---|---|
+| Moissanite (trắng, xanh lá) | `moi` | Bạc S925 cao cấp · Moissanite kiểm định GRA · Bảo hành 12 tháng |
+| Đá quý thiên nhiên | `da` | Đá quý thiên nhiên · Kiểm định GRA theo yêu cầu · Bảo hành 12 tháng |
+| Ngọc trai nước mặn | `ngoc` | Ngọc trai nước mặn · Bạc S925 cao cấp · Bảo hành 12 tháng |
+| Trang sức bạc khác | `chung` | Bạc S925 cao cấp · Làm sạch trọn đời · Bảo hành 12 tháng |
 
-Không dùng "Đổi trả 7 ngày" trên Shopee: chính sách trả hàng ở đó theo quy định của sàn.
+Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`DecorPlan::line()`), và chỉ viết điều tên hoặc bài có nói. Không rõ chất liệu thì không viết gì. Không dùng "Đổi trả 7 ngày" trên Shopee: chính sách trả hàng ở đó theo quy định của sàn.
 
-## 4. Người quản trị sẽ thấy gì
+## 4. Người quản trị thấy gì
 
-Tab mới **Trang trí** trong **Shopee Sync → Ghép 2 sàn**, có bốn phần:
+**Shopee Sync → Ghép 2 sàn → tab Trang trí**, ba phần:
 
-1. **Kho mẫu.** Ba mẫu có sẵn và mẫu tự tải lên (PNG có vùng trong suốt để đặt ảnh). Xem thử trên ảnh của shop, đổi tên, ghi dịp dùng, cất đi. Sửa được câu cam kết, thay được logo.
-2. **Áp dụng cho sản phẩm.** Danh sách sản phẩm có ở cả hai sàn, 20 dòng mỗi trang, có ID và liên kết như các tab khác. Chọn mẫu → xem trước từng sản phẩm, kéo lại tâm ảnh nếu cần → chọn Shopee, website hoặc cả hai → bấm áp dụng.
-3. **Ảnh bìa và banner.** Tạo ảnh đúng cỡ, dưới 2 MB, có nút tải về và nút mở thẳng trang Trang Trí Shop bản di động, bản máy tính. Bước tải lên Shopee phải làm bằng tay vì không có API.
-4. **Đang dùng gì.** Sản phẩm nào đang ở mẫu nào, từ ngày nào. Có nút về ảnh gốc.
+1. **Đổi ảnh sản phẩm.** Chọn mẫu, chọn ghi vào Shopee, website hay cả hai. Bảng cho thấy ảnh đang có và ảnh sau khi đổi của từng sản phẩm, 20 dòng mỗi trang, có ID và liên kết. Một nút đổi hết, một nút đổi các dòng đã đánh dấu, một nút đưa về ảnh trước khi trang trí. **Chỉnh ảnh** mở riêng một sản phẩm: chọn ảnh, thứ tự, canh ảnh trong khung, lời cam kết, tên ngắn.
+2. **Kho mẫu.** Bốn mẫu có sẵn, khung PNG tự tải lên (dùng cho ảnh đại diện), sửa lời cam kết.
+3. **Ảnh bìa gian hàng.** Chọn mẫu và ảnh, canh, sửa lời, tải về, có liên kết mở trang Trang Trí Shop bản di động và máy tính. Bước tải lên Shopee làm bằng tay vì không có API.
 
-**Shopee Sync → Cài đặt**, phần mới **Giới hạn đăng bài**: loại shop (thường, Mall), số ảnh tối đa, số ký tự mô tả tối đa. Chọn loại thì điền sẵn số, sửa được.
+**Shopee Sync → Cài đặt → Giới hạn đăng bài:** loại shop, số ảnh và số ký tự mô tả tối đa của từng loại.
 
 ## 5. Luật bắt buộc
 
-1. **Ảnh gốc không bao giờ bị sửa hay ghi đè.** Ảnh có khung là tệp mới trong thư viện, nhớ ảnh gốc, mẫu, phiên bản mẫu, tâm ảnh. Đã có đúng tổ hợp đó thì dùng lại, không tạo thêm.
-2. **Đổi mẫu luôn ghép từ ảnh gốc**, không chồng khung lên khung. Ảnh chỉ có bản đã đóng khung cũ (ảnh cũ trên Shopee) thì báo, không ghép.
-3. **Giới hạn thực = số nhỏ hơn** giữa số khai báo và số Shopee trả về cho ngành hàng. Shopee không trả lời thì dùng số khai báo.
-4. **Kiểm hai lần:** lúc xem trước và ngay trước khi gửi. Quá giới hạn thì không gửi và nói rõ thừa bao nhiêu.
-   - Ảnh thừa: giữ theo thứ tự, luôn giữ ít nhất một ảnh không khung, phần còn lại chỉ nằm trên website.
-   - Mô tả thừa: cắt ở cuối câu, cho xem trước phần bị bỏ. Không cắt giữa chừng.
-5. **Ghi lên Shopee đi theo luồng 0.29.0:** xem trước, bấm, đọc lại, ghi nhật ký, khôi phục được. Không có lịch tự đổi ảnh.
-6. Bị từ chối vì đang khuyến mãi thì giữ nguyên ảnh cũ và ghi rõ, không thử lại liên tục.
-7. So ảnh hai sàn (`PictureMatch`) phải coi ảnh có khung và ảnh gốc của nó là một, nhờ thông tin đã nhớ ở luật 1.
+1. **Ảnh gốc không bao giờ bị sửa hay ghi đè.** Đổi mẫu luôn ghép lại từ ảnh gốc, không chồng khung lên khung.
+2. **Giới hạn thực = số nhỏ hơn** giữa số khai báo và số Shopee trả về cho ngành hàng (`ShopLimits::cap()`). Shopee không trả lời thì dùng số khai báo.
+3. **Kiểm hai lần:** lúc xem trước (`DecorRows::plan()`) và ngay trước khi gửi (`SyncWriter::fitting()`).
+   - Ảnh thừa: giữ theo thứ tự, ảnh cuối luôn là ảnh không khung, phần còn lại chỉ nằm trên website. Bảng ghi rõ bao nhiêu ảnh không đủ chỗ.
+   - Mô tả thừa: bản soạn bỏ bớt từng đoạn ít quan trọng cho vừa. Quá mức lúc gửi thì không gửi và nói rõ dài bao nhiêu.
+4. **Chỉ ghi khi người quản trị bấm**, theo luồng của 0.29.0: xem trước, bấm, đọc lại, ghi nhật ký, khôi phục được. Không có lịch tự đổi ảnh. Một lần bấm được đổi nhiều sản phẩm đã xem trước.
+5. Ảnh vừa bị sửa ở nơi khác thì không ghi đè. Bị từ chối vì đang khuyến mãi thì giữ nguyên ảnh cũ và ghi rõ.
+6. Sản phẩm có SKU nghi ghép nhầm, một bài Shopee bán nhiều sản phẩm website, ảnh quá nhỏ, hoặc bài dùng ảnh dọc 3:4 thì **không đổi hàng loạt**, phải mở xem riêng.
+7. Tab **Ảnh và bài đăng** phải coi ảnh có khung và ảnh gốc của nó là một (`DecorStore::recognise()`, `mark()`). Ảnh ghép ba góc và ảnh lặp là của riêng Shopee, không đưa sang website từ tab đó.
 
-## 6. Cách làm
+## 6. Mã nguồn
 
-- **Khung là ảnh dựng sẵn, ghép bằng GD trên máy chủ.** Mỗi mẫu và loại gồm: nền JPG, lớp phủ PNG trong suốt, và `frame.json` ghi vị trí ảnh, chữ, biểu tượng. Vẽ một lần từ `docs/trang-tri/frames.js` ở cạnh 1500 px. Máy chủ không cần trình duyệt.
-- **Chữ thay đổi theo sản phẩm** (cam kết, tên món) vẽ bằng `imagettftext` với phông Be Vietnam Pro và Lora (giấy phép OFL) đặt trong plugin.
-- **Kết quả** JPG 1500 × 1500, dưới 2 MB, qua `Picture::for_shopee()` như mọi ảnh khác. Bài đang dùng 3:4 thì chưa áp khung ở bản này.
-- **Bộ nhớ:** kiểm bằng `Picture::need_memory()` trước khi ghép.
+| Tệp | Việc |
+|---|---|
+| `assets/frames/<mẫu>/*.webp`, `frames.json` | Khung nền trong, bản lớn để ghép và bản `-s` để xem trước; vị trí ảnh, chữ, biểu tượng |
+| `assets/fonts/` | Work Sans và Lora (giấy phép OFL) |
+| `src/Catalog/Decor/Frames.php` | Đọc mẫu có sẵn và khung tự tải lên |
+| `src/Catalog/Decor/Composer.php` | Ghép ảnh bằng GD và FreeType: ảnh ở dưới, khung ở trên, rồi biểu tượng và chữ |
+| `src/Catalog/Decor/DecorPlan.php` | Luật xếp ảnh, chọn lời cam kết (hàm thuần) |
+| `src/Catalog/Decor/DecorConfig.php` | Lời cam kết, lời banner, khung riêng, lựa chọn riêng từng sản phẩm |
+| `src/Catalog/Decor/DecorStore.php` | Nhớ ảnh nào ghép từ ảnh gốc nào, bằng mẫu nào |
+| `src/Catalog/Decor/DecorRows.php` | Danh sách sản phẩm hai sàn, bộ ảnh sau khi đổi |
+| `src/Catalog/ShopLimits.php` | Giới hạn khai báo và giới hạn Shopee trả về |
+| `src/Admin/Pages/CatalogDecor.php`, `src/Admin/DecorActions.php` | Trang và các nút |
+| `assets/decor.js`, `assets/decor.css` | Xem trước trong trình duyệt, cùng cách tính với `Composer.php`. Sửa một bên thì sửa cả bên kia |
+| `src/Catalog/SyncWriter.php` | Ghi lên Shopee, website (dùng chung với đồng bộ ảnh, bài) |
+
+Kết quả là JPG dưới 2 MB. Đổi hình của một mẫu có sẵn thì vẽ lại theo [`trang-tri/README.md`](trang-tri/README.md) và tăng số `v` trong `pack.py`, để plugin biết ảnh cũ là của phiên bản cũ.
 
 ## 7. Dữ liệu
 
 | Nơi lưu | Khóa | Nội dung |
 |---|---|---|
-| Tệp trong plugin | `assets/frames/<mẫu>/` | Ba mẫu có sẵn |
-| Ảnh trong thư viện | `_opl_deco` | `source`, `style`, `kind`, `version`, `focus` của ảnh đã ghép |
-| Ảnh trong thư viện | `_opl_deco_style` | Mẫu tự tải lên: tên, dịp, vùng đặt ảnh |
-| Tùy chọn | `opl_shopee_decor` | Câu cam kết theo dòng hàng, logo, mẫu đang dùng cho gian hàng |
-| Cài đặt | `shop_kind`, `max_images`, `max_description` | Giới hạn khai báo |
-
-Không thêm bảng, `Schema::VERSION` giữ nguyên 11.
+| Bảng `opl_shopee_decor` (CSDL phiên bản 12) | `image_id`, `attachment_id` | Ảnh Shopee hoặc tệp website → `made_key`, mẫu, loại, các ảnh gốc |
+| Bảng `opl_shopee_catalog_drafts` | hướng `DraftRepository::DECOR` | Mỗi lần đổi của một sản phẩm, bộ ảnh trước khi trang trí (`before`), bản để khôi phục |
+| Meta sản phẩm | `_opl_shopee_decor` | Ảnh chọn, tâm và độ phóng, dòng cam kết, tên ngắn |
+| Tùy chọn | `opl_shopee_decor` | Lời cam kết, lời banner, khung riêng |
+| Tùy chọn | `opl_shopee_limits` | Giới hạn Shopee trả về theo ngành, để dùng lại |
+| Cài đặt | `shop_kind`, `mall_images`, `mall_description`, `normal_images`, `normal_description` | Giới hạn khai báo |
 
 ## 8. Bảng việc
 
-Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ. **Mọi việc viết mã đều chờ T1.** T2 không phụ thuộc mẫu nên làm đầu tiên.
+Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 
-| # | Việc | Tệp chính | Xong khi | Người làm | Trạng thái |
-|---|---|---|---|---|---|
-| T0 | Khảo sát API, quy định, ảnh hiện có; thiết kế ba mẫu | `docs/trang-tri/` | Có đủ 15 ảnh mẫu trên ảnh thật | Claude Code, 2026-12-24 | ✅ |
-| T1 | Chủ shop duyệt mẫu, chốt logo và câu cam kết | Mục 9, 10 | Có quyết định ghi ở mục 9 | Chủ shop | ⛔ |
-| T2 | Giới hạn shop thường, Mall | `Support/Settings.php`, `Admin/Pages/SettingsPage.php`, `Catalog/ShopeeStandard.php` (`limits()`), `Ai/AiPrompts.php` (đang khóa cứng 3000), `Ads/ListingAudit.php` (đang ghi cứng 9 ảnh) | Mọi chỗ lấy số từ một nơi; có test số nhỏ hơn thắng, quá thì không gửi | | ⛔ |
-| T3 | Xuất nền, lớp phủ, `frame.json` từ bản vẽ; thêm phông | `assets/frames/`, `docs/trang-tri/` | Zip tăng dưới 4 MB | | ⛔ |
-| T4 | Ghép ảnh | `src/Catalog/Decor/Frame.php`, `Composer.php` | Test cỡ, vị trí, dấu tiếng Việt; so mắt với `xem-mau/` | | ⛔ |
-| T5 | Kho mẫu, mẫu tự tải lên | `src/Catalog/Decor/Library.php`, `Admin/Pages/CatalogDecor.php` | Tải PNG lên, tự nhận vùng trong suốt | | ⛔ |
-| T6 | Áp dụng cho sản phẩm hai sàn, về ảnh gốc | `ContentSync.php`, `SyncWriter.php`, `ContentCompare.php`, `Admin/ContentActions.php` | Smoke test: áp, đổi mẫu, về gốc, quá ảnh, đang khuyến mãi | | ⛔ |
-| T7 | Ảnh bìa, banner, nút tải về | `CatalogDecor.php` | Đúng cỡ, dưới 2 MB | | ⛔ |
-| T8 | Tài liệu, CHANGELOG, chạy thử một món bán chậm trên shop thật | `docs/SETUP.md`, `CHANGELOG.md` | Chủ shop xác nhận trên Shopee | | ⛔ |
+| # | Việc | Người làm | Trạng thái | Đã kiểm tra bằng |
+|---|---|---|---|---|
+| T0 | Khảo sát API, quy định, ảnh hiện có; ba mẫu đầu | Claude Code | ✅ `71d3f22` | Ảnh mẫu trên ảnh thật |
+| T1 | Duyệt ba mẫu, logo, câu GRA, đổi hàng loạt | Chủ shop | ✅ 2026-12-24 | Mục 9 |
+| T2 | Giới hạn shop thường, Mall | Claude Code | ✅ `09be1d9` | `ShopLimitsTest`, `tests/smoke/decor.php` |
+| T3 | Vẽ lại theo logo chuẩn, mẫu Vòng Ngọc, xuất khung | Claude Code | ✅ `09be1d9`, `56ea558` | Xem mắt từng ảnh; khung 1,1 MB, phông 0,7 MB |
+| T4 | Ghép ảnh trên máy chủ | Claude Code | ✅ `09be1d9` | `ComposerTest`, so với bản vẽ |
+| T5 | Kho mẫu, khung tự tải lên | Claude Code | ✅ `09be1d9` | `tests/smoke/decor.php` |
+| T6 | Đổi ảnh hai sàn, đổi hàng loạt, về ảnh trước khi trang trí, khôi phục | Claude Code | ✅ `56ea558` | `DecorPlanTest`, smoke test với WordPress thật và Shopee giả |
+| T7 | Ảnh bìa, banner, tải về | Claude Code | ✅ `09be1d9` | Smoke test: đúng cỡ, dưới 2 MB |
+| T8 | Xem giao diện máy tính và màn hình hẹp với ảnh thật của shop | Claude Code | ✅ | Trang do CI dựng, mở bằng Edge |
+| T9 | Xem mẫu Vòng Ngọc, cho phép gộp PR #52 và phát hành | Chủ shop | ⛔ | |
+| T10 | Cập nhật website, đổi thử một sản phẩm bán chậm trên shop thật, rồi đổi hết | Chủ shop, agent kiểm tra lại | ⛔ chờ T9 | |
+| T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⛔ chờ T9 | |
 
-T3 và T4 đụng cùng `frame.json`: thống nhất định dạng trước. T6 đụng phần đồng bộ ảnh đang chạy thật: một người làm từ đầu tới cuối.
+Khi được phép phát hành: đổi tiêu đề 0.31.0 trong `CHANGELOG.md` từ `– chờ phát hành` thành `– beta`, chờ CI xanh trên đúng commit đó rồi gộp PR.
 
 ## 9. Quyết định
 
@@ -136,14 +151,18 @@ T3 và T4 đụng cùng `frame.json`: thống nhất định dạng trước. T6
 |---|---|---|
 | 2026-12-24 | Duyệt mẫu trước, viết mã sau | Chủ shop |
 | 2026-12-24 | Shop là Mall: 9 ảnh, 5.000 ký tự | Chủ shop |
+| 2026-12-24 | Duyệt ba mẫu Lụa Ngà, Đêm Ngọc, Xuân Son | Chủ shop |
+| 2026-12-24 | Logo chuẩn: vòng chữ O có viên ngọc và chữ OPALINA. Bản nét ở `trang-tri/logo.js` | Chủ shop |
+| 2026-12-24 | Moissanite trắng và xanh lá có kèm GRA. Đá quý: kiểm định GRA theo yêu cầu | Chủ shop |
+| 2026-12-24 | Được xem trước nhiều sản phẩm rồi bấm một lần để đổi hết | Chủ shop |
+| 2026-12-24 | Thêm mẫu thứ tư, riêng cho Opalina | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
-1. Duyệt cả ba mẫu, hay chỉnh gì?
-2. Logo chuẩn là bản nào? Website dùng chữ OPALINA dáng rộng, ảnh đại diện Shopee dùng viên ngọc trên sóng với kiểu chữ khác. Mẫu đang ghép viên ngọc trên sóng (vẽ lại) với chữ của website.
-3. Có phải mọi món Moissanite đều kèm giấy GRA? Website ghi "cung cấp theo yêu cầu".
-4. Có cho bấm một lần để áp dụng cho nhiều sản phẩm đã xem trước không? Luật hiện nay là bấm từng sản phẩm. Đề xuất: có, chỉ với sản phẩm đã đánh dấu sau khi xem ảnh.
+1. Mẫu Vòng Ngọc: dùng luôn hay chỉnh gì?
+2. Cho phép gộp PR #52 và phát hành 0.31.0?
 
 ## 11. Nhật ký
 
-- **2026-12-24, Claude Code:** xong T0. Chưa sửa mã plugin, chưa ghi gì lên Shopee hay website.
+- **2026-12-24, Claude Code:** xong T0. Chưa sửa mã plugin.
+- **2026-12-24, Claude Code:** xong T2–T8. Chưa ghi gì lên Shopee hay website thật.
