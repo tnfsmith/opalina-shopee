@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (ảnh nét nhất dưới 2 MB, mục 13) viết xong, **chờ chủ shop duyệt** · **chờ đổi thử trên shop thật**
+Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành, **chờ cập nhật website** · **chờ đổi thử trên shop thật**
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -147,7 +147,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T14 | Tạo kho `opalina-trang-tri` trên tài khoản Cloudflare của Opalina | Claude Code | ✅ 2026-12-24 | Riêng tư, khu vực châu Á, còn trống. Không đụng tới kho `opalina-media` có sẵn |
 | T15 | Sau khi website chạy 0.32.0: tạo khóa chỉ cho kho này, dán vào trang, cất bộ ảnh | Chủ shop | ✅ 2026-12-24 | Kho nối được lúc 18:04, cất xong 280 ảnh (71 MB) lúc 18:22, không lỗi |
 | T16 | Kiểm tra 0.32.0 trên website thật (chỉ đọc), đo chất lượng ảnh | Claude Code | ✅ 2026-12-24 | Chạy đúng, không lỗi. Ảnh chưa nét nhất: số đo ở mục 13 |
-| T17 | Ảnh nét nhất, dưới 2 MB (0.33.0, nhánh `feat/0.33.0-anh-net`) | Claude Code | 🔵 chờ duyệt | `PictureTest`, `ColoursTest`, `ComposerTest`, `tests/smoke/decor.php`; ghép thử bốn ảnh thật của shop: 2000 × 2000, 0,8–1,1 MB |
+| T17 | Ảnh nét nhất, dưới 2 MB (0.33.0, nhánh `feat/0.33.0-anh-net`) | Claude Code | ✅ PR #54 | `PictureTest`, `ColoursTest`, `ComposerTest`, `tests/smoke/decor.php`; ghép thử bốn ảnh thật của shop: 2000 × 2000, 0,8–1,1 MB |
 | T18 | Sau khi website chạy 0.33.0: xem kho tự ghép lại, đo ảnh thật | Agent | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
@@ -166,6 +166,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-24 | Cất các bộ ảnh ghép sẵn trên Cloudflare R2, tài khoản Cloudflare của Opalina, khi cần thì kéo về đưa lên website và Shopee | Chủ shop |
 | 2026-12-24 | Duyệt PR #53 và phát hành 0.32.0 | Chủ shop |
 | 2026-12-24 | Ảnh ghép từ khung phải đạt chất lượng cao nhất, lên Shopee phải dưới 2 MB | Chủ shop |
+| 2026-12-24 | Duyệt PR #54 và phát hành 0.33.0 | Chủ shop |
+| 2026-12-24 | Thêm mẫu thứ năm: ảnh bìa nền trắng, thấy rõ sản phẩm, chữ đen, logo phía trên. Làm xong thì gộp và phát hành luôn | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
