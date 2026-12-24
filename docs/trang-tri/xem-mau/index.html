@@ -101,7 +101,7 @@ document.getElementById('main').innerHTML=S.map(s=>`<section class="${s.k}" id="
 <div class="grid"><div>${pic(s.k+'-cover.jpg',s.n+', ảnh đại diện')}<div class="cap"><b>Ảnh đại diện</b>${s.k==='vong'?'Ảnh đầu tiên khách thấy. Món hàng là trung tâm, chữ thật nhỏ.':'Ảnh đầu tiên khách thấy, có ba cam kết theo dòng hàng.'}</div></div>
 <div>${pic(s.k+'-photo.jpg',s.n+', ảnh chi tiết')}<div class="cap"><b>Ảnh chi tiết</b>Viền mảnh và logo nhỏ, cho các ảnh sau.</div></div>
 <div>${pic(s.k+'-trio.jpg',s.n+', ảnh ghép ba góc')}<div class="cap"><b>Ảnh ghép ba góc</b>Tên món và ba góc chụp trong một ảnh.</div></div></div>
-<div class="low"><div>${pic(s.k+'-wide.jpg',s.n+', banner')}<div class="cap"><b>Banner 1200 × 600</b>Cho phần Banner quay vòng trên Shopee và đầu trang website.</div></div>
+<div class="low"><div>${pic(s.k+'-wide.jpg',s.n+', banner')}<div class="cap"><b>Banner 1920 × 960</b>Cho phần Banner quay vòng trên Shopee và đầu trang website.</div></div>
 <div><div class="phone"><div class="cover" style="background-image:url(${s.k}-shop.jpg)"><div class="find">Tìm trong shop</div><div class="who"><img src="avatar.jpg" alt=""><div>OPALINA<br><small>5.0 | 21.1K theo dõi</small></div></div><div class="btn" style="bottom:28%">Theo dõi</div><div class="btn" style="bottom:10%">Chat</div></div><div class="tabs"><b>Shop</b><span>Sản phẩm</span><span>Danh mục</span></div><div class="w"><img src="${s.k}-wide.jpg" alt=""></div></div><div class="cap"><b>Ảnh bìa shop 1200 × 518 (mô phỏng)</b>Không đặt chữ, vì ô tìm kiếm, tên shop và nút che gần kín.</div></div></div>
 </div></section>`).join('');
 const d=document.getElementById('big');
