@@ -9,7 +9,7 @@ META={
  'xuan':['Xuân Son','Tết, Valentine','Nền đỏ Garnet, mai vàng ở góc, khung vòm.',['Lộc xuân trao tay','ngọc sáng cả năm','Trang sức Garnet thiên nhiên, bạc S925']],
 }
 r=lambda v:(int(v) if float(v).is_integer() else round(v,2)) if isinstance(v,(int,float)) else v
-out={'v':1,'styles':{}}
+out={'v':2,'styles':{}}
 for s,(name,when,about,banner) in META.items():
     kinds={}
     for k,(w,h) in SIZE.items():

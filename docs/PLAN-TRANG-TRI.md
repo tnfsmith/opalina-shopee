@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành, website đang chạy, **chờ đổi thử trên shop thật** · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, **chờ cập nhật website và nối kho thật**
+Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành, **chờ cập nhật website** · **chờ đổi thử trên shop thật**
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -55,9 +55,9 @@ Mỗi mẫu có năm loại ảnh:
 
 | Loại | Mã | Cỡ xuất ra | Đưa đi đâu |
 |---|---|---|---|
-| Ảnh đại diện | `cover` | 1500 × 1500 | Ảnh đầu của sản phẩm |
-| Ảnh ghép ba góc | `trio` | 1500 × 1500 | Vị trí thứ hai, tùy chọn, có tên món, cần từ 3 ảnh |
-| Ảnh chi tiết | `photo` | 1500 × 1500 | Các ảnh sau, khung mỏng, tùy chọn |
+| Ảnh đại diện | `cover` | 2000 × 2000 | Ảnh đầu của sản phẩm |
+| Ảnh ghép ba góc | `trio` | 2000 × 2000 | Vị trí thứ hai, tùy chọn, có tên món, cần từ 3 ảnh |
+| Ảnh chi tiết | `photo` | 2000 × 2000 | Các ảnh sau, khung mỏng, tùy chọn |
 | Ảnh bìa shop | `shop` | 1200 × 518 | Trang Trí Shop, không đặt chữ |
 | Banner | `wide` | 1920 × 960 | Banner Trang Trí Shop, trang chủ website |
 
@@ -112,7 +112,7 @@ Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`Deco
 | `assets/decor.js`, `assets/decor.css` | Xem trước trong trình duyệt, cùng cách tính với `Composer.php`. Sửa một bên thì sửa cả bên kia |
 | `src/Catalog/SyncWriter.php` | Ghi lên Shopee, website (dùng chung với đồng bộ ảnh, bài) |
 
-Kết quả là JPG dưới 2 MB. Đổi hình của một mẫu có sẵn thì vẽ lại theo [`trang-tri/README.md`](trang-tri/README.md) và tăng số `v` trong `pack.py`, để plugin biết ảnh cũ là của phiên bản cũ.
+Kết quả là JPG dưới 2 MB, cách nén ở mục 13. Đổi hình của một mẫu có sẵn thì vẽ lại theo [`trang-tri/README.md`](trang-tri/README.md) và tăng số `v` trong `pack.py`, để plugin biết ảnh cũ là của phiên bản cũ. Đổi cách ghép hay cách nén thì tăng `Composer::MADE`.
 
 ## 7. Dữ liệu
 
@@ -143,9 +143,12 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T9 | Duyệt PR #52, có mẫu Vòng Ngọc, và phát hành 0.31.0 | Chủ shop | ✅ 2026-12-24 | Mục 9 |
 | T10 | Cập nhật website, đổi thử một sản phẩm bán chậm trên shop thật, rồi đổi hết | Chủ shop, agent kiểm tra lại | ⬜ | |
 | T12 | Kiểm tra 0.31.0 trên website thật (chỉ đọc) | Claude Code | ✅ 2026-12-24 | Mở đủ các trang, máy chủ thật ghép ảnh 1500 × 1500 đúng phông, không có thông báo lỗi |
-| T13 | Kho ảnh R2, chọn giữ hay bỏ ảnh cũ chỉ có trên Shopee | Claude Code | ✅ mã, PR #53 | `R2Test` (chữ ký khớp tài liệu Amazon), `tests/smoke/decor.php` với kho giả. Chưa thử với kho thật |
+| T13 | Kho ảnh R2, chọn giữ hay bỏ ảnh cũ chỉ có trên Shopee | Claude Code | ✅ mã, PR #53 | `R2Test` (chữ ký khớp tài liệu Amazon), `tests/smoke/decor.php` với kho giả; kho thật xem T16 |
 | T14 | Tạo kho `opalina-trang-tri` trên tài khoản Cloudflare của Opalina | Claude Code | ✅ 2026-12-24 | Riêng tư, khu vực châu Á, còn trống. Không đụng tới kho `opalina-media` có sẵn |
-| T15 | Sau khi website chạy 0.32.0: tạo khóa chỉ cho kho này, dán vào trang, cất bộ ảnh | Chủ shop | ⬜ | |
+| T15 | Sau khi website chạy 0.32.0: tạo khóa chỉ cho kho này, dán vào trang, cất bộ ảnh | Chủ shop | ✅ 2026-12-24 | Kho nối được lúc 18:04, cất xong 280 ảnh (71 MB) lúc 18:22, không lỗi |
+| T16 | Kiểm tra 0.32.0 trên website thật (chỉ đọc), đo chất lượng ảnh | Claude Code | ✅ 2026-12-24 | Chạy đúng, không lỗi. Ảnh chưa nét nhất: số đo ở mục 13 |
+| T17 | Ảnh nét nhất, dưới 2 MB (0.33.0, nhánh `feat/0.33.0-anh-net`) | Claude Code | ✅ PR #54 | `PictureTest`, `ColoursTest`, `ComposerTest`, `tests/smoke/decor.php`; ghép thử bốn ảnh thật của shop: 2000 × 2000, 0,8–1,1 MB |
+| T18 | Sau khi website chạy 0.33.0: xem kho tự ghép lại, đo ảnh thật | Agent | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
@@ -162,6 +165,9 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-24 | Duyệt PR #52 (gồm mẫu Vòng Ngọc) và phát hành 0.31.0 | Chủ shop |
 | 2026-12-24 | Cất các bộ ảnh ghép sẵn trên Cloudflare R2, tài khoản Cloudflare của Opalina, khi cần thì kéo về đưa lên website và Shopee | Chủ shop |
 | 2026-12-24 | Duyệt PR #53 và phát hành 0.32.0 | Chủ shop |
+| 2026-12-24 | Ảnh ghép từ khung phải đạt chất lượng cao nhất, lên Shopee phải dưới 2 MB | Chủ shop |
+| 2026-12-24 | Duyệt PR #54 và phát hành 0.33.0 | Chủ shop |
+| 2026-12-24 | Thêm mẫu thứ năm: ảnh bìa nền trắng, thấy rõ sản phẩm, chữ đen, logo phía trên. Làm xong thì gộp và phát hành luôn | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -174,6 +180,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-24, Claude Code:** xong T2–T8. Chưa ghi gì lên Shopee hay website thật.
 - **2026-12-24, Claude Code:** chủ shop duyệt, gộp PR #52, phát hành 0.31.0.
 - **2026-12-24, Claude Code:** website chạy 0.31.0, kiểm tra xong T12. Thấy ảnh khung cũ chỉ có trên Shopee vẫn nằm cuối bài sau khi đổi mẫu, nên thêm lựa chọn giữ hay bỏ. Viết T13.
+- **2026-12-24, Claude Code:** website chạy 0.32.0, kho R2 thật nối được, xong T16. Đo ảnh thấy chưa nét nhất, viết T17. Chưa ghi gì lên Shopee.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -199,3 +206,23 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - Khóa quyền Object Read & Write giới hạn được trong một kho ([tài liệu](https://developers.cloudflare.com/r2/api/tokens/)).
 
 **Tên tệp:** `san-pham/<ID Shopee>-<tên>/<mẫu>/<dai-dien|ghep-ba-goc|khung-mong>-<ID ảnh gốc>.jpg`, `gian-hang/<mẫu>/<banner|bia-shop>-<ID ảnh gốc>.jpg`. Ảnh mới của cùng một chỗ ghi đè tệp cũ. Ảnh gốc đổi thì tệp cũ vẫn nằm lại trong kho.
+
+## 13. Chất lượng ảnh (0.33.0)
+
+**Đã đo ngày 2026-12-24** (chỉ đọc, trên website và trên ảnh shop đang có ở Shopee)
+
+| Điều | Số đo |
+|---|---|
+| Shopee làm gì với ảnh nhận được | Thu về tối đa 1024 px. Giữ nguyên mức nén và độ màu của tệp gửi lên: tệp gửi ở mức 99, đủ màu thì ảnh hiển thị cũng vậy |
+| Ảnh trên website | 60 trên 64 ảnh đang dùng là bản `-scaled` của WordPress, 1707 × 2560, có bản đã nén tới mức 69. Tệp gốc còn đủ, khoảng 3500 × 5260, mức 99 |
+| Ảnh plugin 0.32.0 ghép ra | 1500 × 1500, mức 90, còn nửa độ màu (4:2:0), khoảng 0,2 MB |
+| Ảnh 0.33.0 ghép thử tại máy | 2000 × 2000, mức 98, 0,8–1,1 MB khi nén bằng GD. Đủ màu thì nặng thêm khoảng một phần ba |
+
+**Cách làm**
+
+1. `Picture::source()` chọn tệp gốc đã tải lên khi tệp đang dùng chỉ là bản `-scaled` hoặc `-rotated` của nó. Ảnh đã cắt, sửa trong Thư viện thì dùng bản đã sửa. Không đủ bộ nhớ thì dùng bản thu nhỏ.
+2. Khung xuất ở 2000 px, tệp WebP không mất nét. Ảnh sản phẩm chỉ được co một lần, từ tệp gốc vào khung.
+3. `Colours` đổi ảnh Display P3, Adobe RGB về sRGB, vì GD bỏ hồ sơ màu.
+4. `Picture::jpeg()` thử từ mức 98 xuống, lấy mức đầu tiên dưới 2.000.000 byte. Nén bằng ImageMagick (đủ màu 4:4:4 từ mức 90); máy chủ không có thì GD làm, chỉ còn 4:2:0.
+5. Bản cho website đi qua `Picture::lighter()`: cùng cỡ, mức 90.
+6. `Composer::MADE` nằm trong mã nhận biết ảnh. Tăng số này thì kho R2 tự ghép lại ở nền.

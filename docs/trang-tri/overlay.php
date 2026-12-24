@@ -22,13 +22,13 @@ function save($im,$file,$q,$to=0){
 foreach(array_slice($argv,2) as $name){
 	if('icons'===$name){
 		$im=imagecreatefrompng($in.'icons.png');
-		foreach(['lua','dem','xuan'] as $i=>$s) save(alpha($im,0,$i*96,0,($i+3)*96,576,96),"$out/$s/icons.webp",90);
+		foreach(['lua','dem','xuan'] as $i=>$s) save(alpha($im,0,$i*96,0,($i+3)*96,576,96),"$out/$s/icons.webp",IMG_WEBP_LOSSLESS);
 		continue;
 	}
 	$im=imagecreatefrompng($in.$name.'.png'); $by=[];
 	foreach(json_decode(file_get_contents($in.$name.'.json'),true) as [$s,$k,$f,$x,$y,$w,$h]) $by["$s/$k"][$f]=[$x,$y,$w,$h];
 	foreach($by as $key=>$b){
 		[$x,$y,$w,$h]=$b['f']; $o=alpha($im,$x,$y,$b['0'][0],$b['0'][1],$w,$h);
-		save($o,"$out/$key.webp",88); save($o,"$out/$key-s.webp",80,480);
+		save($o,"$out/$key.webp",IMG_WEBP_LOSSLESS); save($o,"$out/$key-s.webp",80,480);
 	}
 }

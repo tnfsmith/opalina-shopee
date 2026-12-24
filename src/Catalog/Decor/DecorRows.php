@@ -186,7 +186,7 @@ final class DecorRows {
 			'texts'   => $texts,
 			'icons'   => $icons,
 		];
-		return [ 'key' => md5( (string) wp_json_encode( [ $spec, $this->frames->version( $style ), array_map( [ PictureLooks::class, 'stamp' ], $spec['sources'] ) ] ) ) ] + $spec;
+		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style ), array_map( [ PictureLooks::class, 'stamp' ], $spec['sources'] ) ] ) ) ] + $spec;
 	}
 
 	/**

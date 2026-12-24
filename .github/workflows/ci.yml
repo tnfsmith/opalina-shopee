@@ -50,7 +50,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-          extensions: gd
+          extensions: ${{ matrix.php == '8.3' && 'gd, imagick' || 'gd, :imagick' }} # Hai cách nén ảnh: có và không có ImageMagick.
       - uses: ramsey/composer-install@v3
       - name: Folder for the sample Excel files
         run: mkdir -p "$RUNNER_TEMP/xlsx-samples"
@@ -101,7 +101,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
-          extensions: mysqli, gd
+          extensions: mysqli, gd, imagick
           tools: wp-cli
       - name: Install WordPress and WooCommerce
         run: |

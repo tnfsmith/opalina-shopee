@@ -519,7 +519,7 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 **Khôi phục (rõ hơn từ 0.30.1).** Mở bản so sánh ở tab **Bản nháp**, xem các ảnh, bài sẽ trở lại ngay trên nút, rồi bấm **Khôi phục như trước lần ghi này** một lần. Xong thì danh sách ghi **Đã khôi phục** và nút đổi thành **Hoàn tác lần khôi phục**: chỉ bấm khi muốn lấy lại bản đã đồng bộ.
 
-**Chuẩn ảnh plugin tự làm trước khi gửi lên Shopee:** khung vuông (thêm nền cùng màu, không cắt), cạnh tối đa 2000 px, dưới 2 MB, JPG hoặc PNG. Ảnh dưới 500 px không gửi. Nên tải lên website ảnh vuông từ 1200 px trở lên. **Chuẩn video:** MP4, 10–60 giây, tối đa 30 MB, cạnh dài tối đa 1280 px; video chưa đạt thì trang nói thiếu gì, phải tự cắt hoặc nén lại.
+**Chuẩn ảnh plugin tự làm trước khi gửi lên Shopee:** khung vuông (thêm nền cùng màu, không cắt), cạnh tối đa 2000 px, nén ít nhất mà vẫn dưới 2 MB, JPG hoặc PNG. Từ 0.33.0 lấy từ ảnh gốc đã tải lên, không lấy bản WordPress đã thu nhỏ. Ảnh dưới 500 px không gửi. Nên tải lên website ảnh vuông từ 1200 px trở lên. **Chuẩn video:** MP4, 10–60 giây, tối đa 30 MB, cạnh dài tối đa 1280 px; video chưa đạt thì trang nói thiếu gì, phải tự cắt hoặc nén lại.
 
 **Cần biết**
 
@@ -561,7 +561,9 @@ Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba g
 
 **Lời cam kết** lấy theo loại đá trong tên sản phẩm và chỉ viết điều mà tên hoặc bài có nói. Sửa ở phần **Kho mẫu**. Đặt sẵn: Moissanite ghi "kiểm định GRA", đá quý thiên nhiên ghi "Kiểm định GRA theo yêu cầu".
 
-**Thêm khung riêng:** ở **Kho mẫu**, tải tệp PNG nền trong, vuông từ 1200×1200 px, chỗ đặt ảnh để trong suốt và chiếm từ 40% ảnh. Khung riêng dùng cho ảnh đại diện.
+**Thêm khung riêng:** ở **Kho mẫu**, tải tệp PNG nền trong, vuông, nên 2000×2000 px (ít nhất 1200×1200), chỗ đặt ảnh để trong suốt và chiếm từ 40% ảnh. Khung riêng dùng cho ảnh đại diện.
+
+**Chất lượng ảnh (từ 0.33.0):** ảnh có khung là 2000×2000 px, ghép từ ảnh gốc đã tải lên website, luôn dưới 2 MB. Đừng xóa ảnh gốc trong thư mục tải lên và đừng để công cụ dọn dẹp xóa chúng. Nên tải ảnh chụp cạnh ngắn từ 2000 px trở lên. Máy chủ có ImageMagick thì viền vàng và viên đá nhỏ giữ màu tốt hơn.
 
 **Ảnh bìa gian hàng:** Shopee chưa cho phần mềm ghi ảnh bìa và banner. Tạo ở phần **Ảnh bìa gian hàng**, tải về, rồi đưa lên trang Trang trí shop (có sẵn liên kết bản điện thoại và máy tính).
 
@@ -590,6 +592,8 @@ Sau đó chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**.
 |---|---|
 | `8/8 ảnh` | Đủ bộ. Bấm vào để xem, tải, hoặc dùng cho sản phẩm |
 | `0/8 ảnh` | Chưa cất, hoặc ảnh gốc, lời cam kết vừa đổi nên bộ cũ không còn đúng. Lần cất sau sẽ thay |
+| `Ảnh đại diện · 1,1 MB` | Dung lượng tệp trong kho. Dòng **Nặng nhất** ở đầu trang cho biết ảnh nặng nhất, luôn dưới 2 MB |
+| Cả kho về `0/8 ảnh` sau khi cập nhật plugin | Bản mới ghép ảnh nét hơn nên làm lại cả kho. Tự chạy ở nền, không cần bấm gì |
 | Sản phẩm không có trong bảng | Thuộc loại **Phải xem riêng**. Mở ra chọn ảnh rồi lưu |
 
 Chi phí: Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản, và không tính tiền tải ra. Bốn mẫu của toàn bộ sản phẩm hiện có dưới 0,5 GB.

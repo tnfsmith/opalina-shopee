@@ -39,7 +39,20 @@ final class Picture {
 	/** Lệch tỷ lệ tới mức này thì coi như đúng khuôn. */
 	const NEARLY = 0.01;
 
-	const QUALITY = [ 90, 84, 78, 70 ];
+	/**
+	 * Lấy mức cao nhất còn dưới MAX_BYTES. Shopee thu ảnh về 1024 px nhưng giữ mức nén và độ màu của tệp nhận được, nên gửi
+	 * càng nét thì người mua thấy càng nét.
+	 */
+	const QUALITY = [ 98, 96, 94, 92, 90, 86, 80, 74, 68 ];
+
+	/** Ảnh đặt trên website: cùng cỡ, nhẹ hơn nhiều để trang mở nhanh. */
+	const WEB_QUALITY = 90;
+
+	/** Nén lại mà không nhẹ đi tới mức này thì giữ tệp cũ. */
+	const LIGHTER = 0.9;
+
+	/** Loại tệp GD đọc được chắc chắn. */
+	const READABLE = [ IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP ];
 
 	/** GD giữ mỗi điểm ảnh 4 byte, cộng phần phụ. */
 	const BYTES_PER_PIXEL = 5;
@@ -79,17 +92,39 @@ final class Picture {
 	}
 
 	/**
+	 * The best file there is of a picture: the one that was uploaded, when WordPress only made it smaller or turned it.
+	 * Its own copy is 2560 px and was compressed again, sometimes twice.
+	 */
+	public static function source( int $attachment_id ): string {
+		$used  = (string) get_attached_file( $attachment_id );
+		$first = (string) wp_get_original_image_path( $attachment_id );
+		if ( '' === $first || $first === $used || ! is_readable( $first ) ) {
+			return $used;
+		}
+		if ( '' === $used || ! is_readable( $used ) ) {
+			return $first;
+		}
+		$name = pathinfo( $first, PATHINFO_FILENAME );
+		if ( ! in_array( pathinfo( $used, PATHINFO_FILENAME ), [ $name . '-scaled', $name . '-rotated' ], true ) ) {
+			return $used; // Đã được cắt, sửa trong Thư viện: tệp gốc là ảnh khác.
+		}
+		$info = @getimagesize( $first ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- tệp hỏng thì trả false kèm cảnh báo.
+		if ( ! $info || ! in_array( (int) $info[2], self::READABLE, true ) ) {
+			return $used;
+		}
+		wp_raise_memory_limit( 'image' );
+		$turn = self::orientation( (string) file_get_contents( $first, false, null, 0, 65536 ), (int) $info[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+		return self::has_memory( self::weight( $info, $turn ) + 3 * self::MAX_SIDE ** 2 ) ? $first : $used;
+	}
+
+	/**
 	 * A picture of the media library, ready to be sent.
 	 *
 	 * @return array{0:string,1:string,2:string} Bytes, mime type, file name.
 	 * @throws SyncException When the file cannot be read or is too small.
 	 */
 	public static function for_shopee( int $attachment_id, string $ratio = self::SQUARE ): array {
-		// Bản WordPress đã xoay đúng chiều và thu còn 2560 px, không phải tệp gốc từ máy ảnh.
-		$path = (string) get_attached_file( $attachment_id );
-		if ( '' === $path || ! is_readable( $path ) ) {
-			$path = (string) wp_get_original_image_path( $attachment_id );
-		}
+		$path = self::source( $attachment_id );
 		if ( '' === $path || ! is_readable( $path ) ) {
 			throw new SyncException( 'Không đọc được ảnh #' . $attachment_id . ' trong thư viện.' );
 		}
@@ -126,7 +161,8 @@ final class Picture {
 			throw new SyncException( 'chỉ có ' . $width . '×' . $high . ' px, Shopee cần ít nhất ' . self::MIN_SIDE . ' px. Hãy thay bằng ảnh lớn hơn.' );
 		}
 		$mime = (string) $info['mime'];
-		if ( strlen( $bytes ) <= self::MAX_BYTES && $turn < 2 && max( $width, $high ) <= self::MAX_SIDE && self::has_shape( $width, $high, $ratio )
+		$wide = Colours::of( $bytes );
+		if ( ( ! $wide || ! self::available() ) && strlen( $bytes ) <= self::MAX_BYTES && $turn < 2 && max( $width, $high ) <= self::MAX_SIDE && self::has_shape( $width, $high, $ratio )
 			&& ( ( 'image/jpeg' === $mime && 3 === (int) ( $info['channels'] ?? 3 ) ) || ( 'image/png' === $mime && ! self::may_be_transparent( $bytes ) ) ) ) {
 			return [ $bytes, $mime ];
 		}
@@ -134,7 +170,7 @@ final class Picture {
 			return [ $bytes, '' ];
 		}
 		[ $to_width, $to_height, $scale ] = self::frame( $width, $high, $ratio );
-		self::need_memory( $width * $high + 2 * $to_width * $to_height );
+		self::need_memory( self::weight( $info, $turn ) + 2 * $to_width * $to_height );
 		$picture = self::read( $bytes, $turn );
 		if ( ! $picture ) {
 			return [ $bytes, '' ];
@@ -144,7 +180,18 @@ final class Picture {
 		$canvas       = self::canvas( $to_width, $to_height, self::background( $picture, $inner_width < $to_width, $inner_height < $to_height ) );
 		imagecopyresampled( $canvas, $picture, intdiv( $to_width - $inner_width, 2 ), intdiv( $to_height - $inner_height, 2 ), 0, 0, $inner_width, $inner_height, imagesx( $picture ), imagesy( $picture ) );
 		unset( $picture );
+		Colours::fix( $canvas, $wide );
 		return [ self::jpeg( $canvas ), 'image/jpeg' ];
+	}
+
+	/**
+	 * How many pixels are in the memory at once while read() works.
+	 *
+	 * @param array<int|string,mixed> $info info().
+	 * @param int                     $turn orientation().
+	 */
+	public static function weight( array $info, int $turn = 1 ): int {
+		return (int) $info[0] * (int) $info[1] * ( IMAGETYPE_JPEG === (int) $info[2] && $turn < 3 ? 1 : 2 );
 	}
 
 	/**
@@ -166,8 +213,11 @@ final class Picture {
 		if ( ! $picture ) {
 			return null;
 		}
-		$flat = self::canvas( imagesx( $picture ), imagesy( $picture ), [ 255, 255, 255 ] );
-		imagecopy( $flat, $picture, 0, 0, 0, 0, imagesx( $picture ), imagesy( $picture ) );
+		$flat = $picture;
+		if ( 0 !== strncmp( $bytes, "\xFF\xD8", 2 ) ) { // Ảnh JPG không có chỗ trong suốt, khỏi tốn bộ nhớ gấp đôi.
+			$flat = self::canvas( imagesx( $picture ), imagesy( $picture ), [ 255, 255, 255 ] );
+			imagecopy( $flat, $picture, 0, 0, 0, 0, imagesx( $picture ), imagesy( $picture ) );
+		}
 		unset( $picture );
 		if ( in_array( $turn, [ 2, 4, 5, 7 ], true ) ) {
 			imageflip( $flat, in_array( $turn, [ 2, 5, 7 ], true ) ? IMG_FLIP_HORIZONTAL : IMG_FLIP_VERTICAL );
@@ -280,14 +330,15 @@ final class Picture {
 	}
 
 	/**
+	 * The sharpest JPG that is not too heavy.
+	 *
 	 * @param resource $canvas Picture.
 	 */
 	public static function jpeg( $canvas ): string {
 		while ( true ) {
+			$magick = self::magick( $canvas );
 			foreach ( self::QUALITY as $quality ) {
-				ob_start();
-				imagejpeg( $canvas, null, $quality );
-				$bytes = (string) ob_get_clean();
+				$bytes = self::pack( $canvas, $magick, $quality );
 				if ( strlen( $bytes ) <= self::MAX_BYTES ) {
 					return $bytes;
 				}
@@ -304,17 +355,81 @@ final class Picture {
 	}
 
 	/**
-	 * @throws SyncException When the picture would exhaust the memory: that would kill the whole run.
+	 * GD keeps only half of the colour resolution (4:2:0), whatever the quality; thin gold lines and small stones turn dull.
+	 * ImageMagick keeps all of it from quality 90 on.
+	 *
+	 * @param resource $canvas Picture.
+	 * @return \Imagick|null null = this server does not have it.
 	 */
-	public static function need_memory( int $pixels ): void {
+	private static function magick( $canvas ) {
+		if ( ! class_exists( '\Imagick' ) || ! function_exists( 'imagebmp' ) ) {
+			return null;
+		}
+		ob_start();
+		imagebmp( $canvas, null, false );
+		$raw = (string) ob_get_clean();
+		try {
+			$magick = new \Imagick();
+			$magick->readImageBlob( $raw, 'anh.bmp' );
+			$magick->setImageFormat( 'jpeg' );
+			return $magick;
+		} catch ( \Exception $e ) {
+			return null; // Máy chủ cấm hoặc giới hạn ImageMagick: GD vẫn làm được.
+		}
+	}
+
+	/**
+	 * @param resource      $canvas Picture.
+	 * @param \Imagick|null $magick The same picture, see magick().
+	 */
+	private static function pack( $canvas, $magick, int $quality ): string {
+		if ( $magick ) {
+			try {
+				$magick->setImageCompressionQuality( $quality );
+				$bytes = $magick->getImageBlob();
+				$info  = self::info( $bytes );
+				if ( $info && IMAGETYPE_JPEG === $info[2] && imagesx( $canvas ) === $info[0] ) {
+					return $bytes;
+				}
+			} catch ( \Exception $e ) {
+				$bytes = ''; // Như trên: để GD làm.
+			}
+		}
+		ob_start();
+		imagejpeg( $canvas, null, $quality );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The same picture for the website: as large, but a lighter file.
+	 *
+	 * @param string $bytes JPG.
+	 */
+	public static function lighter( string $bytes ): string {
+		$picture = self::read( $bytes );
+		if ( ! $picture ) {
+			return $bytes;
+		}
+		$light = self::pack( $picture, null, self::WEB_QUALITY );
+		return '' !== $light && strlen( $light ) <= self::LIGHTER * strlen( $bytes ) ? $light : $bytes;
+	}
+
+	private static function has_memory( int $pixels ): bool {
 		$limit = (string) ini_get( 'memory_limit' );
 		$bytes = (float) $limit * ( [
 			'g' => 1073741824,
 			'm' => 1048576,
 			'k' => 1024,
 		][ strtolower( substr( trim( $limit ), -1 ) ) ] ?? 1 );
-		if ( $bytes > 0 && $pixels * self::BYTES_PER_PIXEL > $bytes - memory_get_usage( true ) - 8388608 ) {
-			throw new SyncException( 'quá lớn so với bộ nhớ PHP của máy chủ (' . $limit . '). Hãy thu nhỏ ảnh còn khoảng 2.000 px.' );
+		return $bytes <= 0 || $pixels * self::BYTES_PER_PIXEL <= $bytes - memory_get_usage( true ) - 8388608;
+	}
+
+	/**
+	 * @throws SyncException When the picture would exhaust the memory: that would kill the whole run.
+	 */
+	public static function need_memory( int $pixels ): void {
+		if ( ! self::has_memory( $pixels ) ) {
+			throw new SyncException( 'quá lớn so với bộ nhớ PHP của máy chủ (' . ini_get( 'memory_limit' ) . '). Hãy thu nhỏ ảnh còn khoảng 2.000 px.' );
 		}
 	}
 

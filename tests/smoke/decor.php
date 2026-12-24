@@ -220,7 +220,7 @@ opl_smoke_is( $first, opl_smoke_shows( $fake, 2001 ), 'Lưu thì chưa ghi lên 
 $html = html_entity_decode( opl_smoke_page( $page, $item ) );
 opl_smoke_has( ',30,70,1.5]', $html, 'Bản xem trước dùng chỗ canh vừa lưu' );
 opl_smoke_has( 'value="Nhẫn Sao Mai"', $html, 'Nhớ tên ngắn' );
-opl_smoke_is( [ 1500, 1500, 'image/jpeg' ], opl_smoke_jpg( 'decor_picture', [ 'item' => '2001', 'side' => 'shopee', 'at' => '0' ] + $pick, [] ), 'Mở được ảnh thật trước khi gửi' );
+opl_smoke_is( [ 2000, 2000, 'image/jpeg' ], opl_smoke_jpg( 'decor_picture', [ 'item' => '2001', 'side' => 'shopee', 'at' => '0' ] + $pick, [] ), 'Mở được ảnh thật trước khi gửi' );
 opl_smoke_post( 'decor_item', [ 'to' => 'both' ] + $form + [ 'go' => 'apply' ] );
 $draft = opl_smoke_decorate( $plugin, 2001 );
 $made  = array_values( DecorStore::made( opl_smoke_shows( $fake, 2001 ), [] )[0] );
@@ -284,6 +284,17 @@ opl_smoke_post( 'decor_frame', [ 'go' => 'delete', 'frame' => $own ] );
 opl_smoke_is( [ [], true ], [ ( new DecorConfig() )->own(), wp_attachment_is_image( $frame ) ], 'Bỏ khung khỏi kho, tệp vẫn còn' );
 opl_smoke_page( $page, $mine );
 
+/* Ảnh gốc lớn: WordPress thu nhỏ và nén lại, plugin vẫn lấy tệp đã tải lên. */
+
+$large = opl_smoke_picture( 'anh-lon.jpeg', 2600, 3000 );
+add_filter( 'intermediate_image_sizes_advanced', '__return_empty_array' );
+wp_update_attachment_metadata( $large, wp_generate_attachment_metadata( $large, get_attached_file( $large ) ) );
+remove_filter( 'intermediate_image_sizes_advanced', '__return_empty_array' );
+opl_smoke_is( [ 'anh-lon-scaled.jpeg', 'anh-lon.jpeg' ], [ basename( get_attached_file( $large ) ), basename( Picture::source( $large ) ) ], 'Dùng ảnh gốc, không dùng bản thu nhỏ' );
+[ $bytes, $mime ] = Picture::for_shopee( $large );
+opl_smoke_is( [ 2000, 2000, 'image/jpeg', true ], [ getimagesizefromstring( $bytes )[0], getimagesizefromstring( $bytes )[1], $mime, strlen( $bytes ) <= Picture::MAX_BYTES ], 'Ảnh không khung gửi lên cũng lấy từ ảnh gốc' );
+wp_delete_attachment( $large, true );
+
 /* Kho ảnh R2: nối, cất bộ ảnh ghép sẵn, lấy ra dùng, kho hỏng thì vẫn đổi được ảnh. */
 
 /** Run the job that fills the bucket until everything is there. */
@@ -324,7 +335,20 @@ opl_smoke_has( count( $fake->bucket ) . ' trên ' . count( $fake->bucket ) . ' �
 opl_smoke_is( false, strpos( $html, $secret ), 'Khóa không hiện lại' );
 $html = opl_smoke_page( $page, $there + [ 'item' => '2001', 'style' => 'vong' ] );
 opl_smoke_has( 'X-Amz-Signature=', $html, 'Xem được bộ ảnh bằng liên kết có hạn' );
+opl_smoke_has( 'Ảnh đại diện · ' . size_format( strlen( $fake->bucket[ 'san-pham/2001-nhan-moissanite-5-li-bac-s925/vong/dai-dien-' . $ours[2] . '.jpg' ] ), 1 ), $html, 'Mỗi ảnh ghi dung lượng' );
+$poor = array_filter(
+	$fake->bucket,
+	static function ( string $file ): bool {
+		$size = getimagesizefromstring( $file );
+		$full = ! class_exists( 'Imagick' ) || false !== strpos( $file, "\x07\xD0\x07\xD0\x03\x01\x11" );
+		return [ 2000, 2000 ] !== [ $size[0], $size[1] ] || strlen( $file ) > Picture::MAX_BYTES || ! $full;
+	}
+);
+opl_smoke_is( [], array_map( 'strlen', $poor ), 'Ảnh có khung đủ 2000 px, đủ màu, dưới 2 MB' );
 $put = $fake->bucket;
+opl_smoke_is( false, SetJob::waits(), 'Cất xong thì nghỉ' );
+update_option( SetJob::OPTION, [ 'made' => 1 ] + get_option( SetJob::OPTION ), false );
+opl_smoke_is( true, SetJob::waits(), 'Plugin đổi cách ghép thì tự làm lại kho' );
 SetJob::restart();
 $fake->bucket = [];
 opl_smoke_fill();

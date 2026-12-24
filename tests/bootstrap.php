@@ -148,6 +148,18 @@ if ( ! function_exists( 'is_wp_error' ) ) {
 		return false;
 	}
 }
+if ( ! function_exists( 'get_attached_file' ) ) {
+	/** Files of the media library: $GLOBALS['opl_test_files'][ id ] = [ used, first ]. */
+	function get_attached_file( $id ) {
+		return $GLOBALS['opl_test_files'][ $id ][0] ?? false;
+	}
+	function wp_get_original_image_path( $id ) {
+		return $GLOBALS['opl_test_files'][ $id ][1] ?? get_attached_file( $id );
+	}
+	function wp_raise_memory_limit( $context = 'admin' ) {
+		return false;
+	}
+}
 if ( ! function_exists( 'wp_remote_post' ) ) {
 	/** Ghi lại yêu cầu HTTP thay vì gửi. */
 	function wp_remote_post( $url, $args = [] ) {

@@ -59,7 +59,7 @@ final class ComposerTest extends TestCase {
 	public function test_a_picture_shopee_takes(): void {
 		$frames = new Frames();
 		$lines  = ( new DecorConfig() )->lines();
-		foreach ( [ [ 'vong', 'cover', 1500, 1500 ], [ 'lua', 'trio', 1500, 1500 ], [ 'dem', 'shop', 1200, 518 ] ] as [ $style, $kind, $width, $height ] ) {
+		foreach ( [ [ 'vong', 'cover', 2000, 2000 ], [ 'lua', 'trio', 2000, 2000 ], [ 'dem', 'shop', 1200, 518 ] ] as [ $style, $kind, $width, $height ] ) {
 			$frame             = (array) $frames->kind( $style, $kind );
 			[ $texts, $icons ] = DecorPlan::words( $frame, $lines['moi'], 'Nhẫn Moissanite 5 Li' );
 			$photos            = [];

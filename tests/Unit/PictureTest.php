@@ -152,6 +152,69 @@ final class PictureTest extends TestCase {
 		$this->assertSame( [ 'không phải ảnh', '' ], Picture::fit( 'không phải ảnh' ) );
 	}
 
+	/** Shopee giữ mức nén và độ màu của tệp nhận được, nên gửi mức cao nhất còn dưới 2 MB. */
+	public function test_a_picture_is_as_sharp_as_the_limit_allows(): void {
+		$picture = self::draw( 2000, 2000 );
+		$line    = imagecolorallocate( $picture, 210, 30, 40 );
+		imageline( $picture, 100, 101, 1900, 101, $line );
+		mt_srand( 7 ); // Vân đá, ánh bạc: ảnh trơn thì mức nén nào cũng nặng như nhau.
+		for ( $i = 0; $i < 4000; $i++ ) {
+			$x = mt_rand( 0, 1990 );
+			$y = mt_rand( 300, 1990 );
+			imagefilledrectangle( $picture, $x, $y, $x + mt_rand( 2, 9 ), $y + mt_rand( 2, 9 ), imagecolorallocate( $picture, mt_rand( 120, 250 ), mt_rand( 120, 250 ), mt_rand( 120, 250 ) ) );
+		}
+		$best = Picture::jpeg( $picture );
+		$this->assertSame( [ 2000, 2000, IMAGETYPE_JPEG ], array_slice( getimagesizefromstring( $best ), 0, 3 ) );
+		$this->assertColour( [ 240, 236, 230 ], self::colour( $best, 20, 20 ) );
+		if ( class_exists( 'Imagick' ) ) {
+			$this->assertStringContainsString( "\x07\xD0\x07\xD0\x03\x01\x11", $best, 'Đủ màu: 4:4:4.' );
+			$this->assertColour( [ 210, 30, 40 ], self::colour( $best, 1000, 101 ), 'nét mảnh 1 px giữ đúng màu' );
+		} else {
+			$this->assertSame( self::jpeg( $picture, 98 ), $best );
+		}
+		$this->assertLessThanOrEqual( Picture::MAX_BYTES, strlen( $best ) );
+		$light = Picture::lighter( $best );
+		$this->assertLessThan( strlen( $best ), strlen( $light ), 'Bản cho website nhẹ hơn.' );
+		$this->assertSame( [ 2000, 2000 ], array_slice( getimagesizefromstring( $light ), 0, 2 ), 'Vẫn đủ cỡ.' );
+		$this->assertSame( $light, Picture::lighter( $light ), 'Không nén đi nén lại.' );
+	}
+
+	/** WordPress thu ảnh lớn thành bản "-scaled" đã nén lại; ảnh gốc còn đó thì dùng ảnh gốc. */
+	public function test_the_uploaded_file_is_preferred(): void {
+		$folder = sys_get_temp_dir() . '/opl-anh-' . getmypid();
+		mkdir( $folder );
+		$make = static function ( string $name, string $bytes ) use ( $folder ): string {
+			file_put_contents( $folder . '/' . $name, $bytes );
+			return $folder . '/' . $name;
+		};
+		$small = self::jpeg( self::draw( 40, 60 ) );
+		$first = $make( 'nhan.jpg', $small );
+		$used  = $make( 'nhan-scaled.jpg', $small );
+		$cases = [
+			'bản thu nhỏ'        => [ $used, $first, $first ],
+			'bản xoay'           => [ $make( 'nhan-rotated.jpg', $small ), $first, $first ],
+			'đã cắt trong máy'   => [ $make( 'nhan-scaled-e1700.jpg', $small ), $first, $folder . '/nhan-scaled-e1700.jpg' ],
+			'không thu nhỏ'      => [ $first, $first, $first ],
+			'gốc không đọc được' => [ $used, $make( 'nhan.heic', 'heic' ), $used ],
+			'gốc đã bị dọn'      => [ $used, $folder . '/khong-co.jpg', $used ],
+			'bản dùng bị mất'    => [ $folder . '/khong-co-scaled.jpg', $first, $first ],
+		];
+		foreach ( $cases as $what => [ $attached, $original, $wanted ] ) {
+			$GLOBALS['opl_test_files'] = [ 7 => [ $attached, $original ] ];
+			$this->assertSame( $wanted, Picture::source( 7 ), $what );
+		}
+		$limit = ini_get( 'memory_limit' );
+		$large = $make( 'lon.jpg', substr_replace( $small, "\x40\x00\x40\x00", (int) strpos( $small, "\x00\x3C\x00\x28" ), 4 ) );
+		$copy  = $make( 'lon-scaled.jpg', $small );
+		ini_set( 'memory_limit', '512M' );
+		$GLOBALS['opl_test_files'] = [ 7 => [ $copy, $large ] ];
+		$this->assertSame( $copy, Picture::source( 7 ), 'Ảnh gốc quá lớn so với bộ nhớ thì dùng bản thu nhỏ, không làm hỏng lượt chạy.' );
+		ini_set( 'memory_limit', (string) $limit );
+		unset( $GLOBALS['opl_test_files'] );
+		array_map( 'unlink', (array) glob( $folder . '/*' ) );
+		rmdir( $folder );
+	}
+
 	public function test_the_tall_frame(): void {
 		[ $bytes ] = Picture::fit( self::jpeg( self::draw( 1200, 1200 ) ), Picture::TALL );
 		$this->assertSame( [ 1200, 1600 ], array_slice( getimagesizefromstring( $bytes ), 0, 2 ) );

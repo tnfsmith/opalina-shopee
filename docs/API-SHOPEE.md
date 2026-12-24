@@ -60,9 +60,10 @@ Shopee dùng chung API `update_item` cho tất cả các phần này, nên lớp
 | | Shopee quy định | Plugin gửi |
 |---|---|---|
 | Định dạng ảnh | JPG, PNG (API `upload_image`) | JPG hoặc PNG; WebP và ảnh có nền trong suốt được đổi sang JPG |
-| Dung lượng ảnh | API nhận tới 10 MB. Mức 2 MB của Kênh Người Bán là số nhiều nơi hướng dẫn, chưa thấy trong tài liệu API | Dưới 2 MB, theo mức chặt hơn |
+| Dung lượng ảnh | API nhận tới 10 MB. Mức 2 MB của Kênh Người Bán là số nhiều nơi hướng dẫn, chưa thấy trong tài liệu API | Mức nén nhẹ nhất mà tệp còn dưới 2 MB (0.33.0) |
 | Khung ảnh | 1:1; 3:4 chỉ mở cho một số shop | 1:1, hoặc 3:4 nếu bài đang dùng 3:4. Thêm nền, không cắt |
 | Cỡ ảnh | API không ghi mức nhỏ nhất. Mức 500 px và 1024 px là khuyến nghị phổ biến | 500–2000 px; dưới 1024 px thì nhắc |
+| Shopee xử lý ảnh nhận được | Không thấy ghi trong tài liệu. Đo ảnh của shop ngày 2026-12-24: thu về tối đa 1024 px, giữ mức nén và độ màu của tệp gửi lên | Gửi 2000 px, đủ màu, để bản 1024 px nét nhất |
 | Số ảnh | Theo ngành, `get_item_limit` | Số nhỏ hơn giữa mức đó và mức khai báo ở **Shopee Sync → Cài đặt → Giới hạn đăng bài** (đặt sẵn 9) |
 | Mô tả | Theo ngành, `get_item_limit`. Không có trường nào cho biết shop là Mall | Như trên (đặt sẵn: Mall 5.000 ký tự, shop thường 3.000) |
 | Ảnh bìa, banner gian hàng | Không có API | Tạo ảnh để tải lên bằng tay (0.31.0) |

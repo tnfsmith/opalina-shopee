@@ -202,10 +202,7 @@ final class DecorStore {
 	 * @throws SyncException When it cannot be read.
 	 */
 	private static function bytes( int $id ): string {
-		$path = (string) get_attached_file( $id );
-		if ( '' === $path || ! is_readable( $path ) ) {
-			$path = (string) wp_get_original_image_path( $id );
-		}
+		$path  = Picture::source( $id );
 		$bytes = '' !== $path && is_readable( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
 		if ( '' === $bytes || ! Picture::info( $bytes ) ) {
 			throw new SyncException( 'không đọc được ảnh gốc #' . $id . ' trong thư viện' );
@@ -214,7 +211,7 @@ final class DecorStore {
 	}
 
 	/**
-	 * The decorated picture as a file of the media library, made once.
+	 * The decorated picture as a file of the media library, made once. Lighter than the one for Shopee.
 	 *
 	 * @param array<string,mixed> $spec DecorRows::spec().
 	 * @param string              $name File name without its ending.
@@ -230,7 +227,7 @@ final class DecorStore {
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 		$tmp = wp_tempnam( 'opl-trang-tri' );
-		file_put_contents( $tmp, self::picture( $spec ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
+		file_put_contents( $tmp, Picture::lighter( self::picture( $spec ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
 		$id = ShopeeMedia::store( $tmp, $name . '.jpg', $product_id, $alt, 'không ghép được ảnh' );
 		update_post_meta( $id, '_wp_attachment_image_alt', $alt );
 		self::add( $spec, '', $id );

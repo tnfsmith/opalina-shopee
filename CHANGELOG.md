@@ -2,6 +2,32 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.33.0] – beta
+
+Ảnh trang trí nét nhất có thể, luôn dưới 2 MB khi lên Shopee.
+
+### Changed
+
+- **Ảnh có khung to và nét hơn:** 2000×2000 px thay cho 1500×1500. Khung của cả bốn mẫu được xuất lại ở cỡ này, không nén mất nét.
+- **Lấy từ ảnh gốc đã tải lên website.** Trước đây lấy bản WordPress đã thu nhỏ và nén lại. Ảnh gốc không còn hoặc quá lớn so với bộ nhớ máy chủ thì dùng bản thu nhỏ như cũ.
+- **Nén ít nhất mà vẫn dưới 2 MB.** Plugin thử từ mức nét nhất, chỉ hạ khi tệp vượt 2 MB. Máy chủ có ImageMagick thì giữ đủ độ màu, nên viền vàng mảnh và viên đá nhỏ không bị xỉn.
+- Ảnh không khung gửi lên Shopee từ tab **Ảnh và bài đăng** và khi tạo sản phẩm mới cũng theo cách này.
+- Ảnh có khung đặt trên website cùng cỡ nhưng nhẹ hơn, để trang mở nhanh.
+
+### Fixed
+
+- Ảnh chụp bằng điện thoại hoặc máy ảnh có dải màu rộng (Display P3, Adobe RGB) không còn bị nhạt màu sau khi ghép khung.
+
+### Added
+
+- **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2** ghi dung lượng từng ảnh và ảnh nặng nhất trong kho.
+
+### Ghi chú
+
+- Sau khi cập nhật, plugin tự ghép lại cả kho R2 ở nền, không cần bấm gì. Bộ mới ghi đè bộ cũ.
+- Shopee tự thu ảnh về 1024 px khi hiển thị nhưng giữ mức nén của tệp gửi lên, nên tệp gửi lên càng nét thì người mua thấy càng nét.
+- Gói plugin nặng thêm khoảng 6 MB vì khung nét hơn.
+
 ## [0.32.0] – beta
 
 Kho ảnh trên Cloudflare R2: bộ ảnh trang trí được ghép sẵn, cất ngoài website, lấy ra dùng khi cần. Ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**.

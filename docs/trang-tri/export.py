@@ -31,7 +31,7 @@ def sheet(name,cells,cols,scale):
     r=edge([f'--force-device-scale-factor={scale}',f'--window-size={round(W/scale)},{round(H/scale)}',f'--screenshot={out}',f'file:///{K}/_x_{name}.html'],out)
     json.dump(pos,open(f'{O}/{name}.json','w')); print(name,W,H,r)
 ST=['vong','lua','dem','xuan']; t=time.time()
-for s in ST if 'nhanh' not in sys.argv else []: sheet(s,[(s,k,f) for f in ('#fff','#000') for k in ('cover','photo','trio')],3,1.25)
+for s in ST if 'nhanh' not in sys.argv else []: sheet(s,[(s,k,f) for f in ('#fff','#000') for k in ('cover','photo','trio')],3,5/3)
 if 'nhanh' not in sys.argv: sheet('shop',[(s,'shop',f) for s in ST for f in ('#fff','#000')],2,1)
 if 'nhanh' not in sys.argv: sheet('wide',[(s,'wide',f) for s in ST for f in ('#fff','#000')],2,1.6)
 subprocess.run(['node',K+'/slots.js'],check=True)
