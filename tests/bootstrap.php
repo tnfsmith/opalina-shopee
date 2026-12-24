@@ -155,6 +155,24 @@ if ( ! function_exists( 'wp_remote_post' ) ) {
 		return [ 'response' => [ 'code' => 200 ] ];
 	}
 }
+if ( ! function_exists( 'wp_remote_request' ) ) {
+	/** Trả lời soạn sẵn: $GLOBALS['opl_test_request'] là hàm nhận URL và yêu cầu, trả về [ mã HTTP, nội dung ]. */
+	function wp_remote_request( $url, $args = [] ) {
+		$answer = $GLOBALS['opl_test_request']( $url, $args );
+		return [
+			'response' => [ 'code' => $answer[0] ],
+			'body'     => $answer[1],
+		];
+	}
+}
+if ( ! function_exists( 'remove_accents' ) ) {
+	function remove_accents( $text ) {
+		return strtr( $text, [ 'Ẫ' => 'A', 'ẫ' => 'a', 'ặ' => 'a', 'â' => 'a', 'Đ' => 'D', 'đ' => 'd', 'ạ' => 'a' ] );
+	}
+	function sanitize_title( $text ) {
+		return trim( (string) preg_replace( '/[^a-z0-9]+/', '-', strtolower( $text ) ), '-' );
+	}
+}
 if ( ! function_exists( 'wp_remote_retrieve_response_code' ) ) {
 	function wp_remote_retrieve_response_code( $response ) {
 		return $response['response']['code'];

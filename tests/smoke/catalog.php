@@ -89,6 +89,15 @@ final class Opl_Smoke_Catalog {
 	/** @var array<string,string> Field of update_item => error Shopee answers. */
 	public $refuse = [];
 
+	/** @var array<string,string> Files in the bucket of Cloudflare R2, path => bytes. */
+	public $bucket = [];
+
+	/** @var string[] What was read from the bucket. */
+	public $reads = [];
+
+	/** @var int Answer of a broken bucket, 0 = it works. */
+	public $bucket_error = 0;
+
 	/** @var int[] Bytes of every part of a video. */
 	public $parts = [];
 
@@ -150,6 +159,9 @@ final class Opl_Smoke_Catalog {
 			$this->verify[] = $args['sslverify'];
 			return self::answer( $this->ai( $path, (string) ( $args['body'] ?? '' ) ), 200 );
 		}
+		if ( 'r2.cloudflarestorage.com' === substr( $host, 33 ) ) {
+			return $this->r2( $path, $args );
+		}
 		if ( false === strpos( $host, 'shopee' ) ) {
 			return new WP_Error( 'smoke', 'Không gọi mạng khi chạy thử.' );
 		}
@@ -165,6 +177,31 @@ final class Opl_Smoke_Catalog {
 			}
 		}
 		return self::answer( (string) wp_json_encode( [ 'error' => '', 'response' => $this->shopee( $path, $data ) ] ), 200 );
+	}
+
+	/** A bucket that wants every request signed, over exactly the bytes that were sent. */
+	private function r2( string $path, array $args ): array {
+		$head = $args['headers'];
+		$body = (string) ( $args['body'] ?? '' );
+		if ( $this->bucket_error ) {
+			return self::answer( '<Error><Code>InternalError</Code></Error>', $this->bucket_error );
+		}
+		if ( hash( 'sha256', $body ) !== $head['x-amz-content-sha256'] || ! preg_match( '~^AWS4-HMAC-SHA256 Credential=A{32}/\d{8}/auto/s3/aws4_request,SignedHeaders=(?:content-type;)?host;x-amz-content-sha256;x-amz-date,Signature=[a-f0-9]{64}$~', $head['authorization'] ) ) {
+			return self::answer( '<Error><Code>SignatureDoesNotMatch</Code></Error>', 403 );
+		}
+		if ( 0 !== strpos( $path, '/kho-thu/' ) ) {
+			return self::answer( '<Error><Code>NoSuchBucket</Code></Error>', 404 );
+		}
+		$file = substr( $path, 9 );
+		if ( 'PUT' === $args['method'] ) {
+			$this->bucket[ $file ] = $body;
+			return self::answer( '', 200 );
+		}
+		if ( 'GET' !== $args['method'] ) {
+			return self::answer( '<Error><Code>MethodNotAllowed</Code></Error>', 405 );
+		}
+		$this->reads[] = $file;
+		return isset( $this->bucket[ $file ] ) ? self::answer( $this->bucket[ $file ], 200 ) : self::answer( '<Error><Code>NoSuchKey</Code></Error>', 404 );
 	}
 
 	/** Số quảng cáo mỗi ngày trong khoảng được hỏi. */
@@ -996,7 +1033,7 @@ require __DIR__ . '/content.php';
 /* ---------- Trang trí ảnh theo mẫu ---------- */
 
 require __DIR__ . '/decor.php';
-opl_smoke_keep_pictures( $fake->files );
+opl_smoke_keep_pictures( $fake->files, $fake->bucket );
 
 /* ---------- Nhiều sản phẩm: mỗi tab mở ra đúng 20 dòng ---------- */
 

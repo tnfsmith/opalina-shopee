@@ -190,16 +190,60 @@ final class DecorRows {
 	}
 
 	/**
+	 * The photos of the website in the order it would show them: those not chosen for Shopee stay there, further back.
+	 *
+	 * @param array<string,mixed> $row One of all().
+	 * @return int[]
+	 */
+	private static function for_woo( array $row ): array {
+		$own = self::originals( $row['products'][0] );
+		return array_values( array_unique( array_merge( array_intersect( $row['use'], $own ), $own ) ) );
+	}
+
+	/**
+	 * @param array<string,mixed>         $row    One of all().
+	 * @param array{trio:bool,frames:bool} $wish   DecorPlan::arrange().
+	 * @param int[]                       $photos Photos in order.
+	 * @return array<int,array<string,mixed>> deco (spec()) or id (a photo as it is).
+	 */
+	private function entries( array $row, string $style, array $wish, array $photos, int $max ): array {
+		$out = [];
+		foreach ( DecorPlan::arrange( $photos, $this->kinds( $style, $row['line'] ), $wish, $max ) as $step ) {
+			$out[] = Frames::CLEAN === $step['kind'] ? [ 'id' => $step['sources'][0] ] : [ 'deco' => $this->spec( $style, $step['kind'], $step['sources'], $row['focus'], $row['line'], $row['name'] ) ];
+		}
+		return $out;
+	}
+
+	/**
+	 * Every decorated picture this product can need in a style, on either side and however the style is used.
+	 *
+	 * @param array<string,mixed> $row One of all().
+	 * @return array<string,array<string,mixed>> SetStore::slot() => spec(), in the order they are shown.
+	 */
+	public function set( array $row, string $style ): array {
+		$out  = [];
+		$wish = [
+			'trio'   => true,
+			'frames' => true,
+		];
+		foreach ( [ $row['use'], self::for_woo( $row ) ] as $photos ) {
+			foreach ( array_column( $this->entries( $row, $style, $wish, $photos, 0 ), 'deco' ) as $spec ) {
+				$out += [ SetStore::slot( $spec ) => $spec ];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * What both sides would show in this style.
 	 *
-	 * @param array<string,mixed>          $row  One of all().
-	 * @param array{trio:bool,frames:bool} $wish DecorPlan::arrange().
-	 * @return array{shopee:array<int,array<string,mixed>>,woo:array<int,array<string,mixed>>,same:array{shopee:bool,woo:bool},left:int}
+	 * @param array<string,mixed>                   $row  One of all().
+	 * @param array{trio:bool,frames:bool,old:bool} $wish DecorPlan::arrange(); old = keep the pictures only Shopee has.
+	 * @return array{shopee:array<int,array<string,mixed>>,woo:array<int,array<string,mixed>>,same:array{shopee:bool,woo:bool},left:int,gone:int}
 	 *         Entries for SyncWriter: deco (spec()) for a picture to be made, image and url for one Shopee has, id for a file;
-	 *         same = nothing would change; left = photos and Shopee pictures there is no room for.
+	 *         same = nothing would change; left = photos and Shopee pictures there is no room for; gone = Shopee pictures left out by choice.
 	 */
 	public function plan( array $row, string $style, array $wish ): array {
-		$kinds = $this->kinds( $style, $row['line'] );
 		$urls  = array_column( $row['shopee']['images'], 'url', 'image' );
 		$there = [];
 		foreach ( $row['shopee']['decor'] as $image => $made ) {
@@ -217,17 +261,10 @@ final class DecorRows {
 		foreach ( $row['products'][0]['decor'] as $file => $made ) {
 			$here[ $made['key'] ] = (int) $file;
 		}
-		$make = function ( array $photos, int $max ) use ( $row, $style, $wish, $kinds ): array {
-			$out = [];
-			foreach ( DecorPlan::arrange( $photos, $kinds, $wish, $max ) as $step ) {
-				$out[] = Frames::CLEAN === $step['kind'] ? [ 'id' => $step['sources'][0] ] : [ 'deco' => $this->spec( $style, $step['kind'], $step['sources'], $row['focus'], $row['line'], $row['name'] ) ];
-			}
-			return $out;
-		};
 
 		$shopee = [];
 		$used   = [];
-		foreach ( $make( $row['use'], $row['max'] ) as $entry ) {
+		foreach ( $this->entries( $row, $style, $wish, $row['use'], $row['max'] ) as $entry ) {
 			$image    = $there[ isset( $entry['deco'] ) ? $entry['deco']['key'] : 'id' . $entry['id'] ] ?? '';
 			$used     = array_merge( $used, $entry['deco']['sources'] ?? [ $entry['id'] ] );
 			$shopee[] = '' !== $image ? [
@@ -236,14 +273,14 @@ final class DecorRows {
 			] : $entry;
 		}
 		$room = max( 0, $row['max'] - count( $shopee ) );
-		foreach ( array_slice( $row['others'], 0, $room ) as $image ) {
+		$old  = $wish['old'] ? $row['others'] : [];
+		foreach ( array_slice( $old, 0, $room ) as $image ) {
 			$shopee[] = [
 				'image' => $image,
 				'url'   => $urls[ $image ] ?? '',
 			];
 		}
-		$own = self::originals( $row['products'][0] );
-		$woo = $make( array_values( array_unique( array_merge( array_intersect( $row['use'], $own ), $own ) ) ), 0 ); // Ảnh không chọn cho Shopee vẫn ở lại website, phía sau.
+		$woo = $this->entries( $row, $style, $wish, self::for_woo( $row ), 0 );
 		foreach ( $woo as &$entry ) {
 			$file  = isset( $entry['deco'] ) ? ( $here[ $entry['deco']['key'] ] ?? 0 ) : 0;
 			$entry = $file ? [ 'id' => $file ] : $entry;
@@ -264,7 +301,8 @@ final class DecorRows {
 				'shopee' => $ids( $shopee, 'image' ) === array_map( 'strval', array_column( $row['shopee']['images'], 'image' ) ),
 				'woo'    => $ids( $woo, 'id' ) === array_map( 'strval', $row['products'][0]['images'] ),
 			],
-			'left'   => count( array_diff( $row['use'], $used ) ) + max( 0, count( $row['others'] ) - $room ),
+			'left'   => count( array_diff( $row['use'], $used ) ) + max( 0, count( $old ) - $room ),
+			'gone'   => count( $row['others'] ) - count( $old ),
 		];
 	}
 

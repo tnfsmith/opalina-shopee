@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Tables {
 
-	const ALL = [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns', 'log', 'ledger', 'closings', 'exports', 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts', 'pictures', 'decor', 'ads_campaigns', 'ads_changes', 'ads_daily', 'ads_hourly', 'ads_items', 'ads_periods', 'ads_promos', 'ads_reports', 'ads_advice', 'waybills' ];
+	const ALL = [ 'shops', 'items', 'models', 'orders', 'order_items', 'order_income', 'returns', 'log', 'ledger', 'closings', 'exports', 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts', 'pictures', 'decor', 'decor_sets', 'ads_campaigns', 'ads_changes', 'ads_daily', 'ads_hourly', 'ads_items', 'ads_periods', 'ads_promos', 'ads_reports', 'ads_advice', 'waybills' ];
 
 	/**
 	 * @throws SyncException For unknown tables.

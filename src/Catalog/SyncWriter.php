@@ -342,7 +342,7 @@ final class SyncWriter {
 			if ( isset( $entry['deco'] ) ) {
 				$at = 'd:' . $entry['deco']['key'];
 				if ( ! isset( $this->progress['files'][ $at ] ) ) {
-					$this->progress['files'][ $at ] = $this->ctx->api->upload_image( DecorStore::compose( $entry['deco'] ), 'image/jpeg', 'opalina-' . $entry['deco']['style'] . '-' . $entry['deco']['kind'] . '.jpg', $ratio );
+					$this->progress['files'][ $at ] = $this->ctx->api->upload_image( DecorStore::picture( $entry['deco'] ), 'image/jpeg', 'opalina-' . $entry['deco']['style'] . '-' . $entry['deco']['kind'] . '.jpg', $ratio );
 					$this->save();
 					DecorStore::add( $entry['deco'], $this->progress['files'][ $at ] );
 					if ( time() >= $deadline ) {

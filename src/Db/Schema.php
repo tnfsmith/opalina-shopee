@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '12';
+	const VERSION = '13';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -58,6 +58,7 @@ final class Schema {
 		$stock_rules  = Tables::name( 'stock_rules' );
 		$pictures     = Tables::name( 'pictures' );
 		$decor        = Tables::name( 'decor' );
+		$decor_sets   = Tables::name( 'decor_sets' );
 		$drafts       = Tables::name( 'catalog_drafts' );
 		$ads          = Tables::name( 'ads_campaigns' );
 		$ads_changes  = Tables::name( 'ads_changes' );
@@ -448,6 +449,21 @@ final class Schema {
 	PRIMARY KEY  (id),
 	KEY image_id (image_id),
 	KEY attachment_id (attachment_id),
+	KEY made_key (made_key)
+) {$collate};",
+
+			"CREATE TABLE {$decor_sets} (
+	id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+	style varchar(32) NOT NULL DEFAULT '',
+	item_id bigint(20) unsigned NOT NULL DEFAULT 0,
+	slot varchar(40) NOT NULL DEFAULT '',
+	made_key char(32) NOT NULL DEFAULT '',
+	hash char(32) NOT NULL DEFAULT '',
+	bytes int(10) unsigned NOT NULL DEFAULT 0,
+	path varchar(191) NOT NULL DEFAULT '',
+	stored_at int(10) unsigned NOT NULL DEFAULT 0,
+	PRIMARY KEY  (id),
+	UNIQUE KEY place (style,item_id,slot),
 	KEY made_key (made_key)
 ) {$collate};",
 
