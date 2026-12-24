@@ -581,7 +581,7 @@ Nối kho, làm một lần:
 1. Mở Cloudflare → **R2 Object Storage**. Lần đầu Cloudflare hỏi thẻ thanh toán để bật R2.
 2. Bấm **Create bucket**, đặt tên `opalina-trang-tri`. Không bật truy cập công khai.
 3. Trong kho, mở **Settings**, chép dòng **S3 API**.
-4. Về trang R2, bấm **Manage API tokens → Create API token**. Quyền **Object Read & Write**, chỉ chọn đúng kho này.
+4. Về trang R2, bấm **Manage API Tokens → Create Account API token**. Quyền **Object Read & Write**, chỉ chọn đúng kho này. Đừng dùng lại khóa cũ mở được mọi kho.
 5. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**, dán địa chỉ, **Access Key ID**, **Secret Access Key**, bấm **Lưu và thử nối**. Không gửi khóa qua chat hay email.
 
 Sau đó chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**. Có thể đóng trang. Mỗi ngày plugin tự thêm sản phẩm mới và ảnh vừa đổi.

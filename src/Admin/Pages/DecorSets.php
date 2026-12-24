@@ -68,7 +68,7 @@ final class DecorSets {
 		if ( ! $known ) {
 			echo '<ol><li>Mở <a href="https://dash.cloudflare.com/?to=/:account/r2/overview" target="_blank" rel="noopener noreferrer">Cloudflare → R2 Object Storage ↗</a>, bấm <strong>Create bucket</strong>, đặt tên ví dụ <code>opalina-trang-tri</code>. Không bật truy cập công khai.</li>';
 			echo '<li>Trong kho vừa tạo, mở <strong>Settings</strong>, chép dòng <strong>S3 API</strong>.</li>';
-			echo '<li>Ở trang R2 bấm <strong>Manage API tokens → Create API token</strong>: quyền <strong>Object Read &amp; Write</strong>, chỉ chọn đúng kho này. Chép <strong>Access Key ID</strong> và <strong>Secret Access Key</strong>, dán thẳng vào đây.</li></ol>';
+			echo '<li>Ở trang R2 bấm <strong>Manage API Tokens → Create Account API token</strong>: quyền <strong>Object Read &amp; Write</strong>, chỉ chọn đúng kho này, đừng dùng lại khóa mở được mọi kho. Chép <strong>Access Key ID</strong> và <strong>Secret Access Key</strong>, dán thẳng vào đây.</li></ol>';
 		}
 		Html::form_start( 'opl_shopee_decor_bucket' );
 		echo '<table class="form-table" role="presentation"><tbody>';
@@ -141,7 +141,7 @@ final class DecorSets {
 		Html::kv(
 			[
 				'Kho'        => '<strong>' . esc_html( $this->config->bucket() ) . '</strong> <span class="opl-muted">nối được lúc ' . Html::date( $this->config->checked_at() ) . '</span>',
-				'Đã cất'     => '<strong>' . number_format_i18n( $total[0] ) . ' trên ' . number_format_i18n( $total[1] ) . ' ảnh</strong> <span class="opl-muted">' . esc_html( (string) size_format( $bytes, 1 ) ) . '. Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản.</span>',
+				'Đã cất'     => '<strong>' . number_format_i18n( $total[0] ) . ' trên ' . number_format_i18n( $total[1] ) . ' ảnh</strong>' . ( $bytes ? ', ' . esc_html( (string) size_format( $bytes, 1 ) ) : '' ) . '. <span class="opl-muted">Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản.</span>',
 				'Tình trạng' => $now,
 			]
 		);

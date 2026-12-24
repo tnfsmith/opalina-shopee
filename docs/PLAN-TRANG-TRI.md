@@ -144,7 +144,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T10 | Cập nhật website, đổi thử một sản phẩm bán chậm trên shop thật, rồi đổi hết | Chủ shop, agent kiểm tra lại | ⬜ | |
 | T12 | Kiểm tra 0.31.0 trên website thật (chỉ đọc) | Claude Code | ✅ 2026-12-24 | Mở đủ các trang, máy chủ thật ghép ảnh 1500 × 1500 đúng phông, không có thông báo lỗi |
 | T13 | Kho ảnh R2, chọn giữ hay bỏ ảnh cũ chỉ có trên Shopee | Claude Code | ✅ mã, PR #53 | `R2Test` (chữ ký khớp tài liệu Amazon), `tests/smoke/decor.php` với kho giả. Chưa thử với kho thật |
-| T14 | Tạo kho, tạo khóa, dán vào website, cất bộ ảnh | Chủ shop | ⬜ | |
+| T14 | Tạo kho `opalina-trang-tri` trên tài khoản Cloudflare của Opalina | Claude Code | ✅ 2026-12-24 | Riêng tư, khu vực châu Á, còn trống. Không đụng tới kho `opalina-media` có sẵn |
+| T15 | Sau khi website chạy 0.32.0: tạo khóa chỉ cho kho này, dán vào trang, cất bộ ảnh | Chủ shop | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
