@@ -189,7 +189,8 @@ Không làm: sửa giá sản phẩm đang bán, tự ghi đè ảnh hay bài th
 | M9 | Test model, context, suy luận; Shopee chấm bài; kiểm tra quyền quảng cáo (0.17.0) | ✅ code |
 | M10 | Quản lý quảng cáo, theo `docs/PLAN-QUANG-CAO.md`. Giai đoạn 1: đồng bộ chỉ đọc (0.18.0). Giai đoạn 2: giá vốn, hòa vốn, nhận định (0.19.0). Giai đoạn 3–5: AI và Hermes đề xuất, duyệt rồi ghi lên Shopee (0.20.0) | ✅ code, ⏳ chạy thử trên shop thật; chế độ AI tự chỉnh làm sau |
 | M11 | Đồng bộ ảnh, bài đăng, video hai chiều cho sản phẩm có ở cả hai sàn (0.29.0) | ✅ code, ⏳ chạy thử trên shop thật |
-| M12 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
+| M12 | Trang trí ảnh sản phẩm và gian hàng, kho mẫu, giới hạn shop thường và Mall (0.31.0), theo `docs/PLAN-TRANG-TRI.md` | ⏳ chờ duyệt mẫu |
+| M13 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử
 

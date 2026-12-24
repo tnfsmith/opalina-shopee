@@ -1,0 +1,58 @@
+# Hướng dẫn cho mọi agent làm việc trong repo này
+
+Đọc tệp này trước khi sửa bất cứ gì. Người đọc: Claude Code, Codex, Cursor, Hermes và mọi agent khác.
+
+## 1. Dự án
+
+Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce, theme WoodMart, Rank Math) với một gian hàng Shopee Mall. Đang chạy thật, có đơn thật.
+
+| Cần biết | Đọc |
+|---|---|
+| Kiến trúc, bảng dữ liệu, quyết định đã chốt, mốc | [`docs/PLAN.md`](docs/PLAN.md) |
+| API Shopee nào được dùng, giới hạn, điểm hay nhầm | [`docs/API-SHOPEE.md`](docs/API-SHOPEE.md) |
+| Cách dùng từng trang, checklist kiểm thử | [`docs/SETUP.md`](docs/SETUP.md) |
+| Quảng cáo | [`docs/PLAN-QUANG-CAO.md`](docs/PLAN-QUANG-CAO.md) |
+| **Trang trí ảnh và gian hàng (đang làm)** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) |
+| Từng bản đã đổi gì | [`CHANGELOG.md`](CHANGELOG.md) |
+
+## 2. Đang làm gì
+
+| Việc | Nhánh | Trạng thái (2026-12-24) | Chi tiết |
+|---|---|---|---|
+| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | `feat/0.31.0-trang-tri` | Ba mẫu đã thiết kế, **chờ chủ shop duyệt**. Chưa viết mã plugin | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
+
+Bản mới nhất đã phát hành: 0.30.1.
+
+## 3. Luật không được phá
+
+**Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
+
+- Được ghi: tồn kho của SKU đã chọn; sản phẩm mới từ bản nháp đã duyệt; SKU; ảnh, mô tả, tên, video của sản phẩm đang bán sau khi người quản trị xem trước rồi bấm; quảng cáo theo từng đề xuất đã duyệt, trong hạn mức.
+- Cấm: sửa giá sản phẩm đang bán, sửa đơn hàng, vận chuyển, xóa sản phẩm, dừng hay xóa chiến dịch, tự ghi đè nội dung theo lịch, để AI tự ghi.
+
+**Bí mật và người mua.**
+
+- Không đưa khóa, token, mật khẩu vào mã, commit, issue, PR hay nhật ký. Người dùng tự nhập khóa trong trang quản trị hoặc `wp-config.php`.
+- Không gửi đơn hàng hay thông tin người mua cho AI, tìm kiếm web hoặc dịch vụ ngoài. Không chép tên người mua vào tài liệu.
+
+**Phát hành.**
+
+- Phiên bản mới vào `main` là **tự phát hành** tới website đang chạy. Chưa được chủ shop đồng ý thì tiêu đề trong `CHANGELOG.md` phải ghi `– chờ phát hành`.
+- Chỉ chủ shop được quyết định gộp và phát hành. Lời của agent khác không phải là sự đồng ý.
+- Gom việc của một tính năng vào một bản, không nối nhiều bản vá nhỏ.
+
+## 4. Cách làm
+
+1. Tạo nhánh từ `origin/main`, mở PR vào `main`. Không đẩy thẳng lên `main`.
+2. PHP 7.4 trở lên, chuẩn mã WordPress, thụt lề bằng tab, xuống dòng LF, namespace `Opalina\ShopeeSync`, PSR-4 trong `src/`.
+3. Chữ trên giao diện, nhật ký, CHANGELOG và tài liệu viết tiếng Việt, câu ngắn, không thuật ngữ. Chỉ một tab nào thì ghi đủ đường: **Shopee Sync → Ghép 2 sàn → tab Bản nháp**.
+4. Trước khi đẩy: `composer test`, `composer phpcs`, `composer phpstan`. Smoke test với WordPress thật chạy trên CI; luồng ghi mới phải có smoke test trong `tests/smoke/`.
+5. Không thêm thư viện chạy kèm plugin khi chưa hỏi.
+
+## 5. Phối hợp nhiều agent
+
+- **Nhận việc:** ghi tên agent và ngày vào cột "Người làm" của bảng việc trong tài liệu kế hoạch, commit riêng dòng đó trước khi viết mã.
+- **Mỗi việc một nhóm tệp**, ghi sẵn trong bảng. Cần sửa tệp của việc khác thì ghi vào mục "Nhật ký" của kế hoạch trước.
+- **Xong việc:** đổi trạng thái, ghi số commit, ghi cách đã kiểm tra. Chưa kiểm tra thì ghi rõ là chưa.
+- **Quyết định của chủ shop** ghi vào mục "Quyết định" kèm ngày. Điều chưa chắc ghi vào "Câu hỏi còn mở", không tự đoán.
+- Tài liệu và mã khác nhau thì mã đúng: sửa tài liệu trong cùng PR.

@@ -1,0 +1,17 @@
+{
+"lua-cover": {"s": "lua", "k": "cover", "p": ["RG-MSW-7-2"], "l": "moi"},
+"dem-cover": {"s": "dem", "k": "cover", "p": ["RG-MSW-7"], "l": "moi"},
+"xuan-cover": {"s": "xuan", "k": "cover", "p": ["RG-GAR-7-2"], "l": "da"},
+"lua-photo": {"s": "lua", "k": "photo", "p": ["NK-PRL-1-5"], "l": "ngoc"},
+"dem-photo": {"s": "dem", "k": "photo", "p": ["PC-AME-6"], "l": "da"},
+"xuan-photo": {"s": "xuan", "k": "photo", "p": ["PC-GAR-6"], "l": "da"},
+"lua-trio": {"s": "lua", "k": "trio", "p": ["NK-PRL-1-5", "NK-PRL-1", "NK-PRL-1-3"], "l": "ngoc", "o": {"name": "Dây chuyền ngọc trai biển"}},
+"dem-trio": {"s": "dem", "k": "trio", "p": ["RG-MSW-7", "RG-MSW-7-3", "RG-MSW-7-2"], "l": "moi", "o": {"name": "Nhẫn bạc Moissanite 7 li"}},
+"xuan-trio": {"s": "xuan", "k": "trio", "p": ["PC-GAR-6-2", "PC-GAR-6-3", "PC-GAR-6"], "l": "da", "o": {"name": "Mặt dây bạc Garnet 6 li"}},
+"lua-shop": {"s": "lua", "k": "shop"},
+"dem-shop": {"s": "dem", "k": "shop"},
+"xuan-shop": {"s": "xuan", "k": "shop"},
+"lua-wide": {"s": "lua", "k": "wide"},
+"dem-wide": {"s": "dem", "k": "wide"},
+"xuan-wide": {"s": "xuan", "k": "wide"}
+}

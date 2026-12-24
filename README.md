@@ -34,7 +34,7 @@ Với sản phẩm **đang bán** trên Shopee, plugin chỉ có thể sửa **s
 3. Vào **Shopee Sync → Cài đặt**, nhập Partner ID/Partner Key, bấm **Kết nối shop qua Shopee**.
 4. Backfill chạy nền. Theo dõi tiến độ ở **Shopee Sync → Đồng bộ**.
 
-Hướng dẫn đầy đủ và checklist kiểm thử: [`docs/SETUP.md`](docs/SETUP.md). Kế hoạch và kiến trúc: [`docs/PLAN.md`](docs/PLAN.md).
+Hướng dẫn đầy đủ và checklist kiểm thử: [`docs/SETUP.md`](docs/SETUP.md). Kế hoạch và kiến trúc: [`docs/PLAN.md`](docs/PLAN.md). Agent làm việc trong repo đọc [`AGENTS.md`](AGENTS.md) trước.
 
 ## Phát triển
 
