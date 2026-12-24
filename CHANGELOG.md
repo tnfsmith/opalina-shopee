@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.31.0] – chờ phát hành
+## [0.31.0] – beta
 
 Trang trí ảnh sản phẩm và gian hàng theo mẫu của thương hiệu, ở **Shopee Sync → Ghép 2 sàn → tab Trang trí**.
 

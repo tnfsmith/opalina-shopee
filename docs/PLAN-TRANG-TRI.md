@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-24 · Bản: 0.31.0 · Nhánh: `feat/0.31.0-trang-tri` · PR #52 · Trạng thái: **mã đã xong, chờ chủ shop xem mẫu Vòng Ngọc và cho phép phát hành**
+Cập nhật: 2026-12-24 · Bản: 0.31.0 · PR #52 · Trạng thái: **đã phát hành, chờ chạy thử trên shop thật**
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -46,7 +46,7 @@ Xem: mở `docs/trang-tri/xem-mau/index.html`.
 
 | Mẫu | Mã | Dịp | Ảnh đại diện | Màu chính | Trạng thái |
 |---|---|---|---|---|---|
-| Vòng Ngọc | `vong` | Quanh năm, mẫu riêng của thương hiệu | Chiếc vòng và viên ngọc của logo ôm món hàng, nền giấy sáng, nhiều khoảng trống, hai dòng cam kết nhỏ | Trắng ngà, vàng champagne của logo | **Chờ chủ shop xem** |
+| Vòng Ngọc | `vong` | Quanh năm, mẫu riêng của thương hiệu | Chiếc vòng và viên ngọc của logo ôm món hàng, nền giấy sáng, nhiều khoảng trống, hai dòng cam kết nhỏ | Trắng ngà, vàng champagne của logo | Đã duyệt |
 | Lụa Ngà | `lua` | Quanh năm, 8/3, 20/10 | Ảnh gần tràn viền, tà lụa ôm logo phía trên, thẻ cam kết bên phải | Ngà, vàng, nâu | Đã duyệt |
 | Đêm Ngọc | `dem` | Ngày đôi 9.9–12.12, Noel, năm mới | Khung cong, logo trên, cam kết nằm ngang dưới | Xanh đêm, vàng | Đã duyệt |
 | Xuân Son | `xuan` | Tết, Valentine | Khung vòm, mai vàng ở góc, logo và cam kết ở dưới | Đỏ Garnet, vàng | Đã duyệt |
@@ -139,11 +139,9 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T6 | Đổi ảnh hai sàn, đổi hàng loạt, về ảnh trước khi trang trí, khôi phục | Claude Code | ✅ `56ea558` | `DecorPlanTest`, smoke test với WordPress thật và Shopee giả |
 | T7 | Ảnh bìa, banner, tải về | Claude Code | ✅ `09be1d9` | Smoke test: đúng cỡ, dưới 2 MB |
 | T8 | Xem giao diện máy tính và màn hình hẹp với ảnh thật của shop | Claude Code | ✅ | Trang do CI dựng, mở bằng Edge |
-| T9 | Xem mẫu Vòng Ngọc, cho phép gộp PR #52 và phát hành | Chủ shop | ⛔ | |
-| T10 | Cập nhật website, đổi thử một sản phẩm bán chậm trên shop thật, rồi đổi hết | Chủ shop, agent kiểm tra lại | ⛔ chờ T9 | |
-| T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⛔ chờ T9 | |
-
-Khi được phép phát hành: đổi tiêu đề 0.31.0 trong `CHANGELOG.md` từ `– chờ phát hành` thành `– beta`, chờ CI xanh trên đúng commit đó rồi gộp PR.
+| T9 | Duyệt PR #52, có mẫu Vòng Ngọc, và phát hành 0.31.0 | Chủ shop | ✅ 2026-12-24 | Mục 9 |
+| T10 | Cập nhật website, đổi thử một sản phẩm bán chậm trên shop thật, rồi đổi hết | Chủ shop, agent kiểm tra lại | ⬜ | |
+| T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
 
@@ -156,13 +154,15 @@ Khi được phép phát hành: đổi tiêu đề 0.31.0 trong `CHANGELOG.md` t
 | 2026-12-24 | Moissanite trắng và xanh lá có kèm GRA. Đá quý: kiểm định GRA theo yêu cầu | Chủ shop |
 | 2026-12-24 | Được xem trước nhiều sản phẩm rồi bấm một lần để đổi hết | Chủ shop |
 | 2026-12-24 | Thêm mẫu thứ tư, riêng cho Opalina | Chủ shop |
+| 2026-12-24 | Duyệt PR #52 (gồm mẫu Vòng Ngọc) và phát hành 0.31.0 | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
-1. Mẫu Vòng Ngọc: dùng luôn hay chỉnh gì?
-2. Cho phép gộp PR #52 và phát hành 0.31.0?
+1. Banner quay vòng trên Trang Trí Shop nhận cỡ nào? Thử với ảnh 1920 × 960 rồi ghi lại ở đây.
+2. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Xem sau khi website chạy 0.31.0.
 
 ## 11. Nhật ký
 
 - **2026-12-24, Claude Code:** xong T0. Chưa sửa mã plugin.
 - **2026-12-24, Claude Code:** xong T2–T8. Chưa ghi gì lên Shopee hay website thật.
+- **2026-12-24, Claude Code:** chủ shop duyệt, gộp PR #52, phát hành 0.31.0.
