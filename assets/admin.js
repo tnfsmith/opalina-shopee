@@ -368,7 +368,7 @@
 					card.querySelector( '[type="number"]' ).value = at + 1;
 					card.classList.toggle( 'is-off', ! on );
 					used += on ? 1 : 0;
-					card.querySelector( '.opl-pic__role' ).textContent = ! on ? 'Không dùng' : 1 === used ? 'Ảnh bìa' : used > max ? 'Chỉ lên website' : 'Ảnh ' + used;
+					card.querySelector( '.opl-pic__role' ).textContent = ! on ? 'Không dùng' : 1 === used ? 'Ảnh bìa' : used > max ? ( card.hasAttribute( 'data-opl-extra' ) ? 'Không đủ chỗ' : 'Chỉ lên website' ) : 'Ảnh ' + used;
 				} );
 			};
 			list.addEventListener( 'click', function ( event ) {

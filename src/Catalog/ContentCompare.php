@@ -8,6 +8,8 @@
 
 namespace Opalina\ShopeeSync\Catalog;
 
+use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
+
 defined( 'ABSPATH' ) || exit;
 
 final class ContentCompare {
@@ -26,6 +28,9 @@ final class ContentCompare {
 
 	/** @var array<int,array<string,mixed>>|null */
 	private $rows;
+
+	/** @var array<string,int[]> Files known to be a picture on Shopee, read by rows(). */
+	private $files = [];
 
 	public function __construct( int $shop_id ) {
 		$this->shop_id = $shop_id;
@@ -58,8 +63,8 @@ final class ContentCompare {
 				];
 			}
 		}
-		$this->rows = $out;
-		return $out;
+		[ $this->rows, $this->files ] = DecorStore::recognise( $out );
+		return $this->rows;
 	}
 
 	/**
@@ -116,23 +121,12 @@ final class ContentCompare {
 		$rows            = $this->rows();
 		[ $looks, $own ] = $this->seen();
 		$this->meet( $looks, $own );
-		$files = ShopeeMedia::files(
-			array_map(
-				'strval',
-				array_merge(
-					[],
-					...array_map(
-						static function ( array $row ): array {
-							return array_column( $row['shopee']['images'], 'image' );
-						},
-						array_values( $rows )
-					)
-				)
-			)
-		);
+		$files = $this->files;
 		$match = [ $this->looks, 'same' ];
+		$looks = DecorStore::mark( $looks, ...array_column( array_column( $rows, 'shopee' ), 'decor' ) );
+		$own   = DecorStore::mark( $own, ...array_column( array_merge( [], ...array_column( $rows, 'products' ) ), 'decor' ) );
 		foreach ( $rows as $id => &$row ) {
-			$row['pairs']  = ContentSync::pairs( array_column( $row['shopee']['images'], 'image' ), ContentSync::attachments( $row['products'] ), $looks, $own, $files, $match );
+			$row['pairs']  = ContentSync::pairs( array_diff( array_column( $row['shopee']['images'], 'image' ), $row['shopee']['extras'] ), ContentSync::attachments( $row['products'] ), $looks, $own, $files, $match );
 			$row['framed'] = ContentSync::framed( $row['pairs'], $looks, $own, $files, $match );
 			$row['state']  = ContentSync::state( $row['shopee'], $row['products'], $looks, $own, $files, $match, self::agreed( $row['products'][0]['id'], $id ) );
 		}

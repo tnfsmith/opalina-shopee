@@ -6,6 +6,11 @@
 /.phpcs-cache
 /node_modules/
 /tests/smoke/.wordpress/
+/docs/trang-tri/out/
+/docs/trang-tri/exp/
+/docs/trang-tri/prof/
+/docs/trang-tri/_*.html
+/docs/trang-tri/img/*.jpg
 *.log
 .DS_Store
 Thumbs.db

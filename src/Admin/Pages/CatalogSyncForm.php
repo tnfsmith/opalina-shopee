@@ -135,6 +135,10 @@ final class CatalogSyncForm {
 			self::start( $draft, 'opl-inline' );
 			echo '<button type="submit" class="button button-small" name="go" value="restore" onclick="return confirm(\'' . esc_js( $ask ) . '\');">' . esc_html( $button ) . '</button></form>';
 		}
+		if ( DraftRepository::DECOR === $draft['direction'] ) {
+			echo '<a class="button button-small" href="' . esc_url( CatalogDecor::item_url( (int) $draft['source_id'] ) ) . '">Mở trong tab Trang trí</a> ';
+			return;
+		}
 		self::start( $draft, 'opl-inline' );
 		if ( count( $products ) > 1 ) {
 			echo '<label>So với <select name="main">';
@@ -226,7 +230,7 @@ final class CatalogSyncForm {
 		$file  = $picture['id'] && ! ( $frame && 'shopee' === $data['lead'] ); // Hiện đúng bản sẽ dùng.
 		$small = $file ? (string) wp_get_attachment_image_url( $picture['id'], 'medium' ) : CatalogContent::shopee_thumb( $picture['url'] );
 		$full  = $file ? (string) wp_get_attachment_image_url( $picture['id'], 'full' ) : $picture['url'];
-		$where = $picture['id'] ? ( '' !== $picture['image'] ? [ 'Có ở cả hai', 'ok' ] : [ 'Chỉ có trên website', 'warn' ] ) : [ 'Chỉ có trên Shopee', 'warn' ];
+		$where = ! empty( $picture['extra'] ) ? [ 'Ảnh trang trí, chỉ trên Shopee', 'info' ] : ( $picture['id'] ? ( '' !== $picture['image'] ? [ 'Có ở cả hai', 'ok' ] : [ 'Chỉ có trên website', 'warn' ] ) : [ 'Chỉ có trên Shopee', 'warn' ] );
 		$sizes = array_filter(
 			[
 				$picture['w'] ? 'web ' . $picture['w'] . '×' . $picture['h'] : '',
@@ -234,10 +238,10 @@ final class CatalogSyncForm {
 			]
 		);
 		$grade = Picture::grade( max( $picture['w'], $picture['sw'] ), max( $picture['h'], $picture['sh'] ), $data['ratio'] );
-		echo '<li class="opl-pic' . ( $picture['on'] ? '' : ' is-off' ) . '"><div class="opl-pic__image">';
+		echo '<li class="opl-pic' . ( $picture['on'] ? '' : ' is-off' ) . '"' . ( empty( $picture['extra'] ) ? '' : ' data-opl-extra="1"' ) . '><div class="opl-pic__image">';
 		echo '<a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn">';
 		CatalogContent::picture( $small, $full );
-		echo '</a><span class="opl-pic__role">' . esc_html( self::role( $number, $max ) ) . '</span></div>';
+		echo '</a><span class="opl-pic__role">' . esc_html( self::role( $number, $max, ! empty( $picture['extra'] ) ) ) . '</span></div>';
 		echo '<div class="opl-pic__move"><button type="button" class="button button-small" data-opl-move="-1" aria-label="Đưa ảnh lên trước">←</button><input type="number" min="1" max="99" name="pos[' . (int) $i . ']" value="' . (int) ( $i + 1 ) . '" aria-label="Thứ tự của ảnh"><button type="button" class="button button-small" data-opl-move="1" aria-label="Đưa ảnh ra sau">→</button></div>';
 		echo '<label><input type="checkbox" name="on[]" value="' . (int) $i . '"' . checked( $picture['on'], true, false ) . '> Dùng ảnh này</label>';
 		echo '<div>' . wp_kses_post( Html::badge( $where[0], $where[1] ) );
@@ -260,11 +264,11 @@ final class CatalogSyncForm {
 	}
 
 	/** The same words are in assets/admin.js. */
-	private static function role( int $number, int $max ): string {
+	private static function role( int $number, int $max, bool $extra ): string {
 		if ( $number < 1 ) {
 			return 'Không dùng';
 		}
-		return 1 === $number ? 'Ảnh bìa' : ( $number > $max ? 'Chỉ lên website' : 'Ảnh ' . $number );
+		return 1 === $number ? 'Ảnh bìa' : ( $number > $max ? ( $extra ? 'Không đủ chỗ' : 'Chỉ lên website' ) : 'Ảnh ' . $number );
 	}
 
 	/* ---------- Mô tả, tên ---------- */

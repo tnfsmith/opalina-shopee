@@ -54,7 +54,7 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-flows__all { margin: 0 0 12px; }
 .opl-steps { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--opl-warn); background: #fffaf0; }
 .opl-steps ol { margin: 8px 0 0 20px; }
-.opl-wide { max-width: 100%; width: 420px; }
+.opl-shopee .opl-wide { max-width: 100%; width: 420px; }
 .opl-per { white-space: nowrap; }
 .tablenav .actions .opl-per { float: left; margin-right: 6px; line-height: 2.3; }
 .tablenav .actions .opl-per select { float: none; margin: 0 2px; vertical-align: top; }

@@ -184,7 +184,7 @@ final class CatalogContent {
 	private static function strips( array $shopee, array $products, array $pairs, array $framed ): void {
 		echo '<div class="opl-strip"><span class="opl-strip__side">Shopee</span><ol>';
 		foreach ( $shopee['images'] as $image ) {
-			self::cell( self::shopee_thumb( $image['url'] ), $image['url'], isset( $pairs[ $image['image'] ] ) ? '' : 'Website chưa có ảnh này', in_array( $image['image'], $framed, true ) );
+			self::cell( self::shopee_thumb( $image['url'] ), $image['url'], isset( $pairs[ $image['image'] ] ) || in_array( $image['image'], $shopee['extras'], true ) ? '' : 'Website chưa có ảnh này', in_array( $image['image'], $framed, true ) );
 		}
 		echo $shopee['images'] ? '' : '<li class="opl-strip__none">chưa có ảnh</li>';
 		echo '</ol></div><div class="opl-strip"><span class="opl-strip__side">Website</span><ol>';

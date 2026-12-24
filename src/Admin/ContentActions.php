@@ -32,7 +32,7 @@ final class ContentActions extends FormHandler {
 		$shop   = $this->plugin->connected_shop();
 		$drafts = new DraftRepository();
 		$draft  = $shop ? $drafts->get( (int) $shop['shop_id'], absint( $post['id'] ?? 0 ) ) : null;
-		if ( ! $draft || DraftRepository::SYNC !== $draft['direction'] ) {
+		if ( ! $draft || ! in_array( $draft['direction'], DraftRepository::WRITES, true ) ) {
 			$this->back_to( 'error', 'Không có bản so sánh này.', CatalogPage::content_url() );
 		}
 		$page = CatalogPage::draft_url( (int) $draft['id'] );
@@ -40,6 +40,9 @@ final class ContentActions extends FormHandler {
 			$this->back_to( 'error', 'Đang được xử lý ở nền, hãy chờ xong.', $page );
 		}
 		try {
+			if ( DraftRepository::DECOR === $draft['direction'] && 'restore' !== $go ) {
+				throw new SyncException( 'Đổi ảnh trang trí ở Shopee Sync → Ghép 2 sàn → tab Trang trí.' );
+			}
 			switch ( $go ) {
 				case 'again':
 					$message = $this->again( $drafts, $draft, absint( $post['main'] ?? 0 ) );
@@ -115,7 +118,7 @@ final class ContentActions extends FormHandler {
 	 * @param array<string,mixed> $data  Data with want.
 	 */
 	private function start( DraftRepository $drafts, array $draft, array $data ): void {
-		unset( $data['progress'], $data['done'], $data['agreed'] );
+		unset( $data['progress'], $data['done'], $data['agreed'], $data['back'] );
 		$data['by']    = get_current_user_id();
 		$draft['data'] = $data;
 		CatalogJob::start( $drafts, $draft, DraftRepository::CREATE );

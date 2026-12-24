@@ -107,8 +107,8 @@ final class Actions extends FormHandler {
 
 	public function save_settings(): void {
 		$this->guard( 'opl_shopee_save_settings' );
-		$raw    = isset( $_POST['settings'] ) && is_array( $_POST['settings'] ) ? map_deep( wp_unslash( $_POST['settings'] ), 'sanitize_text_field' ) : []; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$values = [
+		$raw     = isset( $_POST['settings'] ) && is_array( $_POST['settings'] ) ? map_deep( wp_unslash( $_POST['settings'] ), 'sanitize_text_field' ) : []; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$values  = [
 			'active_env'               => $raw['active_env'] ?? $this->plugin->settings()->active_env(),
 			'sync_paused'              => ! empty( $raw['sync_paused'] ),
 			'orders_interval'          => (int) ( $raw['orders_interval'] ?? 15 ),
@@ -121,6 +121,7 @@ final class Actions extends FormHandler {
 			'delete_data_on_uninstall' => ! empty( $raw['delete_data_on_uninstall'] ),
 			'waybills'                 => ! empty( $raw['waybills'] ),
 		];
+		$values += array_intersect_key( $raw, array_flip( [ 'shop_kind', 'mall_images', 'mall_description', 'normal_images', 'normal_description' ] ) );
 		$this->plugin->settings()->update( $values );
 		delete_transient( Scheduler::CHECK_TRANSIENT );
 		$this->plugin->scheduler()->ensure_schedules();

@@ -156,7 +156,7 @@ final class ShopeeMedia {
 	 * @return int Attachment id.
 	 * @throws SyncException When the media library does not take it.
 	 */
-	private static function store( string $tmp, string $name, int $product_id, string $title, string $why ): int {
+	public static function store( string $tmp, string $name, int $product_id, string $title, string $why ): int {
 		$id = '' === $name ? new \WP_Error( 'type', $why ) : media_handle_sideload(
 			[
 				'name'     => $name,

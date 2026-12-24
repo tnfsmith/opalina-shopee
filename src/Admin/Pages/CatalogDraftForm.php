@@ -61,13 +61,13 @@ final class CatalogDraftForm {
 		}
 		$this->result( $draft );
 		if ( ! $wait ) {
-			if ( DraftRepository::SYNC === $draft['direction'] ) {
+			if ( in_array( $draft['direction'], DraftRepository::WRITES, true ) ) {
 				CatalogSyncForm::result( $draft );
 			}
 			echo '<h3>' . esc_html( DraftRepository::AUDIT === $draft['direction'] ? 'AI thấy các điểm lệch' : 'Cần kiểm tra' ) . '</h3>';
 			CatalogPage::issues( $draft['issues'], 30 );
 			echo '<div class="opl-actions">';
-			if ( DraftRepository::SYNC === $draft['direction'] ) {
+			if ( in_array( $draft['direction'], DraftRepository::WRITES, true ) ) {
 				CatalogSyncForm::buttons( $draft );
 			}
 			CatalogPage::draft_buttons( $draft );
@@ -76,7 +76,7 @@ final class CatalogDraftForm {
 			echo '<p>Trang tự tải lại khi xong. Có thể đóng trang, việc vẫn chạy ở nền.</p>';
 		}
 		echo '</div>';
-		if ( DraftRepository::SYNC === $draft['direction'] ) {
+		if ( in_array( $draft['direction'], DraftRepository::WRITES, true ) ) {
 			if ( ! $wait && isset( $draft['data']['pictures'] ) ) {
 				( new CatalogSyncForm() )->render( $shop_id, $draft );
 			}
@@ -99,7 +99,7 @@ final class CatalogDraftForm {
 	 */
 	private function result( array $draft ): void {
 		$target = (int) $draft['target_id'];
-		if ( ! $target || in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC ], true ) ) {
+		if ( ! $target || in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC, DraftRepository::DECOR ], true ) ) {
 			return;
 		}
 		if ( DraftRepository::TO_WOO === $draft['direction'] ) {

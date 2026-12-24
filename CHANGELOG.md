@@ -2,6 +2,31 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.31.0] – beta
+
+Trang trí ảnh sản phẩm và gian hàng theo mẫu của thương hiệu, ở **Shopee Sync → Ghép 2 sàn → tab Trang trí**.
+
+### Added
+
+- **Bốn mẫu có sẵn:** Vòng Ngọc (mẫu riêng của Opalina, quanh năm), Lụa Ngà (quanh năm, 8/3, 20/10), Đêm Ngọc (ngày đôi, Noel, năm mới), Xuân Son (Tết, Valentine). Mỗi mẫu có ảnh đại diện, ảnh chi tiết, ảnh ghép ba góc, ảnh bìa shop và banner, dùng logo chuẩn.
+- **Xem trước cả danh sách rồi bấm một lần để đổi hết**, hoặc chỉ đổi các dòng đã đánh dấu. Ảnh lấy từ website, đưa lên đúng sản phẩm Shopee tương ứng; muốn thì đổi cả ảnh trên website.
+- **Đổi mẫu lúc nào cũng được.** Ảnh gốc không bao giờ bị sửa, mẫu mới luôn ghép lại từ ảnh gốc. Có nút đưa về đúng bộ ảnh trước khi trang trí, và nút khôi phục từng lần đổi.
+- **Chỉnh riêng từng sản phẩm:** chọn ảnh, thứ tự, kéo và phóng ảnh trong khung, đổi lời cam kết, tên ngắn. Bấm **Xem ảnh thật** để thấy đúng ảnh sẽ gửi.
+- **Kho mẫu:** sửa lời cam kết theo dòng hàng, thêm khung PNG tự thiết kế cho các dịp khác, thấy mẫu nào hợp với tháng này và đang dùng cho bao nhiêu sản phẩm.
+- **Ảnh bìa gian hàng:** tạo ảnh bìa 1200×518 và banner 1920×960 để tải lên trang Trang trí shop. Shopee chưa có API cho phần này.
+- **Shopee Sync → Cài đặt → Giới hạn đăng bài:** khai báo loại shop (Mall hoặc thường), số ảnh và số ký tự mô tả tối đa. Đặt sẵn cho Mall: 9 ảnh, 5.000 ký tự. Tạo sản phẩm, đồng bộ và trang trí đều không gửi quá mức này; ngành hàng nào Shopee cho ít hơn thì lấy số của Shopee.
+
+### Changed
+
+- Lời cam kết và bài AI viết: Moissanite trắng và xanh lá có kèm kiểm định GRA; đá quý thiên nhiên kiểm định GRA theo yêu cầu.
+- Tab **Ảnh và bài đăng** nhận ra ảnh plugin đã đóng khung là cùng một ảnh với ảnh gốc trên website, không báo khác nhau.
+
+### Ghi chú
+
+- Chỉ ghi khi người quản trị bấm nút sau khi xem trước. Không có lịch tự đổi ảnh.
+- Mỗi bài đăng luôn còn ít nhất một ảnh thật không khung, theo quy định của Shopee.
+- Cơ sở dữ liệu lên phiên bản 12: thêm bảng ghi nhớ ảnh đã đóng khung.
+
 ## [0.30.1] – beta
 
 ### Fixed

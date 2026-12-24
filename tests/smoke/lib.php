@@ -131,12 +131,12 @@ function opl_smoke_keep( $page, array $get, string $html ): void {
 	}
 	$name = sprintf( '%s-%03d-%s.html', basename( $_SERVER['argv'][2] ?? 'trang', '.php' ), ++$number, sanitize_title( substr( strrchr( get_class( $page ), '\\' ), 1 ) . '-' . implode( '-', array_map( 'strval', $get ) ) ) );
 	$head = '<style>:root{--wp-admin-theme-color:#3858e9}</style>'; // Trang thật có biến này trong một tệp riêng của WordPress.
-	foreach ( [ 'wp-includes/css/dashicons.css', 'wp-includes/css/buttons.css', 'wp-admin/css/common.css', 'wp-admin/css/forms.css', 'wp-admin/css/list-tables.css', 'wp-admin/css/edit.css', 'plugin/admin.css' ] as $css ) {
+	foreach ( [ 'wp-includes/css/dashicons.css', 'wp-includes/css/buttons.css', 'wp-admin/css/common.css', 'wp-admin/css/forms.css', 'wp-admin/css/list-tables.css', 'wp-admin/css/edit.css', 'plugin/admin.css', 'plugin/decor.css' ] as $css ) {
 		$head .= '<link rel="stylesheet" href="' . $css . '">';
 	}
 	// Ảnh của website và của Shopee giả được chép vào hai thư mục bên cạnh, xem opl_smoke_keep_pictures().
-	$html = str_replace( [ content_url( 'uploads/' ), 'https://cf.shopee.vn/file/' ], [ 'uploads/', 'shopee/' ], $html );
-	file_put_contents( $folder . '/' . $name, '<!DOCTYPE html><html><head><meta charset="utf-8">' . $head . '</head><body class="wp-admin wp-core-ui"><div id="wpbody-content" style="padding:10px 20px">' . $html . '</div><script src="plugin/admin.js"></script></body></html>' );
+	$html = str_replace( [ content_url( 'uploads/' ), 'https://cf.shopee.vn/file/', OPL_SHOPEE_URL . 'assets/' ], [ 'uploads/', 'shopee/', 'plugin/' ], $html );
+	file_put_contents( $folder . '/' . $name, '<!DOCTYPE html><html><head><meta charset="utf-8">' . $head . '</head><body class="wp-admin wp-core-ui"><div id="wpbody-content" style="padding:10px 20px">' . $html . '</div><script src="plugin/admin.js"></script><script src="plugin/decor.js"></script></body></html>' );
 }
 
 /**

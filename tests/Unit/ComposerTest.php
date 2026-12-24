@@ -1,0 +1,112 @@
+<?php
+/**
+ * Decorated pictures are drawn as shown in the page, in the size Shopee takes, and an uploaded frame is understood.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Tests\Unit;
+
+use Opalina\ShopeeSync\Catalog\Decor\Composer;
+use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
+use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Support\SyncException;
+use PHPUnit\Framework\TestCase;
+
+final class ComposerTest extends TestCase {
+
+	protected function setUp(): void {
+		if ( '' !== Composer::problem() ) {
+			$this->markTestSkipped( Composer::problem() );
+		}
+	}
+
+	/** One colour, so it is easy to see where the photo went. */
+	private static function photo( int $width, int $height, array $colour ): string {
+		$picture = imagecreatetruecolor( $width, $height );
+		imagefill( $picture, 0, 0, imagecolorallocate( $picture, $colour[0], $colour[1], $colour[2] ) );
+		ob_start();
+		imagejpeg( $picture, null, 95 );
+		return (string) ob_get_clean();
+	}
+
+	/** @param int[] $hole Left, top, right, bottom. */
+	private static function frame( int $width, int $height, array $hole ): string {
+		$picture = imagecreatetruecolor( $width, $height );
+		imagealphablending( $picture, false );
+		imagesavealpha( $picture, true );
+		imagefill( $picture, 0, 0, imagecolorallocate( $picture, 90, 20, 40 ) );
+		imagefilledrectangle( $picture, $hole[0], $hole[1], $hole[2], $hole[3], imagecolorallocatealpha( $picture, 0, 0, 0, 127 ) );
+		ob_start();
+		imagepng( $picture );
+		return (string) ob_get_clean();
+	}
+
+	public function test_the_crop_is_the_same_as_in_the_browser(): void {
+		$this->assertSame( [ 200.0, 0.0, 800.0, 800.0 ], Composer::crop( 1200, 800, 100, 100, 50, 50, 1 ), 'Ảnh ngang: cắt đều hai bên.' );
+		$this->assertSame( [ 0.0, 400.0, 800.0, 800.0 ], Composer::crop( 800, 1200, 100, 100, 50, 100, 1 ), 'Ảnh dọc: lấy phần dưới.' );
+		$this->assertSame( [ 150.0, 300.0, 600.0, 600.0 ], Composer::crop( 1200, 1200, 300, 300, 25, 50, 2 ) );
+		$this->assertSame( [ 0.0, 0.0, 1000.0, 1000.0 ], Composer::crop( 1000, 1000, 1500, 1500, 0, 0, 0.2 ), 'Không bao giờ thu nhỏ hơn khung.' );
+		foreach ( [ [ 700, 1300, 100, 60 ], [ 1300, 700, 0, 100 ] ] as [ $width, $height, $x, $y ] ) {
+			[ $left, $top, $wide, $high ] = Composer::crop( $width, $height, 440, 361, $x, $y, 2.4 );
+			$this->assertTrue( $left >= 0 && $top >= 0 && $left + $wide <= $width + 0.01 && $top + $high <= $height + 0.01 );
+			$this->assertEqualsWithDelta( 440 / 361, $wide / $high, 0.001 );
+		}
+	}
+
+	public function test_a_picture_shopee_takes(): void {
+		$frames = new Frames();
+		$lines  = ( new DecorConfig() )->lines();
+		foreach ( [ [ 'vong', 'cover', 1500, 1500 ], [ 'lua', 'trio', 1500, 1500 ], [ 'dem', 'shop', 1200, 518 ] ] as [ $style, $kind, $width, $height ] ) {
+			$frame             = (array) $frames->kind( $style, $kind );
+			[ $texts, $icons ] = DecorPlan::words( $frame, $lines['moi'], 'Nhẫn Moissanite 5 Li' );
+			$photos            = [];
+			foreach ( [ [ 200, 30, 30 ], [ 30, 160, 60 ], [ 30, 60, 200 ] ] as $colour ) {
+				$photos[] = [ self::photo( 900, 700, $colour ), 50.0, 50.0, 1.0 ];
+			}
+			$bytes = Composer::draw( $frame, $frames->overlay( $style, $kind ), Frames::icons( $style ), $photos, $texts, $icons );
+			$info  = (array) Picture::info( $bytes );
+			$this->assertSame( [ $width, $height, 'image/jpeg' ], [ $info[0], $info[1], $info['mime'] ], $style . ' ' . $kind );
+			$this->assertLessThan( Picture::MAX_BYTES, strlen( $bytes ) );
+			$made = imagecreatefromstring( $bytes );
+			foreach ( $frame['photos'] as $i => $slot ) {
+				$scale = $width / $frame['w'];
+				$at    = imagecolorsforindex( $made, imagecolorat( $made, (int) ( ( $slot['x'] + $slot['w'] / 2 ) * $scale ), (int) ( ( $slot['y'] + $slot['h'] / 2 ) * $scale ) ) );
+				arsort( $at );
+				$this->assertSame( [ 'red', 'green', 'blue' ][ $i ], array_key_first( $at ), $style . ' ' . $kind . ': ảnh ' . $i . ' đúng chỗ' );
+			}
+		}
+	}
+
+	public function test_long_words_are_made_to_fit(): void {
+		$font = Frames::font( 'serif-bold' );
+		$this->assertSame( [ 40.0, 'Nhẫn' ], Composer::fit( 'Nhẫn', $font, 40.0, 900.0 ) );
+		[ $size, $words ] = Composer::fit( 'Mặt Dây 3 Cánh Hoa Garnet Thiên Nhiên', $font, 50.0, 700.0 );
+		$this->assertSame( 'Mặt Dây 3 Cánh Hoa Garnet Thiên Nhiên', $words );
+		$this->assertLessThan( 50.0, $size );
+		[ $size, $words ] = Composer::fit( str_repeat( 'Mặt Dây Garnet ', 8 ), $font, 50.0, 500.0 );
+		$this->assertTrue( mb_strlen( $words ) < 60 && $size >= 0.62 * 50 - 0.001, 'Dài quá thì bỏ bớt chữ cuối, không nhỏ đến mức không đọc được.' );
+	}
+
+	public function test_an_uploaded_frame_is_understood(): void {
+		$slot = Composer::window( self::frame( 1200, 1200, [ 120, 60, 1080, 1020 ] ) );
+		foreach ( [ 'x' => 114, 'y' => 54, 'w' => 972, 'h' => 972 ] as $side => $about ) {
+			$this->assertEqualsWithDelta( $about, $slot[ $side ], 7, $side );
+		}
+		foreach ( [
+			'vuông'      => self::frame( 1200, 900, [ 100, 100, 1000, 800 ] ),
+			'cạnh từ'    => self::frame( 600, 600, [ 50, 50, 550, 550 ] ),
+			'chỉ chiếm'  => self::frame( 1200, 1200, [ 500, 500, 700, 700 ] ),
+			'trong suốt' => self::photo( 1200, 1200, [ 1, 2, 3 ] ),
+		] as $says => $bytes ) {
+			try {
+				Composer::window( $bytes );
+				$this->fail( 'Phải từ chối: ' . $says );
+			} catch ( SyncException $e ) {
+				$this->assertStringContainsString( $says, $e->getMessage() );
+			}
+		}
+	}
+}

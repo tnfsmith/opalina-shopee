@@ -282,7 +282,7 @@ final class Picture {
 	/**
 	 * @param resource $canvas Picture.
 	 */
-	private static function jpeg( $canvas ): string {
+	public static function jpeg( $canvas ): string {
 		while ( true ) {
 			foreach ( self::QUALITY as $quality ) {
 				ob_start();

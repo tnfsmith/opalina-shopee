@@ -1,0 +1,917 @@
+<?php
+/**
+ * "Trang trí" tab of the "Ghép 2 sàn" page: see every product in another style before anything is written, change many
+ * at once, adjust one, keep the library of styles, make the banners of the shop.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Admin\Pages;
+
+use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Admin\ProductLinks;
+use Opalina\ShopeeSync\Catalog\Decor\Composer;
+use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
+use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\DraftRepository;
+use Opalina\ShopeeSync\Catalog\ShopLimits;
+use Opalina\ShopeeSync\Catalog\Text;
+use Opalina\ShopeeSync\Plugin;
+
+defined( 'ABSPATH' ) || exit;
+
+final class CatalogDecor {
+
+	const VIEW = 'decor';
+
+	const PARTS = [
+		''        => 'Đổi ảnh sản phẩm',
+		'library' => 'Kho mẫu',
+		'cover'   => 'Ảnh bìa gian hàng',
+	];
+
+	const FILTERS = [
+		'todo' => 'Chưa dùng mẫu này',
+		'done' => 'Đang dùng mẫu này',
+		'skip' => 'Phải xem riêng',
+	];
+
+	/** Nơi sẽ ghi, đọc giữa câu. */
+	const TO = [
+		'shopee' => 'trên Shopee',
+		'both'   => 'trên Shopee và website',
+		'woo'    => 'trên website',
+	];
+
+	const ONLY_SHOPEE = 'một bài Shopee bán nhiều sản phẩm website, nên chỉ đổi được ảnh trên Shopee';
+
+	/** Nơi tải ảnh bìa lên bằng tay: Shopee không có API cho phần này. */
+	const SELLER_PAGES = [
+		'https://banhang.shopee.vn/decoration/'   => 'Trang trí shop trên điện thoại',
+		'https://banhang.shopee.vn/decoration/pc' => 'Trang trí shop trên máy tính',
+	];
+
+	/** @var Plugin */
+	private $plugin;
+
+	/** @var int */
+	private $shop_id = 0;
+
+	/** @var DecorRows */
+	private $decor;
+
+	public function __construct( Plugin $plugin ) {
+		$this->plugin = $plugin;
+	}
+
+	/**
+	 * The choices in an address or a form.
+	 *
+	 * @param array<string,mixed> $from  $_GET or $_POST, unslashed.
+	 * @param string              $usual Style when none is asked for.
+	 * @return array{style:string,wish:array{trio:bool,frames:bool},to:string}
+	 */
+	public static function choice( array $from, Frames $frames, string $usual = 'vong' ): array {
+		$style = is_string( $from['style'] ?? null ) ? sanitize_key( $from['style'] ) : '';
+		$to    = is_string( $from['to'] ?? null ) ? $from['to'] : '';
+		return [
+			'style' => $frames->has( $style ) ? $style : $usual,
+			'wish'  => [
+				'trio'   => '0' !== (string) ( $from['trio'] ?? '1' ),
+				'frames' => '0' !== (string) ( $from['frames'] ?? '1' ),
+			],
+			'to'    => isset( DecorRows::TARGETS[ $to ] ) ? $to : 'shopee',
+		];
+	}
+
+	/**
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @return array<string,string> For an address or hidden fields.
+	 */
+	public static function args( array $choice ): array {
+		return [
+			'style'  => $choice['style'],
+			'trio'   => $choice['wish']['trio'] ? '1' : '0',
+			'frames' => $choice['wish']['frames'] ? '1' : '0',
+			'to'     => $choice['to'],
+		];
+	}
+
+	/**
+	 * @param array<string,scalar> $args Query args.
+	 */
+	public static function url( array $args = [] ): string {
+		return Html::url( CatalogPage::SLUG, [ 'view' => self::VIEW ] + $args );
+	}
+
+	/**
+	 * @param array<string,string> $args args().
+	 */
+	public static function item_url( int $item_id, array $args = [] ): string {
+		return self::url( [ 'item' => $item_id ] + $args );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $drafts DraftRepository::all().
+	 */
+	public function render( int $shop_id, array $drafts ): void {
+		$this->shop_id = $shop_id;
+		$this->decor   = new DecorRows( $shop_id, $this->plugin->settings() );
+		$part          = CatalogPage::param( 'part' );
+		$part          = isset( self::PARTS[ $part ] ) ? $part : '';
+		$problem       = Composer::problem();
+		echo '<p class="opl-parts">';
+		foreach ( self::PARTS as $slug => $label ) {
+			echo '<a class="button' . ( $slug === $part ? ' button-primary" aria-current="page' : '' ) . '" href="' . esc_url( self::url( '' === $slug ? [] : [ 'part' => $slug ] ) ) . '">' . esc_html( $label ) . '</a> ';
+		}
+		echo '</p>';
+		if ( '' !== $problem ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( $problem ) . '</p></div>';
+		}
+		$this->data();
+		$rows  = $this->decor->all();
+		$state = [];
+		foreach ( $drafts as $draft ) {
+			if ( DraftRepository::DECOR === $draft['direction'] ) {
+				$state[ (int) $draft['source_id'] ] = $draft;
+			}
+		}
+		$usual  = (string) ( array_keys( self::used( $rows ) )[0] ?? 'vong' );
+		$choice = self::choice( (array) wp_unslash( $_GET ), $this->decor->frames, $this->decor->frames->has( $usual ) ? $usual : 'vong' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
+		$item   = (int) CatalogPage::param( 'item' );
+		if ( 'library' === $part ) {
+			$this->library( $rows );
+		} elseif ( 'cover' === $part ) {
+			$this->cover( $rows, $choice );
+		} elseif ( $item ) {
+			$this->item( $item, $rows[ $item ] ?? null, $choice, $state[ $item ] ?? null );
+		} else {
+			$this->products( $rows, $choice, $state );
+		}
+	}
+
+	/** What the page script needs to draw every frame. */
+	private function data(): void {
+		$styles = [];
+		foreach ( $this->decor->frames->styles() as $id => $style ) {
+			$styles[ $id ] = [
+				'own'   => isset( $style['own'] ) ? (string) wp_get_attachment_image_url( $style['own'], 'large' ) : '',
+				'kinds' => $style['kinds'],
+			];
+		}
+		$data = [
+			'base'   => OPL_SHOPEE_URL . 'assets/frames/',
+			'v'      => OPL_SHOPEE_VERSION,
+			'icons'  => array_keys( Frames::ICONS ),
+			'styles' => $styles,
+		];
+		echo '<script type="application/json" id="opl-decor-data">' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON với < và & đã mã hóa.
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows DecorRows::all().
+	 * @return array<string,int> Style => number of products on Shopee, the most used first.
+	 */
+	private static function used( array $rows ): array {
+		$out = array_count_values( Text::filled( array_column( array_column( $rows, 'using' ), 'shopee' ) ) );
+		arsort( $out );
+		return $out;
+	}
+
+	/** The style that goes with this time of the year. */
+	public static function season( int $month ): string {
+		return [
+			1  => 'xuan',
+			2  => 'xuan',
+			3  => 'lua',
+			9  => 'dem',
+			10 => 'lua',
+			11 => 'dem',
+			12 => 'dem',
+		][ $month ] ?? 'vong';
+	}
+
+	/* ---------- Hình xem trước ---------- */
+
+	/**
+	 * A picture as it will look, drawn by the browser: nothing is made on the server yet.
+	 *
+	 * @param array<string,mixed> $spec DecorRows::spec().
+	 */
+	private function preview( array $spec, string $size = 'medium' ): string {
+		$frame  = $this->decor->frames->kind( $spec['style'], $spec['kind'] );
+		$photos = [];
+		foreach ( $spec['sources'] as $i => $id ) {
+			$photos[] = array_merge( [ $id, (string) wp_get_attachment_image_url( $id, $size ) ], $spec['focus'][ $i ] );
+		}
+		$data = [
+			's' => $spec['style'],
+			'k' => $spec['kind'],
+			'p' => $photos,
+			't' => (object) $spec['texts'],
+			'i' => $spec['icons'],
+		];
+		return '<span class="opl-deco" role="img" aria-label="' . esc_attr( ( Frames::KINDS[ $spec['kind'] ] ?? '' ) . ' theo mẫu ' . $this->decor->frames->name( $spec['style'] ) ) . '" style="aspect-ratio:' . (int) ( $frame['w'] ?? 1 ) . '/' . (int) ( $frame['h'] ?? 1 ) . '" data-opl-deco="' . esc_attr( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) ) . '"></span>';
+	}
+
+	/**
+	 * One picture of a plan.
+	 *
+	 * @param array<string,mixed> $entry DecorRows::plan() entry.
+	 */
+	private function picture( array $entry, string $size = 'medium' ): void {
+		if ( isset( $entry['deco'] ) ) {
+			echo $this->preview( $entry['deco'], $size ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().
+			return;
+		}
+		$file = (int) ( $entry['id'] ?? 0 );
+		$full = $file ? (string) wp_get_attachment_image_url( $file, 'large' ) : (string) $entry['url'];
+		CatalogContent::picture( $file ? (string) wp_get_attachment_image_url( $file, $size ) : CatalogContent::shopee_thumb( $full ), $full );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $list Entries of a plan.
+	 */
+	private function strip( string $side, array $list ): void {
+		echo '<div class="opl-strip"><span class="opl-strip__side">' . esc_html( $side ) . '</span><ol>';
+		foreach ( $list as $entry ) {
+			echo '<li>';
+			$this->picture( $entry );
+			echo '</li>';
+		}
+		echo $list ? '' : '<li class="opl-strip__none">chưa có ảnh</li>';
+		echo '</ol></div>';
+	}
+
+	/**
+	 * @param int[] $ids Files.
+	 * @return array<int,array{id:int}>
+	 */
+	private static function files( array $ids ): array {
+		return array_map(
+			static function ( int $id ): array {
+				return [ 'id' => $id ];
+			},
+			$ids
+		);
+	}
+
+	/**
+	 * The styles as pictures to choose from, on a real photo.
+	 *
+	 * @param array<string,mixed>|null $row    Product to show them on.
+	 * @param array<string,int>        $used   used().
+	 * @param callable                 $target fn( string $style ): string, address.
+	 * @param bool                     $plain  Offer "no frame" too.
+	 */
+	private function styles( ?array $row, string $current, array $used, callable $target, string $kind = Frames::COVER, bool $plain = true ): void {
+		$season = self::season( (int) wp_date( 'n' ) );
+		$list   = $this->decor->frames->styles() + ( $plain ? [ Frames::PLAIN => [ 'when' => 'Ảnh thật, không trang trí' ] ] : [] );
+		echo '<ul class="opl-styles">';
+		foreach ( $list as $id => $style ) {
+			if ( Frames::PLAIN !== $id && ! isset( $style['kinds'][ $kind ] ) ) {
+				continue;
+			}
+			echo '<li><a class="opl-style' . ( $id === $current ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( $target( $id ) ) . '">';
+			if ( $row ) {
+				$photo = [ (int) $row['use'][0] ];
+				$this->picture( Frames::PLAIN === $id ? [ 'id' => $photo[0] ] : [ 'deco' => $this->decor->spec( $id, $kind, $photo, $row['focus'], $row['line'], $row['name'] ) ] );
+			}
+			echo '<strong>' . esc_html( $this->decor->frames->name( $id ) ) . '</strong><small>' . esc_html( (string) $style['when'] ) . '</small>';
+			echo '<span>' . ( $season === $id ? wp_kses_post( Html::badge( 'Hợp dịp này', 'ok' ) ) . ' ' : '' ) . ( isset( $used[ $id ] ) ? wp_kses_post( Html::badge( (int) $used[ $id ] . ' sản phẩm đang dùng', 'info' ) ) : '' ) . '</span></a></li>';
+		}
+		echo '</ul>';
+	}
+
+	/**
+	 * @param array<string,string> $args Fields.
+	 */
+	private static function hidden( array $args ): void {
+		foreach ( $args as $name => $value ) {
+			echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
+		}
+	}
+
+	/**
+	 * How the chosen style is used.
+	 *
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array<string,string>                                            $keep   Other query args.
+	 */
+	private function options( array $choice, array $keep ): void {
+		$args = self::args( $choice );
+		echo '<form method="get" class="opl-filter opl-decor__options">';
+		self::hidden(
+			[
+				'page'  => CatalogPage::SLUG,
+				'view'  => self::VIEW,
+				'style' => $choice['style'],
+			] + $keep
+		);
+		foreach ( [
+			'frames' => [
+				'Ảnh chi tiết',
+				[
+					'1' => 'Khung mỏng, tấm cuối để nguyên',
+					'0' => 'Để nguyên hết',
+				],
+			],
+			'trio'   => [
+				'Ảnh ghép ba góc',
+				[
+					'1' => 'Có, đặt ở vị trí thứ hai',
+					'0' => 'Không',
+				],
+			],
+			'to'     => [ 'Ghi vào', DecorRows::TARGETS ],
+		] as $name => [ $label, $values ] ) {
+			if ( Frames::PLAIN === $choice['style'] && 'to' !== $name ) {
+				continue;
+			}
+			echo '<label>' . esc_html( $label ) . ' <select name="' . esc_attr( $name ) . '" data-opl-submit="1">';
+			foreach ( $values as $value => $text ) {
+				echo '<option value="' . esc_attr( (string) $value ) . '"' . selected( $args[ $name ], (string) $value, false ) . '>' . esc_html( $text ) . '</option>';
+			}
+			echo '</select></label> ';
+		}
+		echo '<noscript>';
+		submit_button( 'Xem', 'secondary', '', false );
+		echo '</noscript></form>';
+		if ( 'shopee' !== $choice['to'] && Frames::PLAIN !== $choice['style'] ) {
+			echo '<p class="notice notice-warning inline opl-decor__warn">Google Mua sắm không nhận ảnh có khung, logo hoặc chữ. Nếu website đang chạy Google Mua sắm thì nên chọn "Chỉ Shopee". Ảnh gốc trên website luôn được giữ trong Thư viện.</p>';
+		}
+	}
+
+	/* ---------- Đổi ảnh nhiều sản phẩm ---------- */
+
+	/**
+	 * Products of the list that can be changed now.
+	 *
+	 * @param array<string,mixed>                                             $row    DecorRows row.
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @return array{0:array<string,mixed>,1:array<string,mixed>,2:string} Plan, what would be written, and todo, done or skip.
+	 */
+	public static function outlook( DecorRows $decor, array $row, array $choice ): array {
+		if ( ! $row['photos'] ) {
+			return [ [], [], 'skip' ];
+		}
+		$plan = $decor->plan( $row, $choice['style'], $choice['wish'] );
+		$want = DecorRows::want( $row, $plan, $choice['to'] );
+		return [ $plan, $want, '' !== $row['skip'] || ( ! $want && self::shopee_only( $row, $choice ) ) ? 'skip' : ( $want ? 'todo' : 'done' ) ];
+	}
+
+	/**
+	 * Only the website was chosen, but it has several products behind this one listing.
+	 *
+	 * @param array<string,mixed>                                             $row    DecorRows row.
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 */
+	public static function shopee_only( array $row, array $choice ): bool {
+		return 'woo' === $choice['to'] && count( $row['products'] ) > 1;
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows   DecorRows::all() with kind (outlook()).
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function filter( array $rows, string $show, string $search ): array {
+		return array_filter(
+			$rows,
+			static function ( array $row ) use ( $show, $search ): bool {
+				$text = $row['item']['id'] . ' ' . $row['item']['name'] . ' ' . implode( ' ', array_column( $row['item']['units'], 'sku' ) );
+				foreach ( $row['products'] as $product ) {
+					$text .= ' ' . $product['id'] . ' ' . $product['name'] . ' ' . $product['sku'];
+				}
+				return ( '' === $show || $show === $row['kind'] ) && Text::finds( $search, $text );
+			}
+		);
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array<int,array<string,mixed>>                                  $state  Item => its draft.
+	 */
+	private function products( array $rows, array $choice, array $state ): void {
+		$args = self::args( $choice );
+		$name = $this->decor->frames->name( $choice['style'] );
+		$busy = count( array_keys( array_column( $state, 'state' ), DraftRepository::WAIT, true ) );
+		foreach ( $rows as $id => &$row ) {
+			[ $row['plan'], $row['want'], $row['kind'] ] = self::outlook( $this->decor, $row, $choice );
+			$row['busy']                                 = DraftRepository::WAIT === ( $state[ $id ]['state'] ?? '' );
+		}
+		unset( $row );
+		$counts = array_count_values( array_column( $rows, 'kind' ) );
+		$show   = CatalogPage::param( 'show' );
+		$show   = isset( self::FILTERS[ $show ] ) ? $show : '';
+		$search = CatalogPage::param( 's' );
+		$found  = self::filter( $rows, $show, $search );
+		$list   = CatalogPage::slice( $found );
+		$ready  = count( self::changeable( $found ) );
+		$sample = current(
+			array_filter(
+				$rows,
+				static function ( array $row ): bool {
+					return $row['photos'] && '' === $row['skip'];
+				}
+			)
+		);
+
+		if ( $busy ) {
+			echo '<div class="notice notice-info inline" data-opl-refresh="15"><p><strong>Đang đổi ảnh ở nền, còn ' . (int) $busy . ' sản phẩm.</strong> Mỗi sản phẩm mất khoảng nửa phút. Trang tự tải lại; có thể đóng trang.</p></div>';
+		}
+		echo '<div class="opl-card"><h2>1. Chọn mẫu</h2>';
+		$this->styles(
+			$sample ? $sample : null,
+			$choice['style'],
+			self::used( $rows ),
+			static function ( string $style ) use ( $args, $show, $search ): string {
+				return CatalogPage::list_url(
+					[
+						'view'  => self::VIEW,
+						'style' => $style,
+					] + $args + array_filter(
+						[
+							'show' => $show,
+							's'    => $search,
+						]
+					)
+				);
+			}
+		);
+		$this->options( $choice, [] );
+		echo '</div>';
+
+		echo '<div class="opl-card"><h2>2. Xem trước rồi đổi ảnh</h2>';
+		echo '<p>Bảng dưới cho thấy từng sản phẩm <strong>sau khi đổi sang ' . esc_html( $name ) . '</strong>. Chưa có gì được ghi cho tới khi bấm nút. Ảnh gốc không bao giờ bị sửa, nên đổi qua đổi lại bao nhiêu lần cũng được. Tối đa ' . (int) ShopLimits::declared( $this->plugin->settings() )['images'] . ' ảnh mỗi sản phẩm Shopee (<a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '#opl-limits">đổi mức này</a>).</p>';
+		$options = [ '' => 'Tất cả (' . count( $rows ) . ')' ];
+		foreach ( self::FILTERS as $key => $label ) {
+			$options[ $key ] = $label . ' (' . ( $counts[ $key ] ?? 0 ) . ')';
+		}
+		CatalogPage::filter_bar( self::VIEW, 'show', $options, $show, $search, $args );
+
+		Html::form_start( 'opl_shopee_decor_apply' );
+		self::hidden(
+			$args + [
+				'show' => $show,
+				's'    => $search,
+			]
+		);
+		$this->buttons( $ready, $name, self::TO[ $choice['to'] ] );
+		CatalogPage::top_pager( $list );
+		echo '<table class="widefat striped opl-catalog opl-decor"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Sản phẩm</th><th>Ảnh đang có và sau khi đổi</th><th>Tình trạng</th></tr></thead><tbody>';
+		ProductLinks::prime( array_merge( [], ...array_map( [ self::class, 'product_ids' ], $list['rows'] ) ) );
+		foreach ( $list['rows'] as $id => $row ) {
+			$this->row( (int) $id, $row, $choice, $state[ (int) $id ] ?? null );
+		}
+		if ( ! $list['rows'] ) {
+			echo '<tr><td colspan="4">' . ( $rows ? 'Không có sản phẩm nào khớp bộ lọc.' : 'Chưa có sản phẩm nào có ở cả hai sàn. Ghép SKU ở tab So sánh 2 sàn trước.' ) . '</td></tr>';
+		}
+		echo '</tbody></table><div class="tablenav">';
+		CatalogPage::pager( $list );
+		echo '</div></form></div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $row Row.
+	 * @return int[]
+	 */
+	private static function product_ids( array $row ): array {
+		return array_column( $row['products'], 'id' );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows Rows with kind and busy.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function changeable( array $rows ): array {
+		return array_filter(
+			$rows,
+			static function ( array $row ): bool {
+				return 'todo' === $row['kind'] && empty( $row['busy'] );
+			}
+		);
+	}
+
+	private function buttons( int $ready, string $name, string $to ): void {
+		$blocked = '' !== Composer::problem() || '' !== $this->plugin->sync_blocker();
+		$sure    = static function ( string $what, string $does ): string {
+			return ' onclick="return confirm(\'' . esc_js( $does . ' ' . $what . '?' ) . '\');"';
+		};
+		echo '<div class="opl-actions opl-decor__go"><button type="submit" class="button button-primary button-hero" name="go" value="all"' . disabled( $blocked || ! $ready, true, false ) . $sure( $ready . ' sản phẩm ' . $to . ' sang ' . $name, 'Đổi ảnh' ) . '>Đổi cả ' . (int) $ready . ' sản phẩm sang ' . esc_html( $name ) . '</button> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $sure đã mã hóa.
+		echo '<button type="submit" class="button" name="go" value="rows"' . disabled( $blocked, true, false ) . $sure( 'các dòng đã đánh dấu ' . $to . ' sang ' . $name, 'Đổi ảnh' ) . '>Chỉ đổi các dòng đã đánh dấu</button> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- như trên.
+		echo '<button type="submit" class="button" name="go" value="before"' . $sure( 'của các dòng đã đánh dấu về như trước lần trang trí đầu tiên', 'Đưa ảnh' ) . '>Đưa các dòng đã đánh dấu về ảnh trước khi trang trí</button></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- như trên.
+	}
+
+	/**
+	 * @param array<string,mixed>                                             $row    Row with plan, want and kind.
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array<string,mixed>|null                                        $draft  Its last change.
+	 */
+	private function row( int $item_id, array $row, array $choice, ?array $draft ): void {
+		$main = $row['products'][0];
+		$open = self::item_url( $item_id, self::args( $choice ) );
+		echo '<tr><th class="check-column"><input type="checkbox" name="rows[]" value="' . (int) $item_id . '"' . disabled( $row['busy'], true, false ) . ' aria-label="Đánh dấu sản phẩm này"></th><td class="opl-content__name"><a href="' . esc_url( $open ) . '"><strong>' . esc_html( $main['name'] ) . '</strong></a>';
+		echo wp_kses_post( ProductLinks::both( $this->shop_id, $item_id, self::product_ids( $row ), $row['item']['status'] ) ) . '</td><td class="opl-content__strips">';
+		if ( 'woo' !== $choice['to'] ) {
+			$this->strip( 'Shopee', $row['shopee']['images'] );
+			if ( isset( $row['want']['shopee_images'] ) ) {
+				$this->strip( 'Shopee sau khi đổi', $row['want']['shopee_images'] );
+			}
+		}
+		if ( 'shopee' !== $choice['to'] ) {
+			$this->strip( 'Website', self::files( $main['images'] ) );
+			if ( isset( $row['want']['woo_images'] ) ) {
+				$this->strip( 'Website sau khi đổi', $row['want']['woo_images'] );
+			}
+		}
+		echo '</td><td class="opl-todo">';
+		$this->verdict( $row, $choice, $draft );
+		echo '<a class="button' . ( 'skip' === $row['kind'] ? ' button-primary' : '' ) . '" href="' . esc_url( $open ) . '">Chỉnh ảnh</a></td></tr>';
+	}
+
+	/**
+	 * @param array<string,mixed>                                             $row    Row with plan, want and kind.
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array<string,mixed>|null                                        $draft  Its last change.
+	 */
+	private function verdict( array $row, array $choice, ?array $draft ): void {
+		$lines = [];
+		$now   = array_filter( array_unique( array_intersect_key( $row['using'], 'both' === $choice['to'] ? $row['using'] : [ $choice['to'] => 1 ] ) ) );
+		if ( 'skip' === $row['kind'] ) {
+			$lines[] = [ 'Phải xem riêng', 'warn', '' !== $row['skip'] ? $row['skip'] : self::ONLY_SHOPEE ];
+		} elseif ( 'done' === $row['kind'] ) {
+			$lines[] = [ 'Đã đúng mẫu này', 'ok', '' ];
+		}
+		if ( $now && 'done' !== $row['kind'] ) {
+			$lines[] = [ 'Đang dùng ' . implode( ', ', array_map( [ $this->decor->frames, 'name' ], $now ) ), 'info', '' ];
+		}
+		if ( ! empty( $row['plan']['left'] ) && 'woo' !== $choice['to'] ) {
+			$lines[] = [ $row['plan']['left'] . ' ảnh không đủ chỗ', 'muted', 'Shopee nhận tối đa ' . $row['max'] . ' ảnh' ];
+		}
+		if ( $row['tiny'] ) {
+			$lines[] = [ $row['tiny'] . ' ảnh quá nhỏ', 'muted', 'không dùng để trang trí' ];
+		}
+		if ( DecorPlan::NO_LINE === $row['line'] && Frames::PLAIN !== $choice['style'] ) {
+			$lines[] = [ 'Không viết cam kết', 'muted', 'tên và bài không nói rõ chất liệu' ];
+		}
+		echo $lines ? '<ul class="opl-issues">' : '';
+		foreach ( $lines as $line ) {
+			echo '<li>' . wp_kses_post( Html::badge( $line[0], $line[1] ) ) . ( '' !== $line[2] ? ' <small class="opl-muted">' . esc_html( $line[2] ) . '</small>' : '' ) . '</li>';
+		}
+		echo $lines ? '</ul>' : '';
+		if ( $draft ) {
+			echo '<p><a href="' . esc_url( CatalogPage::draft_url( (int) $draft['id'] ) ) . '">Lần đổi gần nhất</a> ' . wp_kses_post( CatalogPage::state( $draft ) ) . ( '' !== (string) $draft['error'] ? '<br><small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>' : '' ) . '</p>';
+		}
+	}
+
+	/* ---------- Một sản phẩm ---------- */
+
+	/**
+	 * @param array<string,mixed>|null                                        $row    DecorRows row.
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 * @param array<string,mixed>|null                                        $draft  Its last change.
+	 */
+	private function item( int $item_id, ?array $row, array $choice, ?array $draft ): void {
+		$args = self::args( $choice );
+		echo '<p><a href="' . esc_url( self::url( $args ) ) . '">← Mọi sản phẩm</a></p>';
+		if ( ! $row ) {
+			echo '<div class="opl-empty"><h2>Sản phẩm này chưa có ở cả hai sàn</h2><p>Ghép SKU ở Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn trước.</p></div>';
+			return;
+		}
+		$main                                        = $row['products'][0];
+		$row['busy']                                 = $draft && DraftRepository::WAIT === $draft['state'];
+		[ $row['plan'], $row['want'], $row['kind'] ] = self::outlook( $this->decor, $row, $choice );
+		echo '<div class="opl-card"' . ( $row['busy'] ? ' data-opl-refresh="8"' : '' ) . '><h2>' . esc_html( $main['name'] ) . '</h2><p>' . wp_kses_post( ProductLinks::both( $this->shop_id, $item_id, self::product_ids( $row ), $row['item']['status'] ) ) . '</p>';
+		if ( ! $row['photos'] ) {
+			echo '<p class="opl-bad">' . esc_html( ucfirst( $row['skip'] ) ) . '. Thêm ảnh lớn hơn cho sản phẩm trên website trước.</p></div>';
+			return;
+		}
+		$this->verdict( $row, $choice, $draft );
+		if ( $row['odd'] ) {
+			echo '<div class="notice notice-error inline"><p>Hai bên không chung ảnh nào. Kiểm tra SKU có ghép nhầm hai sản phẩm khác nhau không, trước khi đưa ảnh website lên bài Shopee này.</p></div>';
+		}
+		$this->styles(
+			$row,
+			$choice['style'],
+			[],
+			static function ( string $style ) use ( $item_id, $args ): string {
+				return self::item_url( $item_id, [ 'style' => $style ] + $args );
+			}
+		);
+		$this->options( $choice, [ 'item' => (string) $item_id ] );
+		echo '</div>';
+
+		Html::form_start( 'opl_shopee_decor_item' );
+		self::hidden( [ 'item' => (string) $item_id ] + $args );
+		foreach ( [
+			'shopee' => 'Shopee',
+			'woo'    => 'Website',
+		] as $side => $label ) {
+			if ( ! in_array( $choice['to'], [ $side, 'both' ], true ) ) {
+				continue;
+			}
+			echo '<div class="opl-card"><h2>' . esc_html( $label ) . ' sau khi đổi: ' . count( $row['plan'][ $side ] ) . ' ảnh</h2><ol class="opl-deco-grid">';
+			foreach ( $row['plan'][ $side ] as $i => $entry ) {
+				echo '<li>';
+				$this->picture( $entry, 'large' );
+				echo '<small>' . (int) ( $i + 1 ) . '. ' . esc_html( isset( $entry['deco'] ) ? Frames::KINDS[ $entry['deco']['kind'] ] : ( isset( $entry['id'] ) ? 'Ảnh gốc' : 'Ảnh đang có trên Shopee' ) );
+				if ( isset( $entry['deco'] ) ) {
+					echo ' · <a target="_blank" rel="noopener" href="' . esc_url( $this->picture_url( $item_id, $args + [ 'side' => $side ], $i ) ) . '">Xem ảnh thật</a>';
+				}
+				echo '</small></li>';
+			}
+			echo '</ol></div>';
+		}
+		$this->photos( $row );
+		$this->texts( $row );
+		echo '<p class="opl-draft__go"><button type="submit" class="button" name="go" value="save">Lưu và xem lại</button> <button type="submit" class="button button-primary" name="go" value="apply"' . disabled( $row['busy'], true, false ) . ' onclick="return confirm(\'Lưu và đổi ảnh sản phẩm này?\');">Lưu và đổi ảnh</button></p></form>';
+	}
+
+	/**
+	 * @param array<string,string> $args Choices.
+	 */
+	private function picture_url( int $item_id, array $args, int $at ): string {
+		return wp_nonce_url(
+			add_query_arg(
+				[
+					'action' => 'opl_shopee_decor_picture',
+					'item'   => $item_id,
+					'at'     => $at,
+				] + $args,
+				admin_url( 'admin-post.php' )
+			),
+			'opl_shopee_decor_picture'
+		);
+	}
+
+	/**
+	 * Photos to use, their order, and which part of each one is shown.
+	 *
+	 * @param array<string,mixed> $row DecorRows row.
+	 */
+	private function photos( array $row ): void {
+		$list = array_merge( $row['use'], array_diff( $row['photos'], $row['use'] ) );
+		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép. Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay.</p>';
+		echo '<ol class="opl-pics" data-opl-pics="' . (int) max( $row['max'], count( $list ) ) . '">';
+		foreach ( $list as $i => $id ) {
+			$on    = in_array( $id, $row['use'], true );
+			$focus = $row['focus'][ $id ] ?? DecorPlan::FOCUS;
+			$full  = (string) wp_get_attachment_image_url( $id, 'full' );
+			echo '<li class="opl-pic' . ( $on ? '' : ' is-off' ) . '"><div class="opl-pic__image"><a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn">';
+			CatalogContent::picture( (string) wp_get_attachment_image_url( $id, 'medium' ), $full );
+			echo '</a><span class="opl-pic__role">' . esc_html( ! $on ? 'Không dùng' : ( $i ? 'Ảnh ' . ( $i + 1 ) : 'Ảnh bìa' ) ) . '</span></div>';
+			echo '<div class="opl-pic__move"><button type="button" class="button button-small" data-opl-move="-1" aria-label="Đưa ảnh lên trước">←</button><input type="number" min="1" max="99" name="pos[' . (int) $id . ']" value="' . (int) ( $i + 1 ) . '" aria-label="Thứ tự của ảnh"><button type="button" class="button button-small" data-opl-move="1" aria-label="Đưa ảnh ra sau">→</button></div>';
+			echo '<label><input type="checkbox" name="on[]" value="' . (int) $id . '"' . checked( $on, true, false ) . '> Dùng ảnh này</label>';
+			self::sliders( 'focus[' . $id . ']', $id, $focus );
+			echo '</li>';
+		}
+		echo '</ol></div>';
+	}
+
+	/**
+	 * @param array{0:float,1:float,2:float} $focus Centre and zoom.
+	 */
+	private static function sliders( string $name, int $photo, array $focus ): void {
+		echo '<div class="opl-focus" data-opl-focus="' . (int) $photo . '">';
+		foreach ( [
+			[ 'Ngang', 0, 100, 1 ],
+			[ 'Dọc', 0, 100, 1 ],
+			[ 'Phóng', 1, DecorPlan::MAX_ZOOM, 0.05 ],
+		] as $i => [ $label, $min, $max, $step ] ) {
+			echo '<label>' . esc_html( $label ) . ' <input type="range" name="' . esc_attr( $name ) . '[' . (int) $i . ']" min="' . esc_attr( (string) $min ) . '" max="' . esc_attr( (string) $max ) . '" step="' . esc_attr( (string) $step ) . '" value="' . esc_attr( (string) $focus[ $i ] ) . '"></label>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $row DecorRows row.
+	 */
+	private function texts( array $row ): void {
+		$main  = $row['products'][0];
+		$lines = $this->decor->config->lines();
+		$auto  = DecorPlan::line( $main['name'], Text::to_plain( $main['short'] . ' ' . $main['description'] ) );
+		$said  = static function ( string $line ) use ( $lines ): string {
+			return isset( $lines[ $line ] ) ? DecorConfig::LINES[ $line ][0] . ': ' . implode( ', ', array_map( [ self::class, 'words' ], $lines[ $line ] ) ) : 'Không viết cam kết';
+		};
+		echo '<div class="opl-card"><h2>Chữ trên ảnh</h2><table class="form-table"><tbody>';
+		echo '<tr><th scope="row"><label for="opl-line">Cam kết</label></th><td><select id="opl-line" name="line" class="opl-wide"><option value="">' . esc_html( 'Tự chọn theo tên (' . $said( $auto ) . ')' ) . '</option>';
+		foreach ( array_merge( array_keys( $lines ), [ DecorPlan::NO_LINE ] ) as $line ) {
+			echo '<option value="' . esc_attr( $line ) . '"' . selected( $row['chosen']['line'], $line, false ) . '>' . esc_html( $said( $line ) ) . '</option>';
+		}
+		echo '</select><p class="description">Sửa lời cam kết dùng chung ở <a href="' . esc_url( self::url( [ 'part' => 'library' ] ) ) . '#opl-lines">Kho mẫu</a>. Chỉ chọn cam kết đúng với món hàng này.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="opl-short">Tên ngắn trên ảnh ghép</label></th><td><input type="text" class="large-text" id="opl-short" name="name" maxlength="' . (int) DecorConfig::MAX_NAME . '" value="' . esc_attr( $row['chosen']['name'] ) . '" placeholder="' . esc_attr( DecorPlan::short_name( $main['name'] ) ) . '"><p class="description">Để trống thì lấy phần đầu của tên trên website.</p></td></tr></tbody></table></div>';
+	}
+
+	/**
+	 * @param array{0:string,1:string,2:string} $pair Promise.
+	 */
+	private static function words( array $pair ): string {
+		return trim( $pair[1] . ' ' . $pair[2] );
+	}
+
+	/* ---------- Kho mẫu ---------- */
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows DecorRows::all().
+	 */
+	private function library( array $rows ): void {
+		$used   = self::used( $rows );
+		$sample = null;
+		foreach ( $rows as $row ) {
+			if ( count( $row['use'] ) >= 3 && '' === $row['skip'] && DecorPlan::NO_LINE !== $row['line'] ) {
+				$sample = $row;
+				break;
+			}
+		}
+		$sample = $sample ?? current( array_filter( $rows, [ self::class, 'has_photos' ] ) );
+		$season = self::season( (int) wp_date( 'n' ) );
+		echo '<p>Mỗi mẫu có đủ ảnh đại diện, ảnh chi tiết, ảnh ghép, ảnh bìa shop và banner, dùng chung cho Shopee và website. Đổi mẫu theo dịp, ảnh gốc luôn được giữ.</p><div class="opl-library">';
+		foreach ( $this->decor->frames->styles() as $id => $style ) {
+			echo '<div class="opl-card"><h2>' . esc_html( $style['name'] ) . ' ' . ( $season === $id ? wp_kses_post( Html::badge( 'Hợp dịp này', 'ok' ) ) . ' ' : '' ) . wp_kses_post( Html::badge( ( $used[ $id ] ?? 0 ) . ' sản phẩm đang dùng', isset( $used[ $id ] ) ? 'info' : 'muted' ) ) . '</h2>';
+			echo '<p><strong>Dùng cho:</strong> ' . esc_html( '' !== $style['when'] ? $style['when'] : 'mọi dịp' ) . ( '' !== $style['about'] ? '. ' . esc_html( $style['about'] ) : '' ) . '</p>';
+			if ( $sample ) {
+				echo '<div class="opl-library__pictures">';
+				foreach ( array_intersect( [ Frames::COVER, Frames::PHOTO, Frames::TRIO ], array_keys( $style['kinds'] ) ) as $kind ) {
+					$photos = Frames::TRIO === $kind ? array_pad( array_slice( $sample['use'], 0, 3 ), 3, $sample['use'][0] ) : [ $sample['use'][ Frames::PHOTO === $kind ? min( 1, count( $sample['use'] ) - 1 ) : 0 ] ];
+					echo $this->preview( $this->decor->spec( $id, $kind, $photos, $sample['focus'], $sample['line'], $sample['name'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().
+				}
+				echo '</div>';
+			}
+			echo '<div class="opl-actions"><a class="button button-primary" href="' . esc_url( self::url( [ 'style' => $id ] ) ) . '">Dùng mẫu này cho sản phẩm</a> ';
+			if ( isset( $style['own'] ) ) {
+				Html::form_start( 'opl_shopee_decor_frame', 'opl-inline' );
+				echo '<input type="hidden" name="frame" value="' . esc_attr( $id ) . '"><button type="submit" class="button" name="go" value="delete" onclick="return confirm(\'Bỏ khung này khỏi kho? Ảnh đã đăng vẫn giữ nguyên.\');">Bỏ khỏi kho</button></form>';
+			} else {
+				echo '<a class="button" href="' . esc_url(
+					self::url(
+						[
+							'part'  => 'cover',
+							'style' => $id,
+						]
+					)
+				) . '">Làm ảnh bìa gian hàng</a>';
+			}
+			echo '</div></div>';
+		}
+		echo '</div>';
+		$this->own_form();
+		$this->lines_form();
+	}
+
+	/**
+	 * @param array<string,mixed> $row Row.
+	 */
+	private static function has_photos( array $row ): bool {
+		return (bool) $row['photos'];
+	}
+
+	private function own_form(): void {
+		echo '<div class="opl-card"><h2>Thêm khung của riêng mình</h2><p>Khung thiết kế ở Canva hay Photoshop dùng được cho ảnh đại diện. Xuất tệp <strong>PNG nền trong</strong>, vuông 1200×1200 px trở lên, chừa trong suốt phần đặt ảnh ở giữa (từ 40% diện tích, theo quy định của Shopee).</p>';
+		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="opl_shopee_decor_frame">';
+		wp_nonce_field( 'opl_shopee_decor_frame' );
+		echo '<p><label>Tên khung <input type="text" name="name" maxlength="40" required></label> <label>Dùng cho dịp <input type="text" name="when" maxlength="80" placeholder="Ví dụ: Sinh nhật shop"></label> <input type="file" name="file" accept="image/png,image/webp" required aria-label="Tệp khung"> <button type="submit" class="button" name="go" value="add">Thêm vào kho</button></p></form></div>';
+	}
+
+	private function lines_form(): void {
+		echo '<div class="opl-card" id="opl-lines"><h2>Lời cam kết trên ảnh</h2><p>Plugin chọn dòng theo loại đá có trong tên sản phẩm. Chỉ viết điều shop làm đúng với mọi sản phẩm của dòng đó. Đổi lời xong, ảnh đã đăng chỉ thay khi bấm đổi ảnh lại.</p>';
+		Html::form_start( 'opl_shopee_decor_lines' );
+		echo '<table class="widefat striped opl-lines"><thead><tr><th>Dòng hàng</th><th>Cam kết 1</th><th>Cam kết 2</th><th>Cam kết 3</th></tr></thead><tbody>';
+		foreach ( $this->decor->config->lines() as $id => $pairs ) {
+			echo '<tr><th scope="row">' . esc_html( DecorConfig::LINES[ $id ][0] ) . '</th>';
+			foreach ( $pairs as $i => $pair ) {
+				$name = 'lines[' . $id . '][' . $i . ']';
+				echo '<td><select name="' . esc_attr( $name ) . '[0]" aria-label="Biểu tượng">';
+				foreach ( Frames::ICONS as $icon => $label ) {
+					echo '<option value="' . esc_attr( $icon ) . '"' . selected( $pair[0], $icon, false ) . '>' . esc_html( $label ) . '</option>';
+				}
+				echo '</select>';
+				foreach ( [
+					1 => 'Dòng trên',
+					2 => 'Dòng dưới',
+				] as $at => $label ) {
+					echo '<input type="text" name="' . esc_attr( $name ) . '[' . (int) $at . ']" value="' . esc_attr( $pair[ $at ] ) . '" maxlength="' . (int) DecorConfig::MAX_WORDS . '" aria-label="' . esc_attr( $label ) . '">';
+				}
+				echo '</td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+		submit_button( 'Lưu lời cam kết' );
+		echo '</form></div>';
+	}
+
+	/* ---------- Ảnh bìa gian hàng ---------- */
+
+	/**
+	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice choice().
+	 */
+	private function cover( array $rows, array $choice ): void {
+		$rows   = array_filter( $rows, [ self::class, 'has_photos' ] );
+		$styles = $this->decor->frames->styles();
+		$style  = isset( $styles[ $choice['style'] ]['kinds'][ Frames::SHOP ] ) ? $choice['style'] : 'vong';
+		$item   = (int) CatalogPage::param( 'item' );
+		$item   = isset( $rows[ $item ] ) ? $item : (int) array_key_first( $rows );
+		if ( ! $item ) {
+			echo '<div class="opl-empty"><h2>Chưa có ảnh nào để làm ảnh bìa</h2></div>';
+			return;
+		}
+		$row   = $rows[ $item ];
+		$photo = (int) CatalogPage::param( 'photo' );
+		$photo = in_array( $photo, $row['use'], true ) ? $photo : (int) $row['use'][0];
+		$focus = [ $photo => $row['focus'][ $photo ] ?? DecorPlan::FOCUS ];
+		$words = $this->decor->config->banner( $style, $styles[ $style ] );
+		$spec  = function ( string $kind ) use ( $style, $photo, $focus, $words ): array {
+			return $this->decor->spec( $style, $kind, [ $photo ], $focus, DecorPlan::NO_LINE, '', $words );
+		};
+		echo '<div class="opl-card"><h2>1. Chọn mẫu và ảnh sản phẩm</h2>';
+		$this->styles(
+			[ 'use' => [ $photo ] ] + $row,
+			$style,
+			[],
+			static function ( string $id ) use ( $item, $photo ): string {
+				return self::url(
+					[
+						'part'  => 'cover',
+						'style' => $id,
+						'item'  => $item,
+						'photo' => $photo,
+					]
+				);
+			},
+			Frames::SHOP,
+			false
+		);
+		echo '<form method="get" class="opl-filter">';
+		self::hidden(
+			[
+				'page'  => CatalogPage::SLUG,
+				'view'  => self::VIEW,
+				'part'  => 'cover',
+				'style' => $style,
+			]
+		);
+		echo '<label>Sản phẩm <select name="item" class="opl-wide" data-opl-submit="1">';
+		foreach ( $rows as $id => $one ) {
+			echo '<option value="' . (int) $id . '"' . selected( $item, $id, false ) . '>' . esc_html( $one['products'][0]['name'] ) . '</option>';
+		}
+		echo '</select></label></form><ul class="opl-photo-pick">';
+		foreach ( $row['use'] as $id ) {
+			$url = self::url(
+				[
+					'part'  => 'cover',
+					'style' => $style,
+					'item'  => $item,
+					'photo' => $id,
+				]
+			);
+			echo '<li><a href="' . esc_url( $url ) . '"' . ( $id === $photo ? ' class="is-on" aria-current="true"' : '' ) . '>';
+			CatalogContent::picture( (string) wp_get_attachment_image_url( $id, 'thumbnail' ), (string) wp_get_attachment_image_url( $id, 'full' ) );
+			echo '</a></li>';
+		}
+		echo '</ul></div>';
+
+		Html::form_start( 'opl_shopee_decor_banner' );
+		self::hidden(
+			[
+				'style' => $style,
+				'item'  => (string) $item,
+				'photo' => (string) $photo,
+			]
+		);
+		echo '<div class="opl-card"><h2>2. Canh ảnh, sửa lời, tải về</h2><div class="opl-banner"><div>';
+		self::sliders( 'focus', $photo, $focus[ $photo ] );
+		echo '</div><div>';
+		foreach ( [
+			'h1'  => 'Dòng một',
+			'h2'  => 'Dòng hai',
+			'sub' => 'Dòng nhỏ',
+		] as $key => $label ) {
+			echo '<label>' . esc_html( $label ) . ' <input type="text" name="words[]" data-opl-word="' . esc_attr( $key ) . '" maxlength="' . (int) DecorConfig::MAX_BANNER . '" value="' . esc_attr(
+				$words[ [
+					'h1'  => 0,
+					'h2'  => 1,
+					'sub' => 2,
+				][ $key ] ] ?? ''
+			) . '"></label>';
+		}
+		echo '<p><button type="submit" class="button" name="go" value="save">Lưu lời của mẫu này</button> <span class="description">Xóa trống cả ba ô rồi lưu để lấy lại lời có sẵn.</span></p></div></div>';
+		foreach ( [
+			Frames::WIDE => [ 'Banner 1920×960', 'Cho mục hình ảnh trong Trang trí shop và cho trang chủ website.' ],
+			Frames::SHOP => [ 'Ảnh bìa shop 1200×518', 'Shopee đặt tên và logo shop đè lên bên trái, nên phần đó để trống.' ],
+		] as $kind => [ $label, $hint ] ) {
+			echo '<div class="opl-banner__one"><h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
+			echo $this->preview( $spec( $kind ), 'large' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().
+			echo '<p><button type="submit" class="button button-primary" name="go" value="' . esc_attr( $kind ) . '"' . disabled( '' !== Composer::problem(), true, false ) . '>Tải ' . esc_html( mb_strtolower( $label ) ) . '</button></p></div>';
+		}
+		echo '<p>Shopee chưa cho plugin ghi phần này, nên tải ảnh về rồi đưa lên bằng tay: ';
+		$links = [];
+		foreach ( self::SELLER_PAGES as $url => $label ) {
+			$links[] = '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . ' ↗</a>';
+		}
+		echo wp_kses_post( implode( ', ', $links ) ) . '.</p></div></form>';
+	}
+}

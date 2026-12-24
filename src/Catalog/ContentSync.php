@@ -165,7 +165,8 @@ final class ContentSync {
 		$left = array_fill_keys( $attachments, true );
 		foreach ( $images as $image ) {
 			foreach ( $files[ $image ] ?? [] as $id ) {
-				$clash = ! empty( $looks[ $image ] ) && ! empty( $own[ $id ] ) && PictureLook::clash( $looks[ $image ], $own[ $id ] );
+				$known = ! empty( $looks[ $image ]['made'] ) || ! empty( $own[ $id ]['made'] ); // Plugin tự đóng khung nên biết chắc ảnh gốc, dù nhìn khác hẳn.
+				$clash = ! $known && ! empty( $looks[ $image ] ) && ! empty( $own[ $id ] ) && PictureLook::clash( $looks[ $image ], $own[ $id ] );
 				if ( isset( $left[ $id ] ) && ! $clash ) { // Tệp đã bị thay bằng ảnh khác thì không còn là ảnh đó nữa.
 					$out[ $image ] = $id;
 					unset( $left[ $id ] );
@@ -233,7 +234,7 @@ final class ContentSync {
 	public static function state( array $shopee, array $products, array $looks, array $own, array $files, callable $match, array $agreed = [] ): array {
 		$main   = $products[0];
 		$bundle = count( $products ) > 1;
-		$ids    = array_column( $shopee['images'], 'image' );
+		$ids    = self::partners( $shopee );
 		$web    = self::attachments( $products );
 		$pairs  = self::pairs( $ids, $web, $looks, $own, $files, $match );
 		$framed = count( self::framed( $pairs, $looks, $own, $files, $match ) );
@@ -259,7 +260,7 @@ final class ContentSync {
 			$sent     = self::was_sent( $id, $pairs[ $id ] ?? 0, $files ) ? ( $own[ $pairs[ $id ] ] ?? [] ) : []; // Shopee tự thu nhỏ ảnh đã nhận: không gửi được bản nào nét hơn nữa.
 			$grades[] = Picture::grade( max( $looks[ $id ]['w'] ?? 0, $sent['w'] ?? 0 ), max( $looks[ $id ]['h'] ?? 0, $sent['h'] ?? 0 ), $shopee['ratio'] );
 		}
-		$alike = Text::alike( ShopeeDraft::description( $main, 3000 ), $shopee['text'] );
+		$alike = Text::alike( ShopeeDraft::description( $main, max( 3000, mb_strlen( $shopee['text'] ) ) ), $shopee['text'] );
 		$text  = $bundle || $shopee['wide'] ? self::BUNDLE : ( $alike >= self::ALIKE ? self::SAME : self::DIFFER );
 
 		// Người quản trị đã duyệt hai bên là khớp: chừng nào chưa bên nào sửa thì vẫn là khớp, dù chữ viết khác nhau.
@@ -329,10 +330,18 @@ final class ContentSync {
 
 	/**
 	 * @param array<int,array<string,mixed>> $products WooCatalog::content().
-	 * @return int[] Pictures of all of them, each once.
+	 * @return int[] Pictures of all of them, each once, without those that have no partner by nature (DecorStore::recognise()).
 	 */
 	public static function attachments( array $products ): array {
-		return array_values( array_unique( array_merge( [], ...array_column( $products, 'images' ) ) ) );
+		return array_values( array_diff( array_unique( array_merge( [], ...array_column( $products, 'images' ) ) ), array_merge( [], ...array_column( $products, 'extras' ) ) ) );
+	}
+
+	/**
+	 * @param array<string,mixed> $shopee shopee().
+	 * @return string[] Pictures on Shopee that should have a partner on the website.
+	 */
+	private static function partners( array $shopee ): array {
+		return array_values( array_diff( array_column( $shopee['images'], 'image' ), $shopee['extras'] ?? [] ) );
 	}
 
 	/**
@@ -358,14 +367,15 @@ final class ContentSync {
 		$main     = $products[0];
 		$bundle   = count( $products ) > 1;
 		$state    = self::state( $shopee, $products, $looks, $own, $files, $match, $agreed );
-		$ids      = array_column( $shopee['images'], 'image' );
+		$all      = array_column( $shopee['images'], 'image' );
+		$ids      = self::partners( $shopee );
 		$web      = self::attachments( $products );
 		$pairs    = self::pairs( $ids, $web, $looks, $own, $files, $match );
 		$framed   = self::framed( $pairs, $looks, $own, $files, $match );
 		$pictures = [];
 		foreach ( $web as $at => $id ) {
 			$image      = (string) array_search( $id, $pairs, true );
-			$there      = '' === $image ? false : array_search( $image, $ids, true );
+			$there      = '' === $image ? false : array_search( $image, $all, true );
 			$pictures[] = [
 				'sent'  => self::was_sent( $image, $id, $files ),
 				'frame' => in_array( $image, $framed, true ),
@@ -373,7 +383,7 @@ final class ContentSync {
 		}
 		foreach ( $shopee['images'] as $there => $image ) {
 			if ( ! isset( $pairs[ $image['image'] ] ) ) {
-				$pictures[] = self::entry( 0, $image, null, $there, [], $looks[ $image['image'] ] ?? [] );
+				$pictures[] = [ 'extra' => in_array( $image['image'], $shopee['extras'] ?? [], true ) ] + self::entry( 0, $image, null, $there, [], $looks[ $image['image'] ] ?? [] );
 			}
 		}
 		$good = [
@@ -469,7 +479,7 @@ final class ContentSync {
 		$seen              = [];
 		foreach ( $data['pictures'] as $i => &$picture ) {
 			$group           = $picture['group'] ?? 'i' . $i;
-			$there           = 'both' === $lead || ( 'woo' === $lead ? $picture['id'] > 0 : '' !== $picture['image'] );
+			$there           = 'both' === $lead || ! empty( $picture['extra'] ) || ( 'woo' === $lead ? $picture['id'] > 0 : '' !== $picture['image'] );
 			$picture['twin'] = isset( $seen[ $group ] );
 			$picture['on']   = $there && ! $picture['twin'];
 			if ( $there ) {
@@ -486,7 +496,7 @@ final class ContentSync {
 	 * @param int|null                  $there Place on Shopee.
 	 * @param array<string,mixed>       $own   Look of the file.
 	 * @param array<string,mixed>       $look  Look of the picture on Shopee.
-	 * @return array{id:int,image:string,url:string,woo_at:?int,shopee_at:?int,w:int,h:int,sw:int,sh:int,on:bool,twin:bool,sent:bool,frame:bool}
+	 * @return array{id:int,image:string,url:string,woo_at:?int,shopee_at:?int,w:int,h:int,sw:int,sh:int,on:bool,twin:bool,sent:bool,frame:bool,extra:bool}
 	 */
 	private static function entry( int $id, ?array $image, ?int $here, ?int $there, array $own, array $look ): array {
 		return [
@@ -503,6 +513,7 @@ final class ContentSync {
 			'twin'      => false,
 			'sent'      => false,
 			'frame'     => false,
+			'extra'     => false,
 		];
 	}
 
@@ -514,7 +525,7 @@ final class ContentSync {
 	private static function unread( array $pictures ): int {
 		$out = 0;
 		foreach ( $pictures as $picture ) {
-			$out += $picture['on'] && ( ( '' === $picture['image'] && ! $picture['w'] ) || ( ! $picture['id'] && ! $picture['sw'] ) ) ? 1 : 0;
+			$out += $picture['on'] && empty( $picture['extra'] ) && ( ( '' === $picture['image'] && ! $picture['w'] ) || ( ! $picture['id'] && ! $picture['sw'] ) ) ? 1 : 0;
 		}
 		return $out;
 	}
@@ -551,7 +562,7 @@ final class ContentSync {
 		$firsts = [];
 		foreach ( $pictures as $i => &$picture ) { // Ảnh website đứng trước, nên bên đưa vào so trước luôn là ảnh Shopee nếu có.
 			$picture['group'] = $i;
-			$look             = $picture['id'] ? ( $own[ $picture['id'] ] ?? [] ) : ( $looks[ $picture['image'] ] ?? [] );
+			$look             = $picture['id'] ? ( $own[ $picture['id'] ] ?? [] ) : ( empty( $picture['extra'] ) ? $looks[ $picture['image'] ] ?? [] : [] );
 			foreach ( $look ? $firsts : [] as $group => $first ) {
 				if ( $match( $look, $first ) ) {
 					$picture['group'] = $group;
@@ -637,7 +648,7 @@ final class ContentSync {
 		if ( $data['to_woo'] ) {
 			$list = [];
 			foreach ( $data['pictures'] as $picture ) {
-				if ( $picture['on'] ) {
+				if ( $picture['on'] && empty( $picture['extra'] ) ) { // Ảnh ghép hoặc ảnh lặp của mẫu trang trí chỉ dành cho Shopee.
 					$better = Picture::TINY === Picture::grade( $picture['w'], $picture['h'] ) && $picture['sw'] >= self::SHARPER * $picture['w']; // Ảnh web quá nhỏ mà Shopee có bản lớn hơn.
 					$theirs = '' !== $picture['image'] && ( $better || self::version( $data, $picture, 'shopee' ) );
 					$list[] = $picture['id'] && ! $theirs ? [ 'id' => $picture['id'] ] : [
@@ -840,6 +851,9 @@ final class ContentSync {
 		}
 		if ( ( $data['to_shopee'] || $data['to_woo'] ) && ! $ticked ) {
 			$bad[] = 'Chưa đánh dấu ảnh nào.';
+		}
+		if ( ! empty( $shopee['decor'] ) && isset( $wants['shopee_images'] ) ) {
+			$warn[] = 'Ảnh trên Shopee đang dùng mẫu trang trí. Muốn đổi ảnh hay đổi mẫu, hãy làm ở Shopee Sync → Ghép 2 sàn → tab Trang trí; ghi từ đây có thể lẫn ảnh có khung với ảnh không khung.';
 		}
 		$unread = self::unread( $data['pictures'] );
 		if ( $unread ) {

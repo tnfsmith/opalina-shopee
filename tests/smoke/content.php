@@ -429,14 +429,3 @@ opl_smoke_is( [ false, false, false, false, false ], [ $draft['data']['to_shopee
 opl_smoke_has( 'Đừng đưa ảnh và bài của các loại đó vào sản phẩm này', opl_smoke_page( $page, $link ), 'Trang so sánh dặn ghép SKU trước' );
 opl_smoke_post( 'catalog_settings', [ 'catalog_pictures' => 'la', 'shopee_price' => 'sale' ] );
 opl_smoke_is( 'auto', $plugin->settings()->get( 'catalog_pictures' ), 'Giá trị lạ thì về tự chọn' );
-
-/* Mọi ảnh từng gửi lên Shopee, kể cả khi tạo sản phẩm, đều đúng chuẩn. */
-
-$wrong = array_filter(
-	$fake->sent,
-	static function ( array $image ): bool {
-		return $image[0] !== $image[1] || $image[0] < Picture::MIN_SIDE || $image[0] > Picture::MAX_SIDE || $image[3] > Picture::MAX_BYTES || ! in_array( $image[2], [ 'image/jpeg', 'image/png' ], true );
-	}
-);
-opl_smoke_is( [ true, [] ], [ count( $fake->sent ) >= 3, $wrong ], 'Mọi ảnh gửi lên Shopee đều vuông, 500–2000 px, dưới 2 MB, JPG hoặc PNG' );
-opl_smoke_keep_pictures( $fake->files );

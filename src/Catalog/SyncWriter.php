@@ -11,7 +11,9 @@
 namespace Opalina\ShopeeSync\Catalog;
 
 use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Mapper\Field;
+use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Context;
 use Opalina\ShopeeSync\Sync\ProductSync;
@@ -25,6 +27,7 @@ final class SyncWriter {
 		'/in_promotion|promotion_\w*lock|item_lock/i' => 'sản phẩm đang chạy khuyến mãi nên Shopee khóa phần này. Chờ hết chương trình hoặc gỡ sản phẩm khỏi chương trình rồi bấm Thử lại',
 		'/item_uneditable/i'                          => 'Shopee đang không cho sửa sản phẩm này (đang bị khóa hoặc chờ duyệt)',
 		'/image_unavailable/i'                        => 'Shopee báo một ảnh không dùng được nữa. Bấm So lại từ đầu',
+		'/(image|picture|description|desc)\w*[ _](num|count|length|len|limit|exceed|over|too)|too many (image|picture)|exceed\w* .*(image|description)/i' => 'Shopee báo quá nhiều ảnh hoặc mô tả quá dài. Hạ mức tối đa ở Shopee Sync → Cài đặt → Giới hạn đăng bài, rồi soạn lại',
 	];
 
 	/** @var Context */
@@ -88,7 +91,7 @@ final class SyncWriter {
 			try {
 				$changed = ! $undo && $now[ $part ] !== ( $this->data['now'][ $part ] ?? '' );
 				if ( $changed && ! isset( $this->progress['sent'][ $part ] ) ) {
-					throw new SyncException( 'đã bị sửa sau khi soạn, nên không ghi đè. Bấm So lại từ đầu' );
+					throw new SyncException( 'đã bị sửa sau khi soạn, nên không ghi đè. ' . ( $this->is_decor() ? 'Xem lại ở tab Trang trí rồi đổi lại' : 'Bấm So lại từ đầu' ) );
 				}
 				// Đã gửi ở lượt trước và nội dung đã khác lúc soạn: lệnh đó đã tới nơi, chỉ mất câu trả lời.
 				$wait = $changed ? null : $this->write( (string) $part, $value, $woo, $deadline );
@@ -119,6 +122,10 @@ final class SyncWriter {
 		}
 		$this->finish();
 		return null;
+	}
+
+	private function is_decor(): bool {
+		return DraftRepository::DECOR === $this->draft['direction'];
 	}
 
 	private function save(): void {
@@ -193,6 +200,18 @@ final class SyncWriter {
 		if ( ! $shopee['video'] ) {
 			$old['shopee_video'] = 0; // Video cũ của Shopee không lấy lại được mã để gắn lại, chỉ gỡ được video mới.
 		}
+		if ( $this->is_decor() ) {
+			// Bộ ảnh trước khi trang trí: giữ nguyên qua mọi lần đổi mẫu, để lúc nào cũng quay về được.
+			[ $there, $here ] = DecorStore::made( array_column( $shopee['images'], 'image' ), $woo['images'] );
+			foreach ( [
+				'shopee_images' => $there,
+				'woo_images'    => $here,
+			] as $part => $made ) {
+				if ( isset( $this->data['want'][ $part ] ) && ( ! $made || empty( $this->data['before'][ $part ] ) ) ) {
+					$this->data['before'][ $part ] = $old[ $part ];
+				}
+			}
+		}
 		$last = ContentSync::last_write( $this->data );
 		$undo = ! empty( $this->data['undo'] );
 		// Lần trước chưa ghi được gì thì không có gì để khôi phục, đừng giữ chỗ.
@@ -236,6 +255,10 @@ final class SyncWriter {
 				return $this->shopee_images( $value, $deadline );
 			case 'shopee_text':
 				$fields = (array) ( $value['fields'] ?? [] );
+				$most   = ShopLimits::declared( new Settings() )['description'];
+				if ( empty( $this->data['undo'] ) && mb_strlen( $value['text'] ) > $most ) {
+					throw new SyncException( 'dài ' . mb_strlen( $value['text'] ) . ' ký tự, mức tối đa đang khai báo là ' . $most . '. Bấm So lại từ đầu để rút gọn' );
+				}
 				if ( ! $fields && null !== ( $value['kept'] ?? null ) ) {
 					$fields[] = [
 						'field_type' => 'text',
@@ -313,8 +336,22 @@ final class SyncWriter {
 	private function shopee_images( array $list, int $deadline ): ?int {
 		$ratio = (string) ( $this->data['ratio'] ?? Picture::SQUARE );
 		$ids   = [];
+		$list  = $this->fitting( $list );
 		foreach ( $list as $entry ) {
 			$file = (int) ( $entry['id'] ?? 0 );
+			if ( isset( $entry['deco'] ) ) {
+				$at = 'd:' . $entry['deco']['key'];
+				if ( ! isset( $this->progress['files'][ $at ] ) ) {
+					$this->progress['files'][ $at ] = $this->ctx->api->upload_image( DecorStore::compose( $entry['deco'] ), 'image/jpeg', 'opalina-' . $entry['deco']['style'] . '-' . $entry['deco']['kind'] . '.jpg', $ratio );
+					$this->save();
+					DecorStore::add( $entry['deco'], $this->progress['files'][ $at ] );
+					if ( time() >= $deadline ) {
+						return 0;
+					}
+				}
+				$ids[] = (string) $this->progress['files'][ $at ];
+				continue;
+			}
 			if ( $file && ! isset( $this->progress['files'][ $file ] ) ) {
 				[ $bytes, $mime, $name ]          = call_user_func( $this->picture, $file, $ratio );
 				$this->progress['files'][ $file ] = $this->ctx->api->upload_image( $bytes, $mime, $name, $ratio );
@@ -329,6 +366,20 @@ final class SyncWriter {
 		$this->sending( 'shopee_images' );
 		$this->ctx->api->set_pictures( (int) $this->draft['source_id'], array_values( array_unique( $ids ) ), $ratio );
 		return null;
+	}
+
+	/**
+	 * Never more pictures than declared, whatever was planned: the limit may have been lowered since.
+	 *
+	 * @param array<int,array<string,mixed>> $list Pictures in order.
+	 * @return array<int,array<string,mixed>> The first ones; of decorated ones also the last, the photo without a frame.
+	 */
+	private function fitting( array $list ): array {
+		$max = ShopLimits::declared( new Settings() )['images'];
+		if ( ! empty( $this->data['undo'] ) || ! empty( $this->data['back'] ) || count( $list ) <= $max ) {
+			return $list; // Khôi phục là trả lại đúng bộ ảnh Shopee đã nhận trước đó.
+		}
+		return $this->is_decor() && $max > 1 ? array_merge( array_slice( $list, 0, $max - 1 ), [ end( $list ) ] ) : array_slice( $list, 0, $max );
 	}
 
 	/** @param int $attachment_id 0 = take the video away. */
@@ -363,6 +414,16 @@ final class SyncWriter {
 		$name = '' !== $woo['sku'] ? $woo['sku'] : 'opalina-' . $woo['id'];
 		foreach ( $list as $i => $entry ) {
 			$url = (string) ( $entry['url'] ?? '' );
+			if ( isset( $entry['deco'] ) ) {
+				$url = 'w:' . $entry['deco']['key'];
+				if ( ! isset( $this->progress['files'][ $url ] ) ) {
+					$this->progress['files'][ $url ] = DecorStore::file( $entry['deco'], $woo['id'], sanitize_file_name( $name . '-' . $entry['deco']['style'] . '-' . ( $i + 1 ) ), WooWriter::alt( $woo['name'], $i + 1 ) );
+					$this->save();
+					if ( time() >= $deadline ) {
+						return 0;
+					}
+				}
+			}
 			if ( '' !== $url && ! isset( $this->progress['files'][ $url ] ) ) {
 				$this->progress['files'][ $url ] = ShopeeMedia::picture( $url, $woo['id'], sanitize_file_name( $name . '-' . ( $i + 1 ) ), WooWriter::alt( $woo['name'], $i + 1 ) );
 				$this->save();
@@ -419,11 +480,14 @@ final class SyncWriter {
 		$issues = [];
 		if ( isset( $done['shopee_images'] ) ) {
 			$there = array_column( $shopee['images'], 'image' );
-			if ( count( $there ) !== count( $done['shopee_images'] ) ) {
-				$issues[] = Matcher::issue( Matcher::WARN, 'Đã gửi ' . count( $done['shopee_images'] ) . ' ảnh nhưng Shopee đang trả ' . count( $there ) . ' ảnh. Có thể Shopee còn đang xử lý, hãy xem lại sau vài phút.' );
+			$sent  = $this->fitting( $done['shopee_images'] );
+			if ( count( $there ) !== count( $sent ) ) {
+				$issues[] = Matcher::issue( Matcher::WARN, 'Đã gửi ' . count( $sent ) . ' ảnh nhưng Shopee đang trả ' . count( $there ) . ' ảnh. Có thể Shopee còn đang xử lý, hãy xem lại sau vài phút.' );
 			} else {
-				foreach ( $done['shopee_images'] as $i => $entry ) {
-					if ( ! empty( $entry['id'] ) ) {
+				foreach ( $sent as $i => $entry ) {
+					if ( isset( $entry['deco'] ) ) {
+						DecorStore::add( $entry['deco'], (string) $there[ $i ] );
+					} elseif ( ! empty( $entry['id'] ) ) {
 						ShopeeMedia::remember( (int) $entry['id'], $there[ $i ] ); // Shopee có thể đặt mã khác sau khi xử lý ảnh.
 					}
 				}
@@ -445,7 +509,7 @@ final class SyncWriter {
 		};
 		$failed = $this->progress['failed'];
 		if ( $done ) {
-			$did = empty( $this->data['undo'] ) ? 'Đã đồng bộ' : ( ContentSync::undone( $this->data ) ? 'Đã khôi phục' : 'Đã hoàn tác lần khôi phục' );
+			$did = empty( $this->data['undo'] ) ? ( $this->is_decor() ? 'Đã đổi ảnh trang trí' : 'Đã đồng bộ' ) : ( ContentSync::undone( $this->data ) ? 'Đã khôi phục' : 'Đã hoàn tác lần khôi phục' );
 			$this->ctx->log->info( 'catalog', $did . ' Shopee ' . $item_id . ' ⇄ Woo #' . $woo['id'] . ': ' . $labels( array_keys( $done ) ) . '.' );
 		}
 		if ( $failed ) {
@@ -482,7 +546,7 @@ final class SyncWriter {
 	private function remember( array $now, array $parts ): void {
 		$product_id = (int) $this->draft['target_id'];
 		$item_id    = (int) $this->draft['source_id'];
-		if ( ContentSync::undone( $this->data ) ) {
+		if ( ContentSync::undone( $this->data ) || ! empty( $this->data['back'] ) ) {
 			ContentCompare::agree( $product_id, $item_id, [] );
 			return;
 		}

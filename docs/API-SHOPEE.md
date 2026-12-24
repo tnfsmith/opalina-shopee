@@ -50,6 +50,7 @@ Cập nhật: 2026-12-23, theo tài liệu chính thức của Shopee Open Platf
 | Tồn kho | Khi bật đồng bộ tồn kho |
 | SKU | Khi người quản trị bấm ghép |
 | Ảnh, mô tả, tên, video (từ 0.29.0) | Khi người quản trị xem trước rồi bấm đồng bộ **từng sản phẩm** |
+| Ảnh trang trí (từ 0.31.0) | Khi người quản trị xem trước cả danh sách rồi bấm; một lần bấm đổi được nhiều sản phẩm |
 | Giá, phân loại, ảnh của phân loại, ngành hàng, vận chuyển | Không bao giờ |
 
 Shopee dùng chung API `update_item` cho tất cả các phần này, nên lớp gọi API của plugin có danh sách trường riêng (`Client::CONTENT_FIELDS`): mỗi lần gửi đúng một nhóm (ảnh, mô tả, tên hoặc video), có trường lạ như giá thì dừng lại không gửi. Trước khi ghi, plugin đọc lại sản phẩm; phần nào vừa bị sửa ở nơi khác thì không ghi đè. Shopee từ chối một phần (thường do đang khuyến mãi) thì các phần khác vẫn được ghi.
@@ -62,7 +63,9 @@ Shopee dùng chung API `update_item` cho tất cả các phần này, nên lớp
 | Dung lượng ảnh | API nhận tới 10 MB. Mức 2 MB của Kênh Người Bán là số nhiều nơi hướng dẫn, chưa thấy trong tài liệu API | Dưới 2 MB, theo mức chặt hơn |
 | Khung ảnh | 1:1; 3:4 chỉ mở cho một số shop | 1:1, hoặc 3:4 nếu bài đang dùng 3:4. Thêm nền, không cắt |
 | Cỡ ảnh | API không ghi mức nhỏ nhất. Mức 500 px và 1024 px là khuyến nghị phổ biến | 500–2000 px; dưới 1024 px thì nhắc |
-| Số ảnh | Theo ngành, `get_item_limit` | Đúng mức đó, thường là 9 |
+| Số ảnh | Theo ngành, `get_item_limit` | Số nhỏ hơn giữa mức đó và mức khai báo ở **Shopee Sync → Cài đặt → Giới hạn đăng bài** (đặt sẵn 9) |
+| Mô tả | Theo ngành, `get_item_limit`. Không có trường nào cho biết shop là Mall | Như trên (đặt sẵn: Mall 5.000 ký tự, shop thường 3.000) |
+| Ảnh bìa, banner gian hàng | Không có API | Tạo ảnh để tải lên bằng tay (0.31.0) |
 | Video | MP4, 10–60 giây, tối đa 30 MB, tối đa 1280 px, một video mỗi bài ([Shopee](https://banhang.shopee.vn/edu/article/6333)) | Kiểm đủ các mức này trước khi gửi. Plugin không tự cắt hay nén video |
 
 **Thêm phân loại vào bài đang bán** (`update_tier_variation`, `add_model`): API cho phép, plugin chưa làm. Cần khi Woo có thêm size, loại đá mà bài Shopee chưa có. Đây là ghi vào bài đang có đơn, nên chỉ làm khi chủ shop đồng ý, từng sản phẩm, có xem trước.

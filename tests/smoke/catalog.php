@@ -993,6 +993,11 @@ opl_smoke_is( false, $plugin->ai()->ready(), 'Xóa được khóa AI' );
 
 require __DIR__ . '/content.php';
 
+/* ---------- Trang trí ảnh theo mẫu ---------- */
+
+require __DIR__ . '/decor.php';
+opl_smoke_keep_pictures( $fake->files );
+
 /* ---------- Nhiều sản phẩm: mỗi tab mở ra đúng 20 dòng ---------- */
 
 for ( $i = 1; $i <= 45; $i++ ) {

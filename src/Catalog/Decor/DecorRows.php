@@ -1,0 +1,287 @@
+<?php
+/**
+ * The "Trang trí" tab: what every product shows now, what it would show in another style, and why some cannot be
+ * changed in one go.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog\Decor;
+
+use Opalina\ShopeeSync\Catalog\ContentCompare;
+use Opalina\ShopeeSync\Catalog\ContentSync;
+use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Catalog\PictureLooks;
+use Opalina\ShopeeSync\Catalog\ShopLimits;
+use Opalina\ShopeeSync\Catalog\Text;
+use Opalina\ShopeeSync\Support\Settings;
+
+defined( 'ABSPATH' ) || exit;
+
+final class DecorRows {
+
+	const TARGETS = [
+		'shopee' => 'Chỉ Shopee',
+		'both'   => 'Cả Shopee và website',
+		'woo'    => 'Chỉ website',
+	];
+
+	/** @var int */
+	private $shop_id;
+
+	/** @var Settings */
+	private $settings;
+
+	/** @var DecorConfig */
+	public $config;
+
+	/** @var Frames */
+	public $frames;
+
+	public function __construct( int $shop_id, Settings $settings ) {
+		$this->shop_id  = $shop_id;
+		$this->settings = $settings;
+		$this->config   = new DecorConfig();
+		$this->frames   = new Frames( $this->config->own() );
+	}
+
+	/**
+	 * @return array<int,array<string,mixed>> ContentCompare::states() with photos (files that may be used, in order), use (those
+	 *         that are), focus, line, name, using (style now on shopee and woo, '' = none), others (pictures only Shopee has),
+	 *         max, skip ('' = can be changed together with the others) and odd (it is not even clear what belongs to what).
+	 */
+	public function all(): array {
+		$out = [];
+		foreach ( ( new ContentCompare( $this->shop_id ) )->states() as $id => $row ) {
+			$out[ $id ] = $this->row( $row );
+		}
+		return $out;
+	}
+
+	/**
+	 * @param array<string,mixed> $row ContentCompare::states().
+	 * @return array<string,mixed>
+	 */
+	private function row( array $row ): array {
+		$main   = $row['products'][0];
+		$shopee = $row['shopee'];
+		$chosen = DecorConfig::product( $main['id'] );
+		$photos = [];
+		$tiny   = 0;
+		foreach ( $row['products'] as $product ) {
+			foreach ( self::originals( $product ) as $photo ) {
+				$meta  = wp_get_attachment_metadata( $photo );
+				$small = Picture::TINY === Picture::grade( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ) );
+				$tiny += $small ? 1 : 0;
+				if ( ! $small && ! in_array( $photo, $photos, true ) ) {
+					$photos[] = $photo;
+				}
+			}
+		}
+		$picked = array_values( array_intersect( $chosen['photos'], $photos ) );
+		$images = array_map( 'strval', array_column( $shopee['images'], 'image' ) );
+		$line   = '' !== $chosen['line'] ? $chosen['line'] : DecorPlan::line( $main['name'], Text::to_plain( $main['short'] . ' ' . $main['description'] ) );
+
+		$row['photos'] = $photos;
+		$row['use']    = $picked ? $picked : $photos;
+		$row['tiny']   = $tiny;
+		$row['focus']  = $chosen['focus'];
+		$row['line']   = $line;
+		$row['chosen'] = $chosen;
+		$row['name']   = '' !== $chosen['name'] ? $chosen['name'] : DecorPlan::short_name( $main['name'] );
+		$row['using']  = [
+			'shopee' => (string) ( array_values( $shopee['decor'] )[0]['style'] ?? '' ),
+			'woo'    => (string) ( array_values( $main['decor'] )[0]['style'] ?? '' ),
+		];
+		$row['others'] = array_values( array_diff( $images, array_map( 'strval', array_keys( $row['pairs'] ) ), $shopee['extras'], array_map( 'strval', array_keys( $shopee['decor'] ) ) ) );
+		$row['max']    = ShopLimits::images( $this->settings, $shopee['category_id'] );
+		$row['odd']    = ContentSync::ODD === $row['state']['images'];
+		$row['skip']   = self::skip( $row, (bool) $picked );
+		return $row;
+	}
+
+	/**
+	 * Why this product is left out when many are changed together.
+	 *
+	 * @param array<string,mixed> $row    row() so far.
+	 * @param bool                $picked The owner chose the photos of this product.
+	 */
+	private static function skip( array $row, bool $picked ): string {
+		if ( ! $row['photos'] ) {
+			return $row['tiny'] ? 'ảnh trên website nhỏ hơn ' . Picture::MIN_SIDE . ' px' : 'website chưa có ảnh';
+		}
+		if ( Picture::SQUARE !== $row['shopee']['ratio'] ) {
+			return 'bài Shopee dùng ảnh dọc 3:4, mẫu trang trí là ảnh vuông';
+		}
+		if ( $picked ) {
+			return '';
+		}
+		if ( ContentSync::WAIT === $row['state']['images'] ) {
+			return 'đang so ảnh hai bên ở nền, chờ ít phút';
+		}
+		if ( $row['odd'] ) {
+			return 'hai bên không chung ảnh nào, có thể SKU ghép nhầm';
+		}
+		if ( ContentSync::WIDE === $row['state']['images'] ) {
+			return 'bài Shopee bán cả ' . implode( ', ', $row['state']['wide'] ) . ' mà website chưa ghép';
+		}
+		return count( $row['products'] ) > 1 ? 'một bài Shopee bán ' . count( $row['products'] ) . ' sản phẩm website, cần chọn ảnh' : '';
+	}
+
+	/**
+	 * The photos behind what a product of the website shows now.
+	 *
+	 * @param array<string,mixed> $product WooCatalog::content() with decor.
+	 * @return int[]
+	 */
+	public static function originals( array $product ): array {
+		$out = [];
+		foreach ( $product['images'] as $id ) {
+			$made = $product['decor'][ $id ] ?? null;
+			if ( ! $made || Frames::TRIO !== $made['kind'] ) {
+				$out[] = $made ? $made['sources'][0] : $id;
+			}
+		}
+		return array_values( array_filter( array_unique( $out ), 'wp_attachment_is_image' ) );
+	}
+
+	/**
+	 * Frames of a style this product can have. Without promises there is no use for a frame with empty places for them.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function kinds( string $style, string $line ): array {
+		$out = [];
+		foreach ( [ Frames::COVER, Frames::PHOTO, Frames::TRIO ] as $kind ) {
+			$frame = Frames::PLAIN === $style ? null : $this->frames->kind( $style, $kind );
+			if ( $frame && ( DecorPlan::NO_LINE !== $line || ! $frame['icons'] ) ) {
+				$out[ $kind ] = $frame;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Everything needed to draw one picture, and the key by which the same picture is known again.
+	 *
+	 * @param int[]                                         $sources Photos.
+	 * @param array<int,array{0:float,1:float,2:float}> $focus   Photo => centre and zoom.
+	 * @param string[]                                      $banner  Words of a banner.
+	 * @return array{key:string,style:string,kind:string,sources:int[],focus:array<int,array{0:float,1:float,2:float}>,texts:array<string,string>,icons:string[]}
+	 */
+	public function spec( string $style, string $kind, array $sources, array $focus, string $line, string $name, array $banner = [] ): array {
+		$frame             = (array) $this->frames->kind( $style, $kind );
+		$lines             = $this->config->lines();
+		[ $texts, $icons ] = DecorPlan::words( $frame, $lines[ $line ] ?? [], $name, $banner );
+		$spec              = [
+			'style'   => $style,
+			'kind'    => $kind,
+			'sources' => array_values( $sources ),
+			'focus'   => array_map(
+				static function ( int $id ) use ( $focus ): array {
+					return $focus[ $id ] ?? DecorPlan::FOCUS;
+				},
+				array_values( $sources )
+			),
+			'texts'   => $texts,
+			'icons'   => $icons,
+		];
+		return [ 'key' => md5( (string) wp_json_encode( [ $spec, $this->frames->version( $style ), array_map( [ PictureLooks::class, 'stamp' ], $spec['sources'] ) ] ) ) ] + $spec;
+	}
+
+	/**
+	 * What both sides would show in this style.
+	 *
+	 * @param array<string,mixed>          $row  One of all().
+	 * @param array{trio:bool,frames:bool} $wish DecorPlan::arrange().
+	 * @return array{shopee:array<int,array<string,mixed>>,woo:array<int,array<string,mixed>>,same:array{shopee:bool,woo:bool},left:int}
+	 *         Entries for SyncWriter: deco (spec()) for a picture to be made, image and url for one Shopee has, id for a file;
+	 *         same = nothing would change; left = photos and Shopee pictures there is no room for.
+	 */
+	public function plan( array $row, string $style, array $wish ): array {
+		$kinds = $this->kinds( $style, $row['line'] );
+		$urls  = array_column( $row['shopee']['images'], 'url', 'image' );
+		$there = [];
+		foreach ( $row['shopee']['decor'] as $image => $made ) {
+			$there[ $made['key'] ] = (string) $image;
+		}
+		// Ảnh gốc plugin đã gửi thì dùng lại. Ảnh shop tự đăng mà trông giống thì chỉ dùng lại khi bỏ khung: giữa các ảnh có khung phải biết chắc nó là ảnh nào, và bản trên website thường nét hơn.
+		foreach ( Frames::PLAIN === $style ? [ $row['pairs'], $row['shopee']['copies'] ] : [ $row['shopee']['copies'] ] as $same ) {
+			foreach ( $same as $image => $file ) {
+				if ( ! isset( $row['shopee']['decor'][ $image ] ) && ! in_array( (string) $image, $row['framed'], true ) ) {
+					$there[ 'id' . $file ] = $there[ 'id' . $file ] ?? (string) $image;
+				}
+			}
+		}
+		$here = [];
+		foreach ( $row['products'][0]['decor'] as $file => $made ) {
+			$here[ $made['key'] ] = (int) $file;
+		}
+		$make = function ( array $photos, int $max ) use ( $row, $style, $wish, $kinds ): array {
+			$out = [];
+			foreach ( DecorPlan::arrange( $photos, $kinds, $wish, $max ) as $step ) {
+				$out[] = Frames::CLEAN === $step['kind'] ? [ 'id' => $step['sources'][0] ] : [ 'deco' => $this->spec( $style, $step['kind'], $step['sources'], $row['focus'], $row['line'], $row['name'] ) ];
+			}
+			return $out;
+		};
+
+		$shopee = [];
+		$used   = [];
+		foreach ( $make( $row['use'], $row['max'] ) as $entry ) {
+			$image    = $there[ isset( $entry['deco'] ) ? $entry['deco']['key'] : 'id' . $entry['id'] ] ?? '';
+			$used     = array_merge( $used, $entry['deco']['sources'] ?? [ $entry['id'] ] );
+			$shopee[] = '' !== $image ? [
+				'image' => $image,
+				'url'   => $urls[ $image ] ?? '',
+			] : $entry;
+		}
+		$room = max( 0, $row['max'] - count( $shopee ) );
+		foreach ( array_slice( $row['others'], 0, $room ) as $image ) {
+			$shopee[] = [
+				'image' => $image,
+				'url'   => $urls[ $image ] ?? '',
+			];
+		}
+		$own = self::originals( $row['products'][0] );
+		$woo = $make( array_values( array_unique( array_merge( array_intersect( $row['use'], $own ), $own ) ) ), 0 ); // Ảnh không chọn cho Shopee vẫn ở lại website, phía sau.
+		foreach ( $woo as &$entry ) {
+			$file  = isset( $entry['deco'] ) ? ( $here[ $entry['deco']['key'] ] ?? 0 ) : 0;
+			$entry = $file ? [ 'id' => $file ] : $entry;
+		}
+		unset( $entry );
+		$ids = static function ( array $list, string $key ): array {
+			return array_map(
+				static function ( array $entry ) use ( $key ): string {
+					return (string) ( $entry[ $key ] ?? '' );
+				},
+				$list
+			);
+		};
+		return [
+			'shopee' => $shopee,
+			'woo'    => $woo,
+			'same'   => [
+				'shopee' => $ids( $shopee, 'image' ) === array_map( 'strval', array_column( $row['shopee']['images'], 'image' ) ),
+				'woo'    => $ids( $woo, 'id' ) === array_map( 'strval', $row['products'][0]['images'] ),
+			],
+			'left'   => count( array_diff( $row['use'], $used ) ) + max( 0, count( $row['others'] ) - $room ),
+		];
+	}
+
+	/**
+	 * @param array<string,mixed> $row    One of all().
+	 * @param array<string,mixed> $plan   plan().
+	 * @param string              $target One of TARGETS.
+	 * @return array<string,mixed> What SyncWriter has to write, [] = nothing would change.
+	 */
+	public static function want( array $row, array $plan, string $target ): array {
+		$out = [];
+		if ( 'woo' !== $target && $plan['shopee'] && ! $plan['same']['shopee'] ) {
+			$out['shopee_images'] = $plan['shopee'];
+		}
+		if ( 'shopee' !== $target && $plan['woo'] && ! $plan['same']['woo'] && count( $row['products'] ) < 2 ) {
+			$out['woo_images'] = $plan['woo'];
+		}
+		return $out;
+	}
+}

@@ -103,7 +103,7 @@ BỐ CỤC MÔ TẢ DÀI, 900–1.300 chữ, mỗi phần là một h3 theo th�
 4. Phong thủy: 2–3 câu theo màu đá, nói rõ là quan niệm tham khảo.
 5. Vì sao nên chọn + tên ngắn: 4–5 lý do kiểm chứng được, mỗi lý do một kiểu câu.
 6. Sản phẩm này dành cho ai?: 5–6 tình huống cụ thể, có cả trường hợp nên cân nhắc mẫu khác.
-7. Trọn bộ sản phẩm: từng phân loại gồm gì và KHÔNG gồm gì. Mỗi đơn của Opalina có hộp trang sức, giỏ xách, thẻ bảo hành và thiệp. Moissanite có bộ kiểm định GRA khi khách yêu cầu; đá thiên nhiên và ngọc trai kiểm định theo yêu cầu riêng.
+7. Trọn bộ sản phẩm: từng phân loại gồm gì và KHÔNG gồm gì. Mỗi đơn của Opalina có hộp trang sức, giỏ xách, thẻ bảo hành và thiệp. Moissanite (trắng và xanh lá) có sẵn kiểm định GRA kèm theo; đá quý thiên nhiên kiểm định GRA khi khách yêu cầu.
 8. Câu hỏi thường gặp về + tên ngắn: 5–6 câu khách hay hỏi về đúng loại hàng này, mỗi câu một h4, trả lời thẳng ngay câu đầu.';
 
 			case self::SHOPEE:

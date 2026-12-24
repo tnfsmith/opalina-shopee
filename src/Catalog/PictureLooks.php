@@ -164,7 +164,7 @@ final class PictureLooks {
 	}
 
 	/** Which file it was: another file under the same id has to be looked at again. */
-	private static function stamp( int $attachment_id ): string {
+	public static function stamp( int $attachment_id ): string {
 		$path = (string) get_attached_file( $attachment_id );
 		return basename( $path ) . ':' . ( '' !== $path && is_readable( $path ) ? (int) filesize( $path ) : 0 );
 	}
