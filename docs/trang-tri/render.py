@@ -4,13 +4,13 @@ K=os.path.dirname(os.path.abspath(__file__)).replace('\\','/'); O=K+'/out'; os.m
 E='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 J=json.load(open(K+'/jobs.json',encoding='utf8')); pick=sys.argv[1:]
 L=[(n,j) for n,j in J.items() if not pick or any(p in n for p in pick)]
-HEAD='<!doctype html><meta charset=utf-8><link rel=stylesheet href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,500&display=block"><style>*{margin:0}svg{display:block}body{overflow:hidden}</style><body><script src=frames.js></script><script>'
+HEAD='<!doctype html><meta charset=utf-8><style>@font-face{font-family:Lora;src:url(../../assets/fonts/Lora-Regular.ttf);font-weight:400}@font-face{font-family:Lora;src:url(../../assets/fonts/Lora-Bold.ttf);font-weight:600}@font-face{font-family:"Work Sans";src:url(../../assets/fonts/WorkSans-Regular.ttf);font-weight:400}@font-face{font-family:"Work Sans";src:url(../../assets/fonts/WorkSans-Bold.ttf);font-weight:600}*{margin:0}svg{display:block}body{overflow:hidden}</style><body><script src=logo.js></script><script src=frames.js></script><script>'
 C=3; x=y=0; row=0; pos=[]; out=''
 for i,(n,j) in enumerate(L):
     w,h={'shop':(1200,518),'wide':(1200,600)}.get(j['k'],(1200,1200))
     if i%C==0 and i: y+=row; row=0
     x=(i%C)*1200; row=max(row,h); pos.append((n,x,y,w,h))
-    open(f"{K}/_{n}.html",'w',encoding='utf8').write(HEAD+f"Promise.all(['400','500','600','700'].map(w=>document.fonts.load(w+' 20px \"Be Vietnam Pro\"','ếa')).concat(['500','600'].map(w=>document.fonts.load(w+' 20px Lora','ếa')))).then(()=>document.body.innerHTML=STYLES['{j['s']}']['{j['k']}']({json.dumps(j.get('p',[]))},{json.dumps(j.get('l','moi'))},{json.dumps(j.get('o',{}),ensure_ascii=False)}))</script>")
+    open(f"{K}/_{n}.html",'w',encoding='utf8').write(HEAD+f"Promise.all(['400','600'].flatMap(w=>[document.fonts.load(w+' 20px \"Work Sans\"','ếa'),document.fonts.load(w+' 20px Lora','ếa')])).then(()=>document.body.innerHTML=STYLES['{j['s']}']['{j['k']}']({json.dumps(j.get('p',[]))},{json.dumps(j.get('l','moi'))},{json.dumps(j.get('o',{}),ensure_ascii=False)}))</script>")
     out+=f'<iframe src="_{n}.html" style="position:absolute;border:0;left:{x}px;top:{y}px;width:{w}px;height:{h}px"></iframe>'
 W=1200*min(C,len(L)); H=y+row
 open(K+'/_all.html','w',encoding='utf8').write('<!doctype html><style>body{margin:0}</style>'+out)

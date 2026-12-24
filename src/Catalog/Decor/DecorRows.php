@@ -205,8 +205,9 @@ final class DecorRows {
 		foreach ( $row['shopee']['decor'] as $image => $made ) {
 			$there[ $made['key'] ] = (string) $image;
 		}
-		foreach ( [ $row['pairs'], $row['shopee']['copies'] ] as $same ) {
-			foreach ( $same as $image => $file ) { // Ảnh gốc đang có trên Shopee thì dùng lại, khỏi gửi.
+		// Ảnh gốc plugin đã gửi thì dùng lại. Ảnh shop tự đăng mà trông giống thì chỉ dùng lại khi bỏ khung: giữa các ảnh có khung phải biết chắc nó là ảnh nào, và bản trên website thường nét hơn.
+		foreach ( Frames::PLAIN === $style ? [ $row['pairs'], $row['shopee']['copies'] ] : [ $row['shopee']['copies'] ] as $same ) {
+			foreach ( $same as $image => $file ) {
 				if ( ! isset( $row['shopee']['decor'][ $image ] ) && ! in_array( (string) $image, $row['framed'], true ) ) {
 					$there[ 'id' . $file ] = $there[ 'id' . $file ] ?? (string) $image;
 				}

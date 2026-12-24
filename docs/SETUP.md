@@ -532,6 +532,48 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 - Video tải về website hiện trong bộ ảnh khi giao diện là WoodMart; giao diện khác thì video chỉ nằm trong Thư viện.
 - Máy chủ cần phần mở rộng **GD** của PHP. Thiếu thì trang báo đỏ.
 
+### 17.6. Trang trí ảnh theo mẫu (từ 0.31.0)
+
+**Shopee Sync → Ghép 2 sàn → tab Trang trí** ghép ảnh sản phẩm trên website vào khung thương hiệu rồi đưa lên đúng sản phẩm Shopee tương ứng.
+
+**Trước lần đầu:** vào **Shopee Sync → Cài đặt → Giới hạn đăng bài**, chọn loại shop và xem lại hai số tối đa. Đặt sẵn cho Shopee Mall là 9 ảnh, 5.000 ký tự. Plugin không gửi quá mức này; ngành hàng nào Shopee cho ít hơn thì lấy số của Shopee.
+
+**Đổi ảnh sản phẩm**
+
+1. Chọn mẫu. Thẻ mẫu dùng ảnh thật của shop, có nhãn **Hợp dịp này** theo tháng.
+2. Chọn cách dùng: ảnh chi tiết có khung mỏng hay để nguyên, có ảnh ghép ba góc không, ghi vào Shopee, website hay cả hai.
+3. Xem bảng: hàng trên là ảnh đang có, hàng dưới là ảnh sau khi đổi. Chưa có gì được ghi.
+4. Bấm **Đổi cả N sản phẩm**, hoặc đánh dấu vài dòng rồi bấm **Chỉ đổi các dòng đã đánh dấu**. Việc chạy ở nền, mỗi sản phẩm khoảng nửa phút.
+
+Lần đầu nên đổi thử một sản phẩm bán chậm, mở trên Shopee xem lại, rồi mới đổi hết.
+
+Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba góc, các ảnh chi tiết, cuối cùng là một ảnh thật không khung (Shopee yêu cầu). Ảnh chỉ có trên Shopee được giữ ở phía sau nếu còn chỗ.
+
+| Muốn | Bấm |
+|---|---|
+| Đổi mẫu khác | Chọn mẫu khác rồi đổi như trên. Khung mới ghép từ ảnh gốc, không chồng lên khung cũ |
+| Bỏ khung nhưng dùng ảnh website | Chọn **Ảnh gốc, không khung** |
+| Trở lại đúng bộ ảnh trước khi trang trí | Đánh dấu dòng, bấm **Đưa các dòng đã đánh dấu về ảnh trước khi trang trí** |
+| Bỏ riêng lần đổi vừa rồi | Mở **Lần đổi gần nhất**, bấm **Khôi phục như trước lần ghi này** |
+| Món hàng bị lệch hoặc bị cắt trong khung | Bấm **Chỉnh ảnh**, kéo thanh Ngang, Dọc, Phóng |
+
+**Phải xem riêng** nghĩa là plugin không tự đổi cùng các sản phẩm khác: SKU có thể ghép nhầm, một bài Shopee bán nhiều sản phẩm website, ảnh website quá nhỏ, hoặc bài đang dùng ảnh dọc 3:4. Bấm **Chỉnh ảnh**, chọn ảnh rồi lưu thì đổi được.
+
+**Lời cam kết** lấy theo loại đá trong tên sản phẩm và chỉ viết điều mà tên hoặc bài có nói. Sửa ở phần **Kho mẫu**. Đặt sẵn: Moissanite ghi "kiểm định GRA", đá quý thiên nhiên ghi "Kiểm định GRA theo yêu cầu".
+
+**Thêm khung riêng:** ở **Kho mẫu**, tải tệp PNG nền trong, vuông từ 1200×1200 px, chỗ đặt ảnh để trong suốt và chiếm từ 40% ảnh. Khung riêng dùng cho ảnh đại diện.
+
+**Ảnh bìa gian hàng:** Shopee chưa cho phần mềm ghi ảnh bìa và banner. Tạo ở phần **Ảnh bìa gian hàng**, tải về, rồi đưa lên trang Trang trí shop (có sẵn liên kết bản điện thoại và máy tính).
+
+**Cần biết**
+
+- Sản phẩm đang khuyến mãi có thể bị Shopee khóa ảnh. Nên đổi mẫu trước ngày sự kiện vài ngày. Bị khóa thì ảnh cũ giữ nguyên, hết chương trình thì đổi lại.
+- Google Mua sắm không nhận ảnh có khung hay chữ. Website có chạy Google Mua sắm thì chỉ nên đổi trên Shopee.
+- Đổi ảnh ở tab này. Ghi ảnh từ tab **Ảnh và bài đăng** khi bài đang có khung có thể làm lẫn ảnh có khung với ảnh không khung.
+- Máy chủ cần PHP có GD và FreeType. Thiếu thì trang báo ngay ở đầu.
+
+Thiết kế mẫu, dữ liệu và tiến độ: `docs/PLAN-TRANG-TRI.md`.
+
 ## 18. Cấu hình AI (từ 0.15.0)
 
 Trang **Shopee Sync → Cấu hình AI**. Không có AI thì mọi thứ ở mục 17 vẫn chạy, chỉ là bài viết theo mẫu cố định.

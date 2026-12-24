@@ -1,0 +1,20 @@
+# Gom vị trí chữ, ảnh, biểu tượng + tên mẫu → assets/frames/frames.json. Chạy: python pack.py <thư mục assets/frames>
+import json,sys
+j=json.load(open('exp/slots.json',encoding='utf8'))['out']
+SIZE={'cover':(1200,1200),'photo':(1200,1200),'trio':(1200,1200),'shop':(1200,518),'wide':(1200,600)}
+META={
+ 'vong':['Vòng Ngọc','Quanh năm, mẫu riêng của thương hiệu','Chiếc vòng và viên ngọc của logo ôm lấy món trang sức, nền giấy sáng, nhiều khoảng trống.',['Tôn vinh nét đẹp','nguyên bản','Ngọc trai biển, đá quý, bạc S925']],
+ 'lua':['Lụa Ngà','Quanh năm, 8/3, 20/10','Tà lụa ngà và viền vàng, ba cam kết xếp dọc bên phải ảnh.',['Tinh hoa ngọc trai','nghệ thuật chế tác','Ngọc trai biển, đá quý, bạc S925']],
+ 'dem':['Đêm Ngọc','Ngày đôi 9.9–12.12, Noel, năm mới','Nền xanh đêm, khung vòm viền vàng, cam kết nằm ngang phía dưới.',['Lấp lánh đêm hội','trao gửi yêu thương','Nhẫn, bông tai, mặt dây Moissanite']],
+ 'xuan':['Xuân Son','Tết, Valentine','Nền đỏ Garnet, mai vàng ở góc, khung vòm.',['Lộc xuân trao tay','ngọc sáng cả năm','Trang sức Garnet thiên nhiên, bạc S925']],
+}
+r=lambda v:(int(v) if float(v).is_integer() else round(v,2)) if isinstance(v,(int,float)) else v
+out={'v':1,'styles':{}}
+for s,(name,when,about,banner) in META.items():
+    kinds={}
+    for k,(w,h) in SIZE.items():
+        o=j[s][k]
+        kinds[k]={'w':w,'h':h,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']]}
+    out['styles'][s]={'name':name,'when':when,'about':about,'banner':banner,'kinds':kinds}
+json.dump(out,open(sys.argv[1]+'/frames.json','w',encoding='utf8',newline='\n'),ensure_ascii=False,separators=(',',':'))
+print(len(json.dumps(out)))

@@ -106,7 +106,7 @@ final class DecorActions extends FormHandler {
 			$this->back_to( 'error', '' !== $said ? trim( $said ) : 'Không có sản phẩm nào cần đổi.', $back );
 		}
 		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
-		$what = 'before' === $go ? 'đưa ảnh về như trước khi trang trí' : 'đổi ảnh sang ' . $decor->frames->name( $choice['style'] ) . ' (' . mb_strtolower( DecorRows::TARGETS[ $choice['to'] ] ) . ')';
+		$what = 'before' === $go ? 'đưa ảnh về như trước khi trang trí' : 'đổi ảnh sang ' . $decor->frames->name( $choice['style'] ) . ' (' . CatalogDecor::TO[ $choice['to'] ] . ')';
 		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' duyệt ' . $what . ' cho ' . $done . ' sản phẩm.' );
 		$this->back_to( 'success', 'Đang ' . $what . ' cho ' . $done . ' sản phẩm ở nền.' . $said, $back );
 	}

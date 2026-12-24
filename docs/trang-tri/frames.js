@@ -16,17 +16,18 @@ function clothURL(id,w,h){const key=id+w+h;if(cache[key])return cache[key];const
  g.putImageData(im,0,0);return cache[key]=cv.toDataURL('image/png')}
 const cloth=(id,w,h)=>`<image href="${clothURL(id,w,h)}" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
 let uid=0;
-/* Logo: viên ngọc trên sóng (ảnh đại diện Shopee) và chữ OPALINA của website. cx = tâm, y = đỉnh, w = bề rộng chữ */
-function logo(cx,y,w,fill='url(#goldd)',o={}){const h=w*189/1367,k=w/620,m='wm'+(++uid),pr=62*k,pearl=o.bare?0:128*k+62*k;
- const mark=o.bare?'':`<g transform="translate(${cx-145*k} ${y}) scale(${k})"><circle cx="145" cy="62" r="62" fill="url(#${o.pearl||'pearl'})"/><path d="M0,116 C32,98 64,100 94,119 C124,138 154,143 184,132 C220,119 254,102 292,117 C258,111 230,126 200,140 C164,156 124,152 89,131 C58,113 32,108 0,116Z" fill="${o.wave||fill}"/></g>`;
- const ty=o.bare?y:y+172*k;
- return `${mark}<mask id="${m}"><image href="img/wordmark.png" x="${cx-w/2}" y="${ty}" width="${w}" height="${h}"/></mask><rect x="${cx-w/2}" y="${ty}" width="${w}" height="${h}" fill="${fill}" mask="url(#${m})"/>`}
-const logoH=(w,bare)=>bare?w*189/1367:172*w/620+w*189/1367;
+/* Logo chuẩn: vòng chữ O có viên ngọc, dưới là chữ OPALINA, đúng tỷ lệ bản gốc (logo.js). cx = tâm, y = đỉnh, w = bề rộng chữ.
+   Mặc định màu đậm cho nền sáng; tone 'light' cho nền xanh đêm và đỏ. bare = chỉ có chữ */
+const WM=1361; // bề rộng ảnh chữ, tính theo đơn vị của logo
+function word(x,y,w,fill){const m='wm'+(++uid);return `<mask id="${m}"><image href="img/wordmark.png" x="${x}" y="${y}" width="${w}" height="${w*189/1367}"/></mask><rect x="${x}" y="${y}" width="${w}" height="${w*189/1367}" fill="${fill}" mask="url(#${m})"/>`}
+function logo(cx,y,w,fill='#7a6640',o={}){const k=w/WM;if(o.bare)return word(cx-w/2,y,w,fill);return `<g transform="translate(${cx} ${y}) scale(${k}) translate(-1236 -343)">${ring(1263.2,780.6,259.4,{tone:o.tone})}${leaf(o.tone)}${gem(o.tone)}</g>`+word(cx-w/2,y+(1116-343)*k,w,fill)}
 /* Ảnh sản phẩm lấp đầy khung: fx, fy = tâm món hàng trong ảnh (0–1), z = phóng */
 const PH={'RG-MSW-7':[1707,2560,.5,.515,1],'RG-MSW-7-2':[1707,2560,.52,.5,1],'RG-MSW-7-3':[1707,2560,.55,.5,1],'RG-MSW-7-4':[1707,2560,.5,.62,1],'RG-GAR-7-2':[1707,2560,.5,.5,1],'RG-GAR-7-4':[2560,1707,.56,.5,1],'PC-GAR-6':[1707,2560,.5,.6,1],'PC-GAR-6-2':[1707,2560,.52,.53,1],'PC-GAR-6-3':[1707,2560,.5,.5,1],'PC-CIT-6':[1707,2560,.52,.54,1],'NK-PRL-1':[1707,2560,.49,.5,1],'NK-PRL-1-5':[1707,2560,.52,.52,1],'NK-PRL-2':[1707,2560,.6,.6,1],'NK-PRL-2-3':[1707,2560,.52,.52,1],'E4-MSW-4-2':[1707,2560,.5,.52,1],'PC-AME-6':[1707,2560,.5,.55,1],'NK-PRL-1-3':[1707,2560,.5,.55,1],'NK-PRL-1-2':[1707,2560,.5,.5,1],'E3-GAR-4-5':[1707,2560,.5,.55,1],'RG-ALL':[2560,1706,.5,.5,1]};
-function photo(name,x,y,w,h,clip,o={}){let [iw,ih,fx,fy,z]=PH[name];fx=o.fx??fx;fy=o.fy??fy;z=o.z??z;const s=Math.max(w/iw,h/ih)*z,W=iw*s,H=ih*s;let X=x+w/2-fx*W,Y=y+h/2-fy*H;X=Math.min(x,Math.max(x+w-W,X));Y=Math.min(y,Math.max(y+h-H,Y));
+function photo(name,x,y,w,h,clip,o={}){if(MODE){SLOT.photos.push({x,y,w,h,...(o.round?{round:1}:{})});const id='c'+(++uid);return `<clipPath id="${id}">${clip||`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r??0}"/>`}</clipPath><rect x="${x-2}" y="${y-2}" width="${w+4}" height="${h+4}" fill="${MODE}" clip-path="url(#${id})"/>`}let [iw,ih,fx,fy,z]=PH[name];fx=o.fx??fx;fy=o.fy??fy;z=o.z??z;const s=Math.max(w/iw,h/ih)*z,W=iw*s,H=ih*s;let X=x+w/2-fx*W,Y=y+h/2-fy*H;X=Math.min(x,Math.max(x+w-W,X));Y=Math.min(y,Math.max(y+h-H,Y));
  const id='c'+(++uid);return `<clipPath id="${id}">${clip||`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r??0}"/>`}</clipPath><g clip-path="url(#${id})"><image href="img/${name}.jpg" x="${X}" y="${Y}" width="${W}" height="${H}" preserveAspectRatio="none"/></g>`}
-const T=(x,y,s,t,o={})=>`<text x="${x}" y="${y}" font-size="${s}" text-anchor="${o.a||'middle'}" fill="${o.c||'#342c25'}" font-family="${o.f||'Be Vietnam Pro'}" font-weight="${o.w||600}" letter-spacing="${o.ls??0}" ${o.x||''}>${t}</text>`;
+/* MODE: null = bản xem mẫu; '#fff' hoặc '#000' = bản xuất cho plugin (ô ảnh tô một màu, chữ và biểu tượng không vẽ mà ghi vào SLOT) */
+let MODE=null,SLOT=null;
+const T=(x,y,s,t,o={})=>{if(MODE&&o.k){SLOT.texts.push({k:o.k,x,y,s,a:o.a||'middle',c:o.c||'#342c25',f:(o.f==='Lora'?'serif':'sans')+((o.w||600)>500?'-bold':''),w:o.mw||0});return ''}return `<text x="${x}" y="${y}" font-size="${s}" text-anchor="${o.a||'middle'}" fill="${o.c||'#342c25'}" font-family="${o.f||'Work Sans'}" font-weight="${o.w||600}" letter-spacing="${o.ls??0}" ${o.x||''}>${t}</text>`};
 const IC={ // 48×48, nét vàng
  gem:'<path d="M12 9h24l8 11-20 21L4 20z"/><path d="M4 20h40M12 9l6 11 6-11 6 11 6-11M18 20l6 21 6-21"/>',
  shield:'<path d="M24 4l16 6v12c0 11-7 18-16 22C15 40 8 33 8 22V10z"/><path d="M16 23l6 6 11-12"/>',
@@ -34,8 +35,8 @@ const IC={ // 48×48, nét vàng
  cert:'<path d="M9 5h30v28H27M9 5v28h6"/><path d="M15 13h18M15 20h12"/><circle cx="21" cy="32" r="6"/><path d="M17.500 37l-2 8 5.500-3 5.500 3-2-8"/>',
  pearl:'<circle cx="24" cy="18" r="10"/><path d="M28 13a5 5 0 0 1 2 4M4 26c4 10 11 15 20 15s16-5 20-15c-5 4-9 3-12 1M4 26c5 4 9 3 12 1"/>',
  gift:'<path d="M6 18h36v8H6zM9 26h30v16H9zM24 18v24"/><path d="M24 18c-3-9-13-12-13-5 0 4 7 5 13 5zM24 18c3-9 13-12 13-5 0 4-7 5-13 5z"/>'};
-const icon=(n,x,y,s,c='url(#gold)',sw=2.200)=>`<g transform="translate(${x-s/2} ${y-s/2}) scale(${s/48})" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</g>`;
-const LINES={moi:[['gem','Bạc S925','cao cấp'],['cert','Moissanite','kiểm định GRA'],['shield','Bảo hành','12 tháng']],da:[['gem','Đá quý','thiên nhiên'],['shine','Làm sạch','trọn đời'],['shield','Bảo hành','12 tháng']],ngoc:[['pearl','Ngọc trai','nước mặn'],['gem','Bạc S925','cao cấp'],['shield','Bảo hành','12 tháng']]};
+const icon=(n,x,y,s,c='url(#gold)',sw=2.200)=>{if(MODE&&SLOT.keyed){SLOT.icons.push({x,y,s,c});return ''}return `<g transform="translate(${x-s/2} ${y-s/2}) scale(${s/48})" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</g>`};
+const LINES={moi:[['gem','Bạc S925','cao cấp'],['cert','Moissanite','kiểm định GRA'],['shield','Bảo hành','12 tháng']],da:[['gem','Đá quý','thiên nhiên'],['cert','Kiểm định GRA','theo yêu cầu'],['shield','Bảo hành','12 tháng']],ngoc:[['pearl','Ngọc trai','nước mặn'],['gem','Bạc S925','cao cấp'],['shield','Bảo hành','12 tháng']],chung:[['gem','Bạc S925','cao cấp'],['shine','Làm sạch','trọn đời'],['shield','Bảo hành','12 tháng']]};
 const star=(x,y,r,c='#fff4d2',o=1)=>`<path transform="translate(${x} ${y}) scale(${r/20})" opacity="${o}" fill="${c}" d="M0-20C1.200-4 4-1.200 20 0 4 1.200 1.200 4 0 20-1.200 4-4 1.200-20 0-4-1.200-1.200-4 0-20z"/>`;
 /* Hoa mai dát vàng */
 function flower(x,y,s,r=0,o={}){const pet='<path d="M0,-6 C-20,-18 -26,-44 -9,-56 C-5,-59 -2,-57 0,-53 C2,-57 5,-59 9,-56 C26,-44 20,-18 0,-6Z"/>';let g='';for(let i=0;i<5;i++)g+=`<g transform="rotate(${i*72})"><g fill="url(#pet)" stroke="#b67d2c" stroke-width="1.100">${pet}</g><path d="M0,-12 C-2,-24 -2,-34 0,-46" stroke="#c98f35" stroke-width="1.200" fill="none" opacity=".7"/></g>`;let st='';for(let i=0;i<12;i++){const a=i*30*Math.PI/180,l=i%2?21:15;st+=`<path d="M0,0L${(l*Math.cos(a)).toFixed(1)},${(l*Math.sin(a)).toFixed(1)}" stroke="#9c5a1d" stroke-width="1.300"/><circle cx="${(l*Math.cos(a)).toFixed(1)}" cy="${(l*Math.sin(a)).toFixed(1)}" r="2.500" fill="#a4481c"/>`}
@@ -50,19 +51,19 @@ const svg=(w,h,b)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${
 /* ───────────── MẪU 1 · LỤA NGÀ ───────────── */
 const LUA={
  cover(p,line,o){const x=30,y=30,w=1140,h=1140,r=44;
-  const tab='M330,-10 H870 C834,0 826,30 812,82 C796,146 760,174 700,174 H500 C440,174 404,146 388,82 C374,30 366,0 330,-10Z';
-  const cap=LINES[line].map(([i,a,b],n)=>{const cy=446+n*196;return `<circle cx="1056" cy="${cy}" r="47" fill="#fffaf0" stroke="url(#gold)" stroke-width="3"/><circle cx="1056" cy="${cy}" r="40" fill="none" stroke="#c9a063" stroke-width="1" opacity=".7"/>${icon(i,1056,cy,48,'#94693a',2.300)}${T(1056,cy+78,25,a,{c:'#3a2c1e',w:700})}${T(1056,cy+106,22.500,b,{c:'#5d4329',w:500})}`}).join('');
+  const tab='M330,-10 H870 C834,0 828,34 816,92 C800,166 762,196 700,196 H500 C438,196 400,166 384,92 C372,34 366,0 330,-10Z';
+  const cap=LINES[line].map(([i,a,b],n)=>{const cy=446+n*196;return `<circle cx="1056" cy="${cy}" r="47" fill="#fffaf0" stroke="url(#gold)" stroke-width="3"/><circle cx="1056" cy="${cy}" r="40" fill="none" stroke="#c9a063" stroke-width="1" opacity=".7"/>${icon(i,1056,cy,48,'#94693a',2.300)}${T(1056,cy+78,25,a,{c:'#3a2c1e',w:700,k:'a'+n,mw:200})}${T(1056,cy+106,22.500,b,{c:'#5d4329',w:500,k:'b'+n,mw:200})}`}).join('');
   return svg(1200,1200,cloth('silk',1200,1200)+photo(p[0],x,y,w,h,null,{r,...o})
   +`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="none" stroke="url(#gold)" stroke-width="5"/>`
-  +`<g filter="url(#sh)"><clipPath id="tabc"><path d="${tab}"/></clipPath><g clip-path="url(#tabc)">${cloth('silk',1200,1200)}</g></g><path d="${tab}" fill="none" stroke="url(#gold)" stroke-width="4"/>`+logo(600,24,292)
+  +`<g filter="url(#sh)"><clipPath id="tabc"><path d="${tab}"/></clipPath><g clip-path="url(#tabc)">${cloth('silk',1200,1200)}</g></g><path d="${tab}" fill="none" stroke="url(#gold)" stroke-width="4"/>`+logo(600,14,238)
   +`<g filter="url(#sh)"><rect x="938" y="356" width="236" height="636" rx="112" fill="#fdf7ea" fill-opacity=".93"/></g><rect x="947" y="365" width="218" height="618" rx="103" fill="none" stroke="url(#gold)" stroke-width="2.500"/>`+cap)},
  photo(p,line,o){return svg(1200,1200,cloth('silk',1200,1200)+photo(p[0],24,24,1152,1152,null,{r:36,...o})+`<rect x="24" y="24" width="1152" height="1152" rx="36" fill="none" stroke="url(#gold)" stroke-width="4"/>`
-  +`<g filter="url(#sh)"><path d="M404,1210 C440,1196 446,1160 462,1130 C474,1108 492,1100 520,1100 H680 C708,1100 726,1108 738,1130 C754,1160 760,1196 796,1210Z" fill="#fbf4e6"/></g><path d="M404,1210 C440,1196 446,1160 462,1130 C474,1108 492,1100 520,1100 H680 C708,1100 726,1108 738,1130 C754,1160 760,1196 796,1210Z" fill="none" stroke="url(#gold)" stroke-width="3.500"/>`+logo(600,1130,218,'url(#goldd)',{bare:1}))},
+  +`<g filter="url(#sh)"><path d="M404,1210 C440,1196 446,1160 462,1130 C474,1108 492,1100 520,1100 H680 C708,1100 726,1108 738,1130 C754,1160 760,1196 796,1210Z" fill="#fbf4e6"/></g><path d="M404,1210 C440,1196 446,1160 462,1130 C474,1108 492,1100 520,1100 H680 C708,1100 726,1108 738,1130 C754,1160 760,1196 796,1210Z" fill="none" stroke="url(#gold)" stroke-width="3.500"/>`+logo(600,1128,218,'#7a6640',{bare:1}))},
  trio(p,line,o){const f=(n,x,y,w,h,q)=>photo(p[n],x,y,w,h,null,{r:30,...q})+`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="none" stroke="url(#gold)" stroke-width="4.500"/>`;
-  return svg(1200,1200,cloth('silk',1200,1200)+logo(600,26,264)
-  +`<g filter="url(#sh)"><rect y="170" width="1200" height="92" fill="#16294a"/></g><path d="M0,170H1200M0,262H1200" stroke="url(#gold)" stroke-width="4"/>`+T(600,234,o.name.length>26?47:52,o.name,{f:'Lora',w:600,c:'#f6dfa8'})
+  return svg(1200,1200,cloth('silk',1200,1200)+logo(600,12,214)
+  +`<g filter="url(#sh)"><rect y="170" width="1200" height="92" fill="#16294a"/></g><path d="M0,170H1200M0,262H1200" stroke="url(#gold)" stroke-width="4"/>`+T(600,234,50,o.name,{f:'Lora',w:600,c:'#f6dfa8',k:'name',mw:1080})
   +f(0,28,290,680,746,o.q0)+f(1,732,290,440,361,o.q1)+f(2,732,675,440,361,o.q2)
-  +LINES[line].map(([i,a,b],n)=>{const x=74+n*380;return `<circle cx="${x+40}" cy="1118" r="42" fill="#fffaf0" stroke="url(#gold)" stroke-width="3"/>${icon(i,x+40,1118,44,'#94693a',2.300)}${T(x+100,1110,27,a,{a:'start',c:'#3a2c1e',w:700})}${T(x+100,1143,24,b,{a:'start',c:'#6a4f33',w:500})}`}).join(''))},
+  +LINES[line].map(([i,a,b],n)=>{const x=74+n*380;return `<circle cx="${x+40}" cy="1118" r="42" fill="#fffaf0" stroke="url(#gold)" stroke-width="3"/>${icon(i,x+40,1118,44,'#94693a',2.300)}${T(x+100,1110,27,a,{a:'start',c:'#3a2c1e',w:700,k:'a'+n,mw:260})}${T(x+100,1143,24,b,{a:'start',c:'#6a4f33',w:500,k:'b'+n,mw:260})}`}).join(''))},
 };
 /* ───────────── MẪU 2 · ĐÊM NGỌC ───────────── */
 const DEM={
@@ -70,37 +71,72 @@ const DEM={
  dust(seed,n,w,h,skip){let s=seed,o='';const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<n;i++){const x=r()*w,y=r()*h,q=r();if(skip&&skip(x,y))continue;o+=q>.86?star(x,y,7+r()*13,'#ffe9b8',.5+r()*.5):`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(.8+r()*2).toFixed(1)}" fill="#f7dfa6" opacity="${(.25+r()*.6).toFixed(2)}"/>`}return o},
  cover(p,line,o){return svg(1200,1200,cloth('velvet',1200,1200)+this.dust(77,110,1200,1200,(x,y)=>(x>380&&x<820&&y<120)||(y>1030&&y<1170&&x>60&&x<1140))+photo(p[0],44,142,1112,870,`<path d="${this.win}"/>`,o)
   +`<path d="${this.win}" fill="none" stroke="url(#gold)" stroke-width="5.500"/><path d="${this.win}" fill="none" stroke="#f3d99a" stroke-width="1.300" opacity=".75" transform="translate(600 577) scale(.976 .970) translate(-600 -577)"/>`
-  +logo(600,15,262,'url(#goldv)')
-  +LINES[line].map(([i,a,b],n)=>{const x=82+n*372;return `<circle cx="${x+42}" cy="1102" r="42" fill="#0d1a33" fill-opacity=".6" stroke="url(#gold)" stroke-width="3"/>${icon(i,x+42,1102,44,'#f3d699',2.300)}${T(x+102,1094,28,a,{a:'start',c:'#fbe9bf',w:600})}${T(x+102,1128,25,b,{a:'start',c:'#d9c79f',w:400})}`}).join('')
+  +logo(600,7,168,'url(#goldv)',{tone:'light'})
+  +LINES[line].map(([i,a,b],n)=>{const x=82+n*372;return `<circle cx="${x+42}" cy="1102" r="42" fill="#0d1a33" fill-opacity=".6" stroke="url(#gold)" stroke-width="3"/>${icon(i,x+42,1102,44,'#f3d699',2.300)}${T(x+102,1094,28,a,{a:'start',c:'#fbe9bf',w:600,k:'a'+n,mw:235})}${T(x+102,1128,25,b,{a:'start',c:'#d9c79f',w:400,k:'b'+n,mw:235})}`}).join('')
   +`<path d="M432,1062V1142M804,1062V1142" stroke="#d3a860" stroke-width="1.500" opacity=".7"/>`+star(1118,200,34)+star(1084,240,13)+star(78,952,26)+star(112,926,11))},
  photo(p,line,o){return svg(1200,1200,cloth('velvet',1200,1200)+photo(p[0],28,28,1144,1144,null,{r:30,...o})+`<rect x="28" y="28" width="1144" height="1144" rx="30" fill="none" stroke="url(#gold)" stroke-width="4.500"/><rect x="42" y="42" width="1116" height="1116" rx="20" fill="none" stroke="#f3d99a" stroke-width="1.500" opacity=".8"/>`
   +`<g filter="url(#sh)"><path d="M392,-10 H808 C786,2 782,24 770,52 C758,80 738,92 706,92 H494 C462,92 442,80 430,52 C418,24 414,2 392,-10Z" fill="#14264a"/></g><path d="M392,-10 H808 C786,2 782,24 770,52 C758,80 738,92 706,92 H494 C462,92 442,80 430,52 C418,24 414,2 392,-10Z" fill="none" stroke="url(#gold)" stroke-width="3.500"/>`+logo(600,32,226,'url(#goldv)',{bare:1})+star(1128,1128,26)+star(1100,1148,10)+star(72,1140,16))},
  trio(p,line,o){const f=(n,x,y,w,h,q)=>photo(p[n],x,y,w,h,null,{r:22,...q})+`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22" fill="none" stroke="url(#gold)" stroke-width="4.500"/>`;
-  return svg(1200,1200,cloth('velvet',1200,1200)+this.dust(31,110,1200,1200,(x,y)=>(y<240)||(y>1040&&y<1170&&x>60&&x<1140))+logo(600,22,250,'url(#goldv)')+T(600,226,o.name.length>26?48:54,o.name,{f:'Lora',w:600,c:'#f8e2ad'})
+  return svg(1200,1200,cloth('velvet',1200,1200)+this.dust(31,110,1200,1200,(x,y)=>(y<240)||(y>1040&&y<1170&&x>60&&x<1140))+logo(600,14,200,'url(#goldv)',{tone:'light'})+T(600,222,52,o.name,{f:'Lora',w:600,c:'#f8e2ad',k:'name',mw:1080})
   +f(0,488,262,680,776,o.q0)+f(1,32,262,436,378,o.q1)+f(2,32,660,436,378,o.q2)+star(1140,284,28)+star(1112,316,11)
-  +LINES[line].map(([i,a,b],n)=>{const x=82+n*372;return `<circle cx="${x+40}" cy="1112" r="40" fill="#0d1a33" fill-opacity=".6" stroke="url(#gold)" stroke-width="3"/>${icon(i,x+40,1112,42,'#f3d699',2.300)}${T(x+98,1104,27,a,{a:'start',c:'#fbe9bf',w:600})}${T(x+98,1137,24,b,{a:'start',c:'#d9c79f',w:400})}`}).join(''))},
+  +LINES[line].map(([i,a,b],n)=>{const x=82+n*372;return `<circle cx="${x+40}" cy="1112" r="40" fill="#0d1a33" fill-opacity=".6" stroke="url(#gold)" stroke-width="3"/>${icon(i,x+40,1112,42,'#f3d699',2.300)}${T(x+98,1104,27,a,{a:'start',c:'#fbe9bf',w:600,k:'a'+n,mw:250})}${T(x+98,1137,24,b,{a:'start',c:'#d9c79f',w:400,k:'b'+n,mw:250})}`}).join(''))},
 };
 /* ───────────── MẪU 3 · XUÂN SON ───────────── */
 const XUAN={
  arch:(x,y,w,h,r)=>`M${x},${y+h-r} V${y+w*.36} C${x},${y+w*.12} ${x+w*.2},${y} ${x+w/2},${y} C${x+w*.8},${y} ${x+w},${y+w*.12} ${x+w},${y+w*.36} V${y+h-r} Q${x+w},${y+h} ${x+w-r},${y+h} H${x+r} Q${x},${y+h} ${x},${y+h-r}Z`,
  cover(p,line,o){const a=this.arch(70,56,1060,930,34);return svg(1200,1200,cloth('satin',1200,1200)+photo(p[0],70,56,1060,930,`<path d="${a}"/>`,o)+`<path d="${a}" fill="none" stroke="url(#gold)" stroke-width="6"/><path d="${this.arch(54,40,1092,962,44)}" fill="none" stroke="#f3cf86" stroke-width="1.600" opacity=".85"/>`
   +branch(1200,20,1.020,4)+`<g transform="translate(0 0)">${twig('M-10,940C40,930 70,960 120,948',7)}${twig('M-10,860C24,872 40,900 74,900',5)}${flower(40,934,.92,18)}${flower(112,968,.6,-8)}${flower(36,846,.56,30)}${bud(150,942,.7,70)}</g>`
-  +logo(236,1040,312,'url(#goldv)')+`<path d="M436,1036V1160" stroke="#f0cd88" stroke-width="1.600" opacity=".75"/>`
-  +LINES[line].map(([i,q,b],n)=>{const x=466+n*242;return icon(i,x+24,1098,52,'#f8dc9d',2.400)+T(x+60,1092,27,q,{a:'start',c:'#ffeec6',w:600})+T(x+60,1126,24,b,{a:'start',c:'#f3d3a0',w:400})}).join(''))},
+  +logo(232,1016,240,'url(#goldv)',{tone:'light'})+`<path d="M436,1036V1160" stroke="#f0cd88" stroke-width="1.600" opacity=".75"/>`
+  +LINES[line].map(([i,q,b],n)=>{const x=[452,672,946][n];return icon(i,x+24,1098,52,'#f8dc9d',2.400)+T(x+62,1092,26,q,{a:'start',c:'#ffeec6',w:600,k:'a'+n,mw:[146,200,176][n]})+T(x+62,1126,23.500,b,{a:'start',c:'#f3d3a0',w:400,k:'b'+n,mw:[146,200,176][n]})}).join(''))},
  photo(p,line,o){return svg(1200,1200,cloth('satin',1200,1200)+photo(p[0],28,28,1144,1144,null,{r:34,...o})+`<rect x="28" y="28" width="1144" height="1144" rx="34" fill="none" stroke="url(#gold)" stroke-width="5"/>`+branch(1206,8,.62,2)
   +`<g filter="url(#sh)"><path d="M404,1210 C440,1196 446,1160 462,1130 C474,1108 492,1100 520,1100 H680 C708,1100 726,1108 738,1130 C754,1160 760,1196 796,1210Z" fill="#8c1822"/></g><path d="M404,1210 C440,1196 446,1160 462,1130 C474,1108 492,1100 520,1100 H680 C708,1100 726,1108 738,1130 C754,1160 760,1196 796,1210Z" fill="none" stroke="url(#gold)" stroke-width="3.500"/>`+logo(600,1130,218,'url(#goldv)',{bare:1}))},
  trio(p,line,o){const A=(n,x,y,w,h,q)=>{const a=this.arch(x,y,w,h,22);return photo(p[n],x,y,w,h,`<path d="${a}"/>`,q)+`<path d="${a}" fill="none" stroke="url(#gold)" stroke-width="5"/>`};
-  return svg(1200,1200,cloth('satin',1200,1200)+logo(600,24,264,'url(#goldv)')+T(600,240,o.name.length>26?48:54,o.name,{f:'Lora',w:600,c:'#ffe3a6'})+A(0,300,276,600,760,o.q0)+A(1,34,420,244,616,o.q1)+A(2,922,420,244,616,o.q2)+branch(1206,10,.8,4)+branch(-6,10,.8,-4,-1)
-  +LINES[line].map(([i,a,b],n)=>{const x=82+n*372;return `<circle cx="${x+40}" cy="1116" r="40" fill="#6d0f19" fill-opacity=".6" stroke="url(#gold)" stroke-width="3"/>${icon(i,x+40,1116,42,'#f8dc9d',2.300)}${T(x+98,1108,27,a,{a:'start',c:'#ffeec6',w:600})}${T(x+98,1141,24,b,{a:'start',c:'#f3d3a0',w:400})}`}).join(''))},
+  return svg(1200,1200,cloth('satin',1200,1200)+logo(600,16,212,'url(#goldv)',{tone:'light'})+T(600,236,52,o.name,{f:'Lora',w:600,c:'#ffe3a6',k:'name',mw:700})+A(0,300,276,600,760,o.q0)+A(1,34,420,244,616,o.q1)+A(2,922,420,244,616,o.q2)+branch(1206,10,.8,4)+branch(-6,10,.8,-4,-1)
+  +LINES[line].map(([i,a,b],n)=>{const x=82+n*372;return `<circle cx="${x+40}" cy="1116" r="40" fill="#6d0f19" fill-opacity=".6" stroke="url(#gold)" stroke-width="3"/>${icon(i,x+40,1116,42,'#f8dc9d',2.300)}${T(x+98,1108,27,a,{a:'start',c:'#ffeec6',w:600,k:'a'+n,mw:250})}${T(x+98,1141,24,b,{a:'start',c:'#f3d3a0',w:400,k:'b'+n,mw:250})}`}).join(''))},
 };
 /* Dải ảnh ngang: vải bên trái, ảnh sản phẩm bên phải, hòa dần vào nhau */
 function wide(c,w,h,ph,px,o,deco){const m='m'+(++uid),a=px/w;return cloth(c,w,h)+`<defs><linearGradient id="g${m}" x1="0" x2="1"><stop offset="${a}"/><stop offset="${a+.04}" stop-color="#222"/><stop offset="${a+.14}" stop-color="#999"/><stop offset="${a+.26}" stop-color="#fff"/></linearGradient><mask id="${m}"><rect width="${w}" height="${h}" fill="url(#g${m})"/></mask></defs><g mask="url(#${m})">${photo(ph,px,0,w-px,h,null,o)}</g>`+(deco||'')}
 const rim=(w,h)=>`<rect x="14" y="14" width="${w-28}" height="${h-28}" rx="22" fill="none" stroke="url(#gold)" stroke-width="3"/>`;
-const say=(y,a,b,c,s)=>T(326,y,52,a,{f:'Lora',w:600,c})+T(326,y+62,52,b,{f:'Lora',w:600,c})+`<path d="M226,${y+94}H426" stroke="url(#gold)" stroke-width="3"/>`+T(326,y+140,25,s,{c,w:500});
+const say=(y,a,b,c,s)=>T(326,y,52,a,{f:'Lora',w:600,c,k:'h1',mw:540})+T(326,y+62,52,b,{f:'Lora',w:600,c,k:'h2',mw:540})+`<path d="M226,${y+94}H426" stroke="url(#gold)" stroke-width="3"/>`+T(326,y+140,25,s,{c,w:500,k:'sub',mw:540});
 LUA.shop=()=>svg(1200,518,wide('silk',1200,518,'RG-MSW-7-4',330,{fy:.665}));
-LUA.wide=()=>svg(1200,600,wide('silk',1200,600,'NK-PRL-1-5',520,{fy:.53})+rim(1200,600)+logo(326,64,300)+say(300,'Tinh hoa ngọc trai','nghệ thuật chế tác','#4a3420','Ngọc trai biển, đá quý, bạc S925'));
+LUA.wide=()=>svg(1200,600,wide('silk',1200,600,'NK-PRL-1-5',520,{fy:.53})+rim(1200,600)+logo(326,52,268)+say(312,'Tinh hoa ngọc trai','nghệ thuật chế tác','#4a3420','Ngọc trai biển, đá quý, bạc S925'));
 DEM.shop=()=>svg(1200,518,wide('velvet',1200,518,'RG-MSW-7',330,{fy:.47})+DEM.dust(9,90,620,518)+star(560,70,26)+star(604,108,11));
-DEM.wide=()=>svg(1200,600,wide('velvet',1200,600,'RG-MSW-7',520,{fy:.49})+DEM.dust(9,90,1200,600,(x,y)=>x>60&&(x<610||y>70))+rim(1200,600)+logo(326,64,300,'url(#goldv)')+say(300,'Lấp lánh đêm hội','trao gửi yêu thương','#fbe6b6','Nhẫn, bông tai, mặt dây Moissanite')+star(1150,60,30)+star(1112,96,12));
+DEM.wide=()=>svg(1200,600,wide('velvet',1200,600,'RG-MSW-7',520,{fy:.49})+DEM.dust(9,90,1200,600,(x,y)=>x>60&&(x<610||y>70))+rim(1200,600)+logo(326,52,268,'url(#goldv)',{tone:'light'})+say(312,'Lấp lánh đêm hội','trao gửi yêu thương','#fbe6b6','Nhẫn, bông tai, mặt dây Moissanite')+star(1150,60,30)+star(1112,96,12));
 XUAN.shop=()=>svg(1200,518,wide('satin',1200,518,'RG-GAR-7-2',330,{fy:.455})+branch(1206,0,.9,2));
-XUAN.wide=()=>svg(1200,600,wide('satin',1200,600,'PC-GAR-6-2',520,{fy:.53})+rim(1200,600)+branch(1206,0,.86,2)+logo(326,64,300,'url(#goldv)')+say(300,'Lộc xuân trao tay','ngọc sáng cả năm','#ffe2a4','Trang sức Garnet thiên nhiên, bạc S925'));
-const STYLES={lua:LUA,dem:DEM,xuan:XUAN};
+XUAN.wide=()=>svg(1200,600,wide('satin',1200,600,'PC-GAR-6-2',520,{fy:.53})+rim(1200,600)+branch(1206,0,.86,2)+logo(326,52,268,'url(#goldv)',{tone:'light'})+say(312,'Lộc xuân trao tay','ngọc sáng cả năm','#ffe2a4','Trang sức Garnet thiên nhiên, bạc S925'));
+
+/* ───────────── MẪU 4 · VÒNG NGỌC ─────────────
+   Khung chính là chiếc nhẫn của logo: nét thanh nét đậm, viên ngọc trong chiếc lá đậu trên vòng. Nền là giấy trắng dập nổi
+   có bóng nắng xiên, như ảnh logo gốc. Mỗi ảnh chỉ có một điểm nhấn, còn lại để trống. */
+const paperCache={};
+function paperURL(w,h){const key=w+'x'+h;if(paperCache[key])return paperCache[key];const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),im=g.createImageData(w,h);
+ const H=(a,b)=>{let n=Math.imul(a,374761393)+Math.imul(b,668265263)|0;n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967295},vn=(x,r)=>{const i=Math.floor(x),f=x-i,u=f*f*(3-2*f);return H(i,r)*(1-u)+H(i+1,r)*u};
+ const sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},P=8;
+ for(let y=0,n=0;y<h;y++)for(let x=0;x<w;x++,n+=4){const r=Math.floor(y/P),ph=(y%P)/P+(vn(x/13,r)-.5)*.34,l=Math.cos(ph*2*Math.PI)*(.55+1.500*vn(x/9+31,r+999))+(H(x,y+7)-.5)*2.200;
+  // bóng nắng xiên: một dải ở góc phải trên, một mảng ở góc trái dưới
+  const d1=(x-w)*.62+(y)*.79+w*.0,k1=sm(-330,-170,d1-150)*(1-sm(-40,130,d1-150)),d2=x*.80-(y-h)*.60*-1,k2=1-sm(60,330,x*.86+(h-y)*.42),s=1-.115*k1-.105*k2;
+  im.data[n]=(247+l)*s;im.data[n+1]=(245+l)*s;im.data[n+2]=(241+l)*(s*.996+.004);im.data[n+3]=255}
+ g.putImageData(im,0,0);return paperCache[key]=cv.toDataURL('image/png')}
+const paper=(w,h)=>`<image href="${paperURL(w,h)}" width="${w}" height="${h}"/>`;
+/* Ngọc và lá đặt lên vòng ở góc th (độ), k = cỡ, turn = độ xoay của lá. Viên ngọc giữ thẳng để vệt sáng luôn ở trên */
+function crown(cx,cy,r,th,k,turn,t){const q=th*Math.PI/180,x=cx+r*Math.cos(q),y=cy+r*Math.sin(q),b=turn*Math.PI/180,bx=1236,by=530,gx=(1249-bx)*k,gy=(433-by)*k,px=x+gx*Math.cos(b)-gy*Math.sin(b),py=y+gx*Math.sin(b)+gy*Math.cos(b);
+ return `<g filter="url(#sh)"><g transform="translate(${px} ${py}) scale(${k}) translate(-1249 -433)">${pearl()}</g><g transform="translate(${x} ${y}) rotate(${turn}) scale(${k}) translate(${-bx} ${-by})">${leaf('fine')}</g></g>`}
+const VONG={
+ gold:'#7a6640',ink:'#5c4d31',
+ win(cx,cy,r,a,b,t){return `<path d="${ringPath(cx,cy,r,a,b,t).inn}"/>`},
+ /* Ảnh trong vòng, rồi vòng vàng có bóng đổ nhẹ và mép giấy sáng như dập nổi */
+ loop(p,cx,cy,r,o={}){const a=o.a??.936,b=o.b??.984,t=o.t??-36;return photo(p,cx-r*.985,cy-r*.985,r*1.970,r*1.970,this.win(cx,cy,r,a+.02,b+.012,t),{round:1,...(o.q||{})})+`<circle cx="${cx+1.500}" cy="${cy+2.500}" r="${r+1}" fill="none" stroke="#fff" stroke-width="4" opacity=".9"/>`+ring(cx,cy,r,{a,b,tilt:t,turn:o.turn??-23,tone:'fine',rim:Math.max(1,r/360),x:'filter="url(#shr)"'})},
+ cover(p,line,o){const L=LINES[line],cx=600,cy=606,r=548;return svg(1200,1200,SHR+paper(1200,1200)+this.loop(p[0],cx,cy,r,{q:o})+crown(cx,cy,r-10,-134,.74,-20)
+  +word(48,1118,262,this.gold)+T(1152,1112,25,L[0][1]+' '+L[0][2],{a:'end',c:this.ink,w:400,k:'l0',mw:330})+T(1152,1146,25,L[1][1]+' '+L[1][2],{a:'end',c:this.ink,w:400,k:'l1',mw:400}))},
+ photo(p,line,o){return svg(1200,1200,SHR+paper(1200,1200)+`<rect x="43" y="43" width="1114" height="1034" fill="#fff" filter="url(#shr)"/>`+photo(p[0],46,46,1108,1028,null,o)+`<rect x="30" y="30" width="1140" height="1060" fill="none" stroke="#a08a5e" stroke-width="1.800"/>`+word(600-118,1128,236,this.gold)+`<path d="M46,1144H440M760,1144H1154" stroke="#a08a5e" stroke-width="1.500" opacity=".8"/>`)},
+ trio(p,line,o){const L=LINES[line];return svg(1200,1200,SHR+paper(1200,1200)+`<path d="M640,140C760,60 900,70 990,128M1078,452C1104,500 1098,540 1070,566" fill="none" stroke="#b3985f" stroke-width="2.500"/>`
+  +this.loop(p[0],440,480,394,{q:o.q0})+crown(440,480,386,-134,.56,-20)+this.loop(p[1],1000,292,172,{q:o.q1,t:-60,turn:-47})+this.loop(p[2],974,734,192,{q:o.q2,t:20,turn:33})
+  +T(48,1010,54,o.name,{a:'start',f:'Lora',w:400,c:'#3f3522',k:'name',mw:1104})+`<path d="M48,1050H1152" stroke="#a08a5e" stroke-width="1.500" opacity=".8"/>`+word(48,1106,262,this.gold)+T(1152,1100,25,L[0][1]+' '+L[0][2],{a:'end',c:this.ink,w:400,k:'l0',mw:700})+T(1152,1134,25,L[1][1]+' '+L[1][2],{a:'end',c:this.ink,w:400,k:'l1',mw:700}))},
+};
+const SHR='<defs><filter id="shr" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#2b2214" flood-opacity=".3"/></filter></defs>';
+VONG.shop=()=>svg(1200,518,SHR+paper(1200,518)+VONG.loop('RG-MSW-7-2',905,259,236,{q:{fy:.5}})+crown(905,259,231,-134,.34,-20));
+VONG.wide=()=>svg(1200,600,SHR+paper(1200,600)+VONG.loop('NK-PRL-1-5',880,300,268,{q:{fy:.52}})+crown(880,300,263,-134,.38,-20)+logo(330,84,330,VONG.gold)+T(330,408,40,'Tôn vinh nét đẹp',{f:'Lora',w:400,c:'#3f3522',k:'h1',mw:500})+T(330,460,40,'nguyên bản',{f:'Lora',w:400,c:'#3f3522',k:'h2',mw:500})+T(330,520,23,'Ngọc trai biển, đá quý, bạc S925',{c:VONG.ink,w:400,k:'sub',mw:500}));
+const STYLES={vong:VONG,lua:LUA,dem:DEM,xuan:XUAN};
+
+/* Bản xuất cho plugin: SVG của khung và chỗ đặt ảnh, chữ, biểu tượng */
+function frame(style,kind,fill){MODE=fill;SLOT={photos:[],texts:[],icons:[],keyed:1};const s=STYLES[style],svg=s[kind](['RG-MSW-7','RG-MSW-7','RG-MSW-7'],'moi',{name:'x'});const out={svg,slot:SLOT};delete out.slot.keyed;MODE=null;SLOT=null;return out}

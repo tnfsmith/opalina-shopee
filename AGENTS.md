@@ -12,14 +12,14 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | API Shopee nào được dùng, giới hạn, điểm hay nhầm | [`docs/API-SHOPEE.md`](docs/API-SHOPEE.md) |
 | Cách dùng từng trang, checklist kiểm thử | [`docs/SETUP.md`](docs/SETUP.md) |
 | Quảng cáo | [`docs/PLAN-QUANG-CAO.md`](docs/PLAN-QUANG-CAO.md) |
-| **Trang trí ảnh và gian hàng (đang làm)** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) |
+| **Trang trí ảnh và gian hàng (chờ phát hành)** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) |
 | Từng bản đã đổi gì | [`CHANGELOG.md`](CHANGELOG.md) |
 
 ## 2. Đang làm gì
 
 | Việc | Nhánh | Trạng thái (2026-12-24) | Chi tiết |
 |---|---|---|---|
-| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | `feat/0.31.0-trang-tri` | Ba mẫu đã thiết kế, **chờ chủ shop duyệt**. Chưa viết mã plugin | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
+| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | `feat/0.31.0-trang-tri`, PR #52 | Mã đã xong, **chờ chủ shop xem mẫu Vòng Ngọc và cho phép phát hành** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
 
 Bản mới nhất đã phát hành: 0.30.1.
 
@@ -27,7 +27,7 @@ Bản mới nhất đã phát hành: 0.30.1.
 
 **Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
 
-- Được ghi: tồn kho của SKU đã chọn; sản phẩm mới từ bản nháp đã duyệt; SKU; ảnh, mô tả, tên, video của sản phẩm đang bán sau khi người quản trị xem trước rồi bấm; quảng cáo theo từng đề xuất đã duyệt, trong hạn mức.
+- Được ghi: tồn kho của SKU đã chọn; sản phẩm mới từ bản nháp đã duyệt; SKU; ảnh, mô tả, tên, video của sản phẩm đang bán sau khi người quản trị xem trước rồi bấm (ảnh trang trí: một lần bấm cho nhiều sản phẩm đã xem trước); quảng cáo theo từng đề xuất đã duyệt, trong hạn mức.
 - Cấm: sửa giá sản phẩm đang bán, sửa đơn hàng, vận chuyển, xóa sản phẩm, dừng hay xóa chiến dịch, tự ghi đè nội dung theo lịch, để AI tự ghi.
 
 **Bí mật và người mua.**

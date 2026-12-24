@@ -38,6 +38,13 @@ final class CatalogDecor {
 		'skip' => 'Phải xem riêng',
 	];
 
+	/** Nơi sẽ ghi, đọc giữa câu. */
+	const TO = [
+		'shopee' => 'trên Shopee',
+		'both'   => 'trên Shopee và website',
+		'woo'    => 'trên website',
+	];
+
 	const ONLY_SHOPEE = 'một bài Shopee bán nhiều sản phẩm website, nên chỉ đổi được ảnh trên Shopee';
 
 	/** Nơi tải ảnh bìa lên bằng tay: Shopee không có API cho phần này. */
@@ -452,12 +459,7 @@ final class CatalogDecor {
 				's'    => $search,
 			]
 		);
-		$to = [
-			'shopee' => 'trên Shopee',
-			'both'   => 'trên Shopee và website',
-			'woo'    => 'trên website',
-		][ $choice['to'] ];
-		$this->buttons( $ready, $name, $to );
+		$this->buttons( $ready, $name, self::TO[ $choice['to'] ] );
 		CatalogPage::top_pager( $list );
 		echo '<table class="widefat striped opl-catalog opl-decor"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Sản phẩm</th><th>Ảnh đang có và sau khi đổi</th><th>Tình trạng</th></tr></thead><tbody>';
 		ProductLinks::prime( array_merge( [], ...array_map( [ self::class, 'product_ids' ], $list['rows'] ) ) );
