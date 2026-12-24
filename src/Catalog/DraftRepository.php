@@ -28,11 +28,18 @@ final class DraftRepository {
 	/** Làm cho ảnh, bài, video hai bên của một sản phẩm đã ghép giống nhau: source = item_id, target = mã sản phẩm Woo. */
 	const SYNC = 'sync';
 
+	/** Đổi ảnh của một sản phẩm đã ghép sang mẫu trang trí khác: source = item_id, target = mã sản phẩm Woo. */
+	const DECOR = 'decor';
+
+	/** Ghi lên sản phẩm đang có ở cả hai sàn, khôi phục được. */
+	const WRITES = [ self::SYNC, self::DECOR ];
+
 	const DIRECTIONS = [
 		self::TO_WOO    => 'Shopee → Woo',
 		self::TO_SHOPEE => 'Woo → Shopee',
 		self::AUDIT     => 'AI rà soát',
 		self::SYNC      => 'Đồng bộ ảnh, bài',
+		self::DECOR     => 'Trang trí ảnh',
 	];
 
 	const WAIT  = 'wait';
@@ -63,8 +70,8 @@ final class DraftRepository {
 		if ( $old && ( self::CREATE === $old['task'] || self::started( $old['data'] ) ) ) {
 			return 0;
 		}
-		if ( $old && self::SYNC === $direction && ! empty( $old['data']['history'] ) ) {
-			$data['history'] = $old['data']['history']; // Còn khôi phục được các lần ghi trước.
+		if ( $old && in_array( $direction, self::WRITES, true ) ) {
+			$data += array_intersect_key( $old['data'], array_flip( [ 'history', 'before' ] ) ); // Còn khôi phục được các lần ghi trước.
 		}
 		$now = time();
 		Db::upsert(
@@ -75,7 +82,10 @@ final class DraftRepository {
 				'source_id'  => $source_id,
 				'target_id'  => $target_id,
 				'state'      => self::WAIT,
-				'task'       => self::AUDIT === $direction ? self::WRITE : self::PREPARE,
+				'task'       => [
+					self::AUDIT => self::WRITE,
+					self::DECOR => self::CREATE, // Đã xem trước ở tab Trang trí.
+				][ $direction ] ?? self::PREPARE,
 				'next_at'    => 0,
 				'title'      => $title,
 				'data'       => Field::json( (object) $data ),
@@ -157,7 +167,7 @@ final class DraftRepository {
 		global $wpdb;
 		$ids = [];
 		foreach ( $drafts as $draft ) {
-			if ( self::SYNC === $draft['direction'] && self::DONE === $draft['state'] ) {
+			if ( in_array( $draft['direction'], self::WRITES, true ) && self::DONE === $draft['state'] ) {
 				$ids[] = (int) $draft['id'];
 			}
 		}

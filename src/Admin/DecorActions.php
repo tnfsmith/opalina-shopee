@@ -1,0 +1,314 @@
+<?php
+/**
+ * Buttons of the "Trang trí" tab. Nothing is written while the owner waits: changes are queued one product at a time,
+ * and only after a press of a button on what was shown.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Admin;
+
+use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
+use Opalina\ShopeeSync\Catalog\ContentSync;
+use Opalina\ShopeeSync\Catalog\Decor\Composer;
+use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
+use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
+use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\DraftRepository;
+use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Sync\Scheduler;
+
+defined( 'ABSPATH' ) || exit;
+
+final class DecorActions extends FormHandler {
+
+	public function register(): void {
+		foreach ( [ 'apply', 'item', 'lines', 'frame', 'banner', 'picture' ] as $action ) {
+			add_action( 'admin_post_opl_shopee_decor_' . $action, [ $this, $action ] );
+		}
+	}
+
+	/**
+	 * @return array<string,mixed> Unslashed request.
+	 */
+	private function request( string $action ): array {
+		$this->guard( 'opl_shopee_decor_' . $action );
+		return (array) wp_unslash( 'picture' === $action ? $_GET : $_POST ); // phpcs:ignore WordPress.Security.NonceVerification -- guard() kiểm tra nonce trước.
+	}
+
+	/**
+	 * @param array<string,mixed> $from Request.
+	 */
+	private static function text( array $from, string $key ): string {
+		return is_scalar( $from[ $key ] ?? null ) ? sanitize_text_field( (string) $from[ $key ] ) : '';
+	}
+
+	/** The tool behind the tab, for the connected shop. */
+	private function decor(): DecorRows {
+		$shop = $this->plugin->connected_shop();
+		if ( ! $shop ) {
+			$this->back_to( 'error', 'Chưa kết nối shop.', CatalogDecor::url() );
+		}
+		return new DecorRows( (int) $shop['shop_id'], $this->plugin->settings() );
+	}
+
+	/** Change many products, or bring them back to the pictures from before the first change. */
+	public function apply(): void {
+		$post   = $this->request( 'apply' );
+		$go     = self::text( $post, 'go' );
+		$decor  = $this->decor();
+		$choice = CatalogDecor::choice( $post, $decor->frames );
+		$back   = CatalogDecor::url(
+			CatalogDecor::args( $choice ) + array_filter(
+				[
+					'show' => self::text( $post, 'show' ),
+					's'    => self::text( $post, 's' ),
+				]
+			)
+		);
+		$ticked = array_map( 'absint', (array) ( $post['rows'] ?? [] ) );
+		$rows   = $decor->all();
+		if ( 'all' === $go ) {
+			foreach ( $rows as &$row ) {
+				$row['kind'] = CatalogDecor::outlook( $decor, $row, $choice )[2];
+			}
+			unset( $row );
+			$rows = CatalogDecor::changeable( CatalogDecor::filter( $rows, self::text( $post, 'show' ), self::text( $post, 's' ) ) );
+		} else {
+			$rows = array_intersect_key( $rows, array_flip( $ticked ) );
+			if ( ! $rows ) {
+				$this->back_to( 'error', 'Chưa đánh dấu sản phẩm nào.', $back );
+			}
+		}
+		$this->ready( $back, 'before' !== $go );
+		$done = 0;
+		$skip = [];
+		foreach ( $rows as $id => $row ) {
+			try {
+				$why = 'before' === $go ? $this->before( (int) $id, $row ) : $this->change( $decor, (int) $id, $row, $choice, false );
+			} catch ( SyncException $e ) {
+				$why = $e->getMessage();
+			}
+			if ( '' === $why ) {
+				++$done;
+			} else {
+				$skip[ $why ] = ( $skip[ $why ] ?? 0 ) + 1;
+			}
+		}
+		$said = '';
+		foreach ( $skip as $why => $times ) {
+			$said .= ' Bỏ qua ' . $times . ': ' . rtrim( $why, '.' ) . '.';
+		}
+		if ( ! $done ) {
+			$this->back_to( 'error', '' !== $said ? trim( $said ) : 'Không có sản phẩm nào cần đổi.', $back );
+		}
+		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+		$what = 'before' === $go ? 'đưa ảnh về như trước khi trang trí' : 'đổi ảnh sang ' . $decor->frames->name( $choice['style'] ) . ' (' . mb_strtolower( DecorRows::TARGETS[ $choice['to'] ] ) . ')';
+		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' duyệt ' . $what . ' cho ' . $done . ' sản phẩm.' );
+		$this->back_to( 'success', 'Đang ' . $what . ' cho ' . $done . ' sản phẩm ở nền.' . $said, $back );
+	}
+
+	/** Stop here when nothing can be written now. */
+	private function ready( string $back, bool $draws ): void {
+		$problem = $this->plugin->sync_blocker();
+		$problem = '' === $problem && $draws ? Composer::problem() : $problem;
+		if ( '' !== $problem ) {
+			$this->back_to( 'error', $problem, $back );
+		}
+	}
+
+	/**
+	 * Queue one product.
+	 *
+	 * @param array<string,mixed>                                             $row    DecorRows row.
+	 * @param array{style:string,wish:array{trio:bool,frames:bool},to:string} $choice Style and how it is used.
+	 * @param bool                                                            $alone  The owner looked at this very product.
+	 * @return string Why it was left out, '' = queued.
+	 */
+	private function change( DecorRows $decor, int $item_id, array $row, array $choice, bool $alone ): string {
+		if ( '' !== $row['skip'] && ( ! $alone || ! $row['photos'] || Picture::SQUARE !== $row['shopee']['ratio'] ) ) {
+			return $row['skip'];
+		}
+		[ , $want ] = CatalogDecor::outlook( $decor, $row, $choice );
+		if ( ! $want ) {
+			return CatalogDecor::shopee_only( $row, $choice ) ? CatalogDecor::ONLY_SHOPEE : 'đã đúng mẫu này';
+		}
+		return $this->queue( $item_id, $row, $want, [ 'decor' => CatalogDecor::args( $choice ) ] );
+	}
+
+	/**
+	 * @param array<string,mixed> $row DecorRows row.
+	 * @return string Why it was left out, '' = queued.
+	 */
+	private function before( int $item_id, array $row ): string {
+		$draft = ( new DraftRepository() )->find( (int) $this->plugin->connected_shop()['shop_id'], DraftRepository::DECOR, $item_id );
+		$want  = [];
+		foreach ( (array) ( $draft['data']['before'] ?? [] ) as $part => $list ) {
+			$now = 'woo_images' === $part ? $row['products'][0]['images'] : array_column( $row['shopee']['images'], 'image' );
+			if ( array_column( $list, 'woo_images' === $part ? 'id' : 'image' ) !== $now ) {
+				$want[ $part ] = $list;
+			}
+		}
+		return $want ? $this->queue( $item_id, $row, $want, [ 'back' => true ] ) : 'chưa từng trang trí hoặc đang như trước khi trang trí';
+	}
+
+	/**
+	 * @param array<string,mixed> $row  DecorRows row.
+	 * @param array<string,mixed> $want Part => pictures.
+	 * @param array<string,mixed> $more Kept with the draft.
+	 */
+	private function queue( int $item_id, array $row, array $want, array $more ): string {
+		$main = $row['products'][0];
+		$data = [
+			'products' => array_column( $row['products'], 'id' ),
+			'ratio'    => $row['shopee']['ratio'],
+			'now'      => ContentSync::prints( $row['shopee'], $main ),
+			'want'     => $want,
+			'by'       => get_current_user_id(),
+		] + $more;
+		$shop = (int) $this->plugin->connected_shop()['shop_id'];
+		return ( new DraftRepository() )->queue( $shop, DraftRepository::DECOR, $item_id, $main['name'], $data, get_current_user_id(), $main['id'] ) ? '' : 'đang được đổi ở nền';
+	}
+
+	/** Save what was chosen for one product, maybe change it at once. */
+	public function item(): void {
+		$post   = $this->request( 'item' );
+		$item   = absint( $post['item'] ?? 0 );
+		$decor  = $this->decor();
+		$choice = CatalogDecor::choice( $post, $decor->frames );
+		$back   = CatalogDecor::item_url( $item, CatalogDecor::args( $choice ) );
+		$row    = $decor->all()[ $item ] ?? null;
+		if ( ! $row || ! $row['photos'] ) {
+			$this->back_to( 'error', 'Sản phẩm này chưa có ảnh dùng được hoặc chưa có ở cả hai sàn.', CatalogDecor::url() );
+		}
+		$on    = array_map( 'absint', (array) ( $post['on'] ?? [] ) );
+		$place = (array) ( $post['pos'] ?? [] );
+		usort(
+			$on,
+			static function ( int $a, int $b ) use ( $place ): int {
+				return (int) ( $place[ $a ] ?? 99 ) <=> (int) ( $place[ $b ] ?? 99 );
+			}
+		);
+		if ( ! array_intersect( $on, $row['photos'] ) ) {
+			$this->back_to( 'error', 'Chọn ít nhất một ảnh.', $back );
+		}
+		DecorConfig::save_product( $row['products'][0]['id'], $on, $post['focus'] ?? [], self::text( $post, 'line' ), self::text( $post, 'name' ), $row['photos'] );
+		if ( 'apply' !== self::text( $post, 'go' ) ) {
+			$this->back_to( 'success', 'Đã lưu. Chưa ghi gì lên hai sàn.', $back );
+		}
+		$this->ready( $back, true );
+		$why = $this->change( $decor, $item, $decor->all()[ $item ], $choice, true );
+		if ( '' !== $why ) {
+			$this->back_to( 'error', 'Đã lưu nhưng chưa đổi ảnh: ' . $why . '.', $back );
+		}
+		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' duyệt đổi ảnh sang ' . $decor->frames->name( $choice['style'] ) . ' cho Shopee ' . $item . ' ⇄ Woo #' . $row['products'][0]['id'] . '.' );
+		$this->back_to( 'success', 'Đã lưu, đang đổi ảnh ở nền. Thường mất khoảng nửa phút.', $back );
+	}
+
+	/** The promises written on the pictures. */
+	public function lines(): void {
+		$post = $this->request( 'lines' );
+		( new DecorConfig() )->save_lines( $post['lines'] ?? [] );
+		$this->back_to( 'success', 'Đã lưu lời cam kết. Ảnh đang đăng chỉ đổi khi bấm đổi ảnh lại.', CatalogDecor::url( [ 'part' => 'library' ] ) );
+	}
+
+	/** Add or remove a frame of the owner. */
+	public function frame(): void {
+		$post   = $this->request( 'frame' );
+		$back   = CatalogDecor::url( [ 'part' => 'library' ] );
+		$config = new DecorConfig();
+		if ( 'delete' === self::text( $post, 'go' ) ) {
+			$there = $config->remove_own( sanitize_key( self::text( $post, 'frame' ) ) );
+			$this->back_to( $there ? 'success' : 'error', $there ? 'Đã bỏ khung khỏi kho. Tệp vẫn còn trong Thư viện.' : 'Không có khung này.', $back );
+		}
+		$file = isset( $_FILES['file']['tmp_name'], $_FILES['file']['error'] ) && UPLOAD_ERR_OK === (int) $_FILES['file']['error'] ? (string) $_FILES['file']['tmp_name'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput,WordPress.Security.NonceVerification.Missing -- request() kiểm tra nonce, media_handle_upload() kiểm tra tệp.
+		if ( '' === $file || ! is_readable( $file ) || '' === self::text( $post, 'name' ) ) {
+			$this->back_to( 'error', 'Cần tên khung và một tệp PNG.', $back );
+		}
+		try {
+			wp_raise_memory_limit( 'image' );
+			$slot = Composer::window( (string) file_get_contents( $file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $back );
+		}
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$id = media_handle_upload( 'file', 0, [ 'post_title' => 'Khung trang trí: ' . self::text( $post, 'name' ) ], [ 'test_form' => false ] );
+		if ( is_wp_error( $id ) ) {
+			$this->back_to( 'error', 'Không lưu được tệp: ' . $id->get_error_message(), $back );
+		}
+		$config->add_own( self::text( $post, 'name' ), self::text( $post, 'when' ), $id, $slot );
+		$this->back_to( 'success', 'Đã thêm khung vào kho.', $back );
+	}
+
+	/** Words of the banners, and the banners as files to upload by hand. */
+	public function banner(): void {
+		$post   = $this->request( 'banner' );
+		$decor  = $this->decor();
+		$style  = sanitize_key( self::text( $post, 'style' ) );
+		$go     = self::text( $post, 'go' );
+		$photo  = absint( $post['photo'] ?? 0 );
+		$words  = array_map( 'sanitize_text_field', array_map( 'strval', array_filter( (array) ( $post['words'] ?? [] ), 'is_scalar' ) ) );
+		$styles = $decor->frames->styles();
+		$back   = CatalogDecor::url(
+			[
+				'part'  => 'cover',
+				'style' => $style,
+				'item'  => absint( $post['item'] ?? 0 ),
+				'photo' => $photo,
+			]
+		);
+		if ( ! isset( $styles[ $style ]['kinds'][ Frames::SHOP ] ) || ! wp_attachment_is_image( $photo ) ) {
+			$this->back_to( 'error', 'Chọn mẫu và ảnh trước.', $back );
+		}
+		if ( ! in_array( $go, [ Frames::SHOP, Frames::WIDE ], true ) ) {
+			$decor->config->save_banner( $style, $words );
+			$this->back_to( 'success', 'Đã lưu lời của mẫu ' . $styles[ $style ]['name'] . '.', $back );
+		}
+		try {
+			$bytes = DecorStore::compose( $decor->spec( $style, $go, [ $photo ], [ $photo => DecorPlan::focus( $post['focus'] ?? [] ) ], DecorPlan::NO_LINE, '', array_values( $words ) ) );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', 'Chưa làm được ảnh: ' . $e->getMessage(), $back );
+		}
+		$this->send( $bytes, 'opalina-' . $style . '-' . ( Frames::SHOP === $go ? 'bia-shop' : 'banner' ) . '.jpg', 'attachment' );
+	}
+
+	/** One picture of a plan as it will really be sent. */
+	public function picture(): void {
+		$get    = $this->request( 'picture' );
+		$decor  = $this->decor();
+		$choice = CatalogDecor::choice( $get, $decor->frames );
+		$row    = $decor->all()[ absint( $get['item'] ?? 0 ) ] ?? null;
+		$plan   = $row && $row['photos'] ? $decor->plan( $row, $choice['style'], $choice['wish'] ) : [];
+		$spec   = $plan[ 'woo' === ( $get['side'] ?? '' ) ? 'woo' : 'shopee' ][ absint( $get['at'] ?? 0 ) ]['deco'] ?? null;
+		try {
+			$bytes = $spec ? DecorStore::compose( $spec ) : '';
+		} catch ( SyncException $e ) {
+			wp_die( esc_html( 'Chưa làm được ảnh: ' . $e->getMessage() ), 'Opalina Shopee Sync', [ 'response' => 500 ] );
+		}
+		if ( '' === $bytes ) {
+			wp_die( 'Không còn ảnh này trong bản xem trước. Tải lại trang rồi thử lại.', 'Opalina Shopee Sync', [ 'response' => 404 ] );
+		}
+		$this->send( $bytes, 'opalina-' . $choice['style'] . '.jpg', 'inline' );
+	}
+
+	/**
+	 * @return never
+	 */
+	private function send( string $bytes, string $name, string $how ): void {
+		/** Only for the tests, which cannot take a file. */
+		do_action( 'opl_shopee_decor_file', $bytes, $name );
+		nocache_headers();
+		header( 'Content-Type: image/jpeg' );
+		header( 'Content-Length: ' . strlen( $bytes ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Content-Disposition: ' . $how . '; filename="' . $name . '"' );
+		echo $bytes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ảnh JPG.
+		exit;
+	}
+}

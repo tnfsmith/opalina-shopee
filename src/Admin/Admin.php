@@ -47,6 +47,7 @@ final class Admin {
 		( new Actions( $this->plugin ) )->register();
 		( new CatalogActions( $this->plugin ) )->register();
 		( new ContentActions( $this->plugin ) )->register();
+		( new DecorActions( $this->plugin ) )->register();
 		( new AdsActions( $this->plugin ) )->register();
 	}
 
@@ -108,6 +109,10 @@ final class Admin {
 		}
 		wp_enqueue_style( 'opl-shopee-admin', OPL_SHOPEE_URL . 'assets/admin.css', [], OPL_SHOPEE_VERSION );
 		wp_enqueue_script( 'opl-shopee-admin', OPL_SHOPEE_URL . 'assets/admin.js', [], OPL_SHOPEE_VERSION, true );
+		if ( isset( $_GET['page'], $_GET['view'] ) && CatalogPage::SLUG === $_GET['page'] && 'decor' === $_GET['view'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ chọn tệp giao diện.
+			wp_enqueue_style( 'opl-shopee-decor', OPL_SHOPEE_URL . 'assets/decor.css', [], OPL_SHOPEE_VERSION );
+			wp_enqueue_script( 'opl-shopee-decor', OPL_SHOPEE_URL . 'assets/decor.js', [], OPL_SHOPEE_VERSION, true );
+		}
 	}
 
 	public function notices(): void {

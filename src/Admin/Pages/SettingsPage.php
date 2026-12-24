@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Auth\BotToken;
 use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Auth\OAuthController;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Catalog\ShopLimits;
 use Opalina\ShopeeSync\Db\ShopRepository;
 use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Plugin;
@@ -170,8 +171,33 @@ final class SettingsPage extends BasePage {
 		echo '<tr><th scope="row">Khi xóa plugin</th><td><label><input type="checkbox" name="settings[delete_data_on_uninstall]" value="1"' . checked( $s['delete_data_on_uninstall'], true, false ) . '> Xóa toàn bộ bảng dữ liệu và cấu hình</label></td></tr>';
 
 		echo '</tbody></table>';
+		self::limits( $s );
 		submit_button( 'Lưu cài đặt' );
 		echo '</form></div>';
+	}
+
+	/**
+	 * Most pictures and characters of a listing, for both kinds of shop.
+	 *
+	 * @param array<string,mixed> $s Settings.
+	 */
+	private static function limits( array $s ): void {
+		echo '<h2 id="opl-limits">Giới hạn đăng bài</h2><p>Khi soạn, đồng bộ hoặc trang trí, plugin không bao giờ gửi lên Shopee nhiều ảnh hay nhiều chữ hơn mức này. Ngành hàng nào Shopee cho ít hơn thì lấy số của Shopee.</p>';
+		echo '<table class="widefat striped opl-limits"><thead><tr><th>Loại shop đang dùng</th><th>Số ảnh tối đa mỗi sản phẩm</th><th>Số ký tự mô tả tối đa</th></tr></thead><tbody>';
+		foreach ( ShopLimits::KINDS as $kind => $label ) {
+			echo '<tr><td><label><input type="radio" name="settings[shop_kind]" value="' . esc_attr( $kind ) . '"' . checked( $s['shop_kind'], $kind, false ) . '> <strong>' . esc_html( $label ) . '</strong></label></td>';
+			foreach ( [
+				'images'      => [ 'ảnh', 'Số ảnh tối đa' ],
+				'description' => [ 'ký tự', 'Số ký tự mô tả tối đa' ],
+			] as $what => $words ) {
+				$field         = $kind . '_' . $what;
+				$value         = (int) $s[ $field ];
+				[ $min, $max ] = ShopLimits::RANGE[ $what ];
+				echo '<td><input type="number" min="' . (int) $min . '" max="' . (int) $max . '" class="small-text" name="settings[' . esc_attr( $field ) . ']" value="' . (int) $value . '" aria-label="' . esc_attr( $words[1] . ' của ' . $label ) . '"> ' . esc_html( $words[0] ) . '</td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
 	}
 
 	private function bot_section(): void {

@@ -135,6 +135,10 @@ final class CatalogSyncForm {
 			self::start( $draft, 'opl-inline' );
 			echo '<button type="submit" class="button button-small" name="go" value="restore" onclick="return confirm(\'' . esc_js( $ask ) . '\');">' . esc_html( $button ) . '</button></form>';
 		}
+		if ( DraftRepository::DECOR === $draft['direction'] ) {
+			echo '<a class="button button-small" href="' . esc_url( CatalogDecor::item_url( (int) $draft['source_id'] ) ) . '">Mở trong tab Trang trí</a> ';
+			return;
+		}
 		self::start( $draft, 'opl-inline' );
 		if ( count( $products ) > 1 ) {
 			echo '<label>So với <select name="main">';
@@ -226,7 +230,7 @@ final class CatalogSyncForm {
 		$file  = $picture['id'] && ! ( $frame && 'shopee' === $data['lead'] ); // Hiện đúng bản sẽ dùng.
 		$small = $file ? (string) wp_get_attachment_image_url( $picture['id'], 'medium' ) : CatalogContent::shopee_thumb( $picture['url'] );
 		$full  = $file ? (string) wp_get_attachment_image_url( $picture['id'], 'full' ) : $picture['url'];
-		$where = $picture['id'] ? ( '' !== $picture['image'] ? [ 'Có ở cả hai', 'ok' ] : [ 'Chỉ có trên website', 'warn' ] ) : [ 'Chỉ có trên Shopee', 'warn' ];
+		$where = ! empty( $picture['extra'] ) ? [ 'Ảnh trang trí, chỉ trên Shopee', 'info' ] : ( $picture['id'] ? ( '' !== $picture['image'] ? [ 'Có ở cả hai', 'ok' ] : [ 'Chỉ có trên website', 'warn' ] ) : [ 'Chỉ có trên Shopee', 'warn' ] );
 		$sizes = array_filter(
 			[
 				$picture['w'] ? 'web ' . $picture['w'] . '×' . $picture['h'] : '',

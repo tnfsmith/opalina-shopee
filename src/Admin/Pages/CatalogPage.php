@@ -38,6 +38,7 @@ final class CatalogPage extends BasePage {
 	const VIEWS = [
 		''         => 'So sánh 2 sàn',
 		'content'  => 'Ảnh và bài đăng',
+		'decor'    => 'Trang trí',
 		'drafts'   => 'Bản nháp',
 		'quality'  => 'Shopee chấm bài',
 		'standard' => 'Tiêu chuẩn và kiểm tra',
@@ -85,6 +86,9 @@ final class CatalogPage extends BasePage {
 		switch ( $view ) {
 			case 'content':
 				( new CatalogContent( $this->plugin ) )->render( $this->shop_id, $drafts );
+				break;
+			case 'decor':
+				( new CatalogDecor( $this->plugin ) )->render( $this->shop_id, $drafts );
 				break;
 			case 'drafts':
 				$this->drafts( $drafts );
@@ -220,11 +224,14 @@ final class CatalogPage extends BasePage {
 	 * @param string                   $name    Name of the choice.
 	 * @param array<int|string,string> $options Value => label; '' = everything.
 	 * @param string                   $current Value chosen now.
+	 * @param array<string,string>     $keep    Other choices of this tab that stay.
 	 */
-	public static function filter_bar( string $view, string $name, array $options, string $current, string $search ): void {
-		$tab = '' !== $view ? [ 'view' => $view ] : [];
+	public static function filter_bar( string $view, string $name, array $options, string $current, string $search, array $keep = [] ): void {
+		$tab = ( '' !== $view ? [ 'view' => $view ] : [] ) + $keep;
 		echo '<form method="get" class="opl-filter"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '">';
-		echo $tab ? '<input type="hidden" name="view" value="' . esc_attr( $view ) . '">' : '';
+		foreach ( $tab as $key => $value ) {
+			echo '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '">';
+		}
 		echo '<select name="' . esc_attr( $name ) . '" data-opl-submit="1" aria-label="Lọc danh sách">';
 		foreach ( $options as $value => $label ) {
 			echo '<option value="' . esc_attr( (string) $value ) . '"' . selected( $current, (string) $value, false ) . '>' . esc_html( $label ) . '</option>';
@@ -308,7 +315,9 @@ final class CatalogPage extends BasePage {
 		}
 		$shown = [];
 		foreach ( $list['rows'] as $row ) {
-			$shown[ DraftRepository::SYNC . ':' . ( $row['item']['id'] ?? 0 ) ] = true;
+			foreach ( DraftRepository::WRITES as $direction ) {
+				$shown[ $direction . ':' . ( $row['item']['id'] ?? 0 ) ] = true;
+			}
 		}
 		$state = ( new DraftRepository() )->with_undone( array_intersect_key( $state, $shown ) ) + $state;
 		$ai    = $this->plugin->ai()->ready();
@@ -497,13 +506,14 @@ final class CatalogPage extends BasePage {
 			$found[] = $drafts[ DraftRepository::TO_WOO . ':' . $item['id'] ] ?? null;
 			$found[] = $drafts[ DraftRepository::AUDIT . ':' . $item['id'] ] ?? null;
 			$found[] = $drafts[ DraftRepository::SYNC . ':' . $item['id'] ] ?? null;
+			$found[] = $drafts[ DraftRepository::DECOR . ':' . $item['id'] ] ?? null;
 		}
 		if ( $product ) {
 			$found[] = $drafts[ DraftRepository::TO_SHOPEE . ':' . $product['id'] ] ?? null;
 		}
 		$open = false;
 		foreach ( array_filter( $found ) as $draft ) {
-			$open = $open || ( ! in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC ], true ) && DraftRepository::DONE !== $draft['state'] );
+			$open = $open || ( ! in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC, DraftRepository::DECOR ], true ) && DraftRepository::DONE !== $draft['state'] );
 			echo '<p><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . '</a> ' . wp_kses_post( self::state( $draft ) ) . '</p>';
 		}
 		if ( $open ) {
@@ -589,9 +599,12 @@ final class CatalogPage extends BasePage {
 			$label = [
 				DraftRepository::PREPARE => 'Đang đọc dữ liệu',
 				DraftRepository::WRITE   => DraftRepository::AUDIT === $draft['direction'] ? 'AI đang rà soát' : 'AI đang viết bài',
-				DraftRepository::CREATE  => DraftRepository::SYNC === $draft['direction'] ? 'Đang ghi lên hai sàn' : 'Đang tạo sản phẩm',
+				DraftRepository::CREATE  => [
+					DraftRepository::SYNC  => 'Đang ghi lên hai sàn',
+					DraftRepository::DECOR => 'Đang đổi ảnh',
+				][ $draft['direction'] ] ?? 'Đang tạo sản phẩm',
 			][ $draft['task'] ] ?? $label;
-		} elseif ( DraftRepository::SYNC === $draft['direction'] && DraftRepository::DONE === $draft['state'] ) {
+		} elseif ( in_array( $draft['direction'], DraftRepository::WRITES, true ) && DraftRepository::DONE === $draft['state'] ) {
 			$back  = $draft['undone'] ?? ContentSync::undone( (array) ( $draft['data'] ?? [] ) );
 			$label = $draft['issues'] ? ( $back ? 'Đã khôi phục' : 'Đã ghi' ) . ', cần xem lại' : ( $back ? 'Đã khôi phục' : 'Đã xong' );
 			$tone  = $draft['issues'] ? 'warn' : ( $back ? 'info' : 'ok' );
@@ -683,8 +696,10 @@ final class CatalogPage extends BasePage {
 		}
 		Html::form_start( 'opl_shopee_catalog_draft', 'opl-inline' );
 		echo '<input type="hidden" name="id" value="' . (int) $draft['id'] . '">';
-		$warn = DraftRepository::SYNC === $draft['direction'] ? 'Xóa bản so sánh này? Ảnh và bài đã ghi vẫn giữ nguyên, nhưng không khôi phục được nữa.' : 'Xóa bản nháp này? Sản phẩm đã tạo trên Woo hoặc Shopee vẫn còn.';
-		echo '<button type="submit" class="button button-small" name="go" value="delete" onclick="return confirm(\'' . esc_js( $warn ) . '\');">' . ( DraftRepository::SYNC === $draft['direction'] ? 'Xóa bản so sánh' : 'Xóa bản nháp' ) . '</button></form>';
+		$keep = in_array( $draft['direction'], DraftRepository::WRITES, true );
+		$name = DraftRepository::DECOR === $draft['direction'] ? 'bản trang trí' : 'bản so sánh';
+		$warn = $keep ? 'Xóa ' . $name . ' này? Ảnh và bài đã ghi vẫn giữ nguyên, nhưng không khôi phục được nữa.' : 'Xóa bản nháp này? Sản phẩm đã tạo trên Woo hoặc Shopee vẫn còn.';
+		echo '<button type="submit" class="button button-small" name="go" value="delete" onclick="return confirm(\'' . esc_js( $warn ) . '\');">' . esc_html( $keep ? 'Xóa ' . $name : 'Xóa bản nháp' ) . '</button></form>';
 	}
 
 	/* ---------- Ghép SKU ---------- */

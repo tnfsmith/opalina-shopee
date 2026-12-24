@@ -11,6 +11,7 @@ namespace Opalina\ShopeeSync\Catalog;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiWriter;
 use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Stock\WooStock;
 use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -123,11 +124,23 @@ final class Drafter {
 		if ( ( $products[0]['id'] ?? 0 ) !== $main ) {
 			throw new SyncException( 'Sản phẩm Woo #' . $main . ' không còn.' );
 		}
-		$linked  = array_intersect_key( $this->woo->products(), array_flip( $ids ) );
-		$shopee  = ContentSync::shopee( $base, Kinds::missing( $this->shopee->items( $this->ctx->shop_id )[ $item_id ]['units'] ?? [], $linked ) );
-		$images  = array_column( $shopee['images'], 'url', 'image' );
-		$website = ContentSync::attachments( $products );
-		$looks   = new PictureLooks();
+		$linked = array_intersect_key( $this->woo->products(), array_flip( $ids ) );
+		$shopee = ContentSync::shopee( $base, Kinds::missing( $this->shopee->items( $this->ctx->shop_id )[ $item_id ]['units'] ?? [], $linked ) );
+
+		[ $rows, $files ] = DecorStore::recognise(
+			[
+				[
+					'shopee'   => $shopee,
+					'products' => $products,
+				],
+			]
+		);
+
+		$shopee   = $rows[0]['shopee'];
+		$products = $rows[0]['products'];
+		$images   = array_column( $shopee['images'], 'url', 'image' );
+		$website  = ContentSync::attachments( $products );
+		$looks    = new PictureLooks();
 		$looks->learn( $images, $website, time() + self::LOOK_FOR, true );
 		$there = $looks->shopee( array_map( 'strval', array_keys( $images ) ) );
 		$own   = $looks->woo( $website );
@@ -137,9 +150,9 @@ final class Drafter {
 		$data     = ContentSync::plan(
 			$shopee,
 			$products,
-			$there,
-			$own,
-			ShopeeMedia::files( array_keys( $images ) ),
+			DecorStore::mark( $there, $shopee['decor'] ),
+			DecorStore::mark( $own, ...array_column( $products, 'decor' ) ),
+			$files,
 			static function ( array $a, array $b ) use ( $looks ) {
 				return $looks->same( $a, $b, true );
 			},
@@ -154,18 +167,20 @@ final class Drafter {
 	}
 
 	/**
-	 * @return array<string,mixed> get_item_limit, [] when Shopee does not answer: the usual limits do.
+	 * @return array<string,mixed> get_item_limit with what the owner declared; when Shopee does not answer only that.
 	 * @throws ApiException When the shop has to be connected again.
 	 */
 	private function limit( int $category_id ): array {
+		$limit = [];
 		try {
-			return $category_id ? $this->ctx->api->item_limit( $category_id ) : [];
+			$limit = $category_id ? $this->ctx->api->item_limit( $category_id ) : [];
+			ShopLimits::remember( $category_id, $limit );
 		} catch ( ApiException $e ) {
 			if ( $e->is_token_error() ) {
 				throw $e;
 			}
-			return [];
 		}
+		return ShopLimits::cap( $limit, ShopLimits::declared( $this->settings ) );
 	}
 
 	/**
@@ -223,7 +238,7 @@ final class Drafter {
 		if ( ! $category ) {
 			throw new SyncException( 'Shopee không gợi ý được ngành hàng cho sản phẩm này. Hãy đăng một sản phẩm cùng loại trong Kênh Người Bán trước, plugin sẽ học theo.' );
 		}
-		$data           = ShopeeDraft::build( $product, $standard, ShopeeStandard::rules( $this->ctx->api, $category ), $this->shopee_settings(), $this->suggested( $product['name'], $category ) );
+		$data           = ShopeeDraft::build( $product, $standard, ShopeeStandard::rules( $this->ctx->api, $category, ShopLimits::declared( $this->settings ) ), $this->shopee_settings(), $this->suggested( $product['name'], $category ) );
 		$data['buffer'] = (int) $this->settings->get( 'stock_buffer' );
 		return $data;
 	}
@@ -265,7 +280,7 @@ final class Drafter {
 	 */
 	public function change_category( array $data, int $category_id ): array {
 		$data['suggested'] = $this->suggested( $data['name'], $category_id );
-		return ShopeeDraft::for_category( $data, ShopeeStandard::rules( $this->ctx->api, $category_id ) );
+		return ShopeeDraft::for_category( $data, ShopeeStandard::rules( $this->ctx->api, $category_id, ShopLimits::declared( $this->settings ) ) );
 	}
 
 	/**

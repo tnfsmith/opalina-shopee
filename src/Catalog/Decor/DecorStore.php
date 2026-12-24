@@ -1,0 +1,227 @@
+<?php
+/**
+ * Decorated pictures that were made: which photo and which style is behind a picture on Shopee or a file of the
+ * website. The photos themselves never change, so another style always starts from them again.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog\Decor;
+
+use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Catalog\ShopeeMedia;
+use Opalina\ShopeeSync\Catalog\Text;
+use Opalina\ShopeeSync\Db\Db;
+use Opalina\ShopeeSync\Db\Tables;
+use Opalina\ShopeeSync\Support\SyncException;
+
+defined( 'ABSPATH' ) || exit;
+
+final class DecorStore {
+
+	/**
+	 * @param string[] $images      Shopee ids.
+	 * @param int[]    $attachments Files.
+	 * @return array{0:array<string,array{key:string,style:string,kind:string,sources:int[]}>,1:array<int,array{key:string,style:string,kind:string,sources:int[]}>}
+	 *         Those that were made here, by Shopee id and by file.
+	 */
+	public static function made( array $images, array $attachments ): array {
+		global $wpdb;
+		$table = Tables::name( 'decor' );
+		$out   = [ [], [] ];
+		foreach ( [
+			[ 'image_id', '%s', Text::filled( array_map( 'strval', $images ) ) ],
+			[ 'attachment_id', '%d', array_filter( array_map( 'intval', $attachments ) ) ],
+		] as $side => [ $column, $type, $ids ] ) {
+			foreach ( array_chunk( array_values( array_unique( $ids ) ), 200 ) as $part ) {
+				$marks = Db::placeholders( $part, $type );
+				$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$column} IN ({$marks}) ORDER BY id", $part ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders -- fixed names, placeholders are built dynamically.
+				foreach ( (array) $rows as $row ) {
+					$out[ $side ][ $row[ $column ] ] = [
+						'key'     => (string) $row['made_key'],
+						'style'   => (string) $row['style'],
+						'kind'    => (string) $row['kind'],
+						'sources' => array_map( 'intval', explode( ',', (string) $row['sources'] ) ),
+					];
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * This picture on Shopee, or this file, was made from that.
+	 *
+	 * @param array<string,mixed> $spec DecorRows::spec().
+	 */
+	public static function add( array $spec, string $image_id, int $attachment_id = 0 ): void {
+		global $wpdb;
+		$known = self::made( [ $image_id ], [ $attachment_id ] );
+		$same  = $known[0][ $image_id ] ?? $known[1][ $attachment_id ] ?? null;
+		if ( $same && $same['key'] === $spec['key'] ) {
+			return;
+		}
+		$table = Tables::name( 'decor' );
+		Db::check(
+			$wpdb->insert(
+				$table,
+				[
+					'image_id'      => $image_id,
+					'attachment_id' => $attachment_id,
+					'made_key'      => $spec['key'],
+					'style'         => $spec['style'],
+					'kind'          => $spec['kind'],
+					'sources'       => implode( ',', $spec['sources'] ),
+					'made_at'       => time(),
+				]
+			)
+		);
+	}
+
+	/** A file made before that is the same picture, 0 = none that still exists. */
+	private static function attachment( string $key ): int {
+		global $wpdb;
+		$table = Tables::name( 'decor' );
+		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT attachment_id FROM {$table} WHERE made_key = %s AND attachment_id > 0 ORDER BY id DESC", $key ) );
+		foreach ( array_map( 'intval', (array) $ids ) as $id ) {
+			if ( wp_attachment_is_image( $id ) && is_readable( (string) get_attached_file( $id ) ) ) {
+				return $id;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * See through the frames: every decorated picture counts as the photo it was made from, on both sides. Pictures that
+	 * have no partner by nature (three photos in one, the same photo once more without a frame) are named in "extras".
+	 *
+	 * @param array<int|string,array<string,mixed>> $rows Each with shopee (ContentSync::shopee()) and products (WooCatalog::content()).
+	 * @return array{0:array<int|string,array<string,mixed>>,1:array<string,int[]>} The rows, where both sides have decor (id =>
+	 *         made()) and extras, and shopee has copies (id => file, only pictures without a frame); and ShopeeMedia::files().
+	 */
+	public static function recognise( array $rows ): array {
+		$images = [];
+		$own    = [];
+		foreach ( $rows as $row ) {
+			$images = array_merge( $images, array_map( 'strval', array_column( $row['shopee']['images'], 'image' ) ) );
+			$own    = array_merge( $own, ...array_column( $row['products'], 'images' ) );
+		}
+		$files            = ShopeeMedia::files( $images );
+		[ $there, $here ] = self::made( $images, $own );
+		$copies           = [];
+		foreach ( $here as $id => $made ) {
+			if ( Frames::TRIO !== $made['kind'] ) {
+				$copies[ $made['sources'][0] ][] = (int) $id;
+			}
+		}
+		foreach ( $rows as &$row ) {
+			$ids                     = array_map( 'strval', array_column( $row['shopee']['images'], 'image' ) );
+			$row['shopee']['copies'] = [];
+			foreach ( $ids as $image ) {
+				$known = $files[ $image ] ?? [];
+				if ( isset( $there[ $image ] ) ) {
+					$known = Frames::TRIO === $there[ $image ]['kind'] ? [] : [ $there[ $image ]['sources'][0] ];
+				} elseif ( $known ) {
+					$row['shopee']['copies'][ $image ] = $known[0];
+				}
+				foreach ( $known as $id ) {
+					$known = array_merge( $known, $copies[ $id ] ?? [] );
+				}
+				if ( $known ) {
+					$files[ $image ] = array_values( array_unique( $known ) );
+				}
+			}
+			$row['shopee']['decor']  = array_intersect_key( $there, array_flip( $ids ) );
+			$row['shopee']['extras'] = DecorPlan::extras( $there, $ids, $files );
+			foreach ( $row['products'] as &$product ) {
+				$self = [];
+				foreach ( $product['images'] as $id ) {
+					$self[ $id ] = [ $id ];
+				}
+				$product['decor']  = array_intersect_key( $here, $self );
+				$product['extras'] = DecorPlan::extras( $here, $product['images'], $self );
+			}
+			unset( $product );
+		}
+		unset( $row );
+		return [ $rows, $files ];
+	}
+
+	/**
+	 * A frame makes a picture look like another one; what it was made from is known, so its look must not say otherwise.
+	 *
+	 * @param array<int|string,array<string,mixed>> $looks PictureLooks::shopee() or woo().
+	 * @param array<int|string,mixed>               ...$made Decorated pictures by the same id.
+	 * @return array<int|string,array<string,mixed>>
+	 */
+	public static function mark( array $looks, array ...$made ): array {
+		foreach ( $made as $some ) {
+			foreach ( array_keys( $some ) as $id ) {
+				if ( ! empty( $looks[ $id ] ) ) {
+					$looks[ $id ]['made'] = true;
+				}
+			}
+		}
+		return $looks;
+	}
+
+	/**
+	 * Draw a decorated picture.
+	 *
+	 * @param array<string,mixed> $spec DecorRows::spec().
+	 * @return string JPG.
+	 * @throws SyncException When the style or a photo is gone.
+	 */
+	public static function compose( array $spec ): string {
+		$frames = new Frames( ( new DecorConfig() )->own() );
+		$frame  = $frames->kind( (string) $spec['style'], (string) $spec['kind'] );
+		if ( ! $frame ) {
+			throw new SyncException( 'mẫu trang trí này không còn. Chọn mẫu khác rồi đổi lại.' );
+		}
+		wp_raise_memory_limit( 'image' );
+		$photos = [];
+		foreach ( $spec['sources'] as $i => $id ) {
+			$photos[] = array_merge( [ self::bytes( (int) $id ) ], DecorPlan::focus( $spec['focus'][ $i ] ?? [] ) );
+		}
+		return Composer::draw( $frame, $frames->overlay( (string) $spec['style'], (string) $spec['kind'] ), Frames::icons( (string) $spec['style'] ), $photos, $spec['texts'], $spec['icons'] );
+	}
+
+	/**
+	 * @throws SyncException When it cannot be read.
+	 */
+	private static function bytes( int $id ): string {
+		$path = (string) get_attached_file( $id );
+		if ( '' === $path || ! is_readable( $path ) ) {
+			$path = (string) wp_get_original_image_path( $id );
+		}
+		$bytes = '' !== $path && is_readable( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+		if ( '' === $bytes || ! Picture::info( $bytes ) ) {
+			throw new SyncException( 'không đọc được ảnh gốc #' . $id . ' trong thư viện' );
+		}
+		return $bytes;
+	}
+
+	/**
+	 * The decorated picture as a file of the media library, made once.
+	 *
+	 * @param array<string,mixed> $spec DecorRows::spec().
+	 * @param string              $name File name without its ending.
+	 * @return int Attachment id.
+	 * @throws SyncException When it cannot be made.
+	 */
+	public static function file( array $spec, int $product_id, string $name, string $alt ): int {
+		$known = self::attachment( (string) $spec['key'] );
+		if ( $known ) {
+			return $known;
+		}
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$tmp = wp_tempnam( 'opl-trang-tri' );
+		file_put_contents( $tmp, self::compose( $spec ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
+		$id = ShopeeMedia::store( $tmp, $name . '.jpg', $product_id, $alt, 'không ghép được ảnh' );
+		update_post_meta( $id, '_wp_attachment_image_alt', $alt );
+		self::add( $spec, '', $id );
+		return $id;
+	}
+}

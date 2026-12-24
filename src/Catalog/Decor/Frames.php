@@ -1,0 +1,140 @@
+<?php
+/**
+ * The library of styles: the four that come with the plugin (drawn once, see docs/trang-tri) and the frames the owner
+ * uploaded. A style has one frame for every kind of picture; all sizes in a frame are in units of its w and h.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog\Decor;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Frames {
+
+	/** Không khung: ảnh gốc. */
+	const PLAIN = 'none';
+
+	const COVER = 'cover';
+	const PHOTO = 'photo';
+	const TRIO  = 'trio';
+	const SHOP  = 'shop';
+	const WIDE  = 'wide';
+
+	/** Ảnh gốc nằm giữa các ảnh có khung. */
+	const CLEAN = 'clean';
+
+	const KINDS = [
+		self::COVER => 'Ảnh đại diện',
+		self::PHOTO => 'Ảnh chi tiết',
+		self::TRIO  => 'Ảnh ghép ba góc',
+		self::SHOP  => 'Ảnh bìa shop',
+		self::WIDE  => 'Banner',
+		self::CLEAN => 'Ảnh gốc',
+	];
+
+	/** Biểu tượng theo đúng thứ tự trong tệp icons.webp của từng mẫu. */
+	const ICONS = [
+		'gem'    => 'Viên đá',
+		'cert'   => 'Giấy kiểm định',
+		'shield' => 'Khiên bảo hành',
+		'pearl'  => 'Ngọc trai',
+		'shine'  => 'Làm sạch',
+		'gift'   => 'Hộp quà',
+	];
+
+	/** @var array<string,mixed>|null */
+	private static $file;
+
+	/** @var array<string,array<string,mixed>> */
+	private $styles;
+
+	/**
+	 * @param array<string,array<string,mixed>> $own DecorConfig::own().
+	 */
+	public function __construct( array $own = [] ) {
+		$this->styles = self::file()['styles'];
+		foreach ( $own as $id => $frame ) {
+			$this->styles[ $id ] = [
+				'name'   => $frame['name'],
+				'when'   => $frame['when'],
+				'about'  => '',
+				'banner' => [ '', '', '' ],
+				'own'    => $frame['file'],
+				'kinds'  => [
+					self::COVER => [
+						'w'      => 1200,
+						'h'      => 1200,
+						'photos' => [ $frame['slot'] ],
+						'texts'  => [],
+						'icons'  => [],
+					],
+				],
+			];
+		}
+	}
+
+	/**
+	 * @return array{v:int,styles:array<string,array<string,mixed>>}
+	 */
+	private static function file(): array {
+		if ( null === self::$file ) {
+			$read       = json_decode( (string) file_get_contents( self::folder() . '/frames.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+			self::$file = is_array( $read ) ? $read : [
+				'v'      => 0,
+				'styles' => [],
+			];
+		}
+		return self::$file;
+	}
+
+	public static function folder(): string {
+		return dirname( __DIR__, 3 ) . '/assets/frames';
+	}
+
+	public static function font( string $name ): string {
+		return dirname( __DIR__, 3 ) . '/assets/fonts/' . ( [
+			'sans-bold'  => 'WorkSans-Bold',
+			'serif'      => 'Lora-Regular',
+			'serif-bold' => 'Lora-Bold',
+		][ $name ] ?? 'WorkSans-Regular' ) . '.ttf';
+	}
+
+	/**
+	 * @return array<string,array<string,mixed>> id => name, when, about, banner, kinds; own = attachment of an uploaded frame.
+	 */
+	public function styles(): array {
+		return $this->styles;
+	}
+
+	public function has( string $style ): bool {
+		return self::PLAIN === $style || isset( $this->styles[ $style ] );
+	}
+
+	public function name( string $style ): string {
+		return self::PLAIN === $style ? 'Ảnh gốc, không khung' : (string) ( $this->styles[ $style ]['name'] ?? 'Mẫu đã xóa' );
+	}
+
+	/**
+	 * @return array{w:int,h:int,photos:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,icons:array<int,array<string,mixed>>}|null
+	 */
+	public function kind( string $style, string $kind ): ?array {
+		return $this->styles[ $style ]['kinds'][ $kind ] ?? null;
+	}
+
+	/** Changes when the drawing does, so that pictures made with the old one are not taken for the new one. */
+	public function version( string $style ): string {
+		return isset( $this->styles[ $style ]['own'] ) ? 'f' . $this->styles[ $style ]['own'] : 'v' . self::file()['v'];
+	}
+
+	/** File with the frame, transparent where the photos go. */
+	public function overlay( string $style, string $kind ): string {
+		$own = (int) ( $this->styles[ $style ]['own'] ?? 0 );
+		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . $style . '/' . $kind . '.webp';
+	}
+
+	/** Row of icons in the colour of the style. */
+	public static function icons( string $style ): string {
+		return self::folder() . '/' . $style . '/icons.webp';
+	}
+}

@@ -108,11 +108,14 @@ final class ShopeeStandard {
 	/**
 	 * Ask Shopee for everything that limits a listing in one category.
 	 *
+	 * @param array{images:int,description:int} $declared ShopLimits::declared().
 	 * @return array<string,mixed> See shape().
 	 */
-	public static function rules( ShopApi $api, int $category_id ): array {
-		$path = self::path( self::categories( $api ), $category_id );
-		return self::shape( $category_id, $path, $api->item_limit( $category_id ), $api->attribute_tree( $category_id ), $api->brand_list( $category_id ), $api->channels() );
+	public static function rules( ShopApi $api, int $category_id, array $declared ): array {
+		$path  = self::path( self::categories( $api ), $category_id );
+		$limit = $api->item_limit( $category_id );
+		ShopLimits::remember( $category_id, $limit );
+		return self::shape( $category_id, $path, ShopLimits::cap( $limit, $declared ), $api->attribute_tree( $category_id ), $api->brand_list( $category_id ), $api->channels() );
 	}
 
 	/**
