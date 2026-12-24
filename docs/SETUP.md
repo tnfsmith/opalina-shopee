@@ -547,7 +547,7 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 Lần đầu nên đổi thử một sản phẩm bán chậm, mở trên Shopee xem lại, rồi mới đổi hết.
 
-Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba góc, các ảnh chi tiết, cuối cùng là một ảnh thật không khung (Shopee yêu cầu). Ảnh chỉ có trên Shopee được giữ ở phía sau nếu còn chỗ.
+Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba góc, các ảnh chi tiết, cuối cùng là một ảnh thật không khung (Shopee yêu cầu). Ảnh cũ chỉ có trên Shopee được giữ ở phía sau nếu còn chỗ. Muốn bài chỉ còn khung mới thì ở ô **Ảnh cũ chỉ có trên Shopee** chọn **Bỏ khỏi bài** (từ 0.32.0); nút đưa về ảnh trước khi trang trí vẫn trả lại đủ.
 
 | Muốn | Bấm |
 |---|---|
@@ -571,6 +571,30 @@ Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba g
 - Google Mua sắm không nhận ảnh có khung hay chữ. Website có chạy Google Mua sắm thì chỉ nên đổi trên Shopee.
 - Đổi ảnh ở tab này. Ghi ảnh từ tab **Ảnh và bài đăng** khi bài đang có khung có thể làm lẫn ảnh có khung với ảnh không khung.
 - Máy chủ cần PHP có GD và FreeType. Thiếu thì trang báo ngay ở đầu.
+
+**Kho ảnh R2 (từ 0.32.0)**
+
+Bộ ảnh ghép sẵn nằm trong một kho riêng trên Cloudflare R2. Khi đổi mẫu, plugin lấy ảnh từ kho đưa lên Shopee hoặc website, nên máy chủ website không phải ghép lại và không phải chứa các mẫu chưa dùng. Không nối kho thì phần trang trí vẫn chạy như thường.
+
+Nối kho, làm một lần:
+
+1. Mở Cloudflare → **R2 Object Storage**. Lần đầu Cloudflare hỏi thẻ thanh toán để bật R2.
+2. Bấm **Create bucket**, đặt tên `opalina-trang-tri`. Không bật truy cập công khai.
+3. Trong kho, mở **Settings**, chép dòng **S3 API**.
+4. Về trang R2, bấm **Manage API tokens → Create API token**. Quyền **Object Read & Write**, chỉ chọn đúng kho này.
+5. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**, dán địa chỉ, **Access Key ID**, **Secret Access Key**, bấm **Lưu và thử nối**. Không gửi khóa qua chat hay email.
+
+Sau đó chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**. Có thể đóng trang. Mỗi ngày plugin tự thêm sản phẩm mới và ảnh vừa đổi.
+
+| Thấy | Nghĩa là |
+|---|---|
+| `8/8 ảnh` | Đủ bộ. Bấm vào để xem, tải, hoặc dùng cho sản phẩm |
+| `0/8 ảnh` | Chưa cất, hoặc ảnh gốc, lời cam kết vừa đổi nên bộ cũ không còn đúng. Lần cất sau sẽ thay |
+| Sản phẩm không có trong bảng | Thuộc loại **Phải xem riêng**. Mở ra chọn ảnh rồi lưu |
+
+Chi phí: Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản, và không tính tiền tải ra. Bốn mẫu của toàn bộ sản phẩm hiện có dưới 0,5 GB.
+
+Trong kho, ảnh nằm theo thư mục đọc được: `san-pham/<ID Shopee>-<tên>/<mẫu>/dai-dien-….jpg`. Plugin không xóa gì trong kho.
 
 Thiết kế mẫu, dữ liệu và tiến độ: `docs/PLAN-TRANG-TRI.md`.
 

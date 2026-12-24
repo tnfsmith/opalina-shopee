@@ -24,6 +24,7 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 1. `python -X utf8 export.py` (tự chạy cả `slots.js`)
 2. `php overlay.php ../../assets/frames vong lua dem xuan shop wide icons`
 3. Tăng số `v` trong `pack.py`, rồi chạy `python -X utf8 pack.py ../../assets/frames`. Số `v` mới làm plugin coi ảnh đã đóng khung trước đó là bản cũ, cần đổi lại.
-4. Chạy `composer test`, mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** xem lại.
+4. Bộ ảnh cất trên R2 tự được ghép lại theo số `v` mới ở lần cất sau.
+5. Chạy `composer test`, mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** xem lại.
 
 Phông chữ: Work Sans và Lora trong `assets/fonts/`, giấy phép OFL, có đủ dấu tiếng Việt.

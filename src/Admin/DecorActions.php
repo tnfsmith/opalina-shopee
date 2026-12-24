@@ -198,6 +198,7 @@ final class DecorActions extends FormHandler {
 		if ( ! array_intersect( $on, $row['photos'] ) ) {
 			$this->back_to( 'error', 'Chọn ít nhất một ảnh.', $back );
 		}
+		$this->refill();
 		DecorConfig::save_product( $row['products'][0]['id'], $on, $post['focus'] ?? [], self::text( $post, 'line' ), self::text( $post, 'name' ), $row['photos'] );
 		if ( 'apply' !== self::text( $post, 'go' ) ) {
 			$this->back_to( 'success', 'Đã lưu. Chưa ghi gì lên hai sàn.', $back );
@@ -216,6 +217,7 @@ final class DecorActions extends FormHandler {
 	public function lines(): void {
 		$post = $this->request( 'lines' );
 		( new DecorConfig() )->save_lines( $post['lines'] ?? [] );
+		$this->refill();
 		$this->back_to( 'success', 'Đã lưu lời cam kết. Ảnh đang đăng chỉ đổi khi bấm đổi ảnh lại.', CatalogDecor::url( [ 'part' => 'library' ] ) );
 	}
 
@@ -307,6 +309,13 @@ final class DecorActions extends FormHandler {
 			wp_die( 'Không còn ảnh này trong bản xem trước. Tải lại trang rồi thử lại.', 'Opalina Shopee Sync', [ 'response' => 404 ] );
 		}
 		$this->send( $bytes, 'opalina-' . $choice['style'] . '.jpg', 'inline' );
+	}
+
+	/** What was just changed makes other pictures: the bucket gets them a little later. */
+	private function refill(): void {
+		if ( SetJob::restart() ) {
+			$this->plugin->scheduler()->enqueue( Scheduler::H_SETS, 5 * MINUTE_IN_SECONDS );
+		}
 	}
 
 	/** The connection to Cloudflare R2: save and try it, try it again, forget it. */

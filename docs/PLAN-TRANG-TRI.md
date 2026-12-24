@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-24 · Bản: 0.31.0 · PR #52 · Trạng thái: **đã phát hành, chờ chạy thử trên shop thật**
+Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành, website đang chạy, **chờ đổi thử trên shop thật** · 0.32.0 (PR #53, kho ảnh R2, mục 12) **chờ nối kho thật và duyệt phát hành**
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -74,11 +74,12 @@ Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`Deco
 
 ## 4. Người quản trị thấy gì
 
-**Shopee Sync → Ghép 2 sàn → tab Trang trí**, ba phần:
+**Shopee Sync → Ghép 2 sàn → tab Trang trí**, bốn phần:
 
 1. **Đổi ảnh sản phẩm.** Chọn mẫu, chọn ghi vào Shopee, website hay cả hai. Bảng cho thấy ảnh đang có và ảnh sau khi đổi của từng sản phẩm, 20 dòng mỗi trang, có ID và liên kết. Một nút đổi hết, một nút đổi các dòng đã đánh dấu, một nút đưa về ảnh trước khi trang trí. **Chỉnh ảnh** mở riêng một sản phẩm: chọn ảnh, thứ tự, canh ảnh trong khung, lời cam kết, tên ngắn.
 2. **Kho mẫu.** Bốn mẫu có sẵn, khung PNG tự tải lên (dùng cho ảnh đại diện), sửa lời cam kết.
 3. **Ảnh bìa gian hàng.** Chọn mẫu và ảnh, canh, sửa lời, tải về, có liên kết mở trang Trang Trí Shop bản di động và máy tính. Bước tải lên Shopee làm bằng tay vì không có API.
+4. **Kho ảnh R2** (0.32.0). Nối kho, chọn mẫu muốn có sẵn, xem từng bộ. Chi tiết ở mục 12.
 
 **Shopee Sync → Cài đặt → Giới hạn đăng bài:** loại shop, số ảnh và số ký tự mô tả tối đa của từng loại.
 
@@ -141,6 +142,9 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T8 | Xem giao diện máy tính và màn hình hẹp với ảnh thật của shop | Claude Code | ✅ | Trang do CI dựng, mở bằng Edge |
 | T9 | Duyệt PR #52, có mẫu Vòng Ngọc, và phát hành 0.31.0 | Chủ shop | ✅ 2026-12-24 | Mục 9 |
 | T10 | Cập nhật website, đổi thử một sản phẩm bán chậm trên shop thật, rồi đổi hết | Chủ shop, agent kiểm tra lại | ⬜ | |
+| T12 | Kiểm tra 0.31.0 trên website thật (chỉ đọc) | Claude Code | ✅ 2026-12-24 | Mở đủ các trang, máy chủ thật ghép ảnh 1500 × 1500 đúng phông, không có thông báo lỗi |
+| T13 | Kho ảnh R2, chọn giữ hay bỏ ảnh cũ chỉ có trên Shopee | Claude Code | ✅ mã, PR #53 | `R2Test` (chữ ký khớp tài liệu Amazon), `tests/smoke/decor.php` với kho giả. Chưa thử với kho thật |
+| T14 | Tạo kho, tạo khóa, dán vào website, cất bộ ảnh | Chủ shop | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
@@ -155,14 +159,41 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-24 | Được xem trước nhiều sản phẩm rồi bấm một lần để đổi hết | Chủ shop |
 | 2026-12-24 | Thêm mẫu thứ tư, riêng cho Opalina | Chủ shop |
 | 2026-12-24 | Duyệt PR #52 (gồm mẫu Vòng Ngọc) và phát hành 0.31.0 | Chủ shop |
+| 2026-12-24 | Cất các bộ ảnh ghép sẵn trên Cloudflare R2, tài khoản Cloudflare của Opalina, khi cần thì kéo về đưa lên website và Shopee | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
 1. Banner quay vòng trên Trang Trí Shop nhận cỡ nào? Thử với ảnh 1920 × 960 rồi ghi lại ở đây.
-2. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Xem sau khi website chạy 0.31.0.
+2. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Website đã chạy 0.31.0, xem khi soạn bài lần tới.
 
 ## 11. Nhật ký
 
 - **2026-12-24, Claude Code:** xong T0. Chưa sửa mã plugin.
 - **2026-12-24, Claude Code:** xong T2–T8. Chưa ghi gì lên Shopee hay website thật.
 - **2026-12-24, Claude Code:** chủ shop duyệt, gộp PR #52, phát hành 0.31.0.
+- **2026-12-24, Claude Code:** website chạy 0.31.0, kiểm tra xong T12. Thấy ảnh khung cũ chỉ có trên Shopee vẫn nằm cuối bài sau khi đổi mẫu, nên thêm lựa chọn giữ hay bỏ. Viết T13.
+
+## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
+
+**Cách chạy**
+
+1. `SetJob` (tác vụ `opl_shopee_decor_sets`) đi qua mọi sản phẩm đổi được hàng loạt và các mẫu đã chọn, ghép ảnh còn thiếu rồi cất. Mỗi lượt 20 giây, nghỉ 30 giây. Tác vụ dọn dẹp hằng ngày cho chạy lại để thêm phần mới.
+2. `DecorStore::picture()` hỏi kho trước (`SetStore::get()`), không có thì `compose()` ghép tại chỗ. Cả ba nơi dùng ảnh đều qua đây: gửi lên Shopee, thêm vào thư viện website, **Xem ảnh thật**.
+3. Ảnh lấy về phải đúng MD5 lúc cất và là ảnh đọc được. Sai hoặc mất thì bỏ dòng ghi nhớ, ghép tại chỗ, lần cất sau đưa lên lại. Kho không trả lời thì cả lượt đó thôi hỏi, để không chờ nhiều lần.
+
+| Tệp | Việc |
+|---|---|
+| `src/Storage/AwsV4.php` | Chữ ký AWS Signature V4 (hàm thuần) |
+| `src/Storage/R2.php` | Ghi, đọc, tạo liên kết có hạn. **Không có lệnh xóa, liệt kê** |
+| `src/Storage/R2Config.php` | Địa chỉ kho và khóa, mã hóa trong tùy chọn `opl_shopee_r2` |
+| `src/Catalog/Decor/SetStore.php` | Bảng `opl_shopee_decor_sets`, tên tệp trong kho, lấy ảnh sẵn |
+| `src/Catalog/Decor/SetJob.php` | Tác vụ nền, tùy chọn `opl_shopee_r2_sets` |
+| `src/Admin/Pages/DecorSets.php` | Phần **Kho ảnh R2** trên trang |
+
+**Đã kiểm chứng** (tài liệu Cloudflare, 2026-12-24)
+
+- Miễn phí mỗi tháng 10 GB, 1 triệu lượt ghi, 10 triệu lượt đọc, tải ra không tính tiền ([giá](https://developers.cloudflare.com/r2/pricing/)). Tính chung cả tài khoản.
+- Liên kết có hạn chỉ dùng được với địa chỉ `r2.cloudflarestorage.com`, tối đa 7 ngày ([tài liệu](https://developers.cloudflare.com/r2/api/s3/presigned-urls/)). Plugin dùng 1 giờ.
+- Khóa quyền Object Read & Write giới hạn được trong một kho ([tài liệu](https://developers.cloudflare.com/r2/api/tokens/)).
+
+**Tên tệp:** `san-pham/<ID Shopee>-<tên>/<mẫu>/<dai-dien|ghep-ba-goc|khung-mong>-<ID ảnh gốc>.jpg`, `gian-hang/<mẫu>/<banner|bia-shop>-<ID ảnh gốc>.jpg`. Ảnh mới của cùng một chỗ ghi đè tệp cũ. Ảnh gốc đổi thì tệp cũ vẫn nằm lại trong kho.
