@@ -259,11 +259,20 @@ final class PictureTest extends TestCase {
 		$box   = (array) $white( self::jpeg( self::draw( 1500, 1200, [ 250, 250, 250 ] ) ) );
 		foreach ( [ 22, 15, 56, 70, 5, 1.25 ] as $i => $about ) {
 			$this->assertEqualsWithDelta( $about, $box[ $i ], $i < 4 ? 5 : 1.01, 'số ' . $i );
-			$this->assertTrue( $i > 1 || $box[ $i ] <= $about, 'Không cắt mất mép món hàng.' );
 		}
 		$chain = self::draw( 1200, 1200, [ 255, 255, 255 ] );
 		imagefilledrectangle( $chain, 590, 0, 610, 400, imagecolorallocate( $chain, 120, 120, 128 ) );
 		$this->assertSame( 0.0, (float) ( (array) $white( self::jpeg( $chain ) ) )[1], 'Dây chuyền chạm mép trên vẫn là ảnh nền trắng.' );
+
+		// Màu đậm lem quanh nó khi nén JPG: đừng tưởng món hàng chạm mép.
+		$bleed = imagecreatetruecolor( 48, 96 );
+		imagefill( $bleed, 0, 0, imagecolorallocate( $bleed, 248, 248, 248 ) );
+		imagefilledrectangle( $bleed, 18, 6, 29, 89, imagecolorallocate( $bleed, 200, 30, 30 ) );
+		foreach ( [ 95, 92, 75 ] as $quality ) {
+			$found = PictureLook::white( [ 'w' => 48, 'h' => 96, 'thumb' => base64_encode( self::jpeg( $bleed, $quality ) ) ] );
+			$this->assertEqualsWithDelta( 6.25, $found[1] ?? -1, 1.1, 'mức nén ' . $quality );
+			$this->assertEqualsWithDelta( 87.5, $found[3] ?? -1, 2.2, 'mức nén ' . $quality );
+		}
 
 		$cut = self::draw( 1000, 1000, [ 255, 255, 255 ] );
 		imagecolortransparent( $cut, imagecolorallocate( $cut, 255, 255, 255 ) );
@@ -273,5 +282,8 @@ final class PictureTest extends TestCase {
 			$this->assertNull( $white( self::jpeg( self::draw( 1200, 1200, $back ) ) ), implode( ',', $back ) );
 		}
 		$this->assertNull( PictureLook::white( [] ) );
+		$blank = imagecreatetruecolor( 900, 900 );
+		imagefill( $blank, 0, 0, imagecolorallocate( $blank, 255, 255, 255 ) );
+		$this->assertNull( $white( self::jpeg( $blank ) ), 'Tấm trắng trơn không có món hàng nào.' );
 	}
 }

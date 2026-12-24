@@ -28,26 +28,23 @@
 		return node;
 	}
 
-	/** Composer::place(): all of the product, on the white of the page. */
+	/** Composer::whole(): the whole photo, as large as makes the product fill the window. */
 	function whole( node, slot, white, focus ) {
-		var wide = white[ 2 ] * white[ 5 ];
+		var wide = white[ 2 ] * white[ 5 ]; // Of the product, when the photo is 100 high.
 		var high = white[ 3 ];
 		var scale = ROOM * Math.min( slot.w / wide, slot.h / high ) * focus[ 2 ];
-		var from = function ( start, part ) {
-			return part < 100 ? 100 * start / ( 100 - part ) + '%' : '0%';
-		};
 		var style = node.style;
 		style.right = 'auto';
 		style.bottom = 'auto';
-		style.width = 100 * wide * scale / slot.w + '%';
-		style.height = 100 * high * scale / slot.h + '%';
-		style.left = ( slot.w - wide * scale ) * focus[ 0 ] / slot.w + '%';
-		style.top = ( slot.h - high * scale ) * focus[ 1 ] / slot.h + '%';
-		style.backgroundSize = 10000 / white[ 2 ] + '% ' + 10000 / white[ 3 ] + '%';
-		style.backgroundPosition = from( white[ 0 ], white[ 2 ] ) + ' ' + from( white[ 1 ], white[ 3 ] );
+		style.width = 10000 * white[ 5 ] * scale / slot.w + '%';
+		style.height = 10000 * scale / slot.h + '%';
+		style.left = ( ( slot.w - wide * scale ) * focus[ 0 ] - 100 * white[ 0 ] * white[ 5 ] * scale ) / slot.w + '%';
+		style.top = ( ( slot.h - high * scale ) * focus[ 1 ] - 100 * white[ 1 ] * scale ) / slot.h + '%';
+		style.backgroundSize = '100% 100%';
+		style.backgroundPosition = '0 0';
 		style.filter = white[ 4 ] ? 'brightness(' + 255 / ( 255 - white[ 4 ] ) + ')' : '';
 		if ( white[ 1 ] <= 0 ) {
-			style.webkitMaskImage = 'linear-gradient(transparent,#000 ' + 100 * FADE + '%)';
+			style.webkitMaskImage = 'linear-gradient(transparent,#000 ' + FADE * high + '%)';
 			style.maskImage = style.webkitMaskImage;
 		}
 	}

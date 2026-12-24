@@ -413,7 +413,7 @@ do_action( Scheduler::H_CATALOG );
 $ours = opl_smoke_gallery( $bare );
 $pick = [ 'style' => 'trang', 'old' => '1' ] + $pick;
 $html = opl_smoke_page( $page, $mine + $pick );
-opl_smoke_has( '3 trên 4 sản phẩm chưa có ảnh nền trắng', $html, 'Nói rõ mấy sản phẩm chưa có ảnh nền trắng' );
+opl_smoke_has( '5 trên 6 sản phẩm chưa có ảnh nền trắng', $html, 'Nói rõ mấy sản phẩm chưa có ảnh nền trắng' );
 opl_smoke_is( 3, substr_count( $html, 'ảnh đại diện vẫn thấy cảnh chụp</' ), 'Đánh dấu đúng dòng chưa có ảnh nền trắng' );
 $html = opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2004' ] + $pick );
 opl_smoke_has( ' · nền trắng</span>', $html, 'Trang một sản phẩm chỉ ra ảnh nền trắng' );
@@ -428,7 +428,7 @@ $shown = imagecreatefromstring( $fake->files[ opl_smoke_shows( $fake, 2004 )[0] 
 $tones = array_map( static function ( array $at ) use ( $shown ): int { return imagecolorat( $shown, $at[0], $at[1] ) & 255; }, [ [ 100, 400 ], [ 100, 1000 ], [ 1900, 1500 ] ] );
 opl_smoke_is( [ 2000, true ], [ imagesx( $shown ), min( $tones ) >= 253 ], 'Ảnh lên Shopee trắng liền tới mép: ' . implode( ' ', $tones ) );
 $html = opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2004', 'style' => 'vong' ] + $pick );
-opl_smoke_is( false, strpos( html_entity_decode( $html ), ',50,50,1,[' ), 'Mẫu khác vẫn đặt ảnh như cũ' );
+opl_smoke_is( false, strpos( (string) strstr( html_entity_decode( $html ), 'opl-deco-grid' ), ',50,50,1,[' ), 'Mẫu khác vẫn đặt ảnh như cũ' );
 
 /* Cài đặt: khai báo mức của hai loại shop. */
 

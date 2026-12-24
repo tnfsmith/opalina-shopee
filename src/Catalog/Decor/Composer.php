@@ -157,20 +157,24 @@ final class Composer {
 	private static function whole( $window, $picture, array $photo ): void {
 		[ $left, $top, $wide, $high, $dark ] = $photo[4];
 
-		$part = [ imagesx( $picture ) * $left / 100, imagesy( $picture ) * $top / 100, imagesx( $picture ) * $wide / 100, imagesy( $picture ) * $high / 100 ];
-		$to   = self::place( $part[2], $part[3], imagesx( $window ), imagesy( $window ), $photo[1], $photo[2], $photo[3] );
-		$from = [ max( 0.0, $to[0] ), max( 0.0, $to[1] ) ];
-		$size = [ min( (float) imagesx( $window ), $to[0] + $to[2] ) - $from[0], min( (float) imagesy( $window ), $to[1] + $to[3] ) - $from[1] ];
-		$less = $part[2] / $to[2];
-		imagecopyresampled( $window, $picture, (int) round( $from[0] ), (int) round( $from[1] ), (int) round( $part[0] + ( $from[0] - $to[0] ) * $less ), (int) round( $part[1] + ( $from[1] - $to[1] ) * $less ), (int) round( $size[0] ), (int) round( $size[1] ), max( 1, (int) round( $size[0] * $less ) ), max( 1, (int) round( $size[1] * $less ) ) );
+		// Đặt cả tấm ảnh, không cắt theo món hàng: bóng mờ quanh món vẫn còn. Phần nằm ngoài chỗ đặt ảnh thì bỏ.
+		$width  = imagesx( $picture );
+		$height = imagesy( $picture );
+		$to     = self::place( $width * $wide / 100, $height * $high / 100, imagesx( $window ), imagesy( $window ), $photo[1], $photo[2], $photo[3] );
+		$scale  = $to[2] / ( $width * $wide / 100 );
+		$x      = $to[0] - $width * $scale * $left / 100;
+		$y      = $to[1] - $height * $scale * $top / 100;
+		$from   = [ max( 0.0, $x ), max( 0.0, $y ) ];
+		$size   = [ min( (float) imagesx( $window ), $x + $width * $scale ) - $from[0], min( (float) imagesy( $window ), $y + $height * $scale ) - $from[1] ];
+		imagecopyresampled( $window, $picture, (int) round( $from[0] ), (int) round( $from[1] ), (int) round( ( $from[0] - $x ) / $scale ), (int) round( ( $from[1] - $y ) / $scale ), (int) round( $size[0] ), (int) round( $size[1] ), max( 1, (int) round( $size[0] / $scale ) ), max( 1, (int) round( $size[1] / $scale ) ) );
 		if ( $dark > 0 ) {
 			imagefilter( $window, IMG_FILTER_BRIGHTNESS, (int) $dark ); // Nền gần trắng thành trắng hẳn, để liền với trang.
 		}
 		if ( $top <= 0 ) {
 			$rows = (int) round( self::FADE * $to[3] );
 			for ( $i = 0; $i < $rows; $i++ ) {
-				$y = (int) round( $to[1] ) + $i;
-				imagefilledrectangle( $window, 0, $y, imagesx( $window ), $y, (int) imagecolorallocatealpha( $window, 255, 255, 255, (int) round( 127 * $i / $rows ) ) );
+				$line = (int) round( $y ) + $i;
+				imagefilledrectangle( $window, 0, $line, imagesx( $window ), $line, (int) imagecolorallocatealpha( $window, 255, 255, 255, (int) round( 127 * $i / $rows ) ) );
 			}
 		}
 	}

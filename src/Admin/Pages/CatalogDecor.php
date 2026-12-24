@@ -469,11 +469,13 @@ final class CatalogDecor {
 		);
 		$this->options( $choice, [] );
 		$lack = 0;
+		$with = 0;
 		foreach ( $rows as $row ) {
+			$with += $row['use'] ? 1 : 0;
 			$lack += $this->lacks_white( $row, $choice['style'] ) ? 1 : 0;
 		}
 		if ( $lack ) {
-			self::white_tip( $lack . ' trên ' . count( $rows ) . ' sản phẩm chưa có ảnh nền trắng, nên ảnh đại diện vẫn thấy cảnh chụp phía sau.' );
+			self::white_tip( $lack . ' trên ' . $with . ' sản phẩm chưa có ảnh nền trắng, nên ảnh đại diện vẫn thấy cảnh chụp phía sau.' );
 		}
 		echo '</div>';
 
