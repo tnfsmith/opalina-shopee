@@ -149,10 +149,12 @@ final class Frames {
 	}
 
 	/**
+	 * @param string $line One of DecorConfig::LINES: some pictures are drawn differently for each, such as with a certificate.
 	 * @return array{w:int,h:int,photos:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,icons:array<int,array<string,mixed>>}|null
 	 */
-	public function kind( string $style, string $kind ): ?array {
-		return $this->styles[ $style ]['kinds'][ $kind ] ?? null;
+	public function kind( string $style, string $kind, string $line = '' ): ?array {
+		$frame = $this->styles[ $style ]['kinds'][ $kind ] ?? null;
+		return $frame ? ( $frame['for'][ $line ] ?? [] ) + $frame : null;
 	}
 
 	/**
@@ -191,9 +193,9 @@ final class Frames {
 	}
 
 	/** File with the frame, transparent where the photos go. */
-	public function overlay( string $style, string $kind ): string {
+	public function overlay( string $style, string $kind, string $line = '' ): string {
 		$own = (int) ( $this->styles[ $style ]['own'] ?? 0 );
-		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . ( $this->kind( $style, $kind )['file'] ?? $this->files( $style ) . '/' . $kind ) . '.webp'; // file = dùng chung hình khung với loại khác.
+		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . ( $this->kind( $style, $kind, $line )['file'] ?? $this->files( $style ) . '/' . $kind ) . '.webp'; // file = dùng chung hình khung với loại khác.
 	}
 
 	/** Row of icons in the colour of the style. */

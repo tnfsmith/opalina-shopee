@@ -81,6 +81,7 @@
 		var spec = JSON.parse( box.getAttribute( 'data-opl-deco' ) );
 		var style = data.styles[ spec.s ];
 		var frame = style && style.kinds[ spec.k ];
+		frame = frame && Object.assign( {}, frame, ( frame.for || {} )[ spec.l ] ); // Khung vẽ riêng cho dòng hàng này.
 		if ( ! frame ) {
 			return;
 		}

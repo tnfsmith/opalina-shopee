@@ -127,14 +127,56 @@ final class NineSetTest extends TestCase {
 
 	public function test_the_stone_fills_the_picture_from_nearby(): void {
 		$slot = [ 'w' => 1000, 'h' => 1000 ];
-		$at   = NineSet::zoom( 2400, 2400, [ 0.5, 0.25, 0.2 ], $slot );
+		$at   = NineSet::zoom( 2400, 2400, [ 0.5, 0.4, 0.2 ], null, $slot );
 		$this->assertNotNull( $at );
 		$this->assertEqualsWithDelta( 2.1, $at[2], 0.01, 'Viên đá rộng 20% ảnh, phóng tới 42% khung.' );
 		$this->assertEqualsWithDelta( 50.0, $at[0], 0.1 );
-		$this->assertLessThan( 10.0, $at[1], 'Viên đá ở phía trên thì nhìn lên trên.' );
-		$this->assertNull( NineSet::zoom( 900, 900, [ 0.5, 0.5, 0.1 ], $slot ), 'Ảnh nhỏ thì phóng vào chỉ thấy vỡ.' );
-		$this->assertNull( NineSet::zoom( 2400, 2400, [ 0.5, 0.5, 0.9 ], $slot ), 'Viên đá đã chiếm gần hết ảnh.' );
-		$this->assertNull( NineSet::zoom( 0, 0, [ 0.5, 0.5, 0.2 ], $slot ) );
+		$this->assertLessThan( 50.0, $at[1], 'Viên đá ở phía trên thì nhìn lên trên.' );
+		$this->assertNull( NineSet::zoom( 900, 900, [ 0.5, 0.5, 0.1 ], null, $slot ), 'Ảnh nhỏ thì phóng vào chỉ thấy vỡ.' );
+		$this->assertNull( NineSet::zoom( 2400, 2400, [ 0.5, 0.5, 0.9 ], null, $slot ), 'Viên đá đã chiếm gần hết ảnh.' );
+		$this->assertNull( NineSet::zoom( 0, 0, [ 0.5, 0.5, 0.2 ], null, $slot ) );
+		$this->assertNull( NineSet::zoom( 2400, 2400, null, null, $slot ) );
+	}
+
+	/**
+	 * What the frame shows, as parts of the photo: left, top, right, bottom.
+	 *
+	 * @param array{0:float,1:float,2:float} $at NineSet::zoom().
+	 * @return float[]
+	 */
+	private static function seen( int $width, int $height, array $at ): array {
+		$side = min( $width, $height ) / $at[2];
+		$left = $at[0] / 100 * ( $width - $side ) / $width;
+		$top  = $at[1] / 100 * ( $height - $side ) / $height;
+		return [ $left, $top, $left + $side / $width, $top + $side / $height ];
+	}
+
+	public function test_a_close_picture_shows_all_of_it_in_the_middle(): void {
+		$slot = [ 'w' => 1000, 'h' => 1000 ];
+		foreach ( [
+			'đôi bông tai nằm ngang'  => [ 2400, 2400, [ 0.32, 0.5, 0.1 ], [ 0.22, 0.38, 0.72, 0.62 ] ],
+			'món hàng nằm lệch trái'  => [ 2400, 2400, [ 0.3, 0.5, 0.1 ], [ 0.12, 0.35, 0.5, 0.65 ] ],
+			'ảnh đứng, vật ở phía trên' => [ 1600, 2400, [ 0.5, 0.3, 0.15 ], [ 0.3, 0.18, 0.7, 0.44 ] ],
+			'chỉ biết khung'          => [ 2400, 1800, null, [ 0.4, 0.4, 0.6, 0.65 ] ],
+		] as $what => [ $width, $height, $spot, $box ] ) {
+			$at = NineSet::zoom( $width, $height, $spot, $box, $slot );
+			$this->assertNotNull( $at, $what );
+			$seen = self::seen( $width, $height, $at );
+			$this->assertTrue( $seen[0] <= $box[0] && $seen[1] <= $box[1] && $seen[2] >= $box[2] && $seen[3] >= $box[3], $what . ': thấy trọn' );
+			foreach ( [ 0, 1 ] as $axis ) {
+				$this->assertEqualsWithDelta( ( $box[ $axis ] + $box[ $axis + 2 ] ) / 2, ( $seen[ $axis ] + $seen[ $axis + 2 ] ) / 2, NineSet::OFF * ( $seen[ $axis + 2 ] - $seen[ $axis ] ) + 0.001, $what . ': nằm giữa' );
+			}
+		}
+		$this->assertNull( NineSet::zoom( 2400, 2400, [ 0.07, 0.5, 0.1 ], [ 0.0, 0.42, 0.15, 0.58 ], $slot ), 'Sát mép ảnh thì không căn giữa được, nên không làm.' );
+		$this->assertNull( NineSet::zoom( 2400, 2400, [ 0.5, 0.5, 0.1 ], [ 0.05, 0.1, 0.95, 0.9 ], $slot ), 'Món hàng đã đầy ảnh.' );
+		$this->assertNull( NineSet::zoom( 2400, 2400, [ 0.5, 0.5, 0.04 ], null, $slot ), 'Viên đá quá nhỏ, phóng hết cỡ vẫn không rõ.' );
+	}
+
+	public function test_one_earring_is_not_a_pair(): void {
+		$this->assertTrue( NineSet::both( [ 0.32, 0.5, 0.1 ], [ 0.22, 0.38, 0.72, 0.62 ] ) );
+		$this->assertFalse( NineSet::both( [ 0.32, 0.5, 0.2 ], [ 0.2, 0.38, 0.44, 0.62 ] ), 'Khung chỉ ôm một viên.' );
+		$this->assertFalse( NineSet::both( [ 0.32, 0.5, 0.1 ], null ) );
+		$this->assertTrue( NineSet::both( null, [ 0.22, 0.38, 0.72, 0.62 ] ) );
 	}
 
 	public function test_the_page_says_what_is_missing(): void {
@@ -163,7 +205,7 @@ final class NineSetTest extends TestCase {
 		$GLOBALS['opl_test_files'][7] = [ '/a/nhan.jpg' ];
 		$this->assertSame( [ 'item', 'other' ], [ PhotoRole::of( 7, true ), PhotoRole::of( 7, false ) ] );
 		PhotoRole::learn( 7, 'worn', [ 0.5, 0.4, 0.1 ] );
-		$this->assertSame( [ 'role' => 'worn', 'spot' => [ 0.5, 0.4, 0.1 ], 'by' => 'ai' ], PhotoRole::saved( 7 ) );
+		$this->assertSame( [ 'role' => 'worn', 'spot' => [ 0.5, 0.4, 0.1 ], 'box' => null, 'by' => 'ai', 'asked' => PhotoRole::ASKED ], PhotoRole::saved( 7 ) );
 		PhotoRole::set( 7, '' );
 		$this->assertSame( 'worn', PhotoRole::of( 7, true ), 'Để trống thì điều AI thấy vẫn còn.' );
 		PhotoRole::set( 7, 'set' );
@@ -172,5 +214,42 @@ final class NineSetTest extends TestCase {
 		$GLOBALS['opl_test_files'][7] = [ '/a/anh-khac.jpg' ];
 		$this->assertNull( PhotoRole::saved( 7 ), 'Tệp khác dưới cùng mã là ảnh khác.' );
 		$this->assertNull( PhotoRole::spot( [ 0.5, 1.2, 0.1 ] ) );
+		$this->assertSame( [ 0.0, 0.1, 1.0, 0.9 ], PhotoRole::box( [ -0.02, 0.1, 1.01, 0.9 ] ), 'Lố mép một chút thì kéo về mép.' );
+		$this->assertNull( PhotoRole::box( [ 0.5, 0.5, 0.4, 0.9 ] ) );
+	}
+
+	public function test_a_photo_is_looked_at_again_when_there_is_more_to_ask(): void {
+		$GLOBALS['opl_test_files'][8] = [ '/a/bong-tai.jpg' ];
+		$this->assertTrue( PhotoRole::unread( 8 ) );
+		update_post_meta( 8, PhotoRole::META, [ 'of' => 'bong-tai.jpg', 'role' => 'item', 'spot' => [ 0.3, 0.5, 0.1 ], 'by' => 'me' ] );
+		$this->assertTrue( PhotoRole::unread( 8 ), 'Bản cũ chưa hỏi khung ôm trọn món hàng.' );
+		PhotoRole::learn( 8, 'worn', [ 0.3, 0.5, 0.1 ], [ 0.2, 0.4, 0.7, 0.6 ] );
+		$this->assertSame( [ 'item', 'me', [ 0.2, 0.4, 0.7, 0.6 ] ], [ PhotoRole::saved( 8 )['role'], PhotoRole::saved( 8 )['by'], PhotoRole::saved( 8 )['box'] ], 'Điều chủ shop đã chọn vẫn giữ.' );
+		$this->assertFalse( PhotoRole::unread( 8 ) );
+		PhotoRole::passed_over( 8 );
+		$this->assertSame( [ 'item', [ 0.2, 0.4, 0.7, 0.6 ] ], [ PhotoRole::saved( 8 )['role'], PhotoRole::saved( 8 )['box'] ] );
+		$GLOBALS['opl_test_files'][9] = [ '/a/la.jpg' ];
+		PhotoRole::passed_over( 9 );
+		$this->assertSame( [ 'other', false ], [ PhotoRole::saved( 9 )['role'], PhotoRole::unread( 9 ) ], 'AI bỏ qua thì không hỏi mãi.' );
+	}
+
+	public function test_gift_and_care_are_drawn_for_each_line(): void {
+		$frames = new Frames();
+		foreach ( [
+			'moi'   => '-moi',
+			'da'    => '-the',
+			'ngoc'  => '-the',
+			'chung' => '',
+			''      => '',
+		] as $line => $file ) {
+			foreach ( [ Frames::GIFT, Frames::CARE ] as $kind ) {
+				$this->assertSame( $kind . $file . '.webp', basename( $frames->overlay( 'chin', $kind, $line ) ) );
+				$this->assertFileExists( $frames->overlay( 'chin', $kind, $line ) );
+				$this->assertFileExists( str_replace( '.webp', '-s.webp', $frames->overlay( 'chin', $kind, $line ) ) );
+				$this->assertSame( $frames->kind( 'chin', $kind )['texts'], $frames->kind( 'chin', $kind, $line )['texts'] );
+			}
+		}
+		$this->assertNotSame( $frames->kind( 'chin', Frames::CARE )['photos'], $frames->kind( 'chin', Frames::CARE, 'moi' )['photos'], 'Có giấy GRA thì ảnh tròn nhỏ lại.' );
+		$this->assertSame( $frames->kind( 'vong', Frames::COVER ), $frames->kind( 'vong', Frames::COVER, 'moi' ) );
 	}
 }

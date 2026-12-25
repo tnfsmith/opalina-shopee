@@ -77,9 +77,16 @@ final class PhotoReaderTest extends TestCase {
 		unlink( $file );
 	}
 
+	public function test_the_ai_is_asked_for_both_earrings(): void {
+		$this->assertStringContainsString( 'cả hai chiếc', PhotoReader::question( 'Bông Tai Nụ Garnet 5 Li', 2 ) );
+		$this->assertStringNotContainsString( 'cả hai chiếc', PhotoReader::question( 'Nhẫn Garnet 7 Li', 2 ) );
+	}
+
 	public function test_only_a_usable_answer_counts(): void {
-		$this->assertSame( [ 1 => [ 'set', [ 0.5, 0.5, 0.2 ] ] ], PhotoReader::answers( '{"anh":[{"so":9,"loai":"item"},{"so":2,"loai":"set","da":[0.5,0.5,0.2]},{"so":1,"loai":"nhẫn"}]}', 2 ) );
-		$this->assertSame( [ [ 'item', null ] ], PhotoReader::answers( '{"anh":[{"so":1,"loai":"item","da":[120,40,10]}]}', 1 ), 'Vị trí ngoài ảnh thì bỏ.' );
+		$this->assertSame( [ 1 => [ 'set', [ 0.5, 0.5, 0.2 ], null ] ], PhotoReader::answers( '{"anh":[{"so":9,"loai":"item"},{"so":2,"loai":"set","da":[0.5,0.5,0.2]},{"so":1,"loai":"nhẫn"}]}', 2 ) );
+		$this->assertSame( [ [ 'item', null, null ] ], PhotoReader::answers( '{"anh":[{"so":1,"loai":"item","da":[120,40,10]}]}', 1 ), 'Vị trí ngoài ảnh thì bỏ.' );
+		$this->assertSame( [ [ 'item', [ 0.3, 0.5, 0.1 ], [ 0.2, 0.4, 0.7, 0.6 ] ] ], PhotoReader::answers( '{"anh":[{"so":1,"loai":"item","da":[30,50,10],"khung":[20,40,70,60]}]}', 1 ) );
+		$this->assertSame( [ [ 'item', [ 0.3, 0.5, 0.1 ], null ] ], PhotoReader::answers( '{"anh":[{"so":1,"loai":"item","da":[30,50,10],"khung":[50,40,70,60]}]}', 1 ), 'Viên đá không nằm trong khung thì không tin khung.' );
 		foreach ( [ '{"anh":[]}', '{}', 'xin lỗi' ] as $answer ) {
 			try {
 				PhotoReader::answers( $answer, 2 );

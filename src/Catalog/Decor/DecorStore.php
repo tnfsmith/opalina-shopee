@@ -190,7 +190,8 @@ final class DecorStore {
 	 */
 	public static function compose( array $spec ): string {
 		$frames = new Frames( ( new DecorConfig() )->own() );
-		$frame  = $frames->kind( (string) $spec['style'], (string) $spec['kind'] );
+		$line   = (string) ( $spec['for'] ?? '' );
+		$frame  = $frames->kind( (string) $spec['style'], (string) $spec['kind'], $line );
 		if ( ! $frame ) {
 			throw new SyncException( 'mẫu trang trí này không còn. Chọn mẫu khác rồi đổi lại.' );
 		}
@@ -200,7 +201,7 @@ final class DecorStore {
 		foreach ( $spec['sources'] as $i => $id ) {
 			$photos[] = array_merge( [ isset( $spec['cut'][ $i ] ) ? $cuts->bytes( (int) $id, (string) $spec['cut'][ $i ] ) : self::bytes( (int) $id ) ], DecorPlan::focus( $spec['focus'][ $i ] ?? [] ), array_filter( [ $spec['white'][ $i ] ?? null ] ) );
 		}
-		return Composer::draw( $frame, $frames->overlay( (string) $spec['style'], (string) $spec['kind'] ), $frames->icons( (string) $spec['style'] ), $photos, $spec['texts'], $spec['icons'] );
+		return Composer::draw( $frame, $frames->overlay( (string) $spec['style'], (string) $spec['kind'], $line ), $frames->icons( (string) $spec['style'] ), $photos, $spec['texts'], $spec['icons'] );
 	}
 
 	/**

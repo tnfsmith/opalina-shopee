@@ -188,7 +188,7 @@ final class DecorCuts {
 	}
 
 	private static function unread( int $photo ): bool {
-		return ! PhotoRole::saved( $photo );
+		return PhotoRole::unread( $photo );
 	}
 
 	/** The connection to Canva: how to make the app, its keys, and whether new photos go there by themselves. */

@@ -465,12 +465,12 @@ final class DecorRows {
 	 * @param array<int,array{0:float,1:float,2:float}> $focus   Photo => centre and zoom.
 	 * @param string[]                                      $banner  Words of a banner.
 	 * @param array<string,string>                          $more    Words only this picture has.
-	 * @return array{key:string,style:string,kind:string,sources:int[],focus:array<int,array{0:float,1:float,2:float}>,texts:array<string,string>,icons:string[],white?:array<int,array<int,float|int>>,cut?:array<int,string>}
-	 *         By their place in sources: white = whole() of the photos that are shown whole, cut = hash of the cut-out that is
-	 *         used instead of the photo.
+	 * @return array{key:string,style:string,kind:string,sources:int[],focus:array<int,array{0:float,1:float,2:float}>,texts:array<string,string>,icons:string[],for?:string,white?:array<int,array<int,float|int>>,cut?:array<int,string>}
+	 *         for = line whose own drawing is used. By their place in sources: white = whole() of the photos that are shown
+	 *         whole, cut = hash of the cut-out that is used instead of the photo.
 	 */
 	public function spec( string $style, string $kind, array $sources, array $focus, string $line, string $name, array $banner = [], array $more = [] ): array {
-		$frame             = (array) $this->frames->kind( $style, $kind );
+		$frame             = (array) $this->frames->kind( $style, $kind, $line );
 		$lines             = $this->config->lines()[ $line ] ?? [];
 		[ $texts, $icons ] = DecorPlan::words( $frame, Frames::CARE === $kind ? NineSet::promises( $lines ) : $lines, $name, $banner, $more );
 		$spec              = [
@@ -486,6 +486,7 @@ final class DecorRows {
 			'texts'   => $texts,
 			'icons'   => $icons,
 		];
+		$spec             += isset( $frame['for'][ $line ] ) ? [ 'for' => $line ] : [];
 		$spec             += $this->on_white( $style, $kind, $spec['sources'], ! empty( $frame['white'] ) );
 		$files             = [];
 		foreach ( $spec['sources'] as $i => $id ) {
@@ -566,7 +567,7 @@ final class DecorRows {
 
 	/**
 	 * Which part of which photo shows the stone from nearby: what the owner chose, or the first photo of the product alone,
-	 * then worn, in which somebody found the stone.
+	 * then worn, in which somebody found the stone and that has room to show it in the middle.
 	 *
 	 * @param array<string,mixed> $row    One of all().
 	 * @param int[]               $photos Photos that may be used.
@@ -578,11 +579,16 @@ final class DecorRows {
 			return $chosen['photo'] > 0 ? $chosen : null;
 		}
 		$slot = $this->frames->kind( $style, Frames::CLOSE )['photos'][0] ?? null;
+		$pair = NineSet::EARRING === NineSet::type( $row['products'][0]['name'] );
 		foreach ( $slot ? [ PhotoRole::ITEM, PhotoRole::WORN ] : [] as $role ) {
 			foreach ( $photos as $photo ) {
-				$spot = $role === $this->role( $photo ) && ! CutStore::worded( $photo ) ? ( PhotoRole::saved( $photo )['spot'] ?? null ) : null;
-				$meta = $spot ? wp_get_attachment_metadata( $photo ) : [];
-				$at   = $spot ? NineSet::zoom( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ), $spot, $slot ) : null;
+				$known = $role === $this->role( $photo ) && ! CutStore::worded( $photo ) ? PhotoRole::saved( $photo ) : null;
+				if ( ! $known || ( $pair && PhotoRole::ITEM === $role && ! NineSet::both( $known['spot'], $known['box'] ) ) ) {
+					continue; // Bông tai chưa biết chắc thấy đủ đôi thì không làm: thiếu tấm này còn hơn mất một chiếc.
+				}
+				$meta = wp_get_attachment_metadata( $photo );
+				$at   = NineSet::zoom( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ), $known['spot'], $known['box'], $slot );
+				$at   = $at || $pair || ! $known['box'] ? $at : NineSet::zoom( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ), $known['spot'], null, $slot );
 				if ( $at ) {
 					return [
 						'photo' => $photo,

@@ -51,6 +51,19 @@ final class NineSet {
 	/** Viên đá chiếm chừng này bề ngang của ảnh cận cảnh. */
 	const STONE = 0.42;
 
+	/** Chừa quanh món hàng mỗi bên chừng này phần bề ngang của nó. Sát mép ảnh thì chịu mức nhỏ hơn. */
+	const AIR       = 0.14;
+	const LEAST_AIR = 0.05;
+
+	/** Tâm món hàng được lệch khỏi tâm ảnh cận cảnh tối đa chừng này phần của khung. */
+	const OFF = 0.06;
+
+	/** Chỉ biết chỗ viên đá mà nó chiếm ít hơn chừng này của ảnh cận cảnh thì ảnh chủ yếu là nền. */
+	const LEAST_STONE = 0.17;
+
+	/** Khung ôm cả hai chiếc bông tai phải rộng hơn viên đá chừng này lần. */
+	const PAIR = 1.7;
+
 	/** Cắt nhỏ hơn mức này (px của ảnh gốc) thì ảnh cận cảnh bị vỡ. */
 	const LEAST_CROP = 800;
 
@@ -295,27 +308,49 @@ final class NineSet {
 	}
 
 	/**
-	 * How the frame has to look at a photo so that the stone fills a good part of it.
+	 * How the frame has to look at a photo from nearby: all of what has to be seen, in the middle, with some air around it.
 	 *
-	 * @param int                               $width  Of the photo, px.
-	 * @param int                               $height Of the photo, px.
-	 * @param array{0:float,1:float,2:float} $spot   Middle of the stone and its width, 0 to 1 of the photo.
-	 * @param array{w:int,h:int}                $slot   Place of the photo in the frame.
+	 * @param int                                              $width  Of the photo, px.
+	 * @param int                                              $height Of the photo, px.
+	 * @param array{0:float,1:float,2:float}|null           $spot   Middle of the stone and its width, 0 to 1 of the photo.
+	 * @param array{0:float,1:float,2:float,3:float}|null $box    Left, top, right and bottom of what has to stay in sight, null = the stone only.
+	 * @param array{w:int,h:int}                               $slot   Place of the photo in the frame.
 	 * @return array{0:float,1:float,2:float}|null DecorPlan::focus(), null = there is not enough to see.
 	 */
-	public static function zoom( int $width, int $height, array $spot, array $slot ): ?array {
-		if ( $width < 1 || $height < 1 || $spot[2] <= 0 ) {
+	public static function zoom( int $width, int $height, ?array $spot, ?array $box, array $slot ): ?array {
+		if ( $width < 1 || $height < 1 || ( ! $spot && ! $box ) ) {
 			return null;
 		}
-		$whole = max( $slot['w'] / $width, $slot['h'] / $height ); // Phóng 1 lần: ảnh vừa phủ kín khung.
-		$shown = $slot['w'] / $whole; // Bề ngang nhìn thấy khi phóng 1 lần, px của ảnh.
-		$zoom  = min( DecorPlan::MAX_ZOOM, self::STONE * $shown / ( $spot[2] * $width ), $shown / self::LEAST_CROP );
-		if ( $zoom < self::LEAST_ZOOM ) {
+		$shape = $slot['h'] / $slot['w'];
+		$shown = min( $width, $height / $shape ); // Bề ngang nhìn thấy khi phóng 1 lần (ảnh vừa phủ kín khung), px của ảnh.
+		$mid   = $box ? [ ( $box[0] + $box[2] ) / 2 * $width, ( $box[1] + $box[3] ) / 2 * $height ] : [ $spot[0] * $width, $spot[1] * $height ];
+		$whole = $box ? max( ( $box[2] - $box[0] ) * $width, ( $box[3] - $box[1] ) * $height / $shape ) : $spot[2] * $width;
+		$least = max( self::LEAST_CROP, $shown / DecorPlan::MAX_ZOOM, $whole * ( 1 + 2 * self::LEAST_AIR ) );
+		$seen  = max( $least, $whole * ( 1 + 2 * self::AIR ), $spot ? $spot[2] * $width / self::STONE : 0 );
+		$level = 2 * min( $mid[0], $width - $mid[0], $mid[1] / $shape, ( $height - $mid[1] ) / $shape ); // Rộng hơn mức này thì chạm mép ảnh, món hàng bị lệch.
+		$seen  = min( $seen, max( $least, min( $level, $shown / self::LEAST_ZOOM ) ) );
+		if ( $seen > $shown / self::LEAST_ZOOM || ( ! $box && $whole < self::LEAST_STONE * $seen ) ) {
 			return null;
 		}
-		$at = static function ( float $middle, float $full, float $seen ): float {
-			return $full - $seen < 1 ? 50.0 : 100 * max( 0.0, min( 1.0, ( $middle * $full - $seen / 2 ) / ( $full - $seen ) ) );
-		};
-		return DecorPlan::focus( [ $at( $spot[0], $width, $shown / $zoom ), $at( $spot[1], $height, $slot['h'] / $whole / $zoom ), $zoom ] );
+		$at    = [];
+		$sizes = [ [ $width, $seen ], [ $height, $seen * $shape ] ];
+		foreach ( $sizes as $i => [ $full, $part ] ) {
+			$from = max( 0.0, min( $full - $part, $mid[ $i ] - $part / 2 ) );
+			if ( abs( $from + $part / 2 - $mid[ $i ] ) > self::OFF * $part ) {
+				return null;
+			}
+			$at[] = $full - $part < 1 ? 50.0 : 100 * $from / ( $full - $part );
+		}
+		return DecorPlan::focus( [ $at[0], $at[1], $shown / $seen ] );
+	}
+
+	/**
+	 * Does this photo show both of a pair? One of them alone, or cut in half, is not what the customer gets.
+	 *
+	 * @param array{0:float,1:float,2:float}|null           $spot Middle of the stone and its width, 0 to 1 of the photo.
+	 * @param array{0:float,1:float,2:float,3:float}|null $box  What has to stay in sight.
+	 */
+	public static function both( ?array $spot, ?array $box ): bool {
+		return $box && ( ! $spot || max( $box[2] - $box[0], $box[3] - $box[1] ) > self::PAIR * $spot[2] );
 	}
 }

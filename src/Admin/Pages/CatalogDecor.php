@@ -248,7 +248,7 @@ final class CatalogDecor {
 	 * @param array<string,mixed> $spec DecorRows::spec().
 	 */
 	private function preview( array $spec, string $size = 'medium' ): string {
-		$frame  = $this->decor->frames->kind( $spec['style'], $spec['kind'] );
+		$frame  = $this->decor->frames->kind( $spec['style'], $spec['kind'], $spec['for'] ?? '' );
 		$photos = [];
 		foreach ( $spec['sources'] as $i => $id ) {
 			$photos[] = array_merge( [ $id, isset( $spec['cut'][ $i ] ) ? $this->decor->cuts->link( $id, true ) : (string) wp_get_attachment_image_url( $id, $size ) ], $spec['focus'][ $i ], array_filter( [ $spec['white'][ $i ] ?? null ] ) );
@@ -256,6 +256,7 @@ final class CatalogDecor {
 		$data = [
 			's' => $spec['style'],
 			'k' => $spec['kind'],
+			'l' => $spec['for'] ?? '',
 			'p' => $photos,
 			't' => (object) $spec['texts'],
 			'i' => $spec['icons'],
