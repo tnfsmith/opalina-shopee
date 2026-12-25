@@ -551,9 +551,14 @@ opl_smoke_is( 'lua', ( new DecorRows( 1, $plugin->settings() ) )->one( 2004 )['u
 
 /* Sản phẩm website chưa có bài Shopee: đổi được trên website, không đụng tới Shopee. */
 
-$twin = opl_smoke_picture( 'lan-hai-scaled.jpeg', 1100 ); // Tấm đầu được tải lên hai lần và website nén mỗi lần một khác, như album thật.
-file_put_contents( dirname( get_attached_file( $twin ) ) . '/lan-hai.png', opl_smoke_photo( 'mai1.png', 1100 ) );
-wp_update_attachment_metadata( $twin, [ 'original_image' => 'lan-hai.png' ] + wp_get_attachment_metadata( $twin ) );
+$twin = opl_smoke_picture( 'lan-hai.png', 1100 ); // Tấm đầu được tải lên hai lần và website nén mỗi lần một khác, như album thật.
+$first = get_attached_file( $twin );
+$used  = dirname( $first ) . '/lan-hai-scaled.jpeg';
+file_put_contents( $first, opl_smoke_photo( 'mai1.png', 1100 ) );
+file_put_contents( $used, opl_smoke_photo( 'mai1.png', 1100, 0, 'jpeg' ) );
+update_attached_file( $twin, $used );
+wp_update_attachment_metadata( $twin, [ 'original_image' => basename( $first ), 'file' => _wp_relative_upload_path( $used ) ] + wp_get_attachment_metadata( $twin ) );
+opl_smoke_is( [ $first, false ], [ wp_get_original_image_path( $twin ), md5_file( $first ) === md5_file( $used ) ], 'Ảnh giả có tệp gốc và bản nén như WordPress làm' );
 $solo = new WC_Product_Simple();
 $solo->set_props( [ 'name' => 'Mặt Dây Bạc Hoa Mai', 'sku' => 'DECO-SOLO', 'regular_price' => '400000', 'description' => 'Mặt dây bạc S925.', 'image_id' => opl_smoke_picture( 'mai1.png', 1100 ), 'gallery_image_ids' => [ opl_smoke_picture( 'mai2.png', 1100 ), $twin, opl_smoke_picture( 'mai3.png', 1100 ) ] ] );
 $solo_id = $solo->save();
