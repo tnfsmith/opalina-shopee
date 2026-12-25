@@ -799,9 +799,10 @@ $nine = [ "cover $front", "view $worn", "close $front", "angles $front,$side,$wo
 opl_smoke_is( $nine, $kinds(), 'Đủ chín ảnh, mỗi ảnh một việc' );
 $html = html_entity_decode( opl_smoke_page( $page, $sheet ) );
 opl_smoke_is( false, strpos( $html, 'Các ô đang bỏ trống' ), 'Đủ rồi thì không còn nhắc thiếu' );
-foreach ( [ 'Đeo thật trên tay', 'Cận cảnh viên đá', 'Phối cùng bộ', 'Moissanite Trắng', 'AI nhận: Người thật đang đeo' ] as $text ) {
-	opl_smoke_has( $text, $html, 'Chữ trên ảnh lấy từ dữ liệu thật: ' . $text );
+foreach ( [ 'Đeo thật trên tay', 'Cận cảnh viên đá', 'Phối cùng bộ', 'Moissanite Trắng' ] as $text ) {
+	opl_smoke_has( trim( (string) wp_json_encode( $text ), '"' ), $html, 'Chữ trên ảnh xem trước: ' . $text );
 }
+opl_smoke_has( 'AI nhận: Người thật đang đeo', $html, 'Trang nói AI nhận ảnh là gì' );
 
 $plain = opl_smoke_gallery( $ring9 );
 opl_smoke_post( 'decor_apply', $chin + [ 'go' => 'rows', 'rows' => [ (string) $ring9 ] ] );
