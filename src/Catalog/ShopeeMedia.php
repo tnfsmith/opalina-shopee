@@ -173,4 +173,22 @@ final class ShopeeMedia {
 		}
 		return $id;
 	}
+
+	/**
+	 * The same for a picture this plugin made and packed itself: Imagify, where a website has it, would pack it a second time
+	 * and blur the stones.
+	 *
+	 * @throws SyncException When the media library does not take it.
+	 */
+	public static function store_as_is( string $tmp, string $name, int $product_id, string $title, string $why ): int {
+		$no = static function (): bool {
+			return false;
+		};
+		add_filter( 'imagify_auto_optimize_attachment', $no, PHP_INT_MAX );
+		try {
+			return self::store( $tmp, $name, $product_id, $title, $why );
+		} finally {
+			remove_filter( 'imagify_auto_optimize_attachment', $no, PHP_INT_MAX );
+		}
+	}
 }

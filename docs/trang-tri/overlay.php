@@ -29,6 +29,6 @@ foreach(array_slice($argv,2) as $name){
 	foreach(json_decode(file_get_contents($in.$name.'.json'),true) as [$s,$k,$f,$x,$y,$w,$h]) $by["$s/$k"][$f]=[$x,$y,$w,$h];
 	foreach($by as $key=>$b){
 		[$x,$y,$w,$h]=$b['f']; $o=alpha($im,$x,$y,$b['0'][0],$b['0'][1],$w,$h);
-		save($o,"$out/$key.webp",in_array(basename($key),['gift','care'],true)?90:IMG_WEBP_LOSSLESS); /* hai khung có ảnh chụp túi, thẻ: nén nhẹ cho gọn */ save($o,"$out/$key-s.webp",80,480);
+		save($o,"$out/$key.webp",['gift'=>96,'care'=>90][basename($key)]??IMG_WEBP_LOSSLESS); /* hai khung có ảnh chụp hộp, túi, thẻ: nén nhẹ cho gọn */ save($o,"$out/$key-s.webp",80,480);
 	}
 }

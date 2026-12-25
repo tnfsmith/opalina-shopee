@@ -438,8 +438,10 @@ final class Scheduler {
 				if ( function_exists( 'set_time_limit' ) ) {
 					set_time_limit( 300 ); // AI nhìn ảnh có thể mất hơn một phút.
 				}
-				$this->pause = PhotoJob::REST;
-				return ( new PhotoJob( new DecorRows( $ctx->shop_id, $this->plugin->settings() ), new CanvaConfig(), $this->plugin->ai(), $this->plugin->logger() ) )->run( $this->plugin->lock(), $deadline );
+				$photos      = new PhotoJob( new DecorRows( $ctx->shop_id, $this->plugin->settings() ), new CanvaConfig(), $this->plugin->ai(), $this->plugin->logger() );
+				$done        = $photos->run( $this->plugin->lock(), $deadline );
+				$this->pause = $photos->pause();
+				return $done;
 			case self::H_ADS:
 				$ads         = new AdsSync( $ctx, $this->plugin->settings() );
 				$done        = $ads->run( $deadline );

@@ -30,6 +30,7 @@ final class CanvaClient {
 		'no_foreground_found'          => 'không tìm thấy món hàng nào trong ảnh để tách.',
 		'quota_exceeded'               => 'đã dùng hết lượt AI của tài khoản Canva trong tháng này.',
 		'credit_quota_exceeded'        => 'đã dùng hết lượt AI của tài khoản Canva trong tháng này.',
+		'app_credit_quota_exceeded'    => 'ứng dụng Canva đã hết lượt trả tiền riêng.',
 		'missing_scope'                => 'ứng dụng chưa bật quyền asset:read và asset:write. Bật ở trang Scopes của ứng dụng Canva rồi nối lại.',
 		'invalid_scope'                => 'ứng dụng chưa bật quyền asset:read và asset:write. Bật ở trang Scopes của ứng dụng Canva rồi nối lại.',
 		'invalid_client'               => 'Client ID hoặc Client secret không đúng.',
@@ -42,6 +43,9 @@ final class CanvaClient {
 		'import_failed'                => 'không đọc được ảnh gửi lên.',
 		'no_foreground_image_provided' => 'không tìm thấy món hàng nào trong ảnh để tách.',
 	];
+
+	/** Hết lượt: Canva có khi trả mã 429 như lúc gọi quá nhanh, nhưng thử lại ngay cũng vô ích. */
+	const SPENT = [ 'quota_exceeded', 'credit_quota_exceeded', 'app_credit_quota_exceeded' ];
 
 	/** Lỗi do chính tấm ảnh, gửi lại cũng vậy. */
 	const PHOTO_PROBLEMS = [ 'no_foreground_found', 'no_foreground_image_provided', 'unsupported_asset_type', 'file_too_big', 'import_failed' ];
@@ -245,7 +249,7 @@ final class CanvaClient {
 	/** @param mixed $error Error with a code. */
 	private static function refusal( int $status, $error ): SyncException {
 		$message = 'Canva: ' . self::problem( $status, $error );
-		return in_array( self::code( $error ), self::PHOTO_PROBLEMS, true ) ? new PhotoException( $message ) : new SyncException( $message, 429 === $status || $status >= 500 );
+		return in_array( self::code( $error ), self::PHOTO_PROBLEMS, true ) ? new PhotoException( $message ) : new SyncException( $message, ( 429 === $status || $status >= 500 ) && ! in_array( self::code( $error ), self::SPENT, true ) );
 	}
 
 	/**

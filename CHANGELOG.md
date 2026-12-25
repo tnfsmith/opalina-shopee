@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.37.0] – chờ phát hành
+
+### Changed
+
+- **Ảnh gói quà vẽ lại.** Hộp nhung đang mở, bên trong là nhẫn ngọc trai thật của Opalina, chiếm nửa bên phải ảnh. Giỏ xách, túi đỏ, hộp gắn nơ, hai hộp nhung, thẻ bảo hành và thiệp cảm ơn dọn gọn sang trái. Ảnh có dòng nhỏ ghi rõ nhẫn trong hộp là ảnh minh họa cách gói.
+- **Ảnh chụp trong hộp của chính món hàng thành một ảnh riêng**, đứng ngay sau ảnh gói quà khi còn chỗ. Trước đây ảnh đó bị thu nhỏ vào một góc của ảnh gói quà.
+- **Bỏ mức 20 ảnh mỗi ngày khi tách nền bằng Canva.** Mức này do plugin tự đặt. Nay plugin tách liên tục, mỗi lượt cách nhau 10 giây, tới khi Canva báo hết lượt AI của tháng. Canva báo bận thì plugin chờ 5 phút rồi làm tiếp.
+- Kho R2 chỉ ghép lại ảnh gói quà sau khi cập nhật. Các ảnh khác giữ nguyên.
+
+### Fixed
+
+- **Hết lượt AI của Canva không còn bị hiểu nhầm là Canva đang bận.** Plugin dừng tới hôm sau và ghi rõ lý do ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền**.
+- **Imagify không nén thêm ảnh trang trí và ảnh tách nền nữa.** Ảnh lên website giữ đúng chất lượng lúc ghép. Ảnh khác của website vẫn được Imagify nén như cũ.
+- **Shopee Sync → Ghép 2 sàn → tab Ảnh và bài đăng:** hàng Website hiện đủ ảnh. Trước đây hàng này thiếu các ảnh thiết kế như thông số, bảng size, bảo hành.
+
 ## [0.36.0] – beta
 
 ### Added

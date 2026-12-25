@@ -188,10 +188,11 @@ final class CatalogContent {
 		}
 		echo $shopee['images'] ? '' : '<li class="opl-strip__none">chưa có ảnh</li>';
 		echo '</ol></div><div class="opl-strip"><span class="opl-strip__side">Website</span><ol>';
-		$images = ContentSync::attachments( $products );
+		$images = array_values( array_unique( array_merge( [], ...array_column( $products, 'images' ) ) ) );
+		$extras = array_merge( [], ...array_column( $products, 'extras' ) ); // Ảnh ghép thêm của bộ trang trí: có trên trang, nhưng bên kia không cần có tấm giống hệt.
 		$frames = array_intersect_key( $pairs, array_flip( $framed ) );
 		foreach ( array_slice( $images, 0, 12 ) as $id ) {
-			self::cell( (string) wp_get_attachment_image_url( $id, 'thumbnail' ), (string) wp_get_attachment_image_url( $id, 'full' ), in_array( $id, $pairs, true ) ? '' : 'Shopee chưa có ảnh này', in_array( $id, $frames, true ) );
+			self::cell( (string) wp_get_attachment_image_url( $id, 'thumbnail' ), (string) wp_get_attachment_image_url( $id, 'full' ), in_array( $id, $pairs, true ) || in_array( $id, $extras, true ) ? '' : 'Shopee chưa có ảnh này', in_array( $id, $frames, true ) );
 		}
 		if ( count( $images ) > 12 ) {
 			echo '<li class="opl-strip__none">+' . (int) ( count( $images ) - 12 ) . '</li>';

@@ -12,13 +12,12 @@ float ext(float d,float h,float r){ vec2 w=vec2(d+r,h+r); return min(max(w.x,w.y
 float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
 float ell(vec2 p,vec2 r){ float f=length(p/r),g=length(p/(r*r)); return f*(f-1.)/max(g,1e-4); }
 /* vị trí từng món (cm) */
-vec3 toFelt(vec3 p){ p-=vec3(-7.6,0,-6.5); p.xz=R(-.30)*p.xz; return p; }
-vec3 toRed(vec3 p){ p-=vec3(15.2,0,-3.4); p.xz=R(.36)*p.xz; return p; }
-vec3 toLong(vec3 p){ p-=vec3(-11.0,0,7.6); p.xz=R(-.20)*p.xz; return p; }
-vec3 toSq(vec3 p){ p-=vec3(5.4,0,7.2); p.xz=R(.16)*p.xz; return p; }
-vec3 toRing(vec3 p){ p-=vec3(-2.0,0,11.6); p.xz=R(-.30)*p.xz; return p; }
-vec3 toGift(vec3 p){ p-=vec3(15.0,0,8.6); p.xz=R(.34)*p.xz; return p; }
-const vec3 LONG=vec3(5.1,4.6,3.6), SQ=vec3(3.6,4.2,3.6), RING=vec3(2.85,5.,2.6);
+vec3 toFelt(vec3 p){ p-=vec3(-26.6,0,-10.2); p.xz=R(-.30)*p.xz; return p; }
+vec3 toRed(vec3 p){ p-=vec3(-26.0,0,15.2); p.xz=R(.36)*p.xz; return p; }
+vec3 toLong(vec3 p){ p-=vec3(-23.0,0,26.2); p.xz=R(-.20)*p.xz; return p; }
+vec3 toSq(vec3 p){ p-=vec3(-12.8,0,26.4); p.xz=R(.16)*p.xz; return p; }
+vec3 toGift(vec3 p){ p-=vec3(-13.8,0,15.2); p.xz=R(.34)*p.xz; return p; }
+const vec3 LONG=vec3(5.1,4.6,3.6), SQ=vec3(3.6,4.2,3.6);
 float zf(float y){ return mix(4.1,3.2,clamp(y/18.,0.,1.)); }
 float handle(vec3 p,float top,float lean){
   float ax=abs(p.x),y=p.y,s=smoothstep(16.6,20.2,y);
@@ -81,13 +80,13 @@ vec2 gift(vec3 p){
   vec3 q=p-vec3(KN.x,3.98,KN.y); c=min(c,(length(q/vec3(.46,.36,.42))-1.)*.3);
   return c<d?vec2(c,7.):vec2(d,6.);
 }
-vec3 toC1(vec3 p){ p-=vec3(5.5,0,-.4); p.xz=R(.12)*p.xz; p.yz=R(.20)*p.yz; return p-vec3(0,4.75,0); }
-vec3 toC2(vec3 p){ p-=vec3(6.4,.06,15.0); p.xz=R(.22)*p.xz; return vec3(p.x,-p.z,p.y); }
+vec3 toC1(vec3 p){ p-=vec3(-16.96,0,2.26); p.xz=R(.12)*p.xz; p.yz=R(.20)*p.yz; return p-vec3(0,4.75,0); }
+vec3 toC2(vec3 p){ p-=vec3(-17.2,.06,32.7); p.xz=R(.22)*p.xz; return vec3(p.x,-p.z,p.y); }
 float fold(vec2 q){ float a=q.x*.235+q.y*.15+1.3*sin(q.y*.085+.6)+.8*sin(q.x*.09-q.y*.05+1.); return .85*sin(a)+.30*sin(a*2.1+q.y*.07+1.7)+.07*sin(a*4.3-q.x*.11); }
 float back(vec3 p){
   if(p.y>3.&&p.z>-11.) return min(p.y-1.5,p.z+15.5)*.8;
   float w=p.z+19.-1.5*fold(vec2(p.x+p.y*.25,p.y))*smoothstep(-2.,14.,p.y);
-  float far=smoothstep(21.,33.,length((p.xz-vec2(1.,3.))*vec2(.95,1.)));
+  float far=smoothstep(26.,40.,length((p.xz-vec2(-14.,14.))*.92));
   float f=p.y-.55*far*(fold(vec2(p.z*1.1+4.,p.x*.8))+.55); return smin(w,f,9.)*.8;
 }
 vec2 U(vec2 a,vec2 b){ return a.x<b.x?a:b; }
@@ -96,7 +95,7 @@ vec2 map(vec3 p){
   r=U(r,vec2(felt(toFelt(p)),1.));
   vec3 q=toRed(p); r=U(r,vec2(red(q),4.));
   float g=box(q-vec3(0,12.2,0),vec3(3.4,3.7,3.9),0.); r=U(r,vec2(g>1.?g:min(rope(q,.03),rope(vec3(q.x+.2,q.y+.3,-q.z),-.05)),5.));
-  float v=min(vel(toLong(p),LONG,1.05),min(vel(toSq(p),SQ,1.),vel(toRing(p),RING,.95))); r=U(r,vec2(v,2.));
+  float v=min(vel(toLong(p),LONG,1.05),vel(toSq(p),SQ,1.)); r=U(r,vec2(v,2.));
   r=U(r,gift(toGift(p)));
   r=U(r,vec2(box(toC1(p),vec3(3.55,4.68,.03),.012),8.)); r=U(r,vec2(box(toC2(p),vec3(4.4,2.7,.03),.012),9.));
   return r;
@@ -127,9 +126,9 @@ void mat(float id,vec3 p,vec3 rd,inout vec3 n,out vec3 al,out float sp,out float
       if(gold){ float s=q.y*66.+q.x*18.; th=normalize(th+vec3(.05*cos(s),.24*cos(s),0.)+.26*(N(q*vec3(20.,34.,20.)).xyz-.5)); m=th; al=L(vec3(.63,.485,.265)); sp=.55; ro=.42; sc=L(vec3(.90,.72,.44)); }
       else { al*=mix(1.,.50,t.a); al*=mix(vec3(1),vec3(.42,.36,.30),t.r*.85); m=normalize(m+(n-n0)*.8); }
       m.xz=R(.30)*m.xz; n=normalize(m); } }
-  else if(id<2.5){ vec3 q=p; vec4 c=N(p*.55+11.),b=N(p*15.); al=L(vec3(.880,.800,.738)); float e=pow(nv,2.2); al*=.80+.26*c.x+.16*b.w; float k=(p.y-.54*(p.x<-5.?LONG.y:p.x<1.45?RING.y:SQ.y))/.04; al*=1.-.62*exp(-k*k); al=mix(al,min(al*1.38+.05,vec3(.93)),e); n=bump(n,p,13.,.16); sp=0.; }
+  else if(id<2.5){ vec3 q=p; vec4 c=N(p*.55+11.),b=N(p*15.); al=L(vec3(.880,.800,.738)); float e=pow(nv,2.2); al*=.80+.26*c.x+.16*b.w; float k=(p.y-.54*(p.x<-17.4?LONG.y:SQ.y))/.04; al*=1.-.62*exp(-k*k); al=mix(al,min(al*1.38+.05,vec3(.93)),e); n=bump(n,p,13.,.16); sp=0.; }
   else if(id<4.5){ vec3 q=toRed(p); al=L(vec3(.70,.075,.115)); vec4 b=N(q*12.); al*=.95+.10*b.w; vec3 ln=n; ln.xz=R(.36)*ln.xz; n=bump(n,q,14.,.05); sp=.035+.5*pow(nv,5.); ro=.42;
-    vec2 u=(q.xy-vec2(0,5.45))/1.95; if(ln.z>.8&&dot(u,u)<1.){ float e=length(u); al=min(L(textureLod(uStk,u*.5+.5,0.).rgb*vec3(1.03,1.02,.985)),vec3(.95)); if(e>.985) al*=.7; n=normalize(mix(n,p-p+vec3(sin(-.36+.72),0.,cos(.36)),.0)); sp=.05; ro=.25; } }
+    vec2 u=(q.xy-vec2(0,5.45))/1.95; if(ln.z>.8&&q.z>0.&&dot(u,u)<1.){ float e=length(u); al=min(L(textureLod(uStk,u*.5+.5,0.).rgb*vec3(1.03,1.02,.985)),vec3(.95)); if(e>.985) al*=.7; n=normalize(mix(n,p-p+vec3(sin(-.36+.72),0.,cos(.36)),.0)); sp=.05; ro=.25; } }
   else if(id<5.5){ al=L(vec3(.80,.10,.12)); n=bump(n,p,20.,.25); sp=.03; ro=.5; }
   else if(id<6.5){ vec3 q=toGift(p); float w=sin((q.x+q.z*.9+q.y)*44.+2.2*N(q*9.).x*4.)*.5+.5; vec4 c=N(q*3.),b=N(q*18.); float k=smoothstep(.2,.85,w*.45+.5*b.x+.30*(c.y-.5));
     al=mix(L(vec3(.62,.085,.20)),L(vec3(.80,.24,.36)),k); n=bump(n,q,16.,.16); sp=.10; ro=.34; sc=vec3(1.,.82,.86); }
@@ -147,7 +146,7 @@ void mat(float id,vec3 p,vec3 rd,inout vec3 n,out vec3 al,out float sp,out float
 void main(){
   sd=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u+1u; rnd(); rnd();
   vec2 uv=(gl_FragCoord.xy+vec2(rnd()+rnd(),rnd()+rnd())*.75-.75-.5*uRes)/uRes.x;
-  vec3 ta=vec3(1.2,13.2,0.),ro=ta+vec3(8.,39.,101.),f=normalize(ta-ro),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);
+  vec3 ta=vec3(-1.2,8.,0.),ro=ta+vec3(8.5,73.1,121.4),f=normalize(ta-ro),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);
   vec3 rd=normalize(f*1.98+r*uv.x+u*uv.y);
   { float fd=dot(vec3(0,8.,5.)-ro,f); vec3 fp=ro+rd*(fd/dot(rd,f)); float a=rnd()*2.*PI,q=sqrt(rnd())*.34; ro+=(r*cos(a)+u*sin(a))*q; rd=normalize(fp-ro); }
   vec3 T=vec3(1),C=vec3(0),pend=vec3(0),nro=ro,nrd=rd; bool sh=false,spec=true; int bn=0;

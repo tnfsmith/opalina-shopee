@@ -397,7 +397,7 @@ final class CutStore {
 		file_put_contents( $tmp, Picture::lighter( $bytes ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
 		$name  = pathinfo( self::name( $photo ), PATHINFO_FILENAME );
 		$title = get_the_title( $photo );
-		$id    = ShopeeMedia::store( $tmp, sanitize_file_name( $name . '-tach-nen.jpg' ), 0, '' !== $title ? $title . ' (tách nền)' : $name, 'không chép được ảnh' );
+		$id    = ShopeeMedia::store_as_is( $tmp, sanitize_file_name( $name . '-tach-nen.jpg' ), 0, '' !== $title ? $title . ' (tách nền)' : $name, 'không chép được ảnh' );
 		update_post_meta( $id, '_wp_attachment_image_alt', (string) get_post_meta( $photo, '_wp_attachment_image_alt', true ) );
 		update_post_meta( $photo, self::META, [ 'file' => $id ] + self::saved( $photo ) );
 		return $id;

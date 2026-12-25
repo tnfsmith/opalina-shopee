@@ -244,10 +244,7 @@ final class DecorRows {
 
 	/** In a set with a job for every picture, does this one show the cut-out? Elsewhere the style decides alone. */
 	private function shows_cut( string $style, string $kind, int $photo ): bool {
-		if ( ! $this->frames->nine( $style ) || in_array( $kind, Frames::ON_WHITE, true ) || CutStore::worded( $photo ) ) {
-			return true;
-		}
-		return Frames::GIFT === $kind && PhotoRole::BOX !== $this->role( $photo );
+		return ! $this->frames->nine( $style ) || in_array( $kind, Frames::ON_WHITE, true ) || CutStore::worded( $photo );
 	}
 
 	/** Does this style stand on a white page, so that a photo on white shows the product best? */
@@ -496,7 +493,7 @@ final class DecorRows {
 			// Trước 0.35.3 ảnh này ghép từ bản đã nén: đổi khóa để kho ghép lại từ tệp gốc. Ảnh đã tách nền không dùng tới tệp gốc.
 			$files[] = PictureLooks::stamp( $id ) . ( $this->found[ $id ] && ! isset( $spec['cut'][ $i ] ) ? ':' . $this->found[ $id ] : '' );
 		}
-		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style ), $files ] ) ) ] + $spec;
+		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style, $kind ), $files ] ) ) ] + $spec;
 	}
 
 	/**

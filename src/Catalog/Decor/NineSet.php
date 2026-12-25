@@ -86,7 +86,6 @@ final class NineSet {
 		};
 		$worn   = $of( PhotoRole::WORN );
 		$sets   = $of( PhotoRole::SET );
-		$boxes  = $of( PhotoRole::BOX );
 		$certs  = $of( PhotoRole::CERT );
 		$sides  = array_merge( [ $cover ], $of( PhotoRole::ITEM ), array_slice( $worn, 1 ), $of( PhotoRole::OTHER ) );
 		$sides  = 2 === count( $sides ) && $worn ? [ $sides[0], $sides[1], $worn[0] ] : array_slice( $sides, 0, 3 );
@@ -101,7 +100,7 @@ final class NineSet {
 			[ Frames::SPEC, Frames::SPEC, [ $cover ] ],
 			[ Frames::SIZE, Frames::SIZE, [ $cover ] ],
 			[ Frames::CHAIN, Frames::CHAIN, [ $cover ] ],
-			[ Frames::GIFT, Frames::GIFT, [ $boxes[0] ?? $cover ] ],
+			[ Frames::GIFT, Frames::GIFT, [ $cover ] ], // Tấm này vẽ sẵn, không bày ảnh nào của món hàng.
 			[ '', Frames::VIEW, [] ], // Chỗ của các ảnh chưa dùng: sau gói quà, để xếp lại lần nữa vẫn ra đúng thứ tự này.
 			[ Frames::CARE, Frames::CARE, [ $cover ] ],
 		];

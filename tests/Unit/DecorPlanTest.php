@@ -185,7 +185,7 @@ final class DecorPlanTest extends TestCase {
 			foreach ( $style['kinds'] as $kind => $frame ) {
 				$this->assertFileExists( $frames->overlay( $id, $kind ) );
 				$this->assertFileExists( str_replace( '.webp', '-s.webp', $frames->overlay( $id, $kind ) ) );
-				$this->assertCount( [ 'trio' => 3, 'angles' => 3, 'pair' => 2 ][ $kind ] ?? 1, $frame['photos'], $id . ' ' . $kind );
+				$this->assertCount( [ 'trio' => 3, 'angles' => 3, 'pair' => 2, 'gift' => 0 ][ $kind ] ?? 1, $frame['photos'], $id . ' ' . $kind );
 				foreach ( $frame['texts'] as $text ) {
 					$this->assertFileExists( Frames::font( $text['f'] ) );
 				}

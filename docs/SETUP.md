@@ -590,16 +590,18 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 3. Về **Đổi ảnh sản phẩm**, chọn mẫu **Bộ 9 Ảnh**, bấm **Chỉnh ảnh** ở sản phẩm muốn làm. Trang liệt kê ô nào đang thiếu và vì sao. AI nhận nhầm thì chọn lại loại ảnh ngay dưới ảnh đó.
 4. Ưng rồi thì đổi như các mẫu khác. Khôi phục cũng như các mẫu khác.
 
+Ảnh gói quà vẽ sẵn, giống nhau ở mọi sản phẩm. Sản phẩm có ảnh chụp trong hộp thì chọn loại ảnh **Trong hộp, gói quà** cho ảnh đó: nó thành một ảnh riêng, đứng sau ảnh gói quà khi còn chỗ (từ 0.37.0).
+
 **Nối Canva Pro để tách nền (từ 0.36.0):** làm một lần, khoảng 5 phút. Các bước và địa chỉ cần dán nằm sẵn ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền → Nối với Canva Pro**. Tóm tắt: tạo ứng dụng trên trang nhà phát triển của Canva, chọn **Anyone on Canva**, bật quyền Read và Write của dòng `asset`, dán địa chỉ quay về, rồi dán Client ID và Client secret vào plugin. Không gửi khóa qua chat hay email.
 
 | Muốn | Bấm |
 |---|---|
 | Tách nền vài ảnh | Đánh dấu ở nhóm **Chưa có ảnh tách nền**, **Tách nền bằng Canva** |
 | Dùng kết quả | Xem kỹ ở nhóm **Chờ duyệt**, đánh dấu, **Duyệt, dùng các ảnh đã đánh dấu** |
-| Sản phẩm mới tự được xử lý | Đánh dấu **Tự xử lý ảnh mới**, bấm **Lưu**. Vẫn phải duyệt. Tối đa 20 ảnh mỗi ngày |
+| Sản phẩm mới tự được xử lý | Đánh dấu **Tự xử lý ảnh mới**, bấm **Lưu**. Vẫn phải duyệt. Không giới hạn số ảnh mỗi ngày, chỉ dừng khi Canva báo hết lượt AI của tháng |
 | Thôi dùng Canva | **Ngắt kết nối**. Ảnh đã tách nền vẫn còn |
 
-Mỗi ảnh dùng một lượt AI của gói Canva Pro. Ảnh đã gửi nằm lại trong mục Tải lên của tài khoản Canva.
+Mỗi ảnh dùng một lượt AI của gói Canva Pro. Xem còn bao nhiêu lượt ở Canva → Cài đặt → Thanh toán. Ảnh đã gửi nằm lại trong mục Tải lên của tài khoản Canva.
 
 **Sản phẩm chưa có bài Shopee (từ 0.35.0):** ở **Đổi ảnh sản phẩm** chọn **Ghi vào: Chỉ website**. Bảng khi đó có mọi sản phẩm của website, kể cả sản phẩm đang bán chung trong một bài Shopee.
 

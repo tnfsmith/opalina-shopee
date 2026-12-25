@@ -725,8 +725,8 @@ $other = static function ( $short, $args, $url ) use ( $world, $ruby ) {
 		if ( 'Bearer vao-' . $world->tokens !== $args['headers']['Authorization'] ) {
 			return $answer( [ 'code' => 'invalid_access_token' ], 401 );
 		}
-		if ( 'revoked_access_token' === $world->fail ) {
-			return $answer( [ 'code' => $world->fail ], 401 );
+		if ( isset( [ 'revoked_access_token' => 401, 'too_many_requests' => 429, 'quota_exceeded' => 429 ][ $world->fail ] ) ) {
+			return $answer( [ 'code' => $world->fail ], 'revoked_access_token' === $world->fail ? 401 : 429 );
 		}
 		if ( '/rest/v1/asset-uploads' === $path ) {
 			return $answer( [ 'job' => [ 'id' => 'tai', 'status' => "\xFF\xD8" === substr( $args['body'], 0, 2 ) ? 'success' : 'failed', 'asset' => [ 'id' => 'Mabc' ] ] ] );
@@ -795,8 +795,8 @@ $world->blind = false;
 $answer       = opl_smoke_ajax( 'decor_read', 'decor_read', [ 'product' => (string) $ring9, 'photos' => implode( ',', $album ) ] );
 opl_smoke_is( [ true, 5 ], [ $answer['ok'], $answer['done'] ?? 0 ], 'AI xem được ảnh và nhận đủ năm ảnh ' . ( $answer['message'] ?? '' ) );
 [ $front, $side, $worn, $with, $box ] = $album;
-$nine = [ "cover $front", "view $worn", "close $front", "angles $front,$side,$worn", "view $with", "spec $front", "size $front", "gift $box", "care $front" ];
-opl_smoke_is( $nine, $kinds(), 'Đủ chín ảnh, mỗi ảnh một việc' );
+$nine = [ "cover $front", "view $worn", "close $front", "angles $front,$side,$worn", "view $with", "spec $front", "size $front", "gift $front", "view $box", "care $front" ];
+opl_smoke_is( $nine, $kinds(), 'Đủ chín ảnh, mỗi ảnh một việc, thêm ảnh chụp trong hộp' );
 $html = html_entity_decode( opl_smoke_page( $page, $sheet ) );
 opl_smoke_is( false, strpos( $html, 'Các ô đang bỏ trống' ), 'Đủ rồi thì không còn nhắc thiếu' );
 foreach ( [ 'Đeo thật trên tay', 'Cận cảnh viên đá', 'Phối cùng bộ', 'Moissanite Trắng' ] as $text ) {
@@ -808,7 +808,7 @@ $plain = opl_smoke_gallery( $ring9 );
 opl_smoke_post( 'decor_apply', $chin + [ 'go' => 'rows', 'rows' => [ (string) $ring9 ] ] );
 $draft = opl_smoke_decorate( $plugin, $ring9 );
 $made  = DecorStore::made( [], opl_smoke_gallery( $ring9 ) )[1];
-opl_smoke_is( [ DraftRepository::DONE, [ 'cover', 'view', 'close', 'angles', 'view', 'spec', 'size', 'gift', 'care' ] ], [ $draft['state'], array_column( $made, 'kind' ) ], 'Website nhận bộ chín ảnh ' . $draft['error'] );
+opl_smoke_is( [ DraftRepository::DONE, [ 'cover', 'view', 'close', 'angles', 'view', 'spec', 'size', 'gift', 'view', 'care' ] ], [ $draft['state'], array_column( $made, 'kind' ) ], 'Website nhận bộ chín ảnh ' . $draft['error'] );
 foreach ( opl_smoke_gallery( $ring9 ) as $i => $id ) {
 	$file = (string) get_attached_file( $id );
 	opl_smoke_is( [ 2000, 2000, true ], [ getimagesize( $file )[0] ?? 0, getimagesize( $file )[1] ?? 0, filesize( $file ) <= Picture::MAX_BYTES ], 'Ảnh ' . ( $i + 1 ) . ' nét 2000 px, dưới 2 MB' );
@@ -892,11 +892,30 @@ do_action( Scheduler::H_CATALOG );
 opl_smoke_is( null, $plugin->scheduler()->next_run( Scheduler::H_PHOTOS ), 'Chưa bật thì thêm sản phẩm không gọi AI hay Canva' );
 opl_smoke_post( 'decor_canva', [ 'go' => 'auto', 'auto' => '1' ] );
 $world->calls = [];
+$world->fail  = 'too_many_requests';
+for ( $turn = 0; $turn < 45 && ! PhotoJob::today()['busy'] && ! PhotoJob::today()['stop']; $turn++ ) {
+	as_unschedule_all_actions( Scheduler::H_PHOTOS );
+	do_action( Scheduler::H_PHOTOS );
+}
+$next = (int) $plugin->scheduler()->next_run( Scheduler::H_PHOTOS );
+opl_smoke_is( [ 1, 0, true ], [ PhotoJob::today()['busy'], PhotoJob::today()['stop'], $next > time() + 60 ], 'Canva bận thì nghỉ vài phút rồi thử lại, không bỏ cả ngày' );
+opl_smoke_has( 'Đang chờ vài phút rồi thử lại', opl_smoke_page( $page, $cuts_page ), 'Trang nói đang chờ' );
+$world->fail = 'quota_exceeded';
+do_action( Scheduler::H_PHOTOS );
+opl_smoke_is( [ 1, true ], [ PhotoJob::today()['stop'], false !== strpos( PhotoJob::today()['why'], 'hết lượt AI' ) ], 'Hết lượt của tháng thì dừng tới mai' );
+opl_smoke_has( 'Hôm nay đã dừng', opl_smoke_page( $page, $cuts_page ), 'Trang nói vì sao dừng' );
+$world->fail  = '';
+$world->calls = [];
+do_action( Scheduler::H_PHOTOS );
+opl_smoke_is( [], $world->calls, 'Đã dừng thì không gọi Canva nữa' );
+opl_smoke_post( 'decor_canva', [ 'go' => 'auto', 'auto' => '1' ] );
+opl_smoke_is( [ 0, '' ], [ PhotoJob::today()['stop'], PhotoJob::today()['why'] ], 'Bấm Lưu thì chạy lại ngay' );
 for ( $turn = 0; $turn < 45 && ! ( new CutStore() )->waiting( $fresh[0] ); $turn++ ) {
 	do_action( Scheduler::H_PHOTOS );
 }
 opl_smoke_is( [ true, 'worn', [], null ], [ isset( ( new CutStore() )->waiting( $fresh[0] )['path'] ), PhotoRole::saved( $fresh[1] )['role'] ?? '', ( new CutStore() )->waiting( $fresh[1] ), ( new CutStore() )->of( $fresh[0] ) ], 'Ảnh riêng món hàng được tách nền chờ duyệt, ảnh người đeo thì không' );
-opl_smoke_is( true, PhotoJob::today()['cuts'] <= PhotoJob::CUTS_A_DAY && PhotoJob::today()['asks'] <= PhotoJob::ASKS_A_DAY, 'Không quá mức mỗi ngày' );
+opl_smoke_is( [ true, true ], [ PhotoJob::today()['cuts'] > 0, PhotoJob::today()['asks'] <= PhotoJob::ASKS_A_DAY ], 'Đếm số ảnh đã tách, hỏi AI không quá mức mỗi ngày' );
+opl_smoke_has( 'Không giới hạn số ảnh mỗi ngày', opl_smoke_page( $page, $cuts_page ), 'Trang nói không giới hạn số ảnh' );
 opl_smoke_post( 'decor_cuts', [ 'go' => 'no', 'photos' => [ (string) $fresh[0] ] ] );
 $rows = new DecorRows( 1, $plugin->settings() );
 opl_smoke_is( false, in_array( $fresh[0], PhotoJob::uncut( $rows, $rows->every() ), true ), 'Ảnh đã bị bỏ thì không tự gửi lại' );
