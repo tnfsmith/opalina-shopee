@@ -32,6 +32,9 @@ final class ContentCompare {
 	/** @var array<string,int[]> Files known to be a picture on Shopee, read by rows(). */
 	private $files = [];
 
+	/** @var int[] Products only the website has, read by rows(). */
+	private $single = [];
+
 	public function __construct( int $shop_id ) {
 		$this->shop_id = $shop_id;
 		$this->looks   = new PictureLooks();
@@ -50,12 +53,14 @@ final class ContentCompare {
 		$bases  = $shopee->bases( $this->shop_id );
 		$all    = $woo->products();
 		$out    = [];
+		$linked = [];
 		foreach ( Matcher::rows( $shopee->items( $this->shop_id ), $all ) as $row ) {
 			if ( ! $row['item'] || ! $row['product'] || ! isset( $bases[ $row['item']['id'] ] ) ) {
 				continue;
 			}
 			$products = array_values( array_filter( array_map( [ $woo, 'content' ], $row['products'] ) ) );
 			if ( $products ) {
+				$linked                   += array_flip( $row['products'] );
 				$out[ $row['item']['id'] ] = [
 					'item'     => $row['item'],
 					'shopee'   => ContentSync::shopee( $bases[ $row['item']['id'] ], Kinds::missing( $row['item']['units'], array_intersect_key( $all, array_flip( $row['products'] ) ) ) ),
@@ -63,6 +68,7 @@ final class ContentCompare {
 				];
 			}
 		}
+		$this->single                 = array_keys( array_diff_key( $all, $linked ) );
 		[ $this->rows, $this->files ] = DecorStore::recognise( $out );
 		return $this->rows;
 	}
@@ -177,7 +183,8 @@ final class ContentCompare {
 	}
 
 	/**
-	 * @return array{0:array<string,string>,1:int[]} Pictures of linked products nobody has looked at: image_id => address, attachments.
+	 * @return array{0:array<string,string>,1:int[]} Pictures nobody has looked at: image_id => address, attachments. Also those
+	 *         of products only the website has, which can be decorated too.
 	 */
 	private function unseen(): array {
 		$urls    = [];
@@ -185,6 +192,10 @@ final class ContentCompare {
 		foreach ( $this->rows() as $row ) {
 			$urls   += array_column( $row['shopee']['images'], 'url', 'image' );
 			$website = array_merge( $website, ContentSync::attachments( $row['products'] ) );
+		}
+		$woo = new WooCatalog();
+		foreach ( $this->single as $id ) {
+			$website = array_merge( $website, $woo->content( $id )['images'] ?? [] );
 		}
 		$urls = array_diff_key( $urls, $this->looks->shopee( array_map( 'strval', array_keys( $urls ) ) ) );
 		return [ $urls, array_values( array_diff( array_unique( $website ), array_keys( $this->looks->woo( $website ) ) ) ) ];

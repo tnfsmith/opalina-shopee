@@ -28,7 +28,10 @@ final class DraftRepository {
 	/** Làm cho ảnh, bài, video hai bên của một sản phẩm đã ghép giống nhau: source = item_id, target = mã sản phẩm Woo. */
 	const SYNC = 'sync';
 
-	/** Đổi ảnh của một sản phẩm đã ghép sang mẫu trang trí khác: source = item_id, target = mã sản phẩm Woo. */
+	/**
+	 * Đổi ảnh của một sản phẩm sang mẫu trang trí khác: source = item_id, target = mã sản phẩm Woo. Sản phẩm chỉ đổi được
+	 * trên website thì cả hai là mã sản phẩm Woo, xem web_only().
+	 */
 	const DECOR = 'decor';
 
 	/** Ghi lên sản phẩm đang có ở cả hai sàn, khôi phục được. */
@@ -112,13 +115,22 @@ final class DraftRepository {
 	}
 
 	/**
+	 * It is about a product of the website alone: nothing on Shopee is read or written.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 */
+	public static function web_only( array $draft ): bool {
+		return self::DECOR === $draft['direction'] && (int) $draft['source_id'] === (int) $draft['target_id'];
+	}
+
+	/**
 	 * Which product a draft is about, on both platforms.
 	 *
 	 * @param array<string,mixed> $draft Draft.
 	 * @return array{0:int,1:int} Shopee item_id, main Woo product; 0 = not there yet.
 	 */
 	public static function sides( array $draft ): array {
-		$sides = [ (int) $draft['source_id'], (int) $draft['target_id'] ];
+		$sides = [ self::web_only( $draft ) ? 0 : (int) $draft['source_id'], (int) $draft['target_id'] ];
 		return self::TO_SHOPEE === $draft['direction'] ? array_reverse( $sides ) : $sides;
 	}
 

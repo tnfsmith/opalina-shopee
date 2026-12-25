@@ -19,5 +19,7 @@ for s,(name,when,about,banner) in META.items():
     if s=='trang':
         for k in kinds: kinds[k]['white']=1 # ảnh nền trắng: đặt trọn, không cắt
     out['styles'][s]={'name':name,'when':when,'about':about,'banner':banner,'kinds':kinds}
+# Nền Trắng Tách Nền: đúng khung của Nền Trắng, chỉ khác là dùng ảnh đã tách nền.
+out['styles']['tach']={'name':'Nền Trắng Tách Nền','when':'Quanh năm, ảnh sạch như chụp trong studio','about':'Cùng bố cục với Nền Trắng nhưng dùng ảnh đã tách nền: món hàng nằm trên nền trắng trơn, không còn cảnh chụp. Ảnh người mẫu và ảnh có chữ giữ nguyên nền.','banner':['Tinh khôi','từng chi tiết','Ngọc trai biển, đá quý, bạc S925'],'like':'trang','cut':1}
 json.dump(out,open(sys.argv[1]+'/frames.json','w',encoding='utf8',newline='\n'),ensure_ascii=False,separators=(',',':'))
 print(len(json.dumps(out)))

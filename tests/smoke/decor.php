@@ -11,7 +11,9 @@
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
+use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
@@ -429,6 +431,177 @@ $tones = array_map( static function ( array $at ) use ( $shown ): int { return i
 opl_smoke_is( [ 2000, true ], [ imagesx( $shown ), min( $tones ) >= 253 ], 'Ảnh lên Shopee trắng liền tới mép: ' . implode( ' ', $tones ) );
 $html = opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2004', 'style' => 'vong' ] + $pick );
 opl_smoke_is( false, strpos( (string) strstr( html_entity_decode( $html ), 'opl-deco-grid' ), ',50,50,1,[' ), 'Mẫu khác vẫn đặt ảnh như cũ' );
+
+/* Mẫu Nền Trắng Tách Nền: tải ảnh đã tách nền lên kho, dùng ngay cho Shopee và website, ảnh gốc giữ nguyên. */
+
+/** A photo with its background taken away: one thing in one colour on nothing. */
+function opl_smoke_cut_out( int $red, int $green, int $blue, int $side = 1300 ): string {
+	$picture = imagecreatetruecolor( $side, $side );
+	imagesavealpha( $picture, true );
+	imagealphablending( $picture, false );
+	imagefill( $picture, 0, 0, imagecolorallocatealpha( $picture, 0, 0, 0, 127 ) );
+	imagefilledellipse( $picture, (int) ( $side / 2 ), (int) ( $side / 2 ), (int) ( 0.7 * $side ), (int) ( 0.8 * $side ), imagecolorallocate( $picture, $red, $green, $blue ) );
+	ob_start();
+	imagepng( $picture );
+	return (string) ob_get_clean();
+}
+
+/** Upload one file at "Ảnh tách nền", as the page script does. */
+function opl_smoke_upload_cut( string $name, string $bytes, int $photo = 0 ): array {
+	$path = wp_tempnam( 'opl-smoke-cut' );
+	file_put_contents( $path, $bytes );
+	$_FILES = [ 'file' => [ 'name' => $name, 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $bytes ) ] ];
+	$answer = opl_smoke_ajax( 'decor_cut', 'decor_cut', [ 'photo' => (string) $photo ] );
+	$_FILES = [];
+	unlink( $path );
+	return [ $answer['ok'] ?? null, $answer['message'] ?? '' ];
+}
+
+/** Red, green and blue in the middle of a picture. */
+function opl_smoke_middle( string $bytes ): array {
+	$picture = imagecreatefromstring( $bytes );
+	$colour  = imagecolorat( $picture, (int) ( imagesx( $picture ) / 2 ), (int) ( imagesy( $picture ) / 2 ) );
+	return [ $colour >> 16 & 255, $colour >> 8 & 255, $colour & 255 ];
+}
+
+$cuts_page = [ 'view' => 'decor', 'part' => 'cuts' ];
+$ruby      = opl_smoke_cut_out( 190, 20, 40 );
+opl_smoke_has( 'Nối kho ở', opl_smoke_page( $page, $cuts_page ), 'Chưa nối kho thì chỉ chỗ nối' );
+opl_smoke_is( [ false, 'Chưa nối với Cloudflare R2.' ], opl_smoke_upload_cut( $ours[0] . '-canh1.png', $ruby ), 'Chưa nối kho thì không nhận ảnh' );
+opl_smoke_post( 'decor_bucket', [ 'go' => 'save', 'url' => $bucket, 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
+$html = opl_smoke_page( $page, $cuts_page );
+opl_smoke_has( 'Chưa có ảnh tách nền (', $html, 'Trang liệt kê ảnh chưa tách nền' );
+opl_smoke_has( 'Nền đã trắng sẵn (', $html, 'Ảnh vốn nền trắng thì không đòi tách' );
+foreach ( [
+	'mat-day.png'                 => [ $ruby, 'Tên tệp phải bắt đầu bằng mã ảnh' ],
+	'999999-mat-day.png'          => [ $ruby, 'Thư viện không có ảnh nào mã #999999' ],
+	$ours[0] . '-con-nen.png'     => [ opl_smoke_photo( 'canh1.png', 900 ), 'Nền ảnh chưa trắng trơn' ],
+	$ours[0] . '-nho.png'         => [ opl_smoke_cut_out( 9, 9, 9, 300 ), 'cần ít nhất 500 px' ],
+	$ours[0] . '-khong-phai.jpg'  => [ 'không phải ảnh', 'không phải ảnh JPG, PNG hay WebP' ],
+] as $file => [ $bytes, $why ] ) {
+	$answer = opl_smoke_upload_cut( $file, $bytes );
+	opl_smoke_is( [ false, true ], [ $answer[0], false !== strpos( $answer[1], $why ) ], 'Không nhận tệp sai: ' . $answer[1] );
+}
+opl_smoke_is( [ true, '' ], opl_smoke_upload_cut( $ours[0] . '-canh1.png', $ruby ), 'Nhận ảnh PNG đã tách nền' );
+$stored = array_values( preg_grep( '~^tach-nen/' . $ours[0] . '-canh1-[a-f0-9]{8}\.jpg$~', array_keys( $fake->bucket ) ) );
+opl_smoke_is( [ 1, true ], [ count( $stored ), isset( $fake->bucket[ str_replace( 'tach-nen/', 'tach-nen/nho/', (string) ( $stored[0] ?? '' ) ) ] ) ], 'Ảnh tách nền và bản nhỏ nằm trong thư mục riêng của kho' );
+$corner = imagecolorat( imagecreatefromstring( $fake->bucket[ $stored[0] ] ), 5, 5 );
+opl_smoke_is( [ 0xFFFFFF, true ], [ $corner & 0xFFFFFF, opl_smoke_middle( $fake->bucket[ $stored[0] ] )[0] > 170 ], 'Nền trong thành nền trắng, món hàng giữ đúng màu' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'keep' ] );
+opl_smoke_has( 'Chưa đánh dấu ảnh nào', opl_smoke_notice(), 'Chưa đánh dấu thì nói rõ' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'keep', 'photos' => [ (string) $ours[2] ] ] );
+$html = opl_smoke_page( $page, $cuts_page );
+foreach ( [ 'Đã tách nền (1)', 'Giữ nguyên nền (1)', 'tach-nen/nho/' . $ours[0] . '-canh1-' ] as $text ) {
+	opl_smoke_has( $text, $html, 'Trang Ảnh tách nền ghi ' . $text );
+}
+
+$pick = [ 'style' => 'tach' ] + $pick;
+$html = opl_smoke_page( $page, $mine + $pick );
+opl_smoke_has( '<strong>Nền Trắng Tách Nền</strong>', $html, 'Kho mẫu có mẫu thứ sáu' );
+opl_smoke_has( 'Chưa có ảnh tách nền</', $html, 'Dòng nào chưa có ảnh tách nền thì nói rõ' );
+$html = html_entity_decode( opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2004' ] + $pick ) );
+opl_smoke_has( 'tach-nen/nho/' . $ours[0] . '-canh1-', $html, 'Bản xem trước dùng ảnh tách nền' );
+opl_smoke_post( 'decor_apply', [ 'to' => 'both' ] + $pick + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
+
+$fake->bucket_error = 500;
+do_action( Scheduler::H_CATALOG );
+$draft = ( new DraftRepository() )->find( 1, DraftRepository::DECOR, 2004 );
+opl_smoke_is( [ DraftRepository::WAIT, 'trang cover' ], [ $draft['state'], opl_smoke_styles( $fake, 2004 )[0] ], 'Kho hỏng thì chờ rồi thử lại, bài trên Shopee còn nguyên' );
+$fake->bucket_error = 0;
+$draft = opl_smoke_decorate( $plugin, 2004 );
+opl_smoke_is( [ DraftRepository::DONE, [ 'tach cover', 'tach trio', 'tach photo', 'ảnh gốc' ] ], [ $draft['state'], opl_smoke_styles( $fake, 2004 ) ], 'Kho chạy lại thì đổi xong ' . $draft['error'] );
+$made = array_values( DecorStore::made( opl_smoke_shows( $fake, 2004 ), [] )[0] );
+opl_smoke_is( [ $ours[0] ], $made[0]['sources'], 'Ảnh tách nền đứng trước ảnh nền trắng có sẵn' );
+$tone = opl_smoke_middle( $fake->files[ opl_smoke_shows( $fake, 2004 )[0] ] );
+opl_smoke_is( true, $tone[0] > 160 && $tone[1] < 70, 'Ảnh lên Shopee là ảnh đã tách nền: ' . implode( ' ', $tone ) );
+$made = array_values( DecorStore::made( [], opl_smoke_gallery( $bare ) )[1] );
+opl_smoke_is( [ 'tach', 'cover' ], [ $made[0]['style'], $made[0]['kind'] ], 'Website cũng đổi' );
+
+/* Ảnh tách nền bị thay sau khi đã xem trước: không gửi ảnh chưa ai xem. */
+
+opl_smoke_post( 'decor_apply', $pick + [ 'go' => 'before', 'rows' => [ '2004' ] ] );
+opl_smoke_decorate( $plugin, 2004 );
+opl_smoke_post( 'decor_apply', [ 'trio' => '0' ] + $pick + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
+$queued = ( new DraftRepository() )->find( 1, DraftRepository::DECOR, 2004 );
+$spec   = $queued['data']['want']['shopee_images'][0];
+opl_smoke_is( true, isset( $spec['image'] ) || isset( $spec['deco']['cut'][0] ), 'Việc đang chờ nhớ đúng ảnh tách nền đã xem' );
+opl_smoke_decorate( $plugin, 2004 );
+opl_smoke_is( [ true, '' ], opl_smoke_upload_cut( 'anh-moi.png', opl_smoke_cut_out( 20, 60, 190 ), $ours[0] ), 'Thay ảnh tách nền của một ảnh' );
+opl_smoke_post( 'decor_apply', $pick + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
+opl_smoke_is( [ true, '' ], opl_smoke_upload_cut( 'anh-moi-nua.png', opl_smoke_cut_out( 20, 150, 60 ), $ours[0] ), 'Thay lần nữa khi việc còn chờ' );
+$shown = opl_smoke_shows( $fake, 2004 );
+$draft = opl_smoke_decorate( $plugin, 2004 );
+opl_smoke_is( [ DraftRepository::ERROR, $shown, true ], [ $draft['state'], opl_smoke_shows( $fake, 2004 ), false !== strpos( $draft['error'], 'vừa được thay' ) ], 'Ảnh đã đổi sau khi xem thì dừng, nói rõ: ' . $draft['error'] );
+
+/* Shopee trả bộ ảnh cũ một lúc sau khi nhận bộ mới: chờ rồi đọc lại; quá lâu thì báo, không ghi nhầm. */
+
+$fake->stale = 4;
+opl_smoke_post( 'decor_apply', $pick + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
+$draft = opl_smoke_decorate( $plugin, 2004 );
+$tone  = opl_smoke_middle( $fake->files[ opl_smoke_shows( $fake, 2004 )[0] ] );
+opl_smoke_is( [ DraftRepository::DONE, [], 'tach cover', true ], [ $draft['state'], $draft['issues'], opl_smoke_styles( $fake, 2004 )[0], $tone[1] > 120 && $tone[0] < 70 ], 'Shopee cập nhật chậm thì chờ, không báo sai ' . $draft['error'] );
+$fake->stale = 99;
+opl_smoke_post( 'decor_apply', [ 'style' => 'lua' ] + $pick + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
+$draft = opl_smoke_decorate( $plugin, 2004 );
+opl_smoke_is( [ DraftRepository::DONE, true ], [ $draft['state'], false !== strpos( (string) wp_json_encode( $draft['issues'], JSON_UNESCAPED_UNICODE ), 'vẫn trả bộ ảnh cũ' ) ], 'Chờ mãi không thấy thì nhắc mở bài xem lại' );
+$fake->stale = 0;
+( new ProductSync( $plugin->context() ) )->process( [ 2004 ] );
+opl_smoke_is( 'lua', ( new DecorRows( 1, $plugin->settings() ) )->one( 2004 )['using']['shopee'], 'Shopee trả đúng rồi thì plugin nhận ra bộ ảnh đang dùng' );
+
+/* Sản phẩm website chưa có bài Shopee: đổi được trên website, không đụng tới Shopee. */
+
+$solo = new WC_Product_Simple();
+$solo->set_props( [ 'name' => 'Mặt Dây Bạc Hoa Mai', 'sku' => 'DECO-SOLO', 'regular_price' => '400000', 'description' => 'Mặt dây bạc S925.', 'image_id' => opl_smoke_picture( 'mai1.png', 1100 ), 'gallery_image_ids' => [ opl_smoke_picture( 'mai2.png', 1100 ), opl_smoke_picture( 'mai3.png', 1100 ) ] ] );
+$solo_id = $solo->save();
+$plain   = opl_smoke_gallery( $solo_id );
+do_action( Scheduler::H_CATALOG );
+$there = [ 'to' => 'woo', 'style' => 'dem' ] + $pick;
+opl_smoke_has( 'Chọn <strong>Ghi vào: Chỉ website</strong>', opl_smoke_page( $page, $mine + $pick ), 'Trang nhắc còn sản phẩm chỉ có trên website' );
+opl_smoke_has( '>Mặt Dây Bạc Hoa Mai</strong>', opl_smoke_page( $page, $mine + $there ), 'Chọn Chỉ website thì có cả sản phẩm chưa có bài Shopee' );
+$html = opl_smoke_page( $page, [ 'view' => 'decor', 'item' => (string) $solo_id ] + $pick );
+opl_smoke_has( 'Sản phẩm này chưa có bài Shopee', $html, 'Trang một sản phẩm nói rõ chỉ đổi trên website' );
+$fake->writes = [];
+opl_smoke_post( 'decor_apply', $there + [ 'go' => 'rows', 'rows' => [ (string) $solo_id ] ] );
+$draft = opl_smoke_decorate( $plugin, $solo_id );
+$kinds = array_column( DecorStore::made( [], opl_smoke_gallery( $solo_id ) )[1], 'kind' );
+opl_smoke_is( [ DraftRepository::DONE, [ 'cover', 'trio', 'photo' ], 4 ], [ $draft['state'], $kinds, count( opl_smoke_gallery( $solo_id ) ) ], 'Đổi ảnh sản phẩm chỉ có trên website ' . $draft['error'] );
+opl_smoke_has( 'Khôi phục như trước lần ghi này', opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 'Lần đổi trên website cũng khôi phục được' );
+opl_smoke_page( $page, [ 's' => 'hoa mai' ] );
+opl_smoke_page( $page, [ 'view' => 'drafts', 's' => 'hoa mai' ] );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'restore' ] );
+$draft = opl_smoke_decorate( $plugin, $solo_id );
+opl_smoke_is( [ DraftRepository::DONE, $plain ], [ $draft['state'], opl_smoke_gallery( $solo_id ) ], 'Khôi phục về ảnh cũ ' . $draft['error'] );
+opl_smoke_is( [], $fake->writes, 'Không ghi gì lên Shopee' );
+
+/* Kho có đủ bộ ảnh cho mọi sản phẩm, mọi ảnh, kể cả sản phẩm chỉ có trên website. */
+
+opl_smoke_post( 'decor_sets', [ 'go' => 'start', 'styles' => [ 'dem', 'tach' ] ] );
+opl_smoke_fill();
+$folder = array_keys( $fake->bucket );
+foreach ( $ours as $photo ) {
+	opl_smoke_is( 1, count( preg_grep( '~^san-pham/2004-[a-z0-9-]+/tach/khung-mong-' . $photo . '\.jpg$~', $folder ) ), 'Kho có khung mỏng cho ảnh #' . $photo . ', kể cả tấm cuối' );
+}
+opl_smoke_is( 5, count( preg_grep( '~^website/' . $solo_id . '-[a-z0-9-]+/dem/~', $folder ) ), 'Sản phẩm chưa có bài Shopee cũng có đủ bộ: đại diện, ghép ba góc, ba khung mỏng' );
+$html = opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'sets' ] );
+opl_smoke_has( 'dùng riêng cho website', $html, 'Bảng kho ghi rõ bộ nào của website' );
+opl_smoke_is( 0, preg_match( '~opl-badge--(?:warn|muted)">\d+/\d+ ảnh~', $html ), 'Mọi ô trong bảng đều đủ' );
+opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'sets', 'item' => (string) $solo_id, 'style' => 'tach' ] );
+
+/* Dùng ảnh tách nền ở chỗ khác trên website, và đổi ý. */
+
+opl_smoke_post( 'decor_cuts', [ 'go' => 'copy', 'photos' => [ (string) $ours[0] ] ] );
+$known = (int) ( get_post_meta( $ours[0], '_opl_shopee_cut', true )['file'] ?? 0 );
+opl_smoke_is( [ true, true ], [ wp_attachment_is_image( $known ), false !== strpos( opl_smoke_notice(), '#' . $known ) ], 'Chép được ảnh tách nền vào Thư viện' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'copy', 'photos' => [ (string) $ours[0] ] ] );
+opl_smoke_is( $known, (int) get_post_meta( $ours[0], '_opl_shopee_cut', true )['file'], 'Chép lần hai thì dùng lại tệp cũ' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'copy', 'photos' => [ (string) $ours[2] ] ] );
+opl_smoke_has( 'chưa có ảnh tách nền', opl_smoke_notice(), 'Ảnh giữ nguyên nền thì không có gì để chép' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'keep', 'photos' => [ (string) $ours[0] ] ] );
+opl_smoke_is( null, ( new CutStore() )->of( $ours[0] ), 'Đánh dấu giữ nguyên nền thì không dùng ảnh tách nền nữa' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'undo', 'photos' => [ (string) $ours[0], (string) $ours[2] ] ] );
+opl_smoke_is( [ true, false ], [ null !== ( new CutStore() )->of( $ours[0] ), CutStore::keeps( $ours[2] ) ], 'Bỏ dấu thì ảnh tách nền dùng lại được' );
+opl_smoke_fill();
+wp_delete_post( $solo_id, true );
 
 /* Cài đặt: khai báo mức của hai loại shop. */
 

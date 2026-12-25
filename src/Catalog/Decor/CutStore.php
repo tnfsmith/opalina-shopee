@@ -1,0 +1,281 @@
+<?php
+/**
+ * Photos with their background taken away, on plain white, kept in the private bucket next to the ready-made sets. The
+ * photos in the media library are never changed; a photo knows its cut-out, or that it has to stay as it is (people
+ * wearing the jewellery, pictures with words).
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog\Decor;
+
+use Opalina\ShopeeSync\Catalog\Colours;
+use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Catalog\PictureLook;
+use Opalina\ShopeeSync\Catalog\ShopeeMedia;
+use Opalina\ShopeeSync\Storage\R2;
+use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Support\SyncException;
+
+defined( 'ABSPATH' ) || exit;
+
+final class CutStore {
+
+	/** Ảnh tách nền của một tệp trong Thư viện, hoặc dấu "giữ nguyên nền". */
+	const META = '_opl_shopee_cut';
+
+	const FOLDER = 'tach-nen';
+
+	/** Cạnh dài nhất: lớn hơn thì máy chủ nặng mà ảnh ghép không nét thêm. */
+	const MAX_SIDE = 2400;
+
+	/** Bản nhỏ để xem trước trong trang quản trị. */
+	const SMALL_SIDE    = 800;
+	const SMALL_QUALITY = 82;
+
+	/** Tệp tải lên nặng nhất, ảnh PNG trong suốt cỡ lớn vẫn lọt. */
+	const MAX_UPLOAD = 20971520;
+
+	/** Mỗi lần chép ngần này ảnh vào Thư viện: WordPress còn phải tạo các cỡ nhỏ. */
+	const COPY_AT_ONCE = 10;
+
+	/** Một bộ ảnh dùng lại cùng vài ảnh tách nền, nên nhớ ngần này tệp vừa đọc. */
+	const REMEMBER = 3;
+
+	/** @var array<string,string> Hash => bytes just read from the bucket. */
+	private static $read = [];
+
+	/** @var R2|null */
+	private $r2;
+
+	/** @var string Which bucket it is: what is in another one does not count. */
+	private $bucket;
+
+	public function __construct() {
+		$config       = new R2Config();
+		$this->r2     = $config->client();
+		$this->bucket = md5( $config->url() );
+	}
+
+	public function ready(): bool {
+		return null !== $this->r2;
+	}
+
+	/**
+	 * Which photos a file belongs to: "1554-ten.jpg", or "1510+2095+2096-ten.jpg" for one photo that was uploaded three times.
+	 *
+	 * @return int[] Attachments, [] = the name does not say.
+	 */
+	public static function photos( string $name ): array {
+		return preg_match( '/^(\d{1,10}(?:\+\d{1,10})*)[-_. ]/', $name, $found ) ? array_values( array_unique( array_map( 'intval', explode( '+', $found[1] ) ) ) ) : [];
+	}
+
+	/**
+	 * What is remembered of a photo. Another file under the same id is another photo.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function saved( int $photo ): array {
+		$saved = get_post_meta( $photo, self::META, true );
+		return is_array( $saved ) && ( $saved['of'] ?? '' ) === self::name( $photo ) ? $saved : [];
+	}
+
+	private static function name( int $photo ): string {
+		return wp_basename( (string) get_attached_file( $photo ) );
+	}
+
+	/** Must this photo stay as it is? */
+	public static function keeps( int $photo ): bool {
+		return ! empty( self::saved( $photo )['keep'] );
+	}
+
+	/**
+	 * The cut-out to use for a photo.
+	 *
+	 * @return array{path:string,small:string,hash:string,bytes:int,white:array<int,float|int>,at:int}|null white = PictureLook::white().
+	 */
+	public function of( int $photo ): ?array {
+		$saved = $this->r2 ? self::saved( $photo ) : [];
+		return isset( $saved['path'] ) && empty( $saved['keep'] ) && ( $saved['in'] ?? '' ) === $this->bucket ? $saved : null;
+	}
+
+	/**
+	 * Store the cut-out of a photo. The file before it stays in the bucket: nothing is ever deleted there.
+	 *
+	 * @param int[]  $photos Attachments that show this same photo.
+	 * @param string $bytes  JPG on white, or PNG or WebP with a transparent background.
+	 * @throws SyncException When it cannot be used or stored.
+	 */
+	public function put( array $photos, string $bytes ): void {
+		if ( ! $this->r2 ) {
+			throw new SyncException( 'Chưa nối với Cloudflare R2.' );
+		}
+		if ( ! $photos ) {
+			throw new SyncException( 'Tên tệp phải bắt đầu bằng mã ảnh trong Thư viện, ví dụ 1554-mat-day.jpg.' );
+		}
+		foreach ( $photos as $photo ) {
+			if ( ! wp_attachment_is_image( $photo ) ) {
+				throw new SyncException( 'Thư viện không có ảnh nào mã #' . $photo . '.' );
+			}
+		}
+		[ $bytes, $small, $white ] = self::prepare( $bytes );
+		$hash                      = md5( $bytes );
+		$name                      = $photos[0] . '-' . rtrim( substr( (string) preg_replace( '/[^a-z0-9-]/', '', sanitize_title( remove_accents( pathinfo( self::name( $photos[0] ), PATHINFO_FILENAME ) ) ) ), 0, 60 ), '-' ) . '-' . substr( $hash, 0, 8 ) . '.jpg';
+		$this->r2->put( self::FOLDER . '/' . $name, $bytes, 'image/jpeg' );
+		$this->r2->put( self::FOLDER . '/nho/' . $name, $small, 'image/jpeg' );
+		foreach ( $photos as $photo ) {
+			update_post_meta(
+				$photo,
+				self::META,
+				[
+					'of'    => self::name( $photo ),
+					'in'    => $this->bucket,
+					'path'  => self::FOLDER . '/' . $name,
+					'small' => self::FOLDER . '/nho/' . $name,
+					'hash'  => $hash,
+					'bytes' => strlen( $bytes ),
+					'white' => $white,
+					'at'    => time(),
+				]
+			);
+		}
+	}
+
+	/**
+	 * Check a cut-out and bring it into shape: a JPG on white, not too large, not too heavy.
+	 *
+	 * @return array{0:string,1:string,2:array<int,float|int>} JPG, small JPG, PictureLook::white().
+	 * @throws SyncException When it is not a cut-out.
+	 */
+	public static function prepare( string $bytes ): array {
+		$info = Picture::info( $bytes );
+		if ( ! $info || ! in_array( (int) $info[2], Picture::READABLE, true ) ) {
+			throw new SyncException( 'Tệp không phải ảnh JPG, PNG hay WebP.' );
+		}
+		if ( Picture::TINY === Picture::grade( (int) $info[0], (int) $info[1] ) ) {
+			throw new SyncException( 'Ảnh chỉ có ' . $info[0] . '×' . $info[1] . ' px, cần ít nhất ' . Picture::MIN_SIDE . ' px.' );
+		}
+		wp_raise_memory_limit( 'image' );
+		$look  = PictureLook::of( $bytes );
+		$white = $look ? PictureLook::white( $look ) : null;
+		if ( ! $look || ! $white ) {
+			throw new SyncException( 'Nền ảnh chưa trắng trơn. Cần ảnh PNG đã tách nền, hoặc ảnh JPG nền trắng.' );
+		}
+		$turn = Picture::orientation( $bytes, (int) $info[2] );
+		Picture::need_memory( Picture::weight( $info, $turn ) + self::MAX_SIDE ** 2 );
+		$picture = Picture::read( $bytes, $turn );
+		if ( ! $picture ) {
+			throw new SyncException( 'Không đọc được ảnh này.' );
+		}
+		$wide = Colours::of( $bytes );
+		if ( IMAGETYPE_JPEG !== (int) $info[2] || $turn > 1 || $wide || strlen( $bytes ) > Picture::MAX_BYTES || max( $look['w'], $look['h'] ) > self::MAX_SIDE ) {
+			$canvas = self::scaled( $picture, self::MAX_SIDE );
+			Colours::fix( $canvas, $wide );
+			$bytes = Picture::jpeg( $canvas );
+			unset( $canvas );
+		}
+		$small = self::scaled( $picture, self::SMALL_SIDE );
+		Colours::fix( $small, $wide );
+		ob_start();
+		imagejpeg( $small, null, self::SMALL_QUALITY );
+		return [ $bytes, (string) ob_get_clean(), $white ];
+	}
+
+	/**
+	 * @param resource $picture Picture.
+	 * @return resource A copy that is not larger than this.
+	 */
+	private static function scaled( $picture, int $most ) {
+		$width  = imagesx( $picture );
+		$height = imagesy( $picture );
+		$scale  = min( 1.0, $most / max( $width, $height ) );
+		$copy   = Picture::canvas( (int) round( $width * $scale ), (int) round( $height * $scale ), [ 255, 255, 255 ] );
+		imagecopyresampled( $copy, $picture, 0, 0, 0, 0, imagesx( $copy ), imagesy( $copy ), $width, $height );
+		return $copy;
+	}
+
+	/**
+	 * The cut-out a picture was planned with.
+	 *
+	 * @param string $hash The one the owner saw.
+	 * @return string JPG.
+	 * @throws SyncException When it cannot be read, or is another one by now.
+	 */
+	public function bytes( int $photo, string $hash ): string {
+		if ( isset( self::$read[ $hash ] ) ) {
+			return self::$read[ $hash ];
+		}
+		$cut = $this->of( $photo );
+		if ( ! $cut || ! $this->r2 || $cut['hash'] !== $hash ) {
+			throw new SyncException( 'ảnh tách nền của ảnh #' . $photo . ' vừa được thay hoặc không còn dùng. Xem lại rồi đổi lại.' );
+		}
+		$bytes = $this->r2->get( $cut['path'] );
+		if ( md5( $bytes ) !== $hash ) {
+			throw new SyncException( 'ảnh tách nền của ảnh #' . $photo . ' trong kho không còn đúng như lúc cất. Tải ảnh đó lên lại.' );
+		}
+		self::$read = array_slice( [ $hash => $bytes ] + self::$read, 0, self::REMEMBER, true );
+		return $bytes;
+	}
+
+	/**
+	 * Address for the owner's browser.
+	 *
+	 * @param bool $small The one for previews.
+	 */
+	public function link( int $photo, bool $small ): string {
+		$cut = $this->of( $photo );
+		return $cut && $this->r2 ? $this->r2->link( $small ? $cut['small'] : $cut['path'] ) : '';
+	}
+
+	/**
+	 * These photos stay as they are, or may have a cut-out again. One that was made before comes back.
+	 *
+	 * @param int[] $photos Attachments.
+	 */
+	public static function keep( array $photos, bool $keep ): void {
+		foreach ( $photos as $photo ) {
+			$saved = self::saved( $photo );
+			unset( $saved['keep'] );
+			if ( $keep ) {
+				$saved = [
+					'of'   => self::name( $photo ),
+					'keep' => 1,
+				] + $saved;
+			}
+			if ( isset( $saved['keep'] ) || isset( $saved['path'] ) ) {
+				update_post_meta( $photo, self::META, $saved );
+			} else {
+				delete_post_meta( $photo, self::META );
+			}
+		}
+	}
+
+	/**
+	 * The cut-out as a file of the media library, without frame or words, to use anywhere on the website. Made once.
+	 *
+	 * @return int Attachment id.
+	 * @throws SyncException When it cannot be made.
+	 */
+	public function copy( int $photo ): int {
+		$cut = $this->of( $photo );
+		if ( ! $cut ) {
+			throw new SyncException( 'Ảnh #' . $photo . ' chưa có ảnh tách nền.' );
+		}
+		$known = (int) ( $cut['file'] ?? 0 );
+		if ( $known && wp_attachment_is_image( $known ) && is_readable( (string) get_attached_file( $known ) ) ) {
+			return $known;
+		}
+		$bytes = $this->bytes( $photo, $cut['hash'] );
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$tmp = wp_tempnam( 'opl-tach-nen' );
+		file_put_contents( $tmp, Picture::lighter( $bytes ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
+		$name  = pathinfo( self::name( $photo ), PATHINFO_FILENAME );
+		$title = get_the_title( $photo );
+		$id    = ShopeeMedia::store( $tmp, sanitize_file_name( $name . '-tach-nen.jpg' ), 0, '' !== $title ? $title . ' (tách nền)' : $name, 'không chép được ảnh' );
+		update_post_meta( $id, '_wp_attachment_image_alt', (string) get_post_meta( $photo, '_wp_attachment_image_alt', true ) );
+		update_post_meta( $photo, self::META, [ 'file' => $id ] + self::saved( $photo ) );
+		return $id;
+	}
+}

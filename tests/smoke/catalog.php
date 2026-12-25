@@ -99,6 +99,12 @@ final class Opl_Smoke_Catalog {
 	/** @var int Answer of a broken bucket, 0 = it works. */
 	public $bucket_error = 0;
 
+	/** @var int How often Shopee still answers with the pictures from before the next change. */
+	public $stale = 0;
+
+	/** @var array<int,array<string,mixed>> Item => those pictures. */
+	private $before = [];
+
 	/** @var int[] Bytes of every part of a video. */
 	public $parts = [];
 
@@ -244,7 +250,13 @@ final class Opl_Smoke_Catalog {
 		$item = (int) ( $data['item_id'] ?? 0 );
 		switch ( $path ) {
 			case '/api/v2/product/get_item_base_info':
-				return [ 'item_list' => array_column( array_intersect_key( $this->items, array_flip( explode( ',', $data['item_id_list'] ) ) ), 'base' ) ];
+				$found = array_column( array_intersect_key( $this->items, array_flip( explode( ',', $data['item_id_list'] ) ) ), 'base' );
+				foreach ( $found as &$base ) {
+					if ( isset( $this->before[ $base['item_id'] ] ) && $this->stale-- > 0 ) {
+						$base['image'] = $this->before[ $base['item_id'] ];
+					}
+				}
+				return [ 'item_list' => $found ];
 			case '/api/v2/product/get_item_extra_info':
 				return [ 'item_list' => [] ];
 			case '/api/v2/product/get_model_list':
@@ -330,6 +342,7 @@ final class Opl_Smoke_Catalog {
 					$base[ $field ] = $value;
 				}
 				if ( isset( $data['image'] ) ) {
+					$this->before  = $this->stale > 0 ? [ $item => $base['image'] ] : [];
 					$base['image'] = self::images( $data['image']['image_id_list'] );
 				}
 				if ( isset( $data['video_upload_id'] ) ) {

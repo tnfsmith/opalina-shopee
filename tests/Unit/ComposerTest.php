@@ -67,7 +67,7 @@ final class ComposerTest extends TestCase {
 			foreach ( [ [ 200, 30, 30 ], [ 30, 160, 60 ], [ 30, 60, 200 ] ] as $colour ) {
 				$photos[] = [ self::photo( 900, 700, $colour ), 50.0, 50.0, 1.0 ];
 			}
-			$bytes = Composer::draw( $frame, $frames->overlay( $style, $kind ), Frames::icons( $style ), $photos, $texts, $icons );
+			$bytes = Composer::draw( $frame, $frames->overlay( $style, $kind ), $frames->icons( $style ), $photos, $texts, $icons );
 			$info  = (array) Picture::info( $bytes );
 			$this->assertSame( [ $width, $height, 'image/jpeg' ], [ $info[0], $info[1], $info['mime'] ], $style . ' ' . $kind );
 			$this->assertLessThan( Picture::MAX_BYTES, strlen( $bytes ) );

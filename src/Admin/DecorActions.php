@@ -11,6 +11,7 @@ namespace Opalina\ShopeeSync\Admin;
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
+use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
@@ -29,9 +30,10 @@ defined( 'ABSPATH' ) || exit;
 final class DecorActions extends FormHandler {
 
 	public function register(): void {
-		foreach ( [ 'apply', 'item', 'lines', 'frame', 'banner', 'picture', 'bucket', 'sets' ] as $action ) {
+		foreach ( [ 'apply', 'item', 'lines', 'frame', 'banner', 'picture', 'bucket', 'sets', 'cuts' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_decor_' . $action, [ $this, $action ] );
 		}
+		add_action( 'wp_ajax_opl_shopee_decor_cut', [ $this, 'cut' ] );
 	}
 
 	/**
@@ -73,7 +75,7 @@ final class DecorActions extends FormHandler {
 			)
 		);
 		$ticked = array_map( 'absint', (array) ( $post['rows'] ?? [] ) );
-		$rows   = $decor->all();
+		$rows   = $decor->rows( $choice['to'] );
 		if ( 'all' === $go ) {
 			foreach ( $rows as &$row ) {
 				$row['kind'] = CatalogDecor::outlook( $decor, $row, $choice )[2];
@@ -183,12 +185,13 @@ final class DecorActions extends FormHandler {
 		$decor  = $this->decor();
 		$choice = CatalogDecor::choice( $post, $decor->frames );
 		$back   = CatalogDecor::item_url( $item, CatalogDecor::args( $choice ) );
-		$row    = $decor->all()[ $item ] ?? null;
+		$row    = $decor->one( $item );
 		if ( ! $row || ! $row['photos'] ) {
-			$this->back_to( 'error', 'Sản phẩm này chưa có ảnh dùng được hoặc chưa có ở cả hai sàn.', CatalogDecor::url() );
+			$this->back_to( 'error', 'Sản phẩm này không còn, hoặc chưa có ảnh dùng được.', CatalogDecor::url() );
 		}
-		$on    = array_map( 'absint', (array) ( $post['on'] ?? [] ) );
-		$place = (array) ( $post['pos'] ?? [] );
+		$choice = CatalogDecor::fit( $choice, $row );
+		$on     = array_map( 'absint', (array) ( $post['on'] ?? [] ) );
+		$place  = (array) ( $post['pos'] ?? [] );
 		usort(
 			$on,
 			static function ( int $a, int $b ) use ( $place ): int {
@@ -204,12 +207,12 @@ final class DecorActions extends FormHandler {
 			$this->back_to( 'success', 'Đã lưu. Chưa ghi gì lên hai sàn.', $back );
 		}
 		$this->ready( $back, true );
-		$why = $this->change( $decor, $item, $decor->all()[ $item ], $choice, true );
+		$why = $this->change( $decor, $item, (array) $decor->one( $item ), $choice, true );
 		if ( '' !== $why ) {
 			$this->back_to( 'error', 'Đã lưu nhưng chưa đổi ảnh: ' . $why . '.', $back );
 		}
 		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
-		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' duyệt đổi ảnh sang ' . $decor->frames->name( $choice['style'] ) . ' cho Shopee ' . $item . ' ⇄ Woo #' . $row['products'][0]['id'] . '.' );
+		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' duyệt đổi ảnh sang ' . $decor->frames->name( $choice['style'] ) . ' cho ' . ( empty( $row['web'] ) ? 'Shopee ' . $item . ' ⇄ ' : '' ) . 'Woo #' . $row['products'][0]['id'] . '.' );
 		$this->back_to( 'success', 'Đã lưu, đang đổi ảnh ở nền. Thường mất khoảng nửa phút.', $back );
 	}
 
@@ -297,7 +300,7 @@ final class DecorActions extends FormHandler {
 		$get    = $this->request( 'picture' );
 		$decor  = $this->decor();
 		$choice = CatalogDecor::choice( $get, $decor->frames );
-		$row    = $decor->all()[ absint( $get['item'] ?? 0 ) ] ?? null;
+		$row    = $decor->one( absint( $get['item'] ?? 0 ) );
 		$plan   = $row && $row['photos'] ? $decor->plan( $row, $choice['style'], $choice['wish'] ) : [];
 		$spec   = $plan[ 'woo' === ( $get['side'] ?? '' ) ? 'woo' : 'shopee' ][ absint( $get['at'] ?? 0 ) ]['deco'] ?? null;
 		try {
@@ -359,6 +362,64 @@ final class DecorActions extends FormHandler {
 		SetJob::restart( $styles );
 		$this->plugin->scheduler()->run_soon( Scheduler::H_SETS );
 		$this->back_to( 'success', 'Đang ghép và cất ảnh ở nền, mỗi lượt vài ảnh. Có thể đóng trang.', $back );
+	}
+
+	/** One cut-out from the page script. */
+	public function cut(): void {
+		$this->ajax_guard( 'opl_shopee_decor_cut' );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- ajax_guard() kiểm tra nonce; CutStore kiểm tra tên và nội dung tệp.
+		$file  = is_array( $_FILES['file'] ?? null ) ? $_FILES['file'] : [];
+		$photo = absint( $_POST['photo'] ?? 0 );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput
+		$error = (int) ( $file['error'] ?? UPLOAD_ERR_NO_FILE );
+		$path  = is_string( $file['tmp_name'] ?? null ) ? $file['tmp_name'] : '';
+		try {
+			if ( in_array( $error, [ UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ], true ) || (int) @filesize( $path ) > CutStore::MAX_UPLOAD ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- không có tệp thì coi như 0.
+				throw new SyncException( 'Tệp nặng hơn mức máy chủ nhận (' . size_format( min( CutStore::MAX_UPLOAD, wp_max_upload_size() ) ) . ').' );
+			}
+			if ( UPLOAD_ERR_OK !== $error || '' === $path || ! is_readable( $path ) ) {
+				throw new SyncException( 'Máy chủ không nhận được tệp. Thử lại.' );
+			}
+			$photos = $photo ? [ $photo ] : CutStore::photos( is_string( $file['name'] ?? null ) ? $file['name'] : '' );
+			( new CutStore() )->put( $photos, (string) file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+		} catch ( SyncException $e ) {
+			wp_send_json(
+				[
+					'ok'      => false,
+					'message' => $e->getMessage(),
+				]
+			);
+		}
+		$this->refill();
+		$this->plugin->logger()->info( 'catalog', 'Đã cất ảnh tách nền của ảnh #' . implode( ', #', $photos ) . ' vào kho R2.' );
+		wp_send_json( [ 'ok' => true ] );
+	}
+
+	/** Photos that stay as they are, and cut-outs as files of the media library. */
+	public function cuts(): void {
+		$post   = $this->request( 'cuts' );
+		$go     = self::text( $post, 'go' );
+		$back   = CatalogDecor::url( [ 'part' => 'cuts' ] );
+		$photos = array_values( array_filter( array_map( 'absint', array_filter( (array) ( $post['photos'] ?? [] ), 'is_scalar' ) ), 'wp_attachment_is_image' ) );
+		if ( ! $photos ) {
+			$this->back_to( 'error', 'Chưa đánh dấu ảnh nào.', $back );
+		}
+		if ( 'copy' !== $go ) {
+			CutStore::keep( $photos, 'keep' === $go );
+			$this->refill();
+			$this->back_to( 'success', 'keep' === $go ? count( $photos ) . ' ảnh được giữ nguyên nền.' : 'Đã bỏ dấu của ' . count( $photos ) . ' ảnh.', $back );
+		}
+		$cuts = new CutStore();
+		$done = [];
+		try {
+			foreach ( array_slice( $photos, 0, CutStore::COPY_AT_ONCE ) as $photo ) {
+				$done[] = '#' . $cuts->copy( $photo );
+			}
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', ( $done ? 'Đã chép ' . count( $done ) . ' ảnh (' . implode( ', ', $done ) . '), rồi bị dừng: ' : 'Chưa chép được ảnh nào: ' ) . $e->getMessage(), $back );
+		}
+		$left = count( $photos ) - count( $done );
+		$this->back_to( 'success', 'Đã có trong Thư viện: ' . implode( ', ', $done ) . '.' . ( $left ? ' Còn ' . $left . ' ảnh, mỗi lần chép tối đa ' . CutStore::COPY_AT_ONCE . ' ảnh.' : '' ), $back );
 	}
 
 	/**

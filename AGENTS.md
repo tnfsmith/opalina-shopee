@@ -17,14 +17,15 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 
 ## 2. Đang làm gì
 
-| Việc | Nhánh | Trạng thái (2026-12-24) | Chi tiết |
+| Việc | Nhánh | Trạng thái (2026-12-25) | Chi tiết |
 |---|---|---|---|
-| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành. **Chờ đổi thử một sản phẩm bán chậm, nên đợi 0.34.0** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
+| 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành. Đã đổi thử một sản phẩm thật (Mặt Dây Garnet) ngày 2026-12-25, chờ chủ shop quyết định đổi tiếp | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
 | 0.32.0: kho ảnh trang trí trên Cloudflare R2, chọn giữ hay bỏ ảnh cũ | Đã gộp, PR #53 | Đã phát hành, website đang chạy, kho thật đã nối, đã kiểm tra bằng cách đọc trang | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 12 |
 | 0.33.0: ảnh trang trí nét nhất, dưới 2 MB | Đã gộp, PR #54 | Đã phát hành | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 13 |
-| 0.34.0: mẫu trang trí thứ năm, Nền Trắng | Đã gộp, PR #55 | Đã phát hành. **Chờ chủ shop cập nhật website** | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 14 |
+| 0.34.0: mẫu trang trí thứ năm, Nền Trắng | Đã gộp, PR #55 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 14 |
+| 0.35.0: ảnh tách nền cất trên R2, mẫu Nền Trắng Tách Nền, đủ bộ ảnh cho mọi sản phẩm | `feat/0.35.0-tach-nen` | Chủ shop đã đồng ý gộp, phát hành và cập nhật website khi CI xanh | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
 
-Bản mới nhất đã phát hành: 0.34.0.
+Bản mới nhất đã phát hành: 0.35.0.
 
 ## 3. Luật không được phá
 
@@ -35,7 +36,7 @@ Bản mới nhất đã phát hành: 0.34.0.
 
 **Bí mật và người mua.**
 
-- Kho Cloudflare R2: plugin chỉ ghi và đọc ảnh trang trí trong đúng một kho riêng tư. Không thêm lệnh xóa, không bật truy cập công khai, không cất đơn hàng hay thông tin người mua vào đó.
+- Kho Cloudflare R2: plugin chỉ ghi và đọc ảnh trang trí, ảnh tách nền trong đúng một kho riêng tư. Không thêm lệnh xóa, không bật truy cập công khai, không cất đơn hàng hay thông tin người mua vào đó.
 - Không đưa khóa, token, mật khẩu vào mã, commit, issue, PR hay nhật ký. Người dùng tự nhập khóa trong trang quản trị hoặc `wp-config.php`.
 - Không gửi đơn hàng hay thông tin người mua cho AI, tìm kiếm web hoặc dịch vụ ngoài. Không chép tên người mua vào tài liệu.
 

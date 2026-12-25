@@ -57,11 +57,12 @@ final class SetStore {
 	 *
 	 * @param array<string,mixed> $spec    DecorRows::spec().
 	 * @param int                 $item_id Listing on Shopee, 0 = a banner of the shop.
+	 * @param bool                $web     It is a product of the website instead.
 	 */
-	public static function path( array $spec, int $item_id, string $name ): string {
+	public static function path( array $spec, int $item_id, string $name, bool $web = false ): string {
 		$name = rtrim( substr( sanitize_title( remove_accents( $name ) ), 0, 60 ), '-' );
 		$name = (string) preg_replace( '/[^a-z0-9-]/', '', $name );
-		$in   = $item_id ? 'san-pham/' . $item_id . ( '' !== $name ? '-' . $name : '' ) : 'gian-hang';
+		$in   = $item_id ? ( $web ? 'website/' : 'san-pham/' ) . $item_id . ( '' !== $name ? '-' . $name : '' ) : 'gian-hang';
 		return $in . '/' . sanitize_key( $spec['style'] ) . '/' . ( self::NAMES[ $spec['kind'] ] ?? 'anh' ) . '-' . (int) $spec['sources'][0] . '.jpg';
 	}
 
@@ -71,9 +72,10 @@ final class SetStore {
 	 * @param array<string,mixed> $spec    DecorRows::spec().
 	 * @param string              $bytes   JPG.
 	 * @param int                 $item_id Listing on Shopee, 0 = a banner of the shop.
+	 * @param bool                $web     It is a product of the website instead.
 	 * @throws SyncException When it cannot be stored.
 	 */
-	public function put( array $spec, string $bytes, int $item_id, string $name ): void {
+	public function put( array $spec, string $bytes, int $item_id, string $name, bool $web = false ): void {
 		global $wpdb;
 		if ( ! $this->r2 ) {
 			throw new SyncException( 'Chưa nối với Cloudflare R2.' );
@@ -81,7 +83,7 @@ final class SetStore {
 		$table = Tables::name( 'decor_sets' );
 		$slot  = self::slot( $spec );
 		$path  = (string) $wpdb->get_var( $wpdb->prepare( "SELECT path FROM {$table} WHERE style = %s AND item_id = %d AND slot = %s", $spec['style'], $item_id, $slot ) );
-		$path  = '' !== $path ? $path : self::path( $spec, $item_id, $name );
+		$path  = '' !== $path ? $path : self::path( $spec, $item_id, $name, $web );
 		$this->r2->put( $path, $bytes, 'image/jpeg' );
 		Db::upsert(
 			$table,
@@ -142,7 +144,7 @@ final class SetStore {
 	/**
 	 * What is in the bucket.
 	 *
-	 * @return array<string,array<int,array<string,array{key:string,path:string,bytes:int,at:int}>>> Style => listing (0 = banners) => slot.
+	 * @return array<string,array<int,array<string,array{key:string,path:string,bytes:int,at:int}>>> Style => listing or product (0 = banners) => slot.
 	 */
 	public static function all(): array {
 		global $wpdb;

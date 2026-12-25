@@ -176,26 +176,28 @@ final class DecorPlanTest extends TestCase {
 
 	public function test_every_style_is_complete(): void {
 		$frames = new Frames();
-		$this->assertSame( [ 'vong', 'lua', 'dem', 'xuan', 'trang' ], array_keys( $frames->styles() ) );
+		$this->assertSame( [ 'vong', 'lua', 'dem', 'xuan', 'trang', 'tach' ], array_keys( $frames->styles() ) );
 		foreach ( $frames->styles() as $id => $style ) {
 			$this->assertNotSame( '', $style['name'] . $style['when'], $id );
 			$this->assertCount( 3, $style['banner'], $id );
 			$this->assertSame( [], array_diff( [ 'cover', 'photo', 'trio', 'shop', 'wide' ], array_keys( $style['kinds'] ) ), $id );
 			foreach ( $style['kinds'] as $kind => $frame ) {
 				$this->assertFileExists( $frames->overlay( $id, $kind ) );
-				$this->assertFileExists( Frames::folder() . '/' . $id . '/' . $kind . '-s.webp' );
+				$this->assertFileExists( Frames::folder() . '/' . $frames->files( $id ) . '/' . $kind . '-s.webp' );
 				$this->assertCount( 'trio' === $kind ? 3 : 1, $frame['photos'], $id . ' ' . $kind );
 				foreach ( $frame['texts'] as $text ) {
 					$this->assertFileExists( Frames::font( $text['f'] ) );
 				}
 				if ( $frame['icons'] ) {
-					$this->assertFileExists( Frames::icons( $id ) );
+					$this->assertFileExists( $frames->icons( $id ) );
 				}
 			}
-			$this->assertSame( 'trang' === $id ? 5 : 0, count( array_filter( array_column( $style['kinds'], 'white' ) ) ), $id . ': chỉ trang trắng mới đặt trọn ảnh nền trắng' );
+			$this->assertSame( in_array( $id, [ 'trang', 'tach' ], true ) ? 5 : 0, count( array_filter( array_column( $style['kinds'], 'white' ) ) ), $id . ': chỉ trang trắng mới đặt trọn ảnh nền trắng' );
 			$cover = $style['kinds']['cover']['photos'][0];
 			$this->assertGreaterThanOrEqual( 0.4, $cover['w'] * $cover['h'] / 1440000, $id . ': Shopee muốn sản phẩm chiếm từ 40% ảnh' );
 		}
+		$this->assertSame( [ 'tach' ], array_values( array_filter( array_keys( $frames->styles() ), [ $frames, 'cuts' ] ) ) );
+		$this->assertSame( [ $frames->overlay( 'trang', 'cover' ), $frames->kind( 'trang', 'trio' ) ], [ $frames->overlay( 'tach', 'cover' ), $frames->kind( 'tach', 'trio' ) ], 'Mẫu tách nền dùng đúng khung của Nền Trắng.' );
 		$own = new Frames( [ 'own9' => [ 'name' => 'Riêng', 'when' => '', 'file' => 9, 'slot' => [ 'x' => 0, 'y' => 0, 'w' => 1200, 'h' => 1200 ] ] ] );
 		$this->assertSame( [ true, 'Riêng', null, 'f9' ], [ $own->has( 'own9' ), $own->name( 'own9' ), $own->kind( 'own9', 'trio' ), $own->version( 'own9' ) ] );
 		$this->assertSame( [ true, false, 'Mẫu đã xóa' ], [ $own->has( Frames::PLAIN ), $own->has( 'own8' ), $own->name( 'own8' ) ] );

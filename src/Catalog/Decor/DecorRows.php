@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Catalog\PictureLook;
 use Opalina\ShopeeSync\Catalog\PictureLooks;
 use Opalina\ShopeeSync\Catalog\ShopLimits;
 use Opalina\ShopeeSync\Catalog\Text;
+use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Support\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -39,6 +40,9 @@ final class DecorRows {
 	/** @var Frames */
 	public $frames;
 
+	/** @var CutStore */
+	public $cuts;
+
 	/** @var array<int,array<int,float|int>|null> Photo => PictureLook::white(). */
 	private $white = [];
 
@@ -47,6 +51,7 @@ final class DecorRows {
 		$this->settings = $settings;
 		$this->config   = new DecorConfig();
 		$this->frames   = new Frames( $this->config->own() );
+		$this->cuts     = new CutStore();
 	}
 
 	/**
@@ -61,6 +66,116 @@ final class DecorRows {
 		}
 		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
 		return $out;
+	}
+
+	/**
+	 * Products of the website that no listing sells alone: without a listing, or sold together with others in one. Only
+	 * their pictures on the website can be changed.
+	 *
+	 * @param array<int,array<string,mixed>> $rows all().
+	 * @return array<int,array<string,mixed>> Product => the same as all(), with web = true and nothing on Shopee.
+	 */
+	public function website( array $rows ): array {
+		$alone = [];
+		$sold  = [];
+		foreach ( $rows as $row ) {
+			foreach ( $row['products'] as $product ) {
+				$sold[ $product['id'] ] = $row['item'];
+			}
+			if ( 1 === count( $row['products'] ) ) {
+				$alone[ $row['products'][0]['id'] ] = true;
+			}
+		}
+		$woo = new WooCatalog();
+		$out = [];
+		foreach ( array_keys( array_diff_key( $woo->products(), $alone, $rows ) ) as $id ) {
+			$product = $woo->content( $id );
+			if ( $product ) {
+				$out[ $id ] = [
+					'web'      => true,
+					'item'     => $sold[ $id ] ?? [
+						'id'     => 0,
+						'name'   => '',
+						'status' => '',
+						'units'  => [],
+					],
+					'shopee'   => ContentSync::shopee( [] ),
+					'products' => [ $product ],
+				];
+			}
+		}
+		[ $out ] = DecorStore::recognise( $out );
+		$seen    = ( new PictureLooks() )->woo( ContentSync::attachments( array_merge( [], ...array_column( $out, 'products' ) ) ) );
+		foreach ( $out as $id => $row ) {
+			$new        = Picture::available() && array_diff( ContentSync::attachments( $row['products'] ), array_keys( $seen ) );
+			$out[ $id ] = $this->row(
+				$row + [
+					'pairs'  => [],
+					'framed' => [],
+					'state'  => [
+						'images' => $new ? ContentSync::WAIT : '',
+						'wide'   => [],
+					],
+				]
+			);
+		}
+		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
+		return $out;
+	}
+
+	/**
+	 * What can be changed on this side: listings, or the products of the website one by one.
+	 *
+	 * @param string $target One of TARGETS.
+	 * @return array<int,array<string,mixed>> all() and website().
+	 */
+	public function rows( string $target ): array {
+		$rows = $this->all();
+		return 'woo' === $target ? self::alone( $rows ) + $this->website( $rows ) : $rows;
+	}
+
+	/**
+	 * Listings that sell one product of the website, so that its pictures there can be changed with them.
+	 *
+	 * @param array<int,array<string,mixed>> $rows all().
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function alone( array $rows ): array {
+		return array_filter(
+			$rows,
+			static function ( array $row ): bool {
+				return 1 === count( $row['products'] );
+			}
+		);
+	}
+
+	/**
+	 * Every listing, and every product of the website that has none of its own.
+	 *
+	 * @return array<int,array<string,mixed>> all() and website().
+	 */
+	public function every(): array {
+		$rows = $this->all();
+		return $rows + $this->website( $rows );
+	}
+
+	/**
+	 * @param int $id Listing on Shopee, or product of the website.
+	 * @return array<string,mixed>|null One of every().
+	 */
+	public function one( int $id ): ?array {
+		return $this->every()[ $id ] ?? null;
+	}
+
+	/**
+	 * Look at photos nobody has looked at yet, to know which of them stand on white.
+	 *
+	 * @param array<int,array<string,mixed>> $rows all() or website().
+	 * @return bool true when nothing is left, false when the time is over.
+	 */
+	public function learn( array $rows, int $deadline ): bool {
+		$this->white = [];
+		return ( new PictureLooks() )->learn( [], array_values( array_unique( array_merge( [], ...array_column( $rows, 'photos' ) ) ) ), $deadline );
 	}
 
 	/** @param int[] $photos Photos of the website. */
@@ -80,24 +195,38 @@ final class DecorRows {
 		return $this->white[ $photo ] ?? null;
 	}
 
+	/**
+	 * Where the product is in the photo this style shows whole on its white page.
+	 *
+	 * @return array<int,float|int>|null PictureLook::white(), null = the photo fills its place like any other.
+	 */
+	public function whole( string $style, int $photo ): ?array {
+		$cut = $this->frames->cuts( $style ) ? $this->cuts->of( $photo ) : null;
+		return $cut ? $cut['white'] : $this->white( $photo );
+	}
+
 	/** Does this style stand on a white page, so that a photo on white shows the product best? */
 	public function wants_white( string $style ): bool {
 		return ! empty( ( (array) $this->frames->kind( $style, Frames::COVER ) )['white'] );
 	}
 
 	/**
-	 * The photos in the order this style uses them: on a white page the first photo on white leads.
+	 * The photos in the order this style uses them: on a white page the first photo on white leads, before it the first one
+	 * that was cut out when the style shows those.
 	 *
 	 * @param int[] $photos Photos in the order of the product.
 	 * @return int[]
 	 */
 	public function lead( string $style, array $photos ): array {
+		$first = null;
 		foreach ( $this->wants_white( $style ) ? $photos : [] as $id ) {
-			if ( $this->white( $id ) ) {
-				return array_values( array_unique( array_merge( [ $id ], $photos ) ) );
+			if ( $this->frames->cuts( $style ) && $this->cuts->of( $id ) ) {
+				$first = $id;
+				break;
 			}
+			$first = $first ?? ( $this->white( $id ) ? $id : null );
 		}
-		return $photos;
+		return $first ? array_values( array_unique( array_merge( [ $first ], $photos ) ) ) : $photos;
 	}
 
 	/**
@@ -159,7 +288,7 @@ final class DecorRows {
 			return '';
 		}
 		if ( ContentSync::WAIT === $row['state']['images'] ) {
-			return 'đang so ảnh hai bên ở nền, chờ ít phút';
+			return 'đang xem ảnh ở nền, chờ ít phút';
 		}
 		if ( $row['odd'] ) {
 			return 'hai bên không chung ảnh nào, có thể SKU ghép nhầm';
@@ -204,13 +333,35 @@ final class DecorRows {
 	}
 
 	/**
+	 * Which photos of a picture are shown whole on its white page, and which of them were cut out.
+	 *
+	 * @param int[] $sources Photos.
+	 * @return array{white?:array<int,array<int,float|int>>,cut?:array<int,string>} See spec().
+	 */
+	private function on_white( string $style, array $sources ): array {
+		$out = [];
+		foreach ( $sources as $i => $photo ) {
+			$white = $this->whole( $style, $photo );
+			$cut   = $this->frames->cuts( $style ) ? $this->cuts->of( $photo ) : null;
+			if ( $white ) {
+				$out['white'][ $i ] = $white;
+			}
+			if ( $cut ) {
+				$out['cut'][ $i ] = $cut['hash'];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Everything needed to draw one picture, and the key by which the same picture is known again.
 	 *
 	 * @param int[]                                         $sources Photos.
 	 * @param array<int,array{0:float,1:float,2:float}> $focus   Photo => centre and zoom.
 	 * @param string[]                                      $banner  Words of a banner.
-	 * @return array{key:string,style:string,kind:string,sources:int[],focus:array<int,array{0:float,1:float,2:float}>,texts:array<string,string>,icons:string[],white?:array<int,array<int,float|int>>}
-	 *         white = white() of the photos that are shown whole, by their place in sources.
+	 * @return array{key:string,style:string,kind:string,sources:int[],focus:array<int,array{0:float,1:float,2:float}>,texts:array<string,string>,icons:string[],white?:array<int,array<int,float|int>>,cut?:array<int,string>}
+	 *         By their place in sources: white = whole() of the photos that are shown whole, cut = hash of the cut-out that is
+	 *         used instead of the photo.
 	 */
 	public function spec( string $style, string $kind, array $sources, array $focus, string $line, string $name, array $banner = [] ): array {
 		$frame             = (array) $this->frames->kind( $style, $kind );
@@ -229,9 +380,8 @@ final class DecorRows {
 			'texts'   => $texts,
 			'icons'   => $icons,
 		];
-		$white             = empty( $frame['white'] ) ? [] : array_filter( array_map( [ $this, 'white' ], $spec['sources'] ) );
-		if ( $white ) {
-			$spec['white'] = $white;
+		if ( ! empty( $frame['white'] ) ) {
+			$spec += $this->on_white( $style, $spec['sources'] );
 		}
 		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style ), array_map( [ PictureLooks::class, 'stamp' ], $spec['sources'] ) ] ) ) ] + $spec;
 	}
@@ -262,7 +412,8 @@ final class DecorRows {
 	}
 
 	/**
-	 * Every decorated picture this product can need in a style, on either side and however the style is used.
+	 * Every decorated picture this product can need in a style, on either side and however the style is used: the cover and
+	 * the picture with three photos as they are planned now, and every single photo in the thin frame.
 	 *
 	 * @param array<string,mixed> $row One of all().
 	 * @return array<string,array<string,mixed>> SetStore::slot() => spec(), in the order they are shown.
@@ -275,6 +426,10 @@ final class DecorRows {
 		];
 		foreach ( [ $row['use'], self::for_woo( $row ) ] as $photos ) {
 			foreach ( array_column( $this->entries( $row, $style, $wish, $photos, 0 ), 'deco' ) as $spec ) {
+				$out += [ SetStore::slot( $spec ) => $spec ];
+			}
+			foreach ( isset( $this->kinds( $style, $row['line'] )[ Frames::PHOTO ] ) ? $photos : [] as $photo ) {
+				$spec = $this->spec( $style, Frames::PHOTO, [ $photo ], $row['focus'], $row['line'], $row['name'] );
 				$out += [ SetStore::slot( $spec ) => $spec ];
 			}
 		}

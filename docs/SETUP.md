@@ -569,6 +569,21 @@ Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba g
 
 Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền trắng**, ảnh đại diện là ảnh chụp có cảnh đặt trên trang trắng. Ảnh thêm vào sản phẩm cũng hiện trên trang bán hàng của website.
 
+**Mẫu Nền Trắng Tách Nền (từ 0.35.0):** cùng cách bày với Nền Trắng, nhưng dùng ảnh đã tách nền cất riêng trong kho R2. Ảnh trên trang bán hàng của website không đổi. Cần nối kho R2 trước (xem dưới).
+
+1. Tách nền ảnh gốc (Canva Pro hoặc công cụ khác), tải về JPG nền trắng trơn, hoặc PNG nền trong.
+2. Đặt tên tệp bắt đầu bằng mã ảnh trong Thư viện: `1554-mat-day.jpg`. Một ảnh từng được tải lên nhiều lần thì nối các mã: `1510+2095-nhan.jpg`.
+3. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền**, chọn các tệp. Chọn xong là tải lên ngay. Tải cho đúng một ảnh thì bấm **Tải ảnh tách nền lên** ngay dưới ảnh đó, tên tệp sao cũng được.
+4. Ảnh người mẫu đeo trang sức và ảnh có chữ: đánh dấu rồi bấm **Giữ nguyên nền**.
+
+| Muốn | Bấm |
+|---|---|
+| Dùng ảnh tách nền ở chỗ khác trên website, không khung, không chữ | Đánh dấu ảnh, **Chép vào Thư viện** (mỗi lần tối đa 10 ảnh) |
+| Thay một ảnh tách nền | Tải lên lại đúng mã đó. Bản cũ vẫn nằm trong kho |
+| Thôi dùng ảnh tách nền của một ảnh | Đánh dấu ảnh, **Không dùng, giữ nguyên nền**. Bỏ dấu thì dùng lại được |
+
+**Sản phẩm chưa có bài Shopee (từ 0.35.0):** ở **Đổi ảnh sản phẩm** chọn **Ghi vào: Chỉ website**. Bảng khi đó có mọi sản phẩm của website, kể cả sản phẩm đang bán chung trong một bài Shopee.
+
 **Thêm khung riêng:** ở **Kho mẫu**, tải tệp PNG nền trong, vuông, nên 2000×2000 px (ít nhất 1200×1200), chỗ đặt ảnh để trong suốt và chiếm từ 40% ảnh. Khung riêng dùng cho ảnh đại diện.
 
 **Chất lượng ảnh (từ 0.33.0):** ảnh có khung là 2000×2000 px, ghép từ ảnh gốc đã tải lên website, luôn dưới 2 MB. Đừng xóa ảnh gốc trong thư mục tải lên và đừng để công cụ dọn dẹp xóa chúng. Nên tải ảnh chụp cạnh ngắn từ 2000 px trở lên. Máy chủ có ImageMagick thì viền vàng và viên đá nhỏ giữ màu tốt hơn.
@@ -594,7 +609,7 @@ Nối kho, làm một lần:
 4. Về trang R2, bấm **Manage API Tokens → Create Account API token**. Quyền **Object Read & Write**, chỉ chọn đúng kho này. Đừng dùng lại khóa cũ mở được mọi kho.
 5. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**, dán địa chỉ, **Access Key ID**, **Secret Access Key**, bấm **Lưu và thử nối**. Không gửi khóa qua chat hay email.
 
-Sau đó chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**. Có thể đóng trang. Mỗi ngày plugin tự thêm sản phẩm mới và ảnh vừa đổi.
+Sau đó chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**. Có thể đóng trang. Mỗi ngày plugin tự thêm sản phẩm mới và ảnh vừa đổi. Từ 0.35.0 kho có đủ bộ cho mọi sản phẩm website, kể cả loại **Phải xem riêng** và sản phẩm chưa có bài Shopee; nối kho rồi thì đánh dấu thêm mẫu mới và bấm **Kiểm tra và cất phần còn thiếu**.
 
 | Thấy | Nghĩa là |
 |---|---|
@@ -602,11 +617,12 @@ Sau đó chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**.
 | `0/8 ảnh` | Chưa cất, hoặc ảnh gốc, lời cam kết vừa đổi nên bộ cũ không còn đúng. Lần cất sau sẽ thay |
 | `Ảnh đại diện · 1,1 MB` | Dung lượng tệp trong kho. Dòng **Nặng nhất** ở đầu trang cho biết ảnh nặng nhất, luôn dưới 2 MB |
 | Cả kho về `0/8 ảnh` sau khi cập nhật plugin | Bản mới ghép ảnh nét hơn nên làm lại cả kho. Tự chạy ở nền, không cần bấm gì |
-| Sản phẩm không có trong bảng | Thuộc loại **Phải xem riêng**. Mở ra chọn ảnh rồi lưu |
+| Sản phẩm không có trong bảng | Website chưa có ảnh nào đủ lớn (từ 500 px) cho sản phẩm đó |
+| `dùng riêng cho website` | Sản phẩm chưa có bài Shopee riêng. Bộ ảnh dùng cho trang bán hàng của website |
 
-Chi phí: Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản, và không tính tiền tải ra. Năm mẫu của toàn bộ sản phẩm hiện có dưới 0,6 GB.
+Chi phí: Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản, và không tính tiền tải ra. Sáu mẫu của toàn bộ sản phẩm hiện có ước khoảng 1,5 GB, cộng 0,1 GB ảnh tách nền.
 
-Trong kho, ảnh nằm theo thư mục đọc được: `san-pham/<ID Shopee>-<tên>/<mẫu>/dai-dien-….jpg`. Plugin không xóa gì trong kho.
+Trong kho, ảnh nằm theo thư mục đọc được: `san-pham/<ID Shopee>-<tên>/<mẫu>/dai-dien-….jpg`, `website/<ID website>-<tên>/<mẫu>/…` cho sản phẩm chưa có bài Shopee riêng, `tach-nen/<mã ảnh>-<tên>-….jpg` cho ảnh đã tách nền. Plugin không xóa gì trong kho.
 
 Thiết kế mẫu, dữ liệu và tiến độ: `docs/PLAN-TRANG-TRI.md`.
 
