@@ -551,7 +551,7 @@ opl_smoke_is( 'lua', ( new DecorRows( 1, $plugin->settings() ) )->one( 2004 )['u
 
 /* Sản phẩm website chưa có bài Shopee: đổi được trên website, không đụng tới Shopee. */
 
-$twin = opl_smoke_picture( 'lan-hai-scaled.jpg', 1100 ); // Tấm đầu được tải lên hai lần và website nén mỗi lần một khác, như album thật.
+$twin = opl_smoke_picture( 'lan-hai-scaled.jpeg', 1100 ); // Tấm đầu được tải lên hai lần và website nén mỗi lần một khác, như album thật.
 file_put_contents( dirname( get_attached_file( $twin ) ) . '/lan-hai.png', opl_smoke_photo( 'mai1.png', 1100 ) );
 wp_update_attachment_metadata( $twin, [ 'original_image' => 'lan-hai.png' ] + wp_get_attachment_metadata( $twin ) );
 $solo = new WC_Product_Simple();
