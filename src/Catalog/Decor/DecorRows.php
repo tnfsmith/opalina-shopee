@@ -145,18 +145,24 @@ final class DecorRows {
 	}
 
 	/**
-	 * Listings that sell one product of the website, so that its pictures there can be changed with them.
+	 * Listings that sell one product of the website, so that its pictures there can be changed with them. Two listings may
+	 * be linked to the same product: only one of them stands for it, a listing without doubts if there is one.
 	 *
 	 * @param array<int,array<string,mixed>> $rows all().
-	 * @return array<int,array<string,mixed>>
+	 * @return array<int,array<string,mixed>> Each product of the website once.
 	 */
 	public static function alone( array $rows ): array {
-		return array_filter(
-			$rows,
-			static function ( array $row ): bool {
-				return 1 === count( $row['products'] );
+		$stands = [];
+		foreach ( $rows as $id => $row ) {
+			if ( 1 !== count( $row['products'] ) ) {
+				continue;
 			}
-		);
+			$product = $row['products'][0]['id'];
+			if ( ! isset( $stands[ $product ] ) || ( '' !== $rows[ $stands[ $product ] ]['skip'] && '' === $row['skip'] ) ) {
+				$stands[ $product ] = $id;
+			}
+		}
+		return array_intersect_key( $rows, array_flip( $stands ) );
 	}
 
 	/**

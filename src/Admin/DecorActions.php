@@ -107,9 +107,14 @@ final class DecorActions extends FormHandler {
 		$this->ready( $back, 'before' !== $go );
 		$done = 0;
 		$skip = [];
+		$web  = DecorRows::alone( $rows );
 		foreach ( $rows as $id => $row ) {
+			$here = $choice;
+			if ( 'both' === $choice['to'] && 1 === count( $row['products'] ) && ! isset( $web[ $id ] ) ) {
+				$here['to'] = 'shopee'; // Hai bài Shopee cùng một sản phẩm website: website chỉ ghi một lần, theo bài kia.
+			}
 			try {
-				$why = 'before' === $go ? $this->before( (int) $id, $row ) : $this->change( $decor, (int) $id, $row, $choice, false );
+				$why = 'before' === $go ? $this->before( (int) $id, $row ) : $this->change( $decor, (int) $id, $row, $here, false );
 			} catch ( SyncException $e ) {
 				$why = $e->getMessage();
 			}

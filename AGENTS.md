@@ -32,8 +32,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.37.0: ảnh gói quà có nhẫn ngọc trai trong hộp mở, bỏ mức 20 ảnh mỗi ngày của Canva, Imagify chừa ảnh trang trí | Đã gộp, PR #63 | Đã phát hành, website đã chạy. Nhẫn 57313320395 (#1524) đã dùng ảnh gói quà mới trên cả hai sàn. Bốn nhẫn #1520–#1523 đã sang Bộ 9 Ảnh trên website; trên Shopee mới có Amethyst và Garnet, hai bài còn lại chờ sửa SKU | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 17 |
 | 0.38.0: cận cảnh trọn món hàng, GRA theo dòng hàng, Theo dõi mẫu, năm bộ ảnh bìa gian hàng | Đã gộp, PR #64 | Đã phát hành, website đã chạy, đã xem từng ảnh cận cảnh. Chưa đổi ảnh nào trên hai sàn bằng bản này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 18 |
 | 0.39.0: ảnh bìa đúng khung Trang Trí Shop, AI tự xem ảnh sau khi lên bản mới, khung tròn và ảnh góc nhìn không cắt món | Đã gộp, PR #65 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Banner chưa đưa lên Shopee, chủ shop tự tải lên | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
+| 0.39.1: sản phẩm website có hai bài Shopee chỉ hiện một dòng, chỉ ghi một lần | `fix/0.39.1-moi-san-pham-mot-dong` | Sửa lỗi thấy khi kiểm tra 0.39.0, chủ shop đã dặn sửa ngay và phát hành | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
 
-Bản mới nhất đã phát hành: 0.39.0.
+Bản mới nhất đã phát hành: 0.39.1.
 
 ## 3. Luật không được phá
 
