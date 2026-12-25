@@ -175,7 +175,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T29 | Mẫu Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro (0.36.0, nhánh `feat/0.36.0-bo-9-anh`) | Claude Code | 🔵 chờ duyệt | `NineSetTest`, `PhotoReaderTest`, `CanvaTest`, `tests/smoke/decor.php` với AI giả và Canva giả; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin. **Chưa thử với Canva thật** |
 | T30 | Ảnh gói quà dựng 3D theo bao bì thật | Claude Code | 🔵 chờ duyệt | Xem mắt ở 2000 × 2000 |
 | T31 | Tạo ứng dụng Canva, dán khóa vào plugin | Chủ shop | ⬜ sau khi website chạy 0.36.0 | |
-| T32 | Đưa 19 ảnh chủ shop gửi vào Thư viện website và kho R2 | Claude Code | ⬜ | |
+| T32 | Đưa 19 ảnh chủ shop gửi vào Thư viện website và kho R2 | Claude Code | ✅ 2026-12-25 | Thư viện 3251–3269; nhật ký website báo đã cất ảnh tách nền 1485 (bản sạch hơn), 3260, 3264, 3266 |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
@@ -345,5 +345,19 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 7. `PhotoJob` chỉ chạy khi chủ shop bật, tối đa 20 ảnh và 20 lần hỏi AI mỗi ngày, không ghi gì lên Shopee hay website.
 
 **Ảnh gói quà** là một cảnh 3D dựng theo ảnh chụp bao bì thật, mã nguồn ở `trang-tri/qua3d/`. Hộp nhung ngoài đời không in logo nên trong ảnh cũng không có. Dòng chữ dưới ghi "Hộp theo từng món" để khách không hiểu là được cả bốn hộp.
+
+**Ảnh chủ shop gửi ngày 2026-12-25** (chưa gắn vào sản phẩm nào)
+
+| Mã Thư viện | Là gì | Dùng cho |
+|---|---|---|
+| 3251, 3252, 3253 | Lắc bướm, cỏ bốn lá đen, cỏ bốn lá trắng, đeo thật | 3233, 3180, 3239. Trùng ảnh 3229, 3178, 3237 đã có |
+| 3254 | Dây chuyền nhánh cây ngọc trai vàng, đeo thật | Sản phẩm mới Mặt Dây Cành Lá Ngọc Trai Biển, chờ chủ shop xác nhận |
+| 3255 | Mặt dây vỏ ốc, đeo thật | 3223, đang thiếu ảnh đeo |
+| 3259 | Nhẫn Citrine, đeo thật | 1521 |
+| 3256, 3264, 3265 | Nhẫn trái tim trắng: đeo thật, chụp riêng, trong hộp | Chưa có trên website |
+| 3258, 3262, 3266, 3263 | Nhẫn trái tim xanh lá: đeo thật hai tấm, chụp riêng, trong hộp | Chưa có trên website |
+| 3261, 3260, 3268 | Nhẫn ngọc trai đính đá: đeo thật, chụp riêng, trong hộp | Chưa có trên website |
+| 3257 | Mặt dây ngôi sao hồng, đeo thật | Chưa có trên website |
+| 3267, 3269 | Thẻ bảo hành và thiệp cảm ơn; giỏ xách | Ảnh tham khảo bao bì |
 
 **Ảnh hiện có (2026-12-25, 37 sản phẩm):** 22 sản phẩm có ảnh người thật đeo. 15 sản phẩm chưa có: 3223, 2740, 1555, 1553, 1546, 1545, 1544, 1543, 1542, 1541, 1540, 1537, 1535, 1533, 1531. 36 sản phẩm có thuộc tính để làm ảnh thông số, thiếu 2740.
