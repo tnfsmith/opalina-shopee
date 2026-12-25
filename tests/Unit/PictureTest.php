@@ -195,6 +195,7 @@ final class PictureTest extends TestCase {
 			3 => [ $make( 'c.jpg', $bytes ), $folder . '/c.jpg' ],
 			4 => [ $make( 'd-e1700.jpg', self::jpeg( self::draw( 300, 300 ) ) ), $make( 'd.jpg', $bytes ) ],
 			5 => [ $folder . '/khong-co.jpg', $folder . '/khong-co.jpg' ],
+			7 => [ $folder . '/b-scaled.jpg', $folder . '/b-scaled.jpg' ],
 		];
 		imagestring( $photo, 5, 200, 20, 'Ngoc trai 8 li', imagecolorallocate( $photo, 20, 20, 20 ) );
 		$files[6] = [ $make( 'e.jpg', self::jpeg( $photo, 95 ) ), $folder . '/e.jpg' ];
@@ -202,7 +203,7 @@ final class PictureTest extends TestCase {
 		$GLOBALS['opl_test_files'] = $files;
 		$print                     = array_map( [ Picture::class, 'fingerprint' ], array_combine( array_keys( $files ), array_keys( $files ) ) );
 		unset( $GLOBALS['opl_test_files'] );
-		$this->assertSame( [ $print[1], $print[1] ], [ $print[2], $print[3] ], 'Cùng tệp gốc.' );
+		$this->assertSame( [ $print[1], $print[1], $print[1] ], [ $print[2], $print[3], $print[7] ], 'Cùng tệp gốc, kể cả khi WordPress quên tệp đó.' );
 		$this->assertNotSame( $print[1], $print[4], 'Đã cắt lại trong Thư viện thì là ảnh khác.' );
 		$this->assertSame( '', $print[5], 'Không đọc được thì không coi là trùng.' );
 		$this->assertNotSame( $print[1], $print[6], 'Cùng tấm chụp, khác chữ.' );
@@ -226,6 +227,9 @@ final class PictureTest extends TestCase {
 			'bản xoay'           => [ $make( 'nhan-rotated.jpg', $small ), $first, $first ],
 			'đã cắt trong máy'   => [ $make( 'nhan-scaled-e1700.jpg', $small ), $first, $folder . '/nhan-scaled-e1700.jpg' ],
 			'không thu nhỏ'      => [ $first, $first, $first ],
+			'mất ghi chép gốc'   => [ $used, $used, $first ],
+			'trùng tên, ảnh khác' => [ $make( 'vong-scaled.jpg', $small ), $make( 'vong.jpg', self::jpeg( self::draw( 60, 60 ) ) ) ? $folder . '/vong-scaled.jpg' : '', $folder . '/vong-scaled.jpg' ],
+			'trùng tên, nhỏ hơn'  => [ $make( 'tai-scaled.jpg', $small ), $make( 'tai.jpg', self::jpeg( self::draw( 20, 30 ) ) ) ? $folder . '/tai-scaled.jpg' : '', $folder . '/tai-scaled.jpg' ],
 			'gốc không đọc được' => [ $used, $make( 'nhan.heic', 'heic' ), $used ],
 			'gốc đã bị dọn'      => [ $used, $folder . '/khong-co.jpg', $used ],
 			'bản dùng bị mất'    => [ $folder . '/khong-co-scaled.jpg', $first, $first ],
@@ -233,6 +237,7 @@ final class PictureTest extends TestCase {
 		foreach ( $cases as $what => [ $attached, $original, $wanted ] ) {
 			$GLOBALS['opl_test_files'] = [ 7 => [ $attached, $original ] ];
 			$this->assertSame( $wanted, Picture::source( 7 ), $what );
+			$this->assertSame( 'mất ghi chép gốc' === $what ? strlen( $small ) : 0, Picture::found( 7 ), $what );
 		}
 		$limit = ini_get( 'memory_limit' );
 		$large = $make( 'lon.jpg', substr_replace( $small, "\x40\x00\x40\x00", (int) strpos( $small, "\x00\x3C\x00\x28" ), 4 ) );

@@ -49,6 +49,9 @@ final class DecorRows {
 	/** @var array<int,string> Photo => Picture::fingerprint(). */
 	private $prints = [];
 
+	/** @var array<int,int> Photo => Picture::found(). */
+	private $found = [];
+
 	public function __construct( int $shop_id, Settings $settings ) {
 		$this->shop_id  = $shop_id;
 		$this->settings = $settings;
@@ -418,7 +421,13 @@ final class DecorRows {
 		if ( ! empty( $frame['white'] ) ) {
 			$spec += $this->on_white( $style, $spec['sources'] );
 		}
-		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style ), array_map( [ PictureLooks::class, 'stamp' ], $spec['sources'] ) ] ) ) ] + $spec;
+		$files = [];
+		foreach ( $spec['sources'] as $i => $id ) {
+			$this->found[ $id ] = $this->found[ $id ] ?? Picture::found( $id );
+			// Trước 0.35.3 ảnh này ghép từ bản đã nén: đổi khóa để kho ghép lại từ tệp gốc. Ảnh đã tách nền không dùng tới tệp gốc.
+			$files[] = PictureLooks::stamp( $id ) . ( $this->found[ $id ] && ! isset( $spec['cut'][ $i ] ) ? ':' . $this->found[ $id ] : '' );
+		}
+		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style ), $files ] ) ) ] + $spec;
 	}
 
 	/**
