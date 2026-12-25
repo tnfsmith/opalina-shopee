@@ -758,6 +758,9 @@ $other = static function ( $short, $args, $url ) use ( $world, $ruby ) {
 	return $answer( [ 'choices' => [ [ 'message' => [ 'content' => $reply ], 'finish_reason' => 'stop' ] ] ] );
 };
 add_filter( 'pre_http_request', $other, 5, 3 );
+$ai_was = (bool) $plugin->settings()->get( 'ai_enabled' );
+opl_smoke_has( 'Muốn AI nhận ảnh giúp thì bật AI', opl_smoke_page( $page, $cuts_page ), 'Chưa bật AI thì trang chỉ chỗ bật' );
+opl_smoke_post( 'ai_settings', [ 'ai_enabled' => '1', 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_key' => 'sk-smoke', 'ai_model' => 'cc/claude-opus-5-5', 'save' => '1' ] );
 
 $facts = [];
 foreach ( [ [ 'Chất liệu', [ 'Bạc S925 xi bạch kim' ], false ], [ 'Đá chủ', [ 'Moissanite Trắng' ], false ], [ 'Kích thước đá', [ '7 li' ], false ], [ 'Size', [ 'Size 12', 'Size 13', 'Size 14' ], true ] ] as $one ) {
@@ -904,6 +907,7 @@ opl_smoke_post( 'decor_canva', [ 'go' => 'forget' ] );
 opl_smoke_is( false, get_option( 'opl_shopee_canva' ), 'Ngắt kết nối thì xóa hết khóa' );
 as_unschedule_all_actions( Scheduler::H_PHOTOS );
 remove_filter( 'pre_http_request', $other, 5 );
+$plugin->settings()->update( [ 'ai_enabled' => $ai_was ] );
 wp_delete_post( $new, true );
 wp_delete_post( $ring9, true );
 
