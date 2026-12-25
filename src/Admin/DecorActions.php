@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
+use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
 use Opalina\ShopeeSync\Ai\PhotoReader;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
 use Opalina\ShopeeSync\Canva\CanvaCutter;
@@ -26,6 +27,7 @@ use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
+use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Storage\R2Config;
@@ -41,7 +43,7 @@ final class DecorActions extends FormHandler {
 	const CANVA_WAIT = 20;
 
 	public function register(): void {
-		foreach ( [ 'apply', 'item', 'lines', 'frame', 'banner', 'picture', 'bucket', 'sets', 'cuts', 'canva', 'canva_back' ] as $action ) {
+		foreach ( [ 'apply', 'goals', 'item', 'lines', 'frame', 'banner', 'picture', 'bucket', 'sets', 'cuts', 'canva', 'canva_back' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_decor_' . $action, [ $this, $action ] );
 		}
 		foreach ( [ 'cut', 'read', 'canva_cut' ] as $action ) {
@@ -91,7 +93,7 @@ final class DecorActions extends FormHandler {
 		$rows   = $decor->rows( $choice['to'] );
 		if ( 'all' === $go ) {
 			foreach ( $rows as &$row ) {
-				$row['kind'] = CatalogDecor::outlook( $decor, $row, $choice )[2];
+				$row['kind'] = $decor->outlook( $row, $choice )[2];
 			}
 			unset( $row );
 			$rows = CatalogDecor::changeable( CatalogDecor::filter( $rows, self::text( $post, 'show' ), self::text( $post, 's' ) ) );
@@ -129,6 +131,25 @@ final class DecorActions extends FormHandler {
 		$this->back_to( 'success', 'Đang ' . $what . ' cho ' . $done . ' sản phẩm ở nền.' . $said, $back );
 	}
 
+	/** The style each side should have from now on. Nothing is written: the page then shows what does not have it. */
+	public function goals(): void {
+		$post   = $this->request( 'goals' );
+		$back   = CatalogDecor::url( [ 'part' => 'watch' ] );
+		$decor  = $this->decor();
+		$styles = $decor->frames->styles();
+		$goals  = [];
+		foreach ( array_keys( StyleWatch::SIDES ) as $side ) {
+			$style          = is_array( $post['goals'] ?? null ) ? self::text( $post['goals'], $side ) : '';
+			$goals[ $side ] = isset( $styles[ $style ] ) ? $style : '';
+		}
+		$decor->config->save_goals( $goals );
+		if ( ! array_filter( $goals ) ) {
+			$this->back_to( 'success', 'Đã dừng theo dõi mẫu.', $back );
+		}
+		StyleWatch::run( $decor, $this->plugin->logger() );
+		$this->back_to( 'success', 'Đã lưu mẫu đang theo. Chưa ghi gì lên hai sàn.', $back );
+	}
+
 	/** Stop here when nothing can be written now. */
 	private function ready( string $back, bool $draws ): void {
 		$problem = $this->plugin->sync_blocker();
@@ -147,12 +168,13 @@ final class DecorActions extends FormHandler {
 	 * @return string Why it was left out, '' = queued.
 	 */
 	private function change( DecorRows $decor, int $item_id, array $row, array $choice, bool $alone ): string {
-		if ( '' !== $row['skip'] && ( ! $alone || ! $row['photos'] || Picture::SQUARE !== $row['shopee']['ratio'] ) ) {
-			return $row['skip'];
+		$why = DecorRows::why_not( $row, $choice['to'] );
+		if ( '' !== $why && ( ! $alone || ! $row['photos'] || ( 'woo' !== $choice['to'] && Picture::SQUARE !== $row['shopee']['ratio'] ) ) ) {
+			return $why;
 		}
-		[ , $want ] = CatalogDecor::outlook( $decor, $row, $choice );
+		[ , $want ] = $decor->outlook( $row, $choice );
 		if ( ! $want ) {
-			return CatalogDecor::shopee_only( $row, $choice ) ? CatalogDecor::ONLY_SHOPEE : 'đã đúng mẫu này';
+			return DecorRows::shopee_only( $row, $choice['to'] ) ? CatalogDecor::ONLY_SHOPEE : 'đã đúng mẫu này';
 		}
 		return $this->queue( $item_id, $row, $want, [ 'decor' => CatalogDecor::args( $choice ) ] );
 	}
@@ -281,7 +303,11 @@ final class DecorActions extends FormHandler {
 		$photo  = absint( $post['photo'] ?? 0 );
 		$words  = array_map( 'sanitize_text_field', array_map( 'strval', array_filter( (array) ( $post['words'] ?? [] ), 'is_scalar' ) ) );
 		$styles = $decor->frames->styles();
-		$back   = CatalogDecor::url(
+		$cover  = sanitize_key( self::text( $post, 'cover' ) );
+		if ( '' !== $cover ) {
+			$this->ready_cover( $decor->config, $cover, $go, array_values( $words ) );
+		}
+		$back = CatalogDecor::url(
 			[
 				'part'  => 'cover',
 				'style' => $style,
@@ -311,6 +337,29 @@ final class DecorActions extends FormHandler {
 			}
 		}
 		$this->send( $bytes, 'opalina-' . $style . '-' . ( Frames::SHOP === $go ? 'bia-shop' : 'banner' ) . '.jpg', 'attachment' );
+	}
+
+	/**
+	 * A finished cover with the words of the owner.
+	 *
+	 * @param string[] $words Two lines and a small one.
+	 * @return never
+	 */
+	private function ready_cover( DecorConfig $config, string $id, string $go, array $words ): void {
+		$cover = Frames::covers()[ $id ] ?? null;
+		if ( ! $cover ) {
+			$this->back_to( 'error', 'Chọn bộ ảnh bìa trước.', CatalogDecor::url( [ 'part' => 'cover' ] ) );
+		}
+		if ( ! isset( $cover['kinds'][ $go ] ) ) {
+			$config->save_banner( Frames::COVERS . $id, $words );
+			$this->back_to( 'success', 'Đã lưu lời của bộ ' . $cover['name'] . '.', DecorCovers::url( $id ) );
+		}
+		try {
+			$bytes = DecorStore::cover( $cover['kinds'][ $go ], $words );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', 'Chưa làm được ảnh: ' . $e->getMessage(), DecorCovers::url( $id ) );
+		}
+		$this->send( $bytes, 'opalina-bia-' . $id . '-' . str_replace( '×', 'x', DecorCovers::SIZES[ $go ][1] ) . '.jpg', 'attachment' );
 	}
 
 	/** One picture of a plan as it will really be sent. */

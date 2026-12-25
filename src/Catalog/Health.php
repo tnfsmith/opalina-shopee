@@ -17,10 +17,10 @@ final class Health {
 
 	/**
 	 * @param array<int,array<string,mixed>>                                                                                                          $rows  Matcher::rows().
-	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool,content?:array{images:int,odd:int,wide:int,text:int,poor:int,wait:int,total:int}} $state How the website is
-	 *        set up; content = ContentCompare::totals().
+	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool,content?:array{images:int,odd:int,wide:int,text:int,poor:int,wait:int,total:int},style?:array<string,int>|null} $state How the website is
+	 *        set up; content = ContentCompare::totals(); style = StyleWatch::todo(), null = no style is looked after.
 	 * @return array<int,array{level:string,label:string,text:string,fix:string}> fix names what to open: settings, wc,
-	 *         products, stock, ai, standard, a group of Matcher::GROUPS, or ''.
+	 *         products, stock, ai, standard, content, watch, a group of Matcher::GROUPS, or ''.
 	 */
 	public static function check( array $rows, array $state, int $now ): array {
 		$n      = self::count( $rows );
@@ -77,6 +77,15 @@ final class Health {
 				]
 			);
 			$add( $found ? self::WARN : self::OK, 'Ảnh và bài hai sàn', $found ? ucfirst( implode( '; ', $found ) ) . '.' : 'Ảnh và mô tả của ' . $content['total'] . ' sản phẩm đã thống nhất.', $found ? 'content' : '' );
+		}
+
+		if ( array_key_exists( 'style', $state ) ) {
+			$left = array_sum( (array) $state['style'] );
+			if ( null === $state['style'] ) {
+				$add( self::WARN, 'Mẫu trang trí', 'Chưa chọn mẫu để theo dõi, nên sản phẩm mới chưa theo mẫu thì không có ai báo.', 'watch' );
+			} else {
+				$add( $left ? self::WARN : self::OK, 'Mẫu trang trí', $left ? 'Trên Shopee còn ' . (int) ( $state['style']['shopee'] ?? 0 ) . ', trên website còn ' . (int) ( $state['style']['woo'] ?? 0 ) . ' sản phẩm chưa theo mẫu đã chọn.' : 'Mọi sản phẩm đổi được đều theo mẫu đã chọn.', $left ? 'watch' : '' );
+			}
 		}
 
 		if ( ! $state['stock_sync'] ) {

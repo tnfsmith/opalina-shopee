@@ -30,6 +30,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.35.5: một ảnh tách nền chỉ hiện một lần trong mỗi sản phẩm | Đã gộp, PR #61 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
 | 0.36.0: Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro để tách nền | Đã gộp, PR #62 | Đã phát hành, website đã chạy. AI thật nhận đúng ảnh. Đã đổi Nhẫn Moissanite Trắng 7 Li (Shopee 57313320395, website #1524) sang mẫu này trên cả hai sàn ngày 2026-12-25. Canva thật đã nối và chạy đủ vòng cùng ngày | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 16 |
 | 0.37.0: ảnh gói quà có nhẫn ngọc trai trong hộp mở, bỏ mức 20 ảnh mỗi ngày của Canva, Imagify chừa ảnh trang trí | Đã gộp, PR #63 | Đã phát hành, website đã chạy. Nhẫn 57313320395 (#1524) đã dùng ảnh gói quà mới trên cả hai sàn. Bốn nhẫn #1520–#1523 đã sang Bộ 9 Ảnh trên website; trên Shopee mới có Amethyst và Garnet, hai bài còn lại chờ sửa SKU | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 17 |
+| 0.38.0: cận cảnh trọn món hàng, GRA theo dòng hàng, Theo dõi mẫu, năm bộ ảnh bìa gian hàng | `feat/0.38.0-can-canh-gra-anh-bia` | Chờ chủ shop duyệt. Chưa ghi gì lên hai sàn | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 18 |
 
 Bản mới nhất đã phát hành: 0.37.0.
 
@@ -38,7 +39,7 @@ Bản mới nhất đã phát hành: 0.37.0.
 **Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
 
 - Được ghi: tồn kho của SKU đã chọn; sản phẩm mới từ bản nháp đã duyệt; SKU; ảnh, mô tả, tên, video của sản phẩm đang bán sau khi người quản trị xem trước rồi bấm (ảnh trang trí: một lần bấm cho nhiều sản phẩm đã xem trước); quảng cáo theo từng đề xuất đã duyệt, trong hạn mức.
-- Cấm: sửa giá sản phẩm đang bán, sửa đơn hàng, vận chuyển, xóa sản phẩm, dừng hay xóa chiến dịch, tự ghi đè nội dung theo lịch, để AI tự ghi.
+- Cấm: sửa giá sản phẩm đang bán, sửa đơn hàng, vận chuyển, xóa sản phẩm, dừng hay xóa chiến dịch, tự ghi đè nội dung theo lịch, để AI tự ghi. Theo dõi mẫu (0.38.0) quét theo lịch nhưng chỉ đếm và báo.
 
 **Bí mật và người mua.**
 

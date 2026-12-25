@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
+use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Health;
 use Opalina\ShopeeSync\Catalog\ListingCheck;
@@ -132,7 +133,8 @@ final class CatalogPage extends BasePage {
 		$current = 'draft' === $view ? 'drafts' : ( isset( self::VIEWS[ $view ] ) ? $view : '' );
 		echo '<nav class="nav-tab-wrapper opl-tabs">';
 		foreach ( self::VIEWS as $slug => $label ) {
-			$label .= 'drafts' === $slug && $waiting ? ' (' . $waiting . ')' : '';
+			$count  = 'drafts' === $slug ? $waiting : ( CatalogDecor::VIEW === $slug ? StyleWatch::open() : 0 );
+			$label .= $count ? ' (' . $count . ')' : '';
 			echo '<a class="nav-tab' . ( $slug === $current ? ' nav-tab-active' : '' ) . '" href="' . esc_url( Html::url( self::SLUG, '' === $slug ? [] : [ 'view' => $slug ] ) ) . '">' . esc_html( $label ) . '</a>';
 		}
 		echo '</nav>';
@@ -954,6 +956,7 @@ final class CatalogPage extends BasePage {
 				'template'     => (int) $settings->get( 'catalog_template' ),
 				'ai_ready'     => $this->plugin->ai()->ready(),
 				'content'      => ContentCompare::totals( ( new ContentCompare( $this->shop_id ) )->states() ),
+				'style'        => StyleWatch::on() ? StyleWatch::todo( StyleWatch::saved()['counts'] ) : null,
 			],
 			time()
 		);
@@ -966,6 +969,7 @@ final class CatalogPage extends BasePage {
 			'standard' => [ '#opl-standard', 'Chọn bên dưới' ],
 			'issues'   => [ Html::url( self::SLUG, [ 'group' => 'issues' ] ), 'Xem các dòng cần sửa' ],
 			'content'  => [ self::content_url(), 'Mở Ảnh và bài đăng' ],
+			'watch'    => [ CatalogDecor::url( [ 'part' => 'watch' ] ), 'Mở Theo dõi mẫu' ],
 		];
 		echo '<div class="opl-card"><h2>Kiểm tra cấu hình hai sàn</h2><table class="widefat striped"><tbody>';
 		foreach ( $checks as $check ) {

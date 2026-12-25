@@ -74,6 +74,16 @@ final class DecorCuts {
 		self::WORDS => [ 'Ảnh có chữ hoặc khung sẵn', 'Các ảnh này đã là một tấm thiết kế, lồng thêm khung thì rối. Ảnh nào có bản tách nền thì mọi mẫu dùng bản đó. Ảnh còn lại để nguyên, đứng cuối, không làm ảnh đại diện.', [ 'plain' => 'Bỏ dấu ảnh có chữ' ] ],
 	];
 
+	/** Mỗi nhóm nghĩa là gì, và có việc gì phải làm không. */
+	const MEANING = [
+		self::WAIT  => [ 'Canva đã tách nền xong, chưa ai xem lại.', 'Xem hai ảnh cạnh nhau rồi bấm duyệt.' ],
+		self::NONE  => [ 'Chưa có bản nền trắng. Các mẫu tạm dùng ảnh gốc, còn thấy cảnh chụp phía sau.', 'Tự chạy nếu bật "Tự xử lý ảnh mới". Nếu không thì bấm Tách nền bằng Canva.' ],
+		self::CUT   => [ 'Có bản nền trắng trong kho R2, các mẫu nền trắng dùng bản này.', '' ],
+		self::KEEP  => [ 'Ảnh người thật đang đeo, chụp trong hộp: giữ cảnh thật thì đẹp hơn.', '' ],
+		self::WHITE => [ 'Ảnh gốc vốn đã chụp trên nền trắng.', '' ],
+		self::WORDS => [ 'Ảnh đã là một tấm thiết kế có chữ, giá hoặc khung. Đứng cuối bộ ảnh, không lồng thêm khung.', '' ],
+	];
+
 	/** @var Plugin */
 	private $plugin;
 
@@ -123,14 +133,19 @@ final class DecorCuts {
 		foreach ( $names as $photo => $products ) {
 			$groups[ $this->state( $photo ) ][ $photo ] = implode( ', ', $products );
 		}
-		echo '<div class="opl-card"><h2>Ảnh tách nền</h2><p>Mẫu <strong>Nền Trắng Tách Nền</strong> đặt món hàng đã tách nền lên trang trắng trơn. Ảnh gốc trong Thư viện không bao giờ bị sửa; ảnh tách nền nằm riêng trong kho R2.</p>';
-		$facts = [];
+		$left = count( $groups[ self::WAIT ] ) + count( $groups[ self::NONE ] );
+		echo '<div class="opl-card"><h2>Ảnh tách nền</h2><p>Bảng này cho biết ảnh nào của sản phẩm trên website đã có bản nền trắng, để ghép vào mẫu <strong>Nền Trắng Tách Nền</strong> và <strong>Bộ 9 Ảnh</strong>. Ảnh gốc trong Thư viện không bao giờ bị sửa; ảnh tách nền nằm riêng trong kho R2.</p>';
+		echo '<p>' . wp_kses_post( $left ? Html::badge( 'Còn ' . $left . ' ảnh phải xử lý', 'warn' ) . ' trên ' . count( $names ) . ' ảnh sản phẩm.' : Html::badge( 'Đủ', 'ok' ) . ' Cả ' . count( $names ) . ' ảnh sản phẩm đã xử lý xong, không phải làm gì.' ) . '</p>';
+		echo '<table class="widefat striped opl-sets"><thead><tr><th>Nhóm</th><th>Số ảnh</th><th>Nghĩa là</th><th>Việc cần làm</th></tr></thead><tbody>';
 		foreach ( self::GROUPS as $group => [ $label ] ) {
-			$facts[ $label ] = '<strong>' . count( $groups[ $group ] ) . '</strong> trên ' . count( $names ) . ' ảnh sản phẩm';
+			$count = count( $groups[ $group ] );
+			$todo  = $count ? self::MEANING[ $group ][1] : '';
+			echo '<tr><td data-label="Nhóm">' . ( $count ? '<a href="#opl-cuts-' . esc_attr( $group ) . '">' . esc_html( $label ) . '</a>' : esc_html( $label ) ) . '</td><td data-label="Số ảnh"><strong>' . (int) $count . '</strong></td><td data-label="Nghĩa là">' . esc_html( self::MEANING[ $group ][0] ) . '</td><td data-label="Việc cần làm">' . ( '' !== $todo ? esc_html( $todo ) : '<span class="opl-muted">Không có</span>' ) . '</td></tr>';
 		}
-		Html::kv( $facts );
+		echo '</tbody></table>';
 		$this->upload();
 		echo '</div>';
+		( new DecorWatch( $this->plugin, $this->decor ) )->flow( $rows );
 		$this->canva_card();
 		echo '<div class="opl-card"><h2>AI xem ảnh</h2><p>AI cho biết mỗi ảnh là món hàng, người thật đang đeo, phối bộ hay chụp trong hộp, và viên đá nằm ở đâu. Mẫu <strong>Bộ 9 Ảnh</strong> xếp ảnh theo đó, và chỉ ảnh "' . esc_html( PhotoRole::LABELS[ PhotoRole::ITEM ] ) . '" mới được tự gửi đi tách nền. Chỉ ảnh sản phẩm và tên sản phẩm được gửi cho AI.</p>';
 		$this->reader( $rows );

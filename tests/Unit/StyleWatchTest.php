@@ -1,0 +1,107 @@
+<?php
+/**
+ * Watching the chosen style and the ready-made covers.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Tests\Unit;
+
+use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
+use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
+use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
+use Opalina\ShopeeSync\Catalog\Health;
+use Opalina\ShopeeSync\Catalog\Picture;
+use PHPUnit\Framework\TestCase;
+
+final class StyleWatchTest extends TestCase {
+
+	public function test_only_what_one_press_can_change_is_counted_as_open(): void {
+		$one    = static function ( string $state ): array {
+			return [
+				'state' => $state,
+				'why'   => '',
+			];
+		};
+		$counts = StyleWatch::counts(
+			[
+				1 => [ 'shopee' => $one( StyleWatch::OK ), 'woo' => $one( StyleWatch::NEW ) ],
+				2 => [ 'shopee' => $one( StyleWatch::OLD ) ],
+				3 => [ 'shopee' => $one( StyleWatch::LOOK ), 'woo' => $one( StyleWatch::OLD ) ],
+				4 => [ 'shopee' => $one( StyleWatch::BUSY ) ],
+				5 => [],
+			]
+		);
+		$this->assertSame( [ 1, 1, 1, 1, 0 ], [ $counts['shopee'][ StyleWatch::OK ], $counts['shopee'][ StyleWatch::OLD ], $counts['shopee'][ StyleWatch::LOOK ], $counts['shopee'][ StyleWatch::BUSY ], $counts['shopee'][ StyleWatch::NEW ] ] );
+		$this->assertSame( [ 'shopee' => 1, 'woo' => 2 ], StyleWatch::todo( $counts ), 'Món phải xem riêng thì không tính vào nút đổi hàng loạt.' );
+		$this->assertSame( [], StyleWatch::counts( [ 1 => [] ] ), 'Chưa chọn mẫu thì không có gì để đếm.' );
+		$this->assertSame( [], StyleWatch::todo( [ 'lạ' => [ StyleWatch::NEW => 3 ] ] ) );
+	}
+
+	public function test_a_doubt_about_the_listing_does_not_hold_back_the_website(): void {
+		$row = [
+			'skip' => 'hai bên không chung ảnh nào, có thể SKU ghép nhầm',
+			'held' => '',
+		];
+		$this->assertSame( '', DecorRows::why_not( $row, 'woo' ) );
+		$this->assertSame( $row['skip'], DecorRows::why_not( $row, 'shopee' ) );
+		$this->assertSame( $row['skip'], DecorRows::why_not( $row, 'both' ) );
+	}
+
+	public function test_the_health_page_tells_about_the_style(): void {
+		$state = [
+			'blocker'      => '',
+			'manage_stock' => true,
+			'currency'     => 'VND',
+			'synced_at'    => 1000000,
+			'stock_sync'   => true,
+			'chosen'       => 0,
+			'ruled'        => 0,
+			'template'     => 5,
+			'ai_ready'     => true,
+		];
+		$look  = static function ( array $more ) use ( $state ): array {
+			$by = array_column( Health::check( [], $state + $more, 1000100 ), null, 'label' );
+			return isset( $by['Mẫu trang trí'] ) ? [ $by['Mẫu trang trí']['level'], $by['Mẫu trang trí']['fix'] ] : [];
+		};
+		$this->assertSame( [], $look( [] ) );
+		$this->assertSame( [ Health::WARN, 'watch' ], $look( [ 'style' => null ] ) );
+		$this->assertSame( [ Health::WARN, 'watch' ], $look( [ 'style' => [ 'shopee' => 0, 'woo' => 2 ] ] ) );
+		$this->assertSame( [ Health::OK, '' ], $look( [ 'style' => [ 'shopee' => 0, 'woo' => 0 ] ] ) );
+	}
+
+	public function test_every_cover_is_complete(): void {
+		$covers = Frames::covers();
+		$this->assertSame( [ 'lua', 'ngoc', 'tet', 'hong', 'dem' ], array_keys( $covers ) );
+		foreach ( $covers as $id => $cover ) {
+			$this->assertSame( array_keys( DecorCovers::SIZES ), array_values( array_intersect( array_keys( DecorCovers::SIZES ), array_keys( $cover['kinds'] ) ) ), $id );
+			$this->assertCount( 3, $cover['banner'] );
+			foreach ( $cover['banner'] as $words ) {
+				$this->assertLessThanOrEqual( DecorConfig::MAX_BANNER, mb_strlen( $words ) );
+			}
+			foreach ( DecorCovers::SIZES as $kind => [ , $size ] ) {
+				$file = Frames::folder() . '/' . $cover['kinds'][ $kind ]['file'];
+				$this->assertSame( $size, implode( '×', array_slice( (array) getimagesize( $file . '.webp' ), 0, 2 ) ), $file );
+				$this->assertFileExists( $file . '-s.webp' );
+				$this->assertSame( Frames::SHOP === $kind ? [] : [ 'h1', 'h2', 'sub' ], array_column( $cover['kinds'][ $kind ]['texts'], 'k' ), 'Ảnh bìa shop không có chữ: Shopee đè tên shop lên đó.' );
+			}
+		}
+	}
+
+	public function test_there_is_a_cover_for_every_month(): void {
+		$picks = array_map( [ DecorCovers::class, 'season' ], range( 1, 12 ) );
+		$this->assertSame( [ 'tet', 'tet', 'hong', 'lua', 'lua', 'lua', 'lua', 'lua', 'dem', 'hong', 'dem', 'dem' ], $picks );
+	}
+
+	public function test_a_cover_with_words_is_what_shopee_takes(): void {
+		foreach ( DecorCovers::SIZES as $kind => [ , $size ] ) {
+			$bytes = DecorStore::cover( Frames::covers()['tet']['kinds'][ $kind ], [ 'Lộc xuân', 'trao tay', 'Garnet và Citrine, bạc S925' ] );
+			$about = (array) getimagesizefromstring( $bytes );
+			$this->assertSame( [ $size, 'image/jpeg' ], [ $about[0] . '×' . $about[1], $about['mime'] ] );
+			$this->assertLessThanOrEqual( Picture::MAX_BYTES, strlen( $bytes ) );
+		}
+	}
+}

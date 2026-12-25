@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
 use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Plugin;
@@ -127,6 +128,7 @@ final class MenuBadges {
 			$out[ Admin::SLUG . '-sync' ] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$log} WHERE level = 'error' AND created_at > %d", $seen[ Admin::SLUG . '-sync' ] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 			$out[ AdsPage::SLUG ]         = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$advice} WHERE shop_id = %d AND status = %s", $shop_id, AdviceRepository::FRESH ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 			$out[ CatalogPage::SLUG ]     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$drafts} WHERE shop_id = %d AND state = %s", $shop_id, DraftRepository::DRAFT ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+			$out[ CatalogPage::SLUG ]    += StyleWatch::open();
 			foreach ( array_keys( $this->plugin->notifier()->all() ) as $type ) {
 				$page = self::ALERTS[ $type ] ?? '';
 				if ( '' !== $page ) {

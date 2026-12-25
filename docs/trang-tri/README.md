@@ -9,7 +9,10 @@ Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN
 | `jobs.json`, `render.py`, `cut.php` | Vẽ ảnh mẫu trên ảnh sản phẩm thật, cắt thành từng JPG trong `out/` để xem |
 | `export.py`, `overlay.php` | Xuất khung nền trong suốt cho plugin: 2000 px cạnh ảnh vuông, WebP không mất nét; bản `-s` để xem trước |
 | `slots.js`, `pack.py` | Xuất vị trí ảnh, chữ, biểu tượng thành `assets/frames/frames.json`. Tên mẫu, dịp dùng và lời banner nằm trong `pack.py` |
-| `img/qua.webp`, `qua3d/` | Ảnh gói quà của mẫu `chin` và cảnh 3D để dựng lại nó |
+| `img/qua.webp`, `qua-the.webp`, `qua-moi.webp`, `qua3d/` | Ảnh gói quà của mẫu `chin` và cảnh 3D để dựng lại nó. Ba bản: không có GRA, có thẻ, có giấy và thẻ |
+| `img/giay-gra.webp`, `img/the-gra.webp` | Giấy và thẻ GRA từ ảnh chủ shop gửi 2026-12-25. Đã làm mờ mã QR, địa chỉ web và số giấy. Không đưa bản chưa làm mờ vào git |
+| `img/vom.webp` | Khung vòm và hộp nhẫn ngọc trai, đã thu nhỏ 18% |
+| `bia3d/` | Năm cảnh 3D cho ảnh bìa gian hàng, xuất thành `assets/frames/bia/` |
 | `img/hop-ngoc-trai.webp` | Hộp nhung mở có nhẫn ngọc trai, tách nền từ ảnh chủ shop chụp 2026-12-25. Nằm trong ô vòm bên phải ảnh gói quà |
 | `img/the-cam-on.webp`, `img/the-bao-hanh.webp` | Thiệp cảm ơn (đã cắt bỏ dòng số điện thoại) và thẻ bảo hành thật |
 | `img/wordmark.png` | Chữ OPALINA của website (thư viện ảnh #1223) |
@@ -39,5 +42,20 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 2. Xem nhanh: `python dung.py "dung.html?w=700&spp=60&giay=30&sang=.48&ten=thu" 90`. Thêm `&khung=x,y,w,h` (phần của ảnh, từ 0 đến 1) để chỉ dựng một góc.
 3. Bản cuối: `python dung.py "dung.html?w=2000&spp=640&giay=170&sang=.48&ten=qua" 260`, kết quả ở `ra/qua.png`.
 4. Lưu thành `../img/qua.webp` (chất lượng 94), rồi xuất lại mẫu `chin` như trên.
+
+**Dựng lại ảnh bìa gian hàng** (trong thư mục `bia3d/`, cần card đồ họa, mỗi cảnh khoảng một phút rưỡi)
+
+| Tệp | Là gì |
+|---|---|
+| `canh.json` | Năm cảnh `lua`, `ngoc`, `tet`, `hong`, `dem`: màu, đèn, bệ, hoa, ngọc, món nào đứng ở đâu. Cảnh ghi `goc` thì lấy phần còn thiếu của cảnh đó |
+| `canh.glsl`, `dung.html` | Phần dựng hình: lụa, đá, vàng, ngọc trai, hoa. Món hàng là ảnh tách nền thật, có bóng đổ |
+| `mon.py` | Cắt sát ảnh tách nền của món hàng vào `mon/`. Thư mục này không vào git |
+| `bia.js` | Tên, dịp dùng, lời đặt sẵn, chỗ đặt logo và chữ |
+| `bia.py` | `xem`: ghép thử có chữ. `xuat`: xuất vào `assets/frames/bia/` |
+
+1. `python mon.py <thư mục ảnh tách nền trong suốt>`.
+2. Xem nhanh: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=900&spp=40&giay=20&ten=thu" 60`. Thêm `&cao=1` cho bản dọc.
+3. Bản cuối: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=2200&spp=260&giay=100" 170`, bản dọc `&cao=1&w=1600`. Kết quả ở `qua3d/ra/bia-<cảnh>.png` và `-doc.png`.
+4. `python bia.py xem`, xem lại, rồi `python bia.py xuat`, rồi `pack.py` như trên.
 
 Phông chữ: Work Sans và Lora trong `assets/fonts/`, giấy phép OFL, có đủ dấu tiếng Việt.

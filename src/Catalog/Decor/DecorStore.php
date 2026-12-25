@@ -205,6 +205,18 @@ final class DecorStore {
 	}
 
 	/**
+	 * A finished cover of the shop with its words.
+	 *
+	 * @param array<string,mixed> $frame One of the kinds in Frames::covers().
+	 * @param string[]            $words Two lines and a small one.
+	 * @return string JPG.
+	 * @throws SyncException When it cannot be made.
+	 */
+	public static function cover( array $frame, array $words ): string {
+		return Composer::draw( $frame, Frames::folder() . '/' . $frame['file'] . '.webp', '', [], DecorPlan::words( $frame, [], '', $words )[0], [] );
+	}
+
+	/**
 	 * @throws SyncException When it cannot be read.
 	 */
 	private static function bytes( int $id ): string {

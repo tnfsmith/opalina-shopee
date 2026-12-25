@@ -1,5 +1,5 @@
 # Gom vị trí chữ, ảnh, biểu tượng + tên mẫu → assets/frames/frames.json. Chạy: python pack.py <thư mục assets/frames>
-import json,sys
+import json,subprocess,sys
 j=json.load(open('exp/slots.json',encoding='utf8'))['out']
 SIZE={'cover':(1200,1200),'photo':(1200,1200),'trio':(1200,1200),'shop':(1200,518),'wide':(1200,600)}
 META={
@@ -36,5 +36,9 @@ for k in ('gift','care'):
     kinds[k]['for']={'moi':b['moi'],'da':b['the'],'ngoc':b['the']}
 for k in ('shop','wide'): kinds[k]={**out['styles']['trang']['kinds'][k],'file':'trang/'+k}
 out['styles']['chin']={'name':'Bộ 9 Ảnh','when':'Quanh năm, khi muốn một bộ ảnh trả lời đủ câu khách hay hỏi','about':'Mỗi ảnh một việc: ảnh bìa, đeo thật, cận viên đá, nhiều góc, phối bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành. Thiếu ảnh nào thì bỏ ô đó.','banner':['Trang sức Opalina','chọn kỹ từng món','Ngọc trai biển, đá quý, bạc S925'],'kinds':kinds,'nine':1,'cut':1}
+# Ảnh bìa gian hàng theo dịp: cảnh dựng sẵn, plugin chỉ viết chữ. Lời và chỗ đặt chữ nằm trong bia3d/bia.js.
+out['covers']=json.loads(subprocess.run(['node','bia3d/bia.js'],capture_output=True,check=True).stdout.decode('utf8'))
+for c in out['covers'].values():
+    for k in c['kinds'].values(): k['texts']=[{a:r(b) for a,b in t.items()} for t in k['texts']]
 json.dump(out,open(sys.argv[1]+'/frames.json','w',encoding='utf8',newline='\n'),ensure_ascii=False,separators=(',',':'))
 print(len(json.dumps(out)))

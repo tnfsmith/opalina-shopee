@@ -11,6 +11,7 @@
 /docs/trang-tri/prof/
 /docs/trang-tri/_*.html
 /docs/trang-tri/img/*.jpg
+/docs/trang-tri/bia3d/mon/
 /docs/trang-tri/qua3d/ra/
 /docs/trang-tri/qua3d/prof-*/
 *.log

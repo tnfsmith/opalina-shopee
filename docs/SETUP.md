@@ -547,6 +547,21 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 Lần đầu nên đổi thử một sản phẩm bán chậm, mở trên Shopee xem lại, rồi mới đổi hết.
 
+**Theo dõi mẫu (từ 0.38.0)**
+
+1. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Theo dõi mẫu**, chọn mẫu cho Shopee, mẫu cho website, bấm **Bắt đầu theo dõi**.
+2. Xem bảng: mỗi sản phẩm đang ở tình trạng nào, trên từng sàn. Số sản phẩm còn thiếu cũng hiện ở tên tab Trang trí và ở menu.
+3. Bấm **Xem trước rồi đổi N sản phẩm**. Trang mở ra là bảng xem trước như trên; bấm **Đổi cả N sản phẩm** mới ghi.
+
+| Tình trạng | Nghĩa là | Làm gì |
+|---|---|---|
+| Đúng mẫu | Ảnh đang đăng đúng mẫu và mới nhất | Không phải làm gì |
+| Chưa theo mẫu | Đang dùng ảnh gốc hoặc mẫu khác | Xem trước rồi đổi |
+| Cần cập nhật | Có ảnh mới, lời cam kết đổi, hoặc mẫu được vẽ đẹp hơn | Xem trước rồi đổi |
+| Phải xem riêng | Chưa chắc ảnh nào thuộc bài nào. Bảng ghi rõ lý do | Bấm **Chỉnh ảnh** ở dòng đó |
+
+Plugin quét mỗi ngày và khoảng 10 phút sau khi có sản phẩm được lưu trên website. Nó chỉ đếm và báo. Ảnh đang đăng chỉ đổi khi có người bấm. Muốn thôi theo dõi một sàn thì chọn **Không theo dõi** rồi lưu.
+
 Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba góc, các ảnh chi tiết, cuối cùng là một ảnh thật không khung (Shopee yêu cầu). Ảnh cũ chỉ có trên Shopee được giữ ở phía sau nếu còn chỗ. Muốn bài chỉ còn khung mới thì ở ô **Ảnh cũ chỉ có trên Shopee** chọn **Bỏ khỏi bài** (từ 0.32.0); nút đưa về ảnh trước khi trang trí vẫn trả lại đủ.
 
 | Muốn | Bấm |
@@ -592,6 +607,16 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 
 Ảnh gói quà vẽ sẵn, giống nhau ở mọi sản phẩm. Sản phẩm có ảnh chụp trong hộp thì chọn loại ảnh **Trong hộp, gói quà** cho ảnh đó: nó thành một ảnh riêng, đứng sau ảnh gói quà khi còn chỗ (từ 0.37.0).
 
+**GRA trong ảnh gói quà và ảnh bảo hành (từ 0.38.0)** theo dòng hàng, lấy từ thuộc tính và tên sản phẩm:
+
+| Dòng hàng | Trong ảnh | Lời ghi |
+|---|---|---|
+| Moissanite | Giấy kiểm định và thẻ GRA | Có sẵn trong mỗi hộp |
+| Đá quý, ngọc trai | Thẻ GRA | Theo yêu cầu |
+| Món khác | Không có GRA | Không nhắc |
+
+**Ảnh cận cảnh (từ 0.38.0)** luôn thấy trọn món hàng ở giữa ảnh, đôi bông tai đủ hai chiếc. Ảnh không phóng to được mà không mất một phần thì bỏ qua, và trang **Chỉnh ảnh** nói rõ lý do. Lên bản 0.38.0 lần đầu, AI phải xem lại các ảnh một lần: bật **Tự xử lý ảnh mới** thì tự chạy, không thì bấm **Nhờ AI xem ảnh chưa nhận**.
+
 **Nối Canva Pro để tách nền (từ 0.36.0):** làm một lần, khoảng 5 phút. Các bước và địa chỉ cần dán nằm sẵn ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền → Nối với Canva Pro**. Tóm tắt: tạo ứng dụng trên trang nhà phát triển của Canva, chọn **Anyone on Canva**, bật quyền Read và Write của dòng `asset`, dán địa chỉ quay về, rồi dán Client ID và Client secret vào plugin. Không gửi khóa qua chat hay email.
 
 | Muốn | Bấm |
@@ -612,6 +637,14 @@ Mỗi ảnh dùng một lượt AI của gói Canva Pro. Xem còn bao nhiêu lư
 **Chất lượng ảnh (từ 0.33.0):** ảnh có khung là 2000×2000 px, ghép từ ảnh gốc đã tải lên website, luôn dưới 2 MB. Đừng xóa ảnh gốc trong thư mục tải lên và đừng để công cụ dọn dẹp xóa chúng. Nên tải ảnh chụp cạnh ngắn từ 2000 px trở lên. Máy chủ có ImageMagick thì viền vàng và viên đá nhỏ giữ màu tốt hơn.
 
 **Ảnh bìa gian hàng:** Shopee chưa cho phần mềm ghi ảnh bìa và banner. Tạo ở phần **Ảnh bìa gian hàng**, tải về, rồi đưa lên trang Trang trí shop (có sẵn liên kết bản điện thoại và máy tính).
+
+Từ 0.38.0 phần này có năm bộ làm sẵn theo dịp. Trang mở sẵn bộ hợp với tháng hiện tại, có nhãn **Hợp lúc này**.
+
+1. Chọn bộ, chọn cỡ: **ngang** 1920 × 960 cho banner và website, **dọc** 1200 × 1500, **ảnh bìa shop** 1200 × 518 không có chữ vì app Shopee che gần kín phần đó.
+2. Sửa lời nếu muốn, xem lại, bấm tải về.
+3. Đưa lên trang Trang trí shop. Các ảnh trong cùng một khung banner nên cùng cỡ.
+
+Muốn tự ghép với một sản phẩm thì bấm **Tự làm với một sản phẩm** ở đầu phần này.
 
 **Cần biết**
 

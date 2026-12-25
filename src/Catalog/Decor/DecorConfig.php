@@ -133,6 +133,26 @@ final class DecorConfig {
 		return $there;
 	}
 
+	/**
+	 * The style each side should have, so that StyleWatch can tell what does not.
+	 *
+	 * @param Frames|null $frames To leave out styles that are gone.
+	 * @return array{shopee:string,woo:string} '' = nobody chose one.
+	 */
+	public function goals( ?Frames $frames = null ): array {
+		$out = [];
+		foreach ( array_keys( StyleWatch::SIDES ) as $side ) {
+			$style        = $this->saved['goals'][ $side ] ?? '';
+			$out[ $side ] = is_string( $style ) && ( ! $frames || isset( $frames->styles()[ $style ] ) ) ? $style : '';
+		}
+		return $out;
+	}
+
+	/** @param array<string,string> $goals Side => style. */
+	public function save_goals( array $goals ): void {
+		$this->put( 'goals', array_filter( array_intersect_key( $goals, StyleWatch::SIDES ) ) );
+	}
+
 	/** @param mixed $value Value. */
 	private function put( string $key, $value ): void {
 		$this->saved[ $key ] = $value;

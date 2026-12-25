@@ -67,7 +67,7 @@ final class DecorRows {
 	 * @return array<int,array<string,mixed>> ContentCompare::states() with photos (files that may be used, in order, each photo
 	 *         once), twins (file with the same photo as an earlier one => that one), use (photos that are used), focus, line,
 	 *         name, using (style now on shopee and woo, '' = none), others (pictures only Shopee has), max, skip ('' = can be
-	 *         changed together with the others) and odd (it is not even clear what belongs to what).
+	 *         changed together with the others), held (the same for the website alone) and odd (it is not even clear what belongs to what).
 	 */
 	public function all(): array {
 		$out = [];
@@ -359,6 +359,7 @@ final class DecorRows {
 		$row['max']    = ShopLimits::images( $this->settings, $shopee['category_id'] );
 		$row['odd']    = ContentSync::ODD === $row['state']['images'];
 		$row['skip']   = self::skip( $row, (bool) $picked );
+		$row['held']   = self::held( $row, (bool) $picked );
 		return $row;
 	}
 
@@ -382,17 +383,12 @@ final class DecorRows {
 	 * @param bool                $picked The owner chose the photos of this product.
 	 */
 	private static function skip( array $row, bool $picked ): string {
-		if ( ! $row['photos'] ) {
-			return $row['tiny'] ? 'ảnh trên website nhỏ hơn ' . Picture::MIN_SIDE . ' px' : 'website chưa có ảnh';
-		}
-		if ( Picture::SQUARE !== $row['shopee']['ratio'] ) {
+		if ( $row['photos'] && Picture::SQUARE !== $row['shopee']['ratio'] ) {
 			return 'bài Shopee dùng ảnh dọc 3:4, mẫu trang trí là ảnh vuông';
 		}
-		if ( $picked ) {
-			return '';
-		}
-		if ( ContentSync::WAIT === $row['state']['images'] ) {
-			return 'đang xem ảnh ở nền, chờ ít phút';
+		$held = self::held( $row, $picked );
+		if ( $picked || '' !== $held ) {
+			return $held;
 		}
 		if ( $row['odd'] ) {
 			return 'hai bên không chung ảnh nào, có thể SKU ghép nhầm';
@@ -401,6 +397,29 @@ final class DecorRows {
 			return 'bài Shopee bán cả ' . implode( ', ', $row['state']['wide'] ) . ' mà website chưa ghép';
 		}
 		return count( $row['products'] ) > 1 ? 'một bài Shopee bán ' . count( $row['products'] ) . ' sản phẩm website, cần chọn ảnh' : '';
+	}
+
+	/**
+	 * The same for the website alone: there a product shows its own photos, whatever the listing on Shopee is linked to.
+	 *
+	 * @param array<string,mixed> $row    row() so far.
+	 * @param bool                $picked The owner chose the photos of this product.
+	 */
+	private static function held( array $row, bool $picked ): string {
+		if ( ! $row['photos'] ) {
+			return $row['tiny'] ? 'ảnh trên website nhỏ hơn ' . Picture::MIN_SIDE . ' px' : 'website chưa có ảnh';
+		}
+		return ! $picked && ContentSync::WAIT === $row['state']['images'] ? 'đang xem ảnh ở nền, chờ ít phút' : '';
+	}
+
+	/**
+	 * Why this product cannot be changed together with the others on this side, '' = it can.
+	 *
+	 * @param array<string,mixed> $row    One of every().
+	 * @param string              $target One of TARGETS.
+	 */
+	public static function why_not( array $row, string $target ): string {
+		return $row[ 'woo' === $target ? 'held' : 'skip' ];
 	}
 
 	/**
@@ -705,6 +724,32 @@ final class DecorRows {
 			'left'   => count( array_diff( $row['use'], $used, $this->again( $style, $row['use'] ) ) ) + max( 0, count( $old ) - $room ),
 			'gone'   => count( $row['others'] ) - count( $old ),
 		];
+	}
+
+	/**
+	 * What a change of this product would do.
+	 *
+	 * @param array<string,mixed>                                                     $row    One of every().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice Style and how it is used, where to.
+	 * @return array{0:array<string,mixed>,1:array<string,mixed>,2:string} plan(), want(), and todo, done or skip = has to be looked at alone.
+	 */
+	public function outlook( array $row, array $choice ): array {
+		if ( ! $row['photos'] ) {
+			return [ [], [], 'skip' ];
+		}
+		$plan = $this->plan( $row, $choice['style'], $choice['wish'] );
+		$want = self::want( $row, $plan, $choice['to'] );
+		return [ $plan, $want, '' !== self::why_not( $row, $choice['to'] ) || ( ! $want && self::shopee_only( $row, $choice['to'] ) ) ? 'skip' : ( $want ? 'todo' : 'done' ) ];
+	}
+
+	/**
+	 * Only the website was chosen, but it has several products behind this one listing.
+	 *
+	 * @param array<string,mixed> $row    One of all().
+	 * @param string              $target One of TARGETS.
+	 */
+	public static function shopee_only( array $row, string $target ): bool {
+		return 'woo' === $target && count( $row['products'] ) > 1;
 	}
 
 	/**
