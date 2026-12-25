@@ -7,6 +7,7 @@
 
 namespace Opalina\ShopeeSync\Tests\Unit;
 
+use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
@@ -39,6 +40,38 @@ final class StyleWatchTest extends TestCase {
 		$this->assertSame( [ 'shopee' => 1, 'woo' => 2 ], StyleWatch::todo( $counts ), 'Món phải xem riêng thì không tính vào nút đổi hàng loạt.' );
 		$this->assertSame( [], StyleWatch::counts( [ 1 => [] ] ), 'Chưa chọn mẫu thì không có gì để đếm.' );
 		$this->assertSame( [], StyleWatch::todo( [ 'lạ' => [ StyleWatch::NEW => 3 ] ] ) );
+	}
+
+	public function test_a_product_with_two_listings_is_one_product_on_the_website(): void {
+		$row  = static function ( array $products, string $skip = '' ): array {
+			return [
+				'products' => array_map(
+					static function ( int $id ): array {
+						return [ 'id' => $id ];
+					},
+					$products
+				),
+				'skip'     => $skip,
+			];
+		};
+		$rows = [
+			11 => $row( [ 5 ], 'có thể SKU ghép nhầm' ),
+			12 => $row( [ 5 ] ),
+			13 => $row( [ 6 ] ),
+			14 => $row( [ 6 ] ),
+			15 => $row( [ 7, 8 ] ),
+			16 => $row( [ 9 ], 'có thể SKU ghép nhầm' ),
+		];
+		$this->assertSame( [ 12, 13, 16 ], array_keys( DecorRows::alone( $rows ) ), 'Ưu tiên bài không có nghi vấn, rồi tới bài đứng trước.' );
+	}
+
+	public function test_what_is_newer_in_a_style_that_is_used_already(): void {
+		$made = [ 'deco' => [ 'style' => 'chin' ] ];
+		$want = [
+			'shopee_images' => [ [ 'image' => 'a' ], $made, $made ],
+			'woo_images'    => [ [ 'id' => 3 ], $made, [ 'id' => 4 ] ],
+		];
+		$this->assertSame( [ 2, 1, 0 ], [ CatalogDecor::newer( $want ), CatalogDecor::newer( array_slice( $want, 1 ) ), CatalogDecor::newer( [] ) ] );
 	}
 
 	public function test_a_doubt_about_the_listing_does_not_hold_back_the_website(): void {

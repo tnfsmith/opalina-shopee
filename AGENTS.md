@@ -17,7 +17,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 
 ## 2. Đang làm gì
 
-| Việc | Nhánh | Trạng thái (2026-12-25) | Chi tiết |
+| Việc | Nhánh | Trạng thái (2026-12-26) | Chi tiết |
 |---|---|---|---|
 | 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành. Đã đổi thử một sản phẩm thật (Mặt Dây Garnet) ngày 2026-12-25, chờ chủ shop quyết định đổi tiếp | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
 | 0.32.0: kho ảnh trang trí trên Cloudflare R2, chọn giữ hay bỏ ảnh cũ | Đã gộp, PR #53 | Đã phát hành, website đang chạy, kho thật đã nối, đã kiểm tra bằng cách đọc trang | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 12 |
@@ -31,9 +31,10 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.36.0: Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro để tách nền | Đã gộp, PR #62 | Đã phát hành, website đã chạy. AI thật nhận đúng ảnh. Đã đổi Nhẫn Moissanite Trắng 7 Li (Shopee 57313320395, website #1524) sang mẫu này trên cả hai sàn ngày 2026-12-25. Canva thật đã nối và chạy đủ vòng cùng ngày | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 16 |
 | 0.37.0: ảnh gói quà có nhẫn ngọc trai trong hộp mở, bỏ mức 20 ảnh mỗi ngày của Canva, Imagify chừa ảnh trang trí | Đã gộp, PR #63 | Đã phát hành, website đã chạy. Nhẫn 57313320395 (#1524) đã dùng ảnh gói quà mới trên cả hai sàn. Bốn nhẫn #1520–#1523 đã sang Bộ 9 Ảnh trên website; trên Shopee mới có Amethyst và Garnet, hai bài còn lại chờ sửa SKU | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 17 |
 | 0.38.0: cận cảnh trọn món hàng, GRA theo dòng hàng, Theo dõi mẫu, năm bộ ảnh bìa gian hàng | Đã gộp, PR #64 | Đã phát hành, website đã chạy, đã xem từng ảnh cận cảnh. Chưa đổi ảnh nào trên hai sàn bằng bản này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 18 |
-| 0.39.0: ảnh bìa đúng khung Trang Trí Shop, AI tự xem ảnh sau khi lên bản mới, khung tròn và ảnh góc nhìn không cắt món | `feat/0.39.0-banner-dung-khung-shopee` | Chủ shop đã duyệt phát hành ngày 2026-12-25 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
+| 0.39.0: ảnh bìa đúng khung Trang Trí Shop, AI tự xem ảnh sau khi lên bản mới, khung tròn và ảnh góc nhìn không cắt món | Đã gộp, PR #65 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Banner chưa đưa lên Shopee, chủ shop tự tải lên | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
+| 0.39.1: sản phẩm website có hai bài Shopee chỉ hiện một dòng, chỉ ghi một lần | `fix/0.39.1-moi-san-pham-mot-dong` | Sửa lỗi thấy khi kiểm tra 0.39.0, chủ shop đã dặn sửa ngay và phát hành | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
 
-Bản mới nhất đã phát hành: 0.39.0.
+Bản mới nhất đã phát hành: 0.39.1.
 
 ## 3. Luật không được phá
 

@@ -43,8 +43,8 @@ final class CatalogDecor {
 	];
 
 	const FILTERS = [
-		'todo' => 'Chưa dùng mẫu này',
-		'done' => 'Đang dùng mẫu này',
+		'todo' => 'Cần đổi ảnh',
+		'done' => 'Đã đúng mẫu',
 		'skip' => 'Phải xem riêng',
 	];
 
@@ -630,7 +630,8 @@ final class CatalogDecor {
 			$lines[] = [ 'Chờ AI xem ảnh', 'warn', 'đổi lúc này có thể thiếu tấm cận cảnh, nên nút đổi tất cả chưa tính sản phẩm này' ];
 		}
 		if ( $now && 'done' !== $row['kind'] ) {
-			$lines[] = [ 'Đang dùng ' . implode( ', ', array_map( [ $this->decor->frames, 'name' ], $now ) ), 'info', '' ];
+			$newer   = [ $choice['style'] ] === array_values( $now ) ? self::newer( $row['want'] ) : 0;
+			$lines[] = [ 'Đang dùng ' . implode( ', ', array_map( [ $this->decor->frames, 'name' ], $now ) ), 'info', $newer ? 'có ' . $newer . ' ảnh mới hơn ảnh đang đăng' : '' ];
 		}
 		if ( ! empty( $row['plan']['left'] ) && 'woo' !== $choice['to'] ) {
 			$lines[] = [ $row['plan']['left'] . ' ảnh không đủ chỗ', 'muted', 'Shopee nhận tối đa ' . $row['max'] . ' ảnh' ];
@@ -658,6 +659,19 @@ final class CatalogDecor {
 		if ( $draft ) {
 			echo '<p><a href="' . esc_url( CatalogPage::draft_url( (int) $draft['id'] ) ) . '">Lần đổi gần nhất</a> ' . wp_kses_post( CatalogPage::state( $draft ) ) . ( '' !== (string) $draft['error'] ? '<br><small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>' : '' ) . '</p>';
 		}
+	}
+
+	/**
+	 * How many pictures of a set that is used already would be made again: the style was drawn better since, or a photo changed.
+	 *
+	 * @param array<string,mixed> $want DecorRows::want().
+	 */
+	public static function newer( array $want ): int {
+		$most = 0;
+		foreach ( array_intersect_key( $want, array_flip( [ 'shopee_images', 'woo_images' ] ) ) as $list ) {
+			$most = max( $most, count( array_filter( array_column( $list, 'deco' ) ) ) );
+		}
+		return $most;
 	}
 
 	/* ---------- Một sản phẩm ---------- */

@@ -2,6 +2,17 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.39.1] – beta
+
+### Changed
+
+- **Shopee Sync → Ghép 2 sàn → tab Trang trí → Đổi ảnh sản phẩm:** sản phẩm đang dùng đúng mẫu nhưng mẫu đã được vẽ đẹp hơn thì ghi rõ "Đang dùng … , có 3 ảnh mới hơn ảnh đang đăng". Bộ lọc đổi tên thành **Cần đổi ảnh** và **Đã đúng mẫu**, vì "Chưa dùng mẫu này" làm tưởng là chưa đổi bao giờ.
+
+### Fixed
+
+- **Một sản phẩm website có hai bài Shopee chỉ còn một dòng khi chọn "Chỉ website".** Trước đây hiện hai dòng, nút đổi tất cả đếm dư, và lần ghi thứ hai bị chặn lại nên báo lỗi dù ảnh đã đổi xong. Ghi vào cả hai sàn thì website cũng chỉ ghi một lần.
+- **Theo dõi mẫu** đếm mỗi sản phẩm website một lần.
+
 ## [0.39.0] – beta
 
 ### Added

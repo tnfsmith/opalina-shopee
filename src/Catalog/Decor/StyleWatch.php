@@ -50,14 +50,15 @@ final class StyleWatch {
 	 * @param int[]                             $busy  Rows that are being changed now.
 	 * @return array<int,array<string,array{state:string,why:string}>> Listing or product => side => what about it. A side is
 	 *         left out when no style was chosen for it, or when another row stands for it: a listing with several products of
-	 *         the website has one row for each of them there.
+	 *         the website has one row for each of them there, and two listings of one product count it once.
 	 */
 	public static function board( DecorRows $decor, array $rows, array $goals, array $busy = [] ): array {
 		$out = [];
+		$web = DecorRows::alone( $rows );
 		foreach ( $rows as $id => $row ) {
 			$out[ $id ] = [];
 			foreach ( array_filter( $goals ) as $side => $style ) {
-				if ( 'shopee' === $side ? empty( $row['web'] ) : count( $row['products'] ) < 2 ) {
+				if ( 'shopee' === $side ? empty( $row['web'] ) : isset( $web[ $id ] ) ) {
 					$out[ $id ][ $side ] = in_array( (int) $id, $busy, true ) ? [
 						'state' => self::BUSY,
 						'why'   => '',

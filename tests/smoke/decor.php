@@ -1007,12 +1007,39 @@ $plugin->settings()->update( [ 'ai_enabled' => $ai_was ] );
 wp_delete_post( $new, true );
 wp_delete_post( $ring9, true );
 
+/* Hai bài Shopee cùng bán một sản phẩm của website: ở website chỉ có một dòng và chỉ ghi một lần. */
+
+$one = opl_smoke_pair( $fake, 2041, 'Nhẫn Bạc Hai Bài', 'Nhẫn bạc S925.', [ 'doi1.png', 'doi2.png', 'doi3.png' ], [ 'doi1.png', 'doi2.png' ] );
+
+$fake->items[2042]                    = $fake->items[2041];
+$fake->items[2042]['base']['item_id'] = 2042;
+( new ProductSync( $plugin->context() ) )->process( [ 2041, 2042 ] );
+do_action( Scheduler::H_CATALOG );
+$two = [ 'style' => 'vong', 'trio' => '1', 'frames' => '1', 'show' => '', 's' => 'DECO-2041' ];
+opl_smoke_has( '>Đổi cả 2 sản phẩm sang', opl_smoke_page( $page, [ 'view' => 'decor', 'to' => 'both' ] + $two ), 'Ghi vào Shopee thì mỗi bài một dòng' );
+opl_smoke_has( '>Đổi cả 1 sản phẩm sang', opl_smoke_page( $page, [ 'view' => 'decor', 'to' => 'woo' ] + $two ), 'Chỉ website thì mỗi sản phẩm một dòng, dù có hai bài Shopee' );
+$rows  = new DecorRows( 1, $plugin->settings() );
+$board = array_intersect_key( StyleWatch::board( $rows, $rows->every(), [ 'shopee' => 'vong', 'woo' => 'vong' ] ), [ 2041 => 1, 2042 => 1 ] );
+opl_smoke_is( [ 2, 1 ], [ count( array_column( $board, 'shopee' ) ), count( array_column( $board, 'woo' ) ) ], 'Theo dõi mẫu đếm sản phẩm website một lần' );
+opl_smoke_post( 'decor_apply', [ 'to' => 'both', 'go' => 'all' ] + $two );
+opl_smoke_decorate( $plugin, 2041 );
+$ends = array_map(
+	static function ( int $item ): array {
+		$draft = ( new DraftRepository() )->find( 1, DraftRepository::DECOR, $item );
+		return [ $draft['state'], $draft['error'], $draft['data']['done'] ?? [] ];
+	},
+	[ 2041, 2042 ]
+);
+opl_smoke_is( [ [ DraftRepository::DONE, '', [ 'shopee_images', 'woo_images' ] ], [ DraftRepository::DONE, '', [ 'shopee_images' ] ] ], $ends, 'Cả hai bài đổi xong, website chỉ ghi theo một bài' );
+opl_smoke_is( [ 'vong cover', 'vong cover' ], [ opl_smoke_styles( $fake, 2041 )[0], opl_smoke_styles( $fake, 2042 )[0] ], 'Hai bài đều có ảnh đại diện mới' );
+wp_delete_post( $one, true );
+
 /* Cài đặt: khai báo mức của hai loại shop. */
 
 $saved = $plugin->settings()->all();
 opl_smoke_is( [ 'mall', 9, 5000, 9, 3000 ], [ $saved['shop_kind'], $saved['mall_images'], $saved['mall_description'], $saved['normal_images'], $saved['normal_description'] ], 'Mức tối đa khai báo sẵn' );
 
-foreach ( [ 2001, 2002, 2003, 2004 ] as $id ) {
+foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042 ] as $id ) {
 	unset( $fake->items[ $id ] );
 }
 
