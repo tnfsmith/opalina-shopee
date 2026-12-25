@@ -172,7 +172,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T26 | Ảnh đã có chữ, giá hoặc khung: không lồng khung (0.35.4, nhánh `feat/0.35.4-anh-co-chu`) | Claude Code | ✅ PR #60 | `ComposerTest`, `tests/smoke/decor.php`; ghép thử ảnh thật của Dây Chuyền Đính Bướm bằng năm mẫu |
 | T27 | Website chạy 0.35.4: đánh dấu ảnh có chữ của sáu sản phẩm, xem lại từng sản phẩm | Claude Code | ✅ 2026-12-25 | 13 ảnh có dấu; không sản phẩm nào còn lấy tấm có chữ làm ảnh đại diện |
 | T28 | Mỗi ảnh tách nền chỉ hiện một lần trong một sản phẩm (0.35.5, nhánh `fix/anh-tach-nen-trung`) | Claude Code | ✅ PR #61 | `tests/smoke/decor.php`; quét mọi sản phẩm trên website: chỉ hai sản phẩm bị lặp |
-| T29 | Mẫu Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro (0.36.0, nhánh `feat/0.36.0-bo-9-anh`) | Claude Code | ✅ PR #62 | `NineSetTest`, `PhotoReaderTest`, `CanvaTest`, `tests/smoke/decor.php` với AI giả và Canva giả; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin. **Chưa thử với Canva thật** |
+| T29 | Mẫu Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro (0.36.0, nhánh `feat/0.36.0-bo-9-anh`) | Claude Code | ✅ PR #62 | `NineSetTest`, `PhotoReaderTest`, `CanvaTest`, `tests/smoke/decor.php` với AI giả và Canva giả; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin. Canva thật chạy đủ vòng trên website 2026-12-25 |
 | T30 | Ảnh gói quà dựng 3D theo bao bì thật | Claude Code | ✅ PR #62 | Xem mắt ở 2000 × 2000 |
 | T31 | Tạo ứng dụng Canva, dán khóa vào plugin | Chủ shop | ⬜ sau khi website chạy 0.36.0 | |
 | T32 | Đưa 19 ảnh chủ shop gửi vào Thư viện website và kho R2 | Claude Code | ✅ 2026-12-25 | Thư viện 3251–3269; nhật ký website báo đã cất ảnh tách nền 1485 (bản sạch hơn), 3260, 3264, 3266 |
@@ -220,6 +220,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-25, Claude Code:** website chạy 0.35.2 mà vẫn sót ảnh trùng. Thư viện có 134 ảnh `-scaled` nhưng chỉ 4 ảnh còn `original_image`, trong khi tệp gốc vẫn còn trên máy chủ. Nghĩa là bốn mẫu có cảnh chụp và Nền Trắng lâu nay ghép từ bản đã nén, T17 và T18 chưa đạt như đã ghi. Viết T25.
 - **2026-12-25, Claude Code:** website lên 0.36.0. Nhờ AI thật xem 5 ảnh của Nhẫn Moissanite Trắng 7 Li: nhận đúng cả 5. Đổi món này sang Bộ 9 Ảnh trên Shopee và website, tải ảnh hai bên về xem lại, đủ 9 ảnh và đúng thứ tự. Khôi phục được ở Shopee Sync → Ghép 2 sàn → tab Bản nháp. Thấy hai việc nhỏ, để dành cho bản sau: plugin Imagify trên website nén thêm ảnh trang trí (ảnh 2 từ 329 KB còn 64 KB), và hàng Website ở tab Ảnh và bài đăng không bày ảnh thiết kế (cận cảnh, thông số, size, bảo hành) dù bài có đủ.
 - **2026-12-25, chủ shop:** ảnh gói quà giữ cả hai túi, vì túi đỏ đặt trong giỏ Opalina lớn. Sản phẩm Moissanite luôn kèm sẵn GRA, câu "cung cấp khi yêu cầu" chỉ dùng cho đá quý và ngọc trai. Đã sửa 8 bài trên website; nội dung cũ giữ trong meta `opl_desc_backup_20261225`.
+- **2026-12-25, Claude Code:** chủ shop đã nối Canva và bật Tự xử lý ảnh mới. Thử 3 ảnh của sản phẩm #3248: ảnh 3244 và 3245 tách xong, cất vào R2, chờ duyệt; áp phích 3246 bị Canva từ chối và plugin báo đúng lý do. Duyệt 3245, chép về Thư viện thành 3288. Ảnh người đeo 3244 giữ nguyên nền, 3246 đánh dấu ảnh có chữ. Kho đủ 1.435 trên 1.435 ảnh. Đọc 11 bài Moissanite trên Shopee: cả 11 còn câu GRA "cung cấp theo yêu cầu", đã soạn sẵn câu sửa trong tab Bản nháp, chưa ghi lên Shopee.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -354,7 +355,7 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 | Mã Thư viện | Là gì | Dùng cho |
 |---|---|---|
 | 3251, 3252, 3253 | Lắc bướm, cỏ bốn lá đen, cỏ bốn lá trắng, đeo thật | 3233, 3180, 3239. Trùng ảnh 3229, 3178, 3237 đã có |
-| 3254 | Dây chuyền nhánh cây ngọc trai vàng, đeo thật | Sản phẩm mới Mặt Dây Cành Lá Ngọc Trai Biển 8 Li, chủ shop xác nhận 2026-12-25. Chưa gắn vào bài |
+| 3254 | Dây chuyền nhánh cây ngọc trai vàng, đeo thật | Sản phẩm mới Mặt Dây Cành Lá Ngọc Trai Biển 8 Li, chủ shop xác nhận 2026-12-25. Cùng một tấm với 3244, ảnh đầu của bài #3248, nên không gắn thêm |
 | 3255 | Mặt dây vỏ ốc, đeo thật | 3223, đang thiếu ảnh đeo |
 | 3259 | Nhẫn Citrine, đeo thật | 1521 |
 | 3256, 3264, 3265 | Nhẫn trái tim trắng: đeo thật, chụp riêng, trong hộp | Chưa có trên website |
