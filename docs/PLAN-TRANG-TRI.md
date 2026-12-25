@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) chờ chủ shop duyệt · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -55,7 +55,7 @@ Xem: mở `docs/trang-tri/xem-mau/index.html` (bốn mẫu đầu), hoặc **Sho
 | Xuân Son | `xuan` | Tết, Valentine | Khung vòm, mai vàng ở góc, logo và cam kết ở dưới | Đỏ Garnet, vàng | Đã duyệt |
 | Nền Trắng | `trang` | Quanh năm, khi cần thấy rõ sản phẩm nhất | Trang trắng, logo trên cùng, món hàng to, tên và cam kết chữ đen ở dưới. Ảnh nền trắng được đặt trọn (mục 14) | Trắng, đen | Làm theo yêu cầu của chủ shop |
 | Nền Trắng Tách Nền | `tach` | Như Nền Trắng, khi muốn bỏ hẳn cảnh chụp | Như Nền Trắng, dùng ảnh đã tách nền trong kho R2 (mục 15) | Trắng, đen | Làm theo yêu cầu của chủ shop |
-| Bộ 9 Ảnh | `chin` | Quanh năm, khi muốn bài kể đủ về món hàng | Nền trắng, logo trên giữa, món hàng, tên ngắn; không giá, không khuyến mãi (mục 16) | Trắng, đen, vàng | Chờ chủ shop duyệt |
+| Bộ 9 Ảnh | `chin` | Quanh năm, khi muốn bài kể đủ về món hàng | Nền trắng, logo trên giữa, món hàng, tên ngắn; không giá, không khuyến mãi (mục 16) | Trắng, đen, vàng | Đã duyệt |
 
 Mỗi mẫu có năm loại ảnh:
 
@@ -172,8 +172,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T26 | Ảnh đã có chữ, giá hoặc khung: không lồng khung (0.35.4, nhánh `feat/0.35.4-anh-co-chu`) | Claude Code | ✅ PR #60 | `ComposerTest`, `tests/smoke/decor.php`; ghép thử ảnh thật của Dây Chuyền Đính Bướm bằng năm mẫu |
 | T27 | Website chạy 0.35.4: đánh dấu ảnh có chữ của sáu sản phẩm, xem lại từng sản phẩm | Claude Code | ✅ 2026-12-25 | 13 ảnh có dấu; không sản phẩm nào còn lấy tấm có chữ làm ảnh đại diện |
 | T28 | Mỗi ảnh tách nền chỉ hiện một lần trong một sản phẩm (0.35.5, nhánh `fix/anh-tach-nen-trung`) | Claude Code | ✅ PR #61 | `tests/smoke/decor.php`; quét mọi sản phẩm trên website: chỉ hai sản phẩm bị lặp |
-| T29 | Mẫu Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro (0.36.0, nhánh `feat/0.36.0-bo-9-anh`) | Claude Code | 🔵 chờ duyệt | `NineSetTest`, `PhotoReaderTest`, `CanvaTest`, `tests/smoke/decor.php` với AI giả và Canva giả; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin. **Chưa thử với Canva thật** |
-| T30 | Ảnh gói quà dựng 3D theo bao bì thật | Claude Code | 🔵 chờ duyệt | Xem mắt ở 2000 × 2000 |
+| T29 | Mẫu Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro (0.36.0, nhánh `feat/0.36.0-bo-9-anh`) | Claude Code | ✅ PR #62 | `NineSetTest`, `PhotoReaderTest`, `CanvaTest`, `tests/smoke/decor.php` với AI giả và Canva giả; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin. **Chưa thử với Canva thật** |
+| T30 | Ảnh gói quà dựng 3D theo bao bì thật | Claude Code | ✅ PR #62 | Xem mắt ở 2000 × 2000 |
 | T31 | Tạo ứng dụng Canva, dán khóa vào plugin | Chủ shop | ⬜ sau khi website chạy 0.36.0 | |
 | T32 | Đưa 19 ảnh chủ shop gửi vào Thư viện website và kho R2 | Claude Code | ✅ 2026-12-25 | Thư viện 3251–3269; nhật ký website báo đã cất ảnh tách nền 1485 (bản sạch hơn), 3260, 3264, 3266 |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -199,6 +199,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-25 | Tách nền mọi ảnh sản phẩm, trừ ảnh người mẫu; cất trên R2; thêm mẫu Nền Trắng Tách Nền; làm xong thì gộp, phát hành và cập nhật website, không cần hỏi lại | Chủ shop |
 | 2026-12-25 | Làm 0.36.0, ghép thử Nhẫn Moissanite Trắng. Có ảnh người thật đeo thì dùng, không bắt mẫu nào cũng phải có. Không cứng nhắc theo quy định ảnh của Mall, chủ shop tự chịu trách nhiệm. Chỉ dùng plugin, Canva Pro, LLM đang có | Chủ shop |
 | 2026-12-25 | Ảnh gói quà phải có đủ hộp đựng, bố trí sang trọng, giỏ xách không bị nhăn | Chủ shop |
+| 2026-12-25 | Duyệt PR #62 và phát hành 0.36.0 | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
