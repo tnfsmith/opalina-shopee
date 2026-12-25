@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
+use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -551,20 +552,33 @@ opl_smoke_is( 'lua', ( new DecorRows( 1, $plugin->settings() ) )->one( 2004 )['u
 /* Sản phẩm website chưa có bài Shopee: đổi được trên website, không đụng tới Shopee. */
 
 $solo = new WC_Product_Simple();
-$solo->set_props( [ 'name' => 'Mặt Dây Bạc Hoa Mai', 'sku' => 'DECO-SOLO', 'regular_price' => '400000', 'description' => 'Mặt dây bạc S925.', 'image_id' => opl_smoke_picture( 'mai1.png', 1100 ), 'gallery_image_ids' => [ opl_smoke_picture( 'mai2.png', 1100 ), opl_smoke_picture( 'mai3.png', 1100 ) ] ] );
-$solo_id = $solo->save();
+$solo->set_props( [ 'name' => 'Mặt Dây Bạc Hoa Mai', 'sku' => 'DECO-SOLO', 'regular_price' => '400000', 'description' => 'Mặt dây bạc S925.', 'image_id' => opl_smoke_picture( 'mai1.png', 1100 ), 'gallery_image_ids' => [ opl_smoke_picture( 'mai2.png', 1100 ), opl_smoke_picture( 'mai1.png', 1100 ), opl_smoke_picture( 'mai3.png', 1100 ) ] ] );
+$solo_id = $solo->save(); // Tấm đầu được tải lên hai lần, như nhiều sản phẩm trên website thật.
 $plain   = opl_smoke_gallery( $solo_id );
 do_action( Scheduler::H_CATALOG );
 $there = [ 'to' => 'woo', 'style' => 'dem' ] + $pick;
 opl_smoke_has( 'Chọn <strong>Ghi vào: Chỉ website</strong>', opl_smoke_page( $page, $mine + $pick ), 'Trang nhắc còn sản phẩm chỉ có trên website' );
-opl_smoke_has( '>Mặt Dây Bạc Hoa Mai</strong>', opl_smoke_page( $page, $mine + $there ), 'Chọn Chỉ website thì có cả sản phẩm chưa có bài Shopee' );
+$html = opl_smoke_page( $page, $mine + $there );
+opl_smoke_has( '>Mặt Dây Bạc Hoa Mai</strong>', $html, 'Chọn Chỉ website thì có cả sản phẩm chưa có bài Shopee' );
+opl_smoke_has( '1 ảnh trùng', $html, 'Bảng nói có ảnh tải lên hai lần' );
+$rows = new DecorRows( 1, $plugin->settings() );
+$row  = $rows->one( $solo_id );
+$off  = [ 'trio' => false, 'frames' => false, 'old' => true ];
+opl_smoke_is( [ [ $plain[0], $plain[1], $plain[3] ], [ $plain[2] => $plain[0] ] ], [ $row['photos'], $row['twins'] ], 'Ảnh tải lên hai lần chỉ dùng một lần' );
+opl_smoke_is( true, $rows->plan( $row, Frames::PLAIN, $off )['same']['woo'], 'Chưa trang trí thì Bỏ khung không đụng tới, dù có ảnh trùng' );
+$row['shopee'] = [ 'images' => [ [ 'image' => 'a', 'url' => '' ], [ 'image' => 'b', 'url' => '' ], [ 'image' => 'c', 'url' => '' ], [ 'image' => 'd', 'url' => '' ] ] ] + $row['shopee'];
+$row['pairs']  = array_combine( [ 'a', 'b', 'c', 'd' ], $plain );
+$row['others'] = [];
+$row['max']    = 9;
+$planned       = $rows->plan( $row, Frames::PLAIN, $off );
+opl_smoke_is( [ [ 'a', 'b', 'd' ], true ], [ array_column( $planned['shopee'], 'image' ), $planned['same']['shopee'] ], 'Bài Shopee có ảnh trùng cũng vậy' );
 $html = opl_smoke_page( $page, [ 'view' => 'decor', 'item' => (string) $solo_id ] + $pick );
 opl_smoke_has( 'Sản phẩm này chưa có bài Shopee', $html, 'Trang một sản phẩm nói rõ chỉ đổi trên website' );
 $fake->writes = [];
 opl_smoke_post( 'decor_apply', $there + [ 'go' => 'rows', 'rows' => [ (string) $solo_id ] ] );
 $draft = opl_smoke_decorate( $plugin, $solo_id );
 $kinds = array_column( DecorStore::made( [], opl_smoke_gallery( $solo_id ) )[1], 'kind' );
-opl_smoke_is( [ DraftRepository::DONE, [ 'cover', 'trio', 'photo' ], 4 ], [ $draft['state'], $kinds, count( opl_smoke_gallery( $solo_id ) ) ], 'Đổi ảnh sản phẩm chỉ có trên website ' . $draft['error'] );
+opl_smoke_is( [ DraftRepository::DONE, [ 'cover', 'trio', 'photo' ], 4 ], [ $draft['state'], $kinds, count( opl_smoke_gallery( $solo_id ) ) ], 'Đổi ảnh sản phẩm chỉ có trên website, ảnh trùng chỉ hiện một lần ' . $draft['error'] );
 opl_smoke_has( 'Khôi phục như trước lần ghi này', opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 'Lần đổi trên website cũng khôi phục được' );
 opl_smoke_page( $page, [ 's' => 'hoa mai' ] );
 opl_smoke_page( $page, [ 'view' => 'drafts', 's' => 'hoa mai' ] );
@@ -575,7 +589,10 @@ opl_smoke_is( [], $fake->writes, 'Không ghi gì lên Shopee' );
 
 /* Kho có đủ bộ ảnh cho mọi sản phẩm, mọi ảnh, kể cả sản phẩm chỉ có trên website. */
 
+as_unschedule_all_actions( Scheduler::H_SETS );
+$plugin->scheduler()->enqueue( Scheduler::H_SETS, 300 );
 opl_smoke_post( 'decor_sets', [ 'go' => 'start', 'styles' => [ 'dem', 'tach' ] ] );
+opl_smoke_is( true, $plugin->scheduler()->next_run( Scheduler::H_SETS ) <= time(), 'Bấm cất thì chạy ngay, không chờ lượt đã hẹn' );
 opl_smoke_fill();
 $folder = array_keys( $fake->bucket );
 foreach ( $ours as $photo ) {

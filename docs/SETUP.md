@@ -584,6 +584,8 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 
 **Sản phẩm chưa có bài Shopee (từ 0.35.0):** ở **Đổi ảnh sản phẩm** chọn **Ghi vào: Chỉ website**. Bảng khi đó có mọi sản phẩm của website, kể cả sản phẩm đang bán chung trong một bài Shopee.
 
+**Ảnh trùng (từ 0.35.1):** một tấm ảnh tải lên nhiều lần trong cùng sản phẩm chỉ được dùng một lần, bảng ghi **ảnh trùng**. Tệp trong Thư viện không bị xóa.
+
 **Thêm khung riêng:** ở **Kho mẫu**, tải tệp PNG nền trong, vuông, nên 2000×2000 px (ít nhất 1200×1200), chỗ đặt ảnh để trong suốt và chiếm từ 40% ảnh. Khung riêng dùng cho ảnh đại diện.
 
 **Chất lượng ảnh (từ 0.33.0):** ảnh có khung là 2000×2000 px, ghép từ ảnh gốc đã tải lên website, luôn dưới 2 MB. Đừng xóa ảnh gốc trong thư mục tải lên và đừng để công cụ dọn dẹp xóa chúng. Nên tải ảnh chụp cạnh ngắn từ 2000 px trở lên. Máy chủ có ImageMagick thì viền vàng và viên đá nhỏ giữ màu tốt hơn.

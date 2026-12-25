@@ -640,6 +640,9 @@ final class CatalogDecor {
 		if ( $row['tiny'] ) {
 			$lines[] = [ $row['tiny'] . ' ảnh quá nhỏ', 'muted', 'không dùng để trang trí' ];
 		}
+		if ( $row['twins'] ) {
+			$lines[] = [ count( $row['twins'] ) . ' ảnh trùng', 'muted', 'một tấm tải lên nhiều lần, chỉ dùng một lần' ];
+		}
 		if ( $this->lacks_white( $row, $choice['style'] ) ) {
 			$lines[] = [ $this->decor->frames->cuts( $choice['style'] ) ? 'Chưa có ảnh tách nền' : 'Chưa có ảnh nền trắng', 'muted', 'ảnh đại diện vẫn thấy cảnh chụp' ];
 		}
@@ -754,7 +757,7 @@ final class CatalogDecor {
 	 */
 	private function photos( array $row ): void {
 		$list = array_merge( $row['use'], array_diff( $row['photos'], $row['use'] ) );
-		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép. Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay.</p>';
+		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép. Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay.' . ( $row['twins'] ? ' Website có ' . count( $row['twins'] ) . ' tệp trùng với ảnh khác của sản phẩm nên không bày lại ở đây.' : '' ) . '</p>';
 		echo '<ol class="opl-pics" data-opl-pics="' . (int) max( $row['max'], count( $list ) ) . '">';
 		foreach ( $list as $i => $id ) {
 			$on    = in_array( $id, $row['use'], true );

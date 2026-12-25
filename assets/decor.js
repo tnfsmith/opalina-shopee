@@ -286,6 +286,7 @@
 				return;
 			}
 			busy = true;
+			box.setAttribute( 'data-opl-busy', '1' ); // Trang không tự tải lại giữa chừng, cũng không xóa mất lời báo lỗi.
 			box.scrollIntoView( { block: 'nearest' } );
 			files.reduce( function ( before, file, i ) {
 				return before.then( function () {
