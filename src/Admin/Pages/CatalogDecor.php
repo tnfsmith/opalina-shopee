@@ -842,7 +842,7 @@ final class CatalogDecor {
 	private function role( int $photo ): void {
 		$saved = PhotoRole::saved( $photo );
 		$mine  = $saved && PhotoRole::ME === $saved['by'] ? $saved['role'] : '';
-		echo '<label class="opl-pic__shows">Ảnh cho thấy <select name="role[' . (int) $photo . ']"><option value="">' . esc_html( $mine ? 'Để plugin tự nhận' : ( $saved ? 'AI nhận: ' : 'Đoán: ' ) . PhotoRole::LABELS[ $this->decor->role( $photo ) ] ) . '</option>';
+		echo '<label class="opl-pic__shows">Ảnh cho thấy <select name="role[' . (int) $photo . ']"><option value="">' . esc_html( $mine ? 'Để plugin tự nhận' : PhotoRole::LABELS[ $this->decor->role( $photo ) ] . ( $saved ? ' (AI nhận)' : ' (đoán)' ) ) . '</option>';
 		foreach ( PhotoRole::LABELS as $role => $label ) {
 			echo '<option value="' . esc_attr( $role ) . '"' . selected( $mine, $role, false ) . '>' . esc_html( $label ) . '</option>';
 		}

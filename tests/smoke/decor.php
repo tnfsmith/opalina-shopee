@@ -802,7 +802,7 @@ opl_smoke_is( false, strpos( $html, 'Các ô đang bỏ trống' ), 'Đủ rồi
 foreach ( [ 'Đeo thật trên tay', 'Cận cảnh viên đá', 'Phối cùng bộ', 'Moissanite Trắng' ] as $text ) {
 	opl_smoke_has( trim( (string) wp_json_encode( $text ), '"' ), $html, 'Chữ trên ảnh xem trước: ' . $text );
 }
-opl_smoke_has( 'AI nhận: Người thật đang đeo', $html, 'Trang nói AI nhận ảnh là gì' );
+opl_smoke_has( 'Người thật đang đeo (AI nhận)', $html, 'Trang nói AI nhận ảnh là gì' );
 
 $plain = opl_smoke_gallery( $ring9 );
 opl_smoke_post( 'decor_apply', $chin + [ 'go' => 'rows', 'rows' => [ (string) $ring9 ] ] );
