@@ -25,10 +25,11 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.34.0: mẫu trang trí thứ năm, Nền Trắng | Đã gộp, PR #55 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 14 |
 | 0.35.0: ảnh tách nền cất trên R2, mẫu Nền Trắng Tách Nền, đủ bộ ảnh cho mọi sản phẩm | Đã gộp, PR #56 | Đã phát hành, website đã chạy, 104 ảnh tách nền đã lên kho | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
 | 0.35.1, 0.35.2: ảnh trùng chỉ dùng một lần, trang không tự tải lại giữa chừng | Đã gộp, PR #57, #58 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
-| 0.35.3: tìm lại tệp gốc WordPress đã quên, ảnh trang trí nét hơn | Đã gộp, PR #59 | Đã phát hành, website đã chạy, kho đang ghép lại | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 13 |
-| 0.35.4: ảnh đã có chữ, giá hoặc khung thì không lồng thêm khung | `feat/0.35.4-anh-co-chu` | Chủ shop đã đồng ý trước việc gộp, phát hành và cập nhật website cho đợt ảnh này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
+| 0.35.3: tìm lại tệp gốc WordPress đã quên, ảnh trang trí nét hơn | Đã gộp, PR #59 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 13 |
+| 0.35.4: ảnh đã có chữ, giá hoặc khung thì không lồng thêm khung | Đã gộp, PR #60 | Đã phát hành, website đã chạy, kho đủ sáu mẫu | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
+| 0.35.5: một ảnh tách nền chỉ hiện một lần trong mỗi sản phẩm | `fix/anh-tach-nen-trung` | Chủ shop đã đồng ý trước việc gộp, phát hành và cập nhật website cho đợt ảnh này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
 
-Bản mới nhất đã phát hành: 0.35.4.
+Bản mới nhất đã phát hành: 0.35.5.
 
 ## 3. Luật không được phá
 

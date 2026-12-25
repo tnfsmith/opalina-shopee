@@ -230,7 +230,7 @@ final class DecorRows {
 	/**
 	 * The photos this style puts in its frames, in the order it uses them: on a white page the first photo on white leads,
 	 * before it the first one that was cut out when the style shows those. Finished designs with words are left out, unless
-	 * they have a cut-out or there is nothing else.
+	 * they have a cut-out or there is nothing else. So are photos that would show the same cut-out again.
 	 *
 	 * @param int[] $photos Photos in the order of the product.
 	 * @return int[]
@@ -243,7 +243,7 @@ final class DecorRows {
 					return ! CutStore::worded( $id ) || $this->cuts->of( $id );
 				}
 			);
-			$photos = $plain ? array_values( $plain ) : $photos;
+			$photos = array_values( array_diff( $plain ? $plain : $photos, $this->again( $style, $photos ) ) );
 		}
 		$first = null;
 		foreach ( $this->wants_white( $style ) ? $photos : [] as $id ) {
@@ -254,6 +254,27 @@ final class DecorRows {
 			$first = $first ?? ( $this->white( $id ) ? $id : null );
 		}
 		return $first ? array_values( array_unique( array_merge( [ $first ], $photos ) ) ) : $photos;
+	}
+
+	/**
+	 * Photos that would show a cut-out another photo before them already shows: two designs, or a design and a plain photo,
+	 * made of the same shot.
+	 *
+	 * @param int[] $photos Photos in the order of the product.
+	 * @return int[]
+	 */
+	private function again( string $style, array $photos ): array {
+		$seen = [];
+		$out  = [];
+		foreach ( Frames::PLAIN === $style ? [] : $photos as $id ) {
+			$cut = $this->cut( $style, $id );
+			if ( $cut && isset( $seen[ $cut['hash'] ] ) ) {
+				$out[] = $id;
+			} elseif ( $cut ) {
+				$seen[ $cut['hash'] ] = true;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -478,7 +499,7 @@ final class DecorRows {
 			}
 			$out[] = Frames::CLEAN === $kind ? [ 'id' => $photo ] : [ 'deco' => $this->spec( $style, $kind, $step['sources'], $row['focus'], $row['line'], $row['name'] ) ];
 		}
-		foreach ( array_diff( $photos, $lead ) as $photo ) {
+		foreach ( array_diff( $photos, $lead, $this->again( $style, $photos ) ) as $photo ) {
 			if ( ! $max || count( $out ) < $max ) {
 				$out[] = [ 'id' => $photo ];
 			}
@@ -588,7 +609,7 @@ final class DecorRows {
 				'shopee' => $ids( $shopee, 'image' ) === ( Frames::PLAIN === $style ? array_values( array_unique( $now['shopee'] ) ) : $now['shopee'] ),
 				'woo'    => $ids( $woo, 'id' ) === $now['woo'],
 			],
-			'left'   => count( array_diff( $row['use'], $used ) ) + max( 0, count( $old ) - $room ),
+			'left'   => count( array_diff( $row['use'], $used, $this->again( $style, $row['use'] ) ) ) + max( 0, count( $old ) - $room ),
 			'gone'   => count( $row['others'] ) - count( $old ),
 		];
 	}

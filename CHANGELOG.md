@@ -2,6 +2,12 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.35.5] – beta
+
+### Fixed
+
+- **Một ảnh tách nền chỉ hiện một lần trong mỗi sản phẩm.** Hai tấm thiết kế làm từ cùng một ảnh chụp dùng chung một bản tách nền, nên bộ ảnh từng có hai tấm giống hệt nhau. Gặp ở Mặt Dây 3 Cánh Hoa Garnet và Dây Chuyền Đính Bướm.
+
 ## [0.35.4] – beta
 
 ### Fixed
