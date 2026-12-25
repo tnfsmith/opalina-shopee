@@ -135,7 +135,15 @@ final class DecorCuts {
 		}
 		$left = count( $groups[ self::WAIT ] ) + count( $groups[ self::NONE ] );
 		echo '<div class="opl-card"><h2>Ảnh tách nền</h2><p>Bảng này cho biết ảnh nào của sản phẩm trên website đã có bản nền trắng, để ghép vào mẫu <strong>Nền Trắng Tách Nền</strong> và <strong>Bộ 9 Ảnh</strong>. Ảnh gốc trong Thư viện không bao giờ bị sửa; ảnh tách nền nằm riêng trong kho R2.</p>';
-		echo '<p>' . wp_kses_post( $left ? Html::badge( 'Còn ' . $left . ' ảnh phải xử lý', 'warn' ) . ' trên ' . count( $names ) . ' ảnh sản phẩm.' : Html::badge( 'Đủ', 'ok' ) . ' Cả ' . count( $names ) . ' ảnh sản phẩm đã xử lý xong, không phải làm gì.' ) . '</p>';
+		$unseen = PhotoReader::ready( $this->plugin->ai() ) ? count( array_merge( [], ...array_values( PhotoJob::unread( $rows ) ) ) ) : 0;
+		if ( $left ) {
+			$said = Html::badge( 'Còn ' . $left . ' ảnh phải xử lý', 'warn' ) . ' trên ' . count( $names ) . ' ảnh sản phẩm.';
+		} elseif ( $unseen ) {
+			$said = Html::badge( 'Còn ' . $unseen . ' ảnh chờ AI xem', 'info' ) . ' Phần nền trắng của cả ' . count( $names ) . ' ảnh sản phẩm đã xong. AI còn phải cho biết món hàng nằm ở đâu trong ảnh, để cắt tấm cận cảnh cho đúng. ' . ( PhotoJob::wanted() ? 'Plugin đang tự làm việc này ở nền.' : 'Bấm nút ở mục AI xem ảnh bên dưới.' );
+		} else {
+			$said = Html::badge( 'Đủ', 'ok' ) . ' Cả ' . count( $names ) . ' ảnh sản phẩm đã xử lý xong, không phải làm gì.';
+		}
+		echo '<p>' . wp_kses_post( $said ) . '</p>';
 		echo '<table class="widefat striped opl-sets"><thead><tr><th>Nhóm</th><th>Số ảnh</th><th>Nghĩa là</th><th>Việc cần làm</th></tr></thead><tbody>';
 		foreach ( self::GROUPS as $group => [ $label ] ) {
 			$count = count( $groups[ $group ] );

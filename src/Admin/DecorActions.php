@@ -93,7 +93,8 @@ final class DecorActions extends FormHandler {
 		$rows   = $decor->rows( $choice['to'] );
 		if ( 'all' === $go ) {
 			foreach ( $rows as &$row ) {
-				$row['kind'] = $decor->outlook( $row, $choice )[2];
+				$row['kind']   = $decor->outlook( $row, $choice )[2];
+				$row['unseen'] = PhotoJob::holds( $decor->frames, $this->plugin->ai(), $row, $choice['style'] );
 			}
 			unset( $row );
 			$rows = CatalogDecor::changeable( CatalogDecor::filter( $rows, self::text( $post, 'show' ), self::text( $post, 's' ) ) );
@@ -350,16 +351,17 @@ final class DecorActions extends FormHandler {
 		if ( ! $cover ) {
 			$this->back_to( 'error', 'Chọn bộ ảnh bìa trước.', CatalogDecor::url( [ 'part' => 'cover' ] ) );
 		}
-		if ( ! isset( $cover['kinds'][ $go ] ) ) {
+		$place = DecorCovers::PLACES[ $go ] ?? null;
+		if ( ! $place ) {
 			$config->save_banner( Frames::COVERS . $id, $words );
 			$this->back_to( 'success', 'Đã lưu lời của bộ ' . $cover['name'] . '.', DecorCovers::url( $id ) );
 		}
 		try {
-			$bytes = DecorStore::cover( $cover['kinds'][ $go ], $words );
+			$bytes = DecorStore::cover( $cover['kinds'][ $place['kind'] ], $words, $place['w'], $place['most'] );
 		} catch ( SyncException $e ) {
 			$this->back_to( 'error', 'Chưa làm được ảnh: ' . $e->getMessage(), DecorCovers::url( $id ) );
 		}
-		$this->send( $bytes, 'opalina-bia-' . $id . '-' . str_replace( '×', 'x', DecorCovers::SIZES[ $go ][1] ) . '.jpg', 'attachment' );
+		$this->send( $bytes, 'opalina-' . $id . '-' . $place['kind'] . '-' . $place['w'] . 'x' . $place['h'] . '.jpg', 'attachment' );
 	}
 
 	/** One picture of a plan as it will really be sent. */

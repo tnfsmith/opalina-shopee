@@ -81,6 +81,38 @@ final class ComposerTest extends TestCase {
 		}
 	}
 
+	public function test_a_round_window_cuts_no_corner(): void {
+		$out = static function ( float $x, float $y ): float {
+			return hypot( $x - 200, $y - 200 ) - 200;
+		};
+		foreach ( [ [ 100, 100 ], [ 300, 80 ], [ 60, 150 ] ] as [ $width, $height ] ) {
+			[ $left, $top, $wide, $high ] = Composer::place( $width, $height, 400, 400, 50, 50, 1, true );
+			$this->assertLessThan( 0, max( $out( $left, $top ), $out( $left + $wide, $top ), $out( $left, $top + $high ), $out( $left + $wide, $top + $high ) ), "Món hàng {$width}×{$height} nằm trọn trong vòng." );
+			$this->assertGreaterThan( 380, hypot( $wide, $high ), 'Vẫn to hết mức.' );
+			[ $left, $top, $wide, $high ] = Composer::place( $width, $height, 400, 400, 50, 50, 1, true, true );
+			$this->assertSame( 0.0, $top, 'Dây treo từ mép trên của vòng.' );
+			$this->assertLessThan( 0, max( $out( $left, $high ), $out( $left + $wide, $high ) ), 'Phần dưới không mất góc.' );
+		}
+
+		$photo = imagecreatetruecolor( 1000, 1000 );
+		imagefill( $photo, 0, 0, imagecolorallocate( $photo, 255, 255, 255 ) );
+		imagefilledrectangle( $photo, 200, 200, 799, 799, imagecolorallocate( $photo, 200, 30, 30 ) );
+		ob_start();
+		imagejpeg( $photo, null, 95 );
+		$bytes  = (string) ob_get_clean();
+		$frames = new Frames();
+		$frame  = (array) $frames->kind( 'chin', 'care' );
+		$slot   = $frame['photos'][0];
+		$this->assertNotEmpty( $slot['round'] );
+		$made  = imagecreatefromstring( Composer::draw( $frame, $frames->overlay( 'chin', 'care' ), $frames->icons( 'chin' ), [ [ $bytes, 50.0, 50.0, 1.0, PictureLook::white( (array) PictureLook::of( $bytes ) ) ] ], [], [] ) );
+		$scale = imagesx( $made ) / $frame['w'];
+		$half  = 0.33 * $slot['w'];
+		foreach ( [ [ -1, -1 ], [ 1, -1 ], [ -1, 1 ], [ 1, 1 ] ] as [ $right, $down ] ) {
+			$at = imagecolorsforindex( $made, imagecolorat( $made, (int) ( ( $slot['x'] + $slot['w'] / 2 + $right * $half ) * $scale ), (int) ( ( $slot['y'] + $slot['h'] / 2 + $down * $half ) * $scale ) ) );
+			$this->assertGreaterThan( 150, $at['red'] - $at['green'], 'Cả bốn góc món hàng đều thấy được trong ảnh bảo hành.' );
+		}
+	}
+
 	public function test_a_product_on_white_is_shown_whole(): void {
 		$this->assertSame( [ 276.0, 10.0, 48.0, 480.0 ], array_map( static function ( float $n ): float { return round( $n, 3 ); }, Composer::place( 100, 1000, 600, 500, 50, 50, 1 ) ), 'Nằm giữa, không chạm mép.' );
 		$this->assertSame( [ 0.0, 0.0 ], array_slice( Composer::place( 100, 1000, 600, 500, 0, 0, 1 ), 0, 2 ) );

@@ -30,9 +30,10 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.35.5: một ảnh tách nền chỉ hiện một lần trong mỗi sản phẩm | Đã gộp, PR #61 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
 | 0.36.0: Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro để tách nền | Đã gộp, PR #62 | Đã phát hành, website đã chạy. AI thật nhận đúng ảnh. Đã đổi Nhẫn Moissanite Trắng 7 Li (Shopee 57313320395, website #1524) sang mẫu này trên cả hai sàn ngày 2026-12-25. Canva thật đã nối và chạy đủ vòng cùng ngày | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 16 |
 | 0.37.0: ảnh gói quà có nhẫn ngọc trai trong hộp mở, bỏ mức 20 ảnh mỗi ngày của Canva, Imagify chừa ảnh trang trí | Đã gộp, PR #63 | Đã phát hành, website đã chạy. Nhẫn 57313320395 (#1524) đã dùng ảnh gói quà mới trên cả hai sàn. Bốn nhẫn #1520–#1523 đã sang Bộ 9 Ảnh trên website; trên Shopee mới có Amethyst và Garnet, hai bài còn lại chờ sửa SKU | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 17 |
-| 0.38.0: cận cảnh trọn món hàng, GRA theo dòng hàng, Theo dõi mẫu, năm bộ ảnh bìa gian hàng | Đã gộp, PR #64 | Đã phát hành. Chờ website cập nhật rồi xem lại từng ảnh cận cảnh. Chưa đổi ảnh nào trên hai sàn bằng bản này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 18 |
+| 0.38.0: cận cảnh trọn món hàng, GRA theo dòng hàng, Theo dõi mẫu, năm bộ ảnh bìa gian hàng | Đã gộp, PR #64 | Đã phát hành, website đã chạy, đã xem từng ảnh cận cảnh. Chưa đổi ảnh nào trên hai sàn bằng bản này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 18 |
+| 0.39.0: ảnh bìa đúng khung Trang Trí Shop, AI tự xem ảnh sau khi lên bản mới, khung tròn và ảnh góc nhìn không cắt món | `feat/0.39.0-banner-dung-khung-shopee` | Chủ shop đã duyệt phát hành ngày 2026-12-25 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
 
-Bản mới nhất đã phát hành: 0.38.0.
+Bản mới nhất đã phát hành: 0.39.0.
 
 ## 3. Luật không được phá
 

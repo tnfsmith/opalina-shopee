@@ -215,4 +215,13 @@ final class DecorPlanTest extends TestCase {
 		$this->assertSame( $choice, CatalogDecor::choice( CatalogDecor::args( $choice ), $frames ) );
 		$this->assertSame( [ 'xuan', 'dem', 'vong' ], array_map( [ CatalogDecor::class, 'season' ], [ 2, 12, 6 ] ) );
 	}
+
+	public function test_a_photo_moves_only_when_the_product_would_be_cut(): void {
+		$slot = [ 'w' => 1200, 'h' => 900 ];
+		$this->assertSame( DecorPlan::FOCUS, DecorPlan::aim( 2000, 2000, [ 0.3, 0.35, 0.7, 0.75 ], $slot ), 'Đã nằm gọn thì giữ nguyên, ảnh cũ không phải làm lại.' );
+		$this->assertSame( [ 50.0, 0.0, 1.0 ], DecorPlan::aim( 2000, 2000, [ 0.3, 0.05, 0.7, 0.4 ], $slot ), 'Món hàng ở sát mép trên thì dời khung lên.' );
+		$this->assertSame( [ 50.0, 100.0, 1.0 ], DecorPlan::aim( 2000, 2000, [ 0.3, 0.7, 0.7, 0.98 ], $slot ) );
+		$this->assertSame( [ 10.0, 50.0, 1.0 ], DecorPlan::aim( 2000, 1000, [ 0.2, 0.3, 0.4, 0.6 ], [ 'w' => 500, 'h' => 500 ] ), 'Ảnh ngang trong ô vuông thì dời sang bên.' );
+		$this->assertSame( DecorPlan::FOCUS, DecorPlan::aim( 0, 0, [ 0.3, 0.05, 0.7, 0.4 ], $slot ) );
+	}
 }

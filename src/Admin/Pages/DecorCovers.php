@@ -1,7 +1,8 @@
 <?php
 /**
- * Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh bìa gian hàng: the ready-made covers for each time of the year, with
- * several products in one scene. The owner changes the words and downloads them; Shopee has no API for this part.
+ * Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh bìa gian hàng: the ready-made covers for each time of the year, in the
+ * sizes the shop decoration page of Shopee takes. The owner changes the words and downloads them; Shopee has no API for
+ * this part.
  *
  * @package OpalinaShopeeSync
  */
@@ -12,17 +13,78 @@ use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Support\Time;
 
 defined( 'ABSPATH' ) || exit;
 
 final class DecorCovers {
 
-	/** Loại => tên, cỡ, dùng ở đâu. */
-	const SIZES = [
-		Frames::WIDE => [ 'Banner ngang', '1920×960', 'Cho banner trong Trang trí shop và trang chủ website.' ],
-		Frames::TALL => [ 'Banner dọc', '1200×1500', 'Cho ảnh khổ dọc trong Trang trí shop trên điện thoại, Facebook, Zalo.' ],
-		Frames::SHOP => [ 'Ảnh bìa shop', '1200×518', 'Shopee đặt tên và logo shop đè lên bên trái, nên ảnh này không có chữ.' ],
+	/** Loại => tên, dùng thế nào. */
+	const KINDS = [
+		Frames::WIDE   => [ 'Banner ngang', 'Thấy trọn trên cả máy tính và điện thoại. Dùng được cho trang chủ website.' ],
+		Frames::SQUARE => [ 'Banner vuông', 'To gấp đôi banner ngang khi khách xem bằng điện thoại.' ],
+		Frames::SHOP   => [ 'Ảnh bìa', 'Không có chữ và logo, vì Shopee đặt tên shop, ô tìm kiếm và nút bấm đè lên. Món hàng nằm đúng khoảng trống còn lại. Hai hình dưới cho thấy khách sẽ nhìn thấy gì.' ],
+		Frames::CARD   => [ 'Banner tab Sản phẩm', 'Đứng xen giữa các sản phẩm, ở vị trí thứ 6 và thứ 11.' ],
+	];
+
+	/** Banner ở tab Sản phẩm không được nặng hơn mức này. */
+	const CARD_BYTES = 300000;
+
+	/** Tệp tải về, đúng cỡ của từng chỗ trong Trang trí shop: loại, rộng, cao, nặng nhất, chỗ dùng. */
+	const PLACES = [
+		'wide'       => [
+			'kind' => Frames::WIDE,
+			'w'    => 2000,
+			'h'    => 1000,
+			'most' => Picture::MAX_BYTES,
+			'for'  => 'Banner quay vòng, tỷ lệ 2:1',
+		],
+		'wide-1200'  => [
+			'kind' => Frames::WIDE,
+			'w'    => 1200,
+			'h'    => 600,
+			'most' => Picture::MAX_BYTES,
+			'for'  => 'Banner 1 hình ảnh, Banner tổng hợp',
+		],
+		'square'     => [
+			'kind' => Frames::SQUARE,
+			'w'    => 2000,
+			'h'    => 2000,
+			'most' => Picture::MAX_BYTES,
+			'for'  => 'Banner quay vòng, tỷ lệ 1:1',
+		],
+		'square-600' => [
+			'kind' => Frames::SQUARE,
+			'w'    => 600,
+			'h'    => 600,
+			'most' => Picture::MAX_BYTES,
+			'for'  => 'Banner nhiều hình ảnh',
+		],
+		'shop'       => [
+			'kind' => Frames::SHOP,
+			'w'    => 1200,
+			'h'    => 518,
+			'most' => Picture::MAX_BYTES,
+			'for'  => 'Ảnh bìa, máy tính và điện thoại',
+		],
+		'card'       => [
+			'kind' => Frames::CARD,
+			'w'    => 720,
+			'h'    => 1108,
+			'most' => self::CARD_BYTES,
+			'for'  => 'Tab Sản phẩm',
+		],
+	];
+
+	/** Shopee đòi gì ở từng chỗ, đọc trong trang Trang trí shop: chỗ, cỡ ảnh, nặng nhất, số ảnh, tệp hợp với chỗ đó. */
+	const RULES = [
+		[ 'Ảnh bìa', '1200×518', '2 MB', '1 ảnh, máy tính và điện thoại dùng cùng cỡ', 'Ảnh bìa' ],
+		[ 'Banner quay vòng', 'Tỷ lệ 2:1, 16:9, 1:1 hoặc tùy chỉnh. Mỗi cạnh tối đa 2000', '2 MB', '1 đến 6 ảnh cùng tỷ lệ, mỗi ảnh gắn một đường dẫn', 'Banner ngang hoặc Banner vuông' ],
+		[ 'Banner 1 hình ảnh', 'Ngang 1200, cao 100 đến 4800', '2 MB', '1 ảnh, 1 đường dẫn', 'Banner ngang 1200×600' ],
+		[ 'Banner tổng hợp', 'Ngang 1200, cao 100 đến 4800', '2 MB', '1 ảnh, tới 10 đường dẫn', 'Banner ngang 1200×600' ],
+		[ 'Banner nhiều hình ảnh', 'Nên dùng 600×600', '2 MB', '2 đến 4 ảnh cao bằng nhau', 'Banner vuông 600×600' ],
+		[ 'Tab Sản phẩm', '720×1108', '300 KB', '2 ảnh', 'Banner tab Sản phẩm' ],
 	];
 
 	const WORDS = [
@@ -66,7 +128,7 @@ final class DecorCovers {
 		$id     = isset( $covers[ $asked ] ) ? $asked : $now;
 		$cover  = $covers[ $id ];
 		$words  = $this->config->banner( Frames::COVERS . $id, $cover );
-		echo '<div class="opl-card"><h2>1. Chọn bộ ảnh theo dịp</h2><p>Mỗi bộ bày nhiều món thật của Opalina trong một cảnh dựng riêng, có ba cỡ cùng kiểu.</p><ul class="opl-styles opl-covers">';
+		echo '<div class="opl-card"><h2>1. Chọn bộ ảnh theo dịp</h2><p>Mỗi bộ có bốn ảnh cùng kiểu, bày món thật của Opalina trong một cảnh dựng riêng, đúng cỡ từng chỗ trong Trang trí shop của Shopee.</p><ul class="opl-styles opl-covers">';
 		foreach ( $covers as $one => $about ) {
 			echo '<li><a class="opl-style' . ( $one === $id ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( self::url( (string) $one ) ) . '">';
 			echo '<img src="' . esc_url( OPL_SHOPEE_URL . 'assets/frames/' . $about['kinds'][ Frames::WIDE ]['file'] . '-s.webp?ver=' . OPL_SHOPEE_VERSION ) . '" alt="" loading="lazy"><strong>' . esc_html( $about['name'] ) . '</strong><small>' . esc_html( $about['when'] ) . '</small>';
@@ -81,25 +143,87 @@ final class DecorCovers {
 			echo '<label>' . esc_html( self::WORDS[ $key ] ) . ' <input type="text" name="words[]" data-opl-word="' . esc_attr( $key ) . '" maxlength="' . (int) DecorConfig::MAX_BANNER . '" value="' . esc_attr( $words[ $i ] ?? '' ) . '"></label>';
 		}
 		echo '</div><p><button type="submit" class="button" name="go" value="save">Lưu lời của bộ này</button> <span class="description">Xóa trống cả ba ô rồi lưu để lấy lại lời có sẵn.</span></p><div class="opl-covers__sizes">';
-		foreach ( self::SIZES as $kind => [ $label, $size, $hint ] ) {
-			$frame = $cover['kinds'][ $kind ];
-			$data  = [
-				's' => Frames::COVERS . $id,
-				'k' => $kind,
-				'p' => [],
-				't' => (object) array_combine( array_keys( self::WORDS ), array_pad( array_slice( $words, 0, 3 ), 3, '' ) ),
-				'i' => [],
-			];
-			echo '<div class="opl-banner__one is-' . esc_attr( $kind ) . '"><h3>' . esc_html( $label . ' ' . $size ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
-			echo '<span class="opl-deco" role="img" aria-label="' . esc_attr( $label . ' ' . $cover['name'] ) . '" style="aspect-ratio:' . (int) $frame['w'] . '/' . (int) $frame['h'] . '" data-opl-deco="' . esc_attr( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) ) . '"></span>';
-			echo '<p><button type="submit" class="button button-primary" name="go" value="' . esc_attr( $kind ) . '"' . disabled( '' !== Composer::problem(), true, false ) . '>Tải ' . esc_html( mb_strtolower( $label ) ) . '</button></p></div>';
+		foreach ( self::KINDS as $kind => [ $label, $hint ] ) {
+			echo '<div class="opl-banner__one is-' . esc_attr( $kind ) . '"><h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
+			$picture = self::picture( $id, $kind, $label . ' ' . $cover['name'], $cover['kinds'][ $kind ], $words );
+			if ( Frames::SHOP === $kind ) {
+				self::as_seen( $picture );
+			} else {
+				echo $picture; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
+			}
+			echo '<ul class="opl-covers__get">';
+			foreach ( self::PLACES as $go => $place ) {
+				if ( $kind === $place['kind'] ) {
+					echo '<li><button type="submit" class="button button-primary" name="go" value="' . esc_attr( $go ) . '"' . disabled( '' !== Composer::problem(), true, false ) . '>Tải ' . (int) $place['w'] . '×' . (int) $place['h'] . '</button> <span>' . esc_html( $place['for'] ) . '</span></li>';
+				}
+			}
+			echo '</ul></div>';
 		}
 		echo '</div></div></form>';
+		$this->how_to( $pages );
+	}
 
+	/**
+	 * One of the pictures, drawn by the browser with the words as they are typed.
+	 *
+	 * @param array<string,mixed> $frame Frames::covers() kind.
+	 * @param string[]            $words Words.
+	 */
+	private static function picture( string $id, string $kind, string $name, array $frame, array $words ): string {
+		$data = [
+			's' => Frames::COVERS . $id,
+			'k' => $kind,
+			'p' => [],
+			't' => (object) array_combine( array_keys( self::WORDS ), array_pad( array_slice( $words, 0, 3 ), 3, '' ) ),
+			'i' => [],
+		];
+		return '<span class="opl-deco" role="img" aria-label="' . esc_attr( $name ) . '" style="aspect-ratio:' . (int) $frame['w'] . '/' . (int) $frame['h'] . '" data-opl-deco="' . esc_attr( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) ) . '"></span>';
+	}
+
+	/**
+	 * The cover under what Shopee puts on top of it.
+	 *
+	 * @param string $picture picture().
+	 */
+	private static function as_seen( string $picture ): void {
+		$name = get_bloginfo( 'name' );
+		$name = mb_strlen( $name ) > 14 ? 'Tên shop' : $name;
+		echo '<div class="opl-seen">';
+		foreach ( [
+			'phone' => 'Trên điện thoại',
+			'pc'    => 'Trên máy tính',
+		] as $on => $label ) {
+			echo '<figure><div class="opl-seen__one is-' . esc_attr( $on ) . '">';
+			echo $picture; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
+			echo '<div aria-hidden="true">' . ( 'phone' === $on ? '<i class="is-search">Tìm trong shop</i>' : '' ) . '<i class="is-face"></i><b>' . esc_html( $name ) . '</b><i class="is-follow">+ Theo dõi</i><i class="is-chat">Chat</i></div></div><figcaption>' . esc_html( $label ) . '</figcaption></figure>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * What Shopee asks for, and the steps there.
+	 *
+	 * @param array<string,string> $pages Address in the Seller Centre => what is there.
+	 */
+	private function how_to( array $pages ): void {
 		$links = [];
 		foreach ( $pages as $url => $label ) {
 			$links[] = '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . ' ↗</a>';
 		}
-		echo '<div class="opl-card"><h2>3. Đưa lên Shopee</h2><p>Shopee chưa cho plugin ghi phần này, nên đưa lên bằng tay: ' . wp_kses_post( implode( ', ', $links ) ) . '.</p><ol class="opl-list"><li>Banner: thêm mục banner, tải ảnh ngang lên. Các ảnh trong cùng một banner quay vòng phải cùng cỡ.</li><li>Ảnh bìa shop: bấm sửa ảnh bìa ở đầu trang, chọn ảnh 1200×518.</li><li>Bấm lưu rồi đăng trên trang của Shopee.</li></ol></div>';
+		echo '<div class="opl-card"><h2>3. Đưa lên Shopee</h2><p>Shopee chưa cho plugin ghi phần này, nên đưa lên bằng tay: ' . wp_kses_post( implode( ', ', $links ) ) . '.</p><ol class="opl-list">';
+		foreach ( [
+			'Thẻ Trang chủ có hai bản riêng: Phiên bản di động và Phiên bản máy tính. Sửa cả hai thì khách nào cũng thấy ảnh mới.',
+			'Ảnh bìa: bấm vào ảnh ở đầu bản đang sửa, tải tệp 1200×518 lên.',
+			'Banner quay vòng: chọn tỷ lệ trước, 2:1 cho banner ngang hoặc 1:1 cho banner vuông, rồi mới tải ảnh. Gắn cho mỗi ảnh một đường dẫn tới danh mục hoặc sản phẩm.',
+			'Tab Sản phẩm: mở thẻ Sản phẩm trong Trang trí shop, tải hai ảnh 720×1108. Hai ảnh có thể lấy ở hai bộ khác nhau.',
+			'Bấm Lưu mới chỉ là bản nháp. Xem trước xong thì bấm Áp dụng, lúc đó khách mới thấy.',
+		] as $step ) {
+			echo '<li>' . esc_html( $step ) . '</li>';
+		}
+		echo '</ol><h3>Shopee nhận ảnh thế nào</h3><table class="widefat striped opl-sets"><thead><tr><th>Chỗ</th><th>Cỡ ảnh (px)</th><th>Nặng nhất</th><th>Số ảnh</th><th>Dùng tệp</th></tr></thead><tbody>';
+		foreach ( self::RULES as [ $place, $size, $most, $count, $file ] ) {
+			echo '<tr><td><strong>' . esc_html( $place ) . '</strong></td><td data-label="Cỡ ảnh">' . esc_html( $size ) . '</td><td data-label="Nặng nhất">' . esc_html( $most ) . '</td><td data-label="Số ảnh">' . esc_html( $count ) . '</td><td data-label="Dùng tệp">' . esc_html( $file ) . '</td></tr>';
+		}
+		echo '</tbody></table><p class="description">Xem trong trang Trang trí shop ngày 25/12/2026. Mọi chỗ đều nhận JPG và PNG; tệp tải từ đây là JPG.</p></div>';
 	}
 }

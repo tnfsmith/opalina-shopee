@@ -615,7 +615,7 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 | Đá quý, ngọc trai | Thẻ GRA | Theo yêu cầu |
 | Món khác | Không có GRA | Không nhắc |
 
-**Ảnh cận cảnh (từ 0.38.0)** luôn thấy trọn món hàng ở giữa ảnh, đôi bông tai đủ hai chiếc. Ảnh không phóng to được mà không mất một phần thì bỏ qua, và trang **Chỉnh ảnh** nói rõ lý do. Lên bản 0.38.0 lần đầu, AI phải xem lại các ảnh một lần: bật **Tự xử lý ảnh mới** thì tự chạy, không thì bấm **Nhờ AI xem ảnh chưa nhận**.
+**Ảnh cận cảnh (từ 0.38.0)** luôn thấy trọn món hàng ở giữa ảnh, đôi bông tai đủ hai chiếc. Ảnh không phóng to được mà không mất một phần thì bỏ qua, và trang **Chỉnh ảnh** nói rõ lý do. Có bản mới cần AI xem lại ảnh thì: bật **Tự xử lý ảnh mới** là tự chạy ngay sau khi cập nhật (từ 0.39.0), không thì bấm **Nhờ AI xem ảnh chưa nhận**. Trong lúc đó sản phẩm ghi **Chờ AI xem ảnh** và nút đổi tất cả chừa lại.
 
 **Nối Canva Pro để tách nền (từ 0.36.0):** làm một lần, khoảng 5 phút. Các bước và địa chỉ cần dán nằm sẵn ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền → Nối với Canva Pro**. Tóm tắt: tạo ứng dụng trên trang nhà phát triển của Canva, chọn **Anyone on Canva**, bật quyền Read và Write của dòng `asset`, dán địa chỉ quay về, rồi dán Client ID và Client secret vào plugin. Không gửi khóa qua chat hay email.
 
@@ -636,13 +636,22 @@ Mỗi ảnh dùng một lượt AI của gói Canva Pro. Xem còn bao nhiêu lư
 
 **Chất lượng ảnh (từ 0.33.0):** ảnh có khung là 2000×2000 px, ghép từ ảnh gốc đã tải lên website, luôn dưới 2 MB. Đừng xóa ảnh gốc trong thư mục tải lên và đừng để công cụ dọn dẹp xóa chúng. Nên tải ảnh chụp cạnh ngắn từ 2000 px trở lên. Máy chủ có ImageMagick thì viền vàng và viên đá nhỏ giữ màu tốt hơn.
 
-**Ảnh bìa gian hàng:** Shopee chưa cho phần mềm ghi ảnh bìa và banner. Tạo ở phần **Ảnh bìa gian hàng**, tải về, rồi đưa lên trang Trang trí shop (có sẵn liên kết bản điện thoại và máy tính).
+**Ảnh bìa gian hàng:** Shopee chưa cho phần mềm ghi ảnh bìa và banner. Tạo ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh bìa gian hàng**, tải về, rồi đưa lên trang Trang trí shop (có sẵn liên kết).
 
-Từ 0.38.0 phần này có năm bộ làm sẵn theo dịp. Trang mở sẵn bộ hợp với tháng hiện tại, có nhãn **Hợp lúc này**.
+Có năm bộ làm sẵn theo dịp. Trang mở sẵn bộ hợp với tháng hiện tại, có nhãn **Hợp lúc này**. Từ 0.39.0 mỗi tệp tải về đúng cỡ và đủ nhẹ cho một chỗ trên Shopee:
 
-1. Chọn bộ, chọn cỡ: **ngang** 1920 × 960 cho banner và website, **dọc** 1200 × 1500, **ảnh bìa shop** 1200 × 518 không có chữ vì app Shopee che gần kín phần đó.
-2. Sửa lời nếu muốn, xem lại, bấm tải về.
-3. Đưa lên trang Trang trí shop. Các ảnh trong cùng một khung banner nên cùng cỡ.
+| Chỗ trong Trang trí shop | Shopee nhận | Tải tệp |
+|---|---|---|
+| Ảnh bìa | 1200×518, tới 2 MB, máy tính và điện thoại cùng cỡ | Ảnh bìa 1200×518 |
+| Banner quay vòng | 2:1, 16:9, 1:1 hoặc tùy chỉnh, mỗi cạnh tới 2000, tới 2 MB, 1–6 ảnh | Banner ngang 2000×1000 hoặc Banner vuông 2000×2000 |
+| Banner 1 hình ảnh, Banner tổng hợp | Ngang 1200, cao 100–4800, tới 2 MB | Banner ngang 1200×600 |
+| Banner nhiều hình ảnh | 2–4 ảnh, nên dùng 600×600, tới 2 MB | Banner vuông 600×600 |
+| Tab Sản phẩm | 720×1108, tới 300 KB, 2 ảnh | Banner tab Sản phẩm 720×1108 |
+
+1. Chọn bộ. Sửa lời nếu muốn, xem lại, bấm nút tải của chỗ cần dùng. Ảnh bìa không có chữ, vì Shopee đặt tên shop, ô tìm kiếm và nút bấm lên trên; trang có sẵn hình cho thấy khách sẽ nhìn thấy gì.
+2. Mở Trang trí shop → thẻ **Trang chủ**. Có hai bản riêng: **Phiên bản di động** và **Phiên bản máy tính**. Sửa cả hai.
+3. Banner quay vòng: chọn tỷ lệ trước rồi mới tải ảnh, các ảnh cùng một tỷ lệ, mỗi ảnh gắn một đường dẫn.
+4. Bấm **Lưu** mới chỉ là bản nháp. Bấm **Áp dụng** thì khách mới thấy.
 
 Muốn tự ghép với một sản phẩm thì bấm **Tự làm với một sản phẩm** ở đầu phần này.
 

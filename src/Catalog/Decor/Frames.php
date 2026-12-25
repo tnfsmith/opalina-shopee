@@ -21,8 +21,9 @@ final class Frames {
 	const SHOP  = 'shop';
 	const WIDE  = 'wide';
 
-	/** Khổ dọc, chỉ có ở các bộ ảnh bìa dựng sẵn (covers). */
-	const TALL = 'tall';
+	/** Banner vuông và banner ở tab Sản phẩm, chỉ có ở các bộ ảnh bìa dựng sẵn (covers). */
+	const SQUARE = 'square';
+	const CARD   = 'card';
 
 	/** Đứng trước mã của bộ ảnh bìa dựng sẵn, để không lẫn với mẫu trang trí. */
 	const COVERS = 'bia-';

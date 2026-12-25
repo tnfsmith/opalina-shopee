@@ -384,7 +384,7 @@ opl_smoke_is( count( $put ), count( $fake->bucket ), 'Tệp thiếu được c�
 /* Ảnh bìa gian hàng. */
 
 $cover = [ 'view' => 'decor', 'part' => 'cover', 'style' => 'dem', 'item' => '2001' ];
-opl_smoke_has( 'https://banhang.shopee.vn/decoration/pc', opl_smoke_page( $page, $cover ), 'Có đường tới Trang trí shop' );
+opl_smoke_has( 'https://banhang.shopee.vn/portal/decoration/?tab=homepage', opl_smoke_page( $page, $cover ), 'Có đường tới Trang trí shop' );
 $form = [ 'style' => 'dem', 'item' => '2001', 'photo' => (string) $ours[0], 'words' => [ 'Mùa lễ', 'sáng cùng Opalina', 'opalina' ], 'focus' => [ '50', '40', '1.2' ] ];
 opl_smoke_is( [ 1200, 518, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form + [ 'go' => 'shop' ] ), 'Tải được ảnh bìa shop đúng cỡ Shopee' );
 opl_smoke_is( [ 1920, 960, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form + [ 'go' => 'wide' ] ), 'Tải được banner' );
@@ -399,8 +399,11 @@ foreach ( Frames::covers() as $one ) {
 	opl_smoke_has( '<strong>' . $one['name'] . '</strong>', $html, 'Có bộ ảnh bìa ' . $one['name'] );
 }
 opl_smoke_is( 1, substr_count( $html, 'Hợp lúc này' ), 'Gợi ý một bộ hợp với tháng này' );
+foreach ( [ 'Trên điện thoại', 'Trên máy tính', 'Shopee nhận ảnh thế nào', '300 KB' ] as $text ) {
+	opl_smoke_has( $text, $html, 'Trang ảnh bìa có: ' . $text );
+}
 $form9 = [ 'cover' => 'tet', 'words' => [ 'Mừng xuân', 'mừng Opalina', 'quà Tết' ] ];
-foreach ( [ 'wide' => [ 1920, 960 ], 'tall' => [ 1200, 1500 ], 'shop' => [ 1200, 518 ] ] as $go => $size ) {
+foreach ( [ 'wide' => [ 2000, 1000 ], 'wide-1200' => [ 1200, 600 ], 'square' => [ 2000, 2000 ], 'square-600' => [ 600, 600 ], 'shop' => [ 1200, 518 ], 'card' => [ 720, 1108 ] ] as $go => $size ) {
 	opl_smoke_is( [ $size[0], $size[1], 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => $go ] ), 'Tải được ảnh bìa cỡ ' . $go );
 }
 opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
@@ -978,6 +981,17 @@ for ( $turn = 0; $turn < 45 && ! ( new CutStore() )->waiting( $fresh[0] ); $turn
 opl_smoke_is( [ true, 'worn', [], null ], [ isset( ( new CutStore() )->waiting( $fresh[0] )['path'] ), PhotoRole::saved( $fresh[1] )['role'] ?? '', ( new CutStore() )->waiting( $fresh[1] ), ( new CutStore() )->of( $fresh[0] ) ], 'Ảnh riêng món hàng được tách nền chờ duyệt, ảnh người đeo thì không' );
 opl_smoke_is( [ true, true ], [ PhotoJob::today()['cuts'] > 0, PhotoJob::today()['asks'] <= PhotoJob::ASKS_A_DAY ], 'Đếm số ảnh đã tách, hỏi AI không quá mức mỗi ngày' );
 opl_smoke_has( 'Không giới hạn số ảnh mỗi ngày', opl_smoke_page( $page, $cuts_page ), 'Trang nói không giới hạn số ảnh' );
+
+/* Plugin lên bản mới: xem hết ảnh trước, kho ảnh đợi. */
+
+update_option( PhotoJob::SEEN, '0.1', false );
+as_unschedule_all_actions( Scheduler::H_PHOTOS );
+$plugin->scheduler()->ensure_schedules();
+opl_smoke_is( [ true, false ], [ (int) $plugin->scheduler()->next_run( Scheduler::H_PHOTOS ) > 0, $plugin->scheduler()->run( Scheduler::H_SETS, null, false ) ], 'Lên bản mới thì hẹn xem ảnh ngay, kho ảnh đợi xem xong' );
+for ( $turn = 0; $turn < 60 && PhotoJob::waits(); $turn++ ) {
+	do_action( Scheduler::H_PHOTOS );
+}
+opl_smoke_is( [ false, OPL_SHOPEE_VERSION ], [ PhotoJob::waits(), get_option( PhotoJob::SEEN ) ], 'Xem hết thì kho ảnh chạy tiếp' );
 opl_smoke_post( 'decor_cuts', [ 'go' => 'no', 'photos' => [ (string) $fresh[0] ] ] );
 $rows = new DecorRows( 1, $plugin->settings() );
 opl_smoke_is( false, in_array( $fresh[0], PhotoJob::uncut( $rows, $rows->every() ), true ), 'Ảnh đã bị bỏ thì không tự gửi lại' );

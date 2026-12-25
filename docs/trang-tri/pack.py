@@ -18,6 +18,8 @@ for s,(name,when,about,banner) in META.items():
         kinds[k]={'w':w,'h':h,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']]}
     if s=='trang':
         for k in kinds: kinds[k]['white']=1 # ảnh nền trắng: đặt trọn, không cắt
+    if s=='vong':
+        for k in ('cover','trio','shop','wide'): kinds[k]['v']=2 # ô tròn: từ 0.39.0 món hàng nằm trọn trong vòng, không mất góc
     if s=='lua': kinds['cover']['photos'][0]['safe']=[15,170,880,955] # chỗ logo và cột cam kết không che: trái, trên, rộng, cao trong ô ảnh; chỉ dùng cho ảnh đặt trọn
     out['styles'][s]={'name':name,'when':when,'about':about,'banner':banner,'kinds':kinds}
 # Nền Trắng Tách Nền: đúng khung của Nền Trắng, chỉ khác là dùng ảnh đã tách nền.
@@ -27,7 +29,7 @@ kinds={}
 for k,o in j['chin'].items():
     kinds[k]={'w':1200,'h':1200,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']],'white':1}
 kinds['close']={**kinds['view'],'file':'chin/view'}
-kinds['gift']['v']=3; kinds['care']['v']=2 # vẽ lại riêng một tấm thì tăng số ở đây, các tấm khác không phải làm lại
+kinds['gift']['v']=3; kinds['care']['v']=3 # vẽ lại riêng một tấm thì tăng số ở đây, các tấm khác không phải làm lại
 # Gói quà và bảo hành có bản riêng theo dòng hàng: Moissanite có giấy và thẻ GRA, đá quý và ngọc trai có thẻ GRA theo yêu cầu.
 for k in ('gift','care'):
     b={m:{'file':f'chin/{k}-{m}',**({'photos':kinds[f'{k}-{m}']['photos']} if kinds[f'{k}-{m}']['photos']!=kinds[k]['photos'] else {})} for m in ('moi','the')}
