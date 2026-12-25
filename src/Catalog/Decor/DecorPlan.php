@@ -104,6 +104,11 @@ final class DecorPlan {
 		return 'moi' === $first ? 'moi' : 'chung';
 	}
 
+	/** Does the name speak of a stone? */
+	public static function has_stone( string $name ): bool {
+		return 1 === preg_match( '/moissanite|' . self::STONES . '/u', mb_strtolower( $name ) );
+	}
+
 	/** "Mặt Dây Garnet 4 Li (Kèm GRA) – Bạc S925 Xi Bạch Kim" → "Mặt Dây Garnet 4 Li". */
 	public static function short_name( string $name ): string {
 		$name = (string) preg_replace( '/\s*[(\[][^)\]]*[)\]]/u', '', $name );
@@ -118,10 +123,11 @@ final class DecorPlan {
 	 * @param array<string,mixed>                          $frame  Frames::kind().
 	 * @param array<int,array{0:string,1:string,2:string}> $line   Icon, first and second part of every promise; [] = none.
 	 * @param string[]                                     $banner Two lines and a small one.
+	 * @param array<string,string>                         $more   Words only this picture has, by their place in the frame.
 	 * @return array{0:array<string,string>,1:string[]} Only what this frame has a place for.
 	 */
-	public static function words( array $frame, array $line, string $name, array $banner = [] ): array {
-		$all = [
+	public static function words( array $frame, array $line, string $name, array $banner = [], array $more = [] ): array {
+		$all = $more + [
 			'name' => $name,
 			'h1'   => (string) ( $banner[0] ?? '' ),
 			'h2'   => (string) ( $banner[1] ?? '' ),
@@ -152,7 +158,48 @@ final class DecorPlan {
 	}
 
 	/**
-	 * The first picture of the listing that is only there once more, or shows several photos: it has no partner of its own
+	 * Which photo every decorated picture of one side stands for, so that the two sides can be compared. A picture of one
+	 * photo stands for it. The others stand for the first of their photos that is not shown alone.
+	 *
+	 * @param array<int|string,array{kind:string,sources:int[]}> $made Decorated pictures, by the id used in $list.
+	 * @param array<int,int|string>                              $list Pictures of one side in order.
+	 * @return array<int|string,int> Decorated picture => photo, 0 = none: it is there on top of the photos.
+	 */
+	public static function stands( array $made, array $list ): array {
+		$out  = [];
+		$seen = [];
+		foreach ( [ true, false ] as $alone ) {
+			foreach ( $list as $id ) {
+				if ( ! isset( $made[ $id ] ) || in_array( $made[ $id ]['kind'], Frames::ALONE, true ) !== $alone ) {
+					continue;
+				}
+				$out[ $id ] = 0;
+				foreach ( Frames::TRIO === $made[ $id ]['kind'] ? [] : $made[ $id ]['sources'] as $photo ) { // Ba ảnh trong ảnh ghép ba góc luôn được bày riêng ở sau.
+					if ( $photo && ! isset( $seen[ $photo ] ) ) {
+						$out[ $id ]     = (int) $photo;
+						$seen[ $photo ] = true;
+						break;
+					}
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Photos shown somewhere in a set with a job for every picture (NineSet): one that is only a part of a picture with
+	 * several angles is not missing, and the order of the set is not the one of the website.
+	 *
+	 * @param array<int|string,array{kind:string,sources:int[]}> $made Decorated pictures of one side.
+	 * @return int[] Empty = no such set.
+	 */
+	public static function inside( array $made ): array {
+		$nine = array_diff( array_column( $made, 'kind' ), [ Frames::COVER, Frames::PHOTO, Frames::TRIO ] );
+		return $nine ? array_values( array_unique( array_merge( [], ...array_column( $made, 'sources' ) ) ) ) : [];
+	}
+
+	/**
+	 * The pictures of the listing that are only there once more, or show several photos: they have no partner of their own
 	 * on the other side.
 	 *
 	 * @param array<int|string,array{kind:string,sources:int[]}> $made  Decorated pictures, by the id used in $list.
@@ -161,16 +208,15 @@ final class DecorPlan {
 	 * @return array<int,int|string>
 	 */
 	public static function extras( array $made, array $list, array $files ): array {
-		$out  = [];
-		$seen = [];
-		$some = array_intersect_key( $made, array_flip( $list ) );
-		foreach ( $some ? $list : [] as $id ) {
-			$source = isset( $made[ $id ] ) ? (int) ( $made[ $id ]['sources'][0] ?? 0 ) : (int) ( $files[ $id ][0] ?? 0 );
-			if ( Frames::TRIO === ( $made[ $id ]['kind'] ?? '' ) || ( $source && isset( $seen[ $source ] ) ) ) {
+		$out    = [];
+		$stands = self::stands( $made, $list );
+		$seen   = array_fill_keys( $stands, true );
+		foreach ( $stands ? $list : [] as $id ) {
+			$source = (int) ( $files[ $id ][0] ?? 0 );
+			if ( isset( $made[ $id ] ) ? ! $stands[ $id ] : ( $source && isset( $seen[ $source ] ) ) ) {
 				$out[] = $id;
-				continue;
 			}
-			$seen[ $source ] = true;
+			$seen += isset( $made[ $id ] ) ? [] : [ $source => true ];
 		}
 		return $out;
 	}

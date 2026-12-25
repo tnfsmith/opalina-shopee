@@ -205,5 +205,152 @@
  "trang-wide": {
   "s": "trang",
   "k": "wide"
+ },
+ "chin-c1": {
+  "s": "chin",
+  "k": "cover",
+  "p": [
+   "c1485"
+  ],
+  "l": "moi",
+  "o": {
+   "name": "Nhẫn Moissanite Trắng 7 Li"
+  }
+ },
+ "chin-c2": {
+  "s": "chin",
+  "k": "view",
+  "p": [
+   "g2178"
+  ],
+  "l": "moi",
+  "o": {
+   "t": "Đeo thật trên tay",
+   "s": "Nhẫn Moissanite Trắng 7 Li, bạc S925",
+   "fy": 0.5
+  }
+ },
+ "chin-c3": {
+  "s": "chin",
+  "k": "close",
+  "p": [
+   "g1485"
+  ],
+  "l": "moi",
+  "o": {
+   "t": "Cận cảnh viên đá",
+   "s": "Moissanite trắng 7 li, giác cắt tròn",
+   "fx": 0.5,
+   "fy": 0.36,
+   "z": 1.7
+  }
+ },
+ "chin-c4": {
+  "s": "chin",
+  "k": "angles",
+  "p": [
+   "c1485",
+   "c2177",
+   "g2178"
+  ],
+  "l": "moi",
+  "o": {
+   "name": "Nhẫn Moissanite Trắng 7 Li"
+  }
+ },
+ "chin-c5": {
+  "s": "chin",
+  "k": "view",
+  "p": [
+   "g2179"
+  ],
+  "l": "moi",
+  "o": {
+   "t": "Phối cùng bộ",
+   "s": "Đeo cùng mặt dây và bông tai Moissanite"
+  }
+ },
+ "chin-c6": {
+  "s": "chin",
+  "k": "spec",
+  "p": [
+   "c1485"
+  ],
+  "l": "moi",
+  "o": {
+   "name": "Nhẫn Moissanite Trắng 7 Li",
+   "rows": [
+    [
+     "Chất liệu",
+     "Bạc S925 xi bạch kim"
+    ],
+    [
+     "Đá chủ",
+     "Moissanite trắng"
+    ],
+    [
+     "Kích thước đá",
+     "7 li"
+    ],
+    [
+     "Giác cắt",
+     "Tròn (Round)"
+    ],
+    [
+     "Trong hộp",
+     "Nhẫn, hộp, giỏ, thẻ, thiệp"
+    ]
+   ]
+  }
+ },
+ "chin-c7": {
+  "s": "chin",
+  "k": "size",
+  "p": [
+   "c1485"
+  ],
+  "l": "moi",
+  "o": {}
+ },
+ "chin-c8": {
+  "s": "chin",
+  "k": "gift",
+  "p": [
+   "g2180"
+  ],
+  "l": "moi",
+  "o": {
+   "fy": 0.5
+  }
+ },
+ "chin-c9": {
+  "s": "chin",
+  "k": "care",
+  "p": [
+   "c1485"
+  ],
+  "l": "moi",
+  "o": {}
+ },
+ "chin-cx": {
+  "s": "chin",
+  "k": "chain",
+  "p": [
+   "c1485"
+  ],
+  "l": "moi",
+  "o": {}
+ },
+ "chin-cy": {
+  "s": "chin",
+  "k": "pair",
+  "p": [
+   "c1485",
+   "c2177"
+  ],
+  "l": "moi",
+  "o": {
+   "name": "Nhẫn Moissanite Trắng 7 Li"
+  }
  }
 }

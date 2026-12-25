@@ -52,6 +52,9 @@ final class DecorRows {
 	/** @var array<int,int> Photo => Picture::found(). */
 	private $found = [];
 
+	/** @var array<int,array{0:array<int,array{name:string,values:string[]}>,1:string[]}> Product => WooCatalog::facts(). */
+	private $facts = [];
+
 	public function __construct( int $shop_id, Settings $settings ) {
 		$this->shop_id  = $shop_id;
 		$this->settings = $settings;
@@ -222,6 +225,31 @@ final class DecorRows {
 		return $this->frames->cuts( $style ) || CutStore::worded( $photo ) ? $this->cuts->of( $photo ) : null;
 	}
 
+	/** What this photo shows, one of PhotoRole::LABELS. */
+	public function role( int $photo ): string {
+		return PhotoRole::of( $photo, null !== $this->cuts->of( $photo ) );
+	}
+
+	/**
+	 * @param int[] $photos Photos.
+	 * @return array<int,string> Photo => role().
+	 */
+	public function roles( array $photos ): array {
+		$out = [];
+		foreach ( $photos as $photo ) {
+			$out[ $photo ] = $this->role( $photo );
+		}
+		return $out;
+	}
+
+	/** In a set with a job for every picture, does this one show the cut-out? Elsewhere the style decides alone. */
+	private function shows_cut( string $style, string $kind, int $photo ): bool {
+		if ( ! $this->frames->nine( $style ) || in_array( $kind, Frames::ON_WHITE, true ) || CutStore::worded( $photo ) ) {
+			return true;
+		}
+		return Frames::GIFT === $kind && PhotoRole::BOX !== $this->role( $photo );
+	}
+
 	/** Does this style stand on a white page, so that a photo on white shows the product best? */
 	public function wants_white( string $style ): bool {
 		return ! empty( ( (array) $this->frames->kind( $style, Frames::COVER ) )['white'] );
@@ -389,7 +417,7 @@ final class DecorRows {
 		foreach ( $product['images'] as $id ) {
 			$made = $product['decor'][ $id ] ?? null;
 			if ( ! $made || Frames::TRIO !== $made['kind'] ) {
-				$out[] = $made ? $made['sources'][0] : $id;
+				$out = array_merge( $out, $made ? $made['sources'] : [ $id ] );
 			}
 		}
 		return array_values( array_filter( array_unique( $out ), 'wp_attachment_is_image' ) );
@@ -402,7 +430,7 @@ final class DecorRows {
 	 */
 	private function kinds( string $style, string $line ): array {
 		$out = [];
-		foreach ( [ Frames::COVER, Frames::PHOTO, Frames::TRIO ] as $kind ) {
+		foreach ( array_keys( array_diff_key( Frames::KINDS, array_flip( [ Frames::SHOP, Frames::WIDE, Frames::CLEAN ] ) ) ) as $kind ) {
 			$frame = Frames::PLAIN === $style ? null : $this->frames->kind( $style, $kind );
 			if ( $frame && ( DecorPlan::NO_LINE !== $line || ! $frame['icons'] ) ) {
 				$out[ $kind ] = $frame;
@@ -418,11 +446,11 @@ final class DecorRows {
 	 * @param bool  $page    The style stands on a white page. Otherwise a photo fills its window, except a cut-out.
 	 * @return array{white?:array<int,array<int,float|int>>,cut?:array<int,string>} See spec().
 	 */
-	private function on_white( string $style, array $sources, bool $page ): array {
+	private function on_white( string $style, string $kind, array $sources, bool $page ): array {
 		$out = [];
-		foreach ( $sources as $i => $photo ) {
-			$cut   = $this->cut( $style, $photo );
-			$white = $page || $cut ? $this->whole( $style, $photo ) : null;
+		foreach ( Frames::CLOSE === $kind ? [] : $sources as $i => $photo ) { // Cận cảnh thì phải cắt vào giữa ảnh.
+			$cut   = $this->shows_cut( $style, $kind, $photo ) ? $this->cut( $style, $photo ) : null;
+			$white = $cut ? $cut['white'] : ( $page ? $this->white( $photo ) : null );
 			if ( $white ) {
 				$out['white'][ $i ] = $white;
 			}
@@ -439,14 +467,15 @@ final class DecorRows {
 	 * @param int[]                                         $sources Photos.
 	 * @param array<int,array{0:float,1:float,2:float}> $focus   Photo => centre and zoom.
 	 * @param string[]                                      $banner  Words of a banner.
+	 * @param array<string,string>                          $more    Words only this picture has.
 	 * @return array{key:string,style:string,kind:string,sources:int[],focus:array<int,array{0:float,1:float,2:float}>,texts:array<string,string>,icons:string[],white?:array<int,array<int,float|int>>,cut?:array<int,string>}
 	 *         By their place in sources: white = whole() of the photos that are shown whole, cut = hash of the cut-out that is
 	 *         used instead of the photo.
 	 */
-	public function spec( string $style, string $kind, array $sources, array $focus, string $line, string $name, array $banner = [] ): array {
+	public function spec( string $style, string $kind, array $sources, array $focus, string $line, string $name, array $banner = [], array $more = [] ): array {
 		$frame             = (array) $this->frames->kind( $style, $kind );
-		$lines             = $this->config->lines();
-		[ $texts, $icons ] = DecorPlan::words( $frame, $lines[ $line ] ?? [], $name, $banner );
+		$lines             = $this->config->lines()[ $line ] ?? [];
+		[ $texts, $icons ] = DecorPlan::words( $frame, Frames::CARE === $kind ? NineSet::promises( $lines ) : $lines, $name, $banner, $more );
 		$spec              = [
 			'style'   => $style,
 			'kind'    => $kind,
@@ -460,7 +489,7 @@ final class DecorRows {
 			'texts'   => $texts,
 			'icons'   => $icons,
 		];
-		$spec             += $this->on_white( $style, $spec['sources'], ! empty( $frame['white'] ) );
+		$spec             += $this->on_white( $style, $kind, $spec['sources'], ! empty( $frame['white'] ) );
 		$files             = [];
 		foreach ( $spec['sources'] as $i => $id ) {
 			$this->found[ $id ] = $this->found[ $id ] ?? Picture::found( $id );
@@ -491,7 +520,11 @@ final class DecorRows {
 		$out   = [];
 		$lead  = $this->lead( $style, $photos );
 		$kinds = $this->kinds( $style, $row['line'] );
-		foreach ( DecorPlan::arrange( $lead, $kinds, $wish, $max ) as $step ) {
+		$nine  = $this->frames->nine( $style );
+		foreach ( $nine ? $this->nine( $row, $style, $lead, $kinds, $max ) : [] as $spec ) {
+			$out[] = [ 'deco' => $spec ];
+		}
+		foreach ( $nine ? [] : DecorPlan::arrange( $lead, $kinds, $wish, $max ) as $step ) {
 			$photo = $step['sources'][0];
 			$kind  = $step['kind'];
 			if ( Frames::CLEAN === $kind && $wish['frames'] && isset( $kinds[ Frames::PHOTO ] ) && count( $lead ) > 1 && CutStore::worded( $photo ) && $this->cuts->of( $photo ) ) {
@@ -505,6 +538,63 @@ final class DecorRows {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The set with a job for every picture. What there is no material for is left out.
+	 *
+	 * @param array<string,mixed>               $row    One of all().
+	 * @param int[]                             $photos lead().
+	 * @param array<string,array<string,mixed>> $kinds  kinds().
+	 * @return array<int,array<string,mixed>> spec() of every picture, in order.
+	 */
+	private function nine( array $row, string $style, array $photos, array $kinds, int $max ): array {
+		$main                       = $row['products'][0];
+		$roles                      = $this->roles( $photos );
+		$this->facts[ $main['id'] ] = $this->facts[ $main['id'] ] ?? WooCatalog::facts( $main['id'] );
+		[ $facts, $options ]        = $this->facts[ $main['id'] ];
+
+		$table = NineSet::table( $facts, $this->config->lines()[ $row['line'] ] ?? [] );
+		$close = $this->close( $row, $style, $photos );
+		$drop  = array_merge( $table ? [] : [ Frames::SPEC ], array_diff( [ Frames::SIZE, Frames::CHAIN ], NineSet::measures( $main['name'], $options ) ) );
+		$out   = [];
+		foreach ( NineSet::arrange( $photos, $roles, array_diff_key( $kinds, array_flip( $drop ) ), $close['photo'] ?? 0, $max ) as $step ) {
+			$kind  = $step['kind'];
+			$photo = $step['sources'][0];
+			$words = Frames::SPEC === $kind ? $table : ( in_array( $kind, [ Frames::VIEW, Frames::CLOSE ], true ) ? NineSet::caption( $kind, $roles[ $photo ] ?? '', $main['name'], $row['name'] ) : [] );
+			$out[] = $this->spec( $style, $kind, $step['sources'], $close && Frames::CLOSE === $kind ? [ $photo => $close['at'] ] : $row['focus'], $row['line'], $row['name'], [], $words );
+		}
+		return $out;
+	}
+
+	/**
+	 * Which part of which photo shows the stone from nearby: what the owner chose, or the first photo of the product alone,
+	 * then worn, in which somebody found the stone.
+	 *
+	 * @param array<string,mixed> $row    One of all().
+	 * @param int[]               $photos Photos that may be used.
+	 * @return array{photo:int,at:array{0:float,1:float,2:float}}|null null = no such picture.
+	 */
+	public function close( array $row, string $style, array $photos ): ?array {
+		$chosen = $row['chosen']['close'];
+		if ( DecorConfig::NO_CLOSE === $chosen['photo'] || in_array( $chosen['photo'], $photos, true ) ) {
+			return $chosen['photo'] > 0 ? $chosen : null;
+		}
+		$slot = $this->frames->kind( $style, Frames::CLOSE )['photos'][0] ?? null;
+		foreach ( $slot ? [ PhotoRole::ITEM, PhotoRole::WORN ] : [] as $role ) {
+			foreach ( $photos as $photo ) {
+				$spot = $role === $this->role( $photo ) && ! CutStore::worded( $photo ) ? ( PhotoRole::saved( $photo )['spot'] ?? null ) : null;
+				$meta = $spot ? wp_get_attachment_metadata( $photo ) : [];
+				$at   = $spot ? NineSet::zoom( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ), $spot, $slot ) : null;
+				if ( $at ) {
+					return [
+						'photo' => $photo,
+						'at'    => $at,
+					];
+				}
+			}
+		}
+		return null;
 	}
 
 	/**

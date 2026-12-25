@@ -27,9 +27,10 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.35.1, 0.35.2: ảnh trùng chỉ dùng một lần, trang không tự tải lại giữa chừng | Đã gộp, PR #57, #58 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
 | 0.35.3: tìm lại tệp gốc WordPress đã quên, ảnh trang trí nét hơn | Đã gộp, PR #59 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 13 |
 | 0.35.4: ảnh đã có chữ, giá hoặc khung thì không lồng thêm khung | Đã gộp, PR #60 | Đã phát hành, website đã chạy, kho đủ sáu mẫu | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
-| 0.35.5: một ảnh tách nền chỉ hiện một lần trong mỗi sản phẩm | `fix/anh-tach-nen-trung` | Chủ shop đã đồng ý trước việc gộp, phát hành và cập nhật website cho đợt ảnh này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
+| 0.35.5: một ảnh tách nền chỉ hiện một lần trong mỗi sản phẩm | Đã gộp, PR #61 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
+| 0.36.0: Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro để tách nền | Đã gộp, PR #62 | Đã phát hành. Chưa thử với Canva thật, chờ chủ shop tạo ứng dụng Canva. Chưa đổi ảnh sản phẩm nào sang mẫu này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 16 |
 
-Bản mới nhất đã phát hành: 0.35.5.
+Bản mới nhất đã phát hành: 0.36.0.
 
 ## 3. Luật không được phá
 
@@ -41,6 +42,7 @@ Bản mới nhất đã phát hành: 0.35.5.
 **Bí mật và người mua.**
 
 - Kho Cloudflare R2: plugin chỉ ghi và đọc ảnh trang trí, ảnh tách nền trong đúng một kho riêng tư. Không thêm lệnh xóa, không bật truy cập công khai, không cất đơn hàng hay thông tin người mua vào đó.
+- Canva: chỉ xin quyền `asset:read`, `asset:write`; chỉ gửi ảnh sản phẩm; kết quả luôn chờ người quản trị duyệt. Không đọc, không sửa thiết kế trong tài khoản.
 - Không đưa khóa, token, mật khẩu vào mã, commit, issue, PR hay nhật ký. Người dùng tự nhập khóa trong trang quản trị hoặc `wp-config.php`.
 - Không gửi đơn hàng hay thông tin người mua cho AI, tìm kiếm web hoặc dịch vụ ngoài. Không chép tên người mua vào tài liệu.
 

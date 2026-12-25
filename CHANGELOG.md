@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.36.0] – beta
+
+### Added
+
+- **Mẫu thứ bảy: Bộ 9 Ảnh.** Mỗi ảnh một việc: ảnh bìa nền trắng, đeo thật, cận cảnh viên đá, nhiều góc, phối cùng bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành. Chất liệu, loại đá, kích thước và size lấy từ thuộc tính sản phẩm trên website. Thiếu ảnh hay thiếu số liệu nào thì bỏ ảnh đó, và trang nói rõ đang thiếu gì. Dùng cho cả Shopee và website.
+- **Ảnh gói quà Opalina** dựng 3D theo bao bì thật: giỏ xách phẳng phiu, túi nhung, hộp theo từng loại món, thẻ bảo hành và thiệp cảm ơn.
+- **AI xem ảnh.** AI cho biết ảnh nào là món hàng, người thật đang đeo, phối bộ hay chụp trong hộp, và viên đá nằm ở đâu. Người quản trị sửa lại được, và AI không ghi đè điều người quản trị đã chọn. Model không xem được ảnh thì plugin phát hiện và báo ngay.
+- **Nối Canva Pro để tách nền.** Đánh dấu ảnh rồi bấm **Tách nền bằng Canva** ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền**. Kết quả nằm ở nhóm **Chờ duyệt**, có ảnh gốc bên cạnh. Chưa duyệt thì không mẫu nào dùng.
+- **Tự xử lý ảnh mới, đặt sẵn là tắt.** Bật lên thì sản phẩm mới trên website được AI xem ảnh, rồi Canva tách nền ảnh chụp riêng món hàng, tối đa 20 ảnh mỗi ngày. Không ảnh nào tự lên Shopee hay website.
+
+### Ghi chú
+
+- Plugin chỉ xin Canva quyền đọc và ghi tệp tải lên, không xem được thiết kế nào. Chỉ ảnh sản phẩm và tên sản phẩm được gửi cho AI và Canva.
+- Ảnh đã cất trong kho R2 của sáu mẫu cũ không phải ghép lại.
+
 ## [0.35.5] – beta
 
 ### Fixed

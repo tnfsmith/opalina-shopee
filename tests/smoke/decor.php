@@ -8,6 +8,7 @@
  * @package OpalinaShopeeSync
  */
 
+use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
@@ -16,6 +17,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -683,6 +685,232 @@ opl_smoke_post( 'decor_cuts', [ 'go' => 'undo', 'photos' => [ (string) $ours[0],
 opl_smoke_is( [ true, false ], [ null !== ( new CutStore() )->of( $ours[0] ), CutStore::keeps( $ours[2] ) ], 'Bỏ dấu thì ảnh tách nền dùng lại được' );
 opl_smoke_fill();
 wp_delete_post( $solo_id, true );
+
+/* Bộ 9 Ảnh: AI xem ảnh rồi mỗi ảnh nhận một việc. */
+
+/** The number somebody can read in the picture of PhotoReader::test(): four digits, 8 times as large as imagestring() draws them. */
+function opl_smoke_read_number( string $jpg ): string {
+	$picture = imagecreatefromstring( $jpg );
+	$out     = '';
+	for ( $n = 0; $n < 4; $n++ ) {
+		$best = [ PHP_INT_MAX, '' ];
+		for ( $digit = 0; $digit < 10; $digit++ ) {
+			$cell = imagecreatetruecolor( 9, 15 );
+			imagestring( $cell, 5, 0, 0, (string) $digit, 0xFFFFFF );
+			$wrong = 0;
+			for ( $i = 0; $i < 135; $i++ ) {
+				$ink    = ( imagecolorat( $picture, 8 * ( 6 + 9 * $n + $i % 9 ) + 4, 8 * ( 4 + intdiv( $i, 9 ) ) + 4 ) & 255 ) < 128;
+				$wrong += $ink === ( 0 !== imagecolorat( $cell, $i % 9, intdiv( $i, 9 ) ) ) ? 0 : 1;
+			}
+			$best = min( $best, [ $wrong, (string) $digit ] );
+		}
+		$out .= $best[1];
+	}
+	return $out;
+}
+
+$world = (object) [ 'blind' => false, 'asked' => 0, 'calls' => [], 'fail' => '', 'tokens' => 0 ];
+$other = static function ( $short, $args, $url ) use ( $world, $ruby ) {
+	$host   = (string) wp_parse_url( $url, PHP_URL_HOST );
+	$path   = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$answer = static function ( $data, int $code = 200 ): array {
+		return [ 'response' => [ 'code' => $code, 'message' => '' ], 'headers' => [], 'cookies' => [], 'filename' => null, 'body' => is_string( $data ) ? $data : (string) wp_json_encode( $data ) ];
+	};
+	if ( 'api.canva.com' === $host ) {
+		$world->calls[] = $args['method'] . ' ' . substr( $path, 8 );
+		if ( '/rest/v1/oauth/token' === $path ) {
+			++$world->tokens;
+			return $answer( [ 'access_token' => 'vao-' . $world->tokens, 'refresh_token' => 'lai-' . $world->tokens, 'expires_in' => 14400 ] );
+		}
+		if ( 'Bearer vao-' . $world->tokens !== $args['headers']['Authorization'] ) {
+			return $answer( [ 'code' => 'invalid_access_token' ], 401 );
+		}
+		if ( 'revoked_access_token' === $world->fail ) {
+			return $answer( [ 'code' => $world->fail ], 401 );
+		}
+		if ( '/rest/v1/asset-uploads' === $path ) {
+			return $answer( [ 'job' => [ 'id' => 'tai', 'status' => "\xFF\xD8" === substr( $args['body'], 0, 2 ) ? 'success' : 'failed', 'asset' => [ 'id' => 'Mabc' ] ] ] );
+		}
+		return $answer( [ 'job' => '' !== $world->fail ? [ 'id' => 'tach', 'status' => 'failed', 'error' => [ 'code' => $world->fail ] ] : [ 'id' => 'tach', 'status' => 'success', 'result' => [ 'url' => 'https://tai.canva.test/kq.png' ] ] ] );
+	}
+	if ( 'tai.canva.test' === $host ) {
+		return $answer( $ruby );
+	}
+	$ask  = '/v1/chat/completions' === substr( $path, -20 ) ? json_decode( (string) $args['body'], true ) : [];
+	$said = $ask['messages'][1]['content'] ?? '';
+	if ( ! is_array( $said ) ) {
+		return $short;
+	}
+	++$world->asked;
+	$sheets = array_values( array_filter( array_map( static function ( array $part ): string { return (string) base64_decode( substr( $part['image_url']['url'] ?? '', 23 ) ); }, $said ) ) );
+	$words  = implode( ' ', array_column( $said, 'text' ) );
+	if ( false !== strpos( $words, '4 chữ số' ) ) {
+		$reply = $world->blind ? '1234567' : 'Số trong ảnh là ' . opl_smoke_read_number( $sheets[0] );
+	} else {
+		$ring  = false !== strpos( $words, 'Nhẫn Moissanite Trắng 7 Li' );
+		$list  = [];
+		$roles = [ [ 'item', [ 50, 42, 16 ] ], [ 'item', null ], [ 'worn', [ 48, 40, 9 ] ], [ 'set', null ], [ 'box', null ] ];
+		foreach ( array_keys( $sheets ) as $i ) {
+			$list[] = [ 'so' => $i + 1, 'loai' => $ring ? $roles[ $i ][0] : ( $i ? 'worn' : 'item' ), 'da' => $ring ? $roles[ $i ][1] : null ];
+		}
+		$reply = "```json\n" . wp_json_encode( [ 'anh' => $list ] ) . "\n```";
+	}
+	return $answer( [ 'choices' => [ [ 'message' => [ 'content' => $reply ], 'finish_reason' => 'stop' ] ] ] );
+};
+add_filter( 'pre_http_request', $other, 5, 3 );
+$ai_was = (bool) $plugin->settings()->get( 'ai_enabled' );
+opl_smoke_has( 'Muốn AI nhận ảnh giúp thì bật AI', opl_smoke_page( $page, $cuts_page ), 'Chưa bật AI thì trang chỉ chỗ bật' );
+opl_smoke_post( 'ai_settings', [ 'ai_enabled' => '1', 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_key' => 'sk-smoke', 'ai_model' => 'cc/claude-opus-5-5', 'save' => '1' ] );
+
+$facts = [];
+foreach ( [ [ 'Chất liệu', [ 'Bạc S925 xi bạch kim' ], false ], [ 'Đá chủ', [ 'Moissanite Trắng' ], false ], [ 'Kích thước đá', [ '7 li' ], false ], [ 'Size', [ 'Size 12', 'Size 13', 'Size 14' ], true ] ] as $one ) {
+	$attribute = new WC_Product_Attribute();
+	$attribute->set_name( $one[0] );
+	$attribute->set_options( $one[1] );
+	$attribute->set_visible( true );
+	$attribute->set_variation( $one[2] );
+	$facts[] = $attribute;
+}
+$album = array_map( static function ( int $i ): int { return opl_smoke_picture( 'chin' . $i . '.png', 1800 ); }, range( 1, 5 ) );
+$ring9 = new WC_Product_Variable();
+$ring9->set_props( [ 'name' => 'Nhẫn Moissanite Trắng 7 Li – Bạc S925', 'sku' => 'DECO-CHIN', 'attributes' => $facts, 'image_id' => $album[0], 'gallery_image_ids' => array_slice( $album, 1 ) ] );
+$ring9 = $ring9->save();
+do_action( Scheduler::H_CATALOG );
+opl_smoke_is( [ [ true, '' ], [ true, '' ] ], [ opl_smoke_upload_cut( $album[0] . '-a.png', $ruby ), opl_smoke_upload_cut( $album[1] . '-b.png', opl_smoke_cut_out( 20, 90, 60 ) ) ], 'Hai góc chụp của nhẫn đã tách nền' );
+$chin  = [ 'style' => 'chin', 'to' => 'woo' ] + $pick;
+$sheet = [ 'view' => 'decor', 'item' => (string) $ring9 ] + $chin;
+$kinds = static function () use ( $plugin, $ring9 ): array {
+	$rows = new DecorRows( 1, $plugin->settings() );
+	return array_map( static function ( array $entry ): string { return ( $entry['deco']['kind'] ?? 'gốc' ) . ' ' . implode( ',', $entry['deco']['sources'] ?? [ $entry['id'] ] ); }, $rows->plan( $rows->one( $ring9 ), 'chin', [ 'trio' => true, 'frames' => true, 'old' => true ] )['woo'] );
+};
+$html = opl_smoke_page( $page, $sheet );
+foreach ( [ 'Các ô đang bỏ trống vì thiếu dữ liệu', 'Đeo thật: chưa có ảnh nào', 'Cận cảnh: chưa biết viên đá nằm ở đâu', 'name="role[' . $album[2] . ']"' ] as $text ) {
+	opl_smoke_has( $text, html_entity_decode( $html ), 'Chưa ai nói ảnh nào là gì: ' . $text );
+}
+opl_smoke_has( 'ảnh chưa được xem', opl_smoke_page( $page, $cuts_page ), 'Trang Ảnh tách nền mời AI xem ảnh' );
+$world->blind = true;
+$answer       = opl_smoke_ajax( 'decor_read', 'decor_read', [ 'product' => (string) $ring9, 'photos' => implode( ',', $album ) ] );
+opl_smoke_is( [ false, true, true ], [ $answer['ok'], $answer['stop'], false !== strpos( $answer['message'], 'không xem được ảnh' ) ], 'Model không xem được ảnh thì bị phát hiện: ' . $answer['message'] );
+$world->blind = false;
+$answer       = opl_smoke_ajax( 'decor_read', 'decor_read', [ 'product' => (string) $ring9, 'photos' => implode( ',', $album ) ] );
+opl_smoke_is( [ true, 5 ], [ $answer['ok'], $answer['done'] ?? 0 ], 'AI xem được ảnh và nhận đủ năm ảnh ' . ( $answer['message'] ?? '' ) );
+[ $front, $side, $worn, $with, $box ] = $album;
+$nine = [ "cover $front", "view $worn", "close $front", "angles $front,$side,$worn", "view $with", "spec $front", "size $front", "gift $box", "care $front" ];
+opl_smoke_is( $nine, $kinds(), 'Đủ chín ảnh, mỗi ảnh một việc' );
+$html = html_entity_decode( opl_smoke_page( $page, $sheet ) );
+opl_smoke_is( false, strpos( $html, 'Các ô đang bỏ trống' ), 'Đủ rồi thì không còn nhắc thiếu' );
+foreach ( [ 'Đeo thật trên tay', 'Cận cảnh viên đá', 'Phối cùng bộ', 'Moissanite Trắng' ] as $text ) {
+	opl_smoke_has( trim( (string) wp_json_encode( $text ), '"' ), $html, 'Chữ trên ảnh xem trước: ' . $text );
+}
+opl_smoke_has( 'Người thật đang đeo (AI nhận)', $html, 'Trang nói AI nhận ảnh là gì' );
+
+$plain = opl_smoke_gallery( $ring9 );
+opl_smoke_post( 'decor_apply', $chin + [ 'go' => 'rows', 'rows' => [ (string) $ring9 ] ] );
+$draft = opl_smoke_decorate( $plugin, $ring9 );
+$made  = DecorStore::made( [], opl_smoke_gallery( $ring9 ) )[1];
+opl_smoke_is( [ DraftRepository::DONE, [ 'cover', 'view', 'close', 'angles', 'view', 'spec', 'size', 'gift', 'care' ] ], [ $draft['state'], array_column( $made, 'kind' ) ], 'Website nhận bộ chín ảnh ' . $draft['error'] );
+foreach ( opl_smoke_gallery( $ring9 ) as $i => $id ) {
+	$file = (string) get_attached_file( $id );
+	opl_smoke_is( [ 2000, 2000, true ], [ getimagesize( $file )[0] ?? 0, getimagesize( $file )[1] ?? 0, filesize( $file ) <= Picture::MAX_BYTES ], 'Ảnh ' . ( $i + 1 ) . ' nét 2000 px, dưới 2 MB' );
+}
+$rows = new DecorRows( 1, $plugin->settings() );
+opl_smoke_is( [ 'chin', true ], [ $rows->one( $ring9 )['using']['woo'], $rows->plan( $rows->one( $ring9 ), 'chin', [ 'trio' => true, 'frames' => true, 'old' => true ] )['same']['woo'] ], 'Đổi xong thì biết đang dùng Bộ 9 Ảnh, không đổi lại lần nữa' );
+
+$form = [ 'item' => (string) $ring9, 'on' => array_map( 'strval', $album ), 'pos' => array_combine( $album, [ '1', '2', '3', '4', '5' ] ), 'line' => '', 'name' => '', 'go' => 'save' ] + $chin;
+opl_smoke_post( 'decor_item', $form + [ 'role' => [ $with => 'worn', $worn => 'other' ], 'close' => [ 'photo' => (string) $side, 'at' => [ '50', '40', '1.8' ] ] ] );
+opl_smoke_is( [ "view $with", "close $side" ], array_slice( $kinds(), 1, 2 ), 'Người quản trị nói khác thì theo người quản trị' );
+opl_smoke_ajax( 'decor_read', 'decor_read', [ 'product' => (string) $ring9, 'photos' => implode( ',', $album ) ] );
+opl_smoke_is( "view $with", $kinds()[1], 'AI xem lại cũng không đổi điều người quản trị đã chọn' );
+opl_smoke_post( 'decor_item', $form + [ 'role' => [ $with => '', $worn => '' ], 'close' => [ 'photo' => '-1' ] ] );
+opl_smoke_is( 0, count( preg_grep( '~^close ~', $kinds() ) ), 'Chọn không làm ảnh cận cảnh thì không làm' );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'restore' ] );
+$draft = opl_smoke_decorate( $plugin, $ring9 );
+opl_smoke_is( [ DraftRepository::DONE, $plain ], [ $draft['state'], opl_smoke_gallery( $ring9 ) ], 'Khôi phục về ảnh cũ ' . $draft['error'] );
+
+opl_smoke_post( 'decor_apply', [ 'to' => 'shopee' ] + $chin + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
+$draft = opl_smoke_decorate( $plugin, 2004 );
+$shown = opl_smoke_styles( $fake, 2004 );
+opl_smoke_is( [ DraftRepository::DONE, 'chin cover', true, true ], [ $draft['state'], $shown[0], in_array( 'chin gift', $shown, true ), count( $shown ) <= 9 ], 'Shopee cũng nhận Bộ 9 Ảnh, không quá 9 tấm ' . $draft['error'] );
+
+/* Canva Pro tách nền: chủ shop cho phép một lần, kết quả luôn chờ duyệt. */
+
+opl_smoke_has( 'Anyone on Canva', opl_smoke_page( $page, $cuts_page ), 'Chưa nối Canva thì có hướng dẫn' );
+opl_smoke_post( 'decor_canva', [ 'go' => 'save', 'client_id' => 'x', 'secret' => '' ] );
+opl_smoke_has( 'Client ID không đúng', opl_smoke_notice(), 'Khóa sai thì nói ngay' );
+$canva_key = 'cnvca-' . str_repeat( 'k', 30 );
+$allow     = static function () use ( $canva_key ): array {
+	$to = opl_smoke_post( 'decor_canva', [ 'go' => 'save', 'client_id' => 'OC-AZ1234567890', 'secret' => $canva_key ] );
+	parse_str( (string) wp_parse_url( $to, PHP_URL_QUERY ), $ask );
+	return [ 0 === strpos( $to, 'https://www.canva.com/api/oauth/authorize?' ), $ask ];
+};
+$come_back = static function ( string $state, string $code ): void {
+	$request = new WP_REST_Request( 'GET', '/opalina-shopee/v1/canva' );
+	$request->set_query_params( [ 'state' => $state, 'code' => $code ] );
+	$answer = rest_do_request( $request );
+	parse_str( (string) wp_parse_url( (string) ( $answer->get_headers()['Location'] ?? '' ), PHP_URL_QUERY ), $back );
+	opl_smoke_is( [ 302, 'opl_shopee_decor_canva_back' ], [ $answer->get_status(), $back['action'] ?? '' ], 'Canva quay về thì được đưa tới trang quản trị' );
+	$_GET = $back;
+	opl_smoke_post( 'decor_canva_back', [] );
+	$_GET = [];
+};
+[ $goes, $ask ] = $allow();
+opl_smoke_is( [ true, 'asset:read asset:write', rest_url( 'opalina-shopee/v1/canva' ) ], [ $goes, $ask['scope'] ?? '', $ask['redirect_uri'] ?? '' ], 'Lưu khóa xong thì sang trang cho phép của Canva' );
+$come_back( 'sai', 'ma' );
+opl_smoke_has( 'Chưa nối được với Canva', opl_smoke_notice(), 'Phiên lạ thì không nối' );
+$ask = $allow()[1];
+$come_back( $ask['state'], 'ma-cho-phep' );
+opl_smoke_has( 'Đã nối với Canva', opl_smoke_notice(), 'Cho phép xong thì nối' );
+$come_back( $ask['state'], 'ma-cho-phep' );
+opl_smoke_has( 'phiên nối không hợp lệ hoặc đã được dùng', opl_smoke_notice(), 'Mỗi phiên chỉ dùng một lần' );
+$html = opl_smoke_page( $page, $cuts_page );
+opl_smoke_has( '>Đã nối</', $html, 'Trang nói đã nối' );
+opl_smoke_is( [ false, false ], [ strpos( $html, $canva_key ), strpos( (string) wp_json_encode( get_option( 'opl_shopee_canva' ) ), $canva_key ) ], 'Khóa không hiện lại và không nằm trần trong cơ sở dữ liệu' );
+
+$answer = opl_smoke_ajax( 'decor_canva_cut', 'decor_canva_cut', [ 'photo' => (string) $with ] );
+opl_smoke_is( [ 'ok' => true, 'more' => false ], $answer, 'Canva tách nền được một ảnh' );
+opl_smoke_is( [ null, true ], [ ( new CutStore() )->of( $with ), isset( ( new CutStore() )->waiting( $with )['path'] ) ], 'Kết quả chờ duyệt, chưa được dùng' );
+opl_smoke_has( 'Chờ duyệt (1)', opl_smoke_page( $page, $cuts_page ), 'Trang có nhóm Chờ duyệt' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'yes', 'photos' => [ (string) $with, (string) $box ] ] );
+opl_smoke_has( 'Đã duyệt 1 ảnh', opl_smoke_notice(), 'Chỉ duyệt ảnh đang chờ' );
+opl_smoke_is( true, null !== ( new CutStore() )->of( $with ), 'Duyệt rồi mới dùng' );
+$world->fail = 'no_foreground_found';
+$answer      = opl_smoke_ajax( 'decor_canva_cut', 'decor_canva_cut', [ 'photo' => (string) $box ] );
+opl_smoke_is( [ false, false, 'Canva: không tìm thấy món hàng nào trong ảnh để tách.' ], [ $answer['ok'], $answer['stop'], $answer['message'] ], 'Ảnh khó thì bỏ qua, vẫn làm ảnh sau' );
+$world->fail = 'revoked_access_token';
+$answer      = opl_smoke_ajax( 'decor_canva_cut', 'decor_canva_cut', [ 'photo' => (string) $box ] );
+opl_smoke_is( [ false, true ], [ $answer['ok'], $answer['stop'] ], 'Mất quyền thì dừng hẳn: ' . $answer['message'] );
+$world->fail = '';
+
+/* Ảnh mới tự được xử lý, chỉ khi đã bật. */
+
+as_unschedule_all_actions( Scheduler::H_PHOTOS );
+$fresh = [ opl_smoke_picture( 'moi1.png', 1200 ), opl_smoke_picture( 'moi2.png', 1200 ) ];
+$new   = new WC_Product_Simple();
+$new->set_props( [ 'name' => 'Lắc Tay Bạc Hoa Mới', 'sku' => 'DECO-MOI', 'regular_price' => '500000', 'image_id' => $fresh[0], 'gallery_image_ids' => [ $fresh[1] ] ] );
+$new = $new->save();
+do_action( Scheduler::H_CATALOG );
+opl_smoke_is( null, $plugin->scheduler()->next_run( Scheduler::H_PHOTOS ), 'Chưa bật thì thêm sản phẩm không gọi AI hay Canva' );
+opl_smoke_post( 'decor_canva', [ 'go' => 'auto', 'auto' => '1' ] );
+$world->calls = [];
+for ( $turn = 0; $turn < 45 && ! ( new CutStore() )->waiting( $fresh[0] ); $turn++ ) {
+	do_action( Scheduler::H_PHOTOS );
+}
+opl_smoke_is( [ true, 'worn', [], null ], [ isset( ( new CutStore() )->waiting( $fresh[0] )['path'] ), PhotoRole::saved( $fresh[1] )['role'] ?? '', ( new CutStore() )->waiting( $fresh[1] ), ( new CutStore() )->of( $fresh[0] ) ], 'Ảnh riêng món hàng được tách nền chờ duyệt, ảnh người đeo thì không' );
+opl_smoke_is( true, PhotoJob::today()['cuts'] <= PhotoJob::CUTS_A_DAY && PhotoJob::today()['asks'] <= PhotoJob::ASKS_A_DAY, 'Không quá mức mỗi ngày' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'no', 'photos' => [ (string) $fresh[0] ] ] );
+$rows = new DecorRows( 1, $plugin->settings() );
+opl_smoke_is( false, in_array( $fresh[0], PhotoJob::uncut( $rows, $rows->every() ), true ), 'Ảnh đã bị bỏ thì không tự gửi lại' );
+opl_smoke_post( 'decor_canva', [ 'go' => 'auto', 'auto' => '0' ] );
+$world->calls = [];
+do_action( Scheduler::H_PHOTOS );
+opl_smoke_is( [], $world->calls, 'Tắt rồi thì không gọi Canva' );
+opl_smoke_post( 'decor_canva', [ 'go' => 'forget' ] );
+opl_smoke_is( false, get_option( 'opl_shopee_canva' ), 'Ngắt kết nối thì xóa hết khóa' );
+as_unschedule_all_actions( Scheduler::H_PHOTOS );
+remove_filter( 'pre_http_request', $other, 5 );
+$plugin->settings()->update( [ 'ai_enabled' => $ai_was ] );
+wp_delete_post( $new, true );
+wp_delete_post( $ring9, true );
 
 /* Cài đặt: khai báo mức của hai loại shop. */
 

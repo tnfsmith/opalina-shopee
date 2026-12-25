@@ -93,6 +93,10 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 		$GLOBALS['opl_test_meta'][ $post_id ][ $key ] = $value;
 		return true;
 	}
+	function delete_post_meta( $post_id, $key ) {
+		unset( $GLOBALS['opl_test_meta'][ $post_id ][ $key ] );
+		return true;
+	}
 	function add_post_meta( $post_id, $key, $value ) {
 		$GLOBALS['opl_test_meta'][ $post_id ][ $key . '[]' ][] = $value;
 		return true;
@@ -103,6 +107,27 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 	}
 	function get_posts( $args = [] ) {
 		return [];
+	}
+}
+if ( ! function_exists( 'wp_slash' ) ) {
+	/** update_post_meta() của test không gỡ dấu gạch, nên ở đây cũng không thêm. */
+	function wp_slash( $value ) {
+		return $value;
+	}
+	function wp_basename( $path ) {
+		return basename( $path );
+	}
+	function wp_rand( $min = 0, $max = 0 ) {
+		return random_int( $min, $max );
+	}
+	function wp_generate_uuid4() {
+		return '00000000-0000-4000-8000-000000000000';
+	}
+	function rest_url( $path = '' ) {
+		return 'https://example.com/wp-json/' . $path;
+	}
+	function wp_safe_remote_get( $url, $args = [] ) {
+		return wp_remote_get( $url, $args );
 	}
 }
 if ( ! function_exists( 'wc_get_product' ) ) {

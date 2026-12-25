@@ -98,6 +98,7 @@
 			hole.style.height = 100 * slot.h / frame.h + '%';
 			var inner = document.createElement( 'span' );
 			inner.setAttribute( 'data-opl-photo', photo[ 0 ] );
+			inner.oplClose = 'close' === spec.k;
 			inner.style.backgroundImage = 'url("' + String( photo[ 1 ] ).replace( /["\\\n]/g, encodeURIComponent ) + '")';
 			inner.oplSlot = slot;
 			inner.oplWhite = photo[ 5 ];
@@ -108,7 +109,7 @@
 		var big = box.clientWidth * ( window.devicePixelRatio || 1 ) > 560;
 		var top = document.createElement( 'img' );
 		top.alt = '';
-		top.src = style.own || data.base + style.files + '/' + spec.k + ( big ? '' : '-s' ) + '.webp?ver=' + data.v;
+		top.src = style.own || data.base + ( frame.file || style.files + '/' + spec.k ) + ( big ? '' : '-s' ) + '.webp?ver=' + data.v;
 		box.appendChild( top );
 
 		var layer = svg( 'svg', { viewBox: '0 0 ' + frame.w + ' ' + frame.h, 'aria-hidden': 'true' }, box );
@@ -192,8 +193,10 @@
 		}
 	}
 
+	/** The picture from nearby has sliders of its own, so the ones of the photo itself leave it alone. */
 	document.querySelectorAll( '[data-opl-focus]' ).forEach( function ( group ) {
 		var id = Number( group.getAttribute( 'data-opl-focus' ) );
+		var close = group.hasAttribute( 'data-opl-close' );
 		var bars = Array.prototype.slice.call( group.querySelectorAll( 'input' ) );
 		var tile = group.closest( '.opl-pic' );
 		var picture = tile && tile.querySelector( '.opl-pic__image img' );
@@ -206,16 +209,25 @@
 				aim( picture, focus );
 			}
 			document.querySelectorAll( '[data-opl-photo="' + id + '"]' ).forEach( function ( node ) {
-				aim( node, focus );
+				if ( close === !! node.oplClose ) {
+					aim( node, focus );
+				}
 			} );
 			return focus;
 		}
 		group.addEventListener( 'input', move );
 		group.addEventListener( 'change', function () {
 			var focus = move();
+			var from = close && group.parentNode.querySelector( 'select' );
+			if ( from && '0' === from.value && id ) {
+				from.value = String( id ); // Đã tự canh thì giữ đúng ảnh này, không tự chọn nữa.
+			}
 			boxes.forEach( function ( box ) {
 				change( box, function ( spec ) {
 					var there = false;
+					if ( close !== ( 'close' === spec.k ) ) {
+						return false;
+					}
 					spec.p.forEach( function ( photo ) {
 						if ( photo[ 0 ] === id ) {
 							photo.splice( 2, 3, focus[ 0 ], focus[ 1 ], focus[ 2 ] );
@@ -242,17 +254,48 @@
 		} );
 	} );
 
-	/** Cut-outs go up one by one: the server looks at each of them, and one it refuses does not stop the others. */
-	document.querySelectorAll( '[data-opl-cuts]' ).forEach( function ( box ) {
-		var said = box.querySelector( '[role="status"]' );
-		var most = Number( box.getAttribute( 'data-opl-most' ) );
-		var busy = false;
+	var busy = false;
 
-		function say( text, list ) {
+	/** @return {Promise} What the server answered; rejected when it refuses, with stop when the next one would fail too. */
+	function post( fields ) {
+		var body = new FormData();
+		Object.keys( fields ).forEach( function ( key ) {
+			body.append( key, fields[ key ] );
+		} );
+		return fetch( window.ajaxurl, { method: 'POST', body: body, credentials: 'same-origin' } ).then( function ( response ) {
+			return response.json().catch( function () {
+				throw new Error( 'Máy chủ trả lời mã ' + response.status + '.' );
+			} );
+		} ).then( function ( answer ) {
+			if ( ! answer.ok ) {
+				var error = new Error( answer.message || 'Máy chủ không nhận.' );
+				error.stop = answer.stop;
+				throw error;
+			}
+			return answer;
+		} );
+	}
+
+	/**
+	 * Work through a list, one at a time: the server needs a while for each, and one it refuses does not stop the others.
+	 *
+	 * @param {Element}  box   Holds the line that says how far it is.
+	 * @param {Array}    list  What to do.
+	 * @param {string}   doing What is being done, "Đang tải".
+	 * @param {Function} name  Name of one of them.
+	 * @param {Function} work  Does one, returns a promise.
+	 */
+	function queue( box, list, doing, name, work ) {
+		var said = box.querySelector( '[role="status"]' );
+		var bad = [];
+		var done = 0;
+		var stop = false;
+
+		function say( text ) {
 			said.textContent = text;
-			if ( list && list.length ) {
+			if ( bad.length ) {
 				var lines = document.createElement( 'ul' );
-				list.forEach( function ( line ) {
+				bad.forEach( function ( line ) {
 					var item = document.createElement( 'li' );
 					item.textContent = line;
 					lines.appendChild( item );
@@ -261,57 +304,107 @@
 			}
 		}
 
-		function send( file, photo ) {
-			if ( file.size > most ) {
-				return Promise.reject( new Error( 'Tệp quá nặng.' ) );
-			}
-			var data = new FormData();
-			data.append( 'action', 'opl_shopee_decor_cut' );
-			data.append( '_wpnonce', box.getAttribute( 'data-opl-cuts' ) );
-			data.append( 'photo', photo );
-			data.append( 'file', file, file.name );
-			return fetch( window.ajaxurl, { method: 'POST', body: data, credentials: 'same-origin' } ).then( function ( response ) {
-				return response.json().catch( function () {
-					throw new Error( 'Máy chủ trả lời mã ' + response.status + '.' );
-				} );
-			} ).then( function ( answer ) {
-				if ( ! answer.ok ) {
-					throw new Error( answer.message || 'Máy chủ không nhận.' );
-				}
-			} );
+		if ( busy || ! list.length ) {
+			return;
 		}
-
-		function all( files, photo ) {
-			var bad = [];
-			if ( busy || ! files.length ) {
+		busy = true;
+		box.setAttribute( 'data-opl-busy', '1' ); // Trang không tự tải lại giữa chừng, cũng không xóa mất lời báo lỗi.
+		said.scrollIntoView( { block: 'nearest' } );
+		list.reduce( function ( before, one, i ) {
+			return before.then( function () {
+				if ( stop ) {
+					return null;
+				}
+				say( doing + ' ' + ( i + 1 ) + ' trên ' + list.length + ': ' + name( one ) + '…' );
+				return work( one ).then( function () {
+					done++;
+				} ).catch( function ( error ) {
+					bad.push( name( one ) + ': ' + error.message );
+					stop = !! error.stop;
+				} );
+			} );
+		}, Promise.resolve() ).then( function () {
+			busy = false;
+			if ( ! bad.length ) {
+				say( 'Xong ' + done + '. Đang tải lại trang…' );
+				window.location.reload();
 				return;
 			}
-			busy = true;
-			box.setAttribute( 'data-opl-busy', '1' ); // Trang không tự tải lại giữa chừng, cũng không xóa mất lời báo lỗi.
-			box.scrollIntoView( { block: 'nearest' } );
-			files.reduce( function ( before, file, i ) {
-				return before.then( function () {
-					say( 'Đang tải ' + ( i + 1 ) + ' trên ' + files.length + ': ' + file.name + '…', bad );
-					return send( file, photo ).catch( function ( error ) {
-						bad.push( file.name + ': ' + error.message );
-					} );
-				} );
-			}, Promise.resolve() ).then( function () {
-				busy = false;
-				if ( ! bad.length ) {
-					say( 'Đã nhận ' + files.length + ' ảnh. Đang tải lại trang…' );
-					window.location.reload();
-					return;
-				}
-				say( 'Đã nhận ' + ( files.length - bad.length ) + ' ảnh, không nhận ' + bad.length + ' ảnh. Tải lại trang để xem các ảnh đã nhận.', bad );
-			} );
-		}
+			say( 'Xong ' + done + ', không được ' + bad.length + ( stop ? ', đã dừng ' + ( list.length - done - bad.length ) + ' cái còn lại' : '' ) + '. Tải lại trang để xem phần đã xong.' );
+		} );
+	}
+
+	/** Cut-outs made elsewhere. */
+	document.querySelectorAll( '[data-opl-cuts]' ).forEach( function ( box ) {
+		var most = Number( box.getAttribute( 'data-opl-most' ) );
 
 		document.querySelectorAll( '[data-opl-cut]' ).forEach( function ( field ) {
 			field.addEventListener( 'change', function () {
 				var files = Array.prototype.slice.call( field.files );
 				field.value = '';
-				all( files, field.getAttribute( 'data-opl-cut' ) );
+				queue( box, files, 'Đang tải', function ( file ) {
+					return file.name;
+				}, function ( file ) {
+					return file.size > most ? Promise.reject( new Error( 'Tệp quá nặng.' ) ) : post( {
+						action: 'opl_shopee_decor_cut',
+						_wpnonce: box.getAttribute( 'data-opl-cuts' ),
+						photo: field.getAttribute( 'data-opl-cut' ),
+						file: file,
+					} );
+				} );
+			} );
+		} );
+	} );
+
+	/** The AI looks at the photos, one product at a time. */
+	document.querySelectorAll( '[data-opl-read]' ).forEach( function ( box ) {
+		box.querySelectorAll( '[data-opl-jobs]' ).forEach( function ( button ) {
+			button.addEventListener( 'click', function () {
+				queue( box, JSON.parse( button.getAttribute( 'data-opl-jobs' ) ), 'AI đang xem ảnh của sản phẩm', function ( job ) {
+					return job.name;
+				}, function ( job ) {
+					return post( {
+						action: 'opl_shopee_decor_read',
+						_wpnonce: box.getAttribute( 'data-opl-read' ),
+						product: job.product,
+						photos: job.photos.join( ',' ),
+					} );
+				} );
+			} );
+		} );
+	} );
+
+	/** Canva cuts out the ticked photos. One takes up to a minute, so the server is asked again until it is there. */
+	document.querySelectorAll( '[data-opl-canva]' ).forEach( function ( button ) {
+		var form = button.closest( 'form' );
+
+		function cut( photo, left ) {
+			return post( {
+				action: 'opl_shopee_decor_canva_cut',
+				_wpnonce: button.getAttribute( 'data-opl-canva' ),
+				photo: photo,
+			} ).then( function ( answer ) {
+				if ( ! answer.more ) {
+					return null;
+				}
+				if ( left < 1 ) {
+					throw new Error( 'Canva làm lâu quá. Bấm lại sau ít phút.' );
+				}
+				return cut( photo, left - 1 );
+			} );
+		}
+		button.addEventListener( 'click', function () {
+			var photos = Array.prototype.map.call( form.querySelectorAll( 'input[name="photos[]"]:checked' ), function ( one ) {
+				return one.value;
+			} );
+			if ( ! photos.length ) {
+				form.querySelector( '[role="status"]' ).textContent = 'Chưa đánh dấu ảnh nào.';
+				return;
+			}
+			queue( form, photos, 'Canva đang tách nền ảnh', function ( photo ) {
+				return '#' + photo;
+			}, function ( photo ) {
+				return cut( photo, 15 );
 			} );
 		} );
 	} );

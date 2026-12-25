@@ -1,7 +1,7 @@
 <?php
 /**
  * What the owner set for decorated pictures: the promises, the words on the banners, own frames, and per product the
- * photos, their centre, the promises and the short name.
+ * photos, their centre, the promises, the short name and the part of a photo that is shown from nearby.
  *
  * @package OpalinaShopeeSync
  */
@@ -28,6 +28,9 @@ final class DecorConfig {
 	const MAX_WORDS  = 22;
 	const MAX_BANNER = 48;
 	const MAX_NAME   = 70;
+
+	/** Ảnh cận cảnh: không làm tấm này. */
+	const NO_CLOSE = -1;
 
 	/** @var array<string,mixed> */
 	private $saved;
@@ -139,8 +142,9 @@ final class DecorConfig {
 	/**
 	 * What was chosen for one product.
 	 *
-	 * @return array{photos:int[],focus:array<int,array{0:float,1:float,2:float}>,line:string,name:string} photos [] = all in
-	 *         the order of the website; line '' = chosen by the name.
+	 * @return array{photos:int[],focus:array<int,array{0:float,1:float,2:float}>,line:string,name:string,close:array{photo:int,at:array{0:float,1:float,2:float}}}
+	 *         photos [] = all in the order of the website; line '' = chosen by the name; close photo 0 = chosen by what is
+	 *         known of the photos, NO_CLOSE = no such picture.
 	 */
 	public static function product( int $product_id ): array {
 		$saved = get_post_meta( $product_id, self::META, true );
@@ -155,6 +159,19 @@ final class DecorConfig {
 			'focus'  => $focus,
 			'line'   => isset( self::LINES[ $line ] ) || DecorPlan::NO_LINE === $line ? $line : '',
 			'name'   => (string) ( $saved['name'] ?? '' ),
+			'close'  => self::close( $saved['close'] ?? [] ),
+		];
+	}
+
+	/**
+	 * @param mixed $value Raw: photo, at.
+	 * @return array{photo:int,at:array{0:float,1:float,2:float}}
+	 */
+	private static function close( $value ): array {
+		$value = is_array( $value ) ? $value : [];
+		return [
+			'photo' => max( self::NO_CLOSE, (int) ( is_scalar( $value['photo'] ?? 0 ) ? $value['photo'] ?? 0 : 0 ) ),
+			'at'    => DecorPlan::focus( $value['at'] ?? [] ),
 		];
 	}
 
@@ -162,8 +179,9 @@ final class DecorConfig {
 	 * @param int[] $photos  Ticked photos in order.
 	 * @param mixed $focus   Form: photo => three numbers.
 	 * @param int[] $allowed Photos this product can use.
+	 * @param mixed $close   Form: photo and at (three numbers), null = the form did not ask.
 	 */
-	public static function save_product( int $product_id, array $photos, $focus, string $line, string $name, array $allowed ): void {
+	public static function save_product( int $product_id, array $photos, $focus, string $line, string $name, array $allowed, $close = null ): void {
 		$keep = [];
 		foreach ( is_array( $focus ) ? $focus : [] as $id => $value ) {
 			$value = DecorPlan::focus( $value );
@@ -172,6 +190,8 @@ final class DecorConfig {
 			}
 		}
 		$photos = array_values( array_intersect( array_map( 'intval', $photos ), $allowed ) );
+		$close  = null === $close ? self::product( $product_id )['close'] : self::close( $close );
+		$close  = $close['photo'] <= 0 || in_array( $close['photo'], $allowed, true ) ? $close : self::close( [] );
 		update_post_meta(
 			$product_id,
 			self::META,
@@ -180,7 +200,7 @@ final class DecorConfig {
 				'focus'  => $keep,
 				'line'   => isset( self::LINES[ $line ] ) || DecorPlan::NO_LINE === $line ? $line : '',
 				'name'   => self::clean( $name, self::MAX_NAME ),
-			]
+			] + ( $close['photo'] ? [ 'close' => $close ] : [] )
 		);
 	}
 }

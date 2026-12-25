@@ -18,6 +18,8 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Decor\NineSet;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ShopLimits;
 use Opalina\ShopeeSync\Catalog\Text;
@@ -167,7 +169,7 @@ final class CatalogDecor {
 		} elseif ( 'cover' === $part ) {
 			$this->cover( $rows + $more, $choice );
 		} elseif ( 'cuts' === $part ) {
-			( new DecorCuts( $this->decor ) )->render( $rows + $more );
+			( new DecorCuts( $this->plugin, $this->decor ) )->render( $rows + $more );
 		} elseif ( 'sets' === $part ) {
 			( new DecorSets( $this->plugin, $this->decor ) )->render( $rows + $more, $item, $choice['style'] );
 		} elseif ( $item ) {
@@ -380,7 +382,7 @@ final class CatalogDecor {
 			],
 			'to'     => [ 'Ghi vào', DecorRows::TARGETS ],
 		] as $name => [ $label, $values ] ) {
-			if ( ( Frames::PLAIN === $choice['style'] && in_array( $name, [ 'frames', 'trio' ], true ) ) || ( 'woo' === $choice['to'] && 'old' === $name ) || ( $web && 'to' === $name ) ) {
+			if ( ( ( Frames::PLAIN === $choice['style'] || $this->decor->frames->nine( $choice['style'] ) ) && in_array( $name, [ 'frames', 'trio' ], true ) ) || ( 'woo' === $choice['to'] && 'old' === $name ) || ( $web && 'to' === $name ) ) {
 				continue;
 			}
 			echo '<label>' . esc_html( $label ) . ' <select name="' . esc_attr( $name ) . '" data-opl-submit="1">';
@@ -514,6 +516,10 @@ final class CatalogDecor {
 			}
 		);
 		$this->options( $choice, [] );
+		if ( $this->decor->frames->nine( $choice['style'] ) ) {
+			echo '<p class="description">Mỗi ảnh của bộ này trả lời một câu khách hay hỏi, nên plugin cần biết ảnh nào là người thật đang đeo, ảnh nào chụp trong hộp, viên đá nằm ở đâu. AI xem ảnh giúp việc đó; bấm "Chỉnh ảnh" ở từng sản phẩm để sửa lại. Thiếu ảnh cho ô nào thì bỏ ô đó.</p>';
+			( new DecorCuts( $this->plugin, $this->decor ) )->reader( $rows );
+		}
 		$lack = 0;
 		$with = 0;
 		foreach ( $rows as $row ) {
@@ -706,6 +712,10 @@ final class CatalogDecor {
 		} elseif ( $this->decor->wants_white( $choice['style'] ) ) {
 			echo '<p class="description">Mẫu này lấy ảnh nền trắng đầu tiên làm ảnh đại diện, dù ảnh đó đứng sau trong danh sách.</p>';
 		}
+		$nine = $this->decor->frames->nine( $choice['style'] );
+		if ( $nine ) {
+			$this->nine( $row, $choice['style'] );
+		}
 		echo '</div>';
 
 		Html::form_start( 'opl_shopee_decor_item' );
@@ -729,7 +739,10 @@ final class CatalogDecor {
 			}
 			echo '</ol></div>';
 		}
-		$this->photos( $row );
+		$this->photos( $row, $nine );
+		if ( $nine ) {
+			$this->close( $row, $choice['style'] );
+		}
 		$this->texts( $row );
 		echo '<p class="opl-draft__go"><button type="submit" class="button" name="go" value="save">Lưu và xem lại</button> <button type="submit" class="button button-primary" name="go" value="apply"' . disabled( $row['busy'], true, false ) . ' onclick="return confirm(\'Lưu và đổi ảnh sản phẩm này?\');">Lưu và đổi ảnh</button></p></form>';
 	}
@@ -752,13 +765,57 @@ final class CatalogDecor {
 	}
 
 	/**
-	 * Photos to use, their order, and which part of each one is shown.
+	 * What the set with a job for every picture still lacks.
+	 *
+	 * @param array<string,mixed> $row DecorRows row with its plan.
+	 */
+	private function nine( array $row, string $style ): void {
+		$lead = $this->decor->lead( $style, $row['use'] );
+		$lack = NineSet::missing( array_column( $this->decor->set( $row, $style ), 'kind' ), $this->decor->roles( $lead ), $row['products'][0]['name'] );
+		if ( $lack ) {
+			echo '<div class="opl-decor__lack"><p><strong>Các ô đang bỏ trống vì thiếu dữ liệu:</strong></p><ul>';
+			foreach ( $lack as $line ) {
+				echo '<li>' . esc_html( $line ) . '</li>';
+			}
+			echo '</ul></div>';
+		}
+		( new DecorCuts( $this->plugin, $this->decor ) )->reader( [ $row ] );
+	}
+
+	/**
+	 * Which photo shows the stone from nearby, and which part of it.
 	 *
 	 * @param array<string,mixed> $row DecorRows row.
 	 */
-	private function photos( array $row ): void {
+	private function close( array $row, string $style ): void {
+		$photos = $this->decor->lead( $style, $row['use'] );
+		$now    = $this->decor->close( $row, $style, $photos );
+		$chosen = $row['chosen']['close']['photo'];
+		$names  = [
+			0                     => $now && ! $chosen ? 'Tự chọn (đang là ảnh #' . $now['photo'] . ')' : 'Tự chọn theo ảnh AI đã xem',
+			DecorConfig::NO_CLOSE => 'Không làm ảnh này',
+		];
+		foreach ( $photos as $id ) {
+			$names[ $id ] = 'Ảnh #' . $id . ' · ' . PhotoRole::LABELS[ $this->decor->role( $id ) ];
+		}
+		echo '<div class="opl-card"><h2>Cận cảnh</h2><p>Kéo để viên đá nằm giữa và chiếm gần nửa khung; hình xem trước ở trên đổi theo ngay. Đổi sang ảnh khác thì bấm "Lưu và xem lại".</p><p><label>Lấy từ <select name="close[photo]">';
+		foreach ( $names as $id => $label ) {
+			echo '<option value="' . (int) $id . '"' . selected( $chosen, $id, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select></label></p>';
+		self::sliders( 'close[at]', $now['photo'] ?? 0, $now['at'] ?? [ 50.0, 50.0, 2.0 ], true );
+		echo '</div>';
+	}
+
+	/**
+	 * Photos to use, their order, and which part of each one is shown.
+	 *
+	 * @param array<string,mixed> $row  DecorRows row.
+	 * @param bool                $nine Every picture has its own job: say what the photos show.
+	 */
+	private function photos( array $row, bool $nine ): void {
 		$list = array_merge( $row['use'], array_diff( $row['photos'], $row['use'] ) );
-		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép. Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay.' . ( $row['twins'] ? ' Website có ' . count( $row['twins'] ) . ' tệp trùng với ảnh khác của sản phẩm nên không bày lại ở đây.' : '' ) . '</p>';
+		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>' . ( $nine ? 'Ảnh tách nền đầu tiên là ảnh đại diện. Mỗi ảnh cho thấy gì thì chọn đúng ở ô bên dưới ảnh: bộ ảnh xếp theo đó.' : 'Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép.' ) . ' Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay.' . ( $row['twins'] ? ' Website có ' . count( $row['twins'] ) . ' tệp trùng với ảnh khác của sản phẩm nên không bày lại ở đây.' : '' ) . '</p>';
 		echo '<ol class="opl-pics" data-opl-pics="' . (int) max( $row['max'], count( $list ) ) . '">';
 		foreach ( $list as $i => $id ) {
 			$on    = in_array( $id, $row['use'], true );
@@ -772,17 +829,32 @@ final class CatalogDecor {
 			}
 			echo '<div class="opl-pic__move"><button type="button" class="button button-small" data-opl-move="-1" aria-label="Đưa ảnh lên trước">←</button><input type="number" min="1" max="99" name="pos[' . (int) $id . ']" value="' . (int) ( $i + 1 ) . '" aria-label="Thứ tự của ảnh"><button type="button" class="button button-small" data-opl-move="1" aria-label="Đưa ảnh ra sau">→</button></div>';
 			echo '<label><input type="checkbox" name="on[]" value="' . (int) $id . '"' . checked( $on, true, false ) . '> Dùng ảnh này</label>';
+			if ( $nine ) {
+				$this->role( $id );
+			}
 			self::sliders( 'focus[' . $id . ']', $id, $focus );
 			echo '</li>';
 		}
 		echo '</ol></div>';
 	}
 
+	/** What one photo shows: chosen by the owner, seen by the AI, or guessed. */
+	private function role( int $photo ): void {
+		$saved = PhotoRole::saved( $photo );
+		$mine  = $saved && PhotoRole::ME === $saved['by'] ? $saved['role'] : '';
+		echo '<label class="opl-pic__shows">Ảnh cho thấy <select name="role[' . (int) $photo . ']"><option value="">' . esc_html( $mine ? 'Để plugin tự nhận' : PhotoRole::LABELS[ $this->decor->role( $photo ) ] . ( $saved ? ' (AI nhận)' : ' (đoán)' ) ) . '</option>';
+		foreach ( PhotoRole::LABELS as $role => $label ) {
+			echo '<option value="' . esc_attr( $role ) . '"' . selected( $mine, $role, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select></label>';
+	}
+
 	/**
 	 * @param array{0:float,1:float,2:float} $focus Centre and zoom.
+	 * @param bool                           $close For the picture from nearby only.
 	 */
-	private static function sliders( string $name, int $photo, array $focus ): void {
-		echo '<div class="opl-focus" data-opl-focus="' . (int) $photo . '">';
+	private static function sliders( string $name, int $photo, array $focus, bool $close = false ): void {
+		echo '<div class="opl-focus" data-opl-focus="' . (int) $photo . '"' . ( $close ? ' data-opl-close="1"' : '' ) . '>';
 		foreach ( [
 			[ 'Ngang', 0, 100, 1 ],
 			[ 'Dọc', 0, 100, 1 ],
@@ -840,11 +912,9 @@ final class CatalogDecor {
 			echo '<div class="opl-card"><h2>' . esc_html( $style['name'] ) . ' ' . ( $season === $id ? wp_kses_post( Html::badge( 'Hợp dịp này', 'ok' ) ) . ' ' : '' ) . wp_kses_post( Html::badge( ( $used[ $id ] ?? 0 ) . ' sản phẩm đang dùng', isset( $used[ $id ] ) ? 'info' : 'muted' ) ) . '</h2>';
 			echo '<p><strong>Dùng cho:</strong> ' . esc_html( '' !== $style['when'] ? $style['when'] : 'mọi dịp' ) . ( '' !== $style['about'] ? '. ' . esc_html( $style['about'] ) : '' ) . '</p>';
 			if ( $sample ) {
-				$use = $this->decor->lead( (string) $id, $sample['use'] );
 				echo '<div class="opl-library__pictures">';
-				foreach ( array_intersect( [ Frames::COVER, Frames::PHOTO, Frames::TRIO ], array_keys( $style['kinds'] ) ) as $kind ) {
-					$photos = Frames::TRIO === $kind ? array_pad( array_slice( $use, 0, 3 ), 3, $use[0] ) : [ $use[ Frames::PHOTO === $kind ? min( 1, count( $use ) - 1 ) : 0 ] ];
-					echo $this->preview( $this->decor->spec( $id, $kind, $photos, $sample['focus'], $sample['line'], $sample['name'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().
+				foreach ( $this->samples( (string) $id, $rows, $sample ) as $spec ) {
+					echo $this->preview( $spec ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().
 				}
 				echo '</div>';
 			}
@@ -867,6 +937,35 @@ final class CatalogDecor {
 		echo '</div>';
 		$this->own_form();
 		$this->lines_form();
+	}
+
+	/**
+	 * Pictures that show what a style looks like.
+	 *
+	 * @param array<int,array<string,mixed>> $rows   DecorRows::all().
+	 * @param array<string,mixed>            $sample Product to show it on.
+	 * @return array<int,array<string,mixed>> DecorRows::spec().
+	 */
+	private function samples( string $id, array $rows, array $sample ): array {
+		$out = [];
+		if ( $this->decor->frames->nine( $id ) ) { // Bày trên món có đủ ảnh nhất, để thấy được nhiều ô nhất.
+			$kinds = 0;
+			foreach ( array_filter( $rows, [ self::class, 'has_photos' ] ) as $row ) {
+				$set  = $this->decor->set( $row, $id );
+				$many = count( array_unique( array_column( $set, 'kind' ) ) );
+				if ( $many > $kinds ) {
+					$kinds = $many;
+					$out   = $set;
+				}
+			}
+			return array_slice( array_values( $out ), 0, ShopLimits::declared( $this->plugin->settings() )['images'] );
+		}
+		$use = $this->decor->lead( $id, $sample['use'] );
+		foreach ( array_intersect( [ Frames::COVER, Frames::PHOTO, Frames::TRIO ], array_keys( $this->decor->frames->styles()[ $id ]['kinds'] ) ) as $kind ) {
+			$photos = Frames::TRIO === $kind ? array_pad( array_slice( $use, 0, 3 ), 3, $use[0] ) : [ $use[ Frames::PHOTO === $kind ? min( 1, count( $use ) - 1 ) : 0 ] ];
+			$out[]  = $this->decor->spec( $id, $kind, $photos, $sample['focus'], $sample['line'], $sample['name'] );
+		}
+		return $out;
 	}
 
 	/**

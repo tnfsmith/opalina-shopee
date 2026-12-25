@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Api\ShopApi;
 use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Auth\OAuthController;
+use Opalina\ShopeeSync\Canva\CanvaReturn;
 use Opalina\ShopeeSync\Auth\TokenManager;
 use Opalina\ShopeeSync\Cli\Command;
 use Opalina\ShopeeSync\Db\Schema;
@@ -90,6 +91,7 @@ final class Plugin {
 		( new AgentController( $plugin ) )->register();
 		( new CloseWebhook( $plugin->settings(), $plugin->logger() ) )->register();
 		( new StockHooks( $plugin ) )->register();
+		( new CanvaReturn() )->register();
 		( new GitHubUpdater( $plugin->notifier() ) )->register();
 		if ( is_admin() ) {
 			( new Admin( $plugin ) )->register();

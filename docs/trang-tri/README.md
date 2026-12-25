@@ -5,10 +5,12 @@ Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN
 | Tệp | Là gì |
 |---|---|
 | `logo.js` | Logo chuẩn vẽ bằng nét, đo từ ảnh logo chủ shop gửi 2026-12-24 |
-| `frames.js` | Bản vẽ của năm mẫu `vong`, `lua`, `dem`, `xuan`, `trang`, mỗi mẫu năm loại ảnh: `cover`, `photo`, `trio`, `shop`, `wide`. Đơn vị: 1200 = cạnh ảnh vuông. Mẫu thứ sáu `tach` (Nền Trắng Tách Nền) dùng chung khung với `trang`, khai báo trong `pack.py` |
+| `frames.js` | Bản vẽ của năm mẫu `vong`, `lua`, `dem`, `xuan`, `trang`, mỗi mẫu năm loại ảnh: `cover`, `photo`, `trio`, `shop`, `wide`. Đơn vị: 1200 = cạnh ảnh vuông. Mẫu thứ sáu `tach` (Nền Trắng Tách Nền) dùng chung khung với `trang`, khai báo trong `pack.py`. Mẫu thứ bảy `chin` (Bộ 9 Ảnh) có loại ảnh riêng: `cover`, `view`, `close`, `angles`, `pair`, `spec`, `size`, `chain`, `gift`, `care` |
 | `jobs.json`, `render.py`, `cut.php` | Vẽ ảnh mẫu trên ảnh sản phẩm thật, cắt thành từng JPG trong `out/` để xem |
 | `export.py`, `overlay.php` | Xuất khung nền trong suốt cho plugin: 2000 px cạnh ảnh vuông, WebP không mất nét; bản `-s` để xem trước |
 | `slots.js`, `pack.py` | Xuất vị trí ảnh, chữ, biểu tượng thành `assets/frames/frames.json`. Tên mẫu, dịp dùng và lời banner nằm trong `pack.py` |
+| `img/qua.webp`, `qua3d/` | Ảnh gói quà của mẫu `chin` và cảnh 3D để dựng lại nó |
+| `img/the-cam-on.webp`, `img/the-bao-hanh.webp` | Thiệp cảm ơn (đã cắt bỏ dòng số điện thoại) và thẻ bảo hành thật |
 | `img/wordmark.png` | Chữ OPALINA của website (thư viện ảnh #1223) |
 | `xem-mau/` | Trang chủ shop dùng để duyệt bốn mẫu đầu. Mở `index.html` bằng trình duyệt. Mẫu `trang` xem ở Kho mẫu của plugin |
 
@@ -26,6 +28,14 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
    Chỉ thêm hoặc sửa một mẫu: `python -X utf8 export.py trang`, rồi `php overlay.php ../../assets/frames trang shop wide`. Các mẫu khác giữ nguyên tệp.
 3. Sửa mẫu có sẵn thì tăng số `v` trong `pack.py` (thêm mẫu mới thì không cần), rồi chạy `python -X utf8 pack.py ../../assets/frames`. Số `v` mới làm plugin coi ảnh đã đóng khung trước đó là bản cũ, cần đổi lại.
 4. Bộ ảnh cất trên R2 tự được ghép lại theo số `v` mới ở lần cất sau.
-5. Chạy `composer test`, mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** xem lại.
+5. Riêng mẫu `chin`: `python -X utf8 export.py chin`, `php overlay.php ../../assets/frames chin0 chin1 chin2 icons`, `git checkout ../../assets/frames/dem/icons.webp ../../assets/frames/xuan/icons.webp`, rồi `pack.py` như trên. Chỉ sửa ảnh gói quà và bảo hành thì `chin2` là đủ.
+6. Chạy `composer test`, mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** xem lại.
+
+**Dựng lại ảnh gói quà** (trong thư mục `qua3d/`, cần card đồ họa, khoảng 3 phút)
+
+1. Sửa cảnh ở `canh.glsl` (hình khối, vị trí, màu) hoặc `dung.html` (chữ thêu, ánh sáng).
+2. Xem nhanh: `python dung.py "dung.html?w=700&spp=60&giay=30&sang=.48&ten=thu" 90`. Thêm `&khung=x,y,w,h` (phần của ảnh, từ 0 đến 1) để chỉ dựng một góc.
+3. Bản cuối: `python dung.py "dung.html?w=2000&spp=640&giay=170&sang=.48&ten=qua" 260`, kết quả ở `ra/qua.png`.
+4. Lưu thành `../img/qua.webp` (chất lượng 94), rồi xuất lại mẫu `chin` như trên.
 
 Phông chữ: Work Sans và Lora trong `assets/fonts/`, giấy phép OFL, có đủ dấu tiếng Việt.

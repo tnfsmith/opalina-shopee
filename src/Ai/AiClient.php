@@ -25,6 +25,9 @@ final class AiClient {
 	/** Suy luận từ mức này trở lên thường lâu hơn 60 giây: nhận từng mảnh ngay từ đầu. */
 	const STREAMED = [ 'medium', 'high', 'xhigh', 'max' ];
 
+	/** Một ảnh cạnh 768 px tốn chừng này token, tính dư. */
+	const PICTURE_TOKENS = 1500;
+
 	/** Độ dài của một bài sản phẩm đầy đủ, còn dư nhiều. */
 	const POST_TOKENS = 16000;
 
@@ -190,6 +193,50 @@ final class AiClient {
 	 * @throws SyncException When there is no complete answer.
 	 */
 	public function chat( string $system, string $user, int $answer = self::POST_TOKENS, int $timeout = 0 ): string {
+		return $this->talk( $system, $user, AiBudget::tokens( $system . $user ), $answer, $timeout );
+	}
+
+	/**
+	 * Ask about pictures. Some gateways leave pictures out for a model that cannot see and say nothing: PhotoReader tries
+	 * that first.
+	 *
+	 * @param string[] $jpgs    Pictures, JPG.
+	 * @param int      $answer  Tokens the answer may need; thinking is added.
+	 * @param int      $timeout Seconds to wait.
+	 * @return string The answer.
+	 * @throws SyncException When there is no complete answer.
+	 */
+	public function look( string $system, string $user, array $jpgs, int $answer, int $timeout ): string {
+		$parts = [
+			[
+				'type' => 'text',
+				'text' => $user,
+			],
+		];
+		foreach ( $jpgs as $jpg ) {
+			$parts[] = [
+				'type'      => 'image_url',
+				'image_url' => [ 'url' => 'data:image/jpeg;base64,' . base64_encode( $jpg ) ], // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- cách gửi ảnh trong câu hỏi.
+			];
+		}
+		return $this->talk( $system, $parts, AiBudget::tokens( $system . $user ) + self::PICTURE_TOKENS * count( $jpgs ), $answer, $timeout );
+	}
+
+	/** Which model of which gateway this is, without saying it. */
+	public function mark(): string {
+		return md5( $this->url . '|' . $this->model );
+	}
+
+	public function model(): string {
+		return $this->model;
+	}
+
+	/**
+	 * @param string|array<int,array<string,mixed>> $user  Question, or its parts.
+	 * @param int                                   $asked Tokens of the question.
+	 * @throws SyncException When there is no complete answer.
+	 */
+	private function talk( string $system, $user, int $asked, int $answer, int $timeout ): string {
 		if ( '' === $this->model ) {
 			throw new SyncException( 'Chưa chọn model AI. Vào Shopee Sync → Cấu hình AI để chọn.' );
 		}
@@ -197,7 +244,7 @@ final class AiClient {
 		$ask    = [
 			'model'      => $this->model,
 			'stream'     => in_array( $effort, self::STREAMED, true ), // 9Router mặc định trả từng mảnh nếu không nói rõ.
-			'max_tokens' => $this->budget->max_tokens( $answer, AiBudget::tokens( $system . $user ) ),
+			'max_tokens' => $this->budget->max_tokens( $answer, $asked ),
 			'messages'   => [
 				[
 					'role'    => 'system',

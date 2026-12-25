@@ -9,13 +9,19 @@
 namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
+use Opalina\ShopeeSync\Ai\PhotoReader;
+use Opalina\ShopeeSync\Canva\CanvaConfig;
+use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
 final class DecorCuts {
 
+	const WAIT  = 'wait';
 	const NONE  = 'none';
 	const CUT   = 'cut';
 	const KEEP  = 'keep';
@@ -24,9 +30,17 @@ final class DecorCuts {
 
 	/** Tên nhóm, lời giải thích, các nút. */
 	const GROUPS = [
+		self::WAIT  => [
+			'Chờ duyệt',
+			'Canva vừa tách nền các ảnh này. Bên trái là ảnh gốc, bên phải là bản đã tách. Bấm vào ảnh để mở cỡ thật, xem có mất chấu, đứt dây hay sót nền không. Chưa duyệt thì chưa mẫu nào dùng tới.',
+			[
+				'yes' => 'Duyệt, dùng các ảnh đã đánh dấu',
+				'no'  => 'Không dùng',
+			],
+		],
 		self::NONE  => [
 			'Chưa có ảnh tách nền',
-			'Tải ảnh gốc về, tách nền (ví dụ bằng Canva Pro) rồi tải lên. Ảnh người mẫu đeo trang sức thì đánh dấu giữ nguyên nền. Ảnh đã có chữ, giá hoặc khung thì đánh dấu ảnh có chữ.',
+			'Đánh dấu ảnh rồi bấm Tách nền bằng Canva, hoặc tự tách nền rồi tải lên. Ảnh người mẫu đeo trang sức thì đánh dấu giữ nguyên nền. Ảnh đã có chữ, giá hoặc khung thì đánh dấu ảnh có chữ.',
 			[
 				'keep'  => 'Giữ nguyên nền',
 				'words' => 'Ảnh có chữ hoặc khung sẵn',
@@ -60,17 +74,28 @@ final class DecorCuts {
 		self::WORDS => [ 'Ảnh có chữ hoặc khung sẵn', 'Các ảnh này đã là một tấm thiết kế, lồng thêm khung thì rối. Ảnh nào có bản tách nền thì mọi mẫu dùng bản đó. Ảnh còn lại để nguyên, đứng cuối, không làm ảnh đại diện.', [ 'plain' => 'Bỏ dấu ảnh có chữ' ] ],
 	];
 
+	/** @var Plugin */
+	private $plugin;
+
 	/** @var DecorRows */
 	private $decor;
 
-	public function __construct( DecorRows $decor ) {
-		$this->decor = $decor;
+	/** @var CanvaConfig */
+	private $canva;
+
+	public function __construct( Plugin $plugin, DecorRows $decor ) {
+		$this->plugin = $plugin;
+		$this->decor  = $decor;
+		$this->canva  = new CanvaConfig();
 	}
 
 	/**
 	 * What there is of one photo.
 	 */
 	private function state( int $photo ): string {
+		if ( isset( $this->decor->cuts->waiting( $photo )['path'] ) ) {
+			return self::WAIT;
+		}
 		if ( CutStore::worded( $photo ) ) {
 			return self::WORDS;
 		}
@@ -106,11 +131,91 @@ final class DecorCuts {
 		Html::kv( $facts );
 		$this->upload();
 		echo '</div>';
+		$this->canva_card();
+		echo '<div class="opl-card"><h2>AI xem ảnh</h2><p>AI cho biết mỗi ảnh là món hàng, người thật đang đeo, phối bộ hay chụp trong hộp, và viên đá nằm ở đâu. Mẫu <strong>Bộ 9 Ảnh</strong> xếp ảnh theo đó, và chỉ ảnh "' . esc_html( PhotoRole::LABELS[ PhotoRole::ITEM ] ) . '" mới được tự gửi đi tách nền. Chỉ ảnh sản phẩm và tên sản phẩm được gửi cho AI.</p>';
+		$this->reader( $rows );
+		echo '</div>';
 		foreach ( self::GROUPS as $group => [ $label, $hint, $buttons ] ) {
 			if ( $groups[ $group ] ) {
 				$this->group( $group, $label, $hint, $buttons, $groups[ $group ] );
 			}
 		}
+	}
+
+	/**
+	 * Button that lets the AI look at the photos of these products.
+	 *
+	 * @param array<int,array<string,mixed>> $rows DecorRows rows.
+	 */
+	public function reader( array $rows ): void {
+		$new = [];
+		$all = [];
+		foreach ( $rows as $row ) {
+			$photos = array_values( array_filter( $row['photos'], [ self::class, 'plain' ] ) );
+			foreach ( array_chunk( $photos, PhotoReader::AT_ONCE ) as $some ) {
+				$job = [
+					'product' => $row['products'][0]['id'],
+					'name'    => $row['products'][0]['name'],
+					'photos'  => $some,
+				];
+
+				$all[] = $job;
+				if ( array_filter( $some, [ self::class, 'unread' ] ) ) {
+					$new[] = $job;
+				}
+			}
+		}
+		$left = count( array_filter( array_unique( array_merge( [], ...array_column( $all, 'photos' ) ) ), [ self::class, 'unread' ] ) );
+		if ( ! PhotoReader::ready( $this->plugin->ai() ) ) {
+			echo '<p class="opl-muted">Muốn AI nhận ảnh giúp thì bật AI ở <a href="' . esc_url( Html::url( AiPage::SLUG ) ) . '">Shopee Sync → Cấu hình AI</a>, dùng model xem được ảnh.</p>';
+			return;
+		}
+		echo '<div class="opl-work" data-opl-read="' . esc_attr( wp_create_nonce( 'opl_shopee_decor_read' ) ) . '"><p>' . ( $left ? '<strong>' . (int) $left . ' ảnh chưa được xem.</strong> ' : 'AI đã xem hết ảnh. ' );
+		foreach ( [
+			[ $new, 'Nhờ AI xem ảnh chưa nhận', 'button button-primary' ],
+			[ $all, 'Nhờ AI xem lại tất cả', 'button' ],
+		] as [ $jobs, $label, $class ] ) {
+			if ( $jobs ) {
+				echo '<button type="button" class="' . esc_attr( $class ) . '" data-opl-jobs="' . esc_attr( (string) wp_json_encode( $jobs, JSON_UNESCAPED_UNICODE ) ) . '">' . esc_html( $label ) . '</button> ';
+			}
+		}
+		echo '</p><div class="opl-cuts__said" role="status"></div></div>';
+	}
+
+	/** A finished design needs nobody to look at it. */
+	private static function plain( int $photo ): bool {
+		return ! CutStore::worded( $photo );
+	}
+
+	private static function unread( int $photo ): bool {
+		return ! PhotoRole::saved( $photo );
+	}
+
+	/** The connection to Canva: how to make the app, its keys, and whether new photos go there by themselves. */
+	private function canva_card(): void {
+		$on      = $this->canva->connected();
+		$problem = $this->canva->problem();
+		echo '<details class="opl-card opl-cuts" id="opl-canva"' . ( $on ? '' : ' open' ) . '><summary><strong>Nối với Canva Pro</strong> ' . wp_kses_post( $on ? Html::badge( 'Đã nối', 'ok' ) : Html::badge( '' !== $problem ? 'Mất kết nối' : 'Chưa nối', '' !== $problem ? 'bad' : 'muted' ) ) . '</summary>';
+		if ( '' !== $problem ) {
+			echo '<p class="opl-bad">' . esc_html( $problem ) . '</p>';
+		}
+		echo '<p>Plugin gửi ảnh sản phẩm lên mục Tải lên của tài khoản Canva, nhờ Canva tách nền, rồi lấy kết quả về kho R2. Mỗi ảnh dùng một lượt AI của gói Canva Pro. Ảnh đã gửi vẫn nằm trong mục Tải lên của Canva. Plugin không xem và không sửa được thiết kế nào.</p>';
+		if ( $on ) {
+			$today = PhotoJob::today();
+			Html::form_start( 'opl_shopee_decor_canva' );
+			echo '<p><label><input type="checkbox" name="auto" value="1"' . checked( $this->canva->auto(), true, false ) . '> <strong>Tự xử lý ảnh mới:</strong> thêm sản phẩm trên website xong thì AI xem ảnh, Canva tách nền ảnh chụp riêng món hàng, kết quả nằm ở nhóm Chờ duyệt.</label> <button type="submit" class="button" name="go" value="auto">Lưu</button></p>';
+			echo '<p class="opl-muted">Tối đa ' . (int) PhotoJob::CUTS_A_DAY . ' ảnh mỗi ngày, hôm nay đã tự tách ' . (int) $today['cuts'] . ' ảnh. Không ảnh nào tự lên Shopee hay website.</p>';
+			echo '<p>Nối từ ' . esc_html( Html::date( $this->canva->connected_at() ) ) . '. <button type="submit" class="button" name="go" value="forget" onclick="return confirm(\'Ngắt kết nối Canva? Ảnh đã tách nền vẫn còn.\');">Ngắt kết nối</button></p></form></details>';
+			return;
+		}
+		echo '<div class="opl-steps"><strong>Làm một lần, khoảng 5 phút</strong><ol><li>Mở <a href="https://www.canva.com/developers/apps" target="_blank" rel="noopener noreferrer">trang ứng dụng của Canva ↗</a> bằng tài khoản Canva Pro, bấm <strong>Create an app</strong>. Canva có thể đòi bật xác minh hai bước trước.</li>';
+		echo '<li>Đặt tên bất kỳ. Ở <strong>Who can use your app?</strong> chọn <strong>Anyone on Canva</strong> (hai loại kia cần gói Enterprise, hoặc trả tiền riêng cho từng lần gọi). Cứ để ứng dụng ở dạng nháp, không cần gửi duyệt.</li>';
+		echo '<li>Vào <strong>Outside Canva</strong>, bấm <strong>Start integrating</strong>. Ở <strong>Configuration</strong>, mục <strong>Scopes</strong>, bật Read và Write của dòng <code>asset</code>. Các quyền khác để trống.</li>';
+		echo '<li>Ở <strong>Outside Canva → Redirect URLs</strong>, dán địa chỉ này vào ô URL 1: <br><input type="text" class="large-text code" readonly value="' . esc_attr( CanvaConfig::redirect_url() ) . '" onfocus="this.select();" aria-label="Địa chỉ dán vào Canva"></li>';
+		echo '<li>Quay lại <strong>Configuration</strong>, mục <strong>Credentials</strong>: chép Client ID, bấm <strong>Generate secret</strong>, rồi dán cả hai vào đây.</li></ol></div>';
+		Html::form_start( 'opl_shopee_decor_canva' );
+		echo '<p><label>Client ID <input type="text" name="client_id" class="regular-text code" autocomplete="off" value="' . esc_attr( $this->canva->client_id() ) . '"></label> <label>Client secret <input type="password" name="secret" class="regular-text code" autocomplete="new-password" placeholder="' . esc_attr( $this->canva->has_app() ? 'Đã lưu. Để trống nếu không đổi.' : '' ) . '"></label></p>';
+		echo '<p><button type="submit" class="button button-primary" name="go" value="save">Lưu và nối với Canva</button>' . ( $this->canva->has_app() ? ' <button type="submit" class="button" name="go" value="forget">Xóa khóa</button>' : '' ) . '</p><p class="description">Khóa được mã hóa trong cơ sở dữ liệu và không hiện lại. Bấm nút xong thì Canva hỏi có cho phép không, chọn Allow.</p></form></details>';
 	}
 
 	private function upload(): void {
@@ -125,23 +230,39 @@ final class DecorCuts {
 	 * @param array<int,string>    $photos  Photo => products that show it.
 	 */
 	private function group( string $group, string $label, string $hint, array $buttons, array $photos ): void {
-		echo '<details class="opl-card opl-cuts" id="opl-cuts-' . esc_attr( $group ) . '"' . ( in_array( $group, [ self::NONE, self::CUT ], true ) ? ' open' : '' ) . '><summary><strong>' . esc_html( $label ) . ' (' . count( $photos ) . ')</strong></summary><p>' . esc_html( $hint ) . '</p>';
+		echo '<details class="opl-card opl-cuts" id="opl-cuts-' . esc_attr( $group ) . '"' . ( in_array( $group, [ self::WAIT, self::NONE, self::CUT ], true ) ? ' open' : '' ) . '><summary><strong>' . esc_html( $label ) . ' (' . count( $photos ) . ')</strong></summary><p>' . esc_html( $hint ) . '</p>';
 		Html::form_start( 'opl_shopee_decor_cuts' );
 		echo '<ul class="opl-deco-grid opl-cuts__grid">';
 		foreach ( $photos as $photo => $products ) {
+			if ( self::WAIT === $group ) {
+				$this->compare( $photo, $products );
+				continue;
+			}
 			$cut  = self::CUT === $group ? $this->decor->cuts->of( $photo ) : null;
 			$full = $cut ? $this->decor->cuts->link( $photo, false ) : (string) wp_get_attachment_image_url( $photo, 'full' );
 			echo '<li><a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer"><img src="' . esc_url( $cut ? $this->decor->cuts->link( $photo, true ) : (string) wp_get_attachment_image_url( $photo, 'medium' ) ) . '" alt="" loading="lazy" referrerpolicy="no-referrer"></a>';
 			echo '<label><input type="checkbox" name="photos[]" value="' . (int) $photo . '"> #' . (int) $photo . ( $cut ? ' · ' . esc_html( (string) size_format( $cut['bytes'], 1 ) ) : '' ) . ( self::WORDS === $group && $this->decor->cuts->of( $photo ) ? ' · có bản tách nền' : '' ) . '</label><small>' . esc_html( $products ) . '</small>';
 			if ( self::NONE === $group ) {
+				$known = PhotoRole::saved( $photo );
+				echo $known ? '<small>' . esc_html( ( PhotoRole::AI === $known['by'] ? 'AI nhận: ' : 'Đã chọn: ' ) . PhotoRole::LABELS[ $known['role'] ] ) . '</small>' : '';
 				echo '<label class="button button-small opl-cuts__one">Tải ảnh tách nền lên<input type="file" class="screen-reader-text" accept="image/jpeg,image/png,image/webp" data-opl-cut="' . (int) $photo . '"></label>';
 			}
 			echo '</li>';
 		}
 		echo '</ul><p class="opl-actions"><label><input type="checkbox" data-opl-all="1"> Đánh dấu hết</label> ';
+		if ( self::NONE === $group && $this->canva->connected() ) {
+			echo '<button type="button" class="button button-primary" data-opl-canva="' . esc_attr( wp_create_nonce( 'opl_shopee_decor_canva_cut' ) ) . '">Tách nền bằng Canva</button> ';
+		}
 		foreach ( $buttons as $value => $text ) {
 			echo '<button type="submit" class="button" name="go" value="' . esc_attr( $value ) . '">' . esc_html( $text ) . '</button> ';
 		}
-		echo '</p></form></details>';
+		echo '</p><div class="opl-cuts__said" role="status"></div></form></details>';
+	}
+
+	/** The photo and what Canva made of it, side by side. */
+	private function compare( int $photo, string $products ): void {
+		echo '<li class="opl-cuts__both"><a href="' . esc_url( (string) wp_get_attachment_image_url( $photo, 'full' ) ) . '" target="_blank" rel="noopener noreferrer"><img src="' . esc_url( (string) wp_get_attachment_image_url( $photo, 'medium_large' ) ) . '" alt="Ảnh gốc" loading="lazy"></a>';
+		echo '<a href="' . esc_url( $this->decor->cuts->waiting_link( $photo, false ) ) . '" target="_blank" rel="noopener noreferrer"><img src="' . esc_url( $this->decor->cuts->waiting_link( $photo, true ) ) . '" alt="Đã tách nền" loading="lazy" referrerpolicy="no-referrer"></a>';
+		echo '<label><input type="checkbox" name="photos[]" value="' . (int) $photo . '"> #' . (int) $photo . '</label><small>' . esc_html( $products ) . '</small></li>';
 	}
 }

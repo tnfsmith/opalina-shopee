@@ -9,6 +9,12 @@
 namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
+use Opalina\ShopeeSync\Ai\PhotoReader;
+use Opalina\ShopeeSync\Canva\CanvaConfig;
+use Opalina\ShopeeSync\Canva\CanvaCutter;
+use Opalina\ShopeeSync\Canva\CanvaReturn;
+use Opalina\ShopeeSync\Canva\PhotoJob;
+use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
@@ -17,11 +23,13 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -29,11 +37,16 @@ defined( 'ABSPATH' ) || exit;
 
 final class DecorActions extends FormHandler {
 
+	/** Một lần gọi đợi Canva lâu nhất chừng này giây, rồi trang gọi tiếp. */
+	const CANVA_WAIT = 20;
+
 	public function register(): void {
-		foreach ( [ 'apply', 'item', 'lines', 'frame', 'banner', 'picture', 'bucket', 'sets', 'cuts' ] as $action ) {
+		foreach ( [ 'apply', 'item', 'lines', 'frame', 'banner', 'picture', 'bucket', 'sets', 'cuts', 'canva', 'canva_back' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_decor_' . $action, [ $this, $action ] );
 		}
-		add_action( 'wp_ajax_opl_shopee_decor_cut', [ $this, 'cut' ] );
+		foreach ( [ 'cut', 'read', 'canva_cut' ] as $action ) {
+			add_action( 'wp_ajax_opl_shopee_decor_' . $action, [ $this, $action ] );
+		}
 	}
 
 	/**
@@ -202,7 +215,12 @@ final class DecorActions extends FormHandler {
 			$this->back_to( 'error', 'Chọn ít nhất một ảnh.', $back );
 		}
 		$this->refill();
-		DecorConfig::save_product( $row['products'][0]['id'], $on, $post['focus'] ?? [], self::text( $post, 'line' ), self::text( $post, 'name' ), $row['photos'] );
+		foreach ( array_filter( (array) ( $post['role'] ?? [] ), 'is_string' ) as $photo => $role ) {
+			if ( in_array( (int) $photo, $row['photos'], true ) ) {
+				PhotoRole::set( (int) $photo, sanitize_key( $role ) );
+			}
+		}
+		DecorConfig::save_product( $row['products'][0]['id'], $on, $post['focus'] ?? [], self::text( $post, 'line' ), self::text( $post, 'name' ), $row['photos'], $post['close'] ?? null );
 		if ( 'apply' !== self::text( $post, 'go' ) ) {
 			$this->back_to( 'success', 'Đã lưu. Chưa ghi gì lên hai sàn.', $back );
 		}
@@ -395,6 +413,135 @@ final class DecorActions extends FormHandler {
 		wp_send_json( [ 'ok' => true ] );
 	}
 
+	/**
+	 * Answer the page script.
+	 *
+	 * @param bool $stop The next one would fail for the same reason.
+	 * @return never
+	 */
+	private function refuse( SyncException $e, bool $stop ): void {
+		wp_send_json(
+			[
+				'ok'      => false,
+				'stop'    => $stop,
+				'message' => $e->getMessage(),
+			]
+		);
+	}
+
+	/** The AI looks at some photos of one product. */
+	public function read(): void {
+		$this->ajax_guard( 'opl_shopee_decor_read' );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- ajax_guard() kiểm tra nonce.
+		$product = absint( $_POST['product'] ?? 0 );
+		$photos  = array_values( array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['photos'] ?? '' ) ) ) ), 'wp_attachment_is_image' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$tested = false;
+		try {
+			if ( ! PhotoReader::ready( $this->plugin->ai() ) ) {
+				throw new SyncException( 'Chưa bật AI. Vào Shopee Sync → Cấu hình AI.' );
+			}
+			if ( function_exists( 'set_time_limit' ) ) {
+				set_time_limit( 2 * PhotoReader::SECONDS + 30 );
+			}
+			$reader = PhotoReader::of( $this->plugin->ai() );
+			$reader->test();
+			$tested = true;
+			$told   = $photos ? $reader->read( $photos, (string) get_the_title( $product ) ) : [];
+		} catch ( SyncException $e ) {
+			$this->refuse( $e, ! $tested );
+		}
+		$this->refill();
+		wp_send_json(
+			[
+				'ok'   => true,
+				'done' => count( $told ),
+			]
+		);
+	}
+
+	/** Go on with having one photo cut out by Canva. */
+	public function canva_cut(): void {
+		$this->ajax_guard( 'opl_shopee_decor_canva_cut' );
+		$photo = absint( $_POST['photo'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- ajax_guard() kiểm tra nonce.
+		try {
+			if ( ! wp_attachment_is_image( $photo ) ) {
+				throw new PhotoException( 'Thư viện không có ảnh này.' );
+			}
+			$done = ( new CanvaCutter( new CanvaConfig(), $this->plugin->lock(), new CutStore() ) )->step( $photo, time() + self::CANVA_WAIT );
+		} catch ( SyncException $e ) {
+			$this->refuse( $e, ! $e instanceof PhotoException );
+		}
+		if ( $done ) {
+			$this->plugin->logger()->info( 'catalog', 'Canva đã tách nền ảnh #' . $photo . ', chờ duyệt.' );
+		}
+		wp_send_json(
+			[
+				'ok'   => true,
+				'more' => ! $done,
+			]
+		);
+	}
+
+	/** The connection to the owner's Canva: save the app and go to Canva, turn the automatic work on or off, forget it. */
+	public function canva(): void {
+		$post   = $this->request( 'canva' );
+		$go     = self::text( $post, 'go' );
+		$back   = CatalogDecor::url( [ 'part' => 'cuts' ] ) . '#opl-canva';
+		$config = new CanvaConfig();
+		if ( 'forget' === $go ) {
+			CanvaConfig::forget();
+			$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' ngắt kết nối Canva.' );
+			$this->back_to( 'success', 'Đã xóa khóa và token Canva khỏi website. Ảnh đã tách nền vẫn còn.', $back );
+		}
+		if ( 'auto' === $go ) {
+			$on = '1' === self::text( $post, 'auto' );
+			$config->set_auto( $on );
+			if ( $on ) {
+				PhotoJob::again();
+				$this->plugin->scheduler()->run_soon( Scheduler::H_PHOTOS );
+			}
+			$this->back_to( 'success', $on ? 'Đã bật. Ảnh mới sẽ được AI nhận và Canva tách nền ở nền, rồi nằm ở nhóm Chờ duyệt.' : 'Đã tắt. Ảnh mới chỉ được xử lý khi bấm nút.', $back );
+		}
+		try {
+			if ( 'save' === $go ) {
+				$config->save_app( self::text( $post, 'client_id' ), trim( is_string( $post['secret'] ?? null ) ? $post['secret'] : '' ) );
+			}
+			if ( ! $config->has_app() ) {
+				throw new SyncException( 'Chưa có Client ID và Client secret của ứng dụng Canva.' );
+			}
+			$url = CanvaReturn::start( $config );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $back );
+		}
+		add_filter(
+			'allowed_redirect_hosts',
+			static function ( $hosts ) {
+				$hosts[] = (string) wp_parse_url( CanvaConfig::AUTHORIZE, PHP_URL_HOST );
+				return $hosts;
+			}
+		);
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	/** Back from Canva with a code. */
+	public function canva_back(): void {
+		if ( ! Caps::can_manage() ) {
+			wp_die( 'Bạn không có quyền thực hiện thao tác này.', 'Opalina Shopee Sync', [ 'response' => 403 ] );
+		}
+		$get  = (array) wp_unslash( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- bảo vệ bằng state một lần gắn với phiên đăng nhập.
+		$back = CatalogDecor::url( [ 'part' => 'cuts' ] ) . '#opl-canva';
+		try {
+			CanvaReturn::finish( new CanvaConfig(), self::text( $get, 'state' ), is_string( $get['code'] ?? null ) ? $get['code'] : '' );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', 'Chưa nối được với Canva: ' . $e->getMessage(), $back );
+		}
+		PhotoJob::again();
+		$this->plugin->logger()->info( 'catalog', 'Người dùng #' . get_current_user_id() . ' đã nối với Canva.' );
+		$this->back_to( 'success', 'Đã nối với Canva. Đánh dấu ảnh ở nhóm "Chưa có ảnh tách nền" rồi bấm "Tách nền bằng Canva".', $back );
+	}
+
 	/** Photos that stay as they are, and cut-outs as files of the media library. */
 	public function cuts(): void {
 		$post   = $this->request( 'cuts' );
@@ -409,12 +556,19 @@ final class DecorActions extends FormHandler {
 			$this->refill();
 			$this->back_to( 'success', 'words' === $go ? count( $photos ) . ' ảnh có chữ sẽ không bị lồng khung.' : 'Đã bỏ dấu của ' . count( $photos ) . ' ảnh.', $back );
 		}
+		$cuts = new CutStore();
+		if ( in_array( $go, [ 'yes', 'no' ], true ) ) {
+			$done = $cuts->decide( $photos, 'yes' === $go );
+			if ( 'yes' === $go ) {
+				$this->refill();
+			}
+			$this->back_to( $done ? 'success' : 'error', ! $done ? 'Các ảnh này không còn chờ duyệt.' : ( 'yes' === $go ? 'Đã duyệt ' . $done . ' ảnh tách nền.' : 'Đã bỏ ' . $done . ' ảnh. Plugin không tự gửi lại các ảnh đó cho Canva.' ), $back );
+		}
 		if ( 'copy' !== $go ) {
 			CutStore::keep( $photos, 'keep' === $go );
 			$this->refill();
 			$this->back_to( 'success', 'keep' === $go ? count( $photos ) . ' ảnh được giữ nguyên nền.' : 'Đã bỏ dấu của ' . count( $photos ) . ' ảnh.', $back );
 		}
-		$cuts = new CutStore();
 		$done = [];
 		try {
 			foreach ( array_slice( $photos, 0, CutStore::COPY_AT_ONCE ) as $photo ) {
