@@ -2,6 +2,18 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.35.3] – beta
+
+### Fixed
+
+- **Ảnh trang trí ghép từ tệp gốc, nét hơn hẳn.** Trên website, phần lớn ảnh lớn đã mất ghi chép về tệp gốc, nên plugin phải ghép từ bản WordPress thu nhỏ và nén lại, có tấm chỉ còn 60 KB. Tệp gốc vẫn nằm cạnh bản đó: nay plugin tự tìm lại, chỉ nhận khi cùng tỷ lệ và không nhỏ hơn. Ảnh gửi lên Shopee cũng dùng tệp gốc.
+- Ảnh trùng nhận ra được cả khi website mất ghi chép về tệp gốc.
+
+### Ghi chú
+
+- Ảnh trong kho R2 ghép từ bản đã nén sẽ được ghép lại. Bộ Nền Trắng Tách Nền dùng ảnh tách từ tệp gốc nên giữ nguyên, trừ ảnh giữ nguyên nền.
+- Sản phẩm đã đổi ảnh trước bản này hiện lại là đổi được, vì nay có bản nét hơn. Plugin không tự đổi.
+
 ## [0.35.2] – beta
 
 ### Fixed

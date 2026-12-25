@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57) và 0.35.2 (ảnh trùng, mục 15) chủ shop đã đồng ý phát hành · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (tìm lại tệp gốc, mục 13) chủ shop đã đồng ý phát hành · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -159,8 +159,9 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T20 | Tách nền mọi ảnh sản phẩm trên website bằng Canva Pro | Claude Code | ✅ 2026-12-25 | 104 ảnh; plugin nhận ra cả 104 là nền trắng; xem mắt từng ảnh |
 | T21 | Ảnh tách nền trên R2, mẫu `tach`, đủ bộ cho mọi sản phẩm (0.35.0, nhánh `feat/0.35.0-tach-nen`) | Claude Code | ✅ PR #56 | `CutStoreTest`, `DecorPlanTest`, `ComposerTest`, `tests/smoke/decor.php` |
 | T22 | Website chạy 0.35.0: tải 104 ảnh lên kho, đánh dấu ảnh giữ nguyên nền | Claude Code | ✅ 2026-12-25 | 151 tệp ảnh sản phẩm: 119 có ảnh tách nền, 32 giữ nguyên nền, 0 chưa có |
-| T23 | Ảnh trùng chỉ dùng một lần, trang không tự tải lại giữa chừng, nút cất chạy ngay (0.35.1, PR #57; 0.35.2, nhánh `feat/0.35.2-anh-trung`) | Claude Code | ✅ mã | `PictureTest`, `tests/smoke/decor.php`; so 184 ảnh gốc của 37 album thật: 11 tệp trùng ở 9 sản phẩm; thử `admin.js` trên Edge với trang mở chậm 9 giây |
-| T24 | Website chạy 0.35.2: cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ⬜ | |
+| T23 | Ảnh trùng chỉ dùng một lần, trang không tự tải lại giữa chừng, nút cất chạy ngay (0.35.1, PR #57; 0.35.2, PR #58) | Claude Code | ✅ | `PictureTest`, `tests/smoke/decor.php`; so 184 ảnh gốc của 37 album thật: 11 tệp trùng ở 9 sản phẩm; thử `admin.js` trên Edge với trang mở chậm 9 giây |
+| T25 | Tìm lại tệp gốc WordPress đã quên (0.35.3, nhánh `feat/0.35.3-anh-goc`) | Claude Code | ✅ mã | `PictureTest`, `tests/smoke/decor.php` |
+| T24 | Website chạy 0.35.3: cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
@@ -198,6 +199,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-25, Claude Code:** đổi thử Mặt Dây Garnet trên shop thật. Thấy Shopee trả bộ ảnh cũ ngay sau khi nhận bộ mới, và ảnh mới chỉ được xem khi mở tab Ảnh và bài đăng; cả hai sửa trong 0.35.0.
 - **2026-12-25, Claude Code:** kiểm tra kho R2: đủ 360/360 ảnh nhưng chỉ của 18 trên 37 sản phẩm. Viết T21.
 - **2026-12-25, Claude Code:** gộp PR #56, phát hành 0.35.0, cập nhật website, xong T22. Thấy nhiều album có cùng một ảnh hai, ba lần nên dừng lượt cất, viết T23 trước. Chưa ghi gì lên Shopee.
+- **2026-12-25, Claude Code:** website chạy 0.35.2 mà vẫn sót ảnh trùng. Thư viện có 134 ảnh `-scaled` nhưng chỉ 4 ảnh còn `original_image`, trong khi tệp gốc vẫn còn trên máy chủ. Nghĩa là bốn mẫu có cảnh chụp và Nền Trắng lâu nay ghép từ bản đã nén, T17 và T18 chưa đạt như đã ghi. Viết T25.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -237,7 +239,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 
 **Cách làm**
 
-1. `Picture::source()` chọn tệp gốc đã tải lên khi tệp đang dùng chỉ là bản `-scaled` hoặc `-rotated` của nó. Ảnh đã cắt, sửa trong Thư viện thì dùng bản đã sửa. Không đủ bộ nhớ thì dùng bản thu nhỏ.
+1. `Picture::source()` chọn tệp gốc đã tải lên khi tệp đang dùng chỉ là bản `-scaled` hoặc `-rotated` của nó. Ảnh đã cắt, sửa trong Thư viện thì dùng bản đã sửa. Không đủ bộ nhớ thì dùng bản thu nhỏ. Từ 0.35.3, WordPress quên tệp gốc (`original_image` không còn trong meta) thì `Picture::forgotten()` tìm tệp cùng tên cạnh đó, chỉ nhận khi cùng tỷ lệ và không nhỏ hơn. `Picture::found()` nằm trong mã nhận biết ảnh, nên chỉ những ảnh này phải ghép lại.
 2. Khung xuất ở 2000 px, tệp WebP không mất nét. Ảnh sản phẩm chỉ được co một lần, từ tệp gốc vào khung.
 3. `Colours` đổi ảnh Display P3, Adobe RGB về sRGB, vì GD bỏ hồ sơ màu.
 4. `Picture::jpeg()` thử từ mức 98 xuống, lấy mức đầu tiên dưới 2.000.000 byte. Nén bằng ImageMagick (đủ màu 4:4:4 từ mức 90); máy chủ không có thì GD làm, chỉ còn 4:2:0.

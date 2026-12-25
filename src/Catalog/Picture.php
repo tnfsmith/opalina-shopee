@@ -98,7 +98,10 @@ final class Picture {
 	private static function uploaded( int $attachment_id ): string {
 		$used  = (string) get_attached_file( $attachment_id );
 		$first = (string) wp_get_original_image_path( $attachment_id );
-		if ( '' === $first || $first === $used || ! is_readable( $first ) ) {
+		if ( '' === $first || $first === $used ) {
+			$first = self::forgotten( $used );
+		}
+		if ( '' === $first || ! is_readable( $first ) ) {
 			return $used;
 		}
 		if ( '' === $used || ! is_readable( $used ) ) {
@@ -106,6 +109,52 @@ final class Picture {
 		}
 		$name = pathinfo( $first, PATHINFO_FILENAME );
 		return in_array( pathinfo( $used, PATHINFO_FILENAME ), [ $name . '-scaled', $name . '-rotated' ], true ) ? $first : $used; // Đã được cắt, sửa trong Thư viện: tệp gốc là ảnh khác.
+	}
+
+	/**
+	 * The uploaded file WordPress no longer knows of: tools that compress or rebuild pictures drop the note about it, while
+	 * the file still lies next to its smaller copy.
+	 *
+	 * @param string $used The file in use.
+	 * @return string '' = there is none, or the file with that name is another picture.
+	 */
+	private static function forgotten( string $used ): string {
+		$name  = pathinfo( $used, PATHINFO_FILENAME );
+		$first = (string) preg_replace( '/-(?:scaled|rotated)$/D', '', $name );
+		if ( '' === $first || $first === $name || ! is_readable( $used ) ) {
+			return '';
+		}
+		$end = pathinfo( $used, PATHINFO_EXTENSION );
+		foreach ( [ $end, strtoupper( $end ) ] as $ending ) { // WordPress viết thường đuôi của bản thu nhỏ.
+			$path = dirname( $used ) . '/' . $first . '.' . $ending;
+			$old  = is_readable( $path ) ? @getimagesize( $path ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- tệp hỏng thì trả false kèm cảnh báo.
+			$now  = $old ? @getimagesize( $used ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- như trên.
+			if ( ! $old || ! $now ) {
+				continue;
+			}
+			$turn = self::orientation( (string) file_get_contents( $path, false, null, 0, 65536 ), (int) $old[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+			if ( $turn > 4 ) {
+				$old = [ $old[1], $old[0] ];
+			}
+			if ( $old[0] >= $now[0] && $old[1] >= $now[1] && abs( $old[0] * $now[1] / ( $old[1] * $now[0] ) - 1 ) <= self::NEARLY ) {
+				return $path;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * How heavy the uploaded file is when WordPress forgot it and only this plugin found it again.
+	 *
+	 * @return int 0 = nothing was forgotten.
+	 */
+	public static function found( int $attachment_id ): int {
+		$used = (string) get_attached_file( $attachment_id );
+		if ( ! in_array( (string) wp_get_original_image_path( $attachment_id ), [ '', $used ], true ) ) {
+			return 0;
+		}
+		$first = self::forgotten( $used );
+		return '' === $first ? 0 : (int) filesize( $first );
 	}
 
 	/**
