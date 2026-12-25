@@ -184,7 +184,7 @@ final class DecorWatch {
 	 * @param array<string,string>                         $goals Side => style.
 	 */
 	private function row( int $id, array $row, array $about, array $goals, int $shop_id ): void {
-		echo '<tr><td><strong>' . esc_html( $row['products'][0]['name'] ) . '</strong>' . wp_kses_post( ProductLinks::both( $shop_id, (int) $row['item']['id'], self::product_ids( $row ), $row['item']['status'] ) ) . '</td><td>' . count( $row['photos'] ) . ' ảnh<ul class="opl-issues">';
+		echo '<tr><td><strong>' . esc_html( $row['products'][0]['name'] ) . '</strong>' . wp_kses_post( ProductLinks::both( $shop_id, (int) $row['item']['id'], self::product_ids( $row ), $row['item']['status'] ) ) . '</td><td data-label="Ảnh gốc">' . count( $row['photos'] ) . ' ảnh<ul class="opl-issues">';
 		$left = $this->photos( $row );
 		foreach ( $left ? $left : [ [ 'Đã xử lý xong', 'ok' ] ] as [ $text, $tone ] ) {
 			echo '<li>' . wp_kses_post( Html::badge( $row['photos'] ? $text : 'Chưa có ảnh', $row['photos'] ? $tone : 'bad' ) ) . '</li>';
@@ -193,7 +193,7 @@ final class DecorWatch {
 		$edit = '';
 		foreach ( $goals as $side => $style ) {
 			$one = $about[ $side ] ?? null;
-			echo '<td>';
+			echo '<td data-label="' . esc_attr( StyleWatch::SIDES[ $side ] ) . '">';
 			if ( $one ) {
 				[ $label, $tone ] = StyleWatch::STATES[ $one['state'] ];
 				echo wp_kses_post( Html::badge( $label, $tone ) ) . ( '' !== $one['why'] ? '<br><small class="opl-muted">' . esc_html( $one['why'] ) . '</small>' : '' );
@@ -261,8 +261,8 @@ final class DecorWatch {
 		$cuts    = '<a href="' . esc_url( CatalogDecor::url( [ 'part' => 'cuts' ] ) ) . '">Ảnh tách nền</a>';
 		$steps   = [
 			[ 'Thấy ảnh mới', $auto || $on ? $self : $off, 'Khoảng 10 phút sau khi lưu sản phẩm trên website, và quét lại mỗi ngày.' . ( $last ? ' Lần gần nhất ' . Html::date( $last ) . '.' : '' ) ],
-			[ 'AI xem ảnh là gì, viên đá ở đâu', $auto && $ai ? $self : $off, $unread ? '<strong>Còn ' . $unread . ' ảnh chưa xem.</strong>' . ( $auto && $ai ? '' : ' Bật "Tự xử lý ảnh mới" hoặc bấm nút ở ' . $cuts . '.' ) : 'Đã xem hết ảnh.' ],
-			[ 'Canva tách nền ảnh chụp riêng món hàng', $auto && $canva->connected() ? $self : $off, $uncut ? '<strong>Còn ' . $uncut . ' ảnh chưa tách.</strong>' . ( $auto && $canva->connected() ? '' : ' Bật "Tự xử lý ảnh mới" hoặc bấm nút ở ' . $cuts . '.' ) : 'Không còn ảnh nào phải tách.' ],
+			[ 'AI xem ảnh là gì, món hàng nằm ở đâu', $auto && $ai ? $self : $off, $unread ? '<strong>Còn ' . $unread . ' ảnh chưa xem.</strong>' . ( $auto && $ai ? '' : ' Bật "Tự xử lý ảnh mới" hoặc bấm nút ở ' . $cuts . '.' ) : 'Đã xem hết ảnh.' ],
+			[ 'Canva tách nền ảnh chụp riêng món hàng', $auto && $canva->connected() ? $self : $off, $uncut ? '<strong>Còn ' . $uncut . ' ảnh chưa tách.</strong>' . ( $auto && $canva->connected() ? '' : ' Bật "Tự xử lý ảnh mới" hoặc bấm nút ở ' . $cuts . '.' ) : ( $unread ? 'AI xem xong mới biết còn ảnh nào phải tách.' : 'Không còn ảnh nào phải tách.' ) ],
 			[ 'Duyệt ảnh đã tách nền', $waiting ? [ 'Chờ duyệt', 'warn' ] : [ 'Cần bấm nút', 'info' ], $waiting ? '<strong>' . $waiting . ' ảnh đang chờ</strong> ở ' . $cuts . '.' : 'Không có ảnh nào chờ.' ],
 			[ 'Ghép sẵn theo từng mẫu, cất vào kho R2', $sets['styles'] && ( new SetStore() )->ready() ? $self : $off, $sets['styles'] ? 'Đang giữ sẵn ' . $styles . ' trên ' . count( $this->decor->frames->styles() ) . ' mẫu trong Kho mẫu. ' . ( $sets['done'] ? 'Đủ, xong lúc ' . Html::date( $sets['at'] ) . '.' : 'Đang cất thêm ở nền.' ) : 'Chọn mẫu muốn có sẵn ở <a href="' . esc_url( CatalogDecor::url( [ 'part' => 'sets' ] ) ) . '">Kho ảnh R2</a>.' ],
 			[ 'So từng sản phẩm với mẫu đang theo', $on ? $self : $off, $on ? 'Số sản phẩm còn thiếu hiện ở tên tab Trang trí và ở menu.' : 'Chọn mẫu ở <a href="' . esc_url( CatalogDecor::url( [ 'part' => 'watch' ] ) ) . '">Theo dõi mẫu</a>.' ],

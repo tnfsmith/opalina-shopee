@@ -92,7 +92,8 @@
 	.opl-shopee .opl-decor td[colspan] { grid-column: 1 / -1; }
 	.opl-decor .opl-strip { display: block; }
 	.opl-decor .opl-strip .opl-deco, .opl-decor .opl-strip li > img { width: 64px; height: 64px; }
-	.opl-lines, .opl-lines tbody, .opl-lines tr, .opl-lines td, .opl-sets, .opl-sets tbody, .opl-sets tr, .opl-sets td { display: block; }
-	.opl-lines thead, .opl-sets thead { display: none; }
-	.opl-sets td[data-label]::before { content: attr(data-label) ": "; }
+	.opl-lines, .opl-lines tbody, .opl-lines tr, .opl-lines td, .opl-sets, .opl-sets tbody, .opl-sets tr, .opl-sets td, .opl-watch, .opl-watch tbody, .opl-watch tr, .opl-watch td { display: block; }
+	.opl-lines thead, .opl-sets thead, .opl-watch thead { display: none; }
+	.opl-shopee .opl-watch .opl-todo { width: auto; min-width: 0; }
+	.opl-sets td[data-label]::before, .opl-watch td[data-label]::before { content: attr(data-label) ": "; }
 }

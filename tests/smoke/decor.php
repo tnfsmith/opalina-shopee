@@ -871,7 +871,7 @@ opl_smoke_is( [ StyleWatch::OK, StyleWatch::NEW ], [ $state( 2004, 'shopee' ), $
 $open = StyleWatch::open();
 $html = opl_smoke_page( $page, $watch );
 opl_smoke_is( true, $open > 0 && false !== strpos( $html, 'Trang trí (' . $open . ')' ), 'Tên tab ghi số sản phẩm còn thiếu: ' . $open );
-foreach ( [ 'Xem trước rồi đổi', 'Khi có sản phẩm hoặc ảnh mới', 'Chưa theo mẫu', 'Chưa có bài Shopee' ] as $text ) {
+foreach ( [ 'Xem trước rồi đổi', 'Khi có sản phẩm hoặc ảnh mới', 'AI xem xong mới biết còn ảnh nào phải tách', 'Chưa theo mẫu', 'Chưa có bài Shopee' ] as $text ) {
 	opl_smoke_has( $text, $html, 'Trang theo dõi có: ' . $text );
 }
 foreach ( [ 'new', 'old', 'look', 'photos', 'ok' ] as $show ) {
