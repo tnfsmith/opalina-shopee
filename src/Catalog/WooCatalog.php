@@ -102,27 +102,8 @@ final class WooCatalog {
 		if ( ! $product instanceof \WC_Product || ! in_array( $product->get_type(), self::TYPES, true ) ) {
 			return null;
 		}
-		$facts = [];
-		$tiers = [];
-		foreach ( $product->get_attributes() as $attribute ) {
-			if ( ! $attribute instanceof \WC_Product_Attribute ) {
-				continue;
-			}
-			$values = $attribute->is_taxonomy() ? wc_get_product_terms( $product_id, $attribute->get_name(), [ 'fields' => 'names' ] ) : $attribute->get_options();
-			$values = array_values( Text::filled( array_map( 'strval', is_array( $values ) ? $values : [] ) ) );
-			$label  = wc_attribute_label( $attribute->get_name(), $product );
-			if ( $attribute->get_variation() && $product->is_type( 'variable' ) ) {
-				$tiers[ sanitize_title( $attribute->get_name() ) ] = [
-					'name'    => $label,
-					'options' => $values,
-				];
-			} elseif ( $values ) {
-				$facts[] = [
-					'name'   => $label,
-					'values' => $values,
-				];
-			}
-		}
+		[ $facts, $tiers ] = self::attributes( $product );
+
 		$units = [];
 		if ( $product instanceof \WC_Product_Variable ) {
 			foreach ( $product->get_children() as $child_id ) {
@@ -181,6 +162,49 @@ final class WooCatalog {
 			'images'      => self::images( $product ),
 			'videos'      => ShopeeVideo::of_product( $product_id ),
 		];
+	}
+
+	/**
+	 * What the product says of itself, and what a customer can choose.
+	 *
+	 * @return array{0:array<int,array{name:string,values:string[]}>,1:string[]} Facts, and every option of every choice.
+	 */
+	public static function facts( int $product_id ): array {
+		$product = wc_get_product( $product_id );
+		if ( ! $product instanceof \WC_Product ) {
+			return [ [], [] ];
+		}
+		[ $facts, $tiers ] = self::attributes( $product );
+		return [ $facts, array_merge( [], ...array_column( array_values( $tiers ), 'options' ) ) ];
+	}
+
+	/**
+	 * @return array{0:array<int,array{name:string,values:string[]}>,1:array<string,array{name:string,options:string[]}>} Facts, and
+	 *         the attributes that make the variations, by slug.
+	 */
+	private static function attributes( \WC_Product $product ): array {
+		$facts = [];
+		$tiers = [];
+		foreach ( $product->get_attributes() as $attribute ) {
+			if ( ! $attribute instanceof \WC_Product_Attribute ) {
+				continue;
+			}
+			$values = $attribute->is_taxonomy() ? wc_get_product_terms( $product->get_id(), $attribute->get_name(), [ 'fields' => 'names' ] ) : $attribute->get_options();
+			$values = array_values( Text::filled( array_map( 'strval', is_array( $values ) ? $values : [] ) ) );
+			$label  = wc_attribute_label( $attribute->get_name(), $product );
+			if ( $attribute->get_variation() && $product->is_type( 'variable' ) ) {
+				$tiers[ sanitize_title( $attribute->get_name() ) ] = [
+					'name'    => $label,
+					'options' => $values,
+				];
+			} elseif ( $values ) {
+				$facts[] = [
+					'name'   => $label,
+					'values' => $values,
+				];
+			}
+		}
+		return [ $facts, $tiers ];
 	}
 
 	/**

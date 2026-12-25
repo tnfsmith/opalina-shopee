@@ -239,7 +239,8 @@ final class ContentSync {
 		$pairs  = self::pairs( $ids, $web, $looks, $own, $files, $match );
 		$framed = count( self::framed( $pairs, $looks, $own, $files, $match ) );
 		$there  = array_diff( $ids, array_map( 'strval', array_keys( $pairs ) ) );
-		$here   = array_diff( $web, $pairs );
+		$inside = $shopee['inside'] ?? []; // Bộ 9 Ảnh: có ảnh chỉ nằm trong tấm nhiều góc nhìn, và thứ tự là của bộ ảnh.
+		$here   = array_diff( $web, $pairs, $inside );
 		$shown  = $bundle ? [] : array_intersect( $here, array_slice( $web, 0, max( 9, count( $ids ) ) ) ); // Shopee nhận 9 ảnh: ảnh website thêm ở phía sau không tính là thiếu.
 		$order  = array_values( array_intersect( $web, $pairs ) ) === array_values( $pairs );
 		$unread = count( array_keys( array_intersect_key( $looks, array_flip( $there ) ) + array_intersect_key( $own, array_flip( $here ) ), [], true ) );
@@ -249,7 +250,7 @@ final class ContentSync {
 			if ( self::DIFFER === $images && ! $pairs && ! $bundle && ! $unread && count( $ids ) > 1 && count( $web ) > 1 ) {
 				$images = self::ODD;
 			}
-		} elseif ( ! $order && ! $bundle ) {
+		} elseif ( ! $order && ! $bundle && ! $inside ) {
 			$images = self::ORDER;
 		}
 		if ( $shopee['wide'] ) {

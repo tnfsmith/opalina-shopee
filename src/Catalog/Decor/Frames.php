@@ -1,6 +1,6 @@
 <?php
 /**
- * The library of styles: the six that come with the plugin (drawn once, see docs/trang-tri) and the frames the owner
+ * The library of styles: the seven that come with the plugin (drawn once, see docs/trang-tri) and the frames the owner
  * uploaded. A style has one frame for every kind of picture; all sizes in a frame are in units of its w and h.
  *
  * @package OpalinaShopeeSync
@@ -21,17 +21,43 @@ final class Frames {
 	const SHOP  = 'shop';
 	const WIDE  = 'wide';
 
+	/** Các ảnh của mẫu Bộ 9 Ảnh, mỗi ảnh một việc (NineSet). */
+	const VIEW   = 'view';
+	const CLOSE  = 'close';
+	const PAIR   = 'pair';
+	const ANGLES = 'angles';
+	const SPEC   = 'spec';
+	const SIZE   = 'size';
+	const CHAIN  = 'chain';
+	const GIFT   = 'gift';
+	const CARE   = 'care';
+
 	/** Ảnh gốc nằm giữa các ảnh có khung. */
 	const CLEAN = 'clean';
 
 	const KINDS = [
-		self::COVER => 'Ảnh đại diện',
-		self::PHOTO => 'Ảnh chi tiết',
-		self::TRIO  => 'Ảnh ghép ba góc',
-		self::SHOP  => 'Ảnh bìa shop',
-		self::WIDE  => 'Banner',
-		self::CLEAN => 'Ảnh gốc',
+		self::COVER  => 'Ảnh đại diện',
+		self::PHOTO  => 'Ảnh chi tiết',
+		self::TRIO   => 'Ảnh ghép ba góc',
+		self::VIEW   => 'Ảnh thật có lời',
+		self::CLOSE  => 'Cận cảnh',
+		self::PAIR   => 'Hai góc nhìn',
+		self::ANGLES => 'Nhiều góc nhìn',
+		self::SPEC   => 'Thông số',
+		self::SIZE   => 'Bảng size nhẫn',
+		self::CHAIN  => 'Độ dài dây',
+		self::GIFT   => 'Gói quà',
+		self::CARE   => 'Bảo hành, cam kết',
+		self::SHOP   => 'Ảnh bìa shop',
+		self::WIDE   => 'Banner',
+		self::CLEAN  => 'Ảnh gốc',
 	];
+
+	/** Ảnh chỉ bày một tấm ảnh gốc: tấm có khung này là chính tấm đó. Các loại còn lại là ảnh ghép thêm. */
+	const ALONE = [ self::COVER, self::PHOTO, self::VIEW, self::CLOSE ];
+
+	/** Trong mẫu Bộ 9 Ảnh, các loại này dùng ảnh tách nền. Loại còn lại cho thấy ảnh thật. */
+	const ON_WHITE = [ self::COVER, self::PAIR, self::ANGLES, self::SPEC, self::SIZE, self::CHAIN, self::CARE ];
 
 	/** Biểu tượng theo đúng thứ tự trong tệp icons.webp của từng mẫu. */
 	const ICONS = [
@@ -107,7 +133,8 @@ final class Frames {
 
 	/**
 	 * @return array<string,array<string,mixed>> id => name, when, about, banner, kinds; own = attachment of an uploaded frame;
-	 *         like = style whose frames it uses; cut = it shows the products cut out (CutStore).
+	 *         like = style whose frames it uses; cut = it shows the products cut out (CutStore); nine = every picture has its own
+	 *         job (NineSet).
 	 */
 	public function styles(): array {
 		return $this->styles;
@@ -138,6 +165,11 @@ final class Frames {
 		return ! empty( $this->styles[ $style ]['cut'] );
 	}
 
+	/** Has every picture of this style a job of its own (NineSet)? */
+	public function nine( string $style ): bool {
+		return ! empty( $this->styles[ $style ]['nine'] );
+	}
+
 	/** Folder with the files of a style. */
 	public function files( string $style ): string {
 		return (string) ( $this->styles[ $style ]['like'] ?? $style );
@@ -146,7 +178,7 @@ final class Frames {
 	/** File with the frame, transparent where the photos go. */
 	public function overlay( string $style, string $kind ): string {
 		$own = (int) ( $this->styles[ $style ]['own'] ?? 0 );
-		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . $this->files( $style ) . '/' . $kind . '.webp';
+		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . ( $this->kind( $style, $kind )['file'] ?? $this->files( $style ) . '/' . $kind ) . '.webp'; // file = dùng chung hình khung với loại khác.
 	}
 
 	/** Row of icons in the colour of the style. */

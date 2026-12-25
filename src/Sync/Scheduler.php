@@ -17,6 +17,8 @@ use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
+use Opalina\ShopeeSync\Canva\CanvaConfig;
+use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Plugin;
@@ -44,6 +46,7 @@ final class Scheduler {
 	const H_STOCK            = 'opl_shopee_stock_sync';
 	const H_CATALOG          = 'opl_shopee_catalog';
 	const H_SETS             = 'opl_shopee_decor_sets';
+	const H_PHOTOS           = 'opl_shopee_new_photos';
 	const H_ADS              = 'opl_shopee_ads';
 	const H_ADS_BACKFILL     = 'opl_shopee_ads_backfill';
 	const H_ADS_EXTRAS       = 'opl_shopee_ads_extras';
@@ -65,7 +68,7 @@ final class Scheduler {
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
-	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG, self::H_SETS, self::H_ADS_BACKFILL, self::H_ADS_EXTRAS, self::H_ADS_ADVICE ];
+	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG, self::H_SETS, self::H_PHOTOS, self::H_ADS_BACKFILL, self::H_ADS_EXTRAS, self::H_ADS_ADVICE ];
 
 	const LABELS = [
 		self::H_ORDERS           => 'Đơn hàng (cập nhật mới)',
@@ -83,6 +86,7 @@ final class Scheduler {
 		self::H_STOCK            => 'Tồn kho Woo → Shopee',
 		self::H_CATALOG          => 'Ghép 2 sàn (soạn, tạo sản phẩm, đồng bộ ảnh và bài)',
 		self::H_SETS             => 'Kho ảnh trang trí trên R2',
+		self::H_PHOTOS           => 'Ảnh sản phẩm mới (AI nhận ảnh, Canva tách nền)',
 		self::H_ADS              => 'Quảng cáo',
 		self::H_ADS_BACKFILL     => 'Quảng cáo (lịch sử 6 tháng)',
 		self::H_ADS_EXTRAS       => 'Quảng cáo (sự kiện, gợi ý của Shopee)',
@@ -107,6 +111,7 @@ final class Scheduler {
 		'stock'            => self::H_STOCK,
 		'catalog'          => self::H_CATALOG,
 		'decor-sets'       => self::H_SETS,
+		'new-photos'       => self::H_PHOTOS,
 		'ads'              => self::H_ADS,
 		'ads-backfill'     => self::H_ADS_BACKFILL,
 		'ads-extras'       => self::H_ADS_EXTRAS,
@@ -147,6 +152,16 @@ final class Scheduler {
 			);
 		}
 		add_action( 'init', [ $this, 'maybe_ensure_schedules' ], 30 );
+		foreach ( [ 'woocommerce_new_product', 'woocommerce_update_product' ] as $saved ) {
+			add_action( $saved, [ $this, 'photos_later' ] );
+		}
+	}
+
+	/** A product of the website was saved: look for new photos once the owner had time to finish it. */
+	public function photos_later(): void {
+		if ( PhotoJob::wanted() ) {
+			$this->enqueue( self::H_PHOTOS, 10 * MINUTE_IN_SECONDS );
+		}
 	}
 
 	/**
@@ -368,6 +383,7 @@ final class Scheduler {
 	 */
 	private function dispatch( string $hook, int $deadline ): bool {
 		if ( self::H_MAINTENANCE === $hook ) {
+			$this->photos_later();
 			SetJob::restart(); // Mỗi ngày một lần: sản phẩm mới, ảnh vừa đổi cũng được cất vào kho.
 			$this->ensure_schedules();
 			return ( new Maintenance( $this->plugin->settings(), $this->plugin->logger() ) )->run();
@@ -418,6 +434,12 @@ final class Scheduler {
 			case self::H_SETS:
 				$this->pause = SetJob::REST;
 				return ( new SetJob( new DecorRows( $ctx->shop_id, $this->plugin->settings() ) ) )->run( $deadline );
+			case self::H_PHOTOS:
+				if ( function_exists( 'set_time_limit' ) ) {
+					set_time_limit( 300 ); // AI nhìn ảnh có thể mất hơn một phút.
+				}
+				$this->pause = PhotoJob::REST;
+				return ( new PhotoJob( new DecorRows( $ctx->shop_id, $this->plugin->settings() ), new CanvaConfig(), $this->plugin->ai(), $this->plugin->logger() ) )->run( $this->plugin->lock(), $deadline );
 			case self::H_ADS:
 				$ads         = new AdsSync( $ctx, $this->plugin->settings() );
 				$done        = $ads->run( $deadline );

@@ -27,6 +27,9 @@ final class CutStore {
 	/** Dấu "ảnh đã có chữ, giá hoặc khung", ghi tên tệp được đánh dấu. Tách khỏi META vì ảnh như vậy vẫn có thể có bản tách nền. */
 	const WORDS = '_opl_shopee_words';
 
+	/** Bản tách nền Canva vừa làm, chờ người quản trị xem. Bị từ chối thì chỉ còn dấu "no", để không tự gửi lại ảnh đó. */
+	const WAIT = '_opl_shopee_cut_wait';
+
 	const FOLDER = 'tach-nen';
 
 	/** Cạnh dài nhất: lớn hơn thì máy chủ nặng mà ảnh ghép không nét thêm. */
@@ -131,9 +134,6 @@ final class CutStore {
 	 * @throws SyncException When it cannot be used or stored.
 	 */
 	public function put( array $photos, string $bytes ): void {
-		if ( ! $this->r2 ) {
-			throw new SyncException( 'Chưa nối với Cloudflare R2.' );
-		}
 		if ( ! $photos ) {
 			throw new SyncException( 'Tên tệp phải bắt đầu bằng mã ảnh trong Thư viện, ví dụ 1554-mat-day.jpg.' );
 		}
@@ -142,28 +142,127 @@ final class CutStore {
 				throw new SyncException( 'Thư viện không có ảnh nào mã #' . $photo . '.' );
 			}
 		}
-		[ $bytes, $small, $white ] = self::prepare( $bytes );
-		$hash                      = md5( $bytes );
-		$name                      = $photos[0] . '-' . rtrim( substr( (string) preg_replace( '/[^a-z0-9-]/', '', sanitize_title( remove_accents( pathinfo( self::name( $photos[0] ), PATHINFO_FILENAME ) ) ) ), 0, 60 ), '-' ) . '-' . substr( $hash, 0, 8 ) . '.jpg';
-		$this->r2->put( self::FOLDER . '/' . $name, $bytes, 'image/jpeg' );
-		$this->r2->put( self::FOLDER . '/nho/' . $name, $small, 'image/jpeg' );
+		$cut = $this->store( $photos[0], $bytes );
 		foreach ( $photos as $photo ) {
-			update_post_meta(
-				$photo,
-				self::META,
-				[
-					'of'    => self::name( $photo ),
-					'in'    => $this->bucket,
-					'path'  => self::FOLDER . '/' . $name,
-					'small' => self::FOLDER . '/nho/' . $name,
-					'hash'  => $hash,
-					'bytes' => strlen( $bytes ),
-					'white' => $white,
-					'at'    => time(),
-				]
-			);
+			update_post_meta( $photo, self::META, [ 'of' => self::name( $photo ) ] + $cut );
+			delete_post_meta( $photo, self::WAIT );
 		}
 	}
+
+	/**
+	 * @return array{in:string,path:string,small:string,hash:string,bytes:int,white:array<int,float|int>,at:int}
+	 * @throws SyncException When it cannot be used or stored.
+	 */
+	private function store( int $photo, string $bytes ): array {
+		if ( ! $this->r2 ) {
+			throw new SyncException( 'Chưa nối với Cloudflare R2.' );
+		}
+		[ $bytes, $small, $white ] = self::prepare( $bytes );
+		$hash                      = md5( $bytes );
+		$name                      = $photo . '-' . rtrim( substr( (string) preg_replace( '/[^a-z0-9-]/', '', sanitize_title( remove_accents( pathinfo( self::name( $photo ), PATHINFO_FILENAME ) ) ) ), 0, 60 ), '-' ) . '-' . substr( $hash, 0, 8 ) . '.jpg';
+		$this->r2->put( self::FOLDER . '/' . $name, $bytes, 'image/jpeg' );
+		$this->r2->put( self::FOLDER . '/nho/' . $name, $small, 'image/jpeg' );
+		return [
+			'in'    => $this->bucket,
+			'path'  => self::FOLDER . '/' . $name,
+			'small' => self::FOLDER . '/nho/' . $name,
+			'hash'  => $hash,
+			'bytes' => strlen( $bytes ),
+			'white' => $white,
+			'at'    => time(),
+		];
+	}
+
+	/* ---------- Chờ duyệt ---------- */
+
+	/**
+	 * Keep a cut-out somebody has to look at first.
+	 *
+	 * @param string $bytes JPG on white, or PNG or WebP with a transparent background.
+	 * @throws SyncException When it cannot be used or stored.
+	 */
+	public function wait( int $photo, string $bytes ): void {
+		update_post_meta( $photo, self::WAIT, [ 'of' => self::name( $photo ) ] + $this->store( $photo, $bytes ) );
+	}
+
+	/**
+	 * @return array<string,mixed> The cut-out that waits, or only "no" when the last one was refused. [] = nothing.
+	 */
+	public function waiting( int $photo ): array {
+		$saved = get_post_meta( $photo, self::WAIT, true );
+		return is_array( $saved ) && ( $saved['of'] ?? '' ) === self::name( $photo ) && ( ! empty( $saved['no'] ) || ( $saved['in'] ?? '' ) === $this->bucket ) ? $saved : [];
+	}
+
+	/**
+	 * The owner looked at what waits.
+	 *
+	 * @param int[] $photos Attachments.
+	 * @param bool  $good   Use it from now on.
+	 * @return int How many there were.
+	 */
+	public function decide( array $photos, bool $good ): int {
+		$done = 0;
+		foreach ( $photos as $photo ) {
+			$wait = $this->waiting( $photo );
+			if ( ! isset( $wait['path'] ) ) {
+				continue;
+			}
+			if ( $good ) {
+				update_post_meta( $photo, self::META, $wait );
+				delete_post_meta( $photo, self::WAIT );
+			} else {
+				self::refuse( $photo );
+			}
+			++$done;
+		}
+		return $done;
+	}
+
+	/** Do not cut this photo out again by itself. */
+	public static function refuse( int $photo ): void {
+		update_post_meta(
+			$photo,
+			self::WAIT,
+			[
+				'of' => self::name( $photo ),
+				'no' => 1,
+			]
+		);
+	}
+
+	/** Address of a cut-out that waits, for the owner's browser. */
+	public function waiting_link( int $photo, bool $small ): string {
+		$wait = $this->waiting( $photo );
+		return isset( $wait['path'] ) && $this->r2 ? $this->r2->link( $small ? $wait['small'] : $wait['path'] ) : '';
+	}
+
+	/**
+	 * The photo itself as a plain JPG: upright, in ordinary colours, not larger than this. Made of the best file there is.
+	 *
+	 * @param int $most Longest side.
+	 * @throws SyncException When it cannot be read.
+	 */
+	public static function sheet( int $photo, int $most ): string {
+		$path  = Picture::source( $photo );
+		$bytes = '' !== $path && is_readable( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+		$info  = Picture::info( $bytes );
+		if ( ! $info || ! in_array( (int) $info[2], Picture::READABLE, true ) ) {
+			throw new SyncException( 'Không đọc được tệp của ảnh #' . $photo . '.' );
+		}
+		wp_raise_memory_limit( 'image' );
+		$turn = Picture::orientation( $bytes, (int) $info[2] );
+		Picture::need_memory( Picture::weight( $info, $turn ) + $most ** 2 );
+		$picture = Picture::read( $bytes, $turn );
+		if ( ! $picture ) {
+			throw new SyncException( 'Không đọc được tệp của ảnh #' . $photo . '.' );
+		}
+		$canvas = self::scaled( $picture, $most );
+		unset( $picture );
+		Colours::fix( $canvas, Colours::of( $bytes ) );
+		return Picture::jpeg( $canvas );
+	}
+
+	/* ---------- Ảnh đang dùng ---------- */
 
 	/**
 	 * Check a cut-out and bring it into shape: a JPG on white, not too large, not too heavy.

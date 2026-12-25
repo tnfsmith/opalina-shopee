@@ -97,7 +97,7 @@ final class DecorStore {
 	 *
 	 * @param array<int|string,array<string,mixed>> $rows Each with shopee (ContentSync::shopee()) and products (WooCatalog::content()).
 	 * @return array{0:array<int|string,array<string,mixed>>,1:array<string,int[]>} The rows, where both sides have decor (id =>
-	 *         made()) and extras, and shopee has copies (id => file, only pictures without a frame); and ShopeeMedia::files().
+	 *         made()) and extras, and shopee has copies (id => file, only pictures without a frame) and inside; and ShopeeMedia::files().
 	 */
 	public static function recognise( array $rows ): array {
 		$images = [];
@@ -109,23 +109,26 @@ final class DecorStore {
 		$files            = ShopeeMedia::files( $images );
 		[ $there, $here ] = self::made( $images, $own );
 		$copies           = [];
-		foreach ( $here as $id => $made ) {
-			if ( Frames::TRIO !== $made['kind'] ) {
-				$copies[ $made['sources'][0] ][] = (int) $id;
+		foreach ( $rows as $row ) {
+			foreach ( $row['products'] as $product ) {
+				foreach ( array_filter( DecorPlan::stands( $here, $product['images'] ) ) as $id => $photo ) {
+					$copies[ $photo ][ $id ] = (int) $id;
+				}
 			}
 		}
 		foreach ( $rows as &$row ) {
 			$ids                     = array_map( 'strval', array_column( $row['shopee']['images'], 'image' ) );
 			$row['shopee']['copies'] = [];
+			$stands                  = DecorPlan::stands( $there, $ids );
 			foreach ( $ids as $image ) {
 				$known = $files[ $image ] ?? [];
 				if ( isset( $there[ $image ] ) ) {
-					$known = Frames::TRIO === $there[ $image ]['kind'] ? [] : [ $there[ $image ]['sources'][0] ];
+					$known = array_filter( [ $stands[ $image ] ] );
 				} elseif ( $known ) {
 					$row['shopee']['copies'][ $image ] = $known[0];
 				}
 				foreach ( $known as $id ) {
-					$known = array_merge( $known, $copies[ $id ] ?? [] );
+					$known = array_merge( $known, array_values( $copies[ $id ] ?? [] ) );
 				}
 				if ( $known ) {
 					$files[ $image ] = array_values( array_unique( $known ) );
@@ -133,6 +136,7 @@ final class DecorStore {
 			}
 			$row['shopee']['decor']  = array_intersect_key( $there, array_flip( $ids ) );
 			$row['shopee']['extras'] = DecorPlan::extras( $there, $ids, $files );
+			$row['shopee']['inside'] = DecorPlan::inside( $row['shopee']['decor'] );
 			foreach ( $row['products'] as &$product ) {
 				$self = [];
 				foreach ( $product['images'] as $id ) {

@@ -22,11 +22,20 @@ final class SetStore {
 
 	/** Tên tệp trong kho theo loại ảnh. */
 	const NAMES = [
-		Frames::COVER => 'dai-dien',
-		Frames::PHOTO => 'khung-mong',
-		Frames::TRIO  => 'ghep-ba-goc',
-		Frames::SHOP  => 'bia-shop',
-		Frames::WIDE  => 'banner',
+		Frames::COVER  => 'dai-dien',
+		Frames::PHOTO  => 'khung-mong',
+		Frames::TRIO   => 'ghep-ba-goc',
+		Frames::VIEW   => 'hinh-that',
+		Frames::CLOSE  => 'can-canh',
+		Frames::PAIR   => 'hai-goc',
+		Frames::ANGLES => 'nhieu-goc',
+		Frames::SPEC   => 'thong-so',
+		Frames::SIZE   => 'bang-size',
+		Frames::CHAIN  => 'do-dai-day',
+		Frames::GIFT   => 'goi-qua',
+		Frames::CARE   => 'bao-hanh',
+		Frames::SHOP   => 'bia-shop',
+		Frames::WIDE   => 'banner',
 	];
 
 	/** @var bool R2 did not answer: do not wait for it again and again while one page or job runs. */

@@ -374,12 +374,12 @@ final class AiConfig {
 	/**
 	 * @throws SyncException When the connection is not set up.
 	 */
-	public function client(): AiClient {
+	public function client( ?string $reasoning = null ): AiClient {
 		$key = $this->key();
 		if ( '' === $key && ! $this->in_lan() ) {
 			throw new SyncException( 'Chưa có khóa AI. Vào Shopee Sync → Cấu hình AI để nhập.' );
 		}
-		return new AiClient( $this->url(), $key, $this->model(), null, $this->in_lan(), self::budget( $this->model(), $this->context(), $this->reasoning() ) );
+		return new AiClient( $this->url(), $key, $this->model(), null, $this->in_lan(), self::budget( $this->model(), $this->context(), $reasoning ?? $this->reasoning() ) );
 	}
 
 	/**
