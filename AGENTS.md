@@ -28,7 +28,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.35.3: tìm lại tệp gốc WordPress đã quên, ảnh trang trí nét hơn | Đã gộp, PR #59 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 13 |
 | 0.35.4: ảnh đã có chữ, giá hoặc khung thì không lồng thêm khung | Đã gộp, PR #60 | Đã phát hành, website đã chạy, kho đủ sáu mẫu | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
 | 0.35.5: một ảnh tách nền chỉ hiện một lần trong mỗi sản phẩm | Đã gộp, PR #61 | Đã phát hành, website đã chạy | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 15 |
-| 0.36.0: Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro để tách nền | Đã gộp, PR #62 | Đã phát hành. Chưa thử với Canva thật, chờ chủ shop tạo ứng dụng Canva. Chưa đổi ảnh sản phẩm nào sang mẫu này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 16 |
+| 0.36.0: Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro để tách nền | Đã gộp, PR #62 | Đã phát hành, website đã chạy. AI thật nhận đúng ảnh. Đã đổi Nhẫn Moissanite Trắng 7 Li (Shopee 57313320395, website #1524) sang mẫu này trên cả hai sàn ngày 2026-12-25. Chưa thử với Canva thật, chờ chủ shop tạo ứng dụng Canva | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 16 |
 
 Bản mới nhất đã phát hành: 0.36.0.
 

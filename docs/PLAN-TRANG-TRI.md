@@ -218,6 +218,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-25, Claude Code:** kiểm tra kho R2: đủ 360/360 ảnh nhưng chỉ của 18 trên 37 sản phẩm. Viết T21.
 - **2026-12-25, Claude Code:** gộp PR #56, phát hành 0.35.0, cập nhật website, xong T22. Thấy nhiều album có cùng một ảnh hai, ba lần nên dừng lượt cất, viết T23 trước. Chưa ghi gì lên Shopee.
 - **2026-12-25, Claude Code:** website chạy 0.35.2 mà vẫn sót ảnh trùng. Thư viện có 134 ảnh `-scaled` nhưng chỉ 4 ảnh còn `original_image`, trong khi tệp gốc vẫn còn trên máy chủ. Nghĩa là bốn mẫu có cảnh chụp và Nền Trắng lâu nay ghép từ bản đã nén, T17 và T18 chưa đạt như đã ghi. Viết T25.
+- **2026-12-25, Claude Code:** website lên 0.36.0. Nhờ AI thật xem 5 ảnh của Nhẫn Moissanite Trắng 7 Li: nhận đúng cả 5. Đổi món này sang Bộ 9 Ảnh trên Shopee và website, tải ảnh hai bên về xem lại, đủ 9 ảnh và đúng thứ tự. Khôi phục được ở Shopee Sync → Ghép 2 sàn → tab Bản nháp. Thấy hai việc nhỏ, để dành cho bản sau: plugin Imagify trên website nén thêm ảnh trang trí (ảnh 2 từ 329 KB còn 64 KB), và hàng Website ở tab Ảnh và bài đăng không bày ảnh thiết kế (cận cảnh, thông số, size, bảo hành) dù bài có đủ.
+- **2026-12-25, chủ shop:** ảnh gói quà giữ cả hai túi, vì túi đỏ đặt trong giỏ Opalina lớn. Sản phẩm Moissanite luôn kèm sẵn GRA, câu "cung cấp khi yêu cầu" chỉ dùng cho đá quý và ngọc trai. Đã sửa 8 bài trên website; nội dung cũ giữ trong meta `opl_desc_backup_20261225`.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -250,7 +252,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 
 | Điều | Số đo |
 |---|---|
-| Shopee làm gì với ảnh nhận được | Thu về tối đa 1024 px. Giữ nguyên mức nén và độ màu của tệp gửi lên: tệp gửi ở mức 99, đủ màu thì ảnh hiển thị cũng vậy |
+| Shopee làm gì với ảnh nhận được | Thu về tối đa 1024 px. Giữ nguyên mức nén và độ màu của tệp gửi lên: tệp gửi ở mức 99, đủ màu thì ảnh hiển thị cũng vậy. Đó là ảnh đăng ở Kênh Người Bán; ảnh gửi qua API thì Shopee nén lại ở mức 90, giữ đủ màu (đo lại 2026-12-25) |
 | Ảnh trên website | 60 trên 64 ảnh đang dùng là bản `-scaled` của WordPress, 1707 × 2560, có bản đã nén tới mức 69. Tệp gốc còn đủ, khoảng 3500 × 5260, mức 99 |
 | Ảnh plugin 0.32.0 ghép ra | 1500 × 1500, mức 90, còn nửa độ màu (4:2:0), khoảng 0,2 MB |
 | Ảnh 0.33.0 ghép thử tại máy | 2000 × 2000, mức 98, 0,8–1,1 MB khi nén bằng GD. Đủ màu thì nặng thêm khoảng một phần ba |
@@ -352,7 +354,7 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 | Mã Thư viện | Là gì | Dùng cho |
 |---|---|---|
 | 3251, 3252, 3253 | Lắc bướm, cỏ bốn lá đen, cỏ bốn lá trắng, đeo thật | 3233, 3180, 3239. Trùng ảnh 3229, 3178, 3237 đã có |
-| 3254 | Dây chuyền nhánh cây ngọc trai vàng, đeo thật | Sản phẩm mới Mặt Dây Cành Lá Ngọc Trai Biển, chờ chủ shop xác nhận |
+| 3254 | Dây chuyền nhánh cây ngọc trai vàng, đeo thật | Sản phẩm mới Mặt Dây Cành Lá Ngọc Trai Biển 8 Li, chủ shop xác nhận 2026-12-25. Chưa gắn vào bài |
 | 3255 | Mặt dây vỏ ốc, đeo thật | 3223, đang thiếu ảnh đeo |
 | 3259 | Nhẫn Citrine, đeo thật | 1521 |
 | 3256, 3264, 3265 | Nhẫn trái tim trắng: đeo thật, chụp riêng, trong hộp | Chưa có trên website |
