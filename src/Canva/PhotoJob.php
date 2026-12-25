@@ -25,14 +25,15 @@ final class PhotoJob {
 
 	const OPTION = 'opl_shopee_photo_job';
 
-	/** Giây nghỉ giữa hai lượt. */
-	const REST = 30;
+	/** Giây nghỉ giữa hai lượt. Mỗi lượt tách một ảnh, nên luôn dưới mức 20 ảnh mỗi phút của Canva. Không đặt mức mỗi ngày: hết lượt AI trong tháng thì Canva tự báo. */
+	const REST = 10;
 
-	/** Mỗi ngày tách nhiều nhất ngần này ảnh, để không dùng hết lượt AI của Canva trong một lần thêm hàng loạt. */
-	const CUTS_A_DAY = 20;
+	/** Canva hoặc AI đang bận thì nghỉ ngần này giây rồi thử lại, bận quá số lần này thì để mai. */
+	const BUSY_REST  = 300;
+	const BUSY_TIMES = 6;
 
-	/** Mỗi ngày hỏi AI nhiều nhất ngần này lần. */
-	const ASKS_A_DAY = 20;
+	/** Mỗi ngày hỏi AI nhiều nhất ngần này lần, mỗi lần tới PhotoReader::AT_ONCE ảnh. */
+	const ASKS_A_DAY = 200;
 
 	/** @var DecorRows */
 	private $decor;
@@ -46,6 +47,9 @@ final class PhotoJob {
 	/** @var Logger */
 	private $logger;
 
+	/** @var int */
+	private $pause = self::REST;
+
 	public function __construct( DecorRows $decor, CanvaConfig $canva, AiConfig $ai, Logger $logger ) {
 		$this->decor  = $decor;
 		$this->canva  = $canva;
@@ -58,23 +62,55 @@ final class PhotoJob {
 		return ( new CanvaConfig() )->auto();
 	}
 
+	/** Seconds to wait before the next run. */
+	public function pause(): int {
+		return $this->pause;
+	}
+
 	/**
-	 * @return array{day:string,cuts:int,asks:int,stop:int} What was done today; stop = something refused, not again today.
+	 * @return array{day:string,cuts:int,asks:int,stop:int,busy:int,why:string} What was done today; stop = something refused, not
+	 *         again today; busy = how often the other side was too busy; why = what it said last.
 	 */
 	public static function today(): array {
 		$saved = get_option( self::OPTION, [] );
 		$day   = wp_date( 'Y-m-d' );
-		return is_array( $saved ) && ( $saved['day'] ?? '' ) === $day ? $saved : [
+		return ( is_array( $saved ) && ( $saved['day'] ?? '' ) === $day ? $saved : [] ) + [
 			'day'  => $day,
 			'cuts' => 0,
 			'asks' => 0,
 			'stop' => 0,
+			'busy' => 0,
+			'why'  => '',
 		];
 	}
 
 	/** The owner changed something: try again today. */
 	public static function again(): void {
-		update_option( self::OPTION, [ 'stop' => 0 ] + self::today(), false );
+		update_option(
+			self::OPTION,
+			[
+				'stop' => 0,
+				'busy' => 0,
+				'why'  => '',
+			] + self::today(),
+			false
+		);
+	}
+
+	/**
+	 * It works, so what was refused before no longer counts.
+	 *
+	 * @param array<string,mixed> $today today().
+	 */
+	private static function went( array $today ): void {
+		update_option(
+			self::OPTION,
+			[
+				'busy' => 0,
+				'why'  => '',
+			] + $today,
+			false
+		);
 	}
 
 	/**
@@ -139,20 +175,27 @@ final class PhotoJob {
 				foreach ( array_diff( $photos, array_keys( $told ) ) as $photo ) {
 					PhotoRole::learn( $photo, PhotoRole::OTHER, null ); // AI bỏ sót thì thôi, không hỏi mãi một ảnh.
 				}
+				self::went( $today );
 				return false;
 			}
-			$uncut = $this->canva->connected() && $this->decor->cuts->ready() && $today['cuts'] < self::CUTS_A_DAY ? self::uncut( $this->decor, $rows ) : [];
+			$uncut = $this->canva->connected() && $this->decor->cuts->ready() ? self::uncut( $this->decor, $rows ) : [];
 			if ( ! $uncut ) {
 				return true;
 			}
 			if ( $this->cut( $lock, $uncut[0], $deadline ) ) {
 				++$today['cuts'];
-				update_option( self::OPTION, $today, false );
+				self::went( $today );
 			}
 			return false;
 		} catch ( SyncException $e ) {
-			$today['stop'] = 1;
+			$today['busy'] += $e->is_retryable() ? 1 : 0;
+			$today['stop']  = $e->is_retryable() && $today['busy'] < self::BUSY_TIMES ? 0 : 1;
+			$today['why']   = $e->getMessage();
 			update_option( self::OPTION, $today, false );
+			if ( ! $today['stop'] ) {
+				$this->pause = self::BUSY_REST;
+				return false;
+			}
 			$this->logger->warning( 'catalog', 'Chưa xử lý xong ảnh mới, mai thử lại: ' . $e->getMessage() );
 			return true;
 		}

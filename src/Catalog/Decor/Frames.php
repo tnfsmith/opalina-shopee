@@ -155,9 +155,24 @@ final class Frames {
 		return $this->styles[ $style ]['kinds'][ $kind ] ?? null;
 	}
 
-	/** Changes when the drawing does, so that pictures made with the old one are not taken for the new one. */
-	public function version( string $style ): string {
-		return isset( $this->styles[ $style ]['own'] ) ? 'f' . $this->styles[ $style ]['own'] : 'v' . self::file()['v'];
+	/**
+	 * Changes when the drawing does, so that pictures made with the old one are not taken for the new one. A kind drawn again
+	 * alone has a number of its own: the others stay as they are.
+	 */
+	public function version( string $style, string $kind = '' ): string {
+		$own = (string) ( $this->styles[ $style ]['kinds'][ $kind ]['v'] ?? '' );
+		return isset( $this->styles[ $style ]['own'] ) ? 'f' . $this->styles[ $style ]['own'] : 'v' . self::file()['v'] . ( '' !== $own ? '.' . $own : '' );
+	}
+
+	/** All these numbers together: another drawing somewhere means that the bucket has to be looked through again. */
+	public static function drawn(): string {
+		$out = 'v' . self::file()['v'];
+		foreach ( self::file()['styles'] as $id => $style ) {
+			foreach ( array_column( $style['kinds'], 'v' ) as $own ) {
+				$out .= ' ' . $id . $own;
+			}
+		}
+		return $out;
 	}
 
 	/** Does this style show the products cut out of their photos? */

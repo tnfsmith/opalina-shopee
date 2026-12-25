@@ -204,7 +204,10 @@ final class DecorCuts {
 			$today = PhotoJob::today();
 			Html::form_start( 'opl_shopee_decor_canva' );
 			echo '<p><label><input type="checkbox" name="auto" value="1"' . checked( $this->canva->auto(), true, false ) . '> <strong>Tự xử lý ảnh mới:</strong> thêm sản phẩm trên website xong thì AI xem ảnh, Canva tách nền ảnh chụp riêng món hàng, kết quả nằm ở nhóm Chờ duyệt.</label> <button type="submit" class="button" name="go" value="auto">Lưu</button></p>';
-			echo '<p class="opl-muted">Tối đa ' . (int) PhotoJob::CUTS_A_DAY . ' ảnh mỗi ngày, hôm nay đã tự tách ' . (int) $today['cuts'] . ' ảnh. Không ảnh nào tự lên Shopee hay website.</p>';
+			echo '<p class="opl-muted">Không giới hạn số ảnh mỗi ngày, chỉ dừng khi Canva báo hết lượt AI của tháng. Hôm nay đã tự tách ' . (int) $today['cuts'] . ' ảnh. Không ảnh nào tự lên Shopee hay website.</p>';
+			if ( '' !== $today['why'] ) {
+				echo '<p class="opl-bad">' . esc_html( ( $today['stop'] ? 'Hôm nay đã dừng, mai tự chạy tiếp. ' : 'Đang chờ vài phút rồi thử lại. ' ) . $today['why'] ) . '</p>';
+			}
 			echo '<p>Nối từ ' . esc_html( Html::date( $this->canva->connected_at() ) ) . '. <button type="submit" class="button" name="go" value="forget" onclick="return confirm(\'Ngắt kết nối Canva? Ảnh đã tách nền vẫn còn.\');">Ngắt kết nối</button></p></form></details>';
 			return;
 		}

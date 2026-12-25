@@ -37,7 +37,7 @@ final class SetJob {
 	public static function state(): array {
 		$saved = get_option( self::OPTION, [] );
 		$saved = is_array( $saved ) ? $saved : [];
-		$same  = Composer::MADE === (int) ( $saved['made'] ?? 1 ); // Bản mới ghép ảnh khác đi thì cả kho phải làm lại.
+		$same  = self::made() === (string) ( $saved['made'] ?? '' ); // Bản mới ghép hoặc vẽ khác đi thì xem lại cả kho. Ảnh nào không đổi vẫn giữ nguyên.
 		return [
 			'styles' => array_values( array_filter( (array) ( $saved['styles'] ?? [] ), 'is_string' ) ),
 			'done'   => $same && ! empty( $saved['done'] ),
@@ -64,11 +64,16 @@ final class SetJob {
 		return $state['styles'] && ! $state['done'];
 	}
 
+	/** How the pictures are made in this version of the plugin. */
+	private static function made(): string {
+		return Composer::MADE . ' ' . Frames::drawn();
+	}
+
 	/**
 	 * @param array<string,mixed> $state state().
 	 */
 	private static function save( array $state ): void {
-		update_option( self::OPTION, [ 'made' => Composer::MADE ] + $state, false );
+		update_option( self::OPTION, [ 'made' => self::made() ] + $state, false );
 	}
 
 	/**

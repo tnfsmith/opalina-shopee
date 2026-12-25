@@ -172,10 +172,13 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T26 | Ảnh đã có chữ, giá hoặc khung: không lồng khung (0.35.4, nhánh `feat/0.35.4-anh-co-chu`) | Claude Code | ✅ PR #60 | `ComposerTest`, `tests/smoke/decor.php`; ghép thử ảnh thật của Dây Chuyền Đính Bướm bằng năm mẫu |
 | T27 | Website chạy 0.35.4: đánh dấu ảnh có chữ của sáu sản phẩm, xem lại từng sản phẩm | Claude Code | ✅ 2026-12-25 | 13 ảnh có dấu; không sản phẩm nào còn lấy tấm có chữ làm ảnh đại diện |
 | T28 | Mỗi ảnh tách nền chỉ hiện một lần trong một sản phẩm (0.35.5, nhánh `fix/anh-tach-nen-trung`) | Claude Code | ✅ PR #61 | `tests/smoke/decor.php`; quét mọi sản phẩm trên website: chỉ hai sản phẩm bị lặp |
-| T29 | Mẫu Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro (0.36.0, nhánh `feat/0.36.0-bo-9-anh`) | Claude Code | ✅ PR #62 | `NineSetTest`, `PhotoReaderTest`, `CanvaTest`, `tests/smoke/decor.php` với AI giả và Canva giả; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin. **Chưa thử với Canva thật** |
+| T29 | Mẫu Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro (0.36.0, nhánh `feat/0.36.0-bo-9-anh`) | Claude Code | ✅ PR #62 | `NineSetTest`, `PhotoReaderTest`, `CanvaTest`, `tests/smoke/decor.php` với AI giả và Canva giả; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin. Canva thật chạy đủ vòng trên website 2026-12-25 |
 | T30 | Ảnh gói quà dựng 3D theo bao bì thật | Claude Code | ✅ PR #62 | Xem mắt ở 2000 × 2000 |
-| T31 | Tạo ứng dụng Canva, dán khóa vào plugin | Chủ shop | ⬜ sau khi website chạy 0.36.0 | |
+| T31 | Tạo ứng dụng Canva, dán khóa vào plugin | Chủ shop | ✅ 2026-12-25 | Đọc trang Ảnh tách nền: đã nối |
 | T32 | Đưa 19 ảnh chủ shop gửi vào Thư viện website và kho R2 | Claude Code | ✅ 2026-12-25 | Thư viện 3251–3269; nhật ký website báo đã cất ảnh tách nền 1485 (bản sạch hơn), 3260, 3264, 3266 |
+| T33 | Sửa câu GRA trong 11 bài Moissanite trên Shopee | Claude Code | ✅ 2026-12-25 17:12 | Đọc lại 11 bản nháp: đã ghi mô tả, không lỗi, còn nút khôi phục |
+| T34 | Ảnh gói quà mới, bỏ mức 20 ảnh mỗi ngày, Imagify chừa ảnh trang trí, hàng Website hiện đủ ảnh (0.37.0, nhánh `feat/0.37.0-goi-qua-ngoc-trai`) | Claude Code | ✅ PR #63 | `CanvaTest`, `NineSetTest`, `DecorPlanTest`, `tests/smoke/decor.php`; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin, xem ở 2000 × 2000 |
+| T35 | Đổi lại ảnh của nhẫn #1524 để dùng ảnh gói quà mới | Claude Code | 🔵 chủ shop đồng ý 2026-12-25, chờ website chạy 0.37.0 | |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
@@ -200,6 +203,9 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-25 | Làm 0.36.0, ghép thử Nhẫn Moissanite Trắng. Có ảnh người thật đeo thì dùng, không bắt mẫu nào cũng phải có. Không cứng nhắc theo quy định ảnh của Mall, chủ shop tự chịu trách nhiệm. Chỉ dùng plugin, Canva Pro, LLM đang có | Chủ shop |
 | 2026-12-25 | Ảnh gói quà phải có đủ hộp đựng, bố trí sang trọng, giỏ xách không bị nhăn | Chủ shop |
 | 2026-12-25 | Duyệt PR #62 và phát hành 0.36.0 | Chủ shop |
+| 2026-12-25 | Ghi 11 mô tả Moissanite đã sửa câu GRA lên Shopee | Chủ shop |
+| 2026-12-25 | Bỏ mức 20 ảnh mỗi ngày của Canva, tăng tới mức Canva cho phép. Ảnh gói quà dùng ảnh thật hộp mở có nhẫn ngọc trai, to và rõ, bỏ nền và viền thừa | Chủ shop |
+| 2026-12-25 | Duyệt PR #63, phát hành 0.37.0, cập nhật website, đổi lại ảnh nhẫn #1524 trên hai sàn | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -218,6 +224,10 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-25, Claude Code:** kiểm tra kho R2: đủ 360/360 ảnh nhưng chỉ của 18 trên 37 sản phẩm. Viết T21.
 - **2026-12-25, Claude Code:** gộp PR #56, phát hành 0.35.0, cập nhật website, xong T22. Thấy nhiều album có cùng một ảnh hai, ba lần nên dừng lượt cất, viết T23 trước. Chưa ghi gì lên Shopee.
 - **2026-12-25, Claude Code:** website chạy 0.35.2 mà vẫn sót ảnh trùng. Thư viện có 134 ảnh `-scaled` nhưng chỉ 4 ảnh còn `original_image`, trong khi tệp gốc vẫn còn trên máy chủ. Nghĩa là bốn mẫu có cảnh chụp và Nền Trắng lâu nay ghép từ bản đã nén, T17 và T18 chưa đạt như đã ghi. Viết T25.
+- **2026-12-25, Claude Code:** website lên 0.36.0. Nhờ AI thật xem 5 ảnh của Nhẫn Moissanite Trắng 7 Li: nhận đúng cả 5. Đổi món này sang Bộ 9 Ảnh trên Shopee và website, tải ảnh hai bên về xem lại, đủ 9 ảnh và đúng thứ tự. Khôi phục được ở Shopee Sync → Ghép 2 sàn → tab Bản nháp. Thấy hai việc nhỏ, để dành cho bản sau: plugin Imagify trên website nén thêm ảnh trang trí (ảnh 2 từ 329 KB còn 64 KB), và hàng Website ở tab Ảnh và bài đăng không bày ảnh thiết kế (cận cảnh, thông số, size, bảo hành) dù bài có đủ.
+- **2026-12-25, chủ shop:** ảnh gói quà giữ cả hai túi, vì túi đỏ đặt trong giỏ Opalina lớn. Sản phẩm Moissanite luôn kèm sẵn GRA, câu "cung cấp khi yêu cầu" chỉ dùng cho đá quý và ngọc trai. Đã sửa 8 bài trên website; nội dung cũ giữ trong meta `opl_desc_backup_20261225`.
+- **2026-12-25, Claude Code:** chủ shop đã nối Canva và bật Tự xử lý ảnh mới. Thử 3 ảnh của sản phẩm #3248: ảnh 3244 và 3245 tách xong, cất vào R2, chờ duyệt; áp phích 3246 bị Canva từ chối và plugin báo đúng lý do. Duyệt 3245, chép về Thư viện thành 3288. Ảnh người đeo 3244 giữ nguyên nền, 3246 đánh dấu ảnh có chữ. Kho đủ 1.435 trên 1.435 ảnh. Đọc 11 bài Moissanite trên Shopee: cả 11 còn câu GRA "cung cấp theo yêu cầu", đã soạn sẵn câu sửa trong tab Bản nháp, chưa ghi lên Shopee.
+- **2026-12-25, Claude Code:** ghi 11 mô tả Moissanite lên Shopee, cả 11 xong, khôi phục được. Viết 0.37.0 (T34), chủ shop duyệt, gộp PR #63 và phát hành.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -250,7 +260,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 
 | Điều | Số đo |
 |---|---|
-| Shopee làm gì với ảnh nhận được | Thu về tối đa 1024 px. Giữ nguyên mức nén và độ màu của tệp gửi lên: tệp gửi ở mức 99, đủ màu thì ảnh hiển thị cũng vậy |
+| Shopee làm gì với ảnh nhận được | Thu về tối đa 1024 px. Giữ nguyên mức nén và độ màu của tệp gửi lên: tệp gửi ở mức 99, đủ màu thì ảnh hiển thị cũng vậy. Đó là ảnh đăng ở Kênh Người Bán; ảnh gửi qua API thì Shopee nén lại ở mức 90, giữ đủ màu (đo lại 2026-12-25) |
 | Ảnh trên website | 60 trên 64 ảnh đang dùng là bản `-scaled` của WordPress, 1707 × 2560, có bản đã nén tới mức 69. Tệp gốc còn đủ, khoảng 3500 × 5260, mức 99 |
 | Ảnh plugin 0.32.0 ghép ra | 1500 × 1500, mức 90, còn nửa độ màu (4:2:0), khoảng 0,2 MB |
 | Ảnh 0.33.0 ghép thử tại máy | 2000 × 2000, mức 98, 0,8–1,1 MB khi nén bằng GD. Đủ màu thì nặng thêm khoảng một phần ba |
@@ -332,7 +342,7 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 | | `view` Giấy kiểm định | Ảnh loại `cert`. Hiện chưa sản phẩm nào có | Bỏ |
 | 6 | `spec` Thông số | Thuộc tính sản phẩm trên website, ít nhất ba dòng | Bỏ |
 | 7 | `size` hoặc `chain` Size nhẫn, độ dài dây | Biến thể của sản phẩm | Bỏ |
-| 8 | `gift` Gói quà | Ảnh dựng sẵn, thêm ảnh loại `box` của chính món đó nếu có | Vẫn có, không có hình tròn |
+| 8 | `gift` Gói quà | Ảnh dựng sẵn, giống nhau ở mọi sản phẩm. Từ 0.37.0 ảnh loại `box` của món đó thành ảnh `view` riêng, đứng sau ảnh này | Vẫn có |
 | 9 | `care` Bảo hành | Lời cam kết theo loại đá, bảo hành 12 tháng, làm sạch trọn đời | Luôn có |
 
 **Cách làm**
@@ -343,7 +353,7 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 4. `src/Canva` dùng Canva Connect với quyền `asset:read`, `asset:write`. Mã phiên chỉ dùng một lần. Khóa mã hóa trong cơ sở dữ liệu.
 5. Kết quả tách nền phải qua đúng phép kiểm tra nền trắng của ảnh tải tay, rồi nằm ở `CutStore::waiting()` tới khi được duyệt.
 6. Lỗi do riêng một ảnh là `PhotoException`: ghi nhớ và bỏ qua ảnh đó. Lỗi khác thì dừng tới hôm sau. Thiếu phân biệt này thì một ảnh khó sẽ chặn mọi ảnh phía sau mỗi ngày.
-7. `PhotoJob` chỉ chạy khi chủ shop bật, tối đa 20 ảnh và 20 lần hỏi AI mỗi ngày, không ghi gì lên Shopee hay website.
+7. `PhotoJob` chỉ chạy khi chủ shop bật, không ghi gì lên Shopee hay website.
 
 **Ảnh gói quà** là một cảnh 3D dựng theo ảnh chụp bao bì thật, mã nguồn ở `trang-tri/qua3d/`. Hộp nhung ngoài đời không in logo nên trong ảnh cũng không có. Dòng chữ dưới ghi "Hộp theo từng món" để khách không hiểu là được cả bốn hộp.
 
@@ -352,7 +362,7 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 | Mã Thư viện | Là gì | Dùng cho |
 |---|---|---|
 | 3251, 3252, 3253 | Lắc bướm, cỏ bốn lá đen, cỏ bốn lá trắng, đeo thật | 3233, 3180, 3239. Trùng ảnh 3229, 3178, 3237 đã có |
-| 3254 | Dây chuyền nhánh cây ngọc trai vàng, đeo thật | Sản phẩm mới Mặt Dây Cành Lá Ngọc Trai Biển, chờ chủ shop xác nhận |
+| 3254 | Dây chuyền nhánh cây ngọc trai vàng, đeo thật | Sản phẩm mới Mặt Dây Cành Lá Ngọc Trai Biển 8 Li, chủ shop xác nhận 2026-12-25. Cùng một tấm với 3244, ảnh đầu của bài #3248, nên không gắn thêm |
 | 3255 | Mặt dây vỏ ốc, đeo thật | 3223, đang thiếu ảnh đeo |
 | 3259 | Nhẫn Citrine, đeo thật | 1521 |
 | 3256, 3264, 3265 | Nhẫn trái tim trắng: đeo thật, chụp riêng, trong hộp | Chưa có trên website |
@@ -362,3 +372,20 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 | 3267, 3269 | Thẻ bảo hành và thiệp cảm ơn; giỏ xách | Ảnh tham khảo bao bì |
 
 **Ảnh hiện có (2026-12-25, 37 sản phẩm):** 22 sản phẩm có ảnh người thật đeo. 15 sản phẩm chưa có: 3223, 2740, 1555, 1553, 1546, 1545, 1544, 1543, 1542, 1541, 1540, 1537, 1535, 1533, 1531. 36 sản phẩm có thuộc tính để làm ảnh thông số, thiếu 2740.
+
+## 17. Ảnh gói quà mới và mức dùng Canva (0.37.0)
+
+**Ảnh gói quà**
+
+1. Nửa phải là ảnh thật: hộp nhung mở có nhẫn ngọc trai, tách khỏi nền, bỏ viền vàng và khăn (`trang-tri/img/hop-ngoc-trai.webp`). Nửa trái là cảnh 3D ở mục 16, xếp lại cho gọn.
+2. Mọi sản phẩm dùng chung một ảnh, nên có dòng "Nhẫn ngọc trai trong hộp là ảnh minh họa cách gói". Bỏ dòng này thì khách mua món khác có thể hiểu nhầm.
+3. Khung này không có ô ảnh sản phẩm (`photos` rỗng). Ảnh trong hộp của chính món hàng là một ảnh riêng.
+4. Mỗi loại ảnh có thể có số `v` riêng trong `frames.json`. `Frames::version()` chỉ đổi ở loại đó, nên kho R2 chỉ ghép lại ảnh gói quà. `Frames::drawn()` gộp mọi số này để `SetJob` biết phải xem lại kho một lượt.
+
+**Canva cho dùng bao nhiêu**
+
+- Tài liệu của Canva ghi 20 yêu cầu tách nền mỗi **phút** cho mỗi người dùng, và trừ vào lượt AI của gói. Không có con số theo ngày. Mức 20 ảnh mỗi ngày trước đây do plugin tự đặt.
+- `PhotoJob` làm từng ảnh, cách nhau 10 giây. Canva báo bận thì chờ 5 phút, tối đa 6 lần. Hết lượt AI (`credit_quota_exceeded` và hai mã cùng loại trong `CanvaClient::SPENT`) thì dừng tới hôm sau, kể cả khi mã HTTP là 429.
+- AI xem ảnh tối đa 200 lần mỗi ngày.
+
+**Imagify:** `ShopeeMedia::store_as_is()` tắt nén tự động đúng cho lần tải đó, qua bộ lọc `imagify_auto_optimize_attachment`. Ai bấm nén hàng loạt trong trang Imagify thì các ảnh này vẫn bị nén.

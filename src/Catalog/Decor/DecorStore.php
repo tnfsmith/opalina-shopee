@@ -233,7 +233,7 @@ final class DecorStore {
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 		$tmp = wp_tempnam( 'opl-trang-tri' );
 		file_put_contents( $tmp, Picture::lighter( self::picture( $spec ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
-		$id = ShopeeMedia::store( $tmp, $name . '.jpg', $product_id, $alt, 'không ghép được ảnh' );
+		$id = ShopeeMedia::store_as_is( $tmp, $name . '.jpg', $product_id, $alt, 'không ghép được ảnh' );
 		update_post_meta( $id, '_wp_attachment_image_alt', $alt );
 		self::add( $spec, '', $id );
 		return $id;

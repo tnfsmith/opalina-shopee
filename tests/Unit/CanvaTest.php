@@ -241,6 +241,27 @@ final class CanvaTest extends TestCase {
 		}
 	}
 
+	/** @return array<string,array{0:string,1:int,2:bool}> */
+	public static function pauses(): array {
+		return [
+			'gọi nhanh quá thì chờ rồi thử lại'          => [ 'too_many_requests', 429, true ],
+			'Canva hỏng tạm thời thì chờ rồi thử lại'    => [ 'internal_error', 503, true ],
+			'hết lượt tháng thì dừng, dù mã cũng là 429' => [ 'quota_exceeded', 429, false ],
+			'hết lượt tháng thì dừng'                    => [ 'credit_quota_exceeded', 402, false ],
+		];
+	}
+
+	/** @dataProvider pauses */
+	public function test_busy_is_not_the_same_as_used_up( string $code, int $status, bool $again ): void {
+		$this->world( static fn() => [ $status, [ 'code' => $code, 'message' => 'x' ] ] );
+		try {
+			( new CanvaClient( 't' ) )->cut( 'Mabc', 'Opalina 77' );
+			$this->fail( $code );
+		} catch ( SyncException $e ) {
+			$this->assertSame( $again, $e->is_retryable(), $e->getMessage() );
+		}
+	}
+
 	/* ---------- Tách nền một ảnh ---------- */
 
 	public function test_a_photo_goes_up_is_cut_out_and_waits_for_the_owner(): void {

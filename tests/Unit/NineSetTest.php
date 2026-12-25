@@ -40,8 +40,9 @@ final class NineSetTest extends TestCase {
 
 	public function test_a_product_with_every_photo(): void {
 		$roles = [ 1 => 'item', 2 => 'item', 3 => 'worn', 4 => 'set', 5 => 'box' ];
-		$this->assertSame( 'cover:1 view:3 close:1 pair:1,2 view:4 spec:1 size:1 gift:5 care:1', str_replace( 'angles:1,2,3', 'pair:1,2', self::said( $roles, self::KINDS, 1 ) ) );
+		$this->assertSame( 'cover:1 view:3 close:1 pair:1,2 view:4 spec:1 size:1 gift:1 care:1', str_replace( 'angles:1,2,3', 'pair:1,2', self::said( $roles, self::KINDS, 1 ) ) );
 		$this->assertStringContainsString( 'angles:1,2,3', self::said( $roles, self::KINDS, 1 ), 'Hai ảnh món hàng thì thêm ảnh đeo cho đủ ba góc.' );
+		$this->assertStringContainsString( 'gift:1 view:5 care:1', self::said( $roles, self::KINDS, 1, 0 ), 'Ảnh chụp trong hộp của món hàng đứng riêng, ngay sau gói quà.' );
 	}
 
 	public function test_what_is_missing_is_left_out(): void {
