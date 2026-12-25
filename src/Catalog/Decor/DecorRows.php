@@ -208,8 +208,18 @@ final class DecorRows {
 	 * @return array<int,float|int>|null PictureLook::white(), null = the photo fills its place like any other.
 	 */
 	public function whole( string $style, int $photo ): ?array {
-		$cut = $this->frames->cuts( $style ) ? $this->cuts->of( $photo ) : null;
+		$cut = $this->cut( $style, $photo );
 		return $cut ? $cut['white'] : $this->white( $photo );
+	}
+
+	/**
+	 * The cut-out this style shows instead of the photo. A finished design with words gets it in every style: a frame
+	 * around another frame looks wrong, the product alone does not.
+	 *
+	 * @return array<string,mixed>|null CutStore::of().
+	 */
+	private function cut( string $style, int $photo ): ?array {
+		return $this->frames->cuts( $style ) || CutStore::worded( $photo ) ? $this->cuts->of( $photo ) : null;
 	}
 
 	/** Does this style stand on a white page, so that a photo on white shows the product best? */
@@ -218,16 +228,26 @@ final class DecorRows {
 	}
 
 	/**
-	 * The photos in the order this style uses them: on a white page the first photo on white leads, before it the first one
-	 * that was cut out when the style shows those.
+	 * The photos this style puts in its frames, in the order it uses them: on a white page the first photo on white leads,
+	 * before it the first one that was cut out when the style shows those. Finished designs with words are left out, unless
+	 * they have a cut-out or there is nothing else.
 	 *
 	 * @param int[] $photos Photos in the order of the product.
 	 * @return int[]
 	 */
 	public function lead( string $style, array $photos ): array {
+		if ( Frames::PLAIN !== $style ) {
+			$plain  = array_filter(
+				$photos,
+				function ( int $id ): bool {
+					return ! CutStore::worded( $id ) || $this->cuts->of( $id );
+				}
+			);
+			$photos = $plain ? array_values( $plain ) : $photos;
+		}
 		$first = null;
 		foreach ( $this->wants_white( $style ) ? $photos : [] as $id ) {
-			if ( $this->frames->cuts( $style ) && $this->cuts->of( $id ) ) {
+			if ( $this->cut( $style, $id ) ) {
 				$first = $id;
 				break;
 			}
@@ -371,16 +391,17 @@ final class DecorRows {
 	}
 
 	/**
-	 * Which photos of a picture are shown whole on its white page, and which of them were cut out.
+	 * Which photos of a picture are shown whole on white, and which of them were cut out.
 	 *
 	 * @param int[] $sources Photos.
+	 * @param bool  $page    The style stands on a white page. Otherwise a photo fills its window, except a cut-out.
 	 * @return array{white?:array<int,array<int,float|int>>,cut?:array<int,string>} See spec().
 	 */
-	private function on_white( string $style, array $sources ): array {
+	private function on_white( string $style, array $sources, bool $page ): array {
 		$out = [];
 		foreach ( $sources as $i => $photo ) {
-			$white = $this->whole( $style, $photo );
-			$cut   = $this->frames->cuts( $style ) ? $this->cuts->of( $photo ) : null;
+			$cut   = $this->cut( $style, $photo );
+			$white = $page || $cut ? $this->whole( $style, $photo ) : null;
 			if ( $white ) {
 				$out['white'][ $i ] = $white;
 			}
@@ -418,10 +439,8 @@ final class DecorRows {
 			'texts'   => $texts,
 			'icons'   => $icons,
 		];
-		if ( ! empty( $frame['white'] ) ) {
-			$spec += $this->on_white( $style, $spec['sources'] );
-		}
-		$files = [];
+		$spec             += $this->on_white( $style, $spec['sources'], ! empty( $frame['white'] ) );
+		$files             = [];
 		foreach ( $spec['sources'] as $i => $id ) {
 			$this->found[ $id ] = $this->found[ $id ] ?? Picture::found( $id );
 			// Trước 0.35.3 ảnh này ghép từ bản đã nén: đổi khóa để kho ghép lại từ tệp gốc. Ảnh đã tách nền không dùng tới tệp gốc.
@@ -445,12 +464,24 @@ final class DecorRows {
 	 * @param array<string,mixed>         $row    One of all().
 	 * @param array{trio:bool,frames:bool} $wish   DecorPlan::arrange().
 	 * @param int[]                       $photos Photos in order.
-	 * @return array<int,array<string,mixed>> deco (spec()) or id (a photo as it is).
+	 * @return array<int,array<string,mixed>> deco (spec()) or id (a photo as it is). Finished designs with words come last, as they are.
 	 */
 	private function entries( array $row, string $style, array $wish, array $photos, int $max ): array {
-		$out = [];
-		foreach ( DecorPlan::arrange( $this->lead( $style, $photos ), $this->kinds( $style, $row['line'] ), $wish, $max ) as $step ) {
-			$out[] = Frames::CLEAN === $step['kind'] ? [ 'id' => $step['sources'][0] ] : [ 'deco' => $this->spec( $style, $step['kind'], $step['sources'], $row['focus'], $row['line'], $row['name'] ) ];
+		$out   = [];
+		$lead  = $this->lead( $style, $photos );
+		$kinds = $this->kinds( $style, $row['line'] );
+		foreach ( DecorPlan::arrange( $lead, $kinds, $wish, $max ) as $step ) {
+			$photo = $step['sources'][0];
+			$kind  = $step['kind'];
+			if ( Frames::CLEAN === $kind && $wish['frames'] && isset( $kinds[ Frames::PHOTO ] ) && count( $lead ) > 1 && CutStore::worded( $photo ) && $this->cuts->of( $photo ) ) {
+				$kind = Frames::PHOTO; // Tấm cuối để nguyên là để khách thấy ảnh thật; tấm có chữ thì bản tách nền đẹp hơn.
+			}
+			$out[] = Frames::CLEAN === $kind ? [ 'id' => $photo ] : [ 'deco' => $this->spec( $style, $kind, $step['sources'], $row['focus'], $row['line'], $row['name'] ) ];
+		}
+		foreach ( array_diff( $photos, $lead ) as $photo ) {
+			if ( ! $max || count( $out ) < $max ) {
+				$out[] = [ 'id' => $photo ];
+			}
 		}
 		return $out;
 	}
@@ -472,7 +503,7 @@ final class DecorRows {
 			foreach ( array_column( $this->entries( $row, $style, $wish, $photos, 0 ), 'deco' ) as $spec ) {
 				$out += [ SetStore::slot( $spec ) => $spec ];
 			}
-			foreach ( isset( $this->kinds( $style, $row['line'] )[ Frames::PHOTO ] ) ? $photos : [] as $photo ) {
+			foreach ( isset( $this->kinds( $style, $row['line'] )[ Frames::PHOTO ] ) ? $this->lead( $style, $photos ) : [] as $photo ) {
 				$spec = $this->spec( $style, Frames::PHOTO, [ $photo ], $row['focus'], $row['line'], $row['name'] );
 				$out += [ SetStore::slot( $spec ) => $spec ];
 			}

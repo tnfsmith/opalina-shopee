@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Admin\ProductLinks;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
+use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
@@ -766,6 +767,9 @@ final class CatalogDecor {
 			echo '<li class="opl-pic' . ( $on ? '' : ' is-off' ) . '"><div class="opl-pic__image"><a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn">';
 			CatalogContent::picture( (string) wp_get_attachment_image_url( $id, 'medium' ), $full );
 			echo '</a><span class="opl-pic__role">' . esc_html( ! $on ? 'Không dùng' : ( $i ? 'Ảnh ' . ( $i + 1 ) : 'Ảnh bìa' ) ) . ( $this->decor->cuts->of( $id ) ? ' · có ảnh tách nền' : ( $this->decor->white( $id ) ? ' · nền trắng' : '' ) ) . '</span></div>';
+			if ( CutStore::worded( $id ) ) {
+				echo '<small>' . ( $this->decor->cuts->of( $id ) ? 'Ảnh có chữ: mẫu dùng bản tách nền.' : 'Ảnh có chữ: không lồng khung, đứng cuối.' ) . '</small>';
+			}
 			echo '<div class="opl-pic__move"><button type="button" class="button button-small" data-opl-move="-1" aria-label="Đưa ảnh lên trước">←</button><input type="number" min="1" max="99" name="pos[' . (int) $id . ']" value="' . (int) ( $i + 1 ) . '" aria-label="Thứ tự của ảnh"><button type="button" class="button button-small" data-opl-move="1" aria-label="Đưa ảnh ra sau">→</button></div>';
 			echo '<label><input type="checkbox" name="on[]" value="' . (int) $id . '"' . checked( $on, true, false ) . '> Dùng ảnh này</label>';
 			self::sliders( 'focus[' . $id . ']', $id, $focus );

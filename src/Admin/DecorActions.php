@@ -404,6 +404,11 @@ final class DecorActions extends FormHandler {
 		if ( ! $photos ) {
 			$this->back_to( 'error', 'Chưa đánh dấu ảnh nào.', $back );
 		}
+		if ( in_array( $go, [ 'words', 'plain' ], true ) ) {
+			CutStore::word( $photos, 'words' === $go );
+			$this->refill();
+			$this->back_to( 'success', 'words' === $go ? count( $photos ) . ' ảnh có chữ sẽ không bị lồng khung.' : 'Đã bỏ dấu của ' . count( $photos ) . ' ảnh.', $back );
+		}
 		if ( 'copy' !== $go ) {
 			CutStore::keep( $photos, 'keep' === $go );
 			$this->refill();

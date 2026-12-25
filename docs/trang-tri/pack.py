@@ -18,6 +18,7 @@ for s,(name,when,about,banner) in META.items():
         kinds[k]={'w':w,'h':h,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']]}
     if s=='trang':
         for k in kinds: kinds[k]['white']=1 # ảnh nền trắng: đặt trọn, không cắt
+    if s=='lua': kinds['cover']['photos'][0]['safe']=[15,170,880,955] # chỗ logo và cột cam kết không che: trái, trên, rộng, cao trong ô ảnh; chỉ dùng cho ảnh đặt trọn
     out['styles'][s]={'name':name,'when':when,'about':about,'banner':banner,'kinds':kinds}
 # Nền Trắng Tách Nền: đúng khung của Nền Trắng, chỉ khác là dùng ảnh đã tách nền.
 out['styles']['tach']={'name':'Nền Trắng Tách Nền','when':'Quanh năm, ảnh sạch như chụp trong studio','about':'Cùng bố cục với Nền Trắng nhưng dùng ảnh đã tách nền: món hàng nằm trên nền trắng trơn, không còn cảnh chụp. Ảnh người mẫu và ảnh có chữ giữ nguyên nền.','banner':['Tinh khôi','từng chi tiết','Ngọc trai biển, đá quý, bạc S925'],'like':'trang','cut':1}

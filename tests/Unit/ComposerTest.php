@@ -108,6 +108,27 @@ final class ComposerTest extends TestCase {
 		}
 	}
 
+	public function test_a_product_stays_clear_of_logo_and_promises(): void {
+		$bytes = self::photo( 900, 900, [ 200, 30, 30 ] );
+		$frame = [
+			'w'      => 1200,
+			'h'      => 1200,
+			'photos' => [ [ 'x' => 0, 'y' => 0, 'w' => 1200, 'h' => 1200, 'safe' => [ 100, 300, 600, 600 ] ] ],
+			'texts'  => [],
+			'icons'  => [],
+		];
+		$file  = (string) tempnam( sys_get_temp_dir(), 'opl' );
+		file_put_contents( $file, self::frame( 1200, 1200, [ 0, 0, 1199, 1199 ] ) );
+		$made = imagecreatefromstring( Composer::draw( $frame, $file, '', [ [ $bytes, 50.0, 50.0, 1.0, [ 0, 0, 100, 100, 0, 1 ] ] ], [], [] ) );
+		unlink( $file );
+		$red = static function ( int $x, int $y ) use ( $made ): bool {
+			$colour = imagecolorat( $made, $x, $y );
+			return ( $colour >> 16 & 255 ) > 150 && ( $colour & 255 ) < 90;
+		};
+		$this->assertSame( [ true, true, true ], [ $red( 400, 600 ), $red( 125, 600 ), $red( 675, 600 ) ], 'Món hàng nằm gọn trong chỗ trống.' );
+		$this->assertSame( [ false, false, false, false ], [ $red( 90, 600 ), $red( 715, 600 ), $red( 400, 290 ), $red( 400, 915 ) ], 'Không chui xuống dưới logo hay cột cam kết.' );
+	}
+
 	public function test_long_words_are_made_to_fit(): void {
 		$font = Frames::font( 'serif-bold' );
 		$this->assertSame( [ 40.0, 'Nhẫn' ], Composer::fit( 'Nhẫn', $font, 40.0, 900.0 ) );

@@ -2,6 +2,17 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.35.4] – beta
+
+### Fixed
+
+- **Ảnh đã là một tấm thiết kế không còn bị lồng thêm khung.** Vài sản phẩm trên website có ảnh in sẵn chữ, giá khuyến mãi hoặc khung cũ. Các mẫu trang trí từng lồng khung mới ra ngoài, có khi lấy cả tấm đó làm ảnh đại diện. Nay ảnh như vậy để nguyên và đứng cuối; ảnh nào có bản tách nền thì mọi mẫu dùng bản tách nền.
+- Mẫu Lụa Ngà chừa chỗ cho món hàng đã tách nền, không để logo và cột cam kết che mất.
+
+### Added
+
+- **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền** có nhóm **Ảnh có chữ hoặc khung sẵn**: đánh dấu và bỏ dấu ngay trên trang. Ảnh gốc trong Thư viện không bị sửa.
+
 ## [0.35.3] – beta
 
 ### Fixed

@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (tìm lại tệp gốc, mục 13) chủ shop đã đồng ý phát hành · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (ảnh có chữ hoặc khung sẵn, mục 15) đang gộp · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -127,6 +127,7 @@ Kết quả là JPG dưới 2 MB, cách nén ở mục 13. Đổi hình của m�
 | Bảng `opl_shopee_catalog_drafts` | hướng `DraftRepository::DECOR` | Mỗi lần đổi của một sản phẩm, bộ ảnh trước khi trang trí (`before`), bản để khôi phục |
 | Meta sản phẩm | `_opl_shopee_decor` | Ảnh chọn, tâm và độ phóng, dòng cam kết, tên ngắn |
 | Meta tệp Thư viện | `_opl_shopee_cut` | Ảnh tách nền của ảnh đó: đường dẫn trong kho, MD5, chỗ của món hàng; hoặc dấu giữ nguyên nền (0.35.0) |
+| Meta tệp Thư viện | `_opl_shopee_words` | Tên tệp, khi ảnh đã là một tấm thiết kế có chữ, giá hoặc khung (0.35.4) |
 | Tùy chọn | `opl_shopee_decor` | Lời cam kết, lời banner, khung riêng |
 | Tùy chọn | `opl_shopee_limits` | Giới hạn Shopee trả về theo ngành, để dùng lại |
 | Cài đặt | `shop_kind`, `mall_images`, `mall_description`, `normal_images`, `normal_description` | Giới hạn khai báo |
@@ -160,7 +161,9 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T21 | Ảnh tách nền trên R2, mẫu `tach`, đủ bộ cho mọi sản phẩm (0.35.0, nhánh `feat/0.35.0-tach-nen`) | Claude Code | ✅ PR #56 | `CutStoreTest`, `DecorPlanTest`, `ComposerTest`, `tests/smoke/decor.php` |
 | T22 | Website chạy 0.35.0: tải 104 ảnh lên kho, đánh dấu ảnh giữ nguyên nền | Claude Code | ✅ 2026-12-25 | 151 tệp ảnh sản phẩm: 119 có ảnh tách nền, 32 giữ nguyên nền, 0 chưa có |
 | T23 | Ảnh trùng chỉ dùng một lần, trang không tự tải lại giữa chừng, nút cất chạy ngay (0.35.1, PR #57; 0.35.2, PR #58) | Claude Code | ✅ | `PictureTest`, `tests/smoke/decor.php`; so 184 ảnh gốc của 37 album thật: 11 tệp trùng ở 9 sản phẩm; thử `admin.js` trên Edge với trang mở chậm 9 giây |
-| T25 | Tìm lại tệp gốc WordPress đã quên (0.35.3, nhánh `feat/0.35.3-anh-goc`) | Claude Code | ✅ mã | `PictureTest`, `tests/smoke/decor.php` |
+| T25 | Tìm lại tệp gốc WordPress đã quên (0.35.3, nhánh `feat/0.35.3-anh-goc`) | Claude Code | ✅ PR #59 | `PictureTest`, `tests/smoke/decor.php`; trên website: đúng 11 tệp trùng ở 9 sản phẩm |
+| T26 | Ảnh đã có chữ, giá hoặc khung: không lồng khung (0.35.4, nhánh `feat/0.35.4-anh-co-chu`) | Claude Code | 🔵 | `ComposerTest`, `tests/smoke/decor.php`; ghép thử ảnh thật của Dây Chuyền Đính Bướm bằng năm mẫu |
+| T27 | Website chạy 0.35.4: đánh dấu ảnh có chữ của sáu sản phẩm, xem lại từng sản phẩm | Claude Code | ⬜ | |
 | T24 | Website chạy 0.35.3: cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
@@ -287,3 +290,14 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 5. `DecorRows::website()` thêm các sản phẩm không có bài Shopee riêng. Bản đổi ảnh của chúng có `source_id` = `target_id` = mã sản phẩm Woo (`DraftRepository::web_only()`), và `SyncWriter` không gọi Shopee.
 6. `DecorRows::set()` cho đủ bộ: đại diện, ghép ba góc, khung mỏng cho từng ảnh. `Composer::MADE` và `v` không đổi nên ảnh đã cất vẫn dùng được.
 7. Từ 0.35.1, `DecorRows::row()` bỏ ảnh trùng. Tệp đứng trước được giữ, tệp sau ghi vào `twins`. Trùng nghĩa là cùng tệp gốc đã tải lên (`Picture::fingerprint()`, từ 0.35.2). Đừng so bằng `PictureLook` hay `PictureMatch`: bản website đang dùng được nén mỗi lần một khác, còn hai ảnh cùng tấm chụp mà khác chữ (2849 và 2853) lại trông như một. Bỏ khung (`Frames::PLAIN`) không coi ảnh trùng là khác biệt, để không đụng tới sản phẩm chưa trang trí.
+8. Từ 0.35.4, ảnh đã là một tấm thiết kế có chữ, giá hoặc khung thì được đánh dấu ở trang Ảnh tách nền (`CutStore::word()`). `DecorRows::lead()` chỉ trả về ảnh được vào khung: ảnh có dấu bị bỏ ra, trừ khi có bản tách nền hoặc sản phẩm không còn ảnh nào khác. `entries()` đặt ảnh bị bỏ ra xuống cuối, để nguyên. Bản tách nền của ảnh có dấu được dùng ở mọi mẫu, không chỉ `tach`. Plugin không tự nhận ra chữ trong ảnh, người quản trị phải đánh dấu.
+9. `safe` trong `frames.json` là phần ô ảnh mà logo và cột cam kết không che. Chỉ dùng khi món hàng được đặt trọn, nên ảnh đã cất không đổi.
+
+| Sản phẩm có ảnh như vậy (2026-12-25) | Mã ảnh |
+|---|---|
+| Dây Chuyền Đính Bướm (Shopee 53372630126) | 2849, 2850, 2851, 2853 có bản tách nền; 2854 không |
+| Lắc Tay Cỏ Bốn Lá Xà Cừ Đen (website 3180) | 3188 |
+| Lắc Tay Cỏ Bốn Lá Xà Cừ Trắng (website 3239) | 3235 |
+| Lắc Tay Đính Bướm (website 3233) | 3228, 3231 |
+| Mặt Dây Vỏ Ốc (website 3223) | 3218 |
+| Dây Chuyền Mắc Xích, Chấm Bi (website 2740) | 2747, 2748, 2751 |
