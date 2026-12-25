@@ -21,6 +21,12 @@ final class Frames {
 	const SHOP  = 'shop';
 	const WIDE  = 'wide';
 
+	/** Khổ dọc, chỉ có ở các bộ ảnh bìa dựng sẵn (covers). */
+	const TALL = 'tall';
+
+	/** Đứng trước mã của bộ ảnh bìa dựng sẵn, để không lẫn với mẫu trang trí. */
+	const COVERS = 'bia-';
+
 	/** Các ảnh của mẫu Bộ 9 Ảnh, mỗi ảnh một việc (NineSet). */
 	const VIEW   = 'view';
 	const CLOSE  = 'close';
@@ -101,7 +107,7 @@ final class Frames {
 	}
 
 	/**
-	 * @return array{v:int,styles:array<string,array<string,mixed>>}
+	 * @return array{v:int,styles:array<string,array<string,mixed>>,covers:array<string,array<string,mixed>>}
 	 */
 	private static function file(): array {
 		if ( null === self::$file ) {
@@ -109,6 +115,7 @@ final class Frames {
 			self::$file = is_array( $read ) ? $read : [
 				'v'      => 0,
 				'styles' => [],
+				'covers' => [],
 			];
 			foreach ( self::$file['styles'] as $id => $style ) {
 				if ( isset( $style['like'] ) ) { // Cùng khung với mẫu khác, chỉ khác ảnh đặt vào.
@@ -117,6 +124,15 @@ final class Frames {
 			}
 		}
 		return self::$file;
+	}
+
+	/**
+	 * Finished covers of the shop for each occasion: scenes with several products, only the words are added.
+	 *
+	 * @return array<string,array{name:string,when:string,months:int[],about:string,banner:string[],kinds:array<string,array<string,mixed>>}>
+	 */
+	public static function covers(): array {
+		return self::file()['covers'] ?? [];
 	}
 
 	public static function folder(): string {
@@ -149,10 +165,12 @@ final class Frames {
 	}
 
 	/**
+	 * @param string $line One of DecorConfig::LINES: some pictures are drawn differently for each, such as with a certificate.
 	 * @return array{w:int,h:int,photos:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,icons:array<int,array<string,mixed>>}|null
 	 */
-	public function kind( string $style, string $kind ): ?array {
-		return $this->styles[ $style ]['kinds'][ $kind ] ?? null;
+	public function kind( string $style, string $kind, string $line = '' ): ?array {
+		$frame = $this->styles[ $style ]['kinds'][ $kind ] ?? null;
+		return $frame ? ( $frame['for'][ $line ] ?? [] ) + $frame : null;
 	}
 
 	/**
@@ -191,9 +209,9 @@ final class Frames {
 	}
 
 	/** File with the frame, transparent where the photos go. */
-	public function overlay( string $style, string $kind ): string {
+	public function overlay( string $style, string $kind, string $line = '' ): string {
 		$own = (int) ( $this->styles[ $style ]['own'] ?? 0 );
-		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . ( $this->kind( $style, $kind )['file'] ?? $this->files( $style ) . '/' . $kind ) . '.webp'; // file = dùng chung hình khung với loại khác.
+		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . ( $this->kind( $style, $kind, $line )['file'] ?? $this->files( $style ) . '/' . $kind ) . '.webp'; // file = dùng chung hình khung với loại khác.
 	}
 
 	/** Row of icons in the colour of the style. */

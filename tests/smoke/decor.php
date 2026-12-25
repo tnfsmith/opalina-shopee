@@ -20,6 +20,7 @@ use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
+use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Plugin;
@@ -390,6 +391,24 @@ opl_smoke_is( [ 1920, 960, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $f
 opl_smoke_post( 'decor_banner', $form + [ 'go' => 'save' ] );
 opl_smoke_has( 'value="sáng cùng Opalina"', opl_smoke_page( $page, $cover ), 'Nhớ lời của banner' );
 
+/* Bộ ảnh bìa dựng sẵn theo dịp. */
+
+$ready = [ 'view' => 'decor', 'part' => 'cover' ];
+$html  = opl_smoke_page( $page, $ready );
+foreach ( Frames::covers() as $one ) {
+	opl_smoke_has( '<strong>' . $one['name'] . '</strong>', $html, 'Có bộ ảnh bìa ' . $one['name'] );
+}
+opl_smoke_is( 1, substr_count( $html, 'Hợp lúc này' ), 'Gợi ý một bộ hợp với tháng này' );
+$form9 = [ 'cover' => 'tet', 'words' => [ 'Mừng xuân', 'mừng Opalina', 'quà Tết' ] ];
+foreach ( [ 'wide' => [ 1920, 960 ], 'tall' => [ 1200, 1500 ], 'shop' => [ 1200, 518 ] ] as $go => $size ) {
+	opl_smoke_is( [ $size[0], $size[1], 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => $go ] ), 'Tải được ảnh bìa cỡ ' . $go );
+}
+opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
+opl_smoke_has( 'value="mừng Opalina"', opl_smoke_page( $page, $ready + [ 'cover' => 'tet' ] ), 'Nhớ lời của bộ ảnh bìa' );
+opl_smoke_is( false, strpos( opl_smoke_page( $page, $ready + [ 'cover' => 'lua' ] ), 'mừng Opalina' ), 'Lời của bộ nào nằm ở bộ đó' );
+opl_smoke_post( 'decor_banner', [ 'cover' => 'la', 'words' => [], 'go' => 'wide' ] );
+opl_smoke_has( 'Chọn bộ ảnh bìa trước', opl_smoke_notice(), 'Không có bộ này thì nói rõ' );
+
 /* Ảnh bìa đã tải cũng nằm trong kho; kho không trả lời thì mọi việc vẫn chạy. */
 
 opl_smoke_is( [ 'gian-hang/dem/banner-' . $ours[0] . '.jpg', 'gian-hang/dem/bia-shop-' . $ours[0] . '.jpg' ], array_values( preg_grep( '~^gian-hang/~', opl_smoke_sorted( array_keys( $fake->bucket ) ) ) ), 'Ảnh bìa và banner được cất vào kho' );
@@ -749,9 +768,9 @@ $other = static function ( $short, $args, $url ) use ( $world, $ruby ) {
 	} else {
 		$ring  = false !== strpos( $words, 'Nhẫn Moissanite Trắng 7 Li' );
 		$list  = [];
-		$roles = [ [ 'item', [ 50, 42, 16 ] ], [ 'item', null ], [ 'worn', [ 48, 40, 9 ] ], [ 'set', null ], [ 'box', null ] ];
+		$roles = [ [ 'item', [ 50, 42, 16 ], [ 32, 22, 70, 82 ] ], [ 'item', null ], [ 'worn', [ 48, 40, 9 ] ], [ 'set', null ], [ 'box', null ] ];
 		foreach ( array_keys( $sheets ) as $i ) {
-			$list[] = [ 'so' => $i + 1, 'loai' => $ring ? $roles[ $i ][0] : ( $i ? 'worn' : 'item' ), 'da' => $ring ? $roles[ $i ][1] : null ];
+			$list[] = [ 'so' => $i + 1, 'loai' => $ring ? $roles[ $i ][0] : ( $i ? 'worn' : 'item' ), 'da' => $ring ? $roles[ $i ][1] : null, 'khung' => $ring ? $roles[ $i ][2] ?? null : null ];
 		}
 		$reply = "```json\n" . wp_json_encode( [ 'anh' => $list ] ) . "\n```";
 	}
@@ -803,6 +822,10 @@ foreach ( [ 'Đeo thật trên tay', 'Cận cảnh viên đá', 'Phối cùng b�
 	opl_smoke_has( trim( (string) wp_json_encode( $text ), '"' ), $html, 'Chữ trên ảnh xem trước: ' . $text );
 }
 opl_smoke_has( 'Người thật đang đeo (AI nhận)', $html, 'Trang nói AI nhận ảnh là gì' );
+opl_smoke_is( [ 0, [ 0.32, 0.22, 0.7, 0.82 ] ], [ count( array_filter( $album, [ PhotoRole::class, 'unread' ] ) ), PhotoRole::saved( $front )['box'] ?? [] ], 'AI nói cả món hàng nằm ở đâu, để cận cảnh không cắt mất' );
+$rows = new DecorRows( 1, $plugin->settings() );
+$line = array_column( array_column( $rows->plan( $rows->one( $ring9 ), 'chin', [ 'trio' => true, 'frames' => true, 'old' => true ] )['woo'], 'deco' ), 'for', 'kind' );
+opl_smoke_is( [ 'moi', 'moi' ], [ $line['gift'] ?? '', $line['care'] ?? '' ], 'Ảnh gói quà và bảo hành của Moissanite có giấy và thẻ GRA' );
 
 $plain = opl_smoke_gallery( $ring9 );
 opl_smoke_post( 'decor_apply', $chin + [ 'go' => 'rows', 'rows' => [ (string) $ring9 ] ] );
@@ -831,6 +854,45 @@ opl_smoke_post( 'decor_apply', [ 'to' => 'shopee' ] + $chin + [ 'go' => 'rows', 
 $draft = opl_smoke_decorate( $plugin, 2004 );
 $shown = opl_smoke_styles( $fake, 2004 );
 opl_smoke_is( [ DraftRepository::DONE, 'chin cover', true, true ], [ $draft['state'], $shown[0], in_array( 'chin gift', $shown, true ), count( $shown ) <= 9 ], 'Shopee cũng nhận Bộ 9 Ảnh, không quá 9 tấm ' . $draft['error'] );
+
+/* Theo dõi mẫu: chọn mẫu cho mỗi bên, plugin đếm và báo, chỉ ghi khi bấm nút. */
+
+$watch = [ 'view' => 'decor', 'part' => 'watch' ];
+$state = static function ( int $id, string $side ) use ( $plugin ): string {
+	$rows = new DecorRows( 1, $plugin->settings() );
+	return StyleWatch::board( $rows, $rows->every(), $rows->config->goals() )[ $id ][ $side ]['state'] ?? '';
+};
+opl_smoke_has( 'Bắt đầu theo dõi', opl_smoke_page( $page, $watch ), 'Chưa chọn mẫu thì mời chọn' );
+opl_smoke_is( [ false, 0 ], [ StyleWatch::on(), StyleWatch::open() ], 'Chưa chọn thì không đếm gì' );
+$fake->writes = [];
+opl_smoke_post( 'decor_goals', [ 'goals' => [ 'shopee' => 'chin', 'woo' => 'chin', 'khac' => 'chin' ] ] );
+opl_smoke_has( 'Đã lưu mẫu đang theo', opl_smoke_notice(), 'Chọn mẫu cho hai bên' );
+opl_smoke_is( [ StyleWatch::OK, StyleWatch::NEW ], [ $state( 2004, 'shopee' ), $state( $ring9, 'woo' ) ], 'Biết bài nào đúng mẫu, sản phẩm nào chưa' );
+$open = StyleWatch::open();
+$html = opl_smoke_page( $page, $watch );
+opl_smoke_is( true, $open > 0 && false !== strpos( $html, 'Trang trí (' . $open . ')' ), 'Tên tab ghi số sản phẩm còn thiếu: ' . $open );
+foreach ( [ 'Xem trước rồi đổi', 'Khi có sản phẩm hoặc ảnh mới', 'AI xem xong mới biết còn ảnh nào phải tách', 'Chưa theo mẫu', 'Chưa có bài Shopee' ] as $text ) {
+	opl_smoke_has( $text, $html, 'Trang theo dõi có: ' . $text );
+}
+foreach ( [ 'new', 'old', 'look', 'photos', 'ok' ] as $show ) {
+	opl_smoke_has( 'Từng sản phẩm', opl_smoke_page( $page, $watch + [ 'show' => $show, 's' => 'deco-' ] ), 'Lọc theo tình trạng ' . $show );
+}
+opl_smoke_has( 'Mẫu trang trí', opl_smoke_page( $page, [ 'view' => 'standard' ] ), 'Kiểm tra cấu hình có dòng mẫu trang trí' );
+opl_smoke_is( [], $fake->writes, 'Theo dõi không ghi gì lên Shopee' );
+opl_smoke_post( 'decor_apply', $chin + [ 'go' => 'rows', 'rows' => [ (string) $ring9 ] ] );
+$draft = opl_smoke_decorate( $plugin, $ring9 );
+opl_smoke_is( [ DraftRepository::DONE, StyleWatch::OK, $open - 1 ], [ $draft['state'], $state( $ring9, 'woo' ), StyleWatch::open() ], 'Đổi xong thì số còn thiếu tự giảm ' . $draft['error'] );
+as_unschedule_all_actions( Scheduler::H_PHOTOS );
+$ring = wc_get_product( $ring9 );
+$ring->set_gallery_image_ids( array_merge( $ring->get_gallery_image_ids(), [ opl_smoke_picture( 'chin-them.png', 1200 ) ] ) );
+$ring->save();
+opl_smoke_is( true, (int) $plugin->scheduler()->next_run( Scheduler::H_PHOTOS ) > time(), 'Đang theo dõi thì lưu sản phẩm là hẹn giờ so lại' );
+do_action( Scheduler::H_CATALOG );
+do_action( Scheduler::H_PHOTOS );
+opl_smoke_is( [ StyleWatch::OLD, $open ], [ $state( $ring9, 'woo' ), StyleWatch::open() ], 'Thêm ảnh mới thì báo cần cập nhật' );
+opl_smoke_post( 'decor_goals', [ 'goals' => [ 'shopee' => '', 'woo' => 'mau-la' ] ] );
+opl_smoke_has( 'Đã dừng theo dõi', opl_smoke_notice(), 'Bỏ chọn thì dừng' );
+opl_smoke_is( [ false, 0 ], [ StyleWatch::on(), StyleWatch::open() ], 'Dừng rồi thì menu không báo nữa' );
 
 /* Canva Pro tách nền: chủ shop cho phép một lần, kết quả luôn chờ duyệt. */
 

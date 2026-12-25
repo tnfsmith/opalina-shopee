@@ -1,0 +1,54 @@
+<!doctype html><script src="../qua3d/loi.js"></script><script>(async()=>{
+const Q=new URLSearchParams(location.search),W=+Q.get('w')||1000,SPP=+Q.get('spp')||32,LIM=+Q.get('giay')||60,TEN=Q.get('canh')||'lua',CAO=Q.get('cao')==='1';
+const get=async(u,k)=>{for(let i=0;;i++)try{const r=await fetch(u);if(!r.ok)throw Error(u+' HTTP '+r.status);return await r[k]()}catch(e){if(i>5)throw e;await new Promise(r=>setTimeout(r,300))}};
+const J=await get('canh.json','json'),C=Object.assign({},J[(J[TEN]||{}).goc],J[TEN]),AS=await get('mon/mon.json','json'),H=Math.round(W*(CAO?1.25:.5));
+/* bản dọc: cùng cảnh, máy ảnh đứng giữa các bệ và lùi lên để chừa chỗ chữ phía trên; hoa, ngọc ở góc trái dời vào theo */
+if(CAO){C.may=Object.assign({},C.may,C.may_doc);for(const k of ['hoaa','ngoctrai'])C[k]=(C[k]||[]).map(a=>a[0]<-6?[a[0]+(C.doi||11.6),...a.slice(1)]:a)}
+const c=document.createElement('canvas');c.width=W;c.height=H;const gl=c.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});gl.getExtension('EXT_color_buffer_float');gl.getExtension('EXT_float_blend');gl.getExtension('OES_texture_float_linear');
+const mk=(w,h)=>{const k=document.createElement('canvas');k.width=w;k.height=h;return [k,k.getContext('2d')]};
+const prog=fs=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h).slice(0,1500));gl.attachShader(p,h)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link '+gl.getProgramInfoLog(p).slice(0,1500));return p};
+let unit=0;const t0=performance.now(),sec=()=>((performance.now()-t0)/1000).toFixed(1);
+/* nhiễu */
+const nT=unit++;{const n=64,a=new Uint8Array(n*n*n*4);let s=12345;for(let i=0;i<a.length;i++){s=(Math.imul(s,1664525)+1013904223)>>>0;a[i]=s>>>24}const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+nT);gl.bindTexture(gl.TEXTURE_3D,t);gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA,n,n,n,0,gl.RGBA,gl.UNSIGNED_BYTE,a);for(const w of ['S','T','R'])gl.texParameteri(gl.TEXTURE_3D,gl['TEXTURE_WRAP_'+w],gl.REPEAT);for(const m of ['MIN','MAG'])gl.texParameteri(gl.TEXTURE_3D,gl[`TEXTURE_${m}_FILTER`],gl.LINEAR)}
+/* món hàng: mỗi món một lớp, màu đã nhân độ trong để mép không viền trắng */
+const mon=C.mon||[],ids=[...new Set(mon.map(m=>m.id))],L=1400,mT=unit++;{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+mT);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA8,L,L,Math.max(1,ids.length));gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+ for(let i=0;i<ids.length;i++){const m=await createImageBitmap(await get(`mon/${ids[i]}.webp`,'blob')),[k,g]=mk(L,L);g.imageSmoothingQuality='high';g.drawImage(m,0,0,L,L);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,L,L,1,gl.RGBA,gl.UNSIGNED_BYTE,k)}
+ for(const m of ['MIN','MAG'])gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl[`TEXTURE_${m}_FILTER`],gl.LINEAR);for(const w of ['S','T'])gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl['TEXTURE_WRAP_'+w],gl.CLAMP_TO_EDGE);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
+const pr=prog(await get('canh.glsl','text'));await say('dich xong '+sec()+' s');
+const tone=prog(`#version 300 es
+precision highp float;uniform sampler2D uA;uniform float uE;out vec4 O;
+vec3 sh(vec3 x){return mix(x,.74+.26*(1.-exp(-(x-.74)/.26)),step(.74,x));}
+void main(){vec4 a=texelFetch(uA,ivec2(gl_FragCoord.xy),0);vec3 c=a.rgb/max(a.a,1.)*uE;c=sh(c);c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));O=vec4(clamp(c,0.,1.),1);}`);
+const buf=()=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,W,H);for(const k of ['MIN','MAG'])gl.texParameteri(gl.TEXTURE_2D,gl[`TEXTURE_${k}_FILTER`],gl.NEAREST);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return {f,u:unit++}};
+const A=buf(),Nn=buf(),Al=buf(),P1=buf(),P2=buf();
+const loc=prog(`#version 300 es
+precision highp float;uniform sampler2D uA,uN,uL;uniform int uS;uniform float uK;out vec4 O;
+void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uA,0)-1;vec4 a=texelFetch(uA,p,0),n=texelFetch(uN,p,0),l=texelFetch(uL,p,0);a/=max(a.a,1.);n/=max(n.a,1.);l/=max(l.a,1.);if(l.a<0.){O=a;return;}vec3 al=l.rgb+.04,c0=a.rgb/al;float L0=dot(c0,vec3(.33)),ws=0.;vec3 cs=vec3(0);const float k[3]=float[3](.375,.25,.0625);
+for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 q=clamp(p+ivec2(x,y)*uS,ivec2(0),m);vec4 b=texelFetch(uA,q,0),e=texelFetch(uN,q,0),g=texelFetch(uL,q,0);b/=max(b.a,1.);e/=max(e.a,1.);g/=max(g.a,1.);vec3 c=b.rgb/(g.rgb+.04);float d=length(e.rgb-n.rgb),f=length(g.rgb-l.rgb),h=abs(dot(c,vec3(.33))-L0)/(L0+.05);float w=k[abs(x)]*k[abs(y)]*exp(-d*d*260.-f*f*500.-h*h*uK);ws+=w;cs+=c*w;}
+O=vec4(cs/ws*al,1);}`);
+gl.bindVertexArray(gl.createVertexArray());gl.useProgram(pr);const U=n=>gl.getUniformLocation(pr,n),v3=(n,v)=>gl.uniform3f(U(n),...v),v4=(n,v)=>gl.uniform4f(U(n),...v),mau=h=>typeof h==='string'?[1,3,5].map(i=>Math.pow(parseInt(h.slice(i,i+2),16)/255,2.2)):h,arr=(n,l)=>{if(l.length)gl.uniform4fv(U(n),new Float32Array(l.flat()))};
+gl.uniform2f(U('uRes'),W,H);gl.uniform1i(U('uN'),nT);gl.uniform1i(U('uMon'),mT);gl.uniform1f(U('uSang'),C.sang);
+v3('uRO',C.may.ro);v3('uTA',C.may.ta);v4('uMay',[C.may.tieu,C.may.khau,C.may.net,C.may.giua||0]);
+for(const [n,k] of [['uVai','vai'],['uVai2','vai2'],['uDa','da'],['uDa2','da2'],['uHoa','hoa'],['uHoa2','hoa2'],['uNgoc','ngoc'],['uDen','den'],['uTroi','troi']])v3(n,mau(C[k]));
+v3('uAm',C.am||[1,1,1]);v4('uVp',C.nep);{const [x,y,z,w]=C.kh;v4('uKh',[x,y,z,w])}v4('uLa',C.la||[0,1,0,0]);
+/* bệ: [x, z, bán kính, cao, loại, nửa dày, xoay, nâng] */
+gl.uniform1i(U('nB'),C.be.length);arr('uB',C.be.map(b=>[b[0],b[1],b[2],b[3]]));arr('uBx',C.be.map(b=>[b[7]||0,b[4]||0,b[5]||0,b[6]||0]));
+gl.uniform1i(U('nN'),(C.ngoctrai||[]).length);arr('uNg',C.ngoctrai||[]);
+gl.uniform1i(U('nH'),(C.hoaa||[]).length);arr('uHo',(C.hoaa||[]).map(h=>h.slice(0,4)));arr('uHx',(C.hoaa||[]).map(h=>[h[4],h[5],h[6],0]));
+gl.uniform1i(U('nM'),mon.length);arr('uMo',mon.map(m=>{const b=C.be[m.be];return [m.x??b[0],(m.y??(b?b[3]+(b[7]||0):0))-(m.lun||0),m.z??(b?b[1]:0),m.cao]}));arr('uMx',mon.map(m=>[m.cao*AS[m.id],ids.indexOf(m.id),m.xoay||0,m.sang||1]));
+gl.viewport(0,0,W,H);gl.enable(gl.SCISSOR_TEST);const B=250,px=new Float32Array(4);let n=0,lost=false;c.addEventListener('webglcontextlost',()=>{lost=true;say('MAT KET NOI CARD').then(finish)});
+const luot=async(f,mode,spp)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.uniform1i(U('uMode'),mode);const t1=performance.now();gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);let n=0;for(;n<spp&&!lost;n++){gl.uniform1i(U('uFrame'),n);for(let y=0;y<H;y+=B)for(let x=0;x<W;x+=B){gl.scissor(x,y,Math.min(B,W-x),Math.min(B,H-y));gl.drawArrays(gl.TRIANGLES,0,3);if(n<1||W>1200)gl.flush()}gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,px);if((performance.now()-t1)/1000>LIM){n++;break}if(n%8===7)await new Promise(r=>setTimeout(r))}return n};
+n=await luot(A.f,0,SPP);await say(`${TEN} ${W}x${H}, ${n} mau, ${sec()} s`);await luot(Nn.f,1,48);await luot(Al.f,2,48);
+gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);let sau=A;gl.useProgram(loc);const G=n=>gl.getUniformLocation(loc,n);gl.uniform1i(G('uN'),Nn.u);gl.uniform1i(G('uL'),Al.u);
+[1,2,4,8].forEach((s,i)=>{const d=i%2?P2:P1;gl.bindFramebuffer(gl.FRAMEBUFFER,d.f);gl.uniform1i(G('uA'),sau.u);gl.uniform1i(G('uS'),s);gl.uniform1f(G('uK'),30*(1+i));gl.drawArrays(gl.TRIANGLES,0,3);sau=d});
+gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(tone);gl.uniform1i(gl.getUniformLocation(tone,'uA'),sau.u);gl.uniform1f(gl.getUniformLocation(tone,'uE'),C.sang);gl.drawArrays(gl.TRIANGLES,0,3);
+/* ánh lấp lánh: [món, ngang 0–1, cao 0–1, cỡ] nằm đúng trên viên đá; bụi sáng: [ngang, dọc, cỡ] theo phần của ảnh */
+const [k2,g2]=mk(W,H);g2.drawImage(c,0,0);g2.globalCompositeOperation='screen';
+const tru=(a,b)=>a.map((v,i)=>v-b[i]),nhan=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dai=a=>Math.hypot(...a),dv=a=>a.map(v=>v/dai(a)),cham=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const F=dv(tru(C.may.ta,C.may.ro)),R=dv(nhan(F,[0,1,0])),Up=nhan(R,F),anh=p=>{const d=tru(p,C.may.ro),z=cham(d,F);return [W/2+cham(d,R)/z*C.may.tieu*W,H/2-cham(d,Up)/z*C.may.tieu*W,C.may.tieu*W/z]};
+const sao=(x,y,s,a)=>{const q=g2.createRadialGradient(x,y,0,x,y,s*.55);q.addColorStop(0,`rgba(255,250,238,${a})`);q.addColorStop(.25,`rgba(255,238,205,${a*.35})`);q.addColorStop(1,'rgba(255,230,190,0)');g2.fillStyle=q;g2.fillRect(x-s,y-s,2*s,2*s);
+ for(const [l,b,o] of [[1,.05,0],[.72,.05,Math.PI/2],[.30,.05,Math.PI/4],[.30,.05,-Math.PI/4]]){g2.save();g2.translate(x,y);g2.rotate(o);const e=g2.createRadialGradient(0,0,0,0,0,s*l);e.addColorStop(0,`rgba(255,252,244,${a})`);e.addColorStop(.35,`rgba(255,246,226,${a*.55})`);e.addColorStop(1,'rgba(255,240,210,0)');g2.fillStyle=e;g2.beginPath();g2.moveTo(-s*l,0);g2.quadraticCurveTo(0,s*b*.35,s*l,0);g2.quadraticCurveTo(0,-s*b*.35,-s*l,0);g2.moveTo(0,0);g2.fill();g2.restore()}};
+for(const [i,u,v,s] of C.sao||[]){const m=mon[i],b=C.be[m.be],o=[m.x??b[0],(m.y??(b?b[3]+(b[7]||0):0))-(m.lun||0),m.z??(b?b[1]:0)],w=m.cao*AS[m.id],p=anh(o.map((q,j)=>q+R[j]*(u-.5)*w+Up[j]*v*m.cao));sao(p[0],p[1],s*p[2],.95)}
+for(const [x,y,s] of C.bui||[])sao(x*W,y*H,s*W/100,.55);
+await sendCanvas(k2,(Q.get('ten')||'bia-'+TEN+(CAO?'-doc':''))+'.png');await finish();
+})()</script>

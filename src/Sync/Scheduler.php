@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
+use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
 use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -86,7 +87,7 @@ final class Scheduler {
 		self::H_STOCK            => 'Tồn kho Woo → Shopee',
 		self::H_CATALOG          => 'Ghép 2 sàn (soạn, tạo sản phẩm, đồng bộ ảnh và bài)',
 		self::H_SETS             => 'Kho ảnh trang trí trên R2',
-		self::H_PHOTOS           => 'Ảnh sản phẩm mới (AI nhận ảnh, Canva tách nền)',
+		self::H_PHOTOS           => 'Ảnh sản phẩm mới (AI nhận ảnh, Canva tách nền, so với mẫu)',
 		self::H_ADS              => 'Quảng cáo',
 		self::H_ADS_BACKFILL     => 'Quảng cáo (lịch sử 6 tháng)',
 		self::H_ADS_EXTRAS       => 'Quảng cáo (sự kiện, gợi ý của Shopee)',
@@ -159,7 +160,7 @@ final class Scheduler {
 
 	/** A product of the website was saved: look for new photos once the owner had time to finish it. */
 	public function photos_later(): void {
-		if ( PhotoJob::wanted() ) {
+		if ( PhotoJob::wanted() || StyleWatch::on() ) {
 			$this->enqueue( self::H_PHOTOS, 10 * MINUTE_IN_SECONDS );
 		}
 	}
@@ -430,7 +431,11 @@ final class Scheduler {
 					$this->enqueue( self::H_CATALOG, $next + 5 );
 				}
 				// Xong bản nháp thì xem trước ảnh mới của hai sàn, để trang so sánh mở ra là có kết quả.
-				return 0 !== $next && ( new ContentCompare( $ctx->shop_id ) )->learn( $deadline );
+				$done = 0 !== $next && ( new ContentCompare( $ctx->shop_id ) )->learn( $deadline );
+				if ( $done ) {
+					StyleWatch::run( new DecorRows( $ctx->shop_id, $this->plugin->settings() ), $this->plugin->logger() );
+				}
+				return $done;
 			case self::H_SETS:
 				$this->pause = SetJob::REST;
 				return ( new SetJob( new DecorRows( $ctx->shop_id, $this->plugin->settings() ) ) )->run( $deadline );
@@ -438,9 +443,16 @@ final class Scheduler {
 				if ( function_exists( 'set_time_limit' ) ) {
 					set_time_limit( 300 ); // AI nhìn ảnh có thể mất hơn một phút.
 				}
-				$photos      = new PhotoJob( new DecorRows( $ctx->shop_id, $this->plugin->settings() ), new CanvaConfig(), $this->plugin->ai(), $this->plugin->logger() );
+				$decor       = new DecorRows( $ctx->shop_id, $this->plugin->settings() );
+				$photos      = new PhotoJob( $decor, new CanvaConfig(), $this->plugin->ai(), $this->plugin->logger() );
 				$done        = $photos->run( $this->plugin->lock(), $deadline );
 				$this->pause = $photos->pause();
+				if ( $done ) {
+					if ( SetJob::restart() ) { // Ảnh mới, hoặc ảnh vừa biết là gì: ghép sẵn cho mọi mẫu trong kho.
+						$this->enqueue( self::H_SETS, 60 );
+					}
+					StyleWatch::run( $decor, $this->plugin->logger() );
+				}
 				return $done;
 			case self::H_ADS:
 				$ads         = new AdsSync( $ctx, $this->plugin->settings() );

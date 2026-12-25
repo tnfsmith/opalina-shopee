@@ -169,7 +169,7 @@ final class DecorPlanTest extends TestCase {
 		$this->assertSame( [ 'woo_images' ], array_keys( DecorRows::want( $row, $plan, 'woo' ) ) );
 		$row['products'][] = [ 'id' => 2 ];
 		$this->assertSame( [], DecorRows::want( $row, $plan, 'woo' ), 'Bài gồm nhiều sản phẩm thì không ghi vào website.' );
-		$this->assertTrue( CatalogDecor::shopee_only( $row, [ 'to' => 'woo' ] ) );
+		$this->assertTrue( DecorRows::shopee_only( $row, 'woo' ) );
 		$plan['same']['shopee'] = true;
 		$this->assertSame( [], DecorRows::want( $row, $plan, 'shopee' ) );
 	}

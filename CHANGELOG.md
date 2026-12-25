@@ -2,6 +2,27 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.38.0] – beta
+
+### Added
+
+- **Theo dõi mẫu**, phần mới ở **Shopee Sync → Ghép 2 sàn → tab Trang trí**. Chọn một mẫu cho Shopee và một mẫu cho website. Plugin quét mỗi ngày, và quét ngay sau khi có ảnh mới, rồi cho biết từng sản phẩm đang đúng mẫu, chưa theo mẫu, có ảnh mới, hay phải xem riêng và vì sao. Bấm một lần để xem trước rồi đổi các sản phẩm còn thiếu. Số sản phẩm còn thiếu hiện ở tên tab Trang trí, ở menu, và ở **Shopee Sync → Ghép 2 sàn → tab Tổng quan**.
+- **Năm bộ ảnh bìa gian hàng làm sẵn**, theo dịp: Khoảnh Khắc Lụa, Ngọc Trai, Xuân Phú Quý, Ngày Của Nàng, Đêm Lễ Hội. Cảnh 3D có lụa, bệ đá, hoa và ngọc trai, món hàng là ảnh thật của Opalina. Mỗi bộ có ba cỡ: ngang 1920 × 960, dọc 1200 × 1500, ảnh bìa shop 1200 × 518. Lời trên ảnh sửa được. Nằm ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh bìa gian hàng**.
+- **Giấy kiểm định và thẻ GRA trong ảnh gói quà và ảnh bảo hành**, tùy dòng hàng. Moissanite: có giấy và thẻ, ghi "trong mỗi hộp". Đá quý, ngọc trai: chỉ có thẻ, ghi "theo yêu cầu". Món khác: không nhắc GRA. Mã QR, địa chỉ web và số giấy trên thẻ mẫu đã làm mờ.
+
+### Changed
+
+- **Ảnh cận cảnh lấy trọn món hàng.** Trước đây ảnh lấy viên đá làm tâm, nên món hàng hay lệch sang một bên và đôi bông tai mất một chiếc. Nay AI khoanh cả món hàng rồi plugin mới phóng to: đôi bông tai luôn đủ hai chiếc, nằm giữa ảnh. Món không phóng to được mà không bị cắt thì bỏ ảnh cận cảnh. Sau khi cập nhật, AI xem lại mỗi ảnh một lần.
+- **Ảnh gói quà:** hộp có nhẫn ngọc trai nhỏ lại 18%. Thiệp cảm ơn, thẻ bảo hành, giấy và thẻ GRA dựng nghiêng, tựa vào hộp quà, đọc được chữ.
+- **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền:** mỗi con số có lời giải thích và việc cần làm. Thêm bảng cho biết khi có sản phẩm hoặc ảnh mới thì bước nào tự chạy, bước nào phải bấm.
+- **Có ảnh mới là kho R2 được bổ sung ngay** sau khi ảnh xử lý xong, đủ các mẫu đã chọn. Trước đây phải chờ tới lượt chạy của ngày hôm sau.
+- Đổi ảnh **chỉ trên website** không còn bị giữ lại vì những nghi vấn của bài Shopee, như SKU có thể ghép nhầm hay ảnh dọc 3:4.
+
+### Ghi chú
+
+- Plugin vẫn không tự ghi ảnh lên Shopee hay website theo lịch. Mỗi lần đổi đều do người quản trị xem trước rồi bấm.
+- Kho R2 chỉ ghép lại ảnh cận cảnh, gói quà và bảo hành của mẫu Bộ 9 Ảnh.
+
 ## [0.37.0] – beta
 
 ### Changed

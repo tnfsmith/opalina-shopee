@@ -33,9 +33,12 @@ final class PhotoRole {
 	const ME = 'me';
 	const AI = 'ai';
 
+	/** Tăng lên khi AI được hỏi thêm điều mới: ảnh đã xem theo câu hỏi cũ được xem lại một lần. 2 = có khung ôm trọn món hàng. */
+	const ASKED = 2;
+
 	/**
-	 * @return array{role:string,spot:array{0:float,1:float,2:float}|null,by:string}|null null = nobody has said. Another file
-	 *         under the same id is another photo.
+	 * @return array{role:string,spot:array{0:float,1:float,2:float}|null,box:array{0:float,1:float,2:float,3:float}|null,by:string,asked:int}|null
+	 *         null = nobody has said. Another file under the same id is another photo.
 	 */
 	public static function saved( int $photo ): ?array {
 		$saved = get_post_meta( $photo, self::META, true );
@@ -43,10 +46,18 @@ final class PhotoRole {
 			return null;
 		}
 		return [
-			'role' => $saved['role'],
-			'spot' => self::spot( $saved['spot'] ?? null ),
-			'by'   => (string) ( $saved['by'] ?? self::ME ),
+			'role'  => $saved['role'],
+			'spot'  => self::spot( $saved['spot'] ?? null ),
+			'box'   => self::box( $saved['box'] ?? null ),
+			'by'    => (string) ( $saved['by'] ?? self::ME ),
+			'asked' => (int) ( $saved['asked'] ?? 0 ),
 		];
+	}
+
+	/** Should the AI look at this photo, for the first time or because it was not asked everything then? */
+	public static function unread( int $photo ): bool {
+		$saved = self::saved( $photo );
+		return ! $saved || $saved['asked'] < self::ASKED;
 	}
 
 	private static function name( int $photo ): string {
@@ -65,6 +76,21 @@ final class PhotoRole {
 			}
 		}
 		return $value[2] > 0 ? [ round( (float) $value[0], 3 ), round( (float) $value[1], 3 ), round( (float) $value[2], 3 ) ] : null;
+	}
+
+	/**
+	 * @param mixed $value Left, top, right and bottom of what a picture from nearby has to show, 0 to 1 of the photo.
+	 * @return array{0:float,1:float,2:float,3:float}|null
+	 */
+	public static function box( $value ): ?array {
+		$value = is_array( $value ) ? array_values( $value ) : [];
+		foreach ( [ 0, 1, 2, 3 ] as $i ) {
+			if ( ! is_numeric( $value[ $i ] ?? null ) ) {
+				return null;
+			}
+			$value[ $i ] = round( max( 0.0, min( 1.0, (float) $value[ $i ] ) ), 3 );
+		}
+		return $value[2] - $value[0] >= 0.02 && $value[3] - $value[1] >= 0.02 ? [ $value[0], $value[1], $value[2], $value[3] ] : null;
 	}
 
 	/**
@@ -89,35 +115,45 @@ final class PhotoRole {
 			}
 			return;
 		}
-		self::save( $photo, $role, $saved['spot'] ?? null, self::ME );
+		self::save( $photo, $role, $saved['spot'] ?? null, $saved['box'] ?? null, self::ME, $saved['asked'] ?? 0 );
 	}
 
 	/**
 	 * What the AI saw.
 	 *
-	 * @param array{0:float,1:float,2:float}|null $spot Middle of the stone and its width.
+	 * @param array{0:float,1:float,2:float}|null           $spot Middle of the stone and its width.
+	 * @param array{0:float,1:float,2:float,3:float}|null $box  box().
 	 */
-	public static function learn( int $photo, string $role, ?array $spot ): void {
+	public static function learn( int $photo, string $role, ?array $spot, ?array $box = null ): void {
 		$saved = self::saved( $photo );
 		$mine  = $saved && self::ME === $saved['by'];
 		if ( isset( self::LABELS[ $role ] ) ) {
-			self::save( $photo, $mine ? $saved['role'] : $role, $spot, $mine ? self::ME : self::AI );
+			self::save( $photo, $mine ? $saved['role'] : $role, $spot, $box, $mine ? self::ME : self::AI, self::ASKED );
 		}
 	}
 
+	/** The AI left this photo out of its answer: what was known stays, and it is not asked about it again and again. */
+	public static function passed_over( int $photo ): void {
+		$saved = self::saved( $photo );
+		self::save( $photo, $saved['role'] ?? self::OTHER, $saved['spot'] ?? null, $saved['box'] ?? null, $saved['by'] ?? self::AI, self::ASKED );
+	}
+
 	/**
-	 * @param array{0:float,1:float,2:float}|null $spot Middle of the stone and its width.
+	 * @param array{0:float,1:float,2:float}|null           $spot Middle of the stone and its width.
+	 * @param array{0:float,1:float,2:float,3:float}|null $box  box().
 	 */
-	private static function save( int $photo, string $role, ?array $spot, string $by ): void {
+	private static function save( int $photo, string $role, ?array $spot, ?array $box, string $by, int $asked ): void {
 		update_post_meta(
 			$photo,
 			self::META,
 			wp_slash(
 				[
-					'of'   => self::name( $photo ),
-					'role' => $role,
-					'spot' => $spot,
-					'by'   => $by,
+					'of'    => self::name( $photo ),
+					'role'  => $role,
+					'spot'  => $spot,
+					'box'   => $box,
+					'by'    => $by,
+					'asked' => $asked,
 				]
 			)
 		);

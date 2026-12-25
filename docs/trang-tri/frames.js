@@ -183,20 +183,25 @@ const CHIN={
   +`<g stroke="${this.gold}" stroke-width="2"><path d="M392,574L560,640M396,672L560,752" stroke-dasharray="3 7"/></g>`+T(576,652,40,'42 cm',{a:'start',f:'Lora',w:600,c:this.ink})+T(576,766,40,'45 cm',{a:'start',f:'Lora',w:600,c:this.ink})
   +`<rect x="60" y="846" width="640" height="2" fill="${this.line}"/>`+[['42 cm','Sát cổ, trẻ trung, hợp áo cổ trễ.'],['45 cm','Chạm hõm cổ, dễ phối nhất.']].map(([a,b],i)=>T(60,914+i*118,38,a,{a:'start',f:'Lora',w:600,c:this.ink})+T(60,956+i*118,27,b,{a:'start',w:400,c:this.soft})).join('')
   +photo(p[0],740,204,400,936,null,o))},
- /* Bên trái là cảnh gói quà dựng 3D (qua3d/). Bên phải là hộp thật đang mở, bật ra khỏi khung vòm viền vàng: nắp nằm trong khung, thân hộp trùm qua mép dưới. Không có ô ảnh sản phẩm. */
- gift(){const A='M436,1006V560A370,370 0 0 1 1176,560V1006A24,24 0 0 1 1152,1030H460A24,24 0 0 1 436,1006Z';
-  return svg(1200,1200,this.lift+`<linearGradient id="veil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".86"/><stop offset=".6" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><radialGradient id="niche" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e3cda9"/></radialGradient><filter id="soft" x="-30%" y="-300%" width="160%" height="700%"><feGaussianBlur stdDeviation="14"/></filter><clipPath id="niche-lid"><path d="${A}"/><rect y="700" width="1200" height="500"/></clipPath>`
-  +`<image href="img/qua.webp" width="1200" height="1200"/><rect width="1200" height="250" fill="url(#veil)"/>`+this.head('Gói quà Opalina','Sẵn sàng trao tay, không cần gói thêm',{bare:1})
-  +`<path d="${A}" fill="#fff" stroke="#fff" stroke-width="20" filter="url(#lift)"/><path d="${A}" fill="url(#niche)" stroke="url(#gold)" stroke-width="6"/>`
-  +`<ellipse cx="812" cy="1076" rx="318" ry="17" fill="#4a3416" opacity=".55" filter="url(#soft)"/><g clip-path="url(#niche-lid)"><image href="img/hop-ngoc-trai.webp" x="228" y="125" width="952" height="980"/></g>`
-  +`<rect y="1106" width="1200" height="94" fill="#fff" opacity=".93"/>`+T(600,1148,28,'Hộp theo từng món  ·  Giỏ xách  ·  Thẻ bảo hành  ·  Thiệp cảm ơn',{c:this.ink,w:600})+T(600,1182,20,'Nhẫn ngọc trai trong hộp là ảnh minh họa cách gói',{c:this.soft,w:400}))},
- care(p,line,o){const G=[[60,770],[612,770],[60,976],[612,976]];return svg(1200,1200,this.lift+this.page()+this.silk(172,520)+this.head('Bảo hành và cam kết','Thẻ bảo hành có sẵn trong mỗi hộp')
-  +this.item('the-bao-hanh',70,232,640,798/1300,-3)+this.medal(p[0],942,432,196,o)
+ /* Hộp thật đang mở, bật ra khỏi khung vòm viền vàng: nắp nằm trong khung, thân hộp trùm qua mép dưới. Là một tấm trong suốt, cảnh 3D (qua3d/) dựng nó như một món đồ. */
+ vom(){const A='M436,1006V560A370,370 0 0 1 1176,560V1006A24,24 0 0 1 1152,1030H460A24,24 0 0 1 436,1006Z';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="780" height="950" viewBox="410 170 780 950"><defs>${GOLD}<radialGradient id="niche" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e3cda9"/></radialGradient><clipPath id="niche-lid"><path d="${A}"/><rect y="700" width="1200" height="500"/></clipPath></defs>`
+  +`<path d="${A}" fill="#fff" stroke="#fff" stroke-width="20"/><path d="${A}" fill="url(#niche)" stroke="url(#gold)" stroke-width="6"/><g clip-path="url(#niche-lid)"><image href="img/hop-ngoc-trai.webp" x="228" y="125" width="952" height="980"/></g></svg>`},
+ /* Cả tấm là cảnh 3D: giỏ, hộp, khung vòm và các thẻ dựng nghiêng. Ba bản theo dòng hàng: Moissanite có giấy và thẻ GRA, đá quý và ngọc trai có thẻ GRA theo yêu cầu, hàng khác không có GRA. */
+ gift(p,line='moi'){const f={moi:'qua-moi',da:'qua-the',ngoc:'qua-the'}[line]||'qua',w={moi:'Hộp quà  ·  Giỏ xách  ·  Thẻ bảo hành  ·  Giấy và thẻ kiểm định GRA',da:'Hộp quà  ·  Giỏ xách  ·  Thẻ bảo hành  ·  Kiểm định GRA theo yêu cầu'},s={moi:'Mỗi món Moissanite đều kèm kiểm định GRA. Nhẫn ngọc trai trong hộp là ảnh minh họa cách gói',da:'Cần kiểm định GRA thì nhắn shop trước khi đặt. Nhẫn ngọc trai trong hộp là ảnh minh họa cách gói'};w.ngoc=w.da;s.ngoc=s.da;
+  return svg(1200,1200,`<linearGradient id="veil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".86"/><stop offset=".6" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`
+  +`<image href="img/${f}.webp" width="1200" height="1200"/><rect width="1200" height="230" fill="url(#veil)"/>`+this.head('Gói quà Opalina','Sẵn sàng trao tay, không cần gói thêm',{bare:1})
+  +`<rect y="1106" width="1200" height="94" fill="#fff" opacity=".93"/>`+T(600,1148,28,w[line]||'Hộp quà  ·  Giỏ xách  ·  Thẻ bảo hành  ·  Thiệp cảm ơn',{c:this.ink,w:600})+T(600,1182,20,s[line]||'Nhẫn ngọc trai trong hộp là ảnh minh họa cách gói',{c:this.soft,w:400}))},
+ /* Ba bản như ảnh gói quà: thẻ bảo hành luôn có, giấy và thẻ GRA tùy dòng hàng. */
+ care(p,line,o){const G=[[60,770],[612,770],[60,976],[612,976]],gra={moi:2,da:1,ngoc:1}[line]||0,note=['Thẻ bảo hành có sẵn trong mỗi hộp','Thẻ bảo hành có sẵn, kiểm định GRA theo yêu cầu','Thẻ bảo hành, giấy và thẻ kiểm định GRA trong mỗi hộp'][gra];return svg(1200,1200,this.lift+this.page()+this.silk(172,540)+this.head('Bảo hành và cam kết',note)
+  +(gra<1?this.item('the-bao-hanh',70,242,640,798/1300,-3)+this.medal(p[0],942,442,196,o)
+   :gra<2?this.item('the-bao-hanh',50,226,560,798/1300,-3)+this.item('the-gra',456,470,372,746/1190,3)+this.medal(p[0],1000,424,158,o)
+   :this.item('giay-gra',612,206,262,1411/1000,4)+this.item('the-bao-hanh',42,222,548,798/1300,-3)+this.item('the-gra',430,480,360,746/1190,2)+this.medal(p[0],1032,424,140,o))
   +G.map(([x,y],i)=>{const l=[...LINES[line],['shine','Làm sạch','đánh bóng trọn đời']][i];return `<circle cx="${x+66}" cy="${y+66}" r="60" fill="#fdf9f0" stroke="${this.line}" stroke-width="2"/>`+icon(l[0],x+66,y+66,64,this.gold,2)+T(x+152,y+58,36,l[1],{a:'start',f:'Lora',w:600,c:this.ink,k:'a'+i,mw:370})+T(x+152,y+100,27,l[2],{a:'start',w:400,c:this.soft,k:'b'+i,mw:370})}).join(''))},
 };
 CHIN.close=CHIN.view;
 CHIN.shop=TRANG.shop;CHIN.wide=TRANG.wide;
 const STYLES={vong:VONG,lua:LUA,dem:DEM,xuan:XUAN,trang:TRANG,chin:CHIN};
 
-/* Bản xuất cho plugin: SVG của khung và chỗ đặt ảnh, chữ, biểu tượng */
-function frame(style,kind,fill){MODE=fill;SLOT={photos:[],texts:[],icons:[],keyed:1};const s=STYLES[style],svg=s[kind](['RG-MSW-7','RG-MSW-7','RG-MSW-7'],'moi',{name:'x'});const out={svg,slot:SLOT};delete out.slot.keyed;MODE=null;SLOT=null;return out}
+/* Bản xuất cho plugin (gift-moi, gift-the, care-moi, care-the là bản riêng theo dòng hàng): SVG của khung và chỗ đặt ảnh, chữ, biểu tượng */
+function frame(style,kind,fill){MODE=fill;SLOT={photos:[],texts:[],icons:[],keyed:1};const [k,b]=kind.split('-'),s=STYLES[style],svg=s[k](['RG-MSW-7','RG-MSW-7','RG-MSW-7'],kind in s?(k==='gift'||k==='care'?'chung':'moi'):{moi:'moi',the:'da'}[b],{name:'x'});const out={svg,slot:SLOT};delete out.slot.keyed;MODE=null;SLOT=null;return out}

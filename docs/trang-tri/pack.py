@@ -1,5 +1,5 @@
 # Gom vị trí chữ, ảnh, biểu tượng + tên mẫu → assets/frames/frames.json. Chạy: python pack.py <thư mục assets/frames>
-import json,sys
+import json,subprocess,sys
 j=json.load(open('exp/slots.json',encoding='utf8'))['out']
 SIZE={'cover':(1200,1200),'photo':(1200,1200),'trio':(1200,1200),'shop':(1200,518),'wide':(1200,600)}
 META={
@@ -27,8 +27,18 @@ kinds={}
 for k,o in j['chin'].items():
     kinds[k]={'w':1200,'h':1200,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']],'white':1}
 kinds['close']={**kinds['view'],'file':'chin/view'}
-kinds['gift']['v']=2 # vẽ lại riêng một tấm thì tăng số ở đây, các tấm khác không phải làm lại
+kinds['gift']['v']=3; kinds['care']['v']=2 # vẽ lại riêng một tấm thì tăng số ở đây, các tấm khác không phải làm lại
+# Gói quà và bảo hành có bản riêng theo dòng hàng: Moissanite có giấy và thẻ GRA, đá quý và ngọc trai có thẻ GRA theo yêu cầu.
+for k in ('gift','care'):
+    b={m:{'file':f'chin/{k}-{m}',**({'photos':kinds[f'{k}-{m}']['photos']} if kinds[f'{k}-{m}']['photos']!=kinds[k]['photos'] else {})} for m in ('moi','the')}
+    for m in b:
+        assert all(kinds[f'{k}-{m}'][x]==kinds[k][x] for x in ('texts','icons')); del kinds[f'{k}-{m}']
+    kinds[k]['for']={'moi':b['moi'],'da':b['the'],'ngoc':b['the']}
 for k in ('shop','wide'): kinds[k]={**out['styles']['trang']['kinds'][k],'file':'trang/'+k}
 out['styles']['chin']={'name':'Bộ 9 Ảnh','when':'Quanh năm, khi muốn một bộ ảnh trả lời đủ câu khách hay hỏi','about':'Mỗi ảnh một việc: ảnh bìa, đeo thật, cận viên đá, nhiều góc, phối bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành. Thiếu ảnh nào thì bỏ ô đó.','banner':['Trang sức Opalina','chọn kỹ từng món','Ngọc trai biển, đá quý, bạc S925'],'kinds':kinds,'nine':1,'cut':1}
+# Ảnh bìa gian hàng theo dịp: cảnh dựng sẵn, plugin chỉ viết chữ. Lời và chỗ đặt chữ nằm trong bia3d/bia.js.
+out['covers']=json.loads(subprocess.run(['node','bia3d/bia.js'],capture_output=True,check=True).stdout.decode('utf8'))
+for c in out['covers'].values():
+    for k in c['kinds'].values(): k['texts']=[{a:r(b) for a,b in t.items()} for t in k['texts']]
 json.dump(out,open(sys.argv[1]+'/frames.json','w',encoding='utf8',newline='\n'),ensure_ascii=False,separators=(',',':'))
 print(len(json.dumps(out)))

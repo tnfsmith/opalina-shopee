@@ -114,7 +114,7 @@ final class PhotoJob {
 	}
 
 	/**
-	 * Photos nobody has said anything about, by product, in the order of the page.
+	 * Photos the AI has not looked at, or not asked everything about, by product, in the order of the page.
 	 *
 	 * @param array<int,array<string,mixed>> $rows DecorRows::every().
 	 * @return array<string,int[]> Product name => photos.
@@ -124,7 +124,7 @@ final class PhotoJob {
 		$seen = [];
 		foreach ( $rows as $row ) {
 			foreach ( $row['photos'] as $photo ) {
-				if ( ! isset( $seen[ $photo ] ) && ! PhotoRole::saved( $photo ) && ! CutStore::worded( $photo ) ) {
+				if ( ! isset( $seen[ $photo ] ) && PhotoRole::unread( $photo ) && ! CutStore::worded( $photo ) ) {
 					$out[ $row['products'][0]['name'] ][] = $photo;
 				}
 				$seen[ $photo ] = true;
@@ -173,7 +173,7 @@ final class PhotoJob {
 				$photos = array_slice( $unread[ $name ], 0, PhotoReader::AT_ONCE );
 				$told   = $reader->read( $photos, $name );
 				foreach ( array_diff( $photos, array_keys( $told ) ) as $photo ) {
-					PhotoRole::learn( $photo, PhotoRole::OTHER, null ); // AI bỏ sót thì thôi, không hỏi mãi một ảnh.
+					PhotoRole::passed_over( $photo );
 				}
 				self::went( $today );
 				return false;

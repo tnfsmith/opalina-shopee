@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float; precision highp int; precision highp sampler3D;
 uniform vec2 uRes; uniform int uFrame; uniform int uMode;
-uniform sampler3D uN; uniform sampler2D uFront,uRib,uStk,uC1,uC2;
+uniform sampler3D uN; uniform sampler2D uFront,uRib,uStk,uC1,uC2,uG1,uG2,uVom; uniform int uDong; uniform float uSang; /* uDong: 0 = giấy và thẻ GRA, 1 = chỉ thẻ GRA, 2 = không có GRA */
 out vec4 O;
 #define PI 3.14159265
 uint sd; float rnd(){ sd=sd*747796405u+2891336453u; uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u; w=(w>>22u)^w; return float(w)/4294967296.; }
@@ -80,8 +80,16 @@ vec2 gift(vec3 p){
   vec3 q=p-vec3(KN.x,3.98,KN.y); c=min(c,(length(q/vec3(.46,.36,.42))-1.)*.3);
   return c<d?vec2(c,7.):vec2(d,6.);
 }
-vec3 toC1(vec3 p){ p-=vec3(-16.96,0,2.26); p.xz=R(.12)*p.xz; p.yz=R(.20)*p.yz; return p-vec3(0,4.75,0); }
-vec3 toC2(vec3 p){ p-=vec3(-17.2,.06,32.7); p.xz=R(.22)*p.xz; return vec3(p.x,-p.z,p.y); }
+/* thẻ, giấy: đứng trên sàn, ngả ra sau, tựa vào món đằng sau */
+vec3 the(vec3 p,vec3 o,float xoay,float nga,float cao){ p-=o; p.xz=R(xoay)*p.xz; p.yz=R(-nga)*p.yz; return p-vec3(0,cao+.02,0); }
+const vec2 H1=vec2(4.3,5.67),H2=vec2(5.9,3.63),HG=vec2(5.0,7.05),HT=vec2(5.6,3.52);
+vec3 toC1(vec3 p){ return the(p,vec3(-15.6,0,5.6),.12,.22,H1.y); }
+vec3 toC2(vec3 p){ return the(p,vec3(-21.6,0,31.8),.10,.30,H2.y); }
+vec3 toG1(vec3 p){ return the(p,vec3(16.6,0,28.4),.14,.36,HG.y); }
+vec3 toG2(vec3 p){ return the(p,uDong==1?vec3(13.0,0,31.0):vec3(8.2,0,32.4),uDong==1?.10:-.10,.34,HT.y); }
+/* khung vòm có hộp thật: một tấm trong suốt song song với máy ảnh, chân chạm sàn. Tính bằng đơn vị của ảnh 1200 */
+const vec4 VOM=vec4(536,166,640,779.5); const float VZ=25.;
+const vec3 TA=vec3(-1.2,8.,0.),RO=TA+vec3(8.5,73.1,121.4);
 float fold(vec2 q){ float a=q.x*.235+q.y*.15+1.3*sin(q.y*.085+.6)+.8*sin(q.x*.09-q.y*.05+1.); return .85*sin(a)+.30*sin(a*2.1+q.y*.07+1.7)+.07*sin(a*4.3-q.x*.11); }
 float back(vec3 p){
   if(p.y>3.&&p.z>-11.) return min(p.y-1.5,p.z+15.5)*.8;
@@ -97,7 +105,8 @@ vec2 map(vec3 p){
   float g=box(q-vec3(0,12.2,0),vec3(3.4,3.7,3.9),0.); r=U(r,vec2(g>1.?g:min(rope(q,.03),rope(vec3(q.x+.2,q.y+.3,-q.z),-.05)),5.));
   float v=min(vel(toLong(p),LONG,1.05),vel(toSq(p),SQ,1.)); r=U(r,vec2(v,2.));
   r=U(r,gift(toGift(p)));
-  r=U(r,vec2(box(toC1(p),vec3(3.55,4.68,.03),.012),8.)); r=U(r,vec2(box(toC2(p),vec3(4.4,2.7,.03),.012),9.));
+  r=U(r,vec2(box(toC1(p),vec3(H1,.03),.012),8.)); r=U(r,vec2(box(toC2(p),vec3(H2,.03),.012),9.));
+  if(uDong==0) r=U(r,vec2(box(toG1(p),vec3(HG,.02),.01),10.)); if(uDong<2){ vec3 q=toG2(p); r=U(r,vec2(ext(rect(q.xy,HT,.42),abs(q.z)-.035,.02),11.)); }
   return r;
 }
 vec3 nor(vec3 p,float e){ vec3 n=vec3(0); for(int i=min(uFrame,0);i<4;i++){ vec3 k=.5773*(2.*vec3((((i+3)>>1)&1),((i>>1)&1),(i&1))-1.); n+=k*map(p+k*e).x; } return normalize(n); }
@@ -140,19 +149,26 @@ void mat(float id,vec3 p,vec3 rd,inout vec3 n,out vec3 al,out float sp,out float
     if(best>.012){ in1=false; if(abs(q.z-KN.y)<.476&&(abs(q.x-KN.x)>.476||abs(q.z)>3.9)){ s=q.x+(abs(q.x)>3.8?sign(q.x)*(3.5-q.y):0.); w=KN.y-q.z; } else { s=q.z+(abs(q.z)>3.9?sign(q.z)*(3.5-q.y):0.); w=q.x-KN.x; }
       vec3 k=(q-vec3(KN.x,3.98,KN.y))/vec3(.46,.36,.42); if(dot(k,k)<1.12&&q.y>3.62){ w=9.; } }
     al=L(vec3(.50,.045,.135)); if(in1) al*=.8; float t=w>5.||in1?0.:textureLod(uRib,vec2(s/9.,w/.95+.5),0.).r; al=mix(al,vec3(.86,.82,.80),t); n=bump(n,q,22.,.07); n=normalize(n+vec3(0,.04*sin((s+w)*60.),0)); sp=.10+.3*pow(nv,4.); ro=.32; sc=vec3(1.,.86,.88); }
-  else if(id<8.5){ vec3 q=toC1(p); al=vec3(.88,.86,.82); if(q.z>0.) al=L(textureLod(uC1,vec2(q.x/7.1+.5,q.y/9.36+.5),0.).rgb)*1.12; al=min(al,vec3(.95)); sp=.04; ro=.3; }
-  else { vec3 q=toC2(p); al=vec3(.88,.86,.82); if(q.z>0.) al=L(textureLod(uC2,vec2(q.x/8.8+.5,q.y/5.4+.5),0.).rgb)*1.12; al=min(al,vec3(.95)); sp=.04; ro=.3; }
+  else if(id<8.5){ vec3 q=toC1(p); al=vec3(.88,.86,.82); if(q.z>0.) al=L(textureLod(uC1,q.xy/H1*.5+.5,0.).rgb)*1.12; al=min(al,vec3(.95)); sp=.04; ro=.3; }
+  else if(id<9.5){ vec3 q=toC2(p); al=vec3(.88,.86,.82); if(q.z>0.) al=L(textureLod(uC2,q.xy/H2*.5+.5,0.).rgb)*1.12; al=min(al,vec3(.95)); sp=.04; ro=.3; }
+  else if(id<10.5){ vec3 q=toG1(p); al=vec3(.9); if(q.z>0.) al=L(textureLod(uG1,q.xy/HG*.5+.5,0.).rgb)*.93; al=min(al,vec3(.93)); sp=.02; ro=.45; }
+  else { vec3 q=toG2(p); al=vec3(.02); if(q.z>0.) al=L(textureLod(uG2,q.xy/HT*.5+.5,0.).rgb)*1.05; sp=.045; ro=.12; }
 }
 void main(){
   sd=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(uFrame)*26699u+1u; rnd(); rnd();
   vec2 uv=(gl_FragCoord.xy+vec2(rnd()+rnd(),rnd()+rnd())*.75-.75-.5*uRes)/uRes.x;
-  vec3 ta=vec3(-1.2,8.,0.),ro=ta+vec3(8.5,73.1,121.4),f=normalize(ta-ro),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);
+  vec3 ro=RO,f=normalize(TA-ro),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);
   vec3 rd=normalize(f*1.98+r*uv.x+u*uv.y);
   { float fd=dot(vec3(0,8.,5.)-ro,f); vec3 fp=ro+rd*(fd/dot(rd,f)); float a=rnd()*2.*PI,q=sqrt(rnd())*.34; ro+=(r*cos(a)+u*sin(a))*q; rd=normalize(fp-ro); }
   vec3 T=vec3(1),C=vec3(0),pend=vec3(0),nro=ro,nrd=rd; bool sh=false,spec=true; int bn=0;
   for(int it=min(uFrame,0);it<9;it++){
     float t=it==0?70.:.0,far=sh?90.:230.; vec2 h=vec2(0); bool hit=false;
     for(int i=min(uFrame,0);i<220;i++){ vec3 q=ro+rd*t; h=map(q); if(h.x<.0012+t*.000012){hit=true;break;} t+=h.x; if(t>far||(q.y>40.&&rd.y>0.)) break; }
+    { float D=dot(vec3(0,0,VZ)-RO,f),b=(D-dot(ro-RO,f))/dot(rd,f); /* tấm khung vòm */
+      if(b>.05&&b<(hit?t:far)){ vec3 w=ro+rd*b-RO; vec2 s=vec2(dot(w,r),-dot(w,u))/D*1.98*1200.+600.; vec2 e=(s-VOM.xy)/VOM.zw;
+        if(e.x>0.&&e.x<1.&&e.y>0.&&e.y<1.){ vec4 c=textureLod(uVom,vec2(e.x,1.-e.y),0.); if(c.a>rnd()){
+          if(sh){ ro=nro; rd=nrd; sh=false; if(bn>3) break; continue; }
+          vec3 l=L(c.rgb); if(uMode==1){ C=vec3(.5,.9,.5); break; } if(uMode==2){ C=l; break; } C+=T*l/uSang*(bn==0?1.:.8); break; } } } }
     if(sh){ if(!hit) C+=pend; ro=nro; rd=nrd; sh=false; if(bn>3) break; continue; }
     if(!hit){ C+=T*env(rd,spec); break; }
     vec3 p=ro+rd*t,n=nor(p,h.y>4.5&&h.y<5.5?.012:.006),g=n,al,sc; float sp,rg; if(dot(n,rd)>0.) n=g=-n;

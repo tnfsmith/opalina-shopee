@@ -34,6 +34,7 @@ final class CatalogDecor {
 
 	const PARTS = [
 		''        => 'Đổi ảnh sản phẩm',
+		'watch'   => 'Theo dõi mẫu',
 		'library' => 'Kho mẫu',
 		'cover'   => 'Ảnh bìa gian hàng',
 		'cuts'    => 'Ảnh tách nền',
@@ -162,12 +163,17 @@ final class CatalogDecor {
 			}
 		}
 		$usual  = (string) ( array_keys( self::used( $rows ) )[0] ?? 'vong' );
-		$choice = self::choice( (array) wp_unslash( $_GET ), $this->decor->frames, $this->decor->frames->has( $usual ) ? $usual : 'vong' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
+		$usual  = $this->decor->frames->has( $usual ) ? $usual : 'vong';
+		$goal   = $this->decor->config->goals( $this->decor->frames )[ 'woo' === CatalogPage::param( 'to' ) ? 'woo' : 'shopee' ];
+		$choice = self::choice( (array) wp_unslash( $_GET ), $this->decor->frames, '' !== $goal ? $goal : $usual ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
 		$item   = (int) CatalogPage::param( 'item' );
 		if ( 'library' === $part ) {
 			$this->library( $rows );
 		} elseif ( 'cover' === $part ) {
-			$this->cover( $rows + $more, $choice );
+			$this->covers( $rows + $more, $choice );
+		} elseif ( 'watch' === $part ) {
+			$busy = array_keys( array_column( $state, 'state', 'source_id' ), DraftRepository::WAIT, true );
+			( new DecorWatch( $this->plugin, $this->decor ) )->render( $rows + $more, array_map( 'intval', $busy ), $usual, $shop_id );
 		} elseif ( 'cuts' === $part ) {
 			( new DecorCuts( $this->plugin, $this->decor ) )->render( $rows + $more );
 		} elseif ( 'sets' === $part ) {
@@ -206,6 +212,13 @@ final class CatalogDecor {
 				'own'   => isset( $style['own'] ) ? (string) wp_get_attachment_image_url( $style['own'], 'large' ) : '',
 				'files' => $this->decor->frames->files( (string) $id ),
 				'kinds' => $style['kinds'],
+			];
+		}
+		foreach ( 'cover' === CatalogPage::param( 'part' ) ? Frames::covers() : [] as $id => $cover ) {
+			$styles[ Frames::COVERS . $id ] = [
+				'own'   => '',
+				'files' => 'bia',
+				'kinds' => $cover['kinds'],
 			];
 		}
 		$data = [
@@ -248,7 +261,7 @@ final class CatalogDecor {
 	 * @param array<string,mixed> $spec DecorRows::spec().
 	 */
 	private function preview( array $spec, string $size = 'medium' ): string {
-		$frame  = $this->decor->frames->kind( $spec['style'], $spec['kind'] );
+		$frame  = $this->decor->frames->kind( $spec['style'], $spec['kind'], $spec['for'] ?? '' );
 		$photos = [];
 		foreach ( $spec['sources'] as $i => $id ) {
 			$photos[] = array_merge( [ $id, isset( $spec['cut'][ $i ] ) ? $this->decor->cuts->link( $id, true ) : (string) wp_get_attachment_image_url( $id, $size ) ], $spec['focus'][ $i ], array_filter( [ $spec['white'][ $i ] ?? null ] ) );
@@ -256,6 +269,7 @@ final class CatalogDecor {
 		$data = [
 			's' => $spec['style'],
 			'k' => $spec['kind'],
+			'l' => $spec['for'] ?? '',
 			'p' => $photos,
 			't' => (object) $spec['texts'],
 			'i' => $spec['icons'],
@@ -420,33 +434,7 @@ final class CatalogDecor {
 	/* ---------- Đổi ảnh nhiều sản phẩm ---------- */
 
 	/**
-	 * Products of the list that can be changed now.
-	 *
-	 * @param array<string,mixed>                                             $row    DecorRows row.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
-	 * @return array{0:array<string,mixed>,1:array<string,mixed>,2:string} Plan, what would be written, and todo, done or skip.
-	 */
-	public static function outlook( DecorRows $decor, array $row, array $choice ): array {
-		if ( ! $row['photos'] ) {
-			return [ [], [], 'skip' ];
-		}
-		$plan = $decor->plan( $row, $choice['style'], $choice['wish'] );
-		$want = DecorRows::want( $row, $plan, $choice['to'] );
-		return [ $plan, $want, '' !== $row['skip'] || ( ! $want && self::shopee_only( $row, $choice ) ) ? 'skip' : ( $want ? 'todo' : 'done' ) ];
-	}
-
-	/**
-	 * Only the website was chosen, but it has several products behind this one listing.
-	 *
-	 * @param array<string,mixed>                                             $row    DecorRows row.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
-	 */
-	public static function shopee_only( array $row, array $choice ): bool {
-		return 'woo' === $choice['to'] && count( $row['products'] ) > 1;
-	}
-
-	/**
-	 * @param array<int,array<string,mixed>> $rows   DecorRows::all() with kind (outlook()).
+	 * @param array<int,array<string,mixed>> $rows   DecorRows::all() with kind (DecorRows::outlook()).
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function filter( array $rows, string $show, string $search ): array {
@@ -473,7 +461,7 @@ final class CatalogDecor {
 		$name = $this->decor->frames->name( $choice['style'] );
 		$busy = count( array_keys( array_column( $state, 'state' ), DraftRepository::WAIT, true ) );
 		foreach ( $rows as $id => &$row ) {
-			[ $row['plan'], $row['want'], $row['kind'] ] = self::outlook( $this->decor, $row, $choice );
+			[ $row['plan'], $row['want'], $row['kind'] ] = $this->decor->outlook( $row, $choice );
 			$row['busy']                                 = DraftRepository::WAIT === ( $state[ $id ]['state'] ?? '' );
 		}
 		unset( $row );
@@ -631,7 +619,8 @@ final class CatalogDecor {
 		$lines = [];
 		$now   = array_filter( array_unique( array_intersect_key( $row['using'], 'both' === $choice['to'] ? $row['using'] : [ $choice['to'] => 1 ] ) ) );
 		if ( 'skip' === $row['kind'] ) {
-			$lines[] = [ 'Phải xem riêng', 'warn', '' !== $row['skip'] ? $row['skip'] : self::ONLY_SHOPEE ];
+			$why     = DecorRows::why_not( $row, $choice['to'] );
+			$lines[] = [ 'Phải xem riêng', 'warn', '' !== $why ? $why : self::ONLY_SHOPEE ];
 		} elseif ( 'done' === $row['kind'] ) {
 			$lines[] = [ 'Đã đúng mẫu này', 'ok', '' ];
 		}
@@ -683,7 +672,7 @@ final class CatalogDecor {
 		}
 		$main                                        = $row['products'][0];
 		$row['busy']                                 = $draft && DraftRepository::WAIT === $draft['state'];
-		[ $row['plan'], $row['want'], $row['kind'] ] = self::outlook( $this->decor, $row, $choice );
+		[ $row['plan'], $row['want'], $row['kind'] ] = $this->decor->outlook( $row, $choice );
 		echo '<div class="opl-card"' . ( $row['busy'] ? ' data-opl-refresh="8"' : '' ) . '><h2>' . esc_html( $main['name'] ) . '</h2><p>' . wp_kses_post( ProductLinks::both( $this->shop_id, (int) $row['item']['id'], self::product_ids( $row ), $row['item']['status'] ) ) . '</p>';
 		if ( ! empty( $row['web'] ) ) {
 			echo '<p class="opl-muted">' . ( $row['item']['id'] ? 'Bài Shopee trên bán nhiều sản phẩm website cùng lúc, nên ở đây chỉ đổi ảnh của riêng sản phẩm này trên website.' : 'Sản phẩm này chưa có bài Shopee, nên chỉ đổi ảnh trên website.' ) . '</p>';
@@ -1011,6 +1000,38 @@ final class CatalogDecor {
 	}
 
 	/* ---------- Ảnh bìa gian hàng ---------- */
+
+	/**
+	 * The ready-made covers, or one product in the frame of a style.
+	 *
+	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 */
+	private function covers( array $rows, array $choice ): void {
+		$one = '' !== CatalogPage::param( 'style' ) || '' !== CatalogPage::param( 'item' );
+		echo '<p class="opl-parts">';
+		foreach ( [
+			[ ! $one, self::url( [ 'part' => 'cover' ] ), 'Bộ ảnh theo dịp, nhiều sản phẩm' ],
+			[
+				$one,
+				self::url(
+					[
+						'part'  => 'cover',
+						'style' => $choice['style'],
+					]
+				),
+				'Tự làm với một sản phẩm',
+			],
+		] as [ $on, $url, $label ] ) {
+			echo '<a class="button' . ( $on ? ' button-primary" aria-current="page' : '' ) . '" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a> ';
+		}
+		echo '</p>';
+		if ( $one ) {
+			$this->cover( $rows, $choice );
+			return;
+		}
+		( new DecorCovers( $this->decor->config ) )->render( CatalogPage::param( 'cover' ), self::SELLER_PAGES );
+	}
 
 	/**
 	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().

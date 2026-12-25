@@ -1,7 +1,7 @@
 <?php
 /**
- * Lets the AI look at product photos: what does each one show, and where is the main stone. It only sorts photos; it does
- * not write or change anything a customer sees. Only photos are sent, no order and no buyer.
+ * Lets the AI look at product photos: what does each one show, where is the main stone, and what has to stay in sight when
+ * the photo is shown from nearby. It only sorts photos; it does not write or change anything a customer sees. Only photos are sent, no order and no buyer.
  *
  * @package OpalinaShopeeSync
  */
@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Ai;
 
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
+use Opalina\ShopeeSync\Catalog\Decor\NineSet;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -32,6 +33,15 @@ final class PhotoReader {
 	const SECONDS = 80;
 
 	const SYSTEM = 'Bạn xếp loại ảnh sản phẩm cho một shop trang sức. Chỉ dựa vào điều nhìn thấy trong ảnh, không đoán. Chỉ trả về JSON, không viết gì khác.';
+
+	/** Ảnh cận cảnh phải thấy trọn phần nào, theo loại món. Chia sẵn cho AI thì nó không khoanh cả sợi dây hay cả vòng nhẫn. */
+	const PARTS = [
+		NineSet::EARRING  => 'cả hai chiếc bông tai, kể cả phần chuôi và phần rủ xuống. Ảnh chỉ có một chiếc thì ôm trọn chiếc đó',
+		NineSet::RING     => 'mặt nhẫn: viên đá chính, ổ đá và các viên đá tấm quanh nó, không tính vòng đai phía sau',
+		NineSet::NECKLACE => 'mặt dây: viên đá, khung viền và móc treo, không tính sợi dây. Không có mặt dây thì ôm viên ngọc hoặc viên đá chính',
+		NineSet::BRACELET => 'viên ngọc hoặc viên đá chính cùng các chi tiết liền kề hai bên, không tính cả sợi dây',
+		''                => 'phần chính của món hàng: viên đá và các chi tiết quanh nó',
+	];
 
 	/** @var AiClient */
 	private $client;
@@ -97,8 +107,8 @@ final class PhotoReader {
 		if ( ! $photos ) {
 			return $out;
 		}
-		foreach ( self::answers( $this->client->look( self::SYSTEM, self::question( $name, count( $photos ) ), $sheets, self::ANSWER, self::SECONDS ), count( $photos ) ) as $i => [ $role, $spot ] ) {
-			PhotoRole::learn( $photos[ $i ], $role, $spot );
+		foreach ( self::answers( $this->client->look( self::SYSTEM, self::question( $name, count( $photos ) ), $sheets, self::ANSWER, self::SECONDS ), count( $photos ) ) as $i => [ $role, $spot, $box ] ) {
+			PhotoRole::learn( $photos[ $i ], $role, $spot, $box );
 			$out[ $photos[ $i ] ] = $role;
 		}
 		return $out;
@@ -115,12 +125,13 @@ final class PhotoReader {
   cert = giấy kiểm định, giấy chứng nhận
   other = không thuộc loại nào ở trên
 - "da": vị trí viên đá chính, viên lớn nhất: [x tâm, y tâm, bề ngang viên đá], tính bằng phần trăm của ảnh từ 0 đến 100, x từ trái sang, y từ trên xuống. Không thấy rõ viên đá thì để null.
-Trả về JSON: {"anh":[{"so":1,"loai":"item","da":[50,42,12]}]}';
+- "khung": hình chữ nhật nhỏ nhất ôm trọn ' . self::PARTS[ NineSet::type( $name ) ] . ': [cạnh trái, cạnh trên, cạnh phải, cạnh dưới], cùng đơn vị phần trăm. Không được cắt mất phần nào. Không thấy trọn thì để null.
+Trả về JSON: {"anh":[{"so":1,"loai":"item","da":[50,42,12],"khung":[30,25,71,64]}]}';
 	}
 
 	/**
-	 * @return array<int,array{0:string,1:array{0:float,1:float,2:float}|null}> Place of the photo from 0 => what it shows and
-	 *         where the stone is.
+	 * @return array<int,array{0:string,1:array{0:float,1:float,2:float}|null,2:array{0:float,1:float,2:float,3:float}|null}>
+	 *         Place of the photo from 0 => what it shows, where the stone is and what has to stay in sight.
 	 * @throws SyncException When the answer has nothing usable.
 	 */
 	public static function answers( string $text, int $count ): array {
@@ -130,7 +141,8 @@ Trả về JSON: {"anh":[{"so":1,"loai":"item","da":[50,42,12]}]}';
 			$at   = is_array( $one ) && is_numeric( $one['so'] ?? null ) ? (int) $one['so'] - 1 : -1;
 			$role = is_array( $one ) && is_string( $one['loai'] ?? null ) ? strtolower( trim( $one['loai'] ) ) : '';
 			if ( $at >= 0 && $at < $count && isset( PhotoRole::LABELS[ $role ] ) ) {
-				$out[ $at ] = [ $role, self::percent( $one['da'] ?? null ) ];
+				$spot       = PhotoRole::spot( self::parts( $one['da'] ?? null, 3 ) );
+				$out[ $at ] = [ $role, $spot, self::around( $spot, PhotoRole::box( self::parts( $one['khung'] ?? null, 4 ) ) ) ];
 			}
 		}
 		if ( ! $out ) {
@@ -140,16 +152,35 @@ Trả về JSON: {"anh":[{"so":1,"loai":"item","da":[50,42,12]}]}';
 	}
 
 	/**
-	 * @param mixed $spot Middle and width of the stone in percent. Some models answer in parts of 1 whatever they are told.
-	 * @return array{0:float,1:float,2:float}|null
+	 * @param mixed $values Numbers in percent. Some models answer in parts of 1 whatever they are told.
+	 * @return float[]|null Parts of 1, null = not this many numbers.
 	 */
-	private static function percent( $spot ): ?array {
-		$spot = is_array( $spot ) ? array_values( array_filter( $spot, 'is_numeric' ) ) : [];
-		if ( 3 !== count( $spot ) ) {
+	private static function parts( $values, int $count ): ?array {
+		$values = is_array( $values ) ? array_values( array_filter( $values, 'is_numeric' ) ) : [];
+		if ( count( $values ) !== $count ) {
 			return null;
 		}
-		$parts = max( $spot ) <= 1 ? 1 : 100;
-		return PhotoRole::spot( [ $spot[0] / $parts, $spot[1] / $parts, $spot[2] / $parts ] );
+		$whole = max( $values ) <= 1 ? 1 : 100;
+		return array_map(
+			static function ( $value ) use ( $whole ): float {
+				return (float) $value / $whole;
+			},
+			$values
+		);
+	}
+
+	/**
+	 * The stone belongs into the box. When it does not lie there, one of the two is wrong, and nobody knows which.
+	 *
+	 * @param array{0:float,1:float,2:float}|null           $spot PhotoRole::spot().
+	 * @param array{0:float,1:float,2:float,3:float}|null $box  PhotoRole::box().
+	 * @return array{0:float,1:float,2:float,3:float}|null
+	 */
+	private static function around( ?array $spot, ?array $box ): ?array {
+		if ( ! $spot || ! $box ) {
+			return $box;
+		}
+		return $spot[0] >= $box[0] && $spot[0] <= $box[2] && $spot[1] >= $box[1] && $spot[1] <= $box[3] ? $box : null;
 	}
 
 	/** Can the AI in use be asked at all? */
