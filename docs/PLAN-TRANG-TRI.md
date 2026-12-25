@@ -177,8 +177,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T31 | Tạo ứng dụng Canva, dán khóa vào plugin | Chủ shop | ✅ 2026-12-25 | Đọc trang Ảnh tách nền: đã nối |
 | T32 | Đưa 19 ảnh chủ shop gửi vào Thư viện website và kho R2 | Claude Code | ✅ 2026-12-25 | Thư viện 3251–3269; nhật ký website báo đã cất ảnh tách nền 1485 (bản sạch hơn), 3260, 3264, 3266 |
 | T33 | Sửa câu GRA trong 11 bài Moissanite trên Shopee | Claude Code | ✅ 2026-12-25 17:12 | Đọc lại 11 bản nháp: đã ghi mô tả, không lỗi, còn nút khôi phục |
-| T34 | Ảnh gói quà mới, bỏ mức 20 ảnh mỗi ngày, Imagify chừa ảnh trang trí, hàng Website hiện đủ ảnh (0.37.0, nhánh `feat/0.37.0-goi-qua-ngoc-trai`) | Claude Code | 🔵 chờ chủ shop duyệt | `CanvaTest`, `NineSetTest`, `DecorPlanTest`, `tests/smoke/decor.php`; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin, xem ở 2000 × 2000 |
-| T35 | Đổi lại ảnh của nhẫn #1524 để dùng ảnh gói quà mới | Claude Code | ⛔ chờ website chạy 0.37.0 và chủ shop đồng ý | |
+| T34 | Ảnh gói quà mới, bỏ mức 20 ảnh mỗi ngày, Imagify chừa ảnh trang trí, hàng Website hiện đủ ảnh (0.37.0, nhánh `feat/0.37.0-goi-qua-ngoc-trai`) | Claude Code | ✅ PR #63 | `CanvaTest`, `NineSetTest`, `DecorPlanTest`, `tests/smoke/decor.php`; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin, xem ở 2000 × 2000 |
+| T35 | Đổi lại ảnh của nhẫn #1524 để dùng ảnh gói quà mới | Claude Code | 🔵 chủ shop đồng ý 2026-12-25, chờ website chạy 0.37.0 | |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
@@ -205,6 +205,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-25 | Duyệt PR #62 và phát hành 0.36.0 | Chủ shop |
 | 2026-12-25 | Ghi 11 mô tả Moissanite đã sửa câu GRA lên Shopee | Chủ shop |
 | 2026-12-25 | Bỏ mức 20 ảnh mỗi ngày của Canva, tăng tới mức Canva cho phép. Ảnh gói quà dùng ảnh thật hộp mở có nhẫn ngọc trai, to và rõ, bỏ nền và viền thừa | Chủ shop |
+| 2026-12-25 | Duyệt PR #63, phát hành 0.37.0, cập nhật website, đổi lại ảnh nhẫn #1524 trên hai sàn | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -226,7 +227,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-25, Claude Code:** website lên 0.36.0. Nhờ AI thật xem 5 ảnh của Nhẫn Moissanite Trắng 7 Li: nhận đúng cả 5. Đổi món này sang Bộ 9 Ảnh trên Shopee và website, tải ảnh hai bên về xem lại, đủ 9 ảnh và đúng thứ tự. Khôi phục được ở Shopee Sync → Ghép 2 sàn → tab Bản nháp. Thấy hai việc nhỏ, để dành cho bản sau: plugin Imagify trên website nén thêm ảnh trang trí (ảnh 2 từ 329 KB còn 64 KB), và hàng Website ở tab Ảnh và bài đăng không bày ảnh thiết kế (cận cảnh, thông số, size, bảo hành) dù bài có đủ.
 - **2026-12-25, chủ shop:** ảnh gói quà giữ cả hai túi, vì túi đỏ đặt trong giỏ Opalina lớn. Sản phẩm Moissanite luôn kèm sẵn GRA, câu "cung cấp khi yêu cầu" chỉ dùng cho đá quý và ngọc trai. Đã sửa 8 bài trên website; nội dung cũ giữ trong meta `opl_desc_backup_20261225`.
 - **2026-12-25, Claude Code:** chủ shop đã nối Canva và bật Tự xử lý ảnh mới. Thử 3 ảnh của sản phẩm #3248: ảnh 3244 và 3245 tách xong, cất vào R2, chờ duyệt; áp phích 3246 bị Canva từ chối và plugin báo đúng lý do. Duyệt 3245, chép về Thư viện thành 3288. Ảnh người đeo 3244 giữ nguyên nền, 3246 đánh dấu ảnh có chữ. Kho đủ 1.435 trên 1.435 ảnh. Đọc 11 bài Moissanite trên Shopee: cả 11 còn câu GRA "cung cấp theo yêu cầu", đã soạn sẵn câu sửa trong tab Bản nháp, chưa ghi lên Shopee.
-- **2026-12-25, Claude Code:** ghi 11 mô tả Moissanite lên Shopee, cả 11 xong, khôi phục được. Viết 0.37.0 (T34), chưa phát hành.
+- **2026-12-25, Claude Code:** ghi 11 mô tả Moissanite lên Shopee, cả 11 xong, khôi phục được. Viết 0.37.0 (T34), chủ shop duyệt, gộp PR #63 và phát hành.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
