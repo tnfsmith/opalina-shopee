@@ -153,17 +153,18 @@ final class Composer {
 	 * @param resource                                                        $window  White, as large as the window.
 	 * @param resource                                                        $picture Photo on a white background.
 	 * @param array{0:string,1:float,2:float,3:float,4:array<int,float|int>} $photo   See draw().
+	 * @param array{0:float,1:float,2:float,3:float}                          $room    Left, top, width, height of the part of the window that no logo or promise covers.
 	 */
-	private static function whole( $window, $picture, array $photo ): void {
+	private static function whole( $window, $picture, array $photo, array $room ): void {
 		[ $left, $top, $wide, $high, $dark ] = $photo[4];
 
 		// Đặt cả tấm ảnh, không cắt theo món hàng: bóng mờ quanh món vẫn còn. Phần nằm ngoài chỗ đặt ảnh thì bỏ.
 		$width  = imagesx( $picture );
 		$height = imagesy( $picture );
-		$to     = self::place( $width * $wide / 100, $height * $high / 100, imagesx( $window ), imagesy( $window ), $photo[1], $photo[2], $photo[3] );
+		$to     = self::place( $width * $wide / 100, $height * $high / 100, $room[2], $room[3], $photo[1], $photo[2], $photo[3] );
 		$scale  = $to[2] / ( $width * $wide / 100 );
-		$x      = $to[0] - $width * $scale * $left / 100;
-		$y      = $to[1] - $height * $scale * $top / 100;
+		$x      = $room[0] + $to[0] - $width * $scale * $left / 100;
+		$y      = $room[1] + $to[1] - $height * $scale * $top / 100;
 		$from   = [ max( 0.0, $x ), max( 0.0, $y ) ];
 		$size   = [ min( (float) imagesx( $window ), $x + $width * $scale ) - $from[0], min( (float) imagesy( $window ), $y + $height * $scale ) - $from[1] ];
 		imagecopyresampled( $window, $picture, (int) round( $from[0] ), (int) round( $from[1] ), (int) round( ( $from[0] - $x ) / $scale ), (int) round( ( $from[1] - $y ) / $scale ), (int) round( $size[0] ), (int) round( $size[1] ), max( 1, (int) round( $size[0] / $scale ) ), max( 1, (int) round( $size[1] / $scale ) ) );
@@ -181,7 +182,7 @@ final class Composer {
 
 	/**
 	 * @param resource                                                         $canvas Picture.
-	 * @param array<string,mixed>                                              $slot   x, y, w, h; round = a circle.
+	 * @param array<string,mixed>                                              $slot   x, y, w, h; round = a circle; safe = the part (left, top, width, height) nothing covers, when that is not all of it.
 	 * @param array{0:string,1:float,2:float,3:float,4?:array<int,float|int>} $photo  See draw().
 	 * @throws SyncException When it cannot be read.
 	 */
@@ -202,7 +203,8 @@ final class Composer {
 		}
 		$window = Picture::canvas( $width, $height, [ 255, 255, 255 ] );
 		if ( ! empty( $photo[4] ) ) {
-			self::whole( $window, $picture, $photo );
+			$safe = $slot['safe'] ?? null;
+			self::whole( $window, $picture, $photo, $safe ? [ $safe[0] * $scale + self::BLEED, $safe[1] * $scale + self::BLEED, $safe[2] * $scale, $safe[3] * $scale ] : [ 0.0, 0.0, (float) $width, (float) $height ] );
 		} else {
 			$from = self::crop( imagesx( $picture ), imagesy( $picture ), $width, $height, $photo[1], $photo[2], $photo[3] );
 			imagecopyresampled( $window, $picture, 0, 0, (int) round( $from[0] ), (int) round( $from[1] ), $width, $height, max( 1, (int) round( $from[2] ) ), max( 1, (int) round( $from[3] ) ) );

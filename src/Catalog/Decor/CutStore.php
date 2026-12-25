@@ -24,6 +24,9 @@ final class CutStore {
 	/** Ảnh tách nền của một tệp trong Thư viện, hoặc dấu "giữ nguyên nền". */
 	const META = '_opl_shopee_cut';
 
+	/** Dấu "ảnh đã có chữ, giá hoặc khung", ghi tên tệp được đánh dấu. Tách khỏi META vì ảnh như vậy vẫn có thể có bản tách nền. */
+	const WORDS = '_opl_shopee_words';
+
 	const FOLDER = 'tach-nen';
 
 	/** Cạnh dài nhất: lớn hơn thì máy chủ nặng mà ảnh ghép không nét thêm. */
@@ -87,6 +90,27 @@ final class CutStore {
 	/** Must this photo stay as it is? */
 	public static function keeps( int $photo ): bool {
 		return ! empty( self::saved( $photo )['keep'] );
+	}
+
+	/** Is this photo already a finished design, with words, a price or a frame of its own? */
+	public static function worded( int $photo ): bool {
+		$name = (string) get_post_meta( $photo, self::WORDS, true );
+		return '' !== $name && self::name( $photo ) === $name;
+	}
+
+	/**
+	 * These photos are finished designs, or are plain photos after all.
+	 *
+	 * @param int[] $photos Attachments.
+	 */
+	public static function word( array $photos, bool $on ): void {
+		foreach ( $photos as $photo ) {
+			if ( $on ) {
+				update_post_meta( $photo, self::WORDS, wp_slash( self::name( $photo ) ) );
+			} else {
+				delete_post_meta( $photo, self::WORDS );
+			}
+		}
 	}
 
 	/**

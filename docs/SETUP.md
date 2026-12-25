@@ -574,12 +574,13 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 1. Tách nền ảnh gốc (Canva Pro hoặc công cụ khác), tải về JPG nền trắng trơn, hoặc PNG nền trong.
 2. Đặt tên tệp bắt đầu bằng mã ảnh trong Thư viện: `1554-mat-day.jpg`. Một ảnh từng được tải lên nhiều lần thì nối các mã: `1510+2095-nhan.jpg`.
 3. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền**, chọn các tệp. Chọn xong là tải lên ngay. Tải cho đúng một ảnh thì bấm **Tải ảnh tách nền lên** ngay dưới ảnh đó, tên tệp sao cũng được.
-4. Ảnh người mẫu đeo trang sức và ảnh có chữ: đánh dấu rồi bấm **Giữ nguyên nền**.
+4. Ảnh người mẫu đeo trang sức: đánh dấu rồi bấm **Giữ nguyên nền**. Ảnh đã có chữ, giá hoặc khung: đánh dấu rồi bấm **Ảnh có chữ hoặc khung sẵn** (từ 0.35.4).
 
 | Muốn | Bấm |
 |---|---|
 | Dùng ảnh tách nền ở chỗ khác trên website, không khung, không chữ | Đánh dấu ảnh, **Chép vào Thư viện** (mỗi lần tối đa 10 ảnh) |
 | Thay một ảnh tách nền | Tải lên lại đúng mã đó. Bản cũ vẫn nằm trong kho |
+| Ảnh đã có chữ, giá hoặc khung sẵn, không muốn lồng thêm khung | Đánh dấu ảnh, **Ảnh có chữ hoặc khung sẵn**. Ảnh đó để nguyên và đứng cuối; có bản tách nền thì mọi mẫu dùng bản tách nền |
 | Thôi dùng ảnh tách nền của một ảnh | Đánh dấu ảnh, **Không dùng, giữ nguyên nền**. Bỏ dấu thì dùng lại được |
 
 **Sản phẩm chưa có bài Shopee (từ 0.35.0):** ở **Đổi ảnh sản phẩm** chọn **Ghi vào: Chỉ website**. Bảng khi đó có mọi sản phẩm của website, kể cả sản phẩm đang bán chung trong một bài Shopee.

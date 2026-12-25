@@ -612,6 +612,52 @@ opl_smoke_has( 'dùng riêng cho website', $html, 'Bảng kho ghi rõ bộ nào 
 opl_smoke_is( 0, preg_match( '~opl-badge--(?:warn|muted)">\d+/\d+ ảnh~', $html ), 'Mọi ô trong bảng đều đủ' );
 opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'sets', 'item' => (string) $solo_id, 'style' => 'tach' ] );
 
+/* Ảnh đã là một tấm thiết kế có chữ, giá: không lồng khung, không làm ảnh đại diện. */
+
+$words = static function ( string $style ) use ( $plugin, $solo_id ): array {
+	$rows = new DecorRows( 1, $plugin->settings() );
+	return array_map(
+		static function ( array $entry ): string {
+			return isset( $entry['deco'] ) ? $entry['deco']['kind'] . ' ' . $entry['deco']['sources'][0] . ( isset( $entry['deco']['cut'][0], $entry['deco']['white'][0] ) ? ' tách nền' : '' ) : 'gốc ' . $entry['id'];
+		},
+		$rows->plan( $rows->one( $solo_id ), $style, [ 'trio' => true, 'frames' => true, 'old' => true ] )['woo']
+	);
+};
+$three = [ $plain[0], $plain[1], $plain[3] ];
+opl_smoke_is( [ 'cover ' . $three[0], 'trio ' . $three[0], 'photo ' . $three[1], 'gốc ' . $three[2] ], $words( 'dem' ), 'Ảnh thường thì xếp như cũ' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'words', 'photos' => [ (string) $three[0] ] ] );
+opl_smoke_has( '1 ảnh có chữ sẽ không bị lồng khung', opl_smoke_notice(), 'Đánh dấu ảnh có chữ' );
+foreach ( [ 'dem', 'trang', 'tach' ] as $style ) {
+	opl_smoke_is( [ 'cover ' . $three[1], 'gốc ' . $three[2], 'gốc ' . $three[0] ], $words( $style ), 'Ảnh có chữ đứng cuối và để nguyên, mẫu ' . $style );
+}
+opl_smoke_is( [ 'gốc ' . $three[0], 'gốc ' . $three[1], 'gốc ' . $three[2] ], $words( Frames::PLAIN ), 'Bỏ khung thì thứ tự như cũ' );
+opl_smoke_has( 'Ảnh có chữ hoặc khung sẵn (1)', opl_smoke_page( $page, $cuts_page ), 'Trang Ảnh tách nền có nhóm riêng' );
+opl_smoke_has( 'Ảnh có chữ: không lồng khung, đứng cuối.', opl_smoke_page( $page, [ 'view' => 'decor', 'item' => (string) $solo_id ] + $there + $pick ), 'Trang chỉnh ảnh nói rõ' );
+$rows = new DecorRows( 1, $plugin->settings() );
+$set  = array_keys( $rows->set( $rows->one( $solo_id ), 'dem' ) );
+opl_smoke_is( [], preg_grep( '~-' . $three[0] . '$~', $set ), 'Kho không ghép khung cho ảnh có chữ' );
+opl_smoke_post( 'decor_apply', $there + [ 'go' => 'rows', 'rows' => [ (string) $solo_id ] ] );
+$draft = opl_smoke_decorate( $plugin, $solo_id );
+opl_smoke_is( [ DraftRepository::DONE, [ $three[2], $three[0] ] ], [ $draft['state'], array_slice( opl_smoke_gallery( $solo_id ), 1 ) ], 'Website nhận đúng thứ tự đó ' . $draft['error'] );
+opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'restore' ] );
+$draft = opl_smoke_decorate( $plugin, $solo_id );
+opl_smoke_is( [ DraftRepository::DONE, $plain ], [ $draft['state'], opl_smoke_gallery( $solo_id ) ], 'Khôi phục về ảnh cũ ' . $draft['error'] );
+opl_smoke_is( [ true, '' ], opl_smoke_upload_cut( $three[0] . '-co-chu.png', $ruby ), 'Ảnh có chữ vẫn nhận bản tách nền' );
+opl_smoke_is( [ 'cover ' . $three[0] . ' tách nền', 'trio ' . $three[0] . ' tách nền', 'photo ' . $three[1], 'gốc ' . $three[2] ], $words( 'dem' ), 'Có bản tách nền thì mẫu nào cũng dùng bản đó' );
+$rows = new DecorRows( 1, $plugin->settings() );
+$tone = opl_smoke_middle( DecorStore::picture( $rows->plan( $rows->one( $solo_id ), 'dem', [ 'trio' => true, 'frames' => true, 'old' => true ] )['woo'][0]['deco'] ) );
+opl_smoke_is( true, $tone[0] > 170 && $tone[1] < 70, 'Trong khung là món hàng đã tách nền' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'words', 'photos' => [ (string) $three[2] ] ] );
+opl_smoke_is( [ 'cover ' . $three[0] . ' tách nền', 'gốc ' . $three[1], 'gốc ' . $three[2] ], $words( 'dem' ), 'Tấm để nguyên là ảnh thật, tấm có chữ sau cùng' );
+opl_smoke_is( [ true, '' ], opl_smoke_upload_cut( $three[2] . '-co-chu.png', $ruby ), 'Thêm một ảnh có chữ đã tách nền' );
+opl_smoke_is( 'photo ' . $three[2] . ' tách nền', $words( 'dem' )[3], 'Tấm cuối có chữ thì dùng bản tách nền' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'keep', 'photos' => array_map( 'strval', $three ) ] );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'words', 'photos' => array_map( 'strval', $three ) ] );
+opl_smoke_is( [ 'cover ' . $three[0], 'trio ' . $three[0], 'photo ' . $three[1], 'gốc ' . $three[2] ], $words( 'dem' ), 'Chỉ có ảnh có chữ thì đành dùng như ảnh thường' );
+opl_smoke_post( 'decor_cuts', [ 'go' => 'plain', 'photos' => array_map( 'strval', $three ) ] );
+opl_smoke_has( 'Đã bỏ dấu của 3 ảnh', opl_smoke_notice(), 'Bỏ dấu ảnh có chữ' );
+opl_smoke_is( false, CutStore::worded( $three[0] ), 'Bỏ dấu rồi thì là ảnh thường' );
+
 /* Dùng ảnh tách nền ở chỗ khác trên website, và đổi ý. */
 
 opl_smoke_post( 'decor_cuts', [ 'go' => 'copy', 'photos' => [ (string) $ours[0] ] ] );

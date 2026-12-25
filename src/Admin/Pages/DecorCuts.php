@@ -20,20 +20,44 @@ final class DecorCuts {
 	const CUT   = 'cut';
 	const KEEP  = 'keep';
 	const WHITE = 'white';
+	const WORDS = 'words';
 
 	/** Tên nhóm, lời giải thích, các nút. */
 	const GROUPS = [
-		self::NONE  => [ 'Chưa có ảnh tách nền', 'Tải ảnh gốc về, tách nền (ví dụ bằng Canva Pro) rồi tải lên. Ảnh người mẫu đeo trang sức và ảnh có chữ thì đánh dấu giữ nguyên nền.', [ 'keep' => 'Giữ nguyên nền' ] ],
+		self::NONE  => [
+			'Chưa có ảnh tách nền',
+			'Tải ảnh gốc về, tách nền (ví dụ bằng Canva Pro) rồi tải lên. Ảnh người mẫu đeo trang sức thì đánh dấu giữ nguyên nền. Ảnh đã có chữ, giá hoặc khung thì đánh dấu ảnh có chữ.',
+			[
+				'keep'  => 'Giữ nguyên nền',
+				'words' => 'Ảnh có chữ hoặc khung sẵn',
+			],
+		],
 		self::CUT   => [
 			'Đã tách nền',
 			'Bấm vào ảnh để mở cỡ thật. Chép vào Thư viện thì dùng được ở mọi nơi trên website, ảnh không có khung hay chữ.',
 			[
-				'copy' => 'Chép vào Thư viện',
-				'keep' => 'Không dùng, giữ nguyên nền',
+				'copy'  => 'Chép vào Thư viện',
+				'keep'  => 'Không dùng, giữ nguyên nền',
+				'words' => 'Ảnh có chữ hoặc khung sẵn',
 			],
 		],
-		self::KEEP  => [ 'Giữ nguyên nền', 'Mẫu Nền Trắng Tách Nền dùng thẳng ảnh gốc của các ảnh này.', [ 'undo' => 'Bỏ dấu giữ nguyên nền' ] ],
-		self::WHITE => [ 'Nền đã trắng sẵn', 'Ảnh gốc đã chụp hoặc làm trên nền trắng, không cần tách.', [ 'keep' => 'Giữ nguyên nền' ] ],
+		self::KEEP  => [
+			'Giữ nguyên nền',
+			'Mẫu Nền Trắng Tách Nền dùng thẳng ảnh gốc của các ảnh này.',
+			[
+				'undo'  => 'Bỏ dấu giữ nguyên nền',
+				'words' => 'Ảnh có chữ hoặc khung sẵn',
+			],
+		],
+		self::WHITE => [
+			'Nền đã trắng sẵn',
+			'Ảnh gốc đã chụp hoặc làm trên nền trắng, không cần tách.',
+			[
+				'keep'  => 'Giữ nguyên nền',
+				'words' => 'Ảnh có chữ hoặc khung sẵn',
+			],
+		],
+		self::WORDS => [ 'Ảnh có chữ hoặc khung sẵn', 'Các ảnh này đã là một tấm thiết kế, lồng thêm khung thì rối. Ảnh nào có bản tách nền thì mọi mẫu dùng bản đó. Ảnh còn lại để nguyên, đứng cuối, không làm ảnh đại diện.', [ 'plain' => 'Bỏ dấu ảnh có chữ' ] ],
 	];
 
 	/** @var DecorRows */
@@ -47,6 +71,9 @@ final class DecorCuts {
 	 * What there is of one photo.
 	 */
 	private function state( int $photo ): string {
+		if ( CutStore::worded( $photo ) ) {
+			return self::WORDS;
+		}
 		if ( $this->decor->cuts->of( $photo ) ) {
 			return self::CUT;
 		}
@@ -105,7 +132,7 @@ final class DecorCuts {
 			$cut  = self::CUT === $group ? $this->decor->cuts->of( $photo ) : null;
 			$full = $cut ? $this->decor->cuts->link( $photo, false ) : (string) wp_get_attachment_image_url( $photo, 'full' );
 			echo '<li><a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer"><img src="' . esc_url( $cut ? $this->decor->cuts->link( $photo, true ) : (string) wp_get_attachment_image_url( $photo, 'medium' ) ) . '" alt="" loading="lazy" referrerpolicy="no-referrer"></a>';
-			echo '<label><input type="checkbox" name="photos[]" value="' . (int) $photo . '"> #' . (int) $photo . ( $cut ? ' · ' . esc_html( (string) size_format( $cut['bytes'], 1 ) ) : '' ) . '</label><small>' . esc_html( $products ) . '</small>';
+			echo '<label><input type="checkbox" name="photos[]" value="' . (int) $photo . '"> #' . (int) $photo . ( $cut ? ' · ' . esc_html( (string) size_format( $cut['bytes'], 1 ) ) : '' ) . ( self::WORDS === $group && $this->decor->cuts->of( $photo ) ? ' · có bản tách nền' : '' ) . '</label><small>' . esc_html( $products ) . '</small>';
 			if ( self::NONE === $group ) {
 				echo '<label class="button button-small opl-cuts__one">Tải ảnh tách nền lên<input type="file" class="screen-reader-text" accept="image/jpeg,image/png,image/webp" data-opl-cut="' . (int) $photo . '"></label>';
 			}
