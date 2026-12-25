@@ -22,5 +22,12 @@ for s,(name,when,about,banner) in META.items():
     out['styles'][s]={'name':name,'when':when,'about':about,'banner':banner,'kinds':kinds}
 # Nền Trắng Tách Nền: đúng khung của Nền Trắng, chỉ khác là dùng ảnh đã tách nền.
 out['styles']['tach']={'name':'Nền Trắng Tách Nền','when':'Quanh năm, ảnh sạch như chụp trong studio','about':'Cùng bố cục với Nền Trắng nhưng dùng ảnh đã tách nền: món hàng nằm trên nền trắng trơn, không còn cảnh chụp. Ảnh người mẫu và ảnh có chữ giữ nguyên nền.','banner':['Tinh khôi','từng chi tiết','Ngọc trai biển, đá quý, bạc S925'],'like':'trang','cut':1}
+# Bộ 9 Ảnh: mỗi ảnh một việc, ảnh nền trắng đặt trọn. close dùng chung khung với view; ảnh bìa shop và banner dùng của Nền Trắng.
+kinds={}
+for k,o in j['chin'].items():
+    kinds[k]={'w':1200,'h':1200,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']],'white':1}
+kinds['close']={**kinds['view'],'file':'chin/view'}
+for k in ('shop','wide'): kinds[k]={**out['styles']['trang']['kinds'][k],'file':'trang/'+k}
+out['styles']['chin']={'name':'Bộ 9 Ảnh','when':'Quanh năm, khi muốn một bộ ảnh trả lời đủ câu khách hay hỏi','about':'Mỗi ảnh một việc: ảnh bìa, đeo thật, cận viên đá, nhiều góc, phối bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành. Thiếu ảnh nào thì bỏ ô đó.','banner':['Trang sức Opalina','chọn kỹ từng món','Ngọc trai biển, đá quý, bạc S925'],'kinds':kinds,'nine':1,'cut':1}
 json.dump(out,open(sys.argv[1]+'/frames.json','w',encoding='utf8',newline='\n'),ensure_ascii=False,separators=(',',':'))
 print(len(json.dumps(out)))

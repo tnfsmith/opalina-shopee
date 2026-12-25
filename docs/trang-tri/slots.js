@@ -4,7 +4,7 @@ const ctx2d=new Proxy({},{get:(o,k)=>k==='createImageData'?(w,h)=>({data:new Uin
 const c={document:{createElement:()=>({getContext:()=>ctx2d,toDataURL:()=>''})},Math,JSON,console};
 vm.createContext(c);
 vm.runInContext(fs.readFileSync(__dirname+'/logo.js','utf8')+'\n'+fs.readFileSync(__dirname+'/frames.js','utf8')+`
-;const out={};for(const s in STYLES){out[s]={};for(const k of ['cover','photo','trio','shop','wide'])out[s][k]=frame(s,k,'#fff').slot}
-const icons={};for(const s of ['lua','dem','xuan'])icons[s]=out[s].cover.icons.map(i=>i.c)[0];
+;const out={};for(const s in STYLES){out[s]={};for(const k of s==='chin'?['cover','view','pair','angles','spec','size','chain','gift','care']:['cover','photo','trio','shop','wide'])out[s][k]=frame(s,k,'#fff').slot}
+const icons={};for(const s of ['lua','dem','xuan','chin'])icons[s]=(out[s].care||out[s].cover).icons.map(i=>i.c)[0];
 globalThis.R={out,icons,lines:LINES}`,c);
 fs.writeFileSync(__dirname+'/exp/slots.json',JSON.stringify(c.R,null,1));

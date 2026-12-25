@@ -22,8 +22,9 @@ const WM=1361; // bề rộng ảnh chữ, tính theo đơn vị của logo
 function word(x,y,w,fill){const m='wm'+(++uid);return `<mask id="${m}"><image href="img/wordmark.png" x="${x}" y="${y}" width="${w}" height="${w*189/1367}"/></mask><rect x="${x}" y="${y}" width="${w}" height="${w*189/1367}" fill="${fill}" mask="url(#${m})"/>`}
 function logo(cx,y,w,fill='#7a6640',o={}){const k=w/WM;if(o.bare)return word(cx-w/2,y,w,fill);return `<g transform="translate(${cx} ${y}) scale(${k}) translate(-1236 -343)">${ring(1263.2,780.6,259.4,{tone:o.tone})}${leaf(o.tone)}${gem(o.tone)}</g>`+word(cx-w/2,y+(1116-343)*k,w,fill)}
 /* Ảnh sản phẩm lấp đầy khung: fx, fy = tâm món hàng trong ảnh (0–1), z = phóng */
-const PH={'RG-MSW-7':[1707,2560,.5,.515,1],'RG-MSW-7-2':[1707,2560,.52,.5,1],'RG-MSW-7-3':[1707,2560,.55,.5,1],'RG-MSW-7-4':[1707,2560,.5,.62,1],'RG-GAR-7-2':[1707,2560,.5,.5,1],'RG-GAR-7-4':[2560,1707,.56,.5,1],'PC-GAR-6':[1707,2560,.5,.6,1],'PC-GAR-6-2':[1707,2560,.52,.53,1],'PC-GAR-6-3':[1707,2560,.5,.5,1],'PC-CIT-6':[1707,2560,.52,.54,1],'NK-PRL-1':[1707,2560,.49,.5,1],'NK-PRL-1-5':[1707,2560,.52,.52,1],'NK-PRL-2':[1707,2560,.6,.6,1],'NK-PRL-2-3':[1707,2560,.52,.52,1],'E4-MSW-4-2':[1707,2560,.5,.52,1],'PC-AME-6':[1707,2560,.5,.55,1],'NK-PRL-1-3':[1707,2560,.5,.55,1],'NK-PRL-1-2':[1707,2560,.5,.5,1],'E3-GAR-4-5':[1707,2560,.5,.55,1],'RG-ALL':[2560,1706,.5,.5,1]};
-function photo(name,x,y,w,h,clip,o={}){if(MODE){SLOT.photos.push({x,y,w,h,...(o.round?{round:1}:{})});const id='c'+(++uid);return `<clipPath id="${id}">${clip||`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r??0}"/>`}</clipPath><rect x="${x-2}" y="${y-2}" width="${w+4}" height="${h+4}" fill="${MODE}" clip-path="url(#${id})"/>`}let [iw,ih,fx,fy,z]=PH[name];fx=o.fx??fx;fy=o.fy??fy;z=o.z??z;const s=Math.max(w/iw,h/ih)*z,W=iw*s,H=ih*s;let X=x+w/2-fx*W,Y=y+h/2-fy*H;X=Math.min(x,Math.max(x+w-W,X));Y=Math.min(y,Math.max(y+h-H,Y));
+const PH={'RG-MSW-7':[1707,2560,.5,.515,1],'RG-MSW-7-2':[1707,2560,.52,.5,1],'RG-MSW-7-3':[1707,2560,.55,.5,1],'RG-MSW-7-4':[1707,2560,.5,.62,1],'RG-GAR-7-2':[1707,2560,.5,.5,1],'RG-GAR-7-4':[2560,1707,.56,.5,1],'PC-GAR-6':[1707,2560,.5,.6,1],'PC-GAR-6-2':[1707,2560,.52,.53,1],'PC-GAR-6-3':[1707,2560,.5,.5,1],'PC-CIT-6':[1707,2560,.52,.54,1],'NK-PRL-1':[1707,2560,.49,.5,1],'NK-PRL-1-5':[1707,2560,.52,.52,1],'NK-PRL-2':[1707,2560,.6,.6,1],'NK-PRL-2-3':[1707,2560,.52,.52,1],'E4-MSW-4-2':[1707,2560,.5,.52,1],'PC-AME-6':[1707,2560,.5,.55,1],'NK-PRL-1-3':[1707,2560,.5,.55,1],'NK-PRL-1-2':[1707,2560,.5,.5,1],'E3-GAR-4-5':[1707,2560,.5,.55,1],'RG-ALL':[2560,1706,.5,.5,1],
+ /* w = món đã tách nền, đặt trọn trên nền trắng */ c1485:[1864,2014,.5,.5,1,1],c2177:[1417,2064,.5,.5,1,1],c2179:[1981,2086,.5,.5,1,1],c2180:[993,1893,.5,.5,1,1],g1485:[1600,2400,.5,.5,1],g2177:[1600,2400,.5,.5,1],g2178:[1600,2400,.5,.5,1],g2179:[1600,2400,.5,.55,1],g2180:[1600,2400,.5,.5,1]};
+function photo(name,x,y,w,h,clip,o={}){if(MODE){SLOT.photos.push({x,y,w,h,...(o.round?{round:1}:{})});const id='c'+(++uid);return `<clipPath id="${id}">${clip||`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r??0}"/>`}</clipPath><rect x="${x-2}" y="${y-2}" width="${w+4}" height="${h+4}" fill="${MODE}" clip-path="url(#${id})"/>`}let [iw,ih,fx,fy,z,whole]=PH[name];if(whole){const s=.96*Math.min(w/iw,h/ih),W=iw*s,H=ih*s,id='c'+(++uid);return `<clipPath id="${id}">${clip||`<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`}</clipPath><g clip-path="url(#${id})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/><image href="img/${name}.jpg" x="${x+(w-W)/2}" y="${y+(h-H)/2}" width="${W}" height="${H}"/></g>`}fx=o.fx??fx;fy=o.fy??fy;z=o.z??z;const s=Math.max(w/iw,h/ih)*z,W=iw*s,H=ih*s;let X=x+w/2-fx*W,Y=y+h/2-fy*H;X=Math.min(x,Math.max(x+w-W,X));Y=Math.min(y,Math.max(y+h-H,Y));
  const id='c'+(++uid);return `<clipPath id="${id}">${clip||`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r??0}"/>`}</clipPath><g clip-path="url(#${id})"><image href="img/${name}.jpg" x="${X}" y="${Y}" width="${W}" height="${H}" preserveAspectRatio="none"/></g>`}
 /* MODE: null = bản xem mẫu; '#fff' hoặc '#000' = bản xuất cho plugin (ô ảnh tô một màu, chữ và biểu tượng không vẽ mà ghi vào SLOT) */
 let MODE=null,SLOT=null;
@@ -150,7 +151,49 @@ const TRANG={
 };
 TRANG.shop=()=>svg(1200,518,TRANG.page(1200,518)+photo('RG-MSW-7-2',540,0,660,518,null,{fy:.47}));
 TRANG.wide=()=>svg(1200,600,TRANG.page(1200,600)+photo('PC-GAR-6',600,40,560,520,null,{fy:.6})+logo(310,66,300,TRANG.ink)+T(310,380,46,'Sáng trong',{f:'Lora',w:600,c:TRANG.ink,k:'h1',mw:500})+T(310,438,46,'từng đường nét',{f:'Lora',w:600,c:TRANG.ink,k:'h2',mw:500})+T(310,500,24,'Ngọc trai biển, đá quý, bạc S925',{c:TRANG.soft,w:400,k:'sub',mw:500}));
-const STYLES={vong:VONG,lua:LUA,dem:DEM,xuan:XUAN,trang:TRANG};
+/* ───────────── MẪU 7 · BỘ 9 ẢNH ─────────────
+   Mỗi ảnh nói một điều: ảnh bìa, đeo thật, cận viên đá, nhiều góc, thông số, bảng size, gói quà, cam kết. Nền trắng, chữ đen. */
+const CHIN={
+ ink:'#141414',soft:'#4a4540',gold:'#a67c3d',line:'#d9c6a1',
+ page:(w=1200,h=1200)=>`<rect width="${w}" height="${h}" fill="#fff"/>`,
+ head(t,s,o={}){return T(60,96,54,t,{a:'start',f:'Lora',w:600,c:this.ink})+T(60,142,27,s,{a:'start',w:400,c:this.soft,mw:820,...o})+logo(1062,26,150,this.ink)+`<rect x="60" y="172" width="1080" height="2" fill="${this.line}"/>`},
+ item:(f,x,y,w,ratio,rot=0)=>{const h=w*ratio;return `<g transform="rotate(${rot} ${x+w/2} ${y+h/2})" filter="url(#lift)"><image href="img/${f}.webp" x="${x}" y="${y}" width="${w}" height="${h}"/></g>`},
+ lift:'<filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#4a3416" flood-opacity=".28"/><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#4a3416" flood-opacity=".3"/></filter>',
+ medal(p,cx,cy,r,o){return `<circle cx="${cx}" cy="${cy}" r="${r+15}" fill="#fff" filter="url(#lift)"/>`+photo(p,cx-r,cy-r,2*r,2*r,`<circle cx="${cx}" cy="${cy}" r="${r}"/>`,{round:1,...o})+`<circle cx="${cx}" cy="${cy}" r="${r+7}" fill="none" stroke="url(#gold)" stroke-width="7"/>`},
+ silk(y,h){return `<svg x="0" y="${y}" width="1200" height="${h}" viewBox="0 0 1200 ${h}">${cloth('silk',1200,h)}<rect width="1200" height="${h}" fill="#fffaf0" opacity=".28"/></svg>`},
+ cover(p,line,o){return svg(1200,1200,this.page()+logo(600,26,190,this.ink)+photo(p[0],70,178,1060,866,null,o)+T(600,1126,54,o.name,{f:'Lora',w:600,c:this.ink,k:'name',mw:1080}))},
+ view(p,line,o){return svg(1200,1200,this.page()+photo(p[0],0,0,1200,1010,null,o)+`<rect x="60" y="1048" width="4" height="108" fill="url(#goldv)"/>`
+  +T(88,1092,46,o.t,{a:'start',f:'Lora',w:600,c:this.ink,k:'t',mw:800})+T(88,1144,28,o.s,{a:'start',w:400,c:this.soft,k:'s',mw:800})+logo(1056,1080,170,this.ink,{bare:1}))},
+ pair(p,line,o){return svg(1200,1200,this.page()+this.head('Nhiều góc nhìn',o.name,{k:'name'})+photo(p[0],60,204,528,936,null,o.q0)+photo(p[1],612,204,528,936,null,o.q1))},
+ angles(p,line,o){return svg(1200,1200,this.page()+this.head('Nhiều góc nhìn',o.name,{k:'name'})+photo(p[0],60,204,640,936,null,o.q0)+photo(p[1],724,204,416,456,null,o.q1)+photo(p[2],724,684,416,456,null,o.q2))},
+ spec(p,line,o){const R=o.rows||[];return svg(1200,1200,this.page()+this.head('Thông số sản phẩm',o.name,{k:'name'})+photo(p[0],60,204,500,936,null,o)+`<rect x="604" y="236" width="2" height="872" fill="${this.line}"/>`
+  +[0,1,2,3,4].map(i=>{const y=272+i*178;return T(650,y,25,(R[i]||[])[0],{a:'start',w:600,c:'#8a6630',k:'n'+i,mw:490})+T(650,y+54,38,(R[i]||[])[1],{a:'start',f:'Lora',w:600,c:this.ink,k:'v'+i,mw:490})}).join(''))},
+ sizes:[[8,48,'15,3'],[9,49,'15,6'],[10,50,'15,9'],[11,51,'16,2'],[12,52,'16,5'],[13,53,'16,9'],[14,54,'17,2'],[15,55,'17,5'],[16,56,'17,8'],[17,57,'18,1']],
+ size(p,line,o){const y0=204,rh=85,X=[60,270,480],W=640;return svg(1200,1200,this.page()+this.head('Bảng size nhẫn','Opalina đo và tư vấn size miễn phí qua chat')
+  +`<rect x="60" y="${y0}" width="${W}" height="86" fill="#141414"/>`+[['Size',140],['Chu vi',335],['Đường kính',560]].map(([t,x],i)=>T(x,y0+(i?40:54),i?26:30,t,{c:'#fff',w:600})+(i?T(x,y0+68,20,'mm, trong lòng nhẫn',{c:'#e8d9b8',w:400}):'')).join('')
+  +this.sizes.map((r,i)=>{const y=y0+86+i*rh;return `<rect x="60" y="${y}" width="${W}" height="${rh}" fill="${i%2?'#fff':'#faf5ea'}"/>`+T(140,y+55,37,r[0],{c:this.ink,f:'Lora',w:600})+T(335,y+54,33,r[1],{c:this.ink,w:400})+T(560,y+54,33,r[2],{c:this.ink,w:400})}).join('')
+  +`<rect x="60" y="${y0}" width="${W}" height="${86+10*rh}" fill="none" stroke="${this.line}" stroke-width="2"/>`
+  +photo(p[0],730,204,410,560,null,o)
+  +T(740,828,32,'Cách đo tại nhà',{a:'start',f:'Lora',w:600,c:this.ink})+[['Quấn chỉ quanh gốc ngón tay,','đo chiều dài: đó là chu vi.'],['Đo vào cuối ngày, lúc ngón','tay to nhất.'],['Ở giữa hai size thì chọn','size lớn hơn.']].map((t,i)=>{const y=890+i*92;return `<circle cx="757" cy="${y+6}" r="17" fill="none" stroke="${this.gold}" stroke-width="2"/>`+T(757,y+14,21,i+1,{c:'#8a6630'})+t.map((q,n)=>T(792,y+n*33,24,q,{a:'start',w:400,c:this.soft})).join('')}).join(''))},
+ /* Cổ và vai vẽ nét, hai độ dài dây */
+ chain(p,line,o){const N='#cdb99a';return svg(1200,1200,this.page()+this.head('Độ dài dây','Chọn theo cổ áo và dáng cổ')
+  +`<g fill="none" stroke="${N}" stroke-width="4" stroke-linecap="round"><path d="M238,214C236,300 246,372 222,428C196,486 116,508 62,548"/><path d="M462,214C464,300 454,372 478,428C504,486 584,508 638,548"/><path d="M222,560C262,574 306,590 334,612M478,560C438,574 394,590 366,612" stroke-width="3" opacity=".8"/></g>`
+  +`<path d="M226,418C248,530 300,592 350,592C400,592 452,530 474,418" fill="none" stroke="url(#gold)" stroke-width="6"/><path d="M212,444C236,600 296,690 350,690C404,690 464,600 488,444" fill="none" stroke="url(#gold)" stroke-width="6"/>`
+  +[[592,'42'],[690,'45']].map(([y,n])=>`<circle cx="350" cy="${y+13}" r="11" fill="url(#pearlw)" stroke="#a67c3d"/>`).join('')
+  +`<g stroke="${this.gold}" stroke-width="2"><path d="M392,574L560,640M396,672L560,752" stroke-dasharray="3 7"/></g>`+T(576,652,40,'42 cm',{a:'start',f:'Lora',w:600,c:this.ink})+T(576,766,40,'45 cm',{a:'start',f:'Lora',w:600,c:this.ink})
+  +`<rect x="60" y="846" width="640" height="2" fill="${this.line}"/>`+[['42 cm','Sát cổ, trẻ trung, hợp áo cổ trễ.'],['45 cm','Chạm hõm cổ, dễ phối nhất.']].map(([a,b],i)=>T(60,914+i*118,38,a,{a:'start',f:'Lora',w:600,c:this.ink})+T(60,956+i*118,27,b,{a:'start',w:400,c:this.soft})).join('')
+  +photo(p[0],740,204,400,936,null,o))},
+ gift(p,line,o){return svg(1200,1200,this.lift+this.page()+this.silk(172,1028)+this.head('Gói quà Opalina','Sẵn sàng trao tay, không cần gói thêm')
+  +this.item('tui',52,214,560,1700/1154,0)+this.item('the-bao-hanh',596,232,420,798/1300,-9)+this.item('the-cam-on',838,214,306,1100/834,6)
+  +this.medal(p[0],872,872,210,o)
+  +`<rect x="0" y="1112" width="1200" height="88" fill="#fff" opacity=".9"/>`+T(600,1166,29,'Hộp trang sức  ·  Giỏ xách  ·  Thẻ bảo hành  ·  Thiệp cảm ơn',{c:this.ink,w:600}))},
+ care(p,line,o){const G=[[60,770],[612,770],[60,976],[612,976]];return svg(1200,1200,this.lift+this.page()+this.silk(172,520)+this.head('Bảo hành và cam kết','Thẻ bảo hành có sẵn trong mỗi hộp')
+  +this.item('the-bao-hanh',70,232,640,798/1300,-3)+this.medal(p[0],942,432,196,o)
+  +G.map(([x,y],i)=>{const l=[...LINES[line],['shine','Làm sạch','đánh bóng trọn đời']][i];return `<circle cx="${x+66}" cy="${y+66}" r="60" fill="#fdf9f0" stroke="${this.line}" stroke-width="2"/>`+icon(l[0],x+66,y+66,64,this.gold,2)+T(x+152,y+58,36,l[1],{a:'start',f:'Lora',w:600,c:this.ink,k:'a'+i,mw:370})+T(x+152,y+100,27,l[2],{a:'start',w:400,c:this.soft,k:'b'+i,mw:370})}).join(''))},
+};
+CHIN.close=CHIN.view;
+CHIN.shop=TRANG.shop;CHIN.wide=TRANG.wide;
+const STYLES={vong:VONG,lua:LUA,dem:DEM,xuan:XUAN,trang:TRANG,chin:CHIN};
 
 /* Bản xuất cho plugin: SVG của khung và chỗ đặt ảnh, chữ, biểu tượng */
 function frame(style,kind,fill){MODE=fill;SLOT={photos:[],texts:[],icons:[],keyed:1};const s=STYLES[style],svg=s[kind](['RG-MSW-7','RG-MSW-7','RG-MSW-7'],'moi',{name:'x'});const out={svg,slot:SLOT};delete out.slot.keyed;MODE=null;SLOT=null;return out}
