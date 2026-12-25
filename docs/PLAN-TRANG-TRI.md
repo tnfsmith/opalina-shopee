@@ -206,6 +206,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-25 | Ghi 11 mô tả Moissanite đã sửa câu GRA lên Shopee | Chủ shop |
 | 2026-12-25 | Bỏ mức 20 ảnh mỗi ngày của Canva, tăng tới mức Canva cho phép. Ảnh gói quà dùng ảnh thật hộp mở có nhẫn ngọc trai, to và rõ, bỏ nền và viền thừa | Chủ shop |
 | 2026-12-25 | Duyệt PR #63, phát hành 0.37.0, cập nhật website, đổi lại ảnh nhẫn #1524 trên hai sàn | Chủ shop |
+| 2026-12-25 | Đổi bốn nhẫn #1520–#1523 sang Bộ 9 Ảnh, khôi phục bản nét của bảy ảnh 3279–3285, cất Bộ 9 Ảnh vào kho R2 | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -229,6 +230,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-25, Claude Code:** chủ shop đã nối Canva và bật Tự xử lý ảnh mới. Thử 3 ảnh của sản phẩm #3248: ảnh 3244 và 3245 tách xong, cất vào R2, chờ duyệt; áp phích 3246 bị Canva từ chối và plugin báo đúng lý do. Duyệt 3245, chép về Thư viện thành 3288. Ảnh người đeo 3244 giữ nguyên nền, 3246 đánh dấu ảnh có chữ. Kho đủ 1.435 trên 1.435 ảnh. Đọc 11 bài Moissanite trên Shopee: cả 11 còn câu GRA "cung cấp theo yêu cầu", đã soạn sẵn câu sửa trong tab Bản nháp, chưa ghi lên Shopee.
 - **2026-12-25, Claude Code:** ghi 11 mô tả Moissanite lên Shopee, cả 11 xong, khôi phục được. Viết 0.37.0 (T34), chủ shop duyệt, gộp PR #63 và phát hành.
 - **2026-12-25, Claude Code:** website lên 0.37.0, đổi lại nhẫn #1524. Ảnh gói quà mới trên website giữ nguyên 437.008 byte như lúc ghi, nên Imagify đã chừa ra. Bảy ảnh làm bằng 0.36.0 của món này (3279–3285) vẫn là bản Imagify đã nén, phóng to mới thấy kém nét. Kho R2 đủ 1.435 trên 1.435 ảnh; mẫu Bộ 9 Ảnh chưa được đánh dấu để cất sẵn.
+- **2026-12-25, Claude Code:** đổi bốn nhẫn sang Bộ 9 Ảnh. Amethyst (#1522, Shopee 41232265724) và Garnet (#1523, Shopee 53363312635) đổi trên cả hai sàn; Moissanite Xanh Lá (#1520) và Citrine (#1521) mới đổi trên website. Tải ảnh thật của hai sàn về xem: đúng món, dưới 0,6 MB, Imagify không nén. Trước khi đổi đã làm lại bốn ảnh tách nền 1481–1484, vì bản cũ còn dính cuộn vải trắng. Bảy ảnh 3279–3285 đã về bản gốc bằng nút Restore Original của Imagify (ví dụ 3279 từ 57 KB về 208 KB). Đã đánh dấu Bộ 9 Ảnh ở mục Kho ảnh R2, tổng cộng 1.758 ảnh, đang cất ở nền.
+- **2026-12-25, Claude Code:** hai bài Shopee chưa nhận được Bộ 9 Ảnh vì SKU. Bài Citrine 50263321906 để cả 10 size chung SKU `OPL-RG-AME-7` của Amethyst nên bị ghép nhầm vào #1522; phải ghép lại vào #1521. Bài Moissanite Xanh Lá 50213280233 chưa có SKU ở cả 10 size; phải ghép vào #1520. Sửa ở Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn, chờ chủ shop duyệt.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
