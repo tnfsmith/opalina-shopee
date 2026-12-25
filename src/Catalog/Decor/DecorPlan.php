@@ -158,6 +158,30 @@ final class DecorPlan {
 	}
 
 	/**
+	 * How a photo has to lie in its window when nobody aimed it: in the middle, or moved so that the product is not cut off.
+	 *
+	 * @param int                                          $width  Of the photo, px.
+	 * @param int                                          $height Of the photo, px.
+	 * @param array{0:float,1:float,2:float,3:float} $box    Left, top, right and bottom of the product, 0 to 1 of the photo.
+	 * @param array{w:float|int,h:float|int}               $slot   The window.
+	 * @return array{0:float,1:float,2:float} focus().
+	 */
+	public static function aim( int $width, int $height, array $box, array $slot ): array {
+		$out = self::FOCUS;
+		if ( $width < 1 || $height < 1 ) {
+			return $out;
+		}
+		[ $left, $top, $wide, $high ] = Composer::crop( $width, $height, $slot['w'], $slot['h'], $out[0], $out[1], $out[2] );
+		foreach ( [ [ $width, $left, $wide, $box[0], $box[2] ], [ $height, $top, $high, $box[1], $box[3] ] ] as $i => [ $full, $from, $part, $begin, $end ] ) {
+			$air = NineSet::AIR * ( $end - $begin ) * $full;
+			if ( $full - $part >= 1 && ( $begin * $full - $air < $from || $end * $full + $air > $from + $part ) ) {
+				$out[ $i ] = 100 * ( ( $begin + $end ) / 2 * $full - $part / 2 ) / ( $full - $part );
+			}
+		}
+		return self::focus( $out );
+	}
+
+	/**
 	 * Which photo every decorated picture of one side stands for, so that the two sides can be compared. A picture of one
 	 * photo stands for it. The others stand for the first of their photos that is not shown alone.
 	 *

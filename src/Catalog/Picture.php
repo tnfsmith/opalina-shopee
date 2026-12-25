@@ -491,6 +491,37 @@ final class Picture {
 		return '' !== $light && strlen( $light ) <= self::LIGHTER * strlen( $bytes ) ? $light : $bytes;
 	}
 
+	/**
+	 * The same picture for a place that wants it this wide and no heavier than that.
+	 *
+	 * @param string $bytes JPG.
+	 * @param int    $width Px, 0 = as it is.
+	 * @throws SyncException When it cannot be done.
+	 */
+	public static function sized( string $bytes, int $width, int $most ): string {
+		$info = self::info( $bytes );
+		if ( $info && ( ! $width || $width === $info[0] ) && strlen( $bytes ) <= $most ) {
+			return $bytes;
+		}
+		$picture = $info ? self::read( $bytes ) : null;
+		if ( ! $picture ) {
+			throw new SyncException( 'không đọc lại được ảnh vừa ghép.' );
+		}
+		if ( $width && $width !== $info[0] ) {
+			$less = self::canvas( $width, (int) round( $width * $info[1] / $info[0] ), [ 255, 255, 255 ] );
+			imagecopyresampled( $less, $picture, 0, 0, 0, 0, imagesx( $less ), imagesy( $less ), $info[0], $info[1] );
+			$picture = $less;
+		}
+		$magick = self::magick( $picture );
+		foreach ( self::QUALITY as $quality ) {
+			$small = self::pack( $picture, $magick, $quality );
+			if ( strlen( $small ) <= $most ) {
+				return $small;
+			}
+		}
+		throw new SyncException( 'ảnh nặng hơn mức Shopee nhận.' );
+	}
+
 	private static function has_memory( int $pixels ): bool {
 		$limit = (string) ini_get( 'memory_limit' );
 		$bytes = (float) $limit * ( [

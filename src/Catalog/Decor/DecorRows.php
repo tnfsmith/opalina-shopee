@@ -492,28 +492,44 @@ final class DecorRows {
 		$frame             = (array) $this->frames->kind( $style, $kind, $line );
 		$lines             = $this->config->lines()[ $line ] ?? [];
 		[ $texts, $icons ] = DecorPlan::words( $frame, Frames::CARE === $kind ? NineSet::promises( $lines ) : $lines, $name, $banner, $more );
-		$spec              = [
+		$sources           = array_values( $sources );
+		$white             = $this->on_white( $style, $kind, $sources, ! empty( $frame['white'] ) );
+		$aims              = [];
+		foreach ( $sources as $i => $id ) {
+			$aims[] = $focus[ $id ] ?? ( isset( $white['white'][ $i ] ) ? DecorPlan::FOCUS : self::aim( $id, $frame['photos'][ $i ] ?? null ) );
+		}
+		$spec  = [
 			'style'   => $style,
 			'kind'    => $kind,
-			'sources' => array_values( $sources ),
-			'focus'   => array_map(
-				static function ( int $id ) use ( $focus ): array {
-					return $focus[ $id ] ?? DecorPlan::FOCUS;
-				},
-				array_values( $sources )
-			),
+			'sources' => $sources,
+			'focus'   => $aims,
 			'texts'   => $texts,
 			'icons'   => $icons,
 		];
-		$spec             += isset( $frame['for'][ $line ] ) ? [ 'for' => $line ] : [];
-		$spec             += $this->on_white( $style, $kind, $spec['sources'], ! empty( $frame['white'] ) );
-		$files             = [];
+		$spec += isset( $frame['for'][ $line ] ) ? [ 'for' => $line ] : [];
+		$spec += $white;
+		$files = [];
 		foreach ( $spec['sources'] as $i => $id ) {
 			$this->found[ $id ] = $this->found[ $id ] ?? Picture::found( $id );
 			// Trước 0.35.3 ảnh này ghép từ bản đã nén: đổi khóa để kho ghép lại từ tệp gốc. Ảnh đã tách nền không dùng tới tệp gốc.
 			$files[] = PictureLooks::stamp( $id ) . ( $this->found[ $id ] && ! isset( $spec['cut'][ $i ] ) ? ':' . $this->found[ $id ] : '' );
 		}
 		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style, $kind ), $files ] ) ) ] + $spec;
+	}
+
+	/**
+	 * Where to look at a photo that fills its window and that the owner did not aim.
+	 *
+	 * @param array<string,mixed>|null $slot The window, null = this frame has none for it.
+	 * @return array{0:float,1:float,2:float} DecorPlan::focus().
+	 */
+	private static function aim( int $photo, ?array $slot ): array {
+		$box = $slot ? ( PhotoRole::saved( $photo )['box'] ?? null ) : null;
+		if ( ! $box ) {
+			return DecorPlan::FOCUS;
+		}
+		$meta = wp_get_attachment_metadata( $photo );
+		return DecorPlan::aim( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ), $box, $slot );
 	}
 
 	/**

@@ -142,11 +142,18 @@ final class Composer {
 	/**
 	 * Where a product on white goes, so that all of it is seen. The numbers for the focus mean the same as in crop().
 	 *
+	 * @param bool $round The window is a circle: the corners of the product have to be inside it too.
+	 * @param bool $hangs Its chain leaves the photo at the top. In a circle it then hangs from the rim, and only its lower
+	 *                    corners have to be inside.
 	 * @return array{0:float,1:float,2:float,3:float} Left, top, width, height in the window; more than the window when zoomed.
 	 */
-	public static function place( float $width, float $height, float $slot_width, float $slot_height, float $x, float $y, float $zoom ): array {
-		$scale = self::ROOM * min( $slot_width / $width, $slot_height / $height ) * max( 1.0, $zoom );
-		return [ ( $slot_width - $width * $scale ) * $x / 100, ( $slot_height - $height * $scale ) * $y / 100, $width * $scale, $height * $scale ];
+	public static function place( float $width, float $height, float $slot_width, float $slot_height, float $x, float $y, float $zoom, bool $round = false, bool $hangs = false ): array {
+		$fits = min( $slot_width / $width, $slot_height / $height );
+		if ( $round ) {
+			$fits = min( $fits, min( $slot_width, $slot_height ) * ( $hangs ? $height / ( $height ** 2 + $width ** 2 / 4 ) : 1 / hypot( $width, $height ) ) );
+		}
+		$scale = self::ROOM * $fits * max( 1.0, $zoom );
+		return [ ( $slot_width - $width * $scale ) * $x / 100, ( $slot_height - $height * $scale ) * ( $round && $hangs ? $y / 50 - 1 : $y / 100 ), $width * $scale, $height * $scale ];
 	}
 
 	/**
@@ -154,14 +161,15 @@ final class Composer {
 	 * @param resource                                                        $picture Photo on a white background.
 	 * @param array{0:string,1:float,2:float,3:float,4:array<int,float|int>} $photo   See draw().
 	 * @param array{0:float,1:float,2:float,3:float}                          $room    Left, top, width, height of the part of the window that no logo or promise covers.
+	 * @param bool                                                            $round   The window is a circle.
 	 */
-	private static function whole( $window, $picture, array $photo, array $room ): void {
+	private static function whole( $window, $picture, array $photo, array $room, bool $round ): void {
 		[ $left, $top, $wide, $high, $dark ] = $photo[4];
 
 		// Đặt cả tấm ảnh, không cắt theo món hàng: bóng mờ quanh món vẫn còn. Phần nằm ngoài chỗ đặt ảnh thì bỏ.
 		$width  = imagesx( $picture );
 		$height = imagesy( $picture );
-		$to     = self::place( $width * $wide / 100, $height * $high / 100, $room[2], $room[3], $photo[1], $photo[2], $photo[3] );
+		$to     = self::place( $width * $wide / 100, $height * $high / 100, $room[2], $room[3], $photo[1], $photo[2], $photo[3], $round, $top <= 0 );
 		$scale  = $to[2] / ( $width * $wide / 100 );
 		$x      = $room[0] + $to[0] - $width * $scale * $left / 100;
 		$y      = $room[1] + $to[1] - $height * $scale * $top / 100;
@@ -204,7 +212,7 @@ final class Composer {
 		$window = Picture::canvas( $width, $height, [ 255, 255, 255 ] );
 		if ( ! empty( $photo[4] ) ) {
 			$safe = $slot['safe'] ?? null;
-			self::whole( $window, $picture, $photo, $safe ? [ $safe[0] * $scale + self::BLEED, $safe[1] * $scale + self::BLEED, $safe[2] * $scale, $safe[3] * $scale ] : [ 0.0, 0.0, (float) $width, (float) $height ] );
+			self::whole( $window, $picture, $photo, $safe ? [ $safe[0] * $scale + self::BLEED, $safe[1] * $scale + self::BLEED, $safe[2] * $scale, $safe[3] * $scale ] : [ 0.0, 0.0, (float) $width, (float) $height ], ! empty( $slot['round'] ) );
 		} else {
 			$from = self::crop( imagesx( $picture ), imagesy( $picture ), $width, $height, $photo[1], $photo[2], $photo[3] );
 			imagecopyresampled( $window, $picture, 0, 0, (int) round( $from[0] ), (int) round( $from[1] ), $width, $height, max( 1, (int) round( $from[2] ) ), max( 1, (int) round( $from[3] ) ) );

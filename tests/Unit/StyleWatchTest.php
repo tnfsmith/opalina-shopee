@@ -77,14 +77,17 @@ final class StyleWatchTest extends TestCase {
 		$covers = Frames::covers();
 		$this->assertSame( [ 'lua', 'ngoc', 'tet', 'hong', 'dem' ], array_keys( $covers ) );
 		foreach ( $covers as $id => $cover ) {
-			$this->assertSame( array_keys( DecorCovers::SIZES ), array_values( array_intersect( array_keys( DecorCovers::SIZES ), array_keys( $cover['kinds'] ) ) ), $id );
+			$this->assertSame( array_keys( DecorCovers::KINDS ), array_keys( $cover['kinds'] ), $id );
 			$this->assertCount( 3, $cover['banner'] );
 			foreach ( $cover['banner'] as $words ) {
 				$this->assertLessThanOrEqual( DecorConfig::MAX_BANNER, mb_strlen( $words ) );
 			}
-			foreach ( DecorCovers::SIZES as $kind => [ , $size ] ) {
+			foreach ( DecorCovers::PLACES as $place ) {
+				$kind = $place['kind'];
 				$file = Frames::folder() . '/' . $cover['kinds'][ $kind ]['file'];
-				$this->assertSame( $size, implode( '×', array_slice( (array) getimagesize( $file . '.webp' ), 0, 2 ) ), $file );
+				$real = (array) getimagesize( $file . '.webp' );
+				$this->assertGreaterThanOrEqual( $place['w'], $real[0], 'Không phóng to hình có sẵn: ' . $file );
+				$this->assertSame( $place['h'], (int) round( $place['w'] * $real[1] / $real[0] ), $file );
 				$this->assertFileExists( $file . '-s.webp' );
 				$this->assertSame( Frames::SHOP === $kind ? [] : [ 'h1', 'h2', 'sub' ], array_column( $cover['kinds'][ $kind ]['texts'], 'k' ), 'Ảnh bìa shop không có chữ: Shopee đè tên shop lên đó.' );
 			}
@@ -97,11 +100,12 @@ final class StyleWatchTest extends TestCase {
 	}
 
 	public function test_a_cover_with_words_is_what_shopee_takes(): void {
-		foreach ( DecorCovers::SIZES as $kind => [ , $size ] ) {
-			$bytes = DecorStore::cover( Frames::covers()['tet']['kinds'][ $kind ], [ 'Lộc xuân', 'trao tay', 'Garnet và Citrine, bạc S925' ] );
+		foreach ( DecorCovers::PLACES as $place ) {
+			$bytes = DecorStore::cover( Frames::covers()['tet']['kinds'][ $place['kind'] ], [ 'Lộc xuân', 'trao tay', 'Garnet và Citrine, bạc S925' ], $place['w'], $place['most'] );
 			$about = (array) getimagesizefromstring( $bytes );
-			$this->assertSame( [ $size, 'image/jpeg' ], [ $about[0] . '×' . $about[1], $about['mime'] ] );
-			$this->assertLessThanOrEqual( Picture::MAX_BYTES, strlen( $bytes ) );
+			$this->assertSame( [ $place['w'], $place['h'], 'image/jpeg' ], [ $about[0], $about[1], $about['mime'] ] );
+			$this->assertLessThanOrEqual( $place['most'], strlen( $bytes ) );
 		}
+		$this->assertSame( [ 300000, Picture::MAX_BYTES ], [ DecorCovers::PLACES['card']['most'], DecorCovers::PLACES['shop']['most'] ] );
 	}
 }

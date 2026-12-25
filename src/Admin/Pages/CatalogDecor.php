@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\ProductLinks;
+use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
@@ -58,8 +59,8 @@ final class CatalogDecor {
 
 	/** Nơi tải ảnh bìa lên bằng tay: Shopee không có API cho phần này. */
 	const SELLER_PAGES = [
-		'https://banhang.shopee.vn/decoration/'   => 'Trang trí shop trên điện thoại',
-		'https://banhang.shopee.vn/decoration/pc' => 'Trang trí shop trên máy tính',
+		'https://banhang.shopee.vn/portal/decoration/?tab=homepage'    => 'Trang chủ shop, máy tính và điện thoại',
+		'https://banhang.shopee.vn/portal/decoration/?tab=productPage' => 'Banner ở tab Sản phẩm',
 	];
 
 	/** @var Plugin */
@@ -264,7 +265,7 @@ final class CatalogDecor {
 		$frame  = $this->decor->frames->kind( $spec['style'], $spec['kind'], $spec['for'] ?? '' );
 		$photos = [];
 		foreach ( $spec['sources'] as $i => $id ) {
-			$photos[] = array_merge( [ $id, isset( $spec['cut'][ $i ] ) ? $this->decor->cuts->link( $id, true ) : (string) wp_get_attachment_image_url( $id, $size ) ], $spec['focus'][ $i ], array_filter( [ $spec['white'][ $i ] ?? null ] ) );
+			$photos[] = array_merge( [ $id, isset( $spec['cut'][ $i ] ) ? $this->decor->cuts->link( $id, true ) : (string) wp_get_attachment_image_url( $id, Frames::CLOSE === $spec['kind'] ? 'large' : $size ) ], $spec['focus'][ $i ], array_filter( [ $spec['white'][ $i ] ?? null ] ) );
 		}
 		$data = [
 			's' => $spec['style'],
@@ -463,6 +464,7 @@ final class CatalogDecor {
 		foreach ( $rows as $id => &$row ) {
 			[ $row['plan'], $row['want'], $row['kind'] ] = $this->decor->outlook( $row, $choice );
 			$row['busy']                                 = DraftRepository::WAIT === ( $state[ $id ]['state'] ?? '' );
+			$row['unseen']                               = PhotoJob::holds( $this->decor->frames, $this->plugin->ai(), $row, $choice['style'] );
 		}
 		unset( $row );
 		$counts = array_count_values( array_column( $rows, 'kind' ) );
@@ -561,14 +563,14 @@ final class CatalogDecor {
 	}
 
 	/**
-	 * @param array<int,array<string,mixed>> $rows Rows with kind and busy.
-	 * @return array<int,array<string,mixed>>
+	 * @param array<int,array<string,mixed>> $rows Rows with kind, busy and unseen.
+	 * @return array<int,array<string,mixed>> Those the button for all of them changes.
 	 */
 	public static function changeable( array $rows ): array {
 		return array_filter(
 			$rows,
 			static function ( array $row ): bool {
-				return 'todo' === $row['kind'] && empty( $row['busy'] );
+				return 'todo' === $row['kind'] && empty( $row['busy'] ) && empty( $row['unseen'] );
 			}
 		);
 	}
@@ -624,6 +626,9 @@ final class CatalogDecor {
 		} elseif ( 'done' === $row['kind'] ) {
 			$lines[] = [ 'Đã đúng mẫu này', 'ok', '' ];
 		}
+		if ( ! empty( $row['unseen'] ) ) {
+			$lines[] = [ 'Chờ AI xem ảnh', 'warn', 'đổi lúc này có thể thiếu tấm cận cảnh, nên nút đổi tất cả chưa tính sản phẩm này' ];
+		}
 		if ( $now && 'done' !== $row['kind'] ) {
 			$lines[] = [ 'Đang dùng ' . implode( ', ', array_map( [ $this->decor->frames, 'name' ], $now ) ), 'info', '' ];
 		}
@@ -673,6 +678,7 @@ final class CatalogDecor {
 		$main                                        = $row['products'][0];
 		$row['busy']                                 = $draft && DraftRepository::WAIT === $draft['state'];
 		[ $row['plan'], $row['want'], $row['kind'] ] = $this->decor->outlook( $row, $choice );
+		$row['unseen']                               = PhotoJob::holds( $this->decor->frames, $this->plugin->ai(), $row, $choice['style'] );
 		echo '<div class="opl-card"' . ( $row['busy'] ? ' data-opl-refresh="8"' : '' ) . '><h2>' . esc_html( $main['name'] ) . '</h2><p>' . wp_kses_post( ProductLinks::both( $this->shop_id, (int) $row['item']['id'], self::product_ids( $row ), $row['item']['status'] ) ) . '</p>';
 		if ( ! empty( $row['web'] ) ) {
 			echo '<p class="opl-muted">' . ( $row['item']['id'] ? 'Bài Shopee trên bán nhiều sản phẩm website cùng lúc, nên ở đây chỉ đổi ảnh của riêng sản phẩm này trên website.' : 'Sản phẩm này chưa có bài Shopee, nên chỉ đổi ảnh trên website.' ) . '</p>';
@@ -1128,8 +1134,8 @@ final class CatalogDecor {
 		}
 		echo '<p><button type="submit" class="button" name="go" value="save">Lưu lời của mẫu này</button> <span class="description">Xóa trống cả ba ô rồi lưu để lấy lại lời có sẵn.</span></p></div></div>';
 		foreach ( [
-			Frames::WIDE => [ 'Banner 1920×960', 'Cho mục hình ảnh trong Trang trí shop và cho trang chủ website.' ],
-			Frames::SHOP => [ 'Ảnh bìa shop 1200×518', 'Shopee đặt tên và logo shop đè lên bên trái, nên phần đó để trống.' ],
+			Frames::WIDE => [ 'Banner 1920×960', 'Cho Banner quay vòng tỷ lệ 2:1 trong Trang trí shop, và cho trang chủ website.' ],
+			Frames::SHOP => [ 'Ảnh bìa shop 1200×518', 'Shopee đặt tên shop, ô tìm kiếm và nút bấm đè lên, nên bên trái để trống. Bộ ảnh theo dịp đã canh sẵn cho các phần đó.' ],
 		] as $kind => [ $label, $hint ] ) {
 			echo '<div class="opl-banner__one"><h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
 			echo $this->preview( $spec( $kind ), 'large' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().

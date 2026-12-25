@@ -47,15 +47,15 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 
 | Tệp | Là gì |
 |---|---|
-| `canh.json` | Năm cảnh `lua`, `ngoc`, `tet`, `hong`, `dem`: màu, đèn, bệ, hoa, ngọc, món nào đứng ở đâu. Cảnh ghi `goc` thì lấy phần còn thiếu của cảnh đó |
+| `canh.json` | Năm cảnh `lua`, `ngoc`, `tet`, `hong`, `dem`: màu, đèn, bệ, hoa, ngọc, món nào đứng ở đâu. Cảnh ghi `goc` thì lấy phần còn thiếu của cảnh đó. Khóa `vuong`, `bia`, `the` bên trong một cảnh chỉ dùng cho kiểu ảnh đó |
 | `canh.glsl`, `dung.html` | Phần dựng hình: lụa, đá, vàng, ngọc trai, hoa. Món hàng là ảnh tách nền thật, có bóng đổ |
 | `mon.py` | Cắt sát ảnh tách nền của món hàng vào `mon/`. Thư mục này không vào git |
 | `bia.js` | Tên, dịp dùng, lời đặt sẵn, chỗ đặt logo và chữ |
 | `bia.py` | `xem`: ghép thử có chữ. `xuat`: xuất vào `assets/frames/bia/` |
 
 1. `python mon.py <thư mục ảnh tách nền trong suốt>`.
-2. Xem nhanh: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=900&spp=40&giay=20&ten=thu" 60`. Thêm `&cao=1` cho bản dọc.
-3. Bản cuối: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=2200&spp=260&giay=100" 170`, bản dọc `&cao=1&w=1600`. Kết quả ở `qua3d/ra/bia-<cảnh>.png` và `-doc.png`.
+2. Xem nhanh: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=900&spp=40&giay=20&ten=thu" 60`. Thêm `&kieu=vuong` cho banner vuông, `&kieu=bia` cho ảnh bìa, `&kieu=the` cho banner tab Sản phẩm; không ghi là banner ngang.
+3. Bản cuối: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=2200&spp=260&giay=100" 170`. Ba kiểu còn lại thêm `&kieu=vuong&w=2000`, `&kieu=bia&w=1800`, `&kieu=the&w=1080`. Kết quả ở `qua3d/ra/bia-<cảnh>.png`, có thêm `-vuong`, `-bia`, `-the`.
 4. `python bia.py xem`, xem lại, rồi `python bia.py xuat`, rồi `pack.py` như trên.
 
 Phông chữ: Work Sans và Lora trong `assets/fonts/`, giấy phép OFL, có đủ dấu tiếng Việt.

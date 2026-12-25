@@ -247,6 +247,9 @@ final class Scheduler {
 			if ( null !== $next ) {
 				$this->enqueue( self::H_CATALOG, $next + 5 );
 			}
+			if ( PhotoJob::waits() ) {
+				$this->enqueue( self::H_PHOTOS, 15 ); // Plugin vừa lên bản mới: không đợi tới lượt mỗi ngày.
+			}
 			if ( SetJob::waits() ) {
 				$this->enqueue( self::H_SETS, 60 );
 			}
@@ -437,6 +440,10 @@ final class Scheduler {
 				}
 				return $done;
 			case self::H_SETS:
+				if ( PhotoJob::waits() && as_has_scheduled_action( self::H_PHOTOS, null, self::GROUP ) ) {
+					$this->pause = 2 * MINUTE_IN_SECONDS; // AI đang xem ảnh: ghép lúc này thì thiếu tấm cận cảnh, lát nữa lại phải ghép lại.
+					return false;
+				}
 				$this->pause = SetJob::REST;
 				return ( new SetJob( new DecorRows( $ctx->shop_id, $this->plugin->settings() ) ) )->run( $deadline );
 			case self::H_PHOTOS:

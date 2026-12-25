@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đang phát hành · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -40,7 +40,7 @@ Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SET
 
 - Mức 5.000 ký tự của Mall là do chủ shop cho biết. Chưa thấy trong tài liệu công khai, chưa đối chiếu với số `get_item_limit` trả cho từng ngành của shop. Plugin luôn lấy số nhỏ hơn nên không gửi quá.
 - Mức 3.000 ký tự của shop thường là số plugin dùng từ trước khi Shopee không trả lời.
-- Kích thước banner quay vòng: các nguồn ghi khác nhau. Plugin xuất 1920 × 960, phải thử trên trang Trang Trí Shop.
+- Kích thước từng chỗ trong Trang Trí Shop: xem bảng ở mục 19, đọc từ trang thật ngày 2026-12-25.
 - **Chưa ghi thử lên shop thật.** Lần đầu nên đổi một sản phẩm bán chậm.
 
 ## 3. Bảy mẫu
@@ -84,7 +84,7 @@ Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`Deco
 
 1. **Đổi ảnh sản phẩm.** Chọn mẫu, chọn ghi vào Shopee, website hay cả hai. Bảng cho thấy ảnh đang có và ảnh sau khi đổi của từng sản phẩm, 20 dòng mỗi trang, có ID và liên kết. Một nút đổi hết, một nút đổi các dòng đã đánh dấu, một nút đưa về ảnh trước khi trang trí. **Chỉnh ảnh** mở riêng một sản phẩm: chọn ảnh, thứ tự, canh ảnh trong khung, lời cam kết, tên ngắn.
 2. **Kho mẫu.** Năm mẫu có sẵn, khung PNG tự tải lên (dùng cho ảnh đại diện), sửa lời cam kết.
-3. **Ảnh bìa gian hàng.** Chọn mẫu và ảnh, canh, sửa lời, tải về, có liên kết mở trang Trang Trí Shop bản di động và máy tính. Bước tải lên Shopee làm bằng tay vì không có API. Từ 0.38.0 có năm bộ làm sẵn theo dịp (mục 18).
+3. **Ảnh bìa gian hàng.** Chọn mẫu và ảnh, canh, sửa lời, tải về, có liên kết mở trang Trang Trí Shop. Bước tải lên Shopee làm bằng tay vì không có API. Từ 0.38.0 có năm bộ làm sẵn theo dịp (mục 18), từ 0.39.0 đúng cỡ từng chỗ của Shopee (mục 19).
 4. **Kho ảnh R2** (0.32.0). Nối kho, chọn mẫu muốn có sẵn, xem từng bộ. Chi tiết ở mục 12.
 5. **Ảnh tách nền** (0.35.0). Mỗi ảnh đang ở nhóm nào, tải lên, nhờ AI xem, nhờ Canva tách, duyệt. Chi tiết ở mục 15 và 16.
 6. **Theo dõi mẫu** (0.38.0). Mẫu đang theo ở mỗi sàn, sản phẩm nào còn thiếu. Chi tiết ở mục 18.
@@ -119,7 +119,7 @@ Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`Deco
 | `src/Catalog/Decor/CutStore.php`, `src/Admin/Pages/DecorCuts.php` | Ảnh tách nền: kiểm tra, cất vào R2, dấu giữ nguyên nền, chép vào Thư viện; trang tải lên |
 | `src/Catalog/Decor/NineSet.php`, `PhotoRole.php` | Bộ 9 Ảnh: ảnh nào làm việc gì; mỗi ảnh chụp là loại gì (0.36.0) |
 | `src/Catalog/Decor/StyleWatch.php`, `src/Admin/Pages/DecorWatch.php` | Theo dõi mẫu: quét, đếm, bảng từng sản phẩm, bảng bảy bước khi có ảnh mới (0.38.0) |
-| `src/Admin/Pages/DecorCovers.php`, `assets/frames/bia/` | Năm bộ ảnh bìa gian hàng làm sẵn (0.38.0) |
+| `src/Admin/Pages/DecorCovers.php`, `assets/frames/bia/` | Năm bộ ảnh bìa gian hàng làm sẵn (0.38.0), cỡ tệp và yêu cầu của từng chỗ trên Shopee (0.39.0) |
 | `src/Ai/PhotoReader.php` | Nhờ AI xem ảnh, thử trước xem model có thấy ảnh không |
 | `src/Canva/` | Nối Canva Connect, tách nền, việc nền cho ảnh mới |
 | `src/Catalog/ShopLimits.php` | Giới hạn khai báo và giới hạn Shopee trả về |
@@ -140,6 +140,7 @@ Kết quả là JPG dưới 2 MB, cách nén ở mục 13. Đổi hình của m�
 | Meta tệp Thư viện | `_opl_shopee_words` | Tên tệp, khi ảnh đã là một tấm thiết kế có chữ, giá hoặc khung (0.35.4) |
 | Tùy chọn | `opl_shopee_canva` | Khóa và phiên của Canva, đã mã hóa (0.36.0) |
 | Tùy chọn | `opl_shopee_photo_job` | Hôm nay đã tự tách bao nhiêu ảnh, hỏi AI bao nhiêu lần (0.36.0) |
+| Tùy chọn | `opl_shopee_photo_job_seen` | Phiên bản plugin gần nhất mà AI đã xem xong mọi ảnh. Khác bản đang chạy thì tự xem lại (0.39.0) |
 | Tùy chọn | `opl_shopee_style_watch` | Lần quét gần nhất, còn bao nhiêu sản phẩm chưa theo mẫu (0.38.0) |
 | Tùy chọn | `opl_shopee_decor` | Lời cam kết, lời banner, khung riêng, mẫu đang theo ở mỗi sàn |
 | Tùy chọn | `opl_shopee_limits` | Giới hạn Shopee trả về theo ngành, để dùng lại |
@@ -186,9 +187,11 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T34 | Ảnh gói quà mới, bỏ mức 20 ảnh mỗi ngày, Imagify chừa ảnh trang trí, hàng Website hiện đủ ảnh (0.37.0, nhánh `feat/0.37.0-goi-qua-ngoc-trai`) | Claude Code | ✅ PR #63 | `CanvaTest`, `NineSetTest`, `DecorPlanTest`, `tests/smoke/decor.php`; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin, xem ở 2000 × 2000 |
 | T35 | Đổi lại ảnh của nhẫn #1524 để dùng ảnh gói quà mới | Claude Code | ✅ 2026-12-25 19:01 | Tải ảnh hai sàn về xem: Shopee 9 ảnh, chỉ ảnh 8 đổi; website 10 ảnh, thêm ảnh chiếc nhẫn trong hộp | |
 | T36 | Cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, làm rõ trang Ảnh tách nền, năm bộ ảnh bìa (0.38.0, nhánh `feat/0.38.0-can-canh-gra-anh-bia`) | Claude Code | ✅ PR #64 | `NineSetTest`, `PhotoReaderTest`, `StyleWatchTest`, `tests/smoke/decor.php`; ghép thử ảnh thật của 11 đôi bông tai; xem mắt ảnh gói quà, bảo hành, ảnh bìa |
-| T37 | Sau khi website chạy 0.38.0: chờ AI xem lại ảnh, mở từng ảnh cận cảnh xem lại, chọn mẫu theo dõi | Chủ shop, agent kiểm tra lại | ⬜ | |
+| T37 | Sau khi website chạy 0.38.0: chờ AI xem lại ảnh, mở từng ảnh cận cảnh xem lại | Claude Code | ✅ 2026-12-25 23:40 | Mở từng ảnh cận cảnh của 38 sản phẩm: món nằm giữa, bông tai đủ đôi. Thấy sáu chỗ phải sửa, viết T38 |
+| T38 | Ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, khung tròn và ảnh góc nhìn không cắt món (0.39.0, nhánh `feat/0.39.0-banner-dung-khung-shopee`) | Claude Code | 🔄 | `ComposerTest`, `DecorPlanTest`, `CanvaTest`, `PictureTest`, `StyleWatchTest`, `tests/smoke/decor.php`; ghép ảnh bìa dưới hình chụp trang Shopee để xem chỗ bị che |
+| T39 | Chọn mẫu theo dõi cho mỗi sàn | Chủ shop | ⬜ | |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
-| T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
+| T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
 
 ## 9. Quyết định
 
@@ -215,12 +218,13 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-25 | Bỏ mức 20 ảnh mỗi ngày của Canva, tăng tới mức Canva cho phép. Ảnh gói quà dùng ảnh thật hộp mở có nhẫn ngọc trai, to và rõ, bỏ nền và viền thừa | Chủ shop |
 | 2026-12-25 | Duyệt PR #63, phát hành 0.37.0, cập nhật website, đổi lại ảnh nhẫn #1524 trên hai sàn | Chủ shop |
 | 2026-12-25 | Duyệt PR #64 và phát hành 0.38.0 | Chủ shop |
+| 2026-12-25 | Xem yêu cầu ảnh trong Trang Trí Shop rồi sửa ảnh bìa, banner cho đúng. Gộp, phát hành 0.39.0, cập nhật website và kiểm tra lại, không cần hỏi thêm | Chủ shop |
 | 2026-12-25 | Ảnh cận cảnh phải căn giữa, thấy trọn món hàng, bông tai đủ đôi. Ảnh gói quà: hộp ngọc trai nhỏ lại 15–20%, thêm giấy GRA, các thẻ dựng nghiêng. Moissanite có giấy và thẻ GRA; đá quý, ngọc trai có thẻ khi khách yêu cầu. Ảnh bìa gian hàng phải sang trọng, theo dịp, bày món thật | Chủ shop |
 | 2026-12-25 | Đổi bốn nhẫn #1520–#1523 sang Bộ 9 Ảnh, khôi phục bản nét của bảy ảnh 3279–3285, cất Bộ 9 Ảnh vào kho R2 | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
-1. Banner quay vòng trên Trang Trí Shop nhận cỡ nào? Chưa thấy trang chính thức nào của Shopee ghi. Các trang hướng dẫn cho người bán đều nói rộng 1200 px, dưới 2 MB, tỷ lệ 2:1 an toàn nhất, và cả bộ theo tỷ lệ của ảnh đầu tiên. Thử với ảnh 1920 × 960 rồi ghi lại ở đây.
+1. ~~Banner quay vòng trên Trang Trí Shop nhận cỡ nào?~~ Đã rõ ngày 2026-12-25, bảng ở mục 19.
 2. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Website đã chạy 0.31.0, xem khi soạn bài lần tới.
 
 ## 11. Nhật ký
@@ -243,6 +247,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-25, Claude Code:** đổi bốn nhẫn sang Bộ 9 Ảnh. Amethyst (#1522, Shopee 41232265724) và Garnet (#1523, Shopee 53363312635) đổi trên cả hai sàn; Moissanite Xanh Lá (#1520) và Citrine (#1521) mới đổi trên website. Tải ảnh thật của hai sàn về xem: đúng món, dưới 0,6 MB, Imagify không nén. Trước khi đổi đã làm lại bốn ảnh tách nền 1481–1484, vì bản cũ còn dính cuộn vải trắng. Bảy ảnh 3279–3285 đã về bản gốc bằng nút Restore Original của Imagify (ví dụ 3279 từ 57 KB về 208 KB). Đã đánh dấu Bộ 9 Ảnh ở mục Kho ảnh R2; kho đủ 1.758 trên 1.758 ảnh, 1,9 GB, nặng nhất 1,9 MB, xong lúc 21:04.
 - **2026-12-25, Claude Code:** hai bài Shopee chưa nhận được Bộ 9 Ảnh vì SKU. Bài Citrine 50263321906 để cả 10 size chung SKU `OPL-RG-AME-7` của Amethyst nên bị ghép nhầm vào #1522; phải ghép lại vào #1521. Bài Moissanite Xanh Lá 50213280233 chưa có SKU ở cả 10 size; phải ghép vào #1520. Sửa ở Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn, chờ chủ shop duyệt.
 - **2026-12-25, Claude Code:** đọc lại website (chỉ đọc). Bộ 9 Ảnh: website 5 trên 38 sản phẩm, Shopee 3 trên 28 bài; 15 bài Shopee đổi được ngay, 10 bài phải xem riêng. Kho R2 đủ 1.758 trên 1.758 ảnh. Ảnh cận cảnh của 11 đôi bông tai đều lệch hoặc mất một chiếc, vì AI chỉ được hỏi vị trí một viên đá. Viết T36. Chưa ghi gì lên hai sàn.
+- **2026-12-25, Claude Code:** website lên 0.38.0. AI xem lại 129 ảnh, không lỗi, ảnh cận cảnh đạt. Sáu chỗ chưa tốt: AI không tự bắt đầu sau khi cập nhật; khung tròn ở ảnh bảo hành cắt góc món hàng; ảnh góc nhìn cắt món nằm lệch; xem trước cận cảnh mờ; ảnh bìa bị ô tìm kiếm và nút của Shopee che; cỡ banner không khớp chỗ nào của Shopee. Đọc trang Trang Trí Shop thật (chỉ đọc) để lấy yêu cầu. Viết T38. Chưa ghi gì lên hai sàn.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -434,6 +439,52 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 **Ảnh bìa gian hàng**
 
 - Năm cảnh 3D, mã nguồn ở `trang-tri/bia3d/`. Món hàng là ảnh tách nền thật, chỉ chỉnh màu ánh sáng cho hợp cảnh, không vẽ lại món.
-- Ba cỡ: `wide` 1920 × 960, `tall` 1200 × 1500, `shop` 1200 × 518 không chữ. Chữ do plugin viết khi tải về nên sửa được.
+- Ba cỡ ở bản 0.38.0: ngang, dọc, ảnh bìa. Từ 0.39.0 đổi thành bốn cỡ đúng khung Shopee, xem mục 19. Chữ do plugin viết khi tải về nên sửa được.
 - `season()` chọn bộ theo tháng. Dòng "Hợp lúc này" lấy từ đây.
 - Ảnh tham khảo của shop khác chủ shop gửi chỉ dùng để xem cách bố trí. Không chép và không đưa vào git.
+
+## 19. Ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới (0.39.0)
+
+**Shopee nhận ảnh thế nào**
+
+Đọc trong trình chỉnh sửa Trang Trí Shop của gian hàng và [bài hướng dẫn của Shopee](https://banhang.shopee.vn/edu/courseDetail/97?lessonId=206), ngày 2026-12-25. Bảng này cũng nằm trong plugin, ở `DecorCovers::RULES`.
+
+| Chỗ | Cỡ (px) | Nặng nhất | Số ảnh |
+|---|---|---|---|
+| Ảnh bìa | 1200×518 | 2 MB | 1, máy tính và điện thoại dùng cùng cỡ |
+| Banner quay vòng | 2:1, 16:9, 1:1 hoặc tùy chỉnh, mỗi cạnh tới 2000 | 2 MB | 1–6, mỗi ảnh một đường dẫn |
+| Banner 1 hình ảnh, Banner tổng hợp | Ngang 1200, cao 100–4800 | 2 MB | 1; banner tổng hợp gắn tới 10 đường dẫn |
+| Banner nhiều hình ảnh | Nên dùng 600×600 | 2 MB | 2–4 |
+| Tab Sản phẩm | 720×1108 | 300 KB | 2, ở vị trí 6 và 11 |
+
+**Shopee che phần nào của ảnh bìa** (phần trăm tính từ góc trên bên trái)
+
+| Trên | Bị che |
+|---|---|
+| Điện thoại | Ô tìm kiếm: ngang 13–87, dọc 22–45. Ảnh đại diện và tên shop: ngang 0–61, dọc 51–84. Hai nút: ngang 75–97, dọc 50–82. Mép dưới bo trắng từ khoảng 89 |
+| Máy tính | Ảnh đại diện và tên ở góc trên bên trái. Hàng nút từ khoảng 75 trở xuống. Cả ảnh bị phủ tối hơn một nửa |
+
+Vì vậy ảnh bìa không có chữ và logo, nền bên trái sẫm để chữ trắng của Shopee đọc được, món hàng nằm trong khoảng trống giữa tên shop và hai nút.
+
+**Bốn cỡ của mỗi bộ**
+
+| Khóa | Cỡ gốc | Tệp tải về |
+|---|---|---|
+| `wide` | 2000×1000 | 2000×1000, 1200×600 |
+| `square` | 2000×2000 | 2000×2000, 600×600 |
+| `shop` | 1200×518 | 1200×518 |
+| `card` | 720×1108 | 720×1108, dưới 300.000 byte |
+
+`DecorCovers::PLACES` giữ cỡ và mức nặng của từng tệp. `Picture::sized()` thu nhỏ rồi nén cho vừa mức đó.
+
+**Sau khi lên bản mới**
+
+1. `Scheduler::ensure_schedules()` thấy `PhotoJob::waits()` thì xếp ngay lượt xem ảnh. Điều kiện: đang bật **Tự xử lý ảnh mới**, hôm nay chưa phải dừng, và phiên bản đã ghi trong `opl_shopee_photo_job_seen` khác bản đang chạy.
+2. Lượt cất vào kho R2 đợi lượt xem ảnh xong, để không ghép hai lần.
+3. Sản phẩm còn ảnh AI chưa xem thì `PhotoJob::holds()` trả về đúng: trang ghi **Chờ AI xem ảnh**, nút đổi tất cả chừa ra. Mở riêng sản phẩm đó thì vẫn đổi được.
+
+**Món hàng không bị cắt**
+
+- Khung tròn (ảnh bảo hành, mẫu Vòng Ngọc): `Composer::place()` tính sao cho cả khung chữ nhật ôm món hàng nằm trong vòng tròn. Dây chuyền chạy ra khỏi mép trên của ảnh chụp thì chỉ tính hai góc dưới, dây treo từ mép vòng.
+- Ảnh chụp phủ kín ô (góc nhìn): `DecorPlan::aim()` giữ tâm cũ, chỉ dời khi món hàng sắp bị cắt. Khung món hàng lấy từ câu trả lời của AI. Quản trị viên đã canh tay thì không dời.
+- Cùng cách tính với `whole()` trong `assets/decor.js`.

@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\PhotoReader;
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
@@ -24,6 +25,9 @@ defined( 'ABSPATH' ) || exit;
 final class PhotoJob {
 
 	const OPTION = 'opl_shopee_photo_job';
+
+	/** Bản plugin gần nhất đã xem hết ảnh. Bản mới có thể hỏi AI thêm điều chưa hỏi. */
+	const SEEN = 'opl_shopee_photo_job_seen';
 
 	/** Giây nghỉ giữa hai lượt. Mỗi lượt tách một ảnh, nên luôn dưới mức 20 ảnh mỗi phút của Canva. Không đặt mức mỗi ngày: hết lượt AI trong tháng thì Canva tự báo. */
 	const REST = 10;
@@ -60,6 +64,11 @@ final class PhotoJob {
 	/** Is there a reason to run at all? */
 	public static function wanted(): bool {
 		return ( new CanvaConfig() )->auto();
+	}
+
+	/** Did this version of the plugin not get through all photos yet? Then no picture should be made of what is known so far. */
+	public static function waits(): bool {
+		return self::wanted() && ! self::today()['stop'] && OPL_SHOPEE_VERSION !== get_option( self::SEEN );
 	}
 
 	/** Seconds to wait before the next run. */
@@ -134,6 +143,15 @@ final class PhotoJob {
 	}
 
 	/**
+	 * Would a picture be missing only because the AI has not looked at the photos of this product yet?
+	 *
+	 * @param array<string,mixed> $row One of DecorRows::every().
+	 */
+	public static function holds( Frames $frames, AiConfig $ai, array $row, string $style ): bool {
+		return $frames->nine( $style ) && PhotoReader::ready( $ai ) && self::unread( [ $row ] );
+	}
+
+	/**
 	 * Photos that show the product alone on a background nobody has taken away yet.
 	 *
 	 * @param array<int,array<string,mixed>> $rows DecorRows::every().
@@ -180,6 +198,7 @@ final class PhotoJob {
 			}
 			$uncut = $this->canva->connected() && $this->decor->cuts->ready() ? self::uncut( $this->decor, $rows ) : [];
 			if ( ! $uncut ) {
+				update_option( self::SEEN, OPL_SHOPEE_VERSION, false );
 				return true;
 			}
 			if ( $this->cut( $lock, $uncut[0], $deadline ) ) {

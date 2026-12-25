@@ -209,11 +209,14 @@ final class DecorStore {
 	 *
 	 * @param array<string,mixed> $frame One of the kinds in Frames::covers().
 	 * @param string[]            $words Two lines and a small one.
+	 * @param int                 $width As wide as this place in the shop wants it, px, 0 = as drawn.
+	 * @param int                 $bytes No heavier than this.
 	 * @return string JPG.
 	 * @throws SyncException When it cannot be made.
 	 */
-	public static function cover( array $frame, array $words ): string {
-		return Composer::draw( $frame, Frames::folder() . '/' . $frame['file'] . '.webp', '', [], DecorPlan::words( $frame, [], '', $words )[0], [] );
+	public static function cover( array $frame, array $words, int $width = 0, int $bytes = Picture::MAX_BYTES ): string {
+		$drawn = Composer::draw( $frame, Frames::folder() . '/' . $frame['file'] . '.webp', '', [], DecorPlan::words( $frame, [], '', $words )[0], [] );
+		return Picture::sized( $drawn, $width, $bytes );
 	}
 
 	/**

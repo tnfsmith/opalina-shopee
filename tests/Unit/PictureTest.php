@@ -322,4 +322,17 @@ final class PictureTest extends TestCase {
 		imagefill( $blank, 0, 0, imagecolorallocate( $blank, 255, 255, 255 ) );
 		$this->assertNull( $white( self::jpeg( $blank ) ), 'Tấm trắng trơn không có món hàng nào.' );
 	}
+
+	public function test_a_picture_for_a_place_with_a_size_of_its_own(): void {
+		$bytes = self::jpeg( self::draw( 1200, 900 ), 98 );
+		$this->assertSame( $bytes, Picture::sized( $bytes, 1200, Picture::MAX_BYTES ), 'Đã đúng thì không nén thêm lần nữa.' );
+		$less = Picture::sized( $bytes, 600, Picture::MAX_BYTES );
+		$this->assertSame( [ 600, 450 ], array_slice( (array) Picture::info( $less ), 0, 2 ) );
+		$most  = (int) ( strlen( $bytes ) * 0.7 );
+		$light = Picture::sized( $bytes, 0, $most );
+		$this->assertLessThanOrEqual( $most, strlen( $light ) );
+		$this->assertSame( [ 1200, 900 ], array_slice( (array) Picture::info( $light ), 0, 2 ), 'Nhẹ hơn nhưng không nhỏ đi.' );
+		$this->expectException( SyncException::class );
+		Picture::sized( $bytes, 0, 100 );
+	}
 }

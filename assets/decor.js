@@ -33,14 +33,19 @@
 		var wide = white[ 2 ] * white[ 5 ]; // Of the product, when the photo is 100 high.
 		var high = white[ 3 ];
 		var room = slot.safe || [ 0, 0, slot.w, slot.h ]; // No logo or promise covers this part.
-		var scale = ROOM * Math.min( room[ 2 ] / wide, room[ 3 ] / high ) * focus[ 2 ];
+		var hangs = slot.round && white[ 1 ] <= 0; // Composer::place(): the chain leaves the photo at the top.
+		var fits = Math.min( room[ 2 ] / wide, room[ 3 ] / high );
+		if ( slot.round ) {
+			fits = Math.min( fits, Math.min( room[ 2 ], room[ 3 ] ) * ( hangs ? high / ( high * high + wide * wide / 4 ) : 1 / Math.sqrt( wide * wide + high * high ) ) );
+		}
+		var scale = ROOM * fits * focus[ 2 ];
 		var style = node.style;
 		style.right = 'auto';
 		style.bottom = 'auto';
 		style.width = 10000 * white[ 5 ] * scale / slot.w + '%';
 		style.height = 10000 * scale / slot.h + '%';
 		style.left = ( 100 * room[ 0 ] + ( room[ 2 ] - wide * scale ) * focus[ 0 ] - 100 * white[ 0 ] * white[ 5 ] * scale ) / slot.w + '%';
-		style.top = ( 100 * room[ 1 ] + ( room[ 3 ] - high * scale ) * focus[ 1 ] - 100 * white[ 1 ] * scale ) / slot.h + '%';
+		style.top = ( 100 * room[ 1 ] + ( room[ 3 ] - high * scale ) * ( hangs ? 2 * focus[ 1 ] - 100 : focus[ 1 ] ) - 100 * white[ 1 ] * scale ) / slot.h + '%';
 		style.backgroundSize = '100% 100%';
 		style.backgroundPosition = '0 0';
 		style.filter = white[ 4 ] ? 'brightness(' + 255 / ( 255 - white[ 4 ] ) + ')' : '';

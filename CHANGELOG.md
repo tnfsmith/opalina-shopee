@@ -2,6 +2,32 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.39.0] – beta
+
+### Added
+
+- **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh bìa gian hàng làm lại theo đúng khung của Shopee.** Mỗi bộ có bốn ảnh: banner ngang, banner vuông, ảnh bìa, banner tab Sản phẩm. Mỗi nút tải ra một tệp đúng cỡ và đủ nhẹ cho một chỗ trong Trang trí shop: 2000×1000, 1200×600, 2000×2000, 600×600, 1200×518, và 720×1108 dưới 300 KB.
+- **Bảng "Shopee nhận ảnh thế nào"** ở cuối trang: cỡ ảnh, mức nặng nhất, số ảnh của từng chỗ, cùng các bước đưa lên cho bản máy tính và bản điện thoại.
+- **Xem trước ảnh bìa như khách nhìn thấy**, trên điện thoại và trên máy tính, có ô tìm kiếm, tên shop và nút bấm nằm đè lên.
+
+### Changed
+
+- **Ảnh bìa gian hàng vẽ lại cả năm bộ.** Shopee đặt ô tìm kiếm, tên shop và hai nút lên ảnh, nên món hàng ở bản cũ bị che và chữ trắng khó đọc. Bản mới có nền sẫm hơn, món hàng nằm đúng khoảng trống còn lại.
+- Banner dọc 1200×1500 bỏ, vì Shopee không có chỗ nào cho tỷ lệ này. Thay bằng banner vuông và banner tab Sản phẩm.
+- Liên kết sang Trang trí shop mở đúng thẻ Trang chủ và thẻ Sản phẩm.
+
+### Fixed
+
+- **Vừa lên bản mới là AI xem lại ảnh ngay.** Trước đây phải chờ lượt quét của ngày hôm sau, trong lúc đó sản phẩm hiện thiếu ảnh cận cảnh. Nay kho R2 đợi AI xem xong rồi mới ghép, và nút đổi tất cả chừa lại sản phẩm AI chưa xem, có ghi rõ "Chờ AI xem ảnh".
+- **Ảnh bảo hành và mẫu Vòng Ngọc: khung tròn không cắt mất góc của món hàng nữa.** Dây chuyền treo từ mép trên của vòng tròn, phần mặt dây nằm trọn bên trong.
+- **Ảnh góc nhìn không cắt mất món hàng nằm lệch trong ảnh chụp.** Món nào sắp bị cắt thì khung tự dời để thấy trọn. Ảnh quản trị viên đã canh tay thì giữ nguyên.
+- Ảnh cận cảnh ở phần xem trước nét hơn. Ảnh ghi lên hai sàn trước giờ vẫn nét.
+
+### Ghi chú
+
+- Kho R2 chỉ ghép lại ảnh bảo hành, mẫu Vòng Ngọc và những ảnh có món hàng được dời khung.
+- Shopee chưa cho phần mềm ghi vào Trang trí shop, nên tải ảnh lên vẫn làm bằng tay.
+
 ## [0.38.0] – beta
 
 ### Added

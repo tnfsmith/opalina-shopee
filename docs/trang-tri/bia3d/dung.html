@@ -1,9 +1,9 @@
 <!doctype html><script src="../qua3d/loi.js"></script><script>(async()=>{
-const Q=new URLSearchParams(location.search),W=+Q.get('w')||1000,SPP=+Q.get('spp')||32,LIM=+Q.get('giay')||60,TEN=Q.get('canh')||'lua',CAO=Q.get('cao')==='1';
+const Q=new URLSearchParams(location.search),W=+Q.get('w')||1000,SPP=+Q.get('spp')||32,LIM=+Q.get('giay')||60,TEN=Q.get('canh')||'lua',KIEU=Q.get('kieu')||'ngang',TI={ngang:.5,vuong:1,bia:518/1200,the:1108/720}[KIEU];
 const get=async(u,k)=>{for(let i=0;;i++)try{const r=await fetch(u);if(!r.ok)throw Error(u+' HTTP '+r.status);return await r[k]()}catch(e){if(i>5)throw e;await new Promise(r=>setTimeout(r,300))}};
-const J=await get('canh.json','json'),C=Object.assign({},J[(J[TEN]||{}).goc],J[TEN]),AS=await get('mon/mon.json','json'),H=Math.round(W*(CAO?1.25:.5));
-/* bản dọc: cùng cảnh, máy ảnh đứng giữa các bệ và lùi lên để chừa chỗ chữ phía trên; hoa, ngọc ở góc trái dời vào theo */
-if(CAO){C.may=Object.assign({},C.may,C.may_doc);for(const k of ['hoaa','ngoctrai'])C[k]=(C[k]||[]).map(a=>a[0]<-6?[a[0]+(C.doi||11.6),...a.slice(1)]:a)}
+const J=await get('canh.json','json'),C=Object.assign({},J[(J[TEN]||{}).goc],J[TEN]),AS=await get('mon/mon.json','json'),H=Math.round(W*TI);
+/* kiểu khác bản ngang: phần ghi trong canh.json dưới tên kiểu đè lên cảnh; "doi" dời hoa, ngọc ở góc trái vào gần giữa */
+if(KIEU!=='ngang'){const g=(J[(J[TEN]||{}).goc]||{})[KIEU]||{},r=(J[TEN]||{})[KIEU]||{},K=Object.assign({},g,r),may=Object.assign({},C.may,g.may,r.may),d=K.doi||0;Object.assign(C,K,{may});if(d)for(const k of ['hoaa','ngoctrai'])if(!K[k])C[k]=(C[k]||[]).map(a=>a[0]<-6?[a[0]+d,...a.slice(1)]:a)}
 const c=document.createElement('canvas');c.width=W;c.height=H;const gl=c.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});gl.getExtension('EXT_color_buffer_float');gl.getExtension('EXT_float_blend');gl.getExtension('OES_texture_float_linear');
 const mk=(w,h)=>{const k=document.createElement('canvas');k.width=w;k.height=h;return [k,k.getContext('2d')]};
 const prog=fs=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h).slice(0,1500));gl.attachShader(p,h)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link '+gl.getProgramInfoLog(p).slice(0,1500));return p};
@@ -50,5 +50,5 @@ const sao=(x,y,s,a)=>{const q=g2.createRadialGradient(x,y,0,x,y,s*.55);q.addColo
  for(const [l,b,o] of [[1,.05,0],[.72,.05,Math.PI/2],[.30,.05,Math.PI/4],[.30,.05,-Math.PI/4]]){g2.save();g2.translate(x,y);g2.rotate(o);const e=g2.createRadialGradient(0,0,0,0,0,s*l);e.addColorStop(0,`rgba(255,252,244,${a})`);e.addColorStop(.35,`rgba(255,246,226,${a*.55})`);e.addColorStop(1,'rgba(255,240,210,0)');g2.fillStyle=e;g2.beginPath();g2.moveTo(-s*l,0);g2.quadraticCurveTo(0,s*b*.35,s*l,0);g2.quadraticCurveTo(0,-s*b*.35,-s*l,0);g2.moveTo(0,0);g2.fill();g2.restore()}};
 for(const [i,u,v,s] of C.sao||[]){const m=mon[i],b=C.be[m.be],o=[m.x??b[0],(m.y??(b?b[3]+(b[7]||0):0))-(m.lun||0),m.z??(b?b[1]:0)],w=m.cao*AS[m.id],p=anh(o.map((q,j)=>q+R[j]*(u-.5)*w+Up[j]*v*m.cao));sao(p[0],p[1],s*p[2],.95)}
 for(const [x,y,s] of C.bui||[])sao(x*W,y*H,s*W/100,.55);
-await sendCanvas(k2,(Q.get('ten')||'bia-'+TEN+(CAO?'-doc':''))+'.png');await finish();
+await sendCanvas(k2,(Q.get('ten')||'bia-'+TEN+(KIEU==='ngang'?'':'-'+KIEU))+'.png');await finish();
 })()</script>

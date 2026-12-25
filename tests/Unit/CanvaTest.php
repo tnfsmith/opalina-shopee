@@ -8,6 +8,7 @@
 
 namespace Opalina\ShopeeSync\Tests\Unit;
 
+use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Canva\CanvaClient;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
 use Opalina\ShopeeSync\Canva\CanvaCutter;
@@ -366,5 +367,27 @@ final class CanvaTest extends TestCase {
 		update_option( PhotoJob::OPTION, [ 'day' => wp_date( 'Y-m-d' ), 'cuts' => 7, 'asks' => 2, 'stop' => 1 ] );
 		PhotoJob::again();
 		$this->assertSame( [ 7, 2, 0 ], [ PhotoJob::today()['cuts'], PhotoJob::today()['asks'], PhotoJob::today()['stop'] ], 'Thử lại, nhưng vẫn tính số đã dùng trong ngày.' );
+	}
+
+	public function test_a_new_version_looks_at_the_photos_before_pictures_are_made(): void {
+		$this->assertFalse( PhotoJob::waits(), 'Chủ shop chưa bật tự xử lý thì không chờ gì.' );
+		( new CanvaConfig() )->set_auto( true );
+		$this->assertTrue( PhotoJob::waits() );
+		update_option( PhotoJob::SEEN, OPL_SHOPEE_VERSION );
+		$this->assertFalse( PhotoJob::waits(), 'Bản này đã xem hết ảnh.' );
+		update_option( PhotoJob::SEEN, '0.1' );
+		$this->assertTrue( PhotoJob::waits() );
+		update_option( PhotoJob::OPTION, [ 'day' => wp_date( 'Y-m-d' ), 'stop' => 1 ] );
+		$this->assertFalse( PhotoJob::waits(), 'AI hay Canva đã từ chối hôm nay thì không giữ kho ảnh lại.' );
+	}
+
+	public function test_the_button_for_all_waits_for_the_ai(): void {
+		$rows = [
+			1 => [ 'kind' => 'todo' ],
+			2 => [ 'kind' => 'todo', 'unseen' => true ],
+			3 => [ 'kind' => 'todo', 'busy' => true ],
+			4 => [ 'kind' => 'done' ],
+		];
+		$this->assertSame( [ 1 ], array_keys( CatalogDecor::changeable( $rows ) ) );
 	}
 }
