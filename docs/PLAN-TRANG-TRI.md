@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (ảnh có chữ hoặc khung sẵn, mục 15) đang gộp · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (mỗi ảnh tách nền hiện một lần, mục 15) đang gộp · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -162,9 +162,10 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T22 | Website chạy 0.35.0: tải 104 ảnh lên kho, đánh dấu ảnh giữ nguyên nền | Claude Code | ✅ 2026-12-25 | 151 tệp ảnh sản phẩm: 119 có ảnh tách nền, 32 giữ nguyên nền, 0 chưa có |
 | T23 | Ảnh trùng chỉ dùng một lần, trang không tự tải lại giữa chừng, nút cất chạy ngay (0.35.1, PR #57; 0.35.2, PR #58) | Claude Code | ✅ | `PictureTest`, `tests/smoke/decor.php`; so 184 ảnh gốc của 37 album thật: 11 tệp trùng ở 9 sản phẩm; thử `admin.js` trên Edge với trang mở chậm 9 giây |
 | T25 | Tìm lại tệp gốc WordPress đã quên (0.35.3, nhánh `feat/0.35.3-anh-goc`) | Claude Code | ✅ PR #59 | `PictureTest`, `tests/smoke/decor.php`; trên website: đúng 11 tệp trùng ở 9 sản phẩm |
-| T26 | Ảnh đã có chữ, giá hoặc khung: không lồng khung (0.35.4, nhánh `feat/0.35.4-anh-co-chu`) | Claude Code | 🔵 | `ComposerTest`, `tests/smoke/decor.php`; ghép thử ảnh thật của Dây Chuyền Đính Bướm bằng năm mẫu |
-| T27 | Website chạy 0.35.4: đánh dấu ảnh có chữ của sáu sản phẩm, xem lại từng sản phẩm | Claude Code | ⬜ | |
-| T24 | Website chạy 0.35.3: cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ⬜ | |
+| T26 | Ảnh đã có chữ, giá hoặc khung: không lồng khung (0.35.4, nhánh `feat/0.35.4-anh-co-chu`) | Claude Code | ✅ PR #60 | `ComposerTest`, `tests/smoke/decor.php`; ghép thử ảnh thật của Dây Chuyền Đính Bướm bằng năm mẫu |
+| T27 | Website chạy 0.35.4: đánh dấu ảnh có chữ của sáu sản phẩm, xem lại từng sản phẩm | Claude Code | ✅ 2026-12-25 | 13 ảnh có dấu; không sản phẩm nào còn lấy tấm có chữ làm ảnh đại diện |
+| T28 | Mỗi ảnh tách nền chỉ hiện một lần trong một sản phẩm (0.35.5, nhánh `fix/anh-tach-nen-trung`) | Claude Code | 🔵 | `tests/smoke/decor.php`; quét mọi sản phẩm trên website: chỉ hai sản phẩm bị lặp |
+| T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
@@ -291,7 +292,8 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 6. `DecorRows::set()` cho đủ bộ: đại diện, ghép ba góc, khung mỏng cho từng ảnh. `Composer::MADE` và `v` không đổi nên ảnh đã cất vẫn dùng được.
 7. Từ 0.35.1, `DecorRows::row()` bỏ ảnh trùng. Tệp đứng trước được giữ, tệp sau ghi vào `twins`. Trùng nghĩa là cùng tệp gốc đã tải lên (`Picture::fingerprint()`, từ 0.35.2). Đừng so bằng `PictureLook` hay `PictureMatch`: bản website đang dùng được nén mỗi lần một khác, còn hai ảnh cùng tấm chụp mà khác chữ (2849 và 2853) lại trông như một. Bỏ khung (`Frames::PLAIN`) không coi ảnh trùng là khác biệt, để không đụng tới sản phẩm chưa trang trí.
 8. Từ 0.35.4, ảnh đã là một tấm thiết kế có chữ, giá hoặc khung thì được đánh dấu ở trang Ảnh tách nền (`CutStore::word()`). `DecorRows::lead()` chỉ trả về ảnh được vào khung: ảnh có dấu bị bỏ ra, trừ khi có bản tách nền hoặc sản phẩm không còn ảnh nào khác. `entries()` đặt ảnh bị bỏ ra xuống cuối, để nguyên. Bản tách nền của ảnh có dấu được dùng ở mọi mẫu, không chỉ `tach`. Plugin không tự nhận ra chữ trong ảnh, người quản trị phải đánh dấu.
-9. `safe` trong `frames.json` là phần ô ảnh mà logo và cột cam kết không che. Chỉ dùng khi món hàng được đặt trọn, nên ảnh đã cất không đổi.
+9. Từ 0.35.5, `DecorRows::again()` bỏ ảnh sẽ hiện lại đúng bản tách nền của ảnh đứng trước (cùng `hash`). Khác với `twins`: hai ảnh này là hai tệp khác nhau, ở mẫu không dùng bản tách nền thì vẫn hiện đủ.
+10. `safe` trong `frames.json` là phần ô ảnh mà logo và cột cam kết không che. Chỉ dùng khi món hàng được đặt trọn, nên ảnh đã cất không đổi.
 
 | Sản phẩm có ảnh như vậy (2026-12-25) | Mã ảnh |
 |---|---|
