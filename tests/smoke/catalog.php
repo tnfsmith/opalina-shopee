@@ -252,8 +252,10 @@ final class Opl_Smoke_Catalog {
 			case '/api/v2/product/get_item_base_info':
 				$found = array_column( array_intersect_key( $this->items, array_flip( explode( ',', $data['item_id_list'] ) ) ), 'base' );
 				foreach ( $found as &$base ) {
-					if ( isset( $this->before[ $base['item_id'] ] ) && $this->stale-- > 0 ) {
-						$base['image'] = $this->before[ $base['item_id'] ];
+					if ( $this->stale-- > 0 ) {
+						$base['image'] = $this->before[ $base['item_id'] ] ?? $base['image'];
+					} else {
+						$this->before = [];
 					}
 				}
 				return [ 'item_list' => $found ];
