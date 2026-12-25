@@ -2,6 +2,12 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.35.2] – beta
+
+### Fixed
+
+- **Nhận ra đủ ảnh tải lên nhiều lần.** Website nén mỗi lần tải lên một khác, nên 0.35.1 còn sót phần lớn ảnh trùng. Nay plugin so tệp gốc đã tải lên. Hai ảnh cùng tấm chụp nhưng khác chữ vẫn là hai ảnh.
+
 ## [0.35.1] – beta
 
 Gom các chỗ thấy khi dùng thật 0.35.0, trước khi kho R2 ghép hết bộ ảnh.

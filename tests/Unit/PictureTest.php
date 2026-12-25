@@ -179,6 +179,37 @@ final class PictureTest extends TestCase {
 		$this->assertSame( $light, Picture::lighter( $light ), 'Không nén đi nén lại.' );
 	}
 
+	/** Website nén mỗi lần tải lên một khác, nên phải so tệp gốc; cùng tấm chụp mà khác chữ thì là hai ảnh. */
+	public function test_a_file_uploaded_twice_is_recognised(): void {
+		$folder = sys_get_temp_dir() . '/opl-trung-' . getmypid();
+		mkdir( $folder );
+		$make = static function ( string $name, string $bytes ) use ( $folder ): string {
+			file_put_contents( $folder . '/' . $name, $bytes );
+			return $folder . '/' . $name;
+		};
+		$photo = self::draw( 600, 600 );
+		$bytes = self::jpeg( $photo, 95 );
+		$files = [
+			1 => [ $make( 'a-scaled.jpg', self::jpeg( $photo, 60 ) ), $make( 'a.jpg', $bytes ) ],
+			2 => [ $make( 'b-scaled.jpg', self::jpeg( $photo, 80 ) ), $make( 'b.jpg', $bytes ) ],
+			3 => [ $make( 'c.jpg', $bytes ), $folder . '/c.jpg' ],
+			4 => [ $make( 'd-e1700.jpg', self::jpeg( self::draw( 300, 300 ) ) ), $make( 'd.jpg', $bytes ) ],
+			5 => [ $folder . '/khong-co.jpg', $folder . '/khong-co.jpg' ],
+		];
+		imagestring( $photo, 5, 200, 20, 'Ngoc trai 8 li', imagecolorallocate( $photo, 20, 20, 20 ) );
+		$files[6] = [ $make( 'e.jpg', self::jpeg( $photo, 95 ) ), $folder . '/e.jpg' ];
+
+		$GLOBALS['opl_test_files'] = $files;
+		$print                     = array_map( [ Picture::class, 'fingerprint' ], array_combine( array_keys( $files ), array_keys( $files ) ) );
+		unset( $GLOBALS['opl_test_files'] );
+		$this->assertSame( [ $print[1], $print[1] ], [ $print[2], $print[3] ], 'Cùng tệp gốc.' );
+		$this->assertNotSame( $print[1], $print[4], 'Đã cắt lại trong Thư viện thì là ảnh khác.' );
+		$this->assertSame( '', $print[5], 'Không đọc được thì không coi là trùng.' );
+		$this->assertNotSame( $print[1], $print[6], 'Cùng tấm chụp, khác chữ.' );
+		array_map( 'unlink', (array) glob( $folder . '/*' ) );
+		rmdir( $folder );
+	}
+
 	/** WordPress thu ảnh lớn thành bản "-scaled" đã nén lại; ảnh gốc còn đó thì dùng ảnh gốc. */
 	public function test_the_uploaded_file_is_preferred(): void {
 		$folder = sys_get_temp_dir() . '/opl-anh-' . getmypid();
