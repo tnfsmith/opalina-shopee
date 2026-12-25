@@ -2,6 +2,33 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.35.0] – beta
+
+Ảnh sản phẩm đã tách nền có chỗ cất riêng và mẫu riêng. Kho R2 có đủ bộ ảnh cho mọi sản phẩm.
+
+### Added
+
+- **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền**: tải ảnh đã tách nền lên kho R2, nhiều ảnh một lần. Trang chia ảnh sản phẩm thành bốn nhóm: chưa có, đã tách nền, giữ nguyên nền, nền đã trắng sẵn. Ảnh gốc trong Thư viện không bị sửa.
+- **Mẫu thứ sáu: Nền Trắng Tách Nền.** Cùng cách bày với Nền Trắng nhưng dùng ảnh đã tách nền. Mẫu Nền Trắng giữ nguyên như cũ, còn cảnh chụp.
+- Ảnh người mẫu, ảnh có chữ đánh dấu **Giữ nguyên nền** thì mẫu mới dùng thẳng ảnh gốc.
+- **Chép vào Thư viện**: lấy ảnh tách nền từ kho ra dùng ở mọi nơi trên website, không khung, không chữ.
+- **Đổi ảnh cho sản phẩm chưa có bài Shopee.** Chọn **Ghi vào: Chỉ website** thì bảng có mọi sản phẩm của website. Khôi phục được như thường.
+
+### Changed
+
+- **Kho R2 có đủ bộ ảnh cho mọi sản phẩm website.** Trước đây chỉ có sản phẩm đổi được hàng loạt; nay thêm sản phẩm thuộc loại Phải xem riêng và sản phẩm chưa có bài Shopee. Mỗi ảnh đều có bản khung mỏng, kể cả ảnh cuối. Ảnh đã cất giữ nguyên, plugin chỉ ghép thêm phần thiếu.
+- Mở tab Trang trí thì plugin tự xem các ảnh mới, không phải mở tab Ảnh và bài đăng trước.
+
+### Fixed
+
+- Shopee có lúc trả bộ ảnh cũ ngay sau khi nhận bộ mới, làm plugin ghi nhầm ảnh nào là ảnh nào. Nay plugin chờ rồi đọc lại, tối đa ba phút; vẫn chưa đổi thì nhắc mở bài xem lại.
+- Kho R2 hỏng giữa chừng thì lượt cất dừng rồi chạy lại sau, không đánh dấu ảnh là không ghép được.
+
+### Ghi chú
+
+- Muốn có sẵn mẫu mới trong kho: **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**, đánh dấu thêm Nền Trắng Tách Nền rồi bấm **Kiểm tra và cất phần còn thiếu**.
+- Bốn mẫu đầu và mẫu Nền Trắng không đổi hình.
+
 ## [0.34.0] – beta
 
 Mẫu trang trí thứ năm: Nền Trắng.

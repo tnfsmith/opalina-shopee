@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-24 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, **chờ cập nhật website** · **chờ đổi thử trên shop thật**
+Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) chủ shop đã đồng ý phát hành · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -14,6 +14,7 @@ Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SET
 6. Ghi đủ thông tin vào repo để agent khác đọc được tiến độ và phối hợp.
 7. Thêm một mẫu riêng cho Opalina, thật đặc biệt, tinh tế, đơn giản. Tổng cộng **bốn mẫu**.
 8. Thêm mẫu ảnh bìa nền trắng: thấy rõ sản phẩm, chữ đen, logo phía trên (0.34.0). Tổng cộng **năm mẫu**.
+9. Tách nền mọi ảnh sản phẩm trên website bằng Canva Pro, cất thành bộ riêng trên R2 để dùng lại cho website và Shopee; ảnh người mẫu đeo trang sức thì giữ nguyên. Thêm mẫu **Nền Trắng Tách Nền**, để riêng với Nền Trắng. Kho R2 phải có đủ bộ ảnh theo từng mẫu cho mọi sản phẩm (0.35.0). Tổng cộng **sáu mẫu**.
 
 ## 2. Đã kiểm chứng
 
@@ -41,9 +42,9 @@ Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SET
 - Kích thước banner quay vòng: các nguồn ghi khác nhau. Plugin xuất 1920 × 960, phải thử trên trang Trang Trí Shop.
 - **Chưa ghi thử lên shop thật.** Lần đầu nên đổi một sản phẩm bán chậm.
 
-## 3. Năm mẫu
+## 3. Sáu mẫu
 
-Xem: mở `docs/trang-tri/xem-mau/index.html` (bốn mẫu đầu), hoặc **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** (đủ năm).
+Xem: mở `docs/trang-tri/xem-mau/index.html` (bốn mẫu đầu), hoặc **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** (đủ sáu).
 
 | Mẫu | Mã | Dịp | Ảnh đại diện | Màu chính | Trạng thái |
 |---|---|---|---|---|---|
@@ -52,6 +53,7 @@ Xem: mở `docs/trang-tri/xem-mau/index.html` (bốn mẫu đầu), hoặc **Sho
 | Đêm Ngọc | `dem` | Ngày đôi 9.9–12.12, Noel, năm mới | Khung cong, logo trên, cam kết nằm ngang dưới | Xanh đêm, vàng | Đã duyệt |
 | Xuân Son | `xuan` | Tết, Valentine | Khung vòm, mai vàng ở góc, logo và cam kết ở dưới | Đỏ Garnet, vàng | Đã duyệt |
 | Nền Trắng | `trang` | Quanh năm, khi cần thấy rõ sản phẩm nhất | Trang trắng, logo trên cùng, món hàng to, tên và cam kết chữ đen ở dưới. Ảnh nền trắng được đặt trọn (mục 14) | Trắng, đen | Làm theo yêu cầu của chủ shop |
+| Nền Trắng Tách Nền | `tach` | Như Nền Trắng, khi muốn bỏ hẳn cảnh chụp | Như Nền Trắng, dùng ảnh đã tách nền trong kho R2 (mục 15) | Trắng, đen | Làm theo yêu cầu của chủ shop |
 
 Mỗi mẫu có năm loại ảnh:
 
@@ -109,6 +111,7 @@ Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`Deco
 | `src/Catalog/Decor/DecorConfig.php` | Lời cam kết, lời banner, khung riêng, lựa chọn riêng từng sản phẩm |
 | `src/Catalog/Decor/DecorStore.php` | Nhớ ảnh nào ghép từ ảnh gốc nào, bằng mẫu nào |
 | `src/Catalog/Decor/DecorRows.php` | Danh sách sản phẩm hai sàn, bộ ảnh sau khi đổi |
+| `src/Catalog/Decor/CutStore.php`, `src/Admin/Pages/DecorCuts.php` | Ảnh tách nền: kiểm tra, cất vào R2, dấu giữ nguyên nền, chép vào Thư viện; trang tải lên |
 | `src/Catalog/ShopLimits.php` | Giới hạn khai báo và giới hạn Shopee trả về |
 | `src/Admin/Pages/CatalogDecor.php`, `src/Admin/DecorActions.php` | Trang và các nút |
 | `assets/decor.js`, `assets/decor.css` | Xem trước trong trình duyệt, cùng cách tính với `Composer.php`. Sửa một bên thì sửa cả bên kia |
@@ -123,6 +126,7 @@ Kết quả là JPG dưới 2 MB, cách nén ở mục 13. Đổi hình của m�
 | Bảng `opl_shopee_decor` (CSDL phiên bản 12) | `image_id`, `attachment_id` | Ảnh Shopee hoặc tệp website → `made_key`, mẫu, loại, các ảnh gốc |
 | Bảng `opl_shopee_catalog_drafts` | hướng `DraftRepository::DECOR` | Mỗi lần đổi của một sản phẩm, bộ ảnh trước khi trang trí (`before`), bản để khôi phục |
 | Meta sản phẩm | `_opl_shopee_decor` | Ảnh chọn, tâm và độ phóng, dòng cam kết, tên ngắn |
+| Meta tệp Thư viện | `_opl_shopee_cut` | Ảnh tách nền của ảnh đó: đường dẫn trong kho, MD5, chỗ của món hàng; hoặc dấu giữ nguyên nền (0.35.0) |
 | Tùy chọn | `opl_shopee_decor` | Lời cam kết, lời banner, khung riêng |
 | Tùy chọn | `opl_shopee_limits` | Giới hạn Shopee trả về theo ngành, để dùng lại |
 | Cài đặt | `shop_kind`, `mall_images`, `mall_description`, `normal_images`, `normal_description` | Giới hạn khai báo |
@@ -143,16 +147,18 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T7 | Ảnh bìa, banner, tải về | Claude Code | ✅ `09be1d9` | Smoke test: đúng cỡ, dưới 2 MB |
 | T8 | Xem giao diện máy tính và màn hình hẹp với ảnh thật của shop | Claude Code | ✅ | Trang do CI dựng, mở bằng Edge |
 | T9 | Duyệt PR #52, có mẫu Vòng Ngọc, và phát hành 0.31.0 | Chủ shop | ✅ 2026-12-24 | Mục 9 |
-| T10 | Cập nhật website, đổi thử một sản phẩm bán chậm trên shop thật, rồi đổi hết | Chủ shop, agent kiểm tra lại | ⬜ | |
+| T10 | Cập nhật website, đổi thử một sản phẩm bán chậm trên shop thật, rồi đổi hết | Chủ shop, agent kiểm tra lại | 🔵 đã đổi thử 2026-12-25 | Mặt Dây 3 Cánh Hoa Garnet, mẫu Nền Trắng, Shopee và website hiện đúng. Phần còn lại chờ chủ shop |
 | T12 | Kiểm tra 0.31.0 trên website thật (chỉ đọc) | Claude Code | ✅ 2026-12-24 | Mở đủ các trang, máy chủ thật ghép ảnh 1500 × 1500 đúng phông, không có thông báo lỗi |
 | T13 | Kho ảnh R2, chọn giữ hay bỏ ảnh cũ chỉ có trên Shopee | Claude Code | ✅ mã, PR #53 | `R2Test` (chữ ký khớp tài liệu Amazon), `tests/smoke/decor.php` với kho giả; kho thật xem T16 |
 | T14 | Tạo kho `opalina-trang-tri` trên tài khoản Cloudflare của Opalina | Claude Code | ✅ 2026-12-24 | Riêng tư, khu vực châu Á, còn trống. Không đụng tới kho `opalina-media` có sẵn |
 | T15 | Sau khi website chạy 0.32.0: tạo khóa chỉ cho kho này, dán vào trang, cất bộ ảnh | Chủ shop | ✅ 2026-12-24 | Kho nối được lúc 18:04, cất xong 280 ảnh (71 MB) lúc 18:22, không lỗi |
 | T16 | Kiểm tra 0.32.0 trên website thật (chỉ đọc), đo chất lượng ảnh | Claude Code | ✅ 2026-12-24 | Chạy đúng, không lỗi. Ảnh chưa nét nhất: số đo ở mục 13 |
 | T17 | Ảnh nét nhất, dưới 2 MB (0.33.0, nhánh `feat/0.33.0-anh-net`) | Claude Code | ✅ PR #54 | `PictureTest`, `ColoursTest`, `ComposerTest`, `tests/smoke/decor.php`; ghép thử bốn ảnh thật của shop: 2000 × 2000, 0,8–1,1 MB |
-| T18 | Sau khi website chạy 0.33.0: xem kho tự ghép lại, đo ảnh thật | Agent | ⬜ | |
+| T18 | Sau khi website chạy 0.33.0: xem kho tự ghép lại, đo ảnh thật | Claude Code | ✅ 2026-12-25 | 360 ảnh, 377 MB, nặng nhất 1,8 MB |
 | T19 | Mẫu Nền Trắng, nhận ra ảnh nền trắng (0.34.0, nhánh `feat/0.34.0-nen-trang`) | Claude Code | ✅ PR #55 | `PictureTest`, `ComposerTest`, `DecorPlanTest`, `tests/smoke/decor.php`; ghép thử ảnh thật có cảnh, ảnh nền gần trắng, ảnh PNG tách nền |
-| T20 | Thêm ảnh nền trắng hoặc ảnh tách nền cho sản phẩm muốn dùng mẫu Nền Trắng | Chủ shop | ⬜ | |
+| T20 | Tách nền mọi ảnh sản phẩm trên website bằng Canva Pro | Claude Code | ✅ 2026-12-25 | 104 ảnh; plugin nhận ra cả 104 là nền trắng; xem mắt từng ảnh |
+| T21 | Ảnh tách nền trên R2, mẫu `tach`, đủ bộ cho mọi sản phẩm (0.35.0, nhánh `feat/0.35.0-tach-nen`) | Claude Code | ✅ mã | `CutStoreTest`, `DecorPlanTest`, `ComposerTest`, `tests/smoke/decor.php` |
+| T22 | Website chạy 0.35.0: tải 104 ảnh lên kho, đánh dấu ảnh giữ nguyên nền, cất đủ sáu mẫu | Claude Code | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
@@ -172,6 +178,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-24 | Ảnh ghép từ khung phải đạt chất lượng cao nhất, lên Shopee phải dưới 2 MB | Chủ shop |
 | 2026-12-24 | Duyệt PR #54 và phát hành 0.33.0 | Chủ shop |
 | 2026-12-24 | Thêm mẫu thứ năm: ảnh bìa nền trắng, thấy rõ sản phẩm, chữ đen, logo phía trên. Làm xong thì gộp và phát hành luôn | Chủ shop |
+| 2026-12-25 | Tách nền mọi ảnh sản phẩm, trừ ảnh người mẫu; cất trên R2; thêm mẫu Nền Trắng Tách Nền; làm xong thì gộp, phát hành và cập nhật website, không cần hỏi lại | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -186,6 +193,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-24, Claude Code:** website chạy 0.31.0, kiểm tra xong T12. Thấy ảnh khung cũ chỉ có trên Shopee vẫn nằm cuối bài sau khi đổi mẫu, nên thêm lựa chọn giữ hay bỏ. Viết T13.
 - **2026-12-24, Claude Code:** website chạy 0.32.0, kho R2 thật nối được, xong T16. Đo ảnh thấy chưa nét nhất, viết T17. Chưa ghi gì lên Shopee.
 - **2026-12-24, Claude Code:** chủ shop duyệt, gộp PR #54, phát hành 0.33.0. Viết xong T19. Chưa ghi gì lên Shopee.
+- **2026-12-25, Claude Code:** đổi thử Mặt Dây Garnet trên shop thật. Thấy Shopee trả bộ ảnh cũ ngay sau khi nhận bộ mới, và ảnh mới chỉ được xem khi mở tab Ảnh và bài đăng; cả hai sửa trong 0.35.0.
+- **2026-12-25, Claude Code:** kiểm tra kho R2: đủ 360/360 ảnh nhưng chỉ của 18 trên 37 sản phẩm. Viết T21.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -251,3 +260,24 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 2. `DecorRows::lead()`: với mẫu có `white` trong `frames.json`, ảnh nền trắng đầu tiên đứng đầu. Thứ tự trên website không đổi.
 3. `Composer::place()` đặt trọn món hàng vào 96% chỗ đặt ảnh thay vì cắt cho đầy. Thanh Ngang, Dọc, Phóng vẫn dùng được. `assets/decor.js` tính giống hệt.
 4. Chỉ ảnh của mẫu này có thêm khóa `white`, nên mã nhận biết của ảnh bốn mẫu cũ không đổi, kho R2 không phải làm lại.
+
+## 15. Ảnh tách nền (0.35.0)
+
+**Đã tách nền gì (2026-12-25)**
+
+| Nhóm | Số ảnh | Cách làm |
+|---|---|---|
+| Ảnh món hàng | 104 | Tách nền bằng Canva Pro, đặt lên nền trắng 2400 px, chỉnh sáng và nét |
+| Ảnh tải lên nhiều lần | dùng chung | Tên tệp nối các mã bằng dấu cộng, ví dụ `1510+2095+2096-….jpg` |
+| Người mẫu đeo trang sức, ảnh có chữ | giữ nguyên nền | Chủ shop yêu cầu không tách |
+
+Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng nhẫn được cho mờ dần. Muốn thấy trọn vòng thì phải chụp lại.
+
+**Cách làm**
+
+1. `CutStore` giữ ảnh tách nền theo từng tệp Thư viện, trong meta `_opl_shopee_cut`. Tên tệp trong kho có mã MD5, nên tải bản mới không ghi đè bản cũ.
+2. `CutStore::prepare()` chỉ nhận ảnh mà `PictureLook::white()` coi là nền trắng. JPG đúng chuẩn thì giữ nguyên từng byte.
+3. Mẫu `tach` khai báo `"like": "trang", "cut": 1` trong `frames.json`: cùng khung, cùng phông với `trang`, chỉ khác nguồn ảnh. Sửa `trang` là sửa luôn `tach`.
+4. `DecorRows::spec()` ghi MD5 của ảnh tách nền vào `cut`. Ảnh bị thay sau khi đã xem trước thì `CutStore::bytes()` từ chối, không gửi ảnh chưa ai xem.
+5. `DecorRows::website()` thêm các sản phẩm không có bài Shopee riêng. Bản đổi ảnh của chúng có `source_id` = `target_id` = mã sản phẩm Woo (`DraftRepository::web_only()`), và `SyncWriter` không gọi Shopee.
+6. `DecorRows::set()` cho đủ bộ: đại diện, ghép ba góc, khung mỏng cho từng ảnh. `Composer::MADE` và `v` không đổi nên ảnh đã cất vẫn dùng được.

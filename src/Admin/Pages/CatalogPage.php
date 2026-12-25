@@ -181,7 +181,7 @@ final class CatalogPage extends BasePage {
 	public static function pair( array $draft, array $index ): array {
 		[ $item, $main ] = DraftRepository::sides( $draft );
 		$item            = $item ? $item : ( $index['listed'][ $main ] ?? 0 );
-		$products        = array_merge( $main ? [ $main ] : [], $index['sold'][ $item ] ?? [] );
+		$products        = array_merge( $main ? [ $main ] : [], DraftRepository::web_only( $draft ) ? [] : ( $index['sold'][ $item ] ?? [] ) );
 		return [ $item, array_values( array_unique( $products ) ), $index['status'][ $item ] ?? '' ];
 	}
 
@@ -318,6 +318,7 @@ final class CatalogPage extends BasePage {
 			foreach ( DraftRepository::WRITES as $direction ) {
 				$shown[ $direction . ':' . ( $row['item']['id'] ?? 0 ) ] = true;
 			}
+			$shown[ DraftRepository::DECOR . ':' . ( $row['product']['id'] ?? 0 ) ] = true;
 		}
 		$state = ( new DraftRepository() )->with_undone( array_intersect_key( $state, $shown ) ) + $state;
 		$ai    = $this->plugin->ai()->ready();
@@ -510,6 +511,7 @@ final class CatalogPage extends BasePage {
 		}
 		if ( $product ) {
 			$found[] = $drafts[ DraftRepository::TO_SHOPEE . ':' . $product['id'] ] ?? null;
+			$found[] = $drafts[ DraftRepository::DECOR . ':' . $product['id'] ] ?? null;
 		}
 		$open = false;
 		foreach ( array_filter( $found ) as $draft ) {

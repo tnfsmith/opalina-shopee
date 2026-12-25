@@ -191,11 +191,12 @@ final class DecorStore {
 			throw new SyncException( 'mẫu trang trí này không còn. Chọn mẫu khác rồi đổi lại.' );
 		}
 		wp_raise_memory_limit( 'image' );
+		$cuts   = new CutStore();
 		$photos = [];
 		foreach ( $spec['sources'] as $i => $id ) {
-			$photos[] = array_merge( [ self::bytes( (int) $id ) ], DecorPlan::focus( $spec['focus'][ $i ] ?? [] ), array_filter( [ $spec['white'][ $i ] ?? null ] ) );
+			$photos[] = array_merge( [ isset( $spec['cut'][ $i ] ) ? $cuts->bytes( (int) $id, (string) $spec['cut'][ $i ] ) : self::bytes( (int) $id ) ], DecorPlan::focus( $spec['focus'][ $i ] ?? [] ), array_filter( [ $spec['white'][ $i ] ?? null ] ) );
 		}
-		return Composer::draw( $frame, $frames->overlay( (string) $spec['style'], (string) $spec['kind'] ), Frames::icons( (string) $spec['style'] ), $photos, $spec['texts'], $spec['icons'] );
+		return Composer::draw( $frame, $frames->overlay( (string) $spec['style'], (string) $spec['kind'] ), $frames->icons( (string) $spec['style'] ), $photos, $spec['texts'], $spec['icons'] );
 	}
 
 	/**

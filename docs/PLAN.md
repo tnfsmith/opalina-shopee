@@ -90,6 +90,7 @@ docs/    PLAN.md, SETUP.md (cài đặt + checklist kiểm thử)
 | `decor` | id | Ảnh đã đóng khung: mã ảnh Shopee hoặc tệp website, mẫu, loại, các ảnh gốc (0.31.0) |
 | `decor_sets` | `style, item_id, slot` | Ảnh ghép sẵn nằm trong kho Cloudflare R2: đường dẫn, mã nhận biết, MD5, cỡ tệp (0.32.0) |
 
+- Ảnh tách nền của một tệp Thư viện, hoặc dấu "giữ nguyên nền", nằm trong meta `_opl_shopee_cut` của tệp đó (0.35.0).
 - Tiền lưu `BIGINT` ở đơn vị nhỏ nhất (×100). Thời gian lưu Unix UTC, hiển thị theo múi giờ của site (Asia/Ho_Chi_Minh).
 - Cột `raw` giữ nguyên JSON Shopee trả về, để không mất trường nào ("lấy toàn bộ thông tin").
 
@@ -195,7 +196,8 @@ Không làm: sửa giá sản phẩm đang bán, tự ghi đè ảnh hay bài th
 | M12 | Trang trí ảnh sản phẩm và gian hàng, kho mẫu, giới hạn shop thường và Mall (0.31.0), theo `docs/PLAN-TRANG-TRI.md` | ✅ phát hành 2026-12-24, chờ chạy thử trên shop thật |
 | M12b | Kho ảnh trang trí trên Cloudflare R2 (0.32.0) | ✅ phát hành 2026-12-24, kho thật đã nối |
 | M12c | Ảnh trang trí nét nhất, dưới 2 MB (0.33.0) | ✅ phát hành 2026-12-24, chờ cập nhật website |
-| M12d | Mẫu trang trí thứ năm: Nền Trắng, tự nhận ra ảnh sản phẩm nền trắng (0.34.0) | ✅ phát hành 2026-12-24, chờ cập nhật website |
+| M12d | Mẫu trang trí thứ năm: Nền Trắng, tự nhận ra ảnh sản phẩm nền trắng (0.34.0) | ✅ phát hành 2026-12-24, website đã chạy |
+| M12e | Ảnh sản phẩm tách nền cất trên R2, mẫu Nền Trắng Tách Nền, đủ bộ ảnh cho mọi sản phẩm website (0.35.0) | ✅ code |
 | M13 | Kiểm thử đủ checklist trên shop Live, sửa lỗi, phát hành 1.0.0 | ⏳ |
 
 ## 7. Kiểm thử

@@ -83,19 +83,16 @@ final class SetJob {
 	}
 
 	/**
-	 * What belongs in the bucket.
+	 * What belongs in the bucket: every product in every style, also those that have to be looked at before they are changed.
 	 *
-	 * @param array<int,array<string,mixed>> $rows   DecorRows::all().
+	 * @param array<int,array<string,mixed>> $rows   DecorRows::every().
 	 * @param string[]                       $styles Styles.
-	 * @return array<int,array<string,array<string,array<string,mixed>>>> Listing => style => slot => DecorRows::spec().
+	 * @return array<int,array<string,array<string,array<string,mixed>>>> Listing or product => style => slot => DecorRows::spec().
 	 */
 	public static function wanted( DecorRows $decor, array $rows, array $styles ): array {
 		$out = [];
 		foreach ( $rows as $item => $row ) {
-			if ( '' !== $row['skip'] ) {
-				continue; // Chưa biết chắc ảnh nào là của món này.
-			}
-			foreach ( $styles as $style ) {
+			foreach ( $row['photos'] ? $styles : [] as $style ) {
 				$set = $decor->set( $row, $style );
 				if ( $set ) {
 					$out[ $item ][ $style ] = $set;
@@ -114,7 +111,10 @@ final class SetJob {
 		if ( ! $this->sets->ready() || ! self::waits() ) {
 			return true;
 		}
-		$rows = $this->decor->all();
+		$rows = $this->decor->every();
+		if ( ! $this->decor->learn( $rows, $deadline ) ) {
+			return false;
+		}
 		$have = SetStore::all();
 		$made = 0;
 		foreach ( self::wanted( $this->decor, $rows, $state['styles'] ) as $item => $styles ) {
@@ -129,13 +129,16 @@ final class SetJob {
 						return false;
 					}
 					try {
-						$bytes = DecorStore::compose( $spec );
+						$bytes = DecorStore::picture( $spec ); // Món khác có thể đã có đúng ảnh này trong kho.
 					} catch ( SyncException $e ) {
+						if ( $e->is_retryable() ) {
+							throw $e;
+						}
 						$state['failed'][ $at ] = $name . ': ' . $e->getMessage();
 						self::note( $state );
 						continue;
 					}
-					$this->sets->put( $spec, $bytes, (int) $item, $name );
+					$this->sets->put( $spec, $bytes, (int) $item, $name, ! empty( $rows[ $item ]['web'] ) );
 					++$made;
 				}
 			}

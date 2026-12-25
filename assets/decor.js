@@ -107,7 +107,7 @@
 		var big = box.clientWidth * ( window.devicePixelRatio || 1 ) > 560;
 		var top = document.createElement( 'img' );
 		top.alt = '';
-		top.src = style.own || data.base + spec.s + '/' + spec.k + ( big ? '' : '-s' ) + '.webp?ver=' + data.v;
+		top.src = style.own || data.base + style.files + '/' + spec.k + ( big ? '' : '-s' ) + '.webp?ver=' + data.v;
 		box.appendChild( top );
 
 		var layer = svg( 'svg', { viewBox: '0 0 ' + frame.w + ' ' + frame.h, 'aria-hidden': 'true' }, box );
@@ -118,7 +118,7 @@
 			}
 			var side = spot.s * MARK / 88;
 			var cell = svg( 'svg', { x: spot.x - side / 2, y: spot.y - side / 2, width: side, height: side, viewBox: at * MARK + ' 0 ' + MARK + ' ' + MARK }, layer );
-			svg( 'image', { href: data.base + spec.s + '/icons.webp?ver=' + data.v, width: MARK * data.icons.length, height: MARK }, cell );
+			svg( 'image', { href: data.base + style.files + '/icons.webp?ver=' + data.v, width: MARK * data.icons.length, height: MARK }, cell );
 		} );
 		frame.texts.forEach( function ( spot ) {
 			var words = spec.t[ spot.k ];
@@ -237,6 +237,87 @@
 						spec.t[ field.getAttribute( 'data-opl-word' ) ] = field.value;
 					} );
 				}
+			} );
+		} );
+	} );
+
+	/** Cut-outs go up one by one: the server looks at each of them, and one it refuses does not stop the others. */
+	document.querySelectorAll( '[data-opl-cuts]' ).forEach( function ( box ) {
+		var said = box.querySelector( '[role="status"]' );
+		var most = Number( box.getAttribute( 'data-opl-most' ) );
+		var busy = false;
+
+		function say( text, list ) {
+			said.textContent = text;
+			if ( list && list.length ) {
+				var lines = document.createElement( 'ul' );
+				list.forEach( function ( line ) {
+					var item = document.createElement( 'li' );
+					item.textContent = line;
+					lines.appendChild( item );
+				} );
+				said.appendChild( lines );
+			}
+		}
+
+		function send( file, photo ) {
+			if ( file.size > most ) {
+				return Promise.reject( new Error( 'Tệp quá nặng.' ) );
+			}
+			var data = new FormData();
+			data.append( 'action', 'opl_shopee_decor_cut' );
+			data.append( '_wpnonce', box.getAttribute( 'data-opl-cuts' ) );
+			data.append( 'photo', photo );
+			data.append( 'file', file, file.name );
+			return fetch( window.ajaxurl, { method: 'POST', body: data, credentials: 'same-origin' } ).then( function ( response ) {
+				return response.json().catch( function () {
+					throw new Error( 'Máy chủ trả lời mã ' + response.status + '.' );
+				} );
+			} ).then( function ( answer ) {
+				if ( ! answer.ok ) {
+					throw new Error( answer.message || 'Máy chủ không nhận.' );
+				}
+			} );
+		}
+
+		function all( files, photo ) {
+			var bad = [];
+			if ( busy || ! files.length ) {
+				return;
+			}
+			busy = true;
+			box.scrollIntoView( { block: 'nearest' } );
+			files.reduce( function ( before, file, i ) {
+				return before.then( function () {
+					say( 'Đang tải ' + ( i + 1 ) + ' trên ' + files.length + ': ' + file.name + '…', bad );
+					return send( file, photo ).catch( function ( error ) {
+						bad.push( file.name + ': ' + error.message );
+					} );
+				} );
+			}, Promise.resolve() ).then( function () {
+				busy = false;
+				if ( ! bad.length ) {
+					say( 'Đã nhận ' + files.length + ' ảnh. Đang tải lại trang…' );
+					window.location.reload();
+					return;
+				}
+				say( 'Đã nhận ' + ( files.length - bad.length ) + ' ảnh, không nhận ' + bad.length + ' ảnh. Tải lại trang để xem các ảnh đã nhận.', bad );
+			} );
+		}
+
+		document.querySelectorAll( '[data-opl-cut]' ).forEach( function ( field ) {
+			field.addEventListener( 'change', function () {
+				var files = Array.prototype.slice.call( field.files );
+				field.value = '';
+				all( files, field.getAttribute( 'data-opl-cut' ) );
+			} );
+		} );
+	} );
+
+	document.querySelectorAll( '[data-opl-all]' ).forEach( function ( field ) {
+		field.addEventListener( 'change', function () {
+			field.form.querySelectorAll( 'input[name="photos[]"]' ).forEach( function ( one ) {
+				one.checked = field.checked;
 			} );
 		} );
 	} );

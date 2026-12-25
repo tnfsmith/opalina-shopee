@@ -30,6 +30,10 @@ final class SyncWriter {
 		'/(image|picture|description|desc)\w*[ _](num|count|length|len|limit|exceed|over|too)|too many (image|picture)|exceed\w* .*(image|description)/i' => 'Shopee báo quá nhiều ảnh hoặc mô tả quá dài. Hạ mức tối đa ở Shopee Sync → Cài đặt → Giới hạn đăng bài, rồi soạn lại',
 	];
 
+	/** Shopee có lúc trả bộ ảnh cũ ngay sau khi nhận bộ mới: chờ chừng này giây rồi đọc lại, tối đa ngần này lần. */
+	const LOOK_AGAIN = 60;
+	const LOOKS      = 3;
+
 	/** @var Context */
 	private $ctx;
 
@@ -120,8 +124,12 @@ final class SyncWriter {
 				return 0;
 			}
 		}
-		$this->finish();
-		return null;
+		return $this->finish();
+	}
+
+	/** Only the website is changed: nothing is asked from Shopee. */
+	private function web_only(): bool {
+		return DraftRepository::web_only( $this->draft );
 	}
 
 	private function is_decor(): bool {
@@ -154,10 +162,11 @@ final class SyncWriter {
 	 * @throws SyncException When a side is gone.
 	 */
 	private function live(): array {
-		$base = $this->ctx->api->item_base_info( [ (int) $this->draft['source_id'] ] )[0] ?? null;
+		$web  = $this->web_only();
+		$base = $web ? [] : ( $this->ctx->api->item_base_info( [ (int) $this->draft['source_id'] ] )[0] ?? null );
 		$woo  = $this->woo->content( (int) $this->draft['target_id'] );
-		if ( ! $base || ! $woo ) {
-			throw new SyncException( ! $base ? 'Shopee không trả sản phẩm này (có thể đã xóa).' : 'Sản phẩm Woo #' . $this->draft['target_id'] . ' không còn.' );
+		if ( ( ! $web && ! $base ) || ! $woo ) {
+			throw new SyncException( ! $web && ! $base ? 'Shopee không trả sản phẩm này (có thể đã xóa).' : 'Sản phẩm Woo #' . $this->draft['target_id'] . ' không còn.' );
 		}
 		return [ $base, ContentSync::shopee( $base ), $woo ];
 	}
@@ -363,8 +372,10 @@ final class SyncWriter {
 			}
 			$ids[] = (string) ( $file ? $this->progress['files'][ $file ] : $entry['image'] );
 		}
+		$ids                      = array_values( array_unique( $ids ) );
+		$this->progress['images'] = $ids;
 		$this->sending( 'shopee_images' );
-		$this->ctx->api->set_pictures( (int) $this->draft['source_id'], array_values( array_unique( $ids ) ), $ratio );
+		$this->ctx->api->set_pictures( (int) $this->draft['source_id'], $ids, $ratio );
 		return null;
 	}
 
@@ -467,11 +478,15 @@ final class SyncWriter {
 	/**
 	 * Read both sides back and say what is done.
 	 *
+	 * @return int|null null when it is done, else seconds to wait because Shopee still shows the pictures from before.
 	 * @throws SyncException When a part failed; the draft then waits for "Thử lại", which only does what is left.
 	 */
-	private function finish(): void {
+	private function finish(): ?int {
 		$item_id = (int) $this->draft['source_id'];
-		( new ProductSync( $this->ctx ) )->process( [ $item_id ] );
+		$web     = $this->web_only();
+		if ( ! $web ) {
+			( new ProductSync( $this->ctx ) )->process( [ $item_id ] );
+		}
 		[ , $shopee, $woo ] = $this->live();
 		wc_delete_product_transients( $woo['id'] );
 
@@ -481,7 +496,16 @@ final class SyncWriter {
 		if ( isset( $done['shopee_images'] ) ) {
 			$there = array_column( $shopee['images'], 'image' );
 			$sent  = $this->fitting( $done['shopee_images'] );
-			if ( count( $there ) !== count( $sent ) ) {
+			$old   = array_column( $this->data['history'][0]['want']['shopee_images'] ?? [], 'image' );
+			$stale = $there === $old && $there !== ( $this->progress['images'] ?? $there );
+			if ( $stale && ( $this->progress['looks'] ?? 0 ) < self::LOOKS ) {
+				$this->progress['looks'] = ( $this->progress['looks'] ?? 0 ) + 1;
+				$this->save();
+				return self::LOOK_AGAIN;
+			}
+			if ( $stale ) {
+				$issues[] = Matcher::issue( Matcher::WARN, 'Đã gửi ảnh mới nhưng Shopee vẫn trả bộ ảnh cũ sau vài phút. Mở bài trên Shopee xem lại; nếu chưa đổi thì đổi ảnh lại lần nữa.' );
+			} elseif ( count( $there ) !== count( $sent ) ) {
 				$issues[] = Matcher::issue( Matcher::WARN, 'Đã gửi ' . count( $sent ) . ' ảnh nhưng Shopee đang trả ' . count( $there ) . ' ảnh. Có thể Shopee còn đang xử lý, hãy xem lại sau vài phút.' );
 			} else {
 				foreach ( $sent as $i => $entry ) {
@@ -510,7 +534,7 @@ final class SyncWriter {
 		$failed = $this->progress['failed'];
 		if ( $done ) {
 			$did = empty( $this->data['undo'] ) ? ( $this->is_decor() ? 'Đã đổi ảnh trang trí' : 'Đã đồng bộ' ) : ( ContentSync::undone( $this->data ) ? 'Đã khôi phục' : 'Đã hoàn tác lần khôi phục' );
-			$this->ctx->log->info( 'catalog', $did . ' Shopee ' . $item_id . ' ⇄ Woo #' . $woo['id'] . ': ' . $labels( array_keys( $done ) ) . '.' );
+			$this->ctx->log->info( 'catalog', $did . ( $web ? '' : ' Shopee ' . $item_id . ' ⇄' ) . ' Woo #' . $woo['id'] . ': ' . $labels( array_keys( $done ) ) . '.' );
 		}
 		if ( $failed ) {
 			$this->progress['failed'] = []; // "Thử lại" làm tiếp đúng những phần này.
@@ -534,6 +558,7 @@ final class SyncWriter {
 			$this->data,
 			$issues
 		);
+		return null;
 	}
 
 	/**
@@ -544,6 +569,9 @@ final class SyncWriter {
 	 * @param string[]             $parts Parts that were written.
 	 */
 	private function remember( array $now, array $parts ): void {
+		if ( $this->web_only() ) {
+			return; // Không có bên Shopee nào để thống nhất.
+		}
 		$product_id = (int) $this->draft['target_id'];
 		$item_id    = (int) $this->draft['source_id'];
 		if ( ContentSync::undone( $this->data ) || ! empty( $this->data['back'] ) ) {

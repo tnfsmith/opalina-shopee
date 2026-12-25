@@ -41,8 +41,8 @@ final class DecorSets {
 	}
 
 	/**
-	 * @param array<int,array<string,mixed>> $rows  DecorRows::all().
-	 * @param int                            $item  Listing whose set is shown, 0 = all of them.
+	 * @param array<int,array<string,mixed>> $rows  DecorRows::every().
+	 * @param int                            $item  Listing or product whose set is shown, 0 = all of them.
 	 * @param string                         $style Style of that set.
 	 */
 	public function render( array $rows, int $item, string $style ): void {
@@ -103,7 +103,7 @@ final class DecorSets {
 	}
 
 	/**
-	 * @param array<int,array<string,mixed>> $rows DecorRows::all().
+	 * @param array<int,array<string,mixed>> $rows DecorRows::every().
 	 */
 	private function overview( array $rows ): void {
 		$state  = SetJob::state();
@@ -136,7 +136,7 @@ final class DecorSets {
 		$status = $this->plugin->scheduler()->status( Scheduler::H_SETS );
 		$error  = 'error' === ( $status['status'] ?? '' ) ? (string) $status['message'] : '';
 
-		echo '<div class="opl-card"' . ( $busy ? ' data-opl-refresh="30"' : '' ) . '><h2>Bộ ảnh ghép sẵn</h2><p>Bộ ảnh nằm trong kho riêng trên Cloudflare. Khi đổi mẫu ở <a href="' . esc_url( CatalogDecor::url() ) . '">Đổi ảnh sản phẩm</a>, plugin lấy ảnh từ kho đưa lên Shopee hoặc website. Kho trục trặc thì plugin tự ghép tại chỗ, việc đổi ảnh vẫn chạy.</p>';
+		echo '<div class="opl-card"' . ( $busy ? ' data-opl-refresh="30"' : '' ) . '><h2>Bộ ảnh ghép sẵn</h2><p>Bộ ảnh nằm trong kho riêng trên Cloudflare. Mỗi sản phẩm, mỗi mẫu đều có đủ ảnh đại diện, ảnh ghép ba góc và khung mỏng cho từng ảnh. Khi đổi mẫu ở <a href="' . esc_url( CatalogDecor::url() ) . '">Đổi ảnh sản phẩm</a>, plugin lấy ảnh từ kho đưa lên Shopee hoặc website. Kho trục trặc thì plugin tự ghép tại chỗ, việc đổi ảnh vẫn chạy.</p>';
 		if ( '' !== $error ) {
 			echo '<div class="notice notice-error inline"><p>Lần cất gần nhất bị dừng: ' . esc_html( $error ) . '</p></div>';
 		}
@@ -176,9 +176,9 @@ final class DecorSets {
 	}
 
 	/**
-	 * @param array<int,array<string,mixed>>                 $rows   DecorRows::all().
+	 * @param array<int,array<string,mixed>>                 $rows   DecorRows::every().
 	 * @param string[]                                       $styles Styles.
-	 * @param array<int,array<string,array{0:int,1:int}>> $counts Listing => style => ready and needed.
+	 * @param array<int,array<string,array{0:int,1:int}>> $counts Listing or product => style => ready and needed.
 	 */
 	private function table( array $rows, array $styles, array $counts ): void {
 		echo '<div class="opl-card"><h2>Từng sản phẩm</h2><table class="widefat striped opl-sets"><thead><tr><th>Sản phẩm</th>';
@@ -192,7 +192,8 @@ final class DecorSets {
 				++$left;
 				continue;
 			}
-			echo '<tr><td><strong>' . esc_html( $row['products'][0]['name'] ) . '</strong></td>';
+			$more = count( $row['products'] ) - 1;
+			echo '<tr><td><strong>' . esc_html( $row['products'][0]['name'] ) . '</strong>' . ( $more || ! empty( $row['web'] ) ? '<br><small class="opl-muted">' . esc_html( $more ? 'bài Shopee bán chung ' . ( $more + 1 ) . ' sản phẩm website' : 'dùng riêng cho website' ) . '</small>' : '' ) . '</td>';
 			foreach ( $styles as $style ) {
 				[ $ready, $need ] = $counts[ $item ][ $style ] ?? [ 0, 0 ];
 				$url              = CatalogDecor::url(
@@ -208,7 +209,7 @@ final class DecorSets {
 		}
 		echo '</tbody></table>';
 		if ( $left ) {
-			echo '<p>' . (int) $left . ' sản phẩm chưa cất vì phải <a href="' . esc_url( CatalogDecor::url( [ 'show' => 'skip' ] ) ) . '">xem riêng</a> trước, ví dụ một bài Shopee bán nhiều loại đá. Mở từng sản phẩm, chọn ảnh rồi lưu thì lần cất sau sẽ có.</p>';
+			echo '<p>' . (int) $left . ' sản phẩm chưa có bộ ảnh vì trên website chưa có ảnh nào đủ lớn.</p>';
 		}
 		echo '</div>';
 	}

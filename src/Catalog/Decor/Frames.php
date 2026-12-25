@@ -1,6 +1,6 @@
 <?php
 /**
- * The library of styles: the five that come with the plugin (drawn once, see docs/trang-tri) and the frames the owner
+ * The library of styles: the six that come with the plugin (drawn once, see docs/trang-tri) and the frames the owner
  * uploaded. A style has one frame for every kind of picture; all sizes in a frame are in units of its w and h.
  *
  * @package OpalinaShopeeSync
@@ -84,6 +84,11 @@ final class Frames {
 				'v'      => 0,
 				'styles' => [],
 			];
+			foreach ( self::$file['styles'] as $id => $style ) {
+				if ( isset( $style['like'] ) ) { // Cùng khung với mẫu khác, chỉ khác ảnh đặt vào.
+					self::$file['styles'][ $id ]['kinds'] = self::$file['styles'][ $style['like'] ]['kinds'];
+				}
+			}
 		}
 		return self::$file;
 	}
@@ -101,7 +106,8 @@ final class Frames {
 	}
 
 	/**
-	 * @return array<string,array<string,mixed>> id => name, when, about, banner, kinds; own = attachment of an uploaded frame.
+	 * @return array<string,array<string,mixed>> id => name, when, about, banner, kinds; own = attachment of an uploaded frame;
+	 *         like = style whose frames it uses; cut = it shows the products cut out (CutStore).
 	 */
 	public function styles(): array {
 		return $this->styles;
@@ -127,14 +133,24 @@ final class Frames {
 		return isset( $this->styles[ $style ]['own'] ) ? 'f' . $this->styles[ $style ]['own'] : 'v' . self::file()['v'];
 	}
 
+	/** Does this style show the products cut out of their photos? */
+	public function cuts( string $style ): bool {
+		return ! empty( $this->styles[ $style ]['cut'] );
+	}
+
+	/** Folder with the files of a style. */
+	public function files( string $style ): string {
+		return (string) ( $this->styles[ $style ]['like'] ?? $style );
+	}
+
 	/** File with the frame, transparent where the photos go. */
 	public function overlay( string $style, string $kind ): string {
 		$own = (int) ( $this->styles[ $style ]['own'] ?? 0 );
-		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . $style . '/' . $kind . '.webp';
+		return $own ? (string) get_attached_file( $own ) : self::folder() . '/' . $this->files( $style ) . '/' . $kind . '.webp';
 	}
 
 	/** Row of icons in the colour of the style. */
-	public static function icons( string $style ): string {
-		return self::folder() . '/' . $style . '/icons.webp';
+	public function icons( string $style ): string {
+		return self::folder() . '/' . $this->files( $style ) . '/icons.webp';
 	}
 }

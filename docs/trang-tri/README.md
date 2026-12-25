@@ -1,11 +1,11 @@
-# Nguồn thiết kế năm mẫu trang trí
+# Nguồn thiết kế các mẫu trang trí
 
 Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN-TRANG-TRI.md). Thư mục này không vào file zip phát hành. Khung mà plugin dùng nằm ở `assets/frames/`, được xuất ra từ đây.
 
 | Tệp | Là gì |
 |---|---|
 | `logo.js` | Logo chuẩn vẽ bằng nét, đo từ ảnh logo chủ shop gửi 2026-12-24 |
-| `frames.js` | Bản vẽ của năm mẫu `vong`, `lua`, `dem`, `xuan`, `trang`, mỗi mẫu năm loại ảnh: `cover`, `photo`, `trio`, `shop`, `wide`. Đơn vị: 1200 = cạnh ảnh vuông |
+| `frames.js` | Bản vẽ của năm mẫu `vong`, `lua`, `dem`, `xuan`, `trang`, mỗi mẫu năm loại ảnh: `cover`, `photo`, `trio`, `shop`, `wide`. Đơn vị: 1200 = cạnh ảnh vuông. Mẫu thứ sáu `tach` (Nền Trắng Tách Nền) dùng chung khung với `trang`, khai báo trong `pack.py` |
 | `jobs.json`, `render.py`, `cut.php` | Vẽ ảnh mẫu trên ảnh sản phẩm thật, cắt thành từng JPG trong `out/` để xem |
 | `export.py`, `overlay.php` | Xuất khung nền trong suốt cho plugin: 2000 px cạnh ảnh vuông, WebP không mất nét; bản `-s` để xem trước |
 | `slots.js`, `pack.py` | Xuất vị trí ảnh, chữ, biểu tượng thành `assets/frames/frames.json`. Tên mẫu, dịp dùng và lời banner nằm trong `pack.py` |

@@ -71,7 +71,7 @@ final class ContentActions extends FormHandler {
 	 * @param array<string,mixed> $draft Draft.
 	 */
 	private function log( array $draft, string $what ): void {
-		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' ' . $what . ' Shopee ' . $draft['source_id'] . ' ⇄ Woo #' . $draft['target_id'] . '.' );
+		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' ' . $what . ( DraftRepository::web_only( $draft ) ? '' : ' Shopee ' . $draft['source_id'] . ' ⇄' ) . ' Woo #' . $draft['target_id'] . '.' );
 	}
 
 	/**
