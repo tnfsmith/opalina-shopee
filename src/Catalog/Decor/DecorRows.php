@@ -46,7 +46,7 @@ final class DecorRows {
 	/** @var array<int,array<int,float|int>|null> Photo => PictureLook::white(). */
 	private $white = [];
 
-	/** @var array<int,string> Photo => fingerprint, '' = not known. The same photo uploaded twice has the same one. */
+	/** @var array<int,string> Photo => Picture::fingerprint(). */
 	private $prints = [];
 
 	public function __construct( int $shop_id, Settings $settings ) {
@@ -64,23 +64,12 @@ final class DecorRows {
 	 *         changed together with the others) and odd (it is not even clear what belongs to what).
 	 */
 	public function all(): array {
-		return $this->fill( ( new ContentCompare( $this->shop_id ) )->states() );
-	}
-
-	/**
-	 * @param array<int,array<string,mixed>> $rows ContentCompare::states().
-	 * @return array<int,array<string,mixed>> all().
-	 */
-	private function fill( array $rows ): array {
-		$photos = [];
-		foreach ( $rows as $row ) {
-			$photos = array_merge( $photos, ...array_values( array_map( [ self::class, 'originals' ], $row['products'] ) ) );
+		$out = [];
+		foreach ( ( new ContentCompare( $this->shop_id ) )->states() as $id => $row ) {
+			$out[ $id ] = $this->row( $row );
 		}
-		$this->look( $photos );
-		foreach ( $rows as $id => $row ) {
-			$rows[ $id ] = $this->row( $row );
-		}
-		return $rows;
+		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
+		return $out;
 	}
 
 	/**
@@ -123,16 +112,19 @@ final class DecorRows {
 		$seen    = ( new PictureLooks() )->woo( ContentSync::attachments( array_merge( [], ...array_column( $out, 'products' ) ) ) );
 		foreach ( $out as $id => $row ) {
 			$new        = Picture::available() && array_diff( ContentSync::attachments( $row['products'] ), array_keys( $seen ) );
-			$out[ $id ] = $row + [
-				'pairs'  => [],
-				'framed' => [],
-				'state'  => [
-					'images' => $new ? ContentSync::WAIT : '',
-					'wide'   => [],
-				],
-			];
+			$out[ $id ] = $this->row(
+				$row + [
+					'pairs'  => [],
+					'framed' => [],
+					'state'  => [
+						'images' => $new ? ContentSync::WAIT : '',
+						'wide'   => [],
+					],
+				]
+			);
 		}
-		return $this->fill( $out );
+		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
+		return $out;
 	}
 
 	/**
@@ -180,30 +172,22 @@ final class DecorRows {
 	}
 
 	/**
-	 * every(), once each photo has been looked at: only then it is known which of them stand on white and which are the same.
+	 * Look at photos nobody has looked at yet, to know which of them stand on white.
 	 *
-	 * @return array<int,array<string,mixed>>|null null = the time is over, go on later.
+	 * @param array<int,array<string,mixed>> $rows all() or website().
+	 * @return bool true when nothing is left, false when the time is over.
 	 */
-	public function learnt( int $deadline ): ?array {
-		$rows   = $this->every();
-		$photos = array_values( array_unique( array_merge( [], ...array_column( $rows, 'photos' ) ) ) );
-		$looks  = new PictureLooks();
-		if ( ! array_diff( $photos, array_keys( $looks->woo( $photos ) ) ) ) {
-			return $rows;
-		}
-		$this->white  = [];
-		$this->prints = [];
-		return $looks->learn( [], $photos, $deadline ) ? $this->every() : null;
+	public function learn( array $rows, int $deadline ): bool {
+		$this->white = [];
+		return ( new PictureLooks() )->learn( [], array_values( array_unique( array_merge( [], ...array_column( $rows, 'photos' ) ) ) ), $deadline );
 	}
 
 	/** @param int[] $photos Photos of the website. */
 	private function look( array $photos ): void {
-		$photos = array_diff( array_unique( $photos ), array_keys( $this->prints ) );
+		$photos = array_diff( $photos, array_keys( $this->white ) );
 		$looks  = $photos ? ( new PictureLooks() )->woo( $photos ) : [];
 		foreach ( $photos as $id ) {
-			$look                = $looks[ $id ] ?? [];
-			$this->white[ $id ]  = $look ? PictureLook::white( $look ) : null;
-			$this->prints[ $id ] = $look ? md5( (string) wp_json_encode( [ $look['w'], $look['h'], $look['key'], $look['whole'], $look['centre'] ] ) ) : '';
+			$this->white[ $id ] = empty( $looks[ $id ] ) ? null : PictureLook::white( $looks[ $id ] );
 		}
 	}
 
@@ -269,7 +253,9 @@ final class DecorRows {
 				if ( $small || in_array( $photo, $photos, true ) ) {
 					continue;
 				}
-				$print = $this->prints[ $photo ] ?? '';
+				$this->prints[ $photo ] = $this->prints[ $photo ] ?? Picture::fingerprint( $photo );
+
+				$print = $this->prints[ $photo ];
 				$first = '' === $print ? 0 : ( $known[ $print ] ?? 0 );
 				if ( $first ) { // Cùng một tấm ảnh tải lên nhiều lần: bày một lần là đủ.
 					$twins[ $photo ] = $first;

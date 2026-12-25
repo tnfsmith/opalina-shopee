@@ -57,6 +57,9 @@ final class Picture {
 	/** GD giữ mỗi điểm ảnh 4 byte, cộng phần phụ. */
 	const BYTES_PER_PIXEL = 5;
 
+	/** Mỗi đoạn của tệp được đọc để nhận ra ảnh tải lên hai lần, tính bằng byte. */
+	const PIECE = 16384;
+
 	/** Can this server work on pictures itself? */
 	public static function available(): bool {
 		return function_exists( 'imagecreatefromstring' ) && function_exists( 'imagejpeg' );
@@ -91,11 +94,8 @@ final class Picture {
 		return $height > 0 && abs( $width * $y / ( $height * $x ) - 1 ) <= self::NEARLY;
 	}
 
-	/**
-	 * The best file there is of a picture: the one that was uploaded, when WordPress only made it smaller or turned it.
-	 * Its own copy is 2560 px and was compressed again, sometimes twice.
-	 */
-	public static function source( int $attachment_id ): string {
+	/** The file that was uploaded, when WordPress only made it smaller or turned it; otherwise the one in use. */
+	private static function uploaded( int $attachment_id ): string {
 		$used  = (string) get_attached_file( $attachment_id );
 		$first = (string) wp_get_original_image_path( $attachment_id );
 		if ( '' === $first || $first === $used || ! is_readable( $first ) ) {
@@ -105,8 +105,35 @@ final class Picture {
 			return $first;
 		}
 		$name = pathinfo( $first, PATHINFO_FILENAME );
-		if ( ! in_array( pathinfo( $used, PATHINFO_FILENAME ), [ $name . '-scaled', $name . '-rotated' ], true ) ) {
-			return $used; // Đã được cắt, sửa trong Thư viện: tệp gốc là ảnh khác.
+		return in_array( pathinfo( $used, PATHINFO_FILENAME ), [ $name . '-scaled', $name . '-rotated' ], true ) ? $first : $used; // Đã được cắt, sửa trong Thư viện: tệp gốc là ảnh khác.
+	}
+
+	/**
+	 * Two pictures of the media library with the same one are the same file uploaded twice. Their copies in use may differ:
+	 * the website compresses each upload on its own. Looking alike is not enough: one photo with other words on it is
+	 * another picture.
+	 *
+	 * @return string '' = the file cannot be read.
+	 */
+	public static function fingerprint( int $attachment_id ): string {
+		$path = self::uploaded( $attachment_id );
+		$size = '' !== $path && is_readable( $path ) ? (int) filesize( $path ) : 0;
+		$out  = '';
+		foreach ( $size ? [ 0, intdiv( $size, 2 ), max( 0, $size - self::PIECE ) ] : [] as $at ) { // Đầu, giữa, cuối tệp: khỏi đọc cả trăm MB mỗi lần mở trang.
+			$out .= (string) file_get_contents( $path, false, null, $at, self::PIECE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+		}
+		return '' === $out ? '' : $size . ':' . md5( $out );
+	}
+
+	/**
+	 * The best file there is of a picture: the one that was uploaded, when WordPress only made it smaller or turned it.
+	 * Its own copy is 2560 px and was compressed again, sometimes twice.
+	 */
+	public static function source( int $attachment_id ): string {
+		$used  = (string) get_attached_file( $attachment_id );
+		$first = self::uploaded( $attachment_id );
+		if ( $first === $used || '' === $used || ! is_readable( $used ) ) {
+			return $first;
 		}
 		$info = @getimagesize( $first ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- tệp hỏng thì trả false kèm cảnh báo.
 		if ( ! $info || ! in_array( (int) $info[2], self::READABLE, true ) ) {
