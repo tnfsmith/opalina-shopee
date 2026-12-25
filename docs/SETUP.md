@@ -583,6 +583,24 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 | Ảnh đã có chữ, giá hoặc khung sẵn, không muốn lồng thêm khung | Đánh dấu ảnh, **Ảnh có chữ hoặc khung sẵn**. Ảnh đó để nguyên và đứng cuối; có bản tách nền thì mọi mẫu dùng bản tách nền |
 | Thôi dùng ảnh tách nền của một ảnh | Đánh dấu ảnh, **Không dùng, giữ nguyên nền**. Bỏ dấu thì dùng lại được |
 
+**Mẫu Bộ 9 Ảnh (từ 0.36.0):** mỗi ảnh nói một việc: ảnh bìa nền trắng, đeo thật, cận cảnh viên đá, nhiều góc, phối cùng bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành.
+
+1. Điền thuộc tính sản phẩm trên website: chất liệu, đá chủ, kích thước đá, size. Ảnh thông số và bảng size lấy từ đó.
+2. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền**, bấm **Nhờ AI xem ảnh chưa nhận**. Cần bật AI ở **Shopee Sync → Cấu hình AI** với model xem được ảnh.
+3. Về **Đổi ảnh sản phẩm**, chọn mẫu **Bộ 9 Ảnh**, bấm **Chỉnh ảnh** ở sản phẩm muốn làm. Trang liệt kê ô nào đang thiếu và vì sao. AI nhận nhầm thì chọn lại loại ảnh ngay dưới ảnh đó.
+4. Ưng rồi thì đổi như các mẫu khác. Khôi phục cũng như các mẫu khác.
+
+**Nối Canva Pro để tách nền (từ 0.36.0):** làm một lần, khoảng 5 phút. Các bước và địa chỉ cần dán nằm sẵn ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền → Nối với Canva Pro**. Tóm tắt: tạo ứng dụng trên trang nhà phát triển của Canva, chọn **Anyone on Canva**, bật quyền Read và Write của dòng `asset`, dán địa chỉ quay về, rồi dán Client ID và Client secret vào plugin. Không gửi khóa qua chat hay email.
+
+| Muốn | Bấm |
+|---|---|
+| Tách nền vài ảnh | Đánh dấu ở nhóm **Chưa có ảnh tách nền**, **Tách nền bằng Canva** |
+| Dùng kết quả | Xem kỹ ở nhóm **Chờ duyệt**, đánh dấu, **Duyệt, dùng các ảnh đã đánh dấu** |
+| Sản phẩm mới tự được xử lý | Đánh dấu **Tự xử lý ảnh mới**, bấm **Lưu**. Vẫn phải duyệt. Tối đa 20 ảnh mỗi ngày |
+| Thôi dùng Canva | **Ngắt kết nối**. Ảnh đã tách nền vẫn còn |
+
+Mỗi ảnh dùng một lượt AI của gói Canva Pro. Ảnh đã gửi nằm lại trong mục Tải lên của tài khoản Canva.
+
 **Sản phẩm chưa có bài Shopee (từ 0.35.0):** ở **Đổi ảnh sản phẩm** chọn **Ghi vào: Chỉ website**. Bảng khi đó có mọi sản phẩm của website, kể cả sản phẩm đang bán chung trong một bài Shopee.
 
 **Ảnh trùng (từ 0.35.1):** một tấm ảnh tải lên nhiều lần trong cùng sản phẩm chỉ được dùng một lần, bảng ghi **ảnh trùng**. Tệp trong Thư viện không bị xóa.

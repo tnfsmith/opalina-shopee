@@ -156,7 +156,7 @@ TRANG.wide=()=>svg(1200,600,TRANG.page(1200,600)+photo('PC-GAR-6',600,40,560,520
 const CHIN={
  ink:'#141414',soft:'#4a4540',gold:'#a67c3d',line:'#d9c6a1',
  page:(w=1200,h=1200)=>`<rect width="${w}" height="${h}" fill="#fff"/>`,
- head(t,s,o={}){return T(60,96,54,t,{a:'start',f:'Lora',w:600,c:this.ink})+T(60,142,27,s,{a:'start',w:400,c:this.soft,mw:820,...o})+logo(1062,26,150,this.ink)+`<rect x="60" y="172" width="1080" height="2" fill="${this.line}"/>`},
+ head(t,s,o={}){return T(60,96,54,t,{a:'start',f:'Lora',w:600,c:this.ink})+T(60,142,27,s,{a:'start',w:400,c:this.soft,mw:820,...o})+logo(1062,26,150,this.ink)+(o.bare?'':`<rect x="60" y="172" width="1080" height="2" fill="${this.line}"/>`)},
  item:(f,x,y,w,ratio,rot=0)=>{const h=w*ratio;return `<g transform="rotate(${rot} ${x+w/2} ${y+h/2})" filter="url(#lift)"><image href="img/${f}.webp" x="${x}" y="${y}" width="${w}" height="${h}"/></g>`},
  lift:'<filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#4a3416" flood-opacity=".28"/><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#4a3416" flood-opacity=".3"/></filter>',
  medal(p,cx,cy,r,o){return `<circle cx="${cx}" cy="${cy}" r="${r+15}" fill="#fff" filter="url(#lift)"/>`+photo(p,cx-r,cy-r,2*r,2*r,`<circle cx="${cx}" cy="${cy}" r="${r}"/>`,{round:1,...o})+`<circle cx="${cx}" cy="${cy}" r="${r+7}" fill="none" stroke="url(#gold)" stroke-width="7"/>`},
@@ -183,10 +183,11 @@ const CHIN={
   +`<g stroke="${this.gold}" stroke-width="2"><path d="M392,574L560,640M396,672L560,752" stroke-dasharray="3 7"/></g>`+T(576,652,40,'42 cm',{a:'start',f:'Lora',w:600,c:this.ink})+T(576,766,40,'45 cm',{a:'start',f:'Lora',w:600,c:this.ink})
   +`<rect x="60" y="846" width="640" height="2" fill="${this.line}"/>`+[['42 cm','Sát cổ, trẻ trung, hợp áo cổ trễ.'],['45 cm','Chạm hõm cổ, dễ phối nhất.']].map(([a,b],i)=>T(60,914+i*118,38,a,{a:'start',f:'Lora',w:600,c:this.ink})+T(60,956+i*118,27,b,{a:'start',w:400,c:this.soft})).join('')
   +photo(p[0],740,204,400,936,null,o))},
- gift(p,line,o){return svg(1200,1200,this.lift+this.page()+this.silk(172,1028)+this.head('Gói quà Opalina','Sẵn sàng trao tay, không cần gói thêm')
-  +this.item('tui',52,214,560,1700/1154,0)+this.item('the-bao-hanh',596,232,420,798/1300,-9)+this.item('the-cam-on',838,214,306,1100/834,6)
-  +this.medal(p[0],872,872,210,o)
-  +`<rect x="0" y="1112" width="1200" height="88" fill="#fff" opacity=".9"/>`+T(600,1166,29,'Hộp trang sức  ·  Giỏ xách  ·  Thẻ bảo hành  ·  Thiệp cảm ơn',{c:this.ink,w:600}))},
+ /* Cả tấm là cảnh gói quà dựng 3D (qua3d/): giỏ nỉ, túi giấy, bốn hộp, hai thẻ. Phía trên phủ trắng dần cho chữ dễ đọc. */
+ gift(p,line,o){return svg(1200,1200,this.lift+`<linearGradient id="veil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".86"/><stop offset=".6" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`
+  +`<image href="img/qua.webp" width="1200" height="1200"/><rect width="1200" height="250" fill="url(#veil)"/>`+this.head('Gói quà Opalina','Sẵn sàng trao tay, không cần gói thêm',{bare:1})
+  +this.medal(p[0],962,342,154,o)
+  +`<rect y="1112" width="1200" height="88" fill="#fff" opacity=".9"/>`+T(600,1166,29,'Hộp theo từng món  ·  Giỏ xách  ·  Thẻ bảo hành  ·  Thiệp cảm ơn',{c:this.ink,w:600}))},
  care(p,line,o){const G=[[60,770],[612,770],[60,976],[612,976]];return svg(1200,1200,this.lift+this.page()+this.silk(172,520)+this.head('Bảo hành và cam kết','Thẻ bảo hành có sẵn trong mỗi hộp')
   +this.item('the-bao-hanh',70,232,640,798/1300,-3)+this.medal(p[0],942,432,196,o)
   +G.map(([x,y],i)=>{const l=[...LINES[line],['shine','Làm sạch','đánh bóng trọn đời']][i];return `<circle cx="${x+66}" cy="${y+66}" r="60" fill="#fdf9f0" stroke="${this.line}" stroke-width="2"/>`+icon(l[0],x+66,y+66,64,this.gold,2)+T(x+152,y+58,36,l[1],{a:'start',f:'Lora',w:600,c:this.ink,k:'a'+i,mw:370})+T(x+152,y+100,27,l[2],{a:'start',w:400,c:this.soft,k:'b'+i,mw:370})}).join(''))},

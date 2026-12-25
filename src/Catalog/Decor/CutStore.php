@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Catalog\PictureLook;
 use Opalina\ShopeeSync\Catalog\ShopeeMedia;
 use Opalina\ShopeeSync\Storage\R2;
 use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -247,14 +248,14 @@ final class CutStore {
 		$bytes = '' !== $path && is_readable( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
 		$info  = Picture::info( $bytes );
 		if ( ! $info || ! in_array( (int) $info[2], Picture::READABLE, true ) ) {
-			throw new SyncException( 'Không đọc được tệp của ảnh #' . $photo . '.' );
+			throw new PhotoException( 'Không đọc được tệp của ảnh #' . $photo . '.' );
 		}
 		wp_raise_memory_limit( 'image' );
 		$turn = Picture::orientation( $bytes, (int) $info[2] );
 		Picture::need_memory( Picture::weight( $info, $turn ) + $most ** 2 );
 		$picture = Picture::read( $bytes, $turn );
 		if ( ! $picture ) {
-			throw new SyncException( 'Không đọc được tệp của ảnh #' . $photo . '.' );
+			throw new PhotoException( 'Không đọc được tệp của ảnh #' . $photo . '.' );
 		}
 		$canvas = self::scaled( $picture, $most );
 		unset( $picture );
@@ -273,22 +274,22 @@ final class CutStore {
 	public static function prepare( string $bytes ): array {
 		$info = Picture::info( $bytes );
 		if ( ! $info || ! in_array( (int) $info[2], Picture::READABLE, true ) ) {
-			throw new SyncException( 'Tệp không phải ảnh JPG, PNG hay WebP.' );
+			throw new PhotoException( 'Tệp không phải ảnh JPG, PNG hay WebP.' );
 		}
 		if ( Picture::TINY === Picture::grade( (int) $info[0], (int) $info[1] ) ) {
-			throw new SyncException( 'Ảnh chỉ có ' . $info[0] . '×' . $info[1] . ' px, cần ít nhất ' . Picture::MIN_SIDE . ' px.' );
+			throw new PhotoException( 'Ảnh chỉ có ' . $info[0] . '×' . $info[1] . ' px, cần ít nhất ' . Picture::MIN_SIDE . ' px.' );
 		}
 		wp_raise_memory_limit( 'image' );
 		$look  = PictureLook::of( $bytes );
 		$white = $look ? PictureLook::white( $look ) : null;
 		if ( ! $look || ! $white ) {
-			throw new SyncException( 'Nền ảnh chưa trắng trơn. Cần ảnh PNG đã tách nền, hoặc ảnh JPG nền trắng.' );
+			throw new PhotoException( 'Nền ảnh chưa trắng trơn. Cần ảnh PNG đã tách nền, hoặc ảnh JPG nền trắng.' );
 		}
 		$turn = Picture::orientation( $bytes, (int) $info[2] );
 		Picture::need_memory( Picture::weight( $info, $turn ) + self::MAX_SIDE ** 2 );
 		$picture = Picture::read( $bytes, $turn );
 		if ( ! $picture ) {
-			throw new SyncException( 'Không đọc được ảnh này.' );
+			throw new PhotoException( 'Không đọc được ảnh này.' );
 		}
 		$wide = Colours::of( $bytes );
 		if ( IMAGETYPE_JPEG !== (int) $info[2] || $turn > 1 || $wide || strlen( $bytes ) > Picture::MAX_BYTES || max( $look['w'], $look['h'] ) > self::MAX_SIDE ) {

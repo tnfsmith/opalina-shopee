@@ -8,6 +8,7 @@
 
 namespace Opalina\ShopeeSync\Catalog;
 
+use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -505,7 +506,7 @@ final class Picture {
 	 */
 	public static function need_memory( int $pixels ): void {
 		if ( ! self::has_memory( $pixels ) ) {
-			throw new SyncException( 'quá lớn so với bộ nhớ PHP của máy chủ (' . ini_get( 'memory_limit' ) . '). Hãy thu nhỏ ảnh còn khoảng 2.000 px.' );
+			throw new PhotoException( 'quá lớn so với bộ nhớ PHP của máy chủ (' . ini_get( 'memory_limit' ) . '). Hãy thu nhỏ ảnh còn khoảng 2.000 px.' );
 		}
 	}
 

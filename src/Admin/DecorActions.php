@@ -10,7 +10,6 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Ai\PhotoReader;
-use Opalina\ShopeeSync\Canva\CanvaClient;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
 use Opalina\ShopeeSync\Canva\CanvaCutter;
 use Opalina\ShopeeSync\Canva\CanvaReturn;
@@ -30,6 +29,7 @@ use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -466,11 +466,11 @@ final class DecorActions extends FormHandler {
 		$photo = absint( $_POST['photo'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- ajax_guard() kiểm tra nonce.
 		try {
 			if ( ! wp_attachment_is_image( $photo ) ) {
-				throw new SyncException( 'Thư viện không có ảnh này.' );
+				throw new PhotoException( 'Thư viện không có ảnh này.' );
 			}
 			$done = ( new CanvaCutter( new CanvaConfig(), $this->plugin->lock(), new CutStore() ) )->step( $photo, time() + self::CANVA_WAIT );
 		} catch ( SyncException $e ) {
-			$this->refuse( $e, ! CanvaClient::blames_photo( $e->getMessage() ) );
+			$this->refuse( $e, ! $e instanceof PhotoException );
 		}
 		if ( $done ) {
 			$this->plugin->logger()->info( 'catalog', 'Canva đã tách nền ảnh #' . $photo . ', chờ duyệt.' );

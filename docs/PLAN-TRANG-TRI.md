@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (mỗi ảnh tách nền hiện một lần, mục 15) đang gộp · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) chờ chủ shop duyệt · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -15,6 +15,7 @@ Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SET
 7. Thêm một mẫu riêng cho Opalina, thật đặc biệt, tinh tế, đơn giản. Tổng cộng **bốn mẫu**.
 8. Thêm mẫu ảnh bìa nền trắng: thấy rõ sản phẩm, chữ đen, logo phía trên (0.34.0). Tổng cộng **năm mẫu**.
 9. Tách nền mọi ảnh sản phẩm trên website bằng Canva Pro, cất thành bộ riêng trên R2 để dùng lại cho website và Shopee; ảnh người mẫu đeo trang sức thì giữ nguyên. Thêm mẫu **Nền Trắng Tách Nền**, để riêng với Nền Trắng. Kho R2 phải có đủ bộ ảnh theo từng mẫu cho mọi sản phẩm (0.35.0). Tổng cộng **sáu mẫu**.
+10. Bộ 9 ảnh, mỗi ảnh một việc, dùng ảnh người thật đeo đã có, làm được ngay bằng plugin, Canva Pro và LLM đang dùng, không cứng nhắc theo quy định Mall. Thêm ảnh gói quà theo bao bì thật (0.36.0). Tổng cộng **bảy mẫu**.
 
 ## 2. Đã kiểm chứng
 
@@ -42,9 +43,9 @@ Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SET
 - Kích thước banner quay vòng: các nguồn ghi khác nhau. Plugin xuất 1920 × 960, phải thử trên trang Trang Trí Shop.
 - **Chưa ghi thử lên shop thật.** Lần đầu nên đổi một sản phẩm bán chậm.
 
-## 3. Sáu mẫu
+## 3. Bảy mẫu
 
-Xem: mở `docs/trang-tri/xem-mau/index.html` (bốn mẫu đầu), hoặc **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** (đủ sáu).
+Xem: mở `docs/trang-tri/xem-mau/index.html` (bốn mẫu đầu), hoặc **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** (đủ bảy).
 
 | Mẫu | Mã | Dịp | Ảnh đại diện | Màu chính | Trạng thái |
 |---|---|---|---|---|---|
@@ -54,6 +55,7 @@ Xem: mở `docs/trang-tri/xem-mau/index.html` (bốn mẫu đầu), hoặc **Sho
 | Xuân Son | `xuan` | Tết, Valentine | Khung vòm, mai vàng ở góc, logo và cam kết ở dưới | Đỏ Garnet, vàng | Đã duyệt |
 | Nền Trắng | `trang` | Quanh năm, khi cần thấy rõ sản phẩm nhất | Trang trắng, logo trên cùng, món hàng to, tên và cam kết chữ đen ở dưới. Ảnh nền trắng được đặt trọn (mục 14) | Trắng, đen | Làm theo yêu cầu của chủ shop |
 | Nền Trắng Tách Nền | `tach` | Như Nền Trắng, khi muốn bỏ hẳn cảnh chụp | Như Nền Trắng, dùng ảnh đã tách nền trong kho R2 (mục 15) | Trắng, đen | Làm theo yêu cầu của chủ shop |
+| Bộ 9 Ảnh | `chin` | Quanh năm, khi muốn bài kể đủ về món hàng | Nền trắng, logo trên giữa, món hàng, tên ngắn; không giá, không khuyến mãi (mục 16) | Trắng, đen, vàng | Chờ chủ shop duyệt |
 
 Mỗi mẫu có năm loại ảnh:
 
@@ -112,6 +114,9 @@ Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`Deco
 | `src/Catalog/Decor/DecorStore.php` | Nhớ ảnh nào ghép từ ảnh gốc nào, bằng mẫu nào |
 | `src/Catalog/Decor/DecorRows.php` | Danh sách sản phẩm hai sàn, bộ ảnh sau khi đổi |
 | `src/Catalog/Decor/CutStore.php`, `src/Admin/Pages/DecorCuts.php` | Ảnh tách nền: kiểm tra, cất vào R2, dấu giữ nguyên nền, chép vào Thư viện; trang tải lên |
+| `src/Catalog/Decor/NineSet.php`, `PhotoRole.php` | Bộ 9 Ảnh: ảnh nào làm việc gì; mỗi ảnh chụp là loại gì (0.36.0) |
+| `src/Ai/PhotoReader.php` | Nhờ AI xem ảnh, thử trước xem model có thấy ảnh không |
+| `src/Canva/` | Nối Canva Connect, tách nền, việc nền cho ảnh mới |
 | `src/Catalog/ShopLimits.php` | Giới hạn khai báo và giới hạn Shopee trả về |
 | `src/Admin/Pages/CatalogDecor.php`, `src/Admin/DecorActions.php` | Trang và các nút |
 | `assets/decor.js`, `assets/decor.css` | Xem trước trong trình duyệt, cùng cách tính với `Composer.php`. Sửa một bên thì sửa cả bên kia |
@@ -128,6 +133,8 @@ Kết quả là JPG dưới 2 MB, cách nén ở mục 13. Đổi hình của m�
 | Meta sản phẩm | `_opl_shopee_decor` | Ảnh chọn, tâm và độ phóng, dòng cam kết, tên ngắn |
 | Meta tệp Thư viện | `_opl_shopee_cut` | Ảnh tách nền của ảnh đó: đường dẫn trong kho, MD5, chỗ của món hàng; hoặc dấu giữ nguyên nền (0.35.0) |
 | Meta tệp Thư viện | `_opl_shopee_words` | Tên tệp, khi ảnh đã là một tấm thiết kế có chữ, giá hoặc khung (0.35.4) |
+| Tùy chọn | `opl_shopee_canva` | Khóa và phiên của Canva, đã mã hóa (0.36.0) |
+| Tùy chọn | `opl_shopee_photo_job` | Hôm nay đã tự tách bao nhiêu ảnh, hỏi AI bao nhiêu lần (0.36.0) |
 | Tùy chọn | `opl_shopee_decor` | Lời cam kết, lời banner, khung riêng |
 | Tùy chọn | `opl_shopee_limits` | Giới hạn Shopee trả về theo ngành, để dùng lại |
 | Cài đặt | `shop_kind`, `mall_images`, `mall_description`, `normal_images`, `normal_description` | Giới hạn khai báo |
@@ -164,7 +171,11 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T25 | Tìm lại tệp gốc WordPress đã quên (0.35.3, nhánh `feat/0.35.3-anh-goc`) | Claude Code | ✅ PR #59 | `PictureTest`, `tests/smoke/decor.php`; trên website: đúng 11 tệp trùng ở 9 sản phẩm |
 | T26 | Ảnh đã có chữ, giá hoặc khung: không lồng khung (0.35.4, nhánh `feat/0.35.4-anh-co-chu`) | Claude Code | ✅ PR #60 | `ComposerTest`, `tests/smoke/decor.php`; ghép thử ảnh thật của Dây Chuyền Đính Bướm bằng năm mẫu |
 | T27 | Website chạy 0.35.4: đánh dấu ảnh có chữ của sáu sản phẩm, xem lại từng sản phẩm | Claude Code | ✅ 2026-12-25 | 13 ảnh có dấu; không sản phẩm nào còn lấy tấm có chữ làm ảnh đại diện |
-| T28 | Mỗi ảnh tách nền chỉ hiện một lần trong một sản phẩm (0.35.5, nhánh `fix/anh-tach-nen-trung`) | Claude Code | 🔵 | `tests/smoke/decor.php`; quét mọi sản phẩm trên website: chỉ hai sản phẩm bị lặp |
+| T28 | Mỗi ảnh tách nền chỉ hiện một lần trong một sản phẩm (0.35.5, nhánh `fix/anh-tach-nen-trung`) | Claude Code | ✅ PR #61 | `tests/smoke/decor.php`; quét mọi sản phẩm trên website: chỉ hai sản phẩm bị lặp |
+| T29 | Mẫu Bộ 9 Ảnh, AI xem ảnh, nối Canva Pro (0.36.0, nhánh `feat/0.36.0-bo-9-anh`) | Claude Code | 🔵 chờ duyệt | `NineSetTest`, `PhotoReaderTest`, `CanvaTest`, `tests/smoke/decor.php` với AI giả và Canva giả; ghép thử Nhẫn Moissanite Trắng 7 Li bằng mã của plugin. **Chưa thử với Canva thật** |
+| T30 | Ảnh gói quà dựng 3D theo bao bì thật | Claude Code | 🔵 chờ duyệt | Xem mắt ở 2000 × 2000 |
+| T31 | Tạo ứng dụng Canva, dán khóa vào plugin | Chủ shop | ⬜ sau khi website chạy 0.36.0 | |
+| T32 | Đưa 19 ảnh chủ shop gửi vào Thư viện website và kho R2 | Claude Code | ⬜ | |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
@@ -186,6 +197,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-24 | Duyệt PR #54 và phát hành 0.33.0 | Chủ shop |
 | 2026-12-24 | Thêm mẫu thứ năm: ảnh bìa nền trắng, thấy rõ sản phẩm, chữ đen, logo phía trên. Làm xong thì gộp và phát hành luôn | Chủ shop |
 | 2026-12-25 | Tách nền mọi ảnh sản phẩm, trừ ảnh người mẫu; cất trên R2; thêm mẫu Nền Trắng Tách Nền; làm xong thì gộp, phát hành và cập nhật website, không cần hỏi lại | Chủ shop |
+| 2026-12-25 | Làm 0.36.0, ghép thử Nhẫn Moissanite Trắng. Có ảnh người thật đeo thì dùng, không bắt mẫu nào cũng phải có. Không cứng nhắc theo quy định ảnh của Mall, chủ shop tự chịu trách nhiệm. Chỉ dùng plugin, Canva Pro, LLM đang có | Chủ shop |
+| 2026-12-25 | Ảnh gói quà phải có đủ hộp đựng, bố trí sang trọng, giỏ xách không bị nhăn | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -303,3 +316,34 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 | Lắc Tay Đính Bướm (website 3233) | 3228, 3231 |
 | Mặt Dây Vỏ Ốc (website 3223) | 3218 |
 | Dây Chuyền Mắc Xích, Chấm Bi (website 2740) | 2747, 2748, 2751 |
+
+## 16. Bộ 9 Ảnh (0.36.0)
+
+**Mỗi ảnh một việc.** Thiếu dữ liệu thì bỏ ô đó, không bịa, không vẽ thêm.
+
+| Thứ tự | Loại | Lấy từ đâu | Thiếu thì |
+|---|---|---|---|
+| 1 | `cover` Ảnh bìa | Ảnh món hàng, ưu tiên bản tách nền | Dùng ảnh chụp đầu tiên |
+| 2 | `view` Đeo thật | Ảnh loại `worn` | Bỏ |
+| 3 | `close` Cận cảnh viên đá | Vị trí viên đá do AI hoặc người quản trị chỉ | Bỏ |
+| 4 | `angles`, `pair` Nhiều góc | Ba hoặc hai ảnh khác nhau | Bỏ |
+| 5 | `view` Phối cùng bộ | Ảnh loại `set` | Bỏ |
+| | `view` Giấy kiểm định | Ảnh loại `cert`. Hiện chưa sản phẩm nào có | Bỏ |
+| 6 | `spec` Thông số | Thuộc tính sản phẩm trên website, ít nhất ba dòng | Bỏ |
+| 7 | `size` hoặc `chain` Size nhẫn, độ dài dây | Biến thể của sản phẩm | Bỏ |
+| 8 | `gift` Gói quà | Ảnh dựng sẵn, thêm ảnh loại `box` của chính món đó nếu có | Vẫn có, không có hình tròn |
+| 9 | `care` Bảo hành | Lời cam kết theo loại đá, bảo hành 12 tháng, làm sạch trọn đời | Luôn có |
+
+**Cách làm**
+
+1. `NineSet` là hàm thuần: đưa vào ảnh, loại ảnh, thuộc tính, trả ra danh sách ảnh và danh sách ô đang thiếu.
+2. `PhotoRole` nhớ mỗi ảnh là gì trong meta của tệp Thư viện, kèm ai nói. Người quản trị chọn rồi thì AI không ghi đè. Chưa ai nói thì đoán theo ảnh tách nền và dấu giữ nguyên nền.
+3. `PhotoReader::test()` cho model đọc một số ngẫu nhiên trong ảnh trước khi hỏi. Có cổng AI bỏ mất phần ảnh mà không báo lỗi, model khi đó trả lời bừa.
+4. `src/Canva` dùng Canva Connect với quyền `asset:read`, `asset:write`. Mã phiên chỉ dùng một lần. Khóa mã hóa trong cơ sở dữ liệu.
+5. Kết quả tách nền phải qua đúng phép kiểm tra nền trắng của ảnh tải tay, rồi nằm ở `CutStore::waiting()` tới khi được duyệt.
+6. Lỗi do riêng một ảnh là `PhotoException`: ghi nhớ và bỏ qua ảnh đó. Lỗi khác thì dừng tới hôm sau. Thiếu phân biệt này thì một ảnh khó sẽ chặn mọi ảnh phía sau mỗi ngày.
+7. `PhotoJob` chỉ chạy khi chủ shop bật, tối đa 20 ảnh và 20 lần hỏi AI mỗi ngày, không ghi gì lên Shopee hay website.
+
+**Ảnh gói quà** là một cảnh 3D dựng theo ảnh chụp bao bì thật, mã nguồn ở `trang-tri/qua3d/`. Hộp nhung ngoài đời không in logo nên trong ảnh cũng không có. Dòng chữ dưới ghi "Hộp theo từng món" để khách không hiểu là được cả bốn hộp.
+
+**Ảnh hiện có (2026-12-25, 37 sản phẩm):** 22 sản phẩm có ảnh người thật đeo. 15 sản phẩm chưa có: 3223, 2740, 1555, 1553, 1546, 1545, 1544, 1543, 1542, 1541, 1540, 1537, 1535, 1533, 1531. 36 sản phẩm có thuộc tính để làm ảnh thông số, thiếu 2740.

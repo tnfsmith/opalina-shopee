@@ -16,6 +16,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
+use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -164,12 +165,9 @@ final class PhotoJob {
 	private function cut( Lock $lock, int $photo, int $deadline ): bool {
 		try {
 			$done = ( new CanvaCutter( $this->canva, $lock, $this->decor->cuts ) )->step( $photo, $deadline );
-		} catch ( SyncException $e ) {
-			if ( ! CanvaClient::blames_photo( $e->getMessage() ) ) {
-				throw $e;
-			}
+		} catch ( PhotoException $e ) {
 			CutStore::refuse( $photo );
-			$this->logger->info( 'catalog', 'Canva không tách nền được ảnh #' . $photo . ': ' . $e->getMessage() );
+			$this->logger->info( 'catalog', 'Bỏ qua ảnh #' . $photo . ', không tách nền được: ' . $e->getMessage() );
 			return true;
 		}
 		if ( $done ) {

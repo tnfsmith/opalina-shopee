@@ -8,6 +8,7 @@
 
 namespace Opalina\ShopeeSync\Canva;
 
+use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -166,7 +167,7 @@ final class CanvaClient {
 		$job    = is_array( $data['job'] ?? null ) ? $data['job'] : [];
 		$status = is_string( $job['status'] ?? null ) ? $job['status'] : '';
 		if ( ! in_array( $status, [ self::RUNS, self::DONE ], true ) ) {
-			throw new SyncException( 'Canva: ' . self::problem( 200, $job['error'] ?? [] ) );
+			throw self::refusal( 200, $job['error'] ?? [] );
 		}
 		return [
 			'id'     => is_string( $job['id'] ?? null ) ? $job['id'] : '',
@@ -229,19 +230,22 @@ final class CanvaClient {
 		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 		$data = is_array( $data ) ? $data : [];
 		if ( $code < 200 || $code > 299 ) {
-			throw new SyncException( 'Canva: ' . self::problem( $code, $data ), 429 === $code || $code >= 500 );
+			throw self::refusal( $code, $data );
 		}
 		return $data;
 	}
 
-	/** Is this message about the photo itself, so that other photos may well work? */
-	public static function blames_photo( string $message ): bool {
-		foreach ( self::PHOTO_PROBLEMS as $code ) {
-			if ( 'Canva: ' . self::PROBLEMS[ $code ] === $message ) {
-				return true;
-			}
-		}
-		return false;
+	/** @param mixed $error Error with a code. */
+	private static function code( $error ): string {
+		$code = is_array( $error ) && is_string( $error['code'] ?? null ) ? $error['code'] : '';
+		$code = '' === $code && is_array( $error ) && is_string( $error['error'] ?? null ) ? $error['error'] : $code;
+		return preg_match( '/^[a-z0-9_]{1,60}$/', $code ) ? $code : '';
+	}
+
+	/** @param mixed $error Error with a code. */
+	private static function refusal( int $status, $error ): SyncException {
+		$message = 'Canva: ' . self::problem( $status, $error );
+		return in_array( self::code( $error ), self::PHOTO_PROBLEMS, true ) ? new PhotoException( $message ) : new SyncException( $message, 429 === $status || $status >= 500 );
 	}
 
 	/**
@@ -250,9 +254,7 @@ final class CanvaClient {
 	 * @param mixed $error Error with a code.
 	 */
 	public static function problem( int $status, $error ): string {
-		$code = is_array( $error ) && is_string( $error['code'] ?? null ) ? $error['code'] : '';
-		$code = '' === $code && is_array( $error ) && is_string( $error['error'] ?? null ) ? $error['error'] : $code;
-		$code = preg_match( '/^[a-z0-9_]{1,60}$/', $code ) ? $code : '';
+		$code = self::code( $error );
 		if ( isset( self::PROBLEMS[ $code ] ) ) {
 			return self::PROBLEMS[ $code ];
 		}

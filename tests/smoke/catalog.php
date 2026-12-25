@@ -152,6 +152,9 @@ final class Opl_Smoke_Catalog {
 	 * @return mixed
 	 */
 	public function http( $short, $args, $url ) {
+		if ( false !== $short ) {
+			return $short; // Đã có nơi khác trả lời, ví dụ Canva giả trong decor.php.
+		}
 		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
 		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
 		if ( 'cf.shopee.vn' === $host || 'cvf.shopee.vn' === $host ) {
