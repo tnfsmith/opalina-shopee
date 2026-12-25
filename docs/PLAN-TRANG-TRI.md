@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) chủ shop đã đồng ý phát hành · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-25 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (ảnh trùng, mục 15) chủ shop đã đồng ý phát hành · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -157,8 +157,10 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T18 | Sau khi website chạy 0.33.0: xem kho tự ghép lại, đo ảnh thật | Claude Code | ✅ 2026-12-25 | 360 ảnh, 377 MB, nặng nhất 1,8 MB |
 | T19 | Mẫu Nền Trắng, nhận ra ảnh nền trắng (0.34.0, nhánh `feat/0.34.0-nen-trang`) | Claude Code | ✅ PR #55 | `PictureTest`, `ComposerTest`, `DecorPlanTest`, `tests/smoke/decor.php`; ghép thử ảnh thật có cảnh, ảnh nền gần trắng, ảnh PNG tách nền |
 | T20 | Tách nền mọi ảnh sản phẩm trên website bằng Canva Pro | Claude Code | ✅ 2026-12-25 | 104 ảnh; plugin nhận ra cả 104 là nền trắng; xem mắt từng ảnh |
-| T21 | Ảnh tách nền trên R2, mẫu `tach`, đủ bộ cho mọi sản phẩm (0.35.0, nhánh `feat/0.35.0-tach-nen`) | Claude Code | ✅ mã | `CutStoreTest`, `DecorPlanTest`, `ComposerTest`, `tests/smoke/decor.php` |
-| T22 | Website chạy 0.35.0: tải 104 ảnh lên kho, đánh dấu ảnh giữ nguyên nền, cất đủ sáu mẫu | Claude Code | ⬜ | |
+| T21 | Ảnh tách nền trên R2, mẫu `tach`, đủ bộ cho mọi sản phẩm (0.35.0, nhánh `feat/0.35.0-tach-nen`) | Claude Code | ✅ PR #56 | `CutStoreTest`, `DecorPlanTest`, `ComposerTest`, `tests/smoke/decor.php` |
+| T22 | Website chạy 0.35.0: tải 104 ảnh lên kho, đánh dấu ảnh giữ nguyên nền | Claude Code | ✅ 2026-12-25 | 151 tệp ảnh sản phẩm: 119 có ảnh tách nền, 32 giữ nguyên nền, 0 chưa có |
+| T23 | Ảnh trùng chỉ dùng một lần, trang không tự tải lại giữa chừng, nút cất chạy ngay (0.35.1, nhánh `feat/0.35.1-anh-trung`) | Claude Code | ✅ mã | `tests/smoke/decor.php`; thử `admin.js` trên Edge với trang mở chậm 9 giây |
+| T24 | Website chạy 0.35.1: cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ⬜ | |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop, ghi lại cỡ banner Shopee nhận | Chủ shop | ⬜ | |
 
 ## 9. Quyết định
@@ -195,6 +197,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-24, Claude Code:** chủ shop duyệt, gộp PR #54, phát hành 0.33.0. Viết xong T19. Chưa ghi gì lên Shopee.
 - **2026-12-25, Claude Code:** đổi thử Mặt Dây Garnet trên shop thật. Thấy Shopee trả bộ ảnh cũ ngay sau khi nhận bộ mới, và ảnh mới chỉ được xem khi mở tab Ảnh và bài đăng; cả hai sửa trong 0.35.0.
 - **2026-12-25, Claude Code:** kiểm tra kho R2: đủ 360/360 ảnh nhưng chỉ của 18 trên 37 sản phẩm. Viết T21.
+- **2026-12-25, Claude Code:** gộp PR #56, phát hành 0.35.0, cập nhật website, xong T22. Thấy nhiều album có cùng một ảnh hai, ba lần nên dừng lượt cất, viết T23 trước. Chưa ghi gì lên Shopee.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -281,3 +284,4 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 4. `DecorRows::spec()` ghi MD5 của ảnh tách nền vào `cut`. Ảnh bị thay sau khi đã xem trước thì `CutStore::bytes()` từ chối, không gửi ảnh chưa ai xem.
 5. `DecorRows::website()` thêm các sản phẩm không có bài Shopee riêng. Bản đổi ảnh của chúng có `source_id` = `target_id` = mã sản phẩm Woo (`DraftRepository::web_only()`), và `SyncWriter` không gọi Shopee.
 6. `DecorRows::set()` cho đủ bộ: đại diện, ghép ba góc, khung mỏng cho từng ảnh. `Composer::MADE` và `v` không đổi nên ảnh đã cất vẫn dùng được.
+7. Từ 0.35.1, `DecorRows::row()` bỏ ảnh trùng: cùng kích thước và cùng dấu vân tay `PictureLook`. Tệp đứng trước được giữ, tệp sau ghi vào `twins`. Chưa xem hết ảnh thì chưa biết ảnh nào trùng, nên `SetJob` chờ `DecorRows::learnt()` xong mới ghép. Bỏ khung (`Frames::PLAIN`) không coi ảnh trùng là khác biệt, để không đụng tới sản phẩm chưa trang trí.

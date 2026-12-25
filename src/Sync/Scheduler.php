@@ -554,9 +554,14 @@ final class Scheduler {
 		return ! empty( $ids );
 	}
 
-	/** Run soon in the background (admin "Chạy ngay"). */
+	/** Run soon in the background (admin "Chạy ngay"). A run that waits for its turn later is brought forward. */
 	public function run_soon( string $hook ): bool {
-		return $this->enqueue( $hook, 0, isset( self::RECURRING[ $hook ] ) ? [ 'continue' ] : [] );
+		$args = isset( self::RECURRING[ $hook ] ) ? [ 'continue' ] : [];
+		$next = self::available() ? as_next_scheduled_action( $hook, $args, self::GROUP ) : false;
+		if ( is_int( $next ) && $next > time() ) {
+			as_unschedule_action( $hook, $args, self::GROUP );
+		}
+		return $this->enqueue( $hook, 0, $args );
 	}
 
 	public function on_connected(): void {

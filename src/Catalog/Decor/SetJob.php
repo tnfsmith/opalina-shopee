@@ -111,8 +111,8 @@ final class SetJob {
 		if ( ! $this->sets->ready() || ! self::waits() ) {
 			return true;
 		}
-		$rows = $this->decor->every();
-		if ( ! $this->decor->learn( $rows, $deadline ) ) {
+		$rows = $this->decor->learnt( $deadline );
+		if ( null === $rows ) {
 			return false;
 		}
 		$have = SetStore::all();

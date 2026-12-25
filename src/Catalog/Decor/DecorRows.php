@@ -46,6 +46,9 @@ final class DecorRows {
 	/** @var array<int,array<int,float|int>|null> Photo => PictureLook::white(). */
 	private $white = [];
 
+	/** @var array<int,string> Photo => fingerprint, '' = not known. The same photo uploaded twice has the same one. */
+	private $prints = [];
+
 	public function __construct( int $shop_id, Settings $settings ) {
 		$this->shop_id  = $shop_id;
 		$this->settings = $settings;
@@ -55,17 +58,29 @@ final class DecorRows {
 	}
 
 	/**
-	 * @return array<int,array<string,mixed>> ContentCompare::states() with photos (files that may be used, in order), use (those
-	 *         that are), focus, line, name, using (style now on shopee and woo, '' = none), others (pictures only Shopee has),
-	 *         max, skip ('' = can be changed together with the others) and odd (it is not even clear what belongs to what).
+	 * @return array<int,array<string,mixed>> ContentCompare::states() with photos (files that may be used, in order, each photo
+	 *         once), twins (file with the same photo as an earlier one => that one), use (photos that are used), focus, line,
+	 *         name, using (style now on shopee and woo, '' = none), others (pictures only Shopee has), max, skip ('' = can be
+	 *         changed together with the others) and odd (it is not even clear what belongs to what).
 	 */
 	public function all(): array {
-		$out = [];
-		foreach ( ( new ContentCompare( $this->shop_id ) )->states() as $id => $row ) {
-			$out[ $id ] = $this->row( $row );
+		return $this->fill( ( new ContentCompare( $this->shop_id ) )->states() );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows ContentCompare::states().
+	 * @return array<int,array<string,mixed>> all().
+	 */
+	private function fill( array $rows ): array {
+		$photos = [];
+		foreach ( $rows as $row ) {
+			$photos = array_merge( $photos, ...array_values( array_map( [ self::class, 'originals' ], $row['products'] ) ) );
 		}
-		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
-		return $out;
+		$this->look( $photos );
+		foreach ( $rows as $id => $row ) {
+			$rows[ $id ] = $this->row( $row );
+		}
+		return $rows;
 	}
 
 	/**
@@ -108,19 +123,16 @@ final class DecorRows {
 		$seen    = ( new PictureLooks() )->woo( ContentSync::attachments( array_merge( [], ...array_column( $out, 'products' ) ) ) );
 		foreach ( $out as $id => $row ) {
 			$new        = Picture::available() && array_diff( ContentSync::attachments( $row['products'] ), array_keys( $seen ) );
-			$out[ $id ] = $this->row(
-				$row + [
-					'pairs'  => [],
-					'framed' => [],
-					'state'  => [
-						'images' => $new ? ContentSync::WAIT : '',
-						'wide'   => [],
-					],
-				]
-			);
+			$out[ $id ] = $row + [
+				'pairs'  => [],
+				'framed' => [],
+				'state'  => [
+					'images' => $new ? ContentSync::WAIT : '',
+					'wide'   => [],
+				],
+			];
 		}
-		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
-		return $out;
+		return $this->fill( $out );
 	}
 
 	/**
@@ -168,22 +180,30 @@ final class DecorRows {
 	}
 
 	/**
-	 * Look at photos nobody has looked at yet, to know which of them stand on white.
+	 * every(), once each photo has been looked at: only then it is known which of them stand on white and which are the same.
 	 *
-	 * @param array<int,array<string,mixed>> $rows all() or website().
-	 * @return bool true when nothing is left, false when the time is over.
+	 * @return array<int,array<string,mixed>>|null null = the time is over, go on later.
 	 */
-	public function learn( array $rows, int $deadline ): bool {
-		$this->white = [];
-		return ( new PictureLooks() )->learn( [], array_values( array_unique( array_merge( [], ...array_column( $rows, 'photos' ) ) ) ), $deadline );
+	public function learnt( int $deadline ): ?array {
+		$rows   = $this->every();
+		$photos = array_values( array_unique( array_merge( [], ...array_column( $rows, 'photos' ) ) ) );
+		$looks  = new PictureLooks();
+		if ( ! array_diff( $photos, array_keys( $looks->woo( $photos ) ) ) ) {
+			return $rows;
+		}
+		$this->white  = [];
+		$this->prints = [];
+		return $looks->learn( [], $photos, $deadline ) ? $this->every() : null;
 	}
 
 	/** @param int[] $photos Photos of the website. */
 	private function look( array $photos ): void {
-		$photos = array_diff( $photos, array_keys( $this->white ) );
+		$photos = array_diff( array_unique( $photos ), array_keys( $this->prints ) );
 		$looks  = $photos ? ( new PictureLooks() )->woo( $photos ) : [];
 		foreach ( $photos as $id ) {
-			$this->white[ $id ] = empty( $looks[ $id ] ) ? null : PictureLook::white( $looks[ $id ] );
+			$look                = $looks[ $id ] ?? [];
+			$this->white[ $id ]  = $look ? PictureLook::white( $look ) : null;
+			$this->prints[ $id ] = $look ? md5( (string) wp_json_encode( [ $look['w'], $look['h'], $look['key'], $look['whole'], $look['centre'] ] ) ) : '';
 		}
 	}
 
@@ -238,22 +258,38 @@ final class DecorRows {
 		$shopee = $row['shopee'];
 		$chosen = DecorConfig::product( $main['id'] );
 		$photos = [];
+		$twins  = [];
+		$known  = [];
 		$tiny   = 0;
 		foreach ( $row['products'] as $product ) {
 			foreach ( self::originals( $product ) as $photo ) {
 				$meta  = wp_get_attachment_metadata( $photo );
 				$small = Picture::TINY === Picture::grade( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ) );
 				$tiny += $small ? 1 : 0;
-				if ( ! $small && ! in_array( $photo, $photos, true ) ) {
-					$photos[] = $photo;
+				if ( $small || in_array( $photo, $photos, true ) ) {
+					continue;
 				}
+				$print = $this->prints[ $photo ] ?? '';
+				$first = '' === $print ? 0 : ( $known[ $print ] ?? 0 );
+				if ( $first ) { // Cùng một tấm ảnh tải lên nhiều lần: bày một lần là đủ.
+					$twins[ $photo ] = $first;
+					continue;
+				}
+				$known[ $print ] = $photo;
+				$photos[]        = $photo;
 			}
 		}
-		$picked = array_values( array_intersect( $chosen['photos'], $photos ) );
+		foreach ( $twins as $photo => $first ) {
+			if ( isset( $chosen['focus'][ $photo ] ) ) {
+				$chosen['focus'] += [ $first => $chosen['focus'][ $photo ] ];
+			}
+		}
+		$picked = array_values( array_intersect( self::once( $chosen['photos'], $twins ), $photos ) );
 		$images = array_map( 'strval', array_column( $shopee['images'], 'image' ) );
 		$line   = '' !== $chosen['line'] ? $chosen['line'] : DecorPlan::line( $main['name'], Text::to_plain( $main['short'] . ' ' . $main['description'] ) );
 
 		$row['photos'] = $photos;
+		$row['twins']  = $twins;
 		$row['use']    = $picked ? $picked : $photos;
 		$row['tiny']   = $tiny;
 		$row['focus']  = $chosen['focus'];
@@ -269,6 +305,19 @@ final class DecorRows {
 		$row['odd']    = ContentSync::ODD === $row['state']['images'];
 		$row['skip']   = self::skip( $row, (bool) $picked );
 		return $row;
+	}
+
+	/**
+	 * @param int[]          $photos Photos.
+	 * @param array<int,int> $twins  See all().
+	 * @return int[] The same photos, each one once.
+	 */
+	private static function once( array $photos, array $twins ): array {
+		$out = [];
+		foreach ( $photos as $photo ) {
+			$out[] = $twins[ $photo ] ?? $photo;
+		}
+		return array_values( array_unique( $out ) );
 	}
 
 	/**
@@ -393,7 +442,7 @@ final class DecorRows {
 	 * @return int[]
 	 */
 	private static function for_woo( array $row ): array {
-		$own = self::originals( $row['products'][0] );
+		$own = self::once( self::originals( $row['products'][0] ), $row['twins'] );
 		return array_values( array_unique( array_merge( array_intersect( $row['use'], $own ), $own ) ) );
 	}
 
@@ -454,6 +503,7 @@ final class DecorRows {
 		// Ảnh gốc plugin đã gửi thì dùng lại. Ảnh shop tự đăng mà trông giống thì chỉ dùng lại khi bỏ khung: giữa các ảnh có khung phải biết chắc nó là ảnh nào, và bản trên website thường nét hơn.
 		foreach ( Frames::PLAIN === $style ? [ $row['pairs'], $row['shopee']['copies'] ] : [ $row['shopee']['copies'] ] as $same ) {
 			foreach ( $same as $image => $file ) {
+				$file = $row['twins'][ $file ] ?? $file;
 				if ( ! isset( $row['shopee']['decor'][ $image ] ) && ! in_array( (string) $image, $row['framed'], true ) ) {
 					$there[ 'id' . $file ] = $there[ 'id' . $file ] ?? (string) $image;
 				}
@@ -496,12 +546,21 @@ final class DecorRows {
 				$list
 			);
 		};
+		// Bỏ khung là trả lại ảnh gốc, không phải dọn ảnh trùng: bên nào chỉ khác vì có ảnh trùng thì để yên.
+		$now = [
+			'shopee' => array_map( 'strval', array_column( $row['shopee']['images'], 'image' ) ),
+			'woo'    => array_map( 'strval', Frames::PLAIN === $style ? self::once( $row['products'][0]['images'], $row['twins'] ) : $row['products'][0]['images'] ),
+		];
+		foreach ( Frames::PLAIN === $style ? $now['shopee'] : [] as $i => $image ) {
+			$file                = $row['pairs'][ $image ] ?? $row['shopee']['copies'][ $image ] ?? 0;
+			$now['shopee'][ $i ] = isset( $row['twins'][ $file ] ) ? ( $there[ 'id' . $row['twins'][ $file ] ] ?? $image ) : $image;
+		}
 		return [
 			'shopee' => $shopee,
 			'woo'    => $woo,
 			'same'   => [
-				'shopee' => $ids( $shopee, 'image' ) === array_map( 'strval', array_column( $row['shopee']['images'], 'image' ) ),
-				'woo'    => $ids( $woo, 'id' ) === array_map( 'strval', $row['products'][0]['images'] ),
+				'shopee' => $ids( $shopee, 'image' ) === ( Frames::PLAIN === $style ? array_values( array_unique( $now['shopee'] ) ) : $now['shopee'] ),
+				'woo'    => $ids( $woo, 'id' ) === $now['woo'],
 			],
 			'left'   => count( array_diff( $row['use'], $used ) ) + max( 0, count( $old ) - $room ),
 			'gone'   => count( $row['others'] ) - count( $old ),

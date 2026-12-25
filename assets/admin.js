@@ -244,9 +244,14 @@
 		if ( ! box ) {
 			return;
 		}
+		var leaving = 0;
+		window.addEventListener( 'beforeunload', function () {
+			leaving = Date.now();
+		} );
 		setInterval( function () {
-			var busy = document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test( document.activeElement.tagName );
-			if ( ! document.hidden && ! busy ) { // Đang gõ ô tìm thì không tải lại, kẻo mất chữ.
+			var typing = document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test( document.activeElement.tagName ); // Đang gõ ô tìm thì không tải lại, kẻo mất chữ.
+			var busy   = Date.now() - leaving < 60000 || document.querySelector( '[data-opl-busy]' ); // Trang khác đang mở dở, hoặc đang tải ảnh lên.
+			if ( ! document.hidden && ! typing && ! busy ) {
 				window.location.reload();
 			}
 		}, 1000 * Math.max( 5, parseInt( box.getAttribute( 'data-opl-refresh' ), 10 ) || 10 ) );

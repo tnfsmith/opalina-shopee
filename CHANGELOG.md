@@ -2,6 +2,19 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.35.1] – beta
+
+Gom các chỗ thấy khi dùng thật 0.35.0, trước khi kho R2 ghép hết bộ ảnh.
+
+### Changed
+
+- **Ảnh trùng chỉ dùng một lần.** Nhiều sản phẩm có cùng một tấm ảnh tải lên hai, ba lần, nên bộ ảnh trang trí cũng lặp lại. Nay plugin nhận ra và chỉ bày một lần, bảng ghi rõ **ảnh trùng**. Tệp trong Thư viện và album đang hiện trên website giữ nguyên cho tới khi đổi mẫu; khôi phục vẫn trả lại đủ album cũ.
+
+### Fixed
+
+- Trang có việc chạy nền tự tải lại đúng lúc vừa bấm sang trang khác thì cú bấm bị hủy. Nay plugin chờ trang kia mở xong. Đang tải ảnh tách nền lên cũng không tự tải lại.
+- **Kiểm tra và cất phần còn thiếu** và các nút chạy ngay khác: đã có lượt hẹn muộn hơn thì nay chạy luôn, không phải chờ tới năm phút.
+
 ## [0.35.0] – beta
 
 Ảnh sản phẩm đã tách nền có chỗ cất riêng và mẫu riêng. Kho R2 có đủ bộ ảnh cho mọi sản phẩm.
