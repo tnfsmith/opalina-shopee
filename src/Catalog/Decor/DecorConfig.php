@@ -19,10 +19,13 @@ final class DecorConfig {
 
 	const LINES = [
 		'moi'   => [ 'Moissanite', [ [ 'gem', 'Bạc S925', 'cao cấp' ], [ 'cert', 'Moissanite', 'kiểm định GRA' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
-		'da'    => [ 'Đá quý thiên nhiên', [ [ 'gem', 'Đá quý', 'thiên nhiên' ], [ 'cert', 'Kiểm định GRA', 'theo yêu cầu' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
+		'da'    => [ 'Đá quý thiên nhiên', [ [ 'gem', 'Đá quý', 'thiên nhiên' ], [ 'cert', 'Kiểm định', 'theo yêu cầu' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
 		'ngoc'  => [ 'Ngọc trai nước mặn', [ [ 'pearl', 'Ngọc trai', 'nước mặn' ], [ 'gem', 'Bạc S925', 'cao cấp' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
 		'chung' => [ 'Trang sức bạc khác', [ [ 'gem', 'Bạc S925', 'cao cấp' ], [ 'shine', 'Làm sạch', 'trọn đời' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
 	];
+
+	/** Lời đặt sẵn cũ của đá quý. Từ 0.41.0 GRA chỉ dành cho Moissanite; ai từng bấm Lưu mà không sửa lời này thì cũng đổi theo. */
+	const OLD_CERT = [ 'cert', 'Kiểm định GRA', 'theo yêu cầu' ];
 
 	/** Chữ dài hơn mức này thì không vừa khung. */
 	const MAX_WORDS  = 22;
@@ -54,6 +57,9 @@ final class DecorConfig {
 		$out = [];
 		foreach ( self::LINES as $id => [ , $pairs ] ) {
 			$out[ $id ] = (array) ( $this->saved['lines'][ $id ] ?? $pairs );
+			foreach ( 'da' === $id ? array_keys( $out[ $id ], self::OLD_CERT, true ) : [] as $i ) {
+				$out[ $id ][ $i ] = $pairs[1];
+			}
 		}
 		return $out;
 	}

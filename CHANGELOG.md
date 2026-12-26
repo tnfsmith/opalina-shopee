@@ -2,6 +2,26 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.41.0] – beta
+
+### Added
+
+- **Shopee Sync → Ghép 2 sàn → tab Trang trí → Cập nhật mẫu.** Khi một mẫu trong Kho mẫu được vẽ lại, trang này liệt kê mọi bài còn đăng ảnh theo bản vẽ cũ, trên Shopee và trên website. Mỗi bài hiện từng cặp: tấm đang đăng bên trái, tấm mới bên phải, kèm lý do phải thay. Cập nhật từng bài, các bài đã đánh dấu, hoặc tất cả. Chỉ tấm đã đổi mới được thay, mẫu đang dùng và các tấm khác giữ nguyên. Không cần chọn mẫu ở Theo dõi mẫu trước.
+- Trang nói luôn mẫu nào vừa đổi gì, ngày nào.
+- Số bài cần cập nhật hiện ở tên tab Trang trí, ở menu, trong Kho mẫu và ở phần kiểm tra cấu hình. Số này tự đếm lại mỗi ngày và ngay sau khi plugin lên bản mới.
+- **Xem lại cam kết:** tên sản phẩm là một dòng hàng mà đang chọn cam kết của dòng khác thì trang báo đỏ, vì giấy kiểm định trong ảnh sẽ sai.
+
+### Changed
+
+- **Giấy kiểm định trong Bộ 9 Ảnh đi đúng dòng hàng.** Moissanite trắng và xanh: giấy và thẻ GRA, có sẵn trong hộp. Đá quý và ngọc trai: phiếu kiểm định DOJILAB, chỉ làm khi khách yêu cầu. Món bạc trơn: không nhắc.
+- **Tấm bảo hành (tấm cuối bộ) vẽ lại.** Có hai ô đặt cạnh nhau, ghi rõ món này đi với giấy nào và giấy kia dành cho dòng nào, để khách không nhầm hai loại. Phiếu DOJILAB lấy từ ảnh thật, phần ghi riêng từng món đã che.
+- **Tấm gói quà của đá quý và ngọc trai không còn thẻ GRA,** và có dòng nhắn shop trước khi đặt nếu cần phiếu kiểm định.
+- Lời cam kết đặt sẵn của đá quý ở mọi mẫu: "Kiểm định GRA theo yêu cầu" thành "Kiểm định theo yêu cầu". Lời dặn AI viết bài cũng đổi theo.
+
+### Ghi chú
+
+- Ảnh đang đăng trên hai sàn không tự đổi. Các bài đã dùng Bộ 9 Ảnh nằm chờ ở Cập nhật mẫu. Kho R2 tự ghép lại tấm bảo hành và tấm gói quà ở lần cất sau.
+
 ## [0.40.1] – beta
 
 ### Fixed

@@ -55,7 +55,7 @@ final class StyleWatch {
 					$out[ $id ][ $side ] = in_array( (int) $id, $busy, true ) ? [
 						'state' => self::BUSY,
 						'why'   => '',
-					] : self::side( $decor, $row, (string) $side, $style );
+					] : self::side( $decor, (int) $id, $row, (string) $side, $style );
 				}
 			}
 		}
@@ -66,16 +66,16 @@ final class StyleWatch {
 	 * @param array<string,mixed> $row One of DecorRows::every().
 	 * @return array{state:string,why:string}
 	 */
-	private static function side( DecorRows $decor, array $row, string $side, string $style ): array {
+	private static function side( DecorRows $decor, int $id, array $row, string $side, string $style ): array {
+		$follows           = $style === $row['using'][ $side ];
 		[ , $want, $kind ] = $decor->outlook(
 			$row,
 			[
 				'style' => $style,
 				'to'    => $side,
-				'wish'  => $decor->usual( $style ), // Giống lựa chọn có sẵn ở trang Đổi ảnh sản phẩm.
+				'wish'  => $follows ? $decor->chosen( $id, $style ) : $decor->usual( $style ), // Chưa theo mẫu thì giống lựa chọn có sẵn ở trang Đổi ảnh sản phẩm.
 			]
 		);
-		$follows           = $style === $row['using'][ $side ];
 		if ( 'done' === $kind || ( $follows && ! $want && $row['photos'] ) ) {
 			return [
 				'state' => self::OK,
@@ -107,21 +107,32 @@ final class StyleWatch {
 	 * Count once more and remember it, so that the menu can tell without looking at every photo.
 	 *
 	 * @param array<string,array<string,int>> $counts counts().
+	 * @param array<string,array<string,int>> $old    Redrawn::counts().
 	 */
-	public static function note( array $counts, ?Logger $logger = null ): void {
-		$todo = self::todo( $counts );
-		if ( $logger && array_sum( $todo ) && self::todo( self::saved()['counts'] ) !== $todo ) {
+	public static function note( array $counts, array $old, ?Logger $logger = null ): void {
+		$todo  = self::todo( $counts );
+		$saved = self::saved();
+		$tell  = static function ( array $products ): string {
 			$parts = [];
-			foreach ( array_filter( $todo ) as $side => $products ) {
-				$parts[] = $products . ' sản phẩm trên ' . self::SIDES[ $side ];
+			foreach ( array_filter( $products ) as $side => $count ) {
+				$parts[] = $count . ' sản phẩm trên ' . self::SIDES[ $side ];
 			}
-			$logger->info( 'catalog', 'Theo dõi mẫu: còn ' . implode( ', ', $parts ) . ' chưa theo mẫu đã chọn.' );
+			return implode( ', ', $parts );
+		};
+		if ( $logger && array_sum( $todo ) && self::todo( $saved['counts'] ) !== $todo ) {
+			$logger->info( 'catalog', 'Theo dõi mẫu: còn ' . $tell( $todo ) . ' chưa theo mẫu đã chọn.' );
+		}
+		$late = array_map( 'array_sum', $old );
+		if ( $logger && array_sum( $late ) && array_map( 'array_sum', $saved['old'] ) !== $late ) {
+			$logger->info( 'catalog', 'Cập nhật mẫu: còn ' . $tell( $late ) . ' đăng ảnh theo bản vẽ cũ.' );
 		}
 		update_option(
 			self::OPTION,
 			[
 				'at'     => time(),
 				'counts' => $counts,
+				'old'    => $old,
+				'drawn'  => Frames::drawn(),
 			],
 			false
 		);
@@ -129,10 +140,13 @@ final class StyleWatch {
 
 	/** The daily look, and the one after something changed. */
 	public static function run( DecorRows $decor, Logger $logger ): void {
-		$goals = $decor->config->goals( $decor->frames );
-		if ( array_filter( $goals ) ) {
-			self::note( self::counts( self::board( $decor, $decor->every(), $goals ) ), $logger );
-		}
+		$rows = $decor->every();
+		self::note( self::counts( self::board( $decor, $rows, $decor->config->goals( $decor->frames ) ) ), Redrawn::counts( Redrawn::board( $decor, $rows ) ), $logger );
+	}
+
+	/** Did this version of the plugin bring other drawings than those of the last look? */
+	public static function waits(): bool {
+		return Frames::drawn() !== self::saved()['drawn'];
 	}
 
 	/** Did the owner choose a style to look after? */
@@ -141,13 +155,16 @@ final class StyleWatch {
 	}
 
 	/**
-	 * @return array{at:int,counts:array<string,array<string,int>>} What the last look found.
+	 * @return array{at:int,counts:array<string,array<string,int>>,old:array<string,array<string,int>>,drawn:string} What the last look
+	 *         found; old = Redrawn::counts(), drawn = Frames::drawn() at that time.
 	 */
 	public static function saved(): array {
 		$saved = get_option( self::OPTION, [] );
 		return [
 			'at'     => (int) ( $saved['at'] ?? 0 ),
 			'counts' => is_array( $saved['counts'] ?? null ) ? $saved['counts'] : [],
+			'old'    => is_array( $saved['old'] ?? null ) ? $saved['old'] : [],
+			'drawn'  => (string) ( $saved['drawn'] ?? '' ),
 		];
 	}
 
@@ -164,8 +181,16 @@ final class StyleWatch {
 		);
 	}
 
-	/** Products that wait for that button, for the menu and the tab. */
+	/**
+	 * @return array<string,int> Side => products whose pictures were made with an older drawing.
+	 */
+	public static function late(): array {
+		return array_map( 'array_sum', array_intersect_key( self::saved()['old'], self::SIDES ) );
+	}
+
+	/** Products that wait for one of these buttons, for the menu and the tab. Where a style was chosen, those with older drawings are counted there. */
 	public static function open(): int {
-		return self::on() ? array_sum( self::todo( self::saved()['counts'] ) ) : 0;
+		$goals = array_filter( ( new DecorConfig() )->goals() );
+		return (int) array_sum( array_intersect_key( self::todo( self::saved()['counts'] ), $goals ) ) + (int) array_sum( array_diff_key( self::late(), $goals ) );
 	}
 }

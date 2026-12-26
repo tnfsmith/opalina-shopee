@@ -1,5 +1,6 @@
 # Gom vị trí chữ, ảnh, biểu tượng + tên mẫu → assets/frames/frames.json. Chạy: python pack.py <thư mục assets/frames>
 import json,subprocess,sys
+from datetime import datetime,timedelta,timezone
 j=json.load(open('exp/slots.json',encoding='utf8'))['out']
 SIZE={'cover':(1200,1200),'photo':(1200,1200),'trio':(1200,1200),'shop':(1200,518),'wide':(1200,600)}
 META={
@@ -11,6 +12,8 @@ META={
 }
 r=lambda v:(int(v) if float(v).is_integer() else round(v,2)) if isinstance(v,(int,float)) else v
 out={'v':2,'styles':{}}
+# Vẽ lại tấm nào thì tăng v của tấm đó, ghi ngày giờ vẽ (at) và một câu nói đã đổi gì (note). Trang Trang trí → Cập nhật mẫu dựa vào đây để tìm bài còn đăng bản cũ.
+at=lambda *d:int(datetime(*d,tzinfo=timezone(timedelta(hours=7))).timestamp())
 for s,(name,when,about,banner) in META.items():
     kinds={}
     for k,(w,h) in SIZE.items():
@@ -19,7 +22,8 @@ for s,(name,when,about,banner) in META.items():
     if s=='trang':
         for k in kinds: kinds[k]['white']=1 # ảnh nền trắng: đặt trọn, không cắt
     if s=='vong':
-        for k in ('cover','trio','shop','wide'): kinds[k]['v']=2 # ô tròn: từ 0.39.0 món hàng nằm trọn trong vòng, không mất góc
+        for k in ('cover','trio','shop','wide'): kinds[k].update(v=2,at=at(2026,12,26,0,10)) # ô tròn: từ 0.39.0 món hàng nằm trọn trong vòng, không mất góc
+        kinds['cover']['note']='Món hàng nằm trọn trong vòng tròn, không mất góc. Ảnh ghép của mẫu này cũng vậy.'
     if s=='lua': kinds['cover']['photos'][0]['safe']=[15,170,880,955] # chỗ logo và cột cam kết không che: trái, trên, rộng, cao trong ô ảnh; chỉ dùng cho ảnh đặt trọn
     out['styles'][s]={'name':name,'when':when,'about':about,'banner':banner,'kinds':kinds}
 # Nền Trắng Tách Nền: đúng khung của Nền Trắng, chỉ khác là dùng ảnh đã tách nền.
@@ -29,12 +33,14 @@ kinds={}
 for k,o in j['chin'].items():
     kinds[k]={'w':1200,'h':1200,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']],'white':1}
 kinds['close']={**kinds['view'],'file':'chin/view'}
-kinds['gift']['v']=5; kinds['care']['v']=3 # vẽ lại riêng một tấm thì tăng số ở đây, các tấm khác không phải làm lại
-# Gói quà và bảo hành có bản riêng theo dòng hàng: Moissanite có giấy và thẻ GRA, đá quý và ngọc trai có thẻ GRA theo yêu cầu.
+kinds['gift'].update(v=5,at=at(2026,12,26,14,0),note='Hộp, giỏ, thẻ và giấy xếp lại cho rõ. Từ 0.41.0, ảnh của đá quý và ngọc trai không còn thẻ GRA.')
+kinds['care'].update(v=4,at=at(2026,12,26,17,0),note='Moissanite có giấy và thẻ GRA trong ảnh, đá quý và ngọc trai có phiếu kiểm định DOJILAB theo yêu cầu. Ảnh ghi rõ hai loại khác nhau ở đâu.')
+# Gói quà và bảo hành có bản riêng theo dòng hàng: Moissanite có giấy và thẻ GRA (moi), đá quý và ngọc trai có phiếu kiểm định DOJILAB theo yêu cầu (the).
 for k in ('gift','care'):
     b={m:{'file':f'chin/{k}-{m}',**({'photos':kinds[f'{k}-{m}']['photos']} if kinds[f'{k}-{m}']['photos']!=kinds[k]['photos'] else {})} for m in ('moi','the')}
     for m in b:
         assert all(kinds[f'{k}-{m}'][x]==kinds[k][x] for x in ('texts','icons')); del kinds[f'{k}-{m}']
+    if k=='gift': b['the'].update(v=6,at=at(2026,12,26,17,0)) # chỉ bản này vẽ lại, bản Moissanite và bạc trơn không phải làm lại
     kinds[k]['for']={'moi':b['moi'],'da':b['the'],'ngoc':b['the']}
 for k in ('shop','wide'): kinds[k]={**out['styles']['trang']['kinds'][k],'file':'trang/'+k}
 out['styles']['chin']={'name':'Bộ 9 Ảnh','when':'Quanh năm, khi muốn một bộ ảnh trả lời đủ câu khách hay hỏi','about':'Mỗi ảnh một việc: ảnh bìa, đeo thật, cận viên đá, nhiều góc, phối bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành. Thiếu ảnh nào thì bỏ ô đó.','banner':['Trang sức Opalina','chọn kỹ từng món','Ngọc trai biển, đá quý, bạc S925'],'kinds':kinds,'nine':1,'cut':1}

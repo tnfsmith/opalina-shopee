@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Ai\PhotoReader;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
 use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\Redrawn;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
@@ -50,7 +51,7 @@ final class DecorWatch {
 		$board  = StyleWatch::board( $this->decor, $rows, $goals, $busy );
 		$counts = StyleWatch::counts( $board );
 		if ( $chosen && ! $busy ) {
-			StyleWatch::note( $counts );
+			StyleWatch::note( $counts, Redrawn::counts( Redrawn::board( $this->decor, $rows ) ) );
 		}
 		$this->goals( $goals, $usual );
 		if ( $chosen ) {
@@ -65,7 +66,7 @@ final class DecorWatch {
 	 */
 	private function goals( array $goals, string $usual ): void {
 		$chosen = (bool) array_filter( $goals );
-		echo '<div class="opl-card"><h2>Mẫu đang theo</h2><p>Chọn mẫu mà mỗi bên phải theo. Mỗi ngày, và sau mỗi lần lưu sản phẩm, plugin so từng sản phẩm với mẫu này rồi báo sản phẩm nào còn thiếu. <strong>Plugin chỉ báo và chuẩn bị ảnh sẵn. Ảnh đang đăng chỉ đổi khi bấm nút.</strong></p>';
+		echo '<div class="opl-card"><h2>Mẫu đang theo</h2><p>Chọn mẫu mà mỗi bên phải theo. Mỗi ngày, và sau mỗi lần lưu sản phẩm, plugin so từng sản phẩm với mẫu này rồi báo sản phẩm nào còn thiếu. Bài đã theo mẫu mà mẫu được vẽ lại thì xem ở <a href="' . esc_url( CatalogDecor::url( [ 'part' => 'renew' ] ) ) . '">Cập nhật mẫu</a>, không cần chọn gì ở đây. <strong>Plugin chỉ báo và chuẩn bị ảnh sẵn. Ảnh đang đăng chỉ đổi khi bấm nút.</strong></p>';
 		Html::form_start( 'opl_shopee_decor_goals', 'opl-filter' );
 		foreach ( StyleWatch::SIDES as $side => $label ) {
 			echo '<label>' . esc_html( $label ) . ' <select name="goals[' . esc_attr( $side ) . ']"><option value="">Không theo dõi</option>';

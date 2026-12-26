@@ -17,6 +17,9 @@ final class DecorPlan {
 	/** Không viết cam kết nào. */
 	const NO_LINE = 'none';
 
+	/** Dòng hàng có giấy kiểm định, mỗi dòng một loại giấy. */
+	const PAPERS = [ 'moi', 'da', 'ngoc' ];
+
 	/** Tên đá thiên nhiên hay gặp, dùng để chọn dòng cam kết. */
 	const STONES = 'garnet|amethyst|citrine|peridot|topaz|ruby|sapphire|aquamarine|tourmaline|spinel|zircon|opal|thạch anh|ngọc hồng lựu|ngọc lục bảo|emerald|ngọc bích|cẩm thạch|mã não|mắt hổ|đá quý|đá thiên nhiên';
 
@@ -105,6 +108,17 @@ final class DecorPlan {
 			return preg_match( '/nước mặn|ngọc trai biển|akoya|south sea|tahiti/u', $all ) && ! preg_match( '/nước ngọt/u', $name ) ? 'ngoc' : 'chung';
 		}
 		return 'moi' === $first ? 'moi' : 'chung';
+	}
+
+	/**
+	 * Moissanite comes with a GRA card, gems and pearls with a DOJILAB report on request: pictures for the wrong one would
+	 * promise something the box does not hold.
+	 *
+	 * @param string $chosen Line the owner chose, '' = none.
+	 * @param string $auto   line().
+	 */
+	public static function mixed_up( string $chosen, string $auto ): bool {
+		return $chosen !== $auto && in_array( $chosen, self::PAPERS, true ) && in_array( $auto, self::PAPERS, true );
 	}
 
 	/** Does the name speak of a stone? */

@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-26 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (PR #65, ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đã phát hành, website đã chạy · 0.39.1 (PR #67, mỗi sản phẩm website một dòng, mục 19) đã phát hành, website đã chạy · 0.40.0 (PR #69, nhiều kho R2, Bổ sung ảnh, ảnh bìa kiểu phẳng, ảnh gói quà xếp lại, mục 20) đã phát hành, website đã chạy · 0.40.1 (PR #70, ảnh gói quà có GRA, mã `#ID`, nhãn màu bộ Sương Sớm, mục 20) đã phát hành · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-26 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (PR #65, ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đã phát hành, website đã chạy · 0.39.1 (PR #67, mỗi sản phẩm website một dòng, mục 19) đã phát hành, website đã chạy · 0.40.0 (PR #69, nhiều kho R2, Bổ sung ảnh, ảnh bìa kiểu phẳng, ảnh gói quà xếp lại, mục 20) đã phát hành, website đã chạy · 0.40.1 (PR #70, ảnh gói quà có GRA, mã `#ID`, nhãn màu bộ Sương Sớm, mục 20) đã phát hành, website đã chạy · 0.41.0 (Cập nhật mẫu, giấy kiểm định theo dòng hàng, mục 21) chủ shop đã duyệt phát hành · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -72,7 +72,7 @@ Mỗi mẫu có năm loại ảnh:
 | Dòng | Mã | Ba câu |
 |---|---|---|
 | Moissanite (trắng, xanh lá) | `moi` | Bạc S925 cao cấp · Moissanite kiểm định GRA · Bảo hành 12 tháng |
-| Đá quý thiên nhiên | `da` | Đá quý thiên nhiên · Kiểm định GRA theo yêu cầu · Bảo hành 12 tháng |
+| Đá quý thiên nhiên | `da` | Đá quý thiên nhiên · Kiểm định theo yêu cầu · Bảo hành 12 tháng |
 | Ngọc trai nước mặn | `ngoc` | Ngọc trai nước mặn · Bạc S925 cao cấp · Bảo hành 12 tháng |
 | Trang sức bạc khác | `chung` | Bạc S925 cao cấp · Làm sạch trọn đời · Bảo hành 12 tháng |
 
@@ -204,6 +204,9 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T44 | Tám bộ ảnh bìa kiểu phẳng, sửa được nhãn từng món (0.40.0) | Claude Code | ✅ PR #69 | `bia3d/soi.py` đạt cả 32 ảnh, xem mắt từng bộ, `StyleWatchTest`, `tests/smoke/decor.php` |
 | T46 | Xuất lại ảnh gói quà bản Moissanite và bản đá quý, ngọc trai; mã `#ID` không mất khi đổi thứ tự (0.40.1) | Claude Code | ✅ PR #70 | `ComposerTest` so sáu khung với ba bản vẽ gốc; xem mắt cả ba khung đã xuất |
 | T47 | Bộ Sương Sớm: viền, chữ và nền nhãn theo màu từng loại đá (0.40.1) | Claude Code | ✅ PR #70 | `soi.py` kiểm độ đọc rõ, `StyleWatchTest`; xem mắt ba kiểu ảnh, có so ở cỡ điện thoại |
+| T48 | Trang Cập nhật mẫu: tìm bài còn đăng bản vẽ cũ, xem trước từng cặp, cập nhật từng bài hoặc tất cả (0.41.0, nhánh `feat/0.41.0-cap-nhat-mau-kiem-dinh`) | Claude Code | ✅ | `StyleWatchTest`, `NineSetTest`, `tests/smoke/decor.php` |
+| T49 | Giấy kiểm định theo dòng hàng: GRA cho Moissanite, DOJILAB theo yêu cầu cho đá quý và ngọc trai; tấm bảo hành có hai ô so sánh (0.41.0) | Claude Code | ✅ | `ComposerTest` so khung gói quà với bản vẽ gốc, `DecorPlanTest`; xem mắt cả ba bản đã xuất |
+| T50 | Cập nhật ảnh các bài đã dùng Bộ 9 Ảnh sang bản vẽ mới | Chủ shop | ⬜ | Bấm ở trang Cập nhật mẫu |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh cho 38 sản phẩm website và 18 bài Shopee | Chủ shop | ⬜ | Chủ shop dặn hỏi lại ở phiên sau, nói rõ sẽ làm gì |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -243,11 +246,14 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-26 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: chưa quyết, hỏi lại ở phiên sau | Chủ shop |
 | 2026-12-26 | Đồng ý gộp PR #69 và phát hành 0.40.0 | Chủ shop |
 | 2026-12-26 | Nhãn của bộ Sương Sớm theo màu từng loại đá, không phá màu chung của banner. Xong thì gộp, phát hành, cập nhật website và tự kiểm tra, không cần hỏi lại | Chủ shop |
+| 2026-12-26 | Thẻ và giấy GRA chỉ dành cho Moissanite trắng và xanh. Đá quý và ngọc trai: phiếu kiểm định DOJILAB theo yêu cầu. Ảnh phải ghi rõ để khách phân biệt. Thay cho câu GRA của đá quý chốt ngày 2026-12-24 | Chủ shop |
+| 2026-12-26 | Có nơi theo dõi và cập nhật các bài đang dùng bản vẽ cũ của một mẫu. Xong thì gộp, phát hành 0.41.0, cập nhật website và tự kiểm tra | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
 1. ~~Banner quay vòng trên Trang Trí Shop nhận cỡ nào?~~ Đã rõ ngày 2026-12-25, bảng ở mục 19.
-2. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Website đã chạy 0.31.0, xem khi soạn bài lần tới.
+2. Ai trả phí làm phiếu kiểm định DOJILAB? Trong ảnh hiện chỉ ghi "theo yêu cầu", không nói tới phí.
+3. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Website đã chạy 0.31.0, xem khi soạn bài lần tới.
 
 ## 11. Nhật ký
 
@@ -456,6 +462,8 @@ Vài ảnh nhẫn chụp bị khuất phần đáy, nên đầu hở của vòng
 | `the` | Đá quý, ngọc trai | Thẻ | Thẻ bảo hành, thẻ GRA "theo yêu cầu" |
 | không | Món khác | Không có | Thẻ bảo hành |
 
+Từ 0.41.0 bản `the` không còn GRA, xem mục 21.
+
 - `Frames::kind()` chọn bản theo dòng hàng, thiếu bản nào thì dùng bản chung. Không ghi "cung cấp khi yêu cầu" cho Moissanite.
 - Thẻ mẫu là của một viên đá thật, nên mã QR, địa chỉ web và số giấy đã làm mờ. Shopee cũng không thích mã QR và đường dẫn trong ảnh.
 
@@ -556,3 +564,25 @@ Hai ảnh gần như giống hệt nhau thì chỉ dùng một. Vẫn thiếu th
 - Ảnh bìa shop: món hàng nằm trong khoảng x 590–900, y 230–470 (trên cỡ 1200×518), nền có độ tương phản với chữ trắng từ 4,5 trở lên.
 - Bộ Sương Sớm có màu riêng cho từng nhãn (0.40.1): viền và chữ là màu viên đá, nền là tông nhạt của màu đó. Đã thử ba cách: nền trong thì mờ trên điện thoại; nền đậm chữ trắng thì nặng và Citrine ra nâu.
 - Lấy ý từ kiểu trình bày của hai ảnh chủ shop gửi. Không dùng chữ, hình hay món hàng của ảnh đó.
+
+## 21. Cập nhật mẫu, giấy kiểm định theo dòng hàng (0.41.0)
+
+**Cập nhật mẫu**
+
+- Mỗi tấm trong `frames.json` có số bản vẽ `v`. Từ 0.41.0 mỗi dòng hàng trong `for` cũng có `v` riêng: vẽ lại tấm gói quà của đá quý thì ảnh gói quà của Moissanite không bị coi là cũ.
+- Tăng `v` thì ghi kèm `at` (giờ vẽ lại) và `note` (đã đổi gì). Có bài kiểm tra bắt lỗi quên ghi.
+- `Redrawn` so ảnh đang đăng với ảnh sẽ ghép hôm nay, theo đúng mẫu và cách dùng bài đó đã chọn lần trước (`DecorRows::chosen()`). Ghép cặp cũ và mới theo loại ảnh và ảnh gốc. Ảnh làm trước giờ `at` thì lý do là "Mẫu được vẽ lại", còn lại là nội dung đổi.
+- `StyleWatch::note()` nhớ số bài cũ và bản vẽ đã đếm. Bản vẽ khác lần đếm trước thì đếm lại ngay, không đợi tới lượt mỗi ngày.
+- Không tự ghi. Bài phải xem riêng và bài đang chờ AI xem ảnh thì nút cập nhật tất cả chừa lại.
+
+**Giấy kiểm định**
+
+| Bản | Món | Gói quà | Bảo hành |
+|---|---|---|---|
+| `moi` | Moissanite trắng, xanh | Giấy và thẻ GRA | "Món này có sẵn": giấy và thẻ GRA. "Dòng khác": phiếu DOJILAB |
+| `the` | Đá quý, ngọc trai | Không có GRA | "Món này, theo yêu cầu": phiếu DOJILAB. "Dòng khác": thẻ GRA |
+| không | Bạc trơn | Không có | Chỉ thẻ bảo hành |
+
+- Dòng hàng lấy theo tên sản phẩm (`DecorPlan::line()`). Đã đối chiếu cả 38 sản phẩm website và 28 bài Shopee ngày 2026-12-26: không món nào sai dòng, không món nào do người quản trị chọn tay.
+- `DecorPlan::mixed_up()` báo khi người quản trị chọn cam kết khác dòng của tên.
+- Phiếu mẫu là của một viên đá thật. Số phiếu, ngày, loại đá và phần ghi riêng đã che, chỉ giữ tên đơn vị và cách trình bày. Không sửa nội dung phiếu thành món khác.

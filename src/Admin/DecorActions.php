@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
+use Opalina\ShopeeSync\Admin\Pages\DecorRenew;
 use Opalina\ShopeeSync\Ai\PhotoReader;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
 use Opalina\ShopeeSync\Canva\CanvaCutter;
@@ -25,6 +26,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Catalog\Decor\Redrawn;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
@@ -43,7 +45,7 @@ final class DecorActions extends FormHandler {
 	const CANVA_WAIT = 20;
 
 	public function register(): void {
-		foreach ( [ 'apply', 'goals', 'item', 'lines', 'frame', 'banner', 'picture', 'sets', 'cuts', 'canva', 'canva_back' ] as $action ) {
+		foreach ( [ 'apply', 'renew', 'goals', 'item', 'lines', 'frame', 'banner', 'picture', 'sets', 'cuts', 'canva', 'canva_back' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_decor_' . $action, [ $this, $action ] );
 		}
 		foreach ( [ 'cut', 'read', 'canva_cut' ] as $action ) {
@@ -135,6 +137,67 @@ final class DecorActions extends FormHandler {
 		$what = 'before' === $go ? 'đưa ảnh về như trước khi trang trí' : 'đổi ảnh sang ' . $decor->frames->name( $choice['style'] ) . ' (' . CatalogDecor::TO[ $choice['to'] ] . ')';
 		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' duyệt ' . $what . ' cho ' . $done . ' sản phẩm.' );
 		$this->back_to( 'success', 'Đang ' . $what . ' cho ' . $done . ' sản phẩm ở nền.' . $said, $back );
+	}
+
+	/** Bring pictures made with an older drawing up to date: the style of each product and how it is used stay as they are. */
+	public function renew(): void {
+		$post  = $this->request( 'renew' );
+		$decor = $this->decor();
+		$to    = DecorRenew::to( $post['to'] ?? '' );
+		$one   = absint( $post['one'] ?? 0 );
+		$all   = ! $one && 'all' === self::text( $post, 'go' );
+		$show  = self::text( $post, 'show' );
+		$back  = CatalogDecor::url( [ 'part' => 'renew' ] + array_filter( [ 'show' => $show, 's' => self::text( $post, 's' ) ] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- một dòng dễ đọc hơn.
+		$every = $decor->every();
+		$rows  = $all ? CatalogDecor::filter( $every, '', self::text( $post, 's' ) ) : array_intersect_key( $every, array_flip( $one ? [ $one ] : array_map( 'absint', (array) ( $post['rows'] ?? [] ) ) ) );
+		if ( ! $rows ) {
+			$this->back_to( 'error', 'Chưa đánh dấu sản phẩm nào.', $back );
+		}
+		$this->ready( $back, true );
+		$done = 0;
+		$skip = [];
+		foreach ( Redrawn::board( $decor, $every ) as $id => $about ) {
+			if ( ! isset( $rows[ $id ] ) || ( $all && isset( DecorRenew::FILTERS[ $show ] ) && 'look' !== $show && ! isset( $about[ $show ] ) ) ) {
+				continue;
+			}
+			$why = $this->bring( $decor->frames, (int) $id, $rows[ $id ], DecorRenew::ready( $about, $to ), $all );
+			if ( '' === $why ) {
+				++$done;
+			} else {
+				$skip[ $why ] = ( $skip[ $why ] ?? 0 ) + 1;
+			}
+		}
+		$said = '';
+		foreach ( $skip as $why => $times ) {
+			$said .= ' Bỏ qua ' . $times . ': ' . $why . '.';
+		}
+		if ( ! $done ) {
+			$this->back_to( 'error', '' !== $said ? trim( $said ) : 'Không còn ảnh nào phải cập nhật.', $back );
+		}
+		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' duyệt cập nhật ảnh theo bản vẽ mới của mẫu cho ' . $done . ' sản phẩm (' . DecorRenew::TO[ $to ] . ').' );
+		$this->back_to( 'success', 'Đang cập nhật ảnh cho ' . $done . ' sản phẩm ở nền.' . $said, $back );
+	}
+
+	/**
+	 * @param array<string,mixed>               $row   DecorRows row.
+	 * @param array<string,array<string,mixed>> $sides DecorRenew::ready().
+	 * @param bool                              $all   Together with all others, without a look at this one.
+	 * @return string Why it was left out, '' = queued.
+	 */
+	private function bring( Frames $frames, int $id, array $row, array $sides, bool $all ): string {
+		if ( ! $sides ) {
+			return 'phải xem riêng, hoặc bên đã chọn không có ảnh cũ';
+		}
+		$want = [];
+		foreach ( $sides as $one ) {
+			if ( $all && PhotoJob::holds( $frames, $this->plugin->ai(), $row, $one['style'] ) ) {
+				return 'chờ AI xem ảnh';
+			}
+			$want += $one['want'];
+		}
+		$choice = current( $sides )['choice'];
+		return $this->queue( $id, $row, $want, [ 'decor' => CatalogDecor::args( ( count( $sides ) > 1 ? [ 'to' => 'both' ] : [] ) + $choice ) ] );
 	}
 
 	/** The style each side should have from now on. Nothing is written: the page then shows what does not have it. */

@@ -9,11 +9,13 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
+use Opalina\ShopeeSync\Admin\Pages\DecorRenew;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Decor\Redrawn;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\Health;
 use Opalina\ShopeeSync\Catalog\Picture;
@@ -105,6 +107,115 @@ final class StyleWatchTest extends TestCase {
 		$this->assertSame( [ Health::WARN, 'watch' ], $look( [ 'style' => null ] ) );
 		$this->assertSame( [ Health::WARN, 'watch' ], $look( [ 'style' => [ 'shopee' => 0, 'woo' => 2 ] ] ) );
 		$this->assertSame( [ Health::OK, '' ], $look( [ 'style' => [ 'shopee' => 0, 'woo' => 0 ] ] ) );
+		$look = static function ( array $more ) use ( $state ): array {
+			$by = array_column( Health::check( [], $state + $more, 1000100 ), null, 'label' );
+			return isset( $by['Bản vẽ của mẫu'] ) ? [ $by['Bản vẽ của mẫu']['level'], $by['Bản vẽ của mẫu']['fix'] ] : [];
+		};
+		$this->assertSame( [], $look( [] ) );
+		$this->assertSame( [], $look( [ 'late' => [ 'shopee' => 0, 'woo' => 0 ] ] ), 'Không còn bài cũ thì không cần nói.' );
+		$this->assertSame( [ Health::WARN, 'renew' ], $look( [ 'late' => [ 'shopee' => 3, 'woo' => 0 ] ] ) );
+	}
+
+	public function test_which_picture_takes_the_place_of_which(): void {
+		$frames = new Frames();
+		$drawn  = $frames->kind( 'chin', Frames::CARE, 'da' )['at'];
+		$spec   = static function ( string $kind, array $sources ): array {
+			return [
+				'deco' => [
+					'key'     => 'mới',
+					'style'   => 'chin',
+					'kind'    => $kind,
+					'sources' => $sources,
+				],
+			];
+		};
+		$live   = static function ( string $kind, array $sources, int $at ): array {
+			return [
+				'key'     => 'cũ',
+				'style'   => 'chin',
+				'kind'    => $kind,
+				'sources' => $sources,
+				'at'      => $at,
+			];
+		};
+		$list   = [ [ 'image' => 'bia' ], $spec( Frames::VIEW, [ 2 ] ), $spec( Frames::VIEW, [ 3 ] ), $spec( Frames::CARE, [ 1 ] ), $spec( Frames::SIZE, [ 1 ] ) ];
+		$found  = Redrawn::pictures(
+			$frames,
+			$list,
+			[
+				'bia' => $live( Frames::COVER, [ 1 ], 1 ),
+				'g3'  => $live( Frames::VIEW, [ 3 ], $drawn - 60 ),
+				'g9'  => $live( Frames::VIEW, [ 9 ], $drawn - 60 ),
+				'bh'  => $live( Frames::CARE, [ 1 ], $drawn - 60 ),
+			],
+			'da'
+		);
+		$this->assertSame( [ 'g9', 'g3', 'bh', '' ], array_column( $found, 'before' ), 'Cùng ảnh gốc trước, rồi mới tới cùng loại.' );
+		$this->assertSame( [ Redrawn::CONTENT, Redrawn::CONTENT, Redrawn::DESIGN, Redrawn::ADDED ], array_column( $found, 'why' ) );
+		$this->assertStringContainsString( 'DOJILAB', $found[2]['note'] );
+		$after = Redrawn::pictures( $frames, [ $spec( Frames::CARE, [ 1 ] ) ], [ 'bh' => $live( Frames::CARE, [ 1 ], $drawn + 60 ) ], 'da' );
+		$this->assertSame( [ Redrawn::CONTENT ], array_column( $after, 'why' ), 'Làm sau ngày vẽ lại mà vẫn khác thì do ảnh hoặc chữ đã đổi.' );
+		$this->assertSame( [], Redrawn::pictures( $frames, [ [ 'image' => 'bia' ], [ 'id' => 5 ] ], [ 'bia' => $live( Frames::COVER, [ 1 ], 1 ) ], 'da' ), 'Không có tấm nào phải làm lại.' );
+	}
+
+	public function test_what_one_press_updates(): void {
+		$one   = static function ( string $style, string $look ): array {
+			return [
+				'style' => $style,
+				'look'  => $look,
+			];
+		};
+		$board = [
+			7 => [
+				'shopee' => $one( 'chin', '' ),
+				'woo'    => $one( 'vong', '' ),
+			],
+			8 => [
+				'shopee' => $one( 'chin', 'có thể SKU ghép nhầm' ),
+				'woo'    => $one( 'vong', '' ),
+			],
+		];
+		$this->assertSame(
+			[
+				'shopee' => [ 'chin' => 1 ],
+				'woo'    => [ 'vong' => 2 ],
+			],
+			Redrawn::counts( $board )
+		);
+		$this->assertSame( [ 'shopee', 'woo' ], array_keys( DecorRenew::ready( $board[7], 'both' ) ) );
+		$this->assertSame( [ 'shopee' ], array_keys( DecorRenew::ready( $board[7], 'shopee' ) ) );
+		$this->assertSame( [ 'woo' ], array_keys( DecorRenew::ready( $board[8], 'both' ) ), 'Bài nghi ghép nhầm thì chừa lại.' );
+		$this->assertSame( [], DecorRenew::ready( $board[8], 'shopee' ) );
+		$this->assertSame( [ 'both', 'both', 'woo' ], [ DecorRenew::to( null ), DecorRenew::to( 'lạ' ), DecorRenew::to( 'woo' ) ] );
+	}
+
+	public function test_the_news_say_what_was_drawn_again(): void {
+		$news = Redrawn::news( new Frames() );
+		$this->assertSame( [ 'chin care', 'chin gift', 'vong cover' ], [ $news[0]['style'] . ' ' . $news[0]['kind'], $news[1]['style'] . ' ' . $news[1]['kind'], $news[2]['style'] . ' ' . $news[2]['kind'] ] );
+		$days = array_column( $news, 'at' );
+		rsort( $days );
+		$this->assertSame( $days, array_column( $news, 'at' ) );
+	}
+
+	public function test_an_update_keeps_how_the_style_was_used(): void {
+		$this->assertSame(
+			[
+				'trio'   => false,
+				'frames' => true,
+				'old'    => false,
+				'more'   => false,
+			],
+			DecorRows::wish(
+				[
+					'trio' => '0',
+					'old'  => '0',
+				],
+				true
+			)
+		);
+		$this->assertSame( [ true, false ], [ DecorRows::wish( [ 'old' => '2' ], true )['old'], DecorRows::wish( [ 'old' => '2' ], true )['more'] ] );
+		$this->assertSame( DecorRows::wish( [], false ), DecorRows::wish( [ 'old' => '2' ], false ), 'Chỉ Bộ 9 Ảnh có cách dùng ảnh cũ này.' );
+		$this->assertSame( DecorRows::wish( [], true ), DecorRows::wish( [ 'old' => [ 'x' ] ], true ) );
 	}
 
 	public function test_every_cover_is_complete(): void {

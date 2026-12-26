@@ -22,7 +22,7 @@ final class DecorStore {
 	/**
 	 * @param string[] $images      Shopee ids.
 	 * @param int[]    $attachments Files.
-	 * @return array{0:array<string,array{key:string,style:string,kind:string,sources:int[]}>,1:array<int,array{key:string,style:string,kind:string,sources:int[]}>}
+	 * @return array{0:array<string,array{key:string,style:string,kind:string,sources:int[],at:int}>,1:array<int,array{key:string,style:string,kind:string,sources:int[],at:int}>}
 	 *         Those that were made here, by Shopee id and by file.
 	 */
 	public static function made( array $images, array $attachments ): array {
@@ -42,6 +42,7 @@ final class DecorStore {
 						'style'   => (string) $row['style'],
 						'kind'    => (string) $row['kind'],
 						'sources' => array_map( 'intval', explode( ',', (string) $row['sources'] ) ),
+						'at'      => (int) $row['made_at'],
 					];
 				}
 			}

@@ -957,6 +957,7 @@ final class CatalogPage extends BasePage {
 				'ai_ready'     => $this->plugin->ai()->ready(),
 				'content'      => ContentCompare::totals( ( new ContentCompare( $this->shop_id ) )->states() ),
 				'style'        => StyleWatch::on() ? StyleWatch::todo( StyleWatch::saved()['counts'] ) : null,
+				'late'         => StyleWatch::late(),
 			],
 			time()
 		);
@@ -970,6 +971,7 @@ final class CatalogPage extends BasePage {
 			'issues'   => [ Html::url( self::SLUG, [ 'group' => 'issues' ] ), 'Xem các dòng cần sửa' ],
 			'content'  => [ self::content_url(), 'Mở Ảnh và bài đăng' ],
 			'watch'    => [ CatalogDecor::url( [ 'part' => 'watch' ] ), 'Mở Theo dõi mẫu' ],
+			'renew'    => [ CatalogDecor::url( [ 'part' => 'renew' ] ), 'Mở Cập nhật mẫu' ],
 		];
 		echo '<div class="opl-card"><h2>Kiểm tra cấu hình hai sàn</h2><table class="widefat striped"><tbody>';
 		foreach ( $checks as $check ) {
