@@ -653,7 +653,7 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 | Dòng hàng | Trong ảnh | Lời ghi |
 |---|---|---|
 | Moissanite trắng, xanh | Giấy kiểm định và thẻ GRA | Có sẵn, nằm trong hộp khi giao |
-| Đá quý, ngọc trai | Phiếu kiểm định DOJILAB, ở tấm bảo hành | Theo yêu cầu, nhắn shop trước khi đặt |
+| Đá quý, ngọc trai | Phiếu kiểm định DOJILAB, ở tấm bảo hành | Theo yêu cầu, khách trả phí, nhắn shop trước khi đặt (phí ghi trong ảnh từ 0.41.1) |
 | Bạc trơn | Không có giấy kiểm định | Không nhắc |
 
 Tấm bảo hành có hai ô so sánh GRA với phiếu DOJILAB, để khách biết món mình xem đi với giấy nào.

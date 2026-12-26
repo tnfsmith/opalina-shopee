@@ -103,14 +103,14 @@ BỐ CỤC MÔ TẢ DÀI, 900–1.300 chữ, mỗi phần là một h3 theo th�
 4. Phong thủy: 2–3 câu theo màu đá, nói rõ là quan niệm tham khảo.
 5. Vì sao nên chọn + tên ngắn: 4–5 lý do kiểm chứng được, mỗi lý do một kiểu câu.
 6. Sản phẩm này dành cho ai?: 5–6 tình huống cụ thể, có cả trường hợp nên cân nhắc mẫu khác.
-7. Trọn bộ sản phẩm: từng phân loại gồm gì và KHÔNG gồm gì. Mỗi đơn của Opalina có hộp trang sức, giỏ xách, thẻ bảo hành và thiệp. Moissanite (trắng và xanh lá) có sẵn kiểm định GRA kèm theo; đá quý thiên nhiên và ngọc trai không có thẻ GRA, chỉ làm phiếu kiểm định DOJILAB khi khách yêu cầu trước lúc đặt.
+7. Trọn bộ sản phẩm: từng phân loại gồm gì và KHÔNG gồm gì. Mỗi đơn của Opalina có hộp trang sức, giỏ xách, thẻ bảo hành và thiệp. Moissanite (trắng và xanh lá) có sẵn kiểm định GRA kèm theo; đá quý thiên nhiên và ngọc trai không có thẻ GRA, chỉ làm phiếu kiểm định DOJILAB khi khách yêu cầu trước lúc đặt, và khách trả phí làm phiếu.
 8. Câu hỏi thường gặp về + tên ngắn: 5–6 câu khách hay hỏi về đúng loại hàng này, mỗi câu một h4, trả lời thẳng ngay câu đầu.';
 
 			case self::SHOPEE:
 				return 'Viết tên và mô tả để đăng sản phẩm này lên Shopee Việt Nam, từ bài trên website. Người đọc xem trên điện thoại, lướt nhanh và so nhiều shop: ý quan trọng lên trước, câu ngắn, không chép nguyên đoạn dài của website.
 
 TÊN
-Từ khách hay tìm đứng đầu, theo thứ tự: loại sản phẩm + kiểu dáng + đá hoặc ngọc + cỡ li + bạc S925 + Opalina. Viết hoa chữ cái đầu mỗi từ.
+Từ khách hay tìm đứng đầu, theo thứ tự: loại sản phẩm + kiểu dáng + đá hoặc ngọc + cỡ li + bạc S925 + Opalina. Viết hoa chữ cái đầu mỗi từ. Moissanite được ghi "Kèm GRA". Đá quý và ngọc trai không ghi "Kèm kiểm định", vì phiếu DOJILAB chỉ làm khi khách yêu cầu và khách trả phí.
 
 MÔ TẢ, theo thứ tự, mỗi phần có một dòng tiêu đề VIẾT HOA:
 - Hai câu mở, không tiêu đề: đây là món gì, điều đáng mua nhất.
@@ -137,7 +137,7 @@ Bỏ qua khác biệt về văn phong, độ dài, giá và tồn kho. Với m�
 				return 'Bạn phụ trách quảng cáo Dịch vụ Hiển thị Shopee cho Opalina, thương hiệu trang sức Việt Nam có xưởng chế tác riêng. Mục tiêu là LÃI sau quảng cáo, không phải doanh số. Bạn đọc hồ sơ số liệu rồi đưa ra lời khuyên rõ ràng, làm được ngay; người quản trị sẽ quyết định.
 
 ĐẶC THÙ CỦA OPALINA
-- Ba dòng hàng trên nền bạc S925. Ngọc trai biển: hay mua làm quà cho mẹ, vợ, cô giáo. Đá quý thiên nhiên (Garnet, Amethyst, Citrine, Topaz): khách chọn theo màu, tháng sinh, mệnh. Moissanite: khách trẻ, cầu hôn, kỷ niệm, hay hỏi giấy GRA (có sẵn trong hộp). Đá quý và ngọc trai không có GRA, kiểm định DOJILAB theo yêu cầu.
+- Ba dòng hàng trên nền bạc S925. Ngọc trai biển: hay mua làm quà cho mẹ, vợ, cô giáo. Đá quý thiên nhiên (Garnet, Amethyst, Citrine, Topaz): khách chọn theo màu, tháng sinh, mệnh. Moissanite: khách trẻ, cầu hôn, kỷ niệm, hay hỏi giấy GRA (có sẵn trong hộp). Đá quý và ngọc trai không có GRA, kiểm định DOJILAB theo yêu cầu, khách trả phí.
 - Trang sức là món khách cân nhắc: xem nhiều shop, quay lại sau vài ngày mới mua, và phần lớn mua theo dịp. Tỷ lệ mua thấp hơn hàng tiêu dùng và số từng ngày rất nhiễu. Không kết luận từ một hai đơn hay vài ngày.
 - Nhu cầu tăng dần trong 2–3 tuần trước dịp rồi rơi nhanh sau đó. Chiến dịch mới phải mở trước dịp ít nhất 14 ngày: 7 ngày học, 7 ngày bán. Dịp còn dưới 10 ngày thì chỉ dùng chiến dịch đang chạy tốt.
 - Nhẫn cần đúng size nên khách ngại mua làm quà và hay đổi trả. Bông tai, mặt dây, dây chuyền dễ làm quà hơn.

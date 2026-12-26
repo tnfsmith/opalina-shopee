@@ -33,14 +33,14 @@ kinds={}
 for k,o in j['chin'].items():
     kinds[k]={'w':1200,'h':1200,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']],'white':1}
 kinds['close']={**kinds['view'],'file':'chin/view'}
-kinds['gift'].update(v=5,at=at(2026,12,26,14,0),note='Hộp, giỏ, thẻ và giấy xếp lại cho rõ. Từ 0.41.0, ảnh của đá quý và ngọc trai không còn thẻ GRA.')
-kinds['care'].update(v=4,at=at(2026,12,26,17,0),note='Moissanite có giấy và thẻ GRA trong ảnh, đá quý và ngọc trai có phiếu kiểm định DOJILAB theo yêu cầu. Ảnh ghi rõ hai loại khác nhau ở đâu.')
+kinds['gift'].update(v=5,at=at(2026,12,26,14,0),note='Hộp, giỏ, thẻ và giấy xếp lại cho rõ. Từ 0.41.0, ảnh của đá quý và ngọc trai không còn thẻ GRA. Từ 0.41.1, ảnh ghi rõ phiếu kiểm định DOJILAB do khách trả phí.')
+kinds['care'].update(v=4,at=at(2026,12,26,17,0),note='Moissanite có giấy và thẻ GRA trong ảnh, đá quý và ngọc trai có phiếu kiểm định DOJILAB theo yêu cầu. Ảnh ghi rõ hai loại khác nhau ở đâu. Từ 0.41.1, ảnh của đá quý và ngọc trai ghi thêm phí làm phiếu do khách trả.')
 # Gói quà và bảo hành có bản riêng theo dòng hàng: Moissanite có giấy và thẻ GRA (moi), đá quý và ngọc trai có phiếu kiểm định DOJILAB theo yêu cầu (the).
 for k in ('gift','care'):
     b={m:{'file':f'chin/{k}-{m}',**({'photos':kinds[f'{k}-{m}']['photos']} if kinds[f'{k}-{m}']['photos']!=kinds[k]['photos'] else {})} for m in ('moi','the')}
     for m in b:
         assert all(kinds[f'{k}-{m}'][x]==kinds[k][x] for x in ('texts','icons')); del kinds[f'{k}-{m}']
-    if k=='gift': b['the'].update(v=6,at=at(2026,12,26,17,0)) # chỉ bản này vẽ lại, bản Moissanite và bạc trơn không phải làm lại
+    b['the'].update(v={'gift':7,'care':5}[k],at=at(2026,12,26,17,10)) # chỉ bản này vẽ lại, bản Moissanite và bạc trơn không phải làm lại
     kinds[k]['for']={'moi':b['moi'],'da':b['the'],'ngoc':b['the']}
 for k in ('shop','wide'): kinds[k]={**out['styles']['trang']['kinds'][k],'file':'trang/'+k}
 out['styles']['chin']={'name':'Bộ 9 Ảnh','when':'Quanh năm, khi muốn một bộ ảnh trả lời đủ câu khách hay hỏi','about':'Mỗi ảnh một việc: ảnh bìa, đeo thật, cận viên đá, nhiều góc, phối bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành. Thiếu ảnh nào thì bỏ ô đó.','banner':['Trang sức Opalina','chọn kỹ từng món','Ngọc trai biển, đá quý, bạc S925'],'kinds':kinds,'nine':1,'cut':1}

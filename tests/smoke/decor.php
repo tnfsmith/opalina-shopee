@@ -642,6 +642,14 @@ opl_smoke_is( [ DraftRepository::DONE, true ], [ $draft['state'], false !== strp
 $fake->stale = 0;
 ( new ProductSync( $plugin->context() ) )->process( [ 2004 ] );
 opl_smoke_is( 'lua', ( new DecorRows( 1, $plugin->settings() ) )->one( 2004 )['using']['shopee'], 'Shopee trả đúng rồi thì plugin nhận ra bộ ảnh đang dùng' );
+foreach ( [ 'tach' => 2, 'lua' => 3 ] as $style => $times ) { // Trả bộ cũ ở lần đọc này, bộ mới ở lần đọc kế: đã gặp với bài thật ngày 2026-12-26.
+	$fake->stale = $times;
+	opl_smoke_post( 'decor_apply', [ 'style' => $style ] + $pick + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
+	$draft       = opl_smoke_decorate( $plugin, 2004 );
+	$fake->stale = 0;
+	$kept        = ( new DecorRows( 1, $plugin->settings() ) )->one( 2004 );
+	opl_smoke_is( [ DraftRepository::DONE, [], $style, opl_smoke_shows( $fake, 2004 ) ], [ $draft['state'], $draft['issues'], $kept['using']['shopee'], array_column( $kept['shopee']['images'], 'image' ) ], 'Báo xong thì danh sách trong plugin cũng là bộ ảnh mới ' . $draft['error'] );
+}
 
 /* Sản phẩm website chưa có bài Shopee: đổi được trên website, không đụng tới Shopee. */
 

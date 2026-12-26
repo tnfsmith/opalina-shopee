@@ -322,9 +322,12 @@ final class NineSetTest extends TestCase {
 	public function test_a_drawing_for_one_line_has_a_number_of_its_own(): void {
 		$frames = new Frames();
 		$this->assertSame( $frames->version( 'chin', Frames::GIFT ), $frames->version( 'chin', Frames::GIFT, 'moi' ), 'Ảnh gói quà của Moissanite không đổi thì không phải làm lại.' );
-		$this->assertNotSame( $frames->version( 'chin', Frames::GIFT ), $frames->version( 'chin', Frames::GIFT, 'da' ) );
-		$this->assertSame( $frames->version( 'chin', Frames::GIFT, 'da' ), $frames->version( 'chin', Frames::GIFT, 'ngoc' ) );
-		$this->assertStringContainsString( ' chin6', Frames::drawn(), 'Kho R2 cũng biết phải ghép lại.' );
+		$this->assertSame( $frames->version( 'chin', Frames::CARE ), $frames->version( 'chin', Frames::CARE, 'moi' ), 'Phí phiếu DOJILAB chỉ ghi ở đá quý và ngọc trai.' );
+		foreach ( [ Frames::GIFT, Frames::CARE ] as $kind ) {
+			$this->assertNotSame( $frames->version( 'chin', $kind ), $frames->version( 'chin', $kind, 'da' ) );
+			$this->assertSame( $frames->version( 'chin', $kind, 'da' ), $frames->version( 'chin', $kind, 'ngoc' ) );
+		}
+		$this->assertStringContainsString( ' chin7', Frames::drawn(), 'Kho R2 cũng biết phải ghép lại.' );
 		foreach ( $frames->styles() as $id => $style ) {
 			foreach ( $style['kinds'] as $kind => $frame ) {
 				foreach ( array_merge( [ $frame ], array_values( $frame['for'] ?? [] ) ) as $one ) {

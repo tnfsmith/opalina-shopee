@@ -484,10 +484,11 @@ final class SyncWriter {
 	private function finish(): ?int {
 		$item_id = (int) $this->draft['source_id'];
 		$web     = $this->web_only();
+
+		[ $base, $shopee, $woo ] = $this->live();
 		if ( ! $web ) {
-			( new ProductSync( $this->ctx ) )->process( [ $item_id ] );
+			( new ProductSync( $this->ctx ) )->store( [ $base ] ); // Cất đúng bản vừa đọc: đọc thêm lần nữa có thể gặp lại bộ ảnh cũ.
 		}
-		[ , $shopee, $woo ] = $this->live();
 		wc_delete_product_transients( $woo['id'] );
 
 		$want   = $this->data['want'];
