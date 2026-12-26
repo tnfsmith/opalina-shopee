@@ -88,9 +88,13 @@ final class R2 {
 				'hash'  => preg_match( '~<ETag>(?:&quot;|&#34;|")?([a-f0-9]{32})(?:&quot;|&#34;|")?</ETag>~', $one, $hash ) ? $hash[1] : '',
 			];
 		}
+		$more = false !== strpos( $answer, '<IsTruncated>true</IsTruncated>' );
+		if ( ! preg_match( '~<ListBucketResult[\s>].*</ListBucketResult>\s*$~sD', $answer ) || ( $more && '' === $last ) ) {
+			throw new SyncException( 'Cloudflare R2: danh sách tệp nhận về không trọn vẹn, chưa kiểm kê được.', true ); // Đọc thiếu thì đừng coi là mất tệp.
+		}
 		return [
 			'files' => $files,
-			'next'  => false !== strpos( $answer, '<IsTruncated>true</IsTruncated>' ) ? $last : '',
+			'next'  => $more ? $last : '',
 		];
 	}
 

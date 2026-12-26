@@ -189,13 +189,32 @@ final class R2Test extends TestCase {
 		$hash                        = md5( 'x' );
 		$GLOBALS['opl_test_request'] = static function ( string $url ) use ( &$asked, $hash ): array {
 			$asked[] = $url;
-			return [ 200, '<R><IsTruncated>' . ( 1 === count( $asked ) ? 'true' : 'false' ) . '</IsTruncated><Contents><Key>a &amp; b/' . count( $asked ) . '.jpg</Key><Size>7</Size><ETag>&quot;' . $hash . '&quot;</ETag></Contents></R>' ];
+			return [ 200, '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>' . ( 1 === count( $asked ) ? 'true' : 'false' ) . '</IsTruncated><Contents><Key>a &amp; b/' . count( $asked ) . '.jpg</Key><Size>7</Size><ETag>&quot;' . $hash . '&quot;</ETag></Contents></ListBucketResult>' ];
 		};
 		$r2  = new R2( self::URL, 'id', 'secret' );
 		$one = $r2->files();
 		$this->assertSame( [ 'a & b/1.jpg' => [ 'bytes' => 7, 'hash' => $hash ] ], $one['files'] );
 		$this->assertSame( '', $r2->files( $one['next'] )['next'] );
 		$this->assertSame( self::URL . '?list-type=2&max-keys=1000&start-after=a%20%26%20b%2F1.jpg', $asked[1] );
+	}
+
+	/** @dataProvider half_lists */
+	public function test_half_a_list_is_not_a_loss( string $answer ): void {
+		$GLOBALS['opl_test_request'] = static function () use ( $answer ): array {
+			return [ 200, $answer ];
+		};
+		$this->expectException( SyncException::class );
+		( new R2( self::URL, 'id', 'secret' ) )->files();
+	}
+
+	/** @return array<string,string[]> */
+	public static function half_lists(): array {
+		return [
+			'trang khác'    => [ '<html><body>OK</body></html>' ],
+			'trống'         => [ '' ],
+			'đứt giữa'      => [ '<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>a.jpg</Key><Size>7</Size></Contents><Conte' ],
+			'còn mà không có' => [ '<ListBucketResult><IsTruncated>true</IsTruncated></ListBucketResult>' ],
+		];
 	}
 
 	public function test_an_audit_finds_what_is_lost_and_what_is_old(): void {
