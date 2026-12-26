@@ -270,7 +270,9 @@ final class ContentSync {
 			return ( $agreed[ 'shopee_' . $part ] ?? '' ) === $now[ 'shopee_' . $part ] && ( $agreed[ 'woo_' . $part ] ?? '' ) === $now[ 'woo_' . $part ];
 		};
 		$kept = [];
-		if ( $agreed && self::SAME !== $images && $held( 'images' ) ) {
+		// Mới trang trí ảnh ở một bên thì chưa ai xem bên kia: bài ghép nhầm hoặc bán nhiều loại hơn vẫn phải xem riêng.
+		$doubt = in_array( $images, [ self::ODD, self::WIDE, self::WAIT ], true ) && empty( $shopee['decor'] ) !== empty( $main['decor'] );
+		if ( $agreed && self::SAME !== $images && ! $doubt && $held( 'images' ) ) {
 			$images = self::SAME;
 			$kept[] = 'images';
 		}

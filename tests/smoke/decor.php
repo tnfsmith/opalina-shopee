@@ -1306,12 +1306,30 @@ opl_smoke_post( 'decor_item', [ 'on' => array_map( 'strval', $pictures ) ] + $fo
 opl_smoke_is( true, in_array( $pictures[2], $both()['woo'][1], true ), 'Đánh dấu lại thì dùng lại được' );
 wp_delete_post( $pendant, true );
 
+/* Bài Shopee nghi ghép nhầm SKU: đổi ảnh riêng website xong thì vẫn phải xem riêng, nút đổi tất cả không đụng tới. */
+
+$wrong = opl_smoke_pair( $fake, 2052, 'Nhẫn Bạc Nghi Ghép Nhầm', 'Nhẫn bạc S925.', [ 'sai1.png', 'sai2.png' ], [ 'khac1.png', 'khac2.png' ] );
+( new ProductSync( $plugin->context() ) )->process( [ 2052 ] );
+do_action( Scheduler::H_CATALOG );
+$held = static function () use ( $plugin ): string {
+	return DecorRows::why_not( ( new DecorRows( 1, $plugin->settings() ) )->one( 2052 ), 'shopee' );
+};
+$two = [ 'style' => 'vong', 'trio' => '1', 'frames' => '1', 'show' => '', 's' => 'DECO-2052' ];
+opl_smoke_has( 'có thể SKU ghép nhầm', $held(), 'Hai bên không chung ảnh nào thì phải xem riêng' );
+opl_smoke_post( 'decor_apply', [ 'to' => 'woo', 'go' => 'rows', 'rows' => [ '2052' ] ] + $two );
+$draft = opl_smoke_decorate( $plugin, 2052 );
+opl_smoke_is( [ DraftRepository::DONE, true ], [ $draft['state'], '' !== $held() ], 'Website đổi xong, ảnh mới chưa xem thì vẫn chưa đổi bên Shopee được ' . $draft['error'] );
+do_action( Scheduler::H_CATALOG );
+opl_smoke_has( 'có thể SKU ghép nhầm', $held(), 'Xem ảnh mới xong vẫn phải xem riêng' );
+opl_smoke_is( false, strpos( opl_smoke_page( $page, [ 'view' => 'decor', 'to' => 'shopee' ] + $two ), '>Đổi cả 1 sản phẩm sang' ), 'Nút đổi tất cả ở phía Shopee không tính bài này' );
+wp_delete_post( $wrong, true );
+
 /* Cài đặt: khai báo mức của hai loại shop. */
 
 $saved = $plugin->settings()->all();
 opl_smoke_is( [ 'mall', 9, 5000, 9, 3000 ], [ $saved['shop_kind'], $saved['mall_images'], $saved['mall_description'], $saved['normal_images'], $saved['normal_description'] ], 'Mức tối đa khai báo sẵn' );
 
-foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042, 2051 ] as $id ) {
+foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042, 2051, 2052 ] as $id ) {
 	unset( $fake->items[ $id ] );
 }
 

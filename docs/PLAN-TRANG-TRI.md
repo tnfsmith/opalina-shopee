@@ -213,6 +213,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T54 | Sửa tên 12 bài Shopee đá quý đang ghi "Kèm Kiểm Định" | Chủ shop | ⬜ | Chủ shop để xem xét sau, **chưa duyệt thì không ghi tên nào lên Shopee**. 12 tên đề xuất ở mục 21 |
 | T55 | Trang Chỉnh ảnh: bỏ dấu "Dùng ảnh này" thì website cũng thôi dùng ảnh đó (0.41.2) | Claude Code | ✅ PR #73 | Thấy ở #1539: ảnh nhầm vẫn lọt vào bộ của website. `tests/smoke/decor.php` có ca bỏ dấu, đổi ảnh, quay về ảnh gốc, đánh dấu lại |
 | T56 | Bài Shopee chỉ bán mặt dây không có tấm "Độ dài dây" (0.41.2) | Claude Code | ✅ PR #73 | `NineSetTest`, `tests/smoke/decor.php` |
+| T58 | Đổi ảnh riêng website xong thì bài Shopee "Phải xem riêng" vẫn giữ nguyên chốt (0.41.2) | Claude Code | ✅ PR #73 | Thấy ở 51713596207, 51313538626, 52713595728 lúc website đang đổi ảnh hàng loạt. `ContentSyncTest`, `tests/smoke/decor.php` |
 | T57 | Thay ảnh sáu bài mặt dây trên Shopee để bỏ tấm "Độ dài dây": 47813341874, 40682354426, 55213528319, 51663537608, 57513540992, 45716406951 | Chủ shop duyệt | ⬜ | Bấm ở trang Cập nhật mẫu sau khi website chạy 0.41.2 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | 🔶 2026-12-26 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. Website chạy từ 18:26. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -629,6 +630,10 @@ Hai ảnh gần như giống hệt nhau thì chỉ dùng một. Vẫn thiếu th
 - Bộ 9 Ảnh lấy phân loại của sản phẩm trên website để biết có làm tấm "Độ dài dây" không. Sáu bài mặt dây trên Shopee chỉ bán riêng mặt dây (một SKU), nên tấm này làm khách tưởng có kèm dây. Nay `NineSet::measures()` nhận thêm tên các phân loại của bài Shopee: bài không bán kèm cả hai cỡ dây thì bỏ tấm này, chỗ trống dùng thêm một góc nhìn.
 - Bảng đo size nhẫn không đổi theo cách này, vì nhẫn nào cũng cần đo size và shop ghi size trên Shopee nhiều kiểu.
 - `DecorConfig` nhớ thêm danh sách ảnh đã bỏ dấu (`off`), và ảnh từng bỏ dấu (`known`) để đánh dấu lại thì còn tìm thấy. Mẫu có khung thì cả hai bên không dùng các ảnh này; mẫu Ảnh gốc vẫn trả lại đủ ảnh ban đầu. Bài Shopee bán nhiều sản phẩm website thì dấu chỉ tính cho Shopee như trước.
+
+**Chốt "Phải xem riêng" (0.41.2)**
+
+- Ghi xong thì `SyncWriter::remember()` nhớ hai bên là đã khớp. Đổi ảnh trang trí ở một bên cũng nhớ như vậy, nên bài nghi ghép nhầm hoặc bán nhiều loại hơn mất chốt ở bên kia. Nay `ContentSync::state()` không tính lần nhớ đó khi chỉ một bên có ảnh trang trí và bài đang ở diện nghi ngờ. Sửa ở chỗ đọc nên dữ liệu đã lưu trước đó cũng đúng lại.
 
 **Đọc lại sau khi ghi (0.41.1)**
 

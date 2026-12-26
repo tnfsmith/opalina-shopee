@@ -367,6 +367,16 @@ final class ContentSyncTest extends TestCase {
 		$this->assertTrue( self::state( [ 'a' => 'A', 'c' => 'C' ], [ 11 => 'A' ], [], [], $agreed, [ 'Garnet' ] )['ok'], 'Người quản trị đã xem và thấy đúng.' );
 	}
 
+	/** Đổi ảnh trang trí riêng cho website không phải là đã xem bài Shopee. */
+	public function test_decorating_one_side_does_not_clear_a_listing_that_has_to_be_looked_at(): void {
+		$made   = [ 'decor' => [ 11 => [ 'style' => 'chin' ] ] ];
+		$looks  = [ 'a' => 'A', 'c' => 'C' ];
+		$agreed = ContentSync::prints( ContentSync::shopee( self::base( [ 'a', 'c' ] ) ), self::woo( [ 11, 12 ] ) );
+		$this->assertSame( ContentSync::WIDE, self::state( $looks, [ 11 => 'A', 12 => 'B' ], [], $made, $agreed, [ 'Garnet' ] )['images'], 'Bài bán nhiều loại hơn website.' );
+		$this->assertSame( ContentSync::ODD, self::state( $looks, [ 11 => 'D', 12 => 'B' ], [], $made, $agreed )['images'], 'Hai bên không chung ảnh nào.' );
+		$this->assertSame( ContentSync::SAME, self::state( $looks, [ 11 => 'A', 12 => 'B' ], [], $made, $agreed )['images'], 'Cùng một món thì vẫn tính là đã duyệt.' );
+	}
+
 	public function test_which_stones_a_listing_sells(): void {
 		$units = static function ( array $names ): array {
 			return array_map( static function ( $name, $sku ) { return [ 'name' => $name, 'sku' => is_string( $sku ) ? $sku : '' ]; }, $names, array_keys( $names ) );
