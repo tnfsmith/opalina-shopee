@@ -10,8 +10,8 @@ const chu3=(x,y,z,f,a,w,n,d=f===V?1.2:1.26)=>[['h1',x,y,z,f,w,a],['h2',x,y+Math.
 const shop1=id=>({c:[[id,0,612,-4,266,466]]}),shop2=(a,b)=>({c:[[a,0,594,TREO.includes(a)?-4:246,146,TREO.includes(a)?462:216],[b,0,752,TREO.includes(b)?-4:246,146,TREO.includes(b)?462:216]]});
 const BO={
  suong:[{banner:['NHIỀU MÀU','NHIỀU KIỂU','( Nhẫn, mặt dây, bông tai )','','Amethyst','Garnet','Moissanite xanh','Citrine','Topaz','Moissanite'],da:['AME','GAR','MSG','CIT','TPZ','MSW'],
-   wide:{l:[122,40,140],t:chu3(56,330,64,S,'start',450,23),c:[[1502,1,506,-6,206,322,'b'],[2142,2,734,-6,206,322,'b'],[1515,3,962,-6,206,322,'b'],[2160,4,506,350,206,222,'b'],[2106,5,734,350,206,222,'b'],[2079,6,962,350,206,222,'b']]},
-   square:{l:[600,1140,190],t:chu3(600,926,104,S,'middle',1080,33),c:[[1502,1,40,-6,360,450,'b'],[2142,2,420,-6,360,450,'b'],[1515,3,800,-6,360,450,'b'],[2160,4,40,480,360,320,'b'],[2106,5,420,480,360,320,'b'],[2079,6,800,480,360,320,'b']]},
+   wide:{l:[122,40,140],t:chu3(56,330,64,S,'start',450,23),c:[[1502,1,506,-6,206,322,'b'],[1515,3,734,-6,206,322,'b'],[2142,2,962,-6,206,322,'b'],[2160,4,506,350,206,222,'b'],[2106,5,734,350,206,222,'b'],[2079,6,962,350,206,222,'b']]},
+   square:{l:[600,1140,190],t:chu3(600,884,98,S,'middle',1080,32),c:[[1502,1,40,-6,360,430,'b'],[2142,2,420,-6,360,430,'b'],[1515,3,800,-6,360,430,'b'],[2160,4,40,456,360,310,'b'],[2106,5,420,456,360,310,'b'],[2079,6,800,456,360,310,'b']]},
    shop:shop2(2160,2106),
    card:{l:[360,1046,150],t:chu3(360,852,78,S,'middle',660,27),c:[[1502,1,24,-6,326,420,'b'],[2142,2,370,-6,326,420,'b'],[2160,4,24,450,326,290,'b'],[2079,6,370,450,326,290,'b']]}},
   {banner:['MỖI TUẦN','ĐỔI MỘT MÓN','( Bạc S925, dễ phối đồ )','','Citrine','Moissanite','Garnet','Topaz','Moissanite xanh'],da:['CIT','MSW','GAR','TPZ','MSG'],
@@ -21,7 +21,7 @@ const BO={
    card:{l:[360,48,186],t:chu3(360,186,76,S,'middle',650,27),c:[[2171,3,24,372,326,360,'o'],[1552,4,370,372,326,240,'o'],[2098,5,24,770,326,210,'b'],[2160,1,370,650,326,330,'o']]}}],
  than:[{banner:['TREO CAO','TREO THẤP','( Ngọc trai và Moissanite )','','Ngọc trai','Moissanite xanh','Vỏ ốc','Moissanite'],
    wide:{l:[1078,44,140],t:chu3(1144,430,72,L,'end',470,23),c:[[2122,1,40,-6,250,470,'o'],[1515,2,298,-6,200,330,'b'],[3220,3,524,-6,170,500,'o'],[1504,4,706,-6,186,392,'b']]},
-   square:{l:[1010,1118,212],t:chu3(72,926,130,L,'start',1060,35),c:[[2122,1,30,-6,380,680,'o'],[1515,2,400,-6,270,460,'b'],[3220,3,684,-6,216,720,'o'],[1504,4,908,-6,274,560,'b']]},
+   square:{l:[1010,1118,212],t:chu3(72,926,130,L,'start',1060,35),c:[[2122,1,30,-6,380,680,'o'],[1515,2,392,-6,270,460,'b'],[3220,3,700,-6,206,720,'o'],[1504,4,908,-6,274,560,'b']]},
    shop:shop2(1515,3220),
    card:{l:[360,1040,160],t:chu3(360,806,98,L,'middle',660,28),c:[[2122,1,20,-6,344,560,'o'],[3220,3,396,-6,290,664,'o']]}},
   {banner:['MỘT MẶT DÂY','MỘT CHIẾC NHẪN','( Phối cùng màu đá )','','Mặt dây','Nhẫn','Bông tai'],
@@ -64,7 +64,7 @@ const BO={
    square:{l:[600,64,212],t:chu3(600,240,116,S,'middle',1080,34),x:c=>vom(90,440,480,700,c)+vom(630,440,480,700,c),c:[[2171,1,150,560,360,550,''],[2125,2,650,470,440,640,'']]},
    shop:{x:c=>vom(592,60,148,404,c)+vom(752,60,148,404,c),c:[[2125,0,598,130,136,310],[2171,0,762,240,128,200]]},
    card:{l:[360,48,186],t:chu3(360,196,88,S,'middle',660,28),x:c=>vom(48,390,300,640,c)+vom(372,390,300,640,c),c:[[2171,1,78,560,240,440,''],[2125,2,384,420,276,580,'']]}},
-  {banner:['MỘT ĐÔI','MỘT CHIẾC','( Bông tai và mặt dây )','','Bông tai bốn cánh','Mặt dây','Bông tai nụ'],
+  {banner:['MỘT ĐÔI','MỘT CHIẾC','( Bông tai và mặt dây )','','Bốn cánh','Mặt dây','Nụ tròn'],
    wide:{l:[122,40,140],t:chu3(56,340,76,S,'start',430,23),x:c=>vom(500,150,200,396,c)+vom(730,54,220,492,c)+vom(980,150,180,396,c),c:[[2113,1,516,270,168,250,''],[2131,2,746,74,188,446,''],[2097,3,992,300,156,220,'']]},
    square:{l:[190,64,212],t:chu3(72,270,128,S,'start',1060,34),x:c=>vom(56,640,330,500,c)+vom(426,520,348,620,c)+vom(814,640,330,500,c),c:[[2113,1,82,780,278,328,''],[2131,2,456,548,288,560,''],[2097,3,838,800,282,308,'']]},
    shop:{x:c=>vom(592,60,148,404,c)+vom(752,60,148,404,c),c:[[2131,0,600,110,132,330],[2113,0,762,260,128,170]]},
@@ -97,26 +97,26 @@ const BO={
 /* Bộ khác màu: goc = bộ cho mượn bố cục, doi = món thay vào chỗ món cũ (cùng kiểu dáng), banner = lời của ba ảnh, o = màu ô thay theo thứ tự */
 const MAU={
  cham:{goc:'than',name:'Xanh Chàm',when:'Quanh năm, ngày đôi, khi muốn đẩy Moissanite và Topaz',about:'Cùng bố cục với Than Chì, đổi sang nền xanh chàm đậm. Bạc và Moissanite nổi rõ nhất trên nền này.',nen:'#1d2b45',ink:'#ffffff',soft:'#dfe5ef',doi:{1495:1504,1502:2137,1496:1503,1515:1516,1504:1506,1498:1505,2156:2176,2110:1552,2089:2106},
-  banner:[['ĐÊM NAY','ĐEO GÌ?','( Mặt dây Moissanite )','','Bốn cánh','Cỏ bốn lá','Ba cánh xoáy','Moissanite xanh'],['SÁNG NHƯ','SAO KHUYA','( Ngọc trai và Moissanite )','','Ngọc trai','Moissanite','Vỏ ốc','Moissanite xanh'],['XANH TỪ CỔ','TỚI NGÓN TAY','( Moissanite xanh và Topaz )','','Mặt dây','Nhẫn','Bông tai Topaz']]},
+  banner:[['ĐÊM NAY','ĐEO GÌ?','( Mặt dây Moissanite )','','Bốn cánh','Cỏ bốn lá','Ba cánh','Đá xanh'],['SÁNG NHƯ','SAO KHUYA','( Ngọc trai và Moissanite )','','Ngọc trai','Moissanite','Vỏ ốc','Đá xanh'],['XANH TỪ CỔ','TỚI NGÓN TAY','( Moissanite xanh và Topaz )','','Mặt dây','Nhẫn','Bông tai']]},
  lam:{goc:'su',name:'Men Lam',when:'Quanh năm, mùa hè, khi muốn đẩy nhẫn',about:'Cùng bố cục với Men Sứ, đổi sang nền xanh men lam nhạt, chữ xanh than.',nen:'#d5e0e4',toi:'#38525f',ink:'#1c3746',soft:'#3f5a68',doi:{2171:2156,2156:2171,2160:2176,2176:2160,2090:2100,2170:2163,2158:2180},
   banner:[['Màu nào','hợp tay nàng','Nhẫn bạc S925, bốn màu đá','','Amethyst','Citrine','Moissanite xanh','Garnet'],['Nhẫn xanh','bông tai xanh','Moissanite và Amethyst','','Moissanite xanh','Moissanite xanh','Moissanite','Amethyst'],['Mua xong','là tặng được ngay','Hộp nhung, giỏ và thiệp Opalina','','Citrine','Moissanite xanh','Moissanite']]},
  kem:{goc:'phan',name:'Sữa Ngọc',when:'Quanh năm, khi muốn đẩy ngọc trai',about:'Cùng bố cục với Phấn Ngọc, đổi sang nền kem sữa, chữ nâu trầm. Ngọc trai và bạc hồng dịu mắt hơn.',nen:'#efe5d3',toi:'#6d5840',ink:'#4a3826',soft:'#5c4a37',doi:{2122:2125,2124:2122,3236:3230,2125:2124,3230:3236},
   banner:[['NGỌC BIỂN','LÊN MÀU KEM','( Dây chuyền, lắc tay )','','Bạc hồng','Ngọc trắng','Vỏ ốc','Cánh bướm','Dây bướm'],['ÍT THÔI','MÀ ĐẸP','( Ngọc trai biển, bạc S925 )','','Bạc hồng','Cánh bướm','Dây bướm'],['BA MÓN','MỘT NGÀY','( Lắc tay, dây chuyền, mặt dây )','','Xà cừ đen','Cỏ bốn lá','Vỏ ốc','Ngọc trắng']]},
  tim:{goc:'vang',name:'Tím Mận',when:'Quanh năm, 8/3, 20/10, khi muốn đẩy Amethyst',about:'Cùng bố cục với Vang Đỏ, đổi sang nền tím mận, món hàng đổi sang Amethyst.',nen:'#3a2347',ink:'#f1e3ee',soft:'#e2cfe0',doi:{1495:1502,2171:2156,2142:1498,2097:2089,2113:2110,2131:2127},
-  banner:[['SẮC TÍM','DỊU ÊM','( Amethyst, bạc S925 )','','Hoa bốn cánh','Nhẫn','Ba cánh xoáy','Bông tai'],['TÍM CHO','NÀNG THƠ','( Amethyst và ngọc trai )','','Nhẫn Amethyst','Ngọc trai bạc hồng'],['TÍM TỪ TAI','XUỐNG CỔ','( Bông tai và mặt dây )','','Bông tai bốn cánh','Mặt dây','Bông tai nụ']]},
+  banner:[['SẮC TÍM','DỊU ÊM','( Amethyst, bạc S925 )','','Hoa bốn cánh','Nhẫn','Ba cánh xoáy','Bông tai'],['TÍM CHO','NÀNG THƠ','( Amethyst và ngọc trai )','','Nhẫn Amethyst','Ngọc trai bạc hồng'],['TÍM TỪ TAI','XUỐNG CỔ','( Bông tai và mặt dây )','','Bốn cánh','Mặt dây','Nụ tròn']]},
 };
 function dungBo(TI){
  /* món trong ô xếp → m, p như phang.js */
  const xep=(o,k,ban)=>{if(!o.c)return o;const s=o.s||COP[k][2],m=[],p=[];
   for(const [id,n,x,y,w,h,d,g] of o.c){const r=TI[id];if(!r)throw Error('chưa có mon/'+id+'.webp');const nh=n&&d!=='<',cao=h-(n?Math.round(s*(d===''?2.1:2.7)):0),tr=TREO.includes(id),tai=r>1.6,z=Math.round(Math.min(cao,w*(tai?.86:tr?1:.96)/r)),cy=tr?y+z/2:y+cao-z/2,cx=x+w/2,b=cy+z/2;
    m.push([id,Math.round(cx),Math.round(cy),z,g||0]);
-   if(nh){const t=ban[3+n]||'',lw=Math.round(Math.max(s*4.6,t.length*s*.56+s*(d==='o'?2.6:1.9))),lh=Math.round(s*(d==='o'?2.1:1.95));p.push(d===''?[n,Math.round(cx),Math.round(tr?y+cao+s*1.7:b+s*1.7),0,0,'',w+Math.round(s*.6)]:[n,Math.round(cx),Math.round(b+s*.6+lh/2),lw,lh,d])}
+   if(nh){const t=ban[3+n]||'',lw=Math.round(Math.max(s*4.6,t.length*s*.575+s*(d==='o'?2.6:1.9))),lh=Math.round(s*(d==='o'?2.1:1.95));p.push(d===''?[n,Math.round(cx),Math.round(tr?y+cao+s*1.7:b+s*1.7),0,0,'',w+Math.round(s*.6)]:[n,Math.round(cx),Math.round(b+s*.6+lh/2),lw,lh,d])}
    else if(n){const [bx,by,,bh]=o.o[o.c.findIndex(q=>q[1]===n)];p.push([n,bx+24,by+bh-22,0,0,'<'])}}
   return {...o,m,p}};
  const du=(c,b,shopToi)=>{const r={...b};for(const k in COP)r[k]=xep(b[k],k,b.banner);if(shopToi)r.shop={...r.shop,nen:shopToi};return r};
  for(const id in BO)BO[id].forEach((b,i)=>{const c=PHANG[id];PHANG[id+'-'+(i+2)]={...c,...du(c,b,c.shop.nen),mau:b.da?b.da.map(d=>DA[d]):undefined}});
  for(const id in MAU){const v=MAU[id];['','-2','-3'].forEach((q,i)=>{const c=PHANG[v.goc+q],b={...c,...v,banner:v.banner[i]};for(const k in COP){const o=c[k];b[k]={...o,m:o.m.map(([a,x,y,z,g])=>{const n=v.doi[a]||a;if(n===a)return [a,x,y,z,g];const tr=TREO.includes(n),rong=z*TI[a],cao=Math.round(Math.min(z,rong*1.06/TI[n]));return [n,x,tr?Math.round(y-z/2+cao/2):Math.round(y+z/2-cao/2),cao,g]})};if(o.nen&&k==='shop')b[k].nen=v.toi||v.nen;
-   const s=o.s||COP[k][2];if(o.p)b[k].p=o.p.map(([n,x,y,a,h,d,w])=>{const t=b.banner[3+n]||'';return a?[n,x,y,Math.round(Math.max(a*.8,s*4.6,t.length*s*.56+s*(d==='o'?2.6:1.9))),h,d]:[n,x,y,a,h,d,w]})}
+   const s=o.s||COP[k][2];if(o.p)b[k].p=o.p.map(([n,x,y,a,h,d,w])=>{const t=b.banner[3+n]||'';return a?[n,x,y,Math.round(Math.max(a*.7,s*4.6,t.length*s*.575+s*(d==='o'?2.6:1.9))),h,d]:[n,x,y,a,h,d,w]})}
   PHANG[id+q]=b})}
  return PHANG}
 if(typeof module!=='undefined'){dungBo(require('./mon/mon.json'));module.exports={PHANG,COP,chuPhang,GOC:[...new Set(Object.keys(PHANG).map(k=>k.split('-')[0]))]}}
