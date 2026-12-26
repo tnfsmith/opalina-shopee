@@ -33,9 +33,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.38.0: cận cảnh trọn món hàng, GRA theo dòng hàng, Theo dõi mẫu, năm bộ ảnh bìa gian hàng | Đã gộp, PR #64 | Đã phát hành, website đã chạy, đã xem từng ảnh cận cảnh. Chưa đổi ảnh nào trên hai sàn bằng bản này | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 18 |
 | 0.39.0: ảnh bìa đúng khung Trang Trí Shop, AI tự xem ảnh sau khi lên bản mới, khung tròn và ảnh góc nhìn không cắt món | Đã gộp, PR #65 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Banner chưa đưa lên Shopee, chủ shop tự tải lên | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
 | 0.39.1: sản phẩm website có hai bài Shopee chỉ hiện một dòng, chỉ ghi một lần | Đã gộp, PR #67 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
-| 0.40.0: nhiều kho R2 trong Cài đặt, Bổ sung ảnh theo tên tệp, tám bộ ảnh bìa kiểu phẳng, ảnh gói quà xếp lại | `feat/0.40.0-bia-r2-bo-sung-anh`, PR #69 | Viết xong, chờ chủ shop duyệt | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 20 |
+| 0.40.0: nhiều kho R2 trong Cài đặt, Bổ sung ảnh theo tên tệp, tám bộ ảnh bìa kiểu phẳng, ảnh gói quà xếp lại | Đã gộp, PR #69 | Đã phát hành ngày 2026-12-26, chờ cập nhật website | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 20 |
 
-Bản mới nhất đã phát hành: 0.39.1.
+Bản mới nhất đã phát hành: 0.40.0.
 
 ## 3. Luật không được phá
 
