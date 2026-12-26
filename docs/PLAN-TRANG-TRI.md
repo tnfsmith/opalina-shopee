@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-26 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (PR #65, ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đã phát hành, website đã chạy · 0.39.1 (PR #67, mỗi sản phẩm website một dòng, mục 19) đã phát hành, website đã chạy · 0.40.0 (PR #69, nhiều kho R2, Bổ sung ảnh, ảnh bìa kiểu phẳng, ảnh gói quà xếp lại, mục 20) đã phát hành, website đã chạy · 0.40.1 (ảnh gói quà có GRA, mã `#ID`, mục 20) chờ chủ shop duyệt · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-26 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (PR #65, ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đã phát hành, website đã chạy · 0.39.1 (PR #67, mỗi sản phẩm website một dòng, mục 19) đã phát hành, website đã chạy · 0.40.0 (PR #69, nhiều kho R2, Bổ sung ảnh, ảnh bìa kiểu phẳng, ảnh gói quà xếp lại, mục 20) đã phát hành, website đã chạy · 0.40.1 (PR #70, ảnh gói quà có GRA, mã `#ID`, nhãn màu bộ Sương Sớm, mục 20) đã phát hành · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -202,7 +202,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T42 | Nhiều kho R2, tab Cài đặt, kiểm kê, chuyển kho, bản gốc (0.40.0) | Claude Code | ✅ PR #69 | `R2Test`, `tests/smoke/decor.php` với hai kho giả lập. Kho thật: kiểm kê 2.140 tệp, không thiếu tệp nào. Chưa thử với kho thứ hai thật |
 | T43 | Bộ 9 Ảnh tự đủ từ ảnh của sản phẩm, Bổ sung ảnh theo tên tệp, mã `#ID` trên ảnh (0.40.0) | Claude Code | ✅ PR #69 | `NineSetTest`, `PhotoNeedsTest`, `tests/smoke/decor.php` |
 | T44 | Tám bộ ảnh bìa kiểu phẳng, sửa được nhãn từng món (0.40.0) | Claude Code | ✅ PR #69 | `bia3d/soi.py` đạt cả 32 ảnh, xem mắt từng bộ, `StyleWatchTest`, `tests/smoke/decor.php` |
-| T46 | Xuất lại ảnh gói quà bản Moissanite và bản đá quý, ngọc trai; mã `#ID` không mất khi đổi thứ tự (0.40.1, nhánh `fix/0.40.1-anh-goi-qua-gra`) | Claude Code | ✅ Đã viết, chờ chủ shop duyệt phát hành | `ComposerTest` so sáu khung với ba bản vẽ gốc; xem mắt cả ba khung đã xuất |
+| T46 | Xuất lại ảnh gói quà bản Moissanite và bản đá quý, ngọc trai; mã `#ID` không mất khi đổi thứ tự (0.40.1) | Claude Code | ✅ PR #70 | `ComposerTest` so sáu khung với ba bản vẽ gốc; xem mắt cả ba khung đã xuất |
+| T47 | Bộ Sương Sớm: viền, chữ và nền nhãn theo màu từng loại đá (0.40.1) | Claude Code | ✅ PR #70 | `soi.py` kiểm độ đọc rõ, `StyleWatchTest`; xem mắt ba kiểu ảnh, có so ở cỡ điện thoại |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh cho 38 sản phẩm website và 18 bài Shopee | Chủ shop | ⬜ | Chủ shop dặn hỏi lại ở phiên sau, nói rõ sẽ làm gì |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -241,6 +242,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-26 | Thêm nhiều bộ ảnh bìa theo kiểu phẳng, tinh giản: một màu nền, chữ lớn, nhãn trong khung nét mảnh | Chủ shop |
 | 2026-12-26 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: chưa quyết, hỏi lại ở phiên sau | Chủ shop |
 | 2026-12-26 | Đồng ý gộp PR #69 và phát hành 0.40.0 | Chủ shop |
+| 2026-12-26 | Nhãn của bộ Sương Sớm theo màu từng loại đá, không phá màu chung của banner. Xong thì gộp, phát hành, cập nhật website và tự kiểm tra, không cần hỏi lại | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -552,4 +554,5 @@ Hai ảnh gần như giống hệt nhau thì chỉ dùng một. Vẫn thiếu th
 
 - Tám bộ, mỗi bộ bốn kiểu ảnh, nguồn ở `trang-tri/bia3d/phang.js`. Ô lời theo thứ tự `DecorPlan::BANNER`: hai dòng lớn, dòng nhỏ, dòng ở góc, rồi nhãn từng món. Nhãn để trống thì dùng chữ có sẵn, vì khung nhãn đã vẽ trong ảnh.
 - Ảnh bìa shop: món hàng nằm trong khoảng x 590–900, y 230–470 (trên cỡ 1200×518), nền có độ tương phản với chữ trắng từ 4,5 trở lên.
+- Bộ Sương Sớm có màu riêng cho từng nhãn (0.40.1): viền và chữ là màu viên đá, nền là tông nhạt của màu đó. Đã thử ba cách: nền trong thì mờ trên điện thoại; nền đậm chữ trắng thì nặng và Citrine ra nâu.
 - Lấy ý từ kiểu trình bày của hai ảnh chủ shop gửi. Không dùng chữ, hình hay món hàng của ảnh đó.

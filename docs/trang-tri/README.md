@@ -63,8 +63,8 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 
 | Tệp | Là gì |
 |---|---|
-| `phang.js` | Tám bộ `suong`, `than`, `su`, `phan`, `reu`, `vang`, `luoi`, `giay`: màu nền, món hàng, nhãn, chữ, logo của từng kiểu ảnh. Cách ghi nằm ở đầu tệp |
-| `soi.py` | Tìm chỗ chữ, nhãn, logo, món hàng đè nhau hoặc sát mép; ở ảnh bìa shop thì xem món có nằm dưới nút của Shopee không, nền có đủ đậm cho chữ trắng không |
+| `phang.js` | Tám bộ `suong`, `than`, `su`, `phan`, `reu`, `vang`, `luoi`, `giay`: màu nền, món hàng, nhãn, chữ, logo của từng kiểu ảnh. Cách ghi nằm ở đầu tệp. Nhãn muốn có màu riêng từng món thì thêm `mau`, xem bộ `suong` |
+| `soi.py` | Tìm chỗ chữ, nhãn, logo, món hàng đè nhau hoặc sát mép; ở ảnh bìa shop thì xem món có nằm dưới nút của Shopee không, nền có đủ đậm cho chữ trắng không, chữ trong nhãn màu có dễ đọc không |
 
 1. Sửa `phang.js`. Thêm món mới thì chạy lại `python mon.py <thư mục ảnh tách nền trong suốt>`.
 2. `python soi.py <bộ>` tới khi in ra **Đạt**.

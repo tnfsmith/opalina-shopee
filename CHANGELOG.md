@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.40.1] – chờ phát hành
+## [0.40.1] – beta
 
 ### Fixed
 
@@ -11,6 +11,7 @@
 
 ### Changed
 
+- **Bộ ảnh bìa Sương Sớm: nhãn mang màu của viên đá.** Garnet viền và chữ đỏ, Citrine vàng, Topaz xanh nước, Amethyst tím, Moissanite xám bạc, Moissanite xanh màu lục, trên nền nhạt cùng tông. Màu lấy từ chính viên đá trong ảnh. Bố cục, tiêu đề và nền xanh sương giữ nguyên. Áp dụng cho banner ngang, banner vuông và banner tab Sản phẩm; ảnh bìa shop không có nhãn nên không đổi.
 - Nhãn trên ảnh gốc gọn lại, không che món hàng: vị trí ở góc trái, mã `#ID` ở góc phải, "Có ảnh tách nền" nằm sát mép dưới.
 - Có bài kiểm tra so từng ảnh gói quà với bản vẽ gốc. Sót một bản là không phát hành được.
 
