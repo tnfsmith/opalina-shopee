@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-26 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (PR #65, ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đã phát hành, website đã chạy · 0.39.1 (PR #67, mỗi sản phẩm website một dòng, mục 19) đã phát hành, website đã chạy · 0.40.0 (PR #69, nhiều kho R2, Bổ sung ảnh, ảnh bìa kiểu phẳng, ảnh gói quà xếp lại, mục 20) đã phát hành, website đã chạy · 0.40.1 (PR #70, ảnh gói quà có GRA, mã `#ID`, nhãn màu bộ Sương Sớm, mục 20) đã phát hành, website đã chạy · 0.41.0 (PR #71, Cập nhật mẫu, giấy kiểm định theo dòng hàng, mục 21) đã phát hành, website đã chạy · 0.41.1 (PR #72, phí phiếu DOJILAB, danh sách đúng ngay sau khi đổi ảnh, mục 21) đã phát hành, website đã chạy · 0.41.2 (PR #73, bài Shopee chỉ bán mặt dây không có tấm độ dài dây, mục 21) đã phát hành, website đã chạy · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-26 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (PR #65, ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đã phát hành, website đã chạy · 0.39.1 (PR #67, mỗi sản phẩm website một dòng, mục 19) đã phát hành, website đã chạy · 0.40.0 (PR #69, nhiều kho R2, Bổ sung ảnh, ảnh bìa kiểu phẳng, ảnh gói quà xếp lại, mục 20) đã phát hành, website đã chạy · 0.40.1 (PR #70, ảnh gói quà có GRA, mã `#ID`, nhãn màu bộ Sương Sớm, mục 20) đã phát hành, website đã chạy · 0.41.0 (PR #71, Cập nhật mẫu, giấy kiểm định theo dòng hàng, mục 21) đã phát hành, website đã chạy · 0.41.1 (PR #72, phí phiếu DOJILAB, danh sách đúng ngay sau khi đổi ảnh, mục 21) đã phát hành, website đã chạy · 0.41.2 (PR #73, bài Shopee chỉ bán mặt dây không có tấm độ dài dây, mục 21) đã phát hành, website đã chạy · 0.42.0 (PR #74, SKU và tấm sẽ bỏ) đã phát hành, website đã chạy · 0.43.0 (ba ảnh mỗi chỗ, 22 bộ ảnh bìa, tải cả bộ một tệp, mục 22) · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -120,7 +120,8 @@ Plugin chọn dòng theo loại đá nhắc tới đầu tiên trong tên (`Deco
 | `src/Catalog/Decor/CutStore.php`, `src/Admin/Pages/DecorCuts.php` | Ảnh tách nền: kiểm tra, cất vào R2, dấu giữ nguyên nền, chép vào Thư viện; trang tải lên |
 | `src/Catalog/Decor/NineSet.php`, `PhotoRole.php` | Bộ 9 Ảnh: ảnh nào làm việc gì; mỗi ảnh chụp là loại gì (0.36.0) |
 | `src/Catalog/Decor/StyleWatch.php`, `src/Admin/Pages/DecorWatch.php` | Theo dõi mẫu: quét, đếm, bảng từng sản phẩm, bảng bảy bước khi có ảnh mới (0.38.0) |
-| `src/Admin/Pages/DecorCovers.php`, `assets/frames/bia/` | Mười ba bộ ảnh bìa gian hàng làm sẵn (0.38.0, 0.40.0), cỡ tệp và yêu cầu của từng chỗ trên Shopee (0.39.0) |
+| `src/Admin/Pages/DecorCovers.php`, `assets/frames/bia/` | 22 bộ ảnh bìa gian hàng làm sẵn, mỗi chỗ ba ảnh (0.38.0, 0.40.0, 0.43.0), cỡ tệp và yêu cầu của từng chỗ trên Shopee (0.39.0) |
+| `src/Catalog/Decor/CoverPack.php` | Ghép cả bộ ảnh bìa thành một tệp zip: 18 ảnh JPG và một tệp ghi chú (0.43.0) |
 | `src/Catalog/Decor/PhotoNeeds.php`, `src/Admin/Pages/DecorNeeds.php`, `src/Admin/NeedActions.php` | Bổ sung ảnh: thiếu ảnh nào, đọc tên tệp, kiểm ảnh, trang và các nút (0.40.0) |
 | `src/Catalog/Decor/StoreFiles.php`, `Originals.php`, `src/Admin/Pages/StoresSettings.php`, `src/Admin/StoreActions.php` | Mọi tệp trong các kho R2: đếm, kiểm kê, chuyển kho, bản gốc; tab Kho ảnh R2 ở Cài đặt (0.40.0) |
 | `src/Ai/PhotoReader.php` | Nhờ AI xem ảnh, thử trước xem model có thấy ảnh không |
@@ -216,6 +217,9 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T58 | Đổi ảnh riêng website xong thì bài Shopee "Phải xem riêng" vẫn giữ nguyên chốt (0.41.2) | Claude Code | ✅ PR #73 | Thấy ở 51713596207, 51313538626, 52713595728 lúc website đang đổi ảnh hàng loạt. `ContentSyncTest`, `tests/smoke/decor.php` |
 | T57 | Thay ảnh sáu bài mặt dây trên Shopee để bỏ tấm "Độ dài dây": 47813341874, 40682354426, 55213528319, 51663537608, 57513540992, 45716406951 | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:12 | Xem từng ảnh Shopee trả về: không còn tấm độ dài dây, mỗi bài đủ chín tấm |
 | T59 | Trang Cập nhật mẫu ghi rõ tấm nào sẽ bỏ, và báo cả bài chỉ thừa một tấm chứ không có tấm mới (0.42.0) | Claude Code | ✅ PR #74 | `StyleWatchTest` |
+| T60 | Dây chuyền ngọc trai xuyên tâm trong ảnh bìa: đúng màu bạc hồng, đúng tên (0.43.0, nhánh `feat/0.43.0-anh-bia`) | Claude Code | ✅ | So màu với ảnh chụp nền trắng 2127; xem trên năm màu nền |
+| T61 | Ba ảnh cho mỗi chỗ ở mọi bộ, bốn bộ phẳng và năm bộ cảnh đổi màu (0.43.0) | Claude Code | ✅ | `bia3d/soi.py` đạt cả 144 ảnh phẳng, xem mắt đủ 264 ảnh, `StyleWatchTest` |
+| T62 | Tải cả bộ một tệp zip, lời riêng cho từng ảnh (0.43.0) | Claude Code | ✅ | Ghép thử zip của cả 22 bộ: đúng cỡ, dưới mức nặng của Shopee; `StyleWatchTest`, `tests/smoke/decor.php` |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -263,6 +267,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-26 | Đồng ý bỏ tấm ảnh nhầm khỏi bộ của #1539, rồi đổi 14 bài Shopee và 33 sản phẩm website sang Bộ 9 Ảnh. Thay cho dòng "chưa quyết" ở trên. 10 bài "Phải xem riêng" để riêng | Chủ shop |
 | 2026-12-26 | Đồng ý gộp PR #73, phát hành 0.41.2, kiểm tra các chỗ còn dang dở và bám sát | Chủ shop |
 | 2026-12-26 | 12 tên đề xuất: ghi chú lại, chủ shop đọc kỹ rồi quyết sau, chưa đổi tên nào | Chủ shop |
+| 2026-12-26 | Dây chuyền ngọc trai xuyên tâm là "Bạc hồng", không phải "Vàng kim". Mỗi bộ ảnh bìa ít nhất ba ảnh cho từng chỗ, phối nhiều loại trang sức. Thêm bốn bộ kiểu phẳng và năm bộ cảnh theo dịp là bản đổi màu của bộ đã có. Có tệp zip tải hết một bộ. Kiểm tra cỡ theo Shopee, rồi gộp và phát hành 0.43.0 luôn | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -508,10 +513,12 @@ Từ 0.41.0 bản `the` không còn GRA, xem mục 21.
 | Chỗ | Cỡ (px) | Nặng nhất | Số ảnh |
 |---|---|---|---|
 | Ảnh bìa | 1200×518 | 2 MB | 1, máy tính và điện thoại dùng cùng cỡ |
-| Banner quay vòng | 2:1, 16:9, 1:1 hoặc tùy chỉnh, mỗi cạnh tới 2000 | 2 MB | 1–6, mỗi ảnh một đường dẫn |
+| Banner quay vòng | 2:1, 16:9, 1:1 hoặc tùy chỉnh, mỗi cạnh tới 2000 | 2 MB | 1–6 mỗi khối, mỗi ảnh một đường dẫn |
 | Banner 1 hình ảnh, Banner tổng hợp | Ngang 1200, cao 100–4800 | 2 MB | 1; banner tổng hợp gắn tới 10 đường dẫn |
 | Banner nhiều hình ảnh | Nên dùng 600×600 | 2 MB | 2–4 |
 | Tab Sản phẩm | 720×1108 | 300 KB | 2, ở vị trí 6 và 11 |
+
+Mỗi loại banner đặt được tới 10 khối trên một trang (Video 3, Banner quay vòng & Văn bản 1). Đọc lại trong Trang Trí Shop ngày 2026-12-26: các cỡ trên không đổi.
 
 **Shopee che phần nào của ảnh bìa** (phần trăm tính từ góc trên bên trái)
 
@@ -642,3 +649,36 @@ Hai ảnh gần như giống hệt nhau thì chỉ dùng một. Vẫn thiếu th
 **Đọc lại sau khi ghi (0.41.1)**
 
 - Ngay sau khi nhận ảnh mới, Shopee có thể trả bộ cũ ở lần đọc này và bộ mới ở lần đọc kế. Trước đây `SyncWriter::finish()` đọc hai lần: một lần để cất, một lần để đối chiếu, nên có lúc cất bản cũ mà vẫn báo xong. Nay chỉ đọc một lần, đối chiếu và cất cùng một bản (`ProductSync::store()`).
+
+## 22. Ba ảnh mỗi chỗ, 22 bộ ảnh bìa, tải cả bộ (0.43.0)
+
+**Các bộ**
+
+| Bộ gốc | Bản đổi màu | Kiểu |
+|---|---|---|
+| Khoảnh Khắc Lụa `lua` | Lụa Biển Xanh `bien` | Cảnh |
+| Ngọc Trai `ngoc` | Ngọc Trai Đêm `da` | Cảnh |
+| Xuân Phú Quý `tet` | Xuân Phú Quý Vàng `mai` | Cảnh |
+| Ngày Của Nàng `hong` | Ngày Của Nàng Tím `oai` | Cảnh |
+| Đêm Lễ Hội `dem` | Đêm Lễ Hội Xanh Thẳm `khuya` | Cảnh |
+| Than Chì `than` | Xanh Chàm `cham` | Phẳng |
+| Men Sứ `su` | Men Lam `lam` | Phẳng |
+| Phấn Ngọc `phan` | Sữa Ngọc `kem` | Phẳng |
+| Vang Đỏ `vang` | Tím Mận `tim` | Phẳng |
+
+Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi màu.
+
+**Dữ liệu**
+
+- `frames.json`, mỗi bộ: `banner` và `kinds` là ảnh thứ nhất, `more` là ảnh thứ hai và thứ ba. `Frames::shots()` gom lại, đếm từ 1.
+- Lời lưu theo `Frames::cover_key()`: ảnh thứ nhất giữ khóa cũ `bia-<bộ>`, nên lời đã sửa ở bản trước không mất. Hai ảnh sau là `bia-<bộ>-2`, `bia-<bộ>-3`.
+- Tệp ảnh: `assets/frames/bia/<bộ>[-2|-3]-<wide|square|shop|card>.webp`, thêm bản nhỏ `-s` cho trang quản trị.
+
+**Tải về**
+
+- Một ảnh: `opalina-<bộ>-<chỗ>-<số ảnh>-<rộng>x<cao>.jpg`.
+- Cả bộ: `CoverPack::build()` vẽ mỗi ảnh một lần rồi thu về từng cỡ trong `DecorCovers::PLACES`. 18 ảnh trong bốn thư mục `banner-ngang`, `banner-vuong`, `anh-bia`, `tab-san-pham`, kèm `doc-truoc.txt`. Trên máy phát triển mất khoảng hai giây một bộ, tệp nặng 3–6 MB. Không cất sẵn tệp zip, vì lời có thể đã sửa.
+
+**Bạc hồng**
+
+Ảnh chụp 2124, 2125, 2126 của dây chuyền xuyên tâm bạc hồng (#1540) bị đèn vàng nên dây trông như vàng kim. `bia3d/hong.py` nắn màu theo ảnh 2127 chụp nền trắng: chỉ đổi màu dây và viên ngọc, không đổi hình. Ba ảnh gốc trên website và Shopee giữ nguyên.

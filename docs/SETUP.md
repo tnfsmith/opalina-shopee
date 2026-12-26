@@ -683,19 +683,21 @@ Mỗi ảnh dùng một lượt AI của gói Canva Pro. Xem còn bao nhiêu lư
 
 **Ảnh bìa gian hàng:** Shopee chưa cho phần mềm ghi ảnh bìa và banner. Tạo ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh bìa gian hàng**, tải về, rồi đưa lên trang Trang trí shop (có sẵn liên kết).
 
-Có mười ba bộ làm sẵn: tám bộ kiểu phẳng, tinh giản (từ 0.40.0) dùng quanh năm, và năm bộ dựng cảnh theo dịp. Trang mở sẵn bộ hợp với tháng hiện tại, có nhãn **Hợp lúc này**. Bộ kiểu phẳng có thêm ô **Nhãn món** để sửa chữ dưới từng món hàng. Từ 0.39.0 mỗi tệp tải về đúng cỡ và đủ nhẹ cho một chỗ trên Shopee:
+Có 22 bộ làm sẵn (từ 0.43.0): 12 bộ kiểu phẳng, tinh giản dùng quanh năm, và 10 bộ dựng cảnh theo dịp. Mỗi kiểu cảnh có hai màu, ví dụ Tết có **Xuân Phú Quý** nền đỏ và **Xuân Phú Quý Vàng**. Mỗi bộ có **ba ảnh khác nhau cho từng chỗ**, bày nhiều loại trang sức. Trang mở sẵn bộ hợp với tháng hiện tại, có nhãn **Hợp lúc này**. Mỗi tệp tải về đúng cỡ và đủ nhẹ cho một chỗ trên Shopee:
 
 | Chỗ trong Trang trí shop | Shopee nhận | Tải tệp |
 |---|---|---|
 | Ảnh bìa | 1200×518, tới 2 MB, máy tính và điện thoại cùng cỡ | Ảnh bìa 1200×518 |
-| Banner quay vòng | 2:1, 16:9, 1:1 hoặc tùy chỉnh, mỗi cạnh tới 2000, tới 2 MB, 1–6 ảnh | Banner ngang 2000×1000 hoặc Banner vuông 2000×2000 |
+| Banner quay vòng | 2:1, 16:9, 1:1 hoặc tùy chỉnh, mỗi cạnh tới 2000, tới 2 MB, 1–6 ảnh mỗi khối | Banner ngang 2000×1000 hoặc Banner vuông 2000×2000 |
 | Banner 1 hình ảnh, Banner tổng hợp | Ngang 1200, cao 100–4800, tới 2 MB | Banner ngang 1200×600 |
 | Banner nhiều hình ảnh | 2–4 ảnh, nên dùng 600×600, tới 2 MB | Banner vuông 600×600 |
 | Tab Sản phẩm | 720×1108, tới 300 KB, 2 ảnh | Banner tab Sản phẩm 720×1108 |
 
-1. Chọn bộ. Sửa lời nếu muốn, xem lại, bấm nút tải của chỗ cần dùng. Ảnh bìa không có chữ, vì Shopee đặt tên shop, ô tìm kiếm và nút bấm lên trên; trang có sẵn hình cho thấy khách sẽ nhìn thấy gì.
+Mỗi loại banner đặt được tới mười khối trên một trang (đọc trong Trang trí shop ngày 2026-12-26).
+
+1. Chọn bộ. Bấm **Tải cả bộ (.zip)** để lấy một lần đủ 18 tệp, hoặc bấm nút tải dưới từng ảnh. Muốn đổi chữ thì sửa ở phần **Sửa lời trên ảnh** trước khi tải: mỗi ảnh có lời riêng, bộ kiểu phẳng có thêm ô **Nhãn món**. Ảnh bìa không có chữ, vì Shopee đặt tên shop, ô tìm kiếm và nút bấm lên trên; trang có sẵn hình cho thấy khách sẽ nhìn thấy gì.
 2. Mở Trang trí shop → thẻ **Trang chủ**. Có hai bản riêng: **Phiên bản di động** và **Phiên bản máy tính**. Sửa cả hai.
-3. Banner quay vòng: chọn tỷ lệ trước rồi mới tải ảnh, các ảnh cùng một tỷ lệ, mỗi ảnh gắn một đường dẫn.
+3. Banner quay vòng: chọn tỷ lệ trước rồi mới tải ảnh, các ảnh cùng một tỷ lệ, mỗi ảnh gắn một đường dẫn. Đưa đủ ba ảnh của một bộ, hoặc ghép hai bộ cho đủ sáu ảnh.
 4. Bấm **Lưu** mới chỉ là bản nháp. Bấm **Áp dụng** thì khách mới thấy.
 
 Muốn tự ghép với một sản phẩm thì bấm **Tự làm với một sản phẩm** ở đầu phần này.

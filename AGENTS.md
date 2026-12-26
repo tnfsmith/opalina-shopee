@@ -40,6 +40,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.41.1: ảnh ghi phí phiếu DOJILAB do khách trả, danh sách trong plugin đúng ngay sau khi đổi ảnh | Đã gộp, PR #72 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
 | 0.41.2: bài Shopee chỉ bán mặt dây không có tấm độ dài dây, bỏ dấu một ảnh thì website cũng thôi dùng | Đã gộp, PR #73 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Bộ 9 Ảnh đã đủ 38 trên 38 sản phẩm website và 18 bài Shopee; 10 bài Shopee còn lại "Phải xem riêng" vì SKU | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
 | 0.42.0: gõ SKU cho phân loại chỉ có trên Shopee và SKU sản phẩm, trang Cập nhật mẫu hiện tấm sẽ bỏ | Đã gộp, PR #74 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Đủ 192 trên 192 SKU phân loại và 32 SKU sản phẩm trên Shopee đúng chuẩn | [`docs/SKU.md`](docs/SKU.md) mục 3 |
+| 0.43.0: ba ảnh cho mỗi chỗ, 22 bộ ảnh bìa, tải cả bộ một tệp zip, dây xuyên tâm đúng màu bạc hồng | `feat/0.43.0-anh-bia` | Chủ shop đã đồng ý gộp và phát hành ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 22 |
 
 Bản mới nhất đã phát hành: 0.42.0.
 

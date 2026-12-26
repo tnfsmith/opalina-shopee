@@ -33,7 +33,7 @@ Cập nhật: 2026-12-26. SKU là mã duy nhất nối một món trên Shopee v
 Chủ shop yêu cầu sửa và bổ sung mọi SKU sai, thiếu trên hai sàn. Shopee có 192 phân loại trong 32 bài: 172 phân loại phải sửa, trong đó 53 đang trống. Đã so từng dòng với ảnh, giá và tên.
 
 - **Xong lúc 20:52: đủ 192 trên 192 SKU phân loại và 32 trên 32 SKU sản phẩm.** 177 phân loại ghi bằng 0.41.2; 15 phân loại và 16 SKU sản phẩm trong hai bảng dưới ghi bằng 0.42.0. Giá, tồn, tên, trạng thái của cả 192 phân loại không đổi (so trước và sau). Đã đối chiếu SKU sản phẩm trên Kênh Người Bán.
-- Website: 38 sản phẩm đều đúng SKU. Chỉ có một dòng biến thể rỗng #2310 của #1535 (không giá, khách không thấy), không đặt SKU; chờ chủ shop cho xóa.
+- Website: 38 sản phẩm đều đúng SKU. Dòng biến thể rỗng #2310 của #1535 chủ shop đã tự xóa ngày 2026-12-26.
 - Số bài Shopee ghép được với website tăng từ 28 lên 31. "Phải xem riêng" ở trang Trang trí còn 9 bài. Bốn bài vừa hết vướng (55263313534, 52713595728, 50263321906, 50213280233) đã sang Bộ 9 Ảnh cùng ngày, theo lời duyệt đổi hết trước đó.
 
 **Phân loại website không bán, đã gõ tay:**

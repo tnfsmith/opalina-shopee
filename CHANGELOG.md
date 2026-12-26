@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.43.0] – beta
+
+### Added
+
+- **Mỗi bộ ảnh bìa có ba ảnh khác nhau cho từng chỗ.** Banner ngang, banner vuông, ảnh bìa và banner tab Sản phẩm đều có ảnh 1, 2, 3, bày nhiều loại trang sức khác nhau: nhẫn, mặt dây, bông tai, dây chuyền, lắc tay. Trước đây mỗi chỗ chỉ có một ảnh. Mỗi ảnh có lời riêng, sửa và lưu riêng.
+- **Chín bộ ảnh bìa mới, là bản đổi màu của bộ đã có.** Kiểu phẳng: Xanh Chàm, Men Lam, Sữa Ngọc, Tím Mận. Cảnh dựng theo dịp: Lụa Biển Xanh, Ngọc Trai Đêm, Xuân Phú Quý Vàng, Ngày Của Nàng Tím, Đêm Lễ Hội Xanh Thẳm. Tổng cộng 22 bộ, 264 ảnh. Bộ đổi màu đứng ngay sau bộ gốc của nó.
+- **Nút Tải cả bộ (.zip).** Một tệp gồm 18 ảnh JPG đúng cỡ và đủ nhẹ cho Shopee, xếp sẵn theo từng chỗ, kèm tệp ghi chú ảnh nào đưa vào đâu. Lời đã sửa cũng có trong tệp.
+
+### Changed
+
+- Trang **Ảnh bìa gian hàng** chia lại: chọn bộ, xem và tải về, sửa lời, đưa lên Shopee. Tệp tải về có tên bộ, chỗ dùng, số ảnh và cỡ.
+- Phần Shopee nhận ảnh thế nào ghi thêm: mỗi loại banner đặt được tới mười khối trên một trang, một khối Banner quay vòng chứa tới sáu ảnh.
+- Tháng 6 và tháng 7 gợi ý bộ Lụa Biển Xanh.
+
+### Fixed
+
+- **Bộ Phấn Ngọc: dây chuyền ngọc trai xuyên tâm là bạc hồng, không phải vàng kim.** Màu dây đã nắn theo ảnh chụp nền trắng của chính món đó, nhãn và phần giới thiệu ghi "Bạc hồng". Bộ Ngọc Trai và bộ Ô Màu cũng dùng món này nên đã làm lại.
+
 ## [0.42.0] – beta
 
 ### Added
