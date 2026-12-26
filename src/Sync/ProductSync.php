@@ -138,17 +138,28 @@ final class ProductSync {
 	public function process( array $item_ids ): int {
 		$saved = 0;
 		foreach ( array_chunk( array_values( array_unique( array_map( 'intval', $item_ids ) ) ), 50 ) as $chunk ) {
-			$bases  = $this->ctx->api->item_base_info( $chunk );
-			$extras = $this->extras( $chunk );
-			foreach ( $bases as $base ) {
-				$item_id = (int) ( $base['item_id'] ?? 0 );
-				$models  = ! empty( $base['has_model'] ) && $item_id > 0 ? $this->ctx->api->model_list( $item_id ) : null;
-				try {
-					$this->ctx->products->save_item( $base, null === $extras ? null : ( $extras[ $item_id ] ?? [] ), $models, $this->ctx->shop_id );
-					++$saved;
-				} catch ( SyncException $e ) {
-					$this->ctx->log->warning( 'products', 'Sản phẩm ' . $item_id . ': ' . $e->getMessage() );
-				}
+			$saved += $this->store( $this->ctx->api->item_base_info( $chunk ) );
+		}
+		return $saved;
+	}
+
+	/**
+	 * Fetch the rest of products whose base info was just read, and store them. Right after a change Shopee may answer one
+	 * call with the new product and the next with the old one: whoever has seen the new one stores that very answer.
+	 *
+	 * @param array<int,array<string,mixed>> $bases Up to 50 of ShopApi::item_base_info().
+	 */
+	public function store( array $bases ): int {
+		$saved  = 0;
+		$extras = $bases ? $this->extras( array_map( 'intval', array_column( $bases, 'item_id' ) ) ) : null;
+		foreach ( $bases as $base ) {
+			$item_id = (int) ( $base['item_id'] ?? 0 );
+			$models  = ! empty( $base['has_model'] ) && $item_id > 0 ? $this->ctx->api->model_list( $item_id ) : null;
+			try {
+				$this->ctx->products->save_item( $base, null === $extras ? null : ( $extras[ $item_id ] ?? [] ), $models, $this->ctx->shop_id );
+				++$saved;
+			} catch ( SyncException $e ) {
+				$this->ctx->log->warning( 'products', 'Sản phẩm ' . $item_id . ': ' . $e->getMessage() );
 			}
 		}
 		return $saved;

@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.41.1] – chờ phát hành
+
+### Changed
+
+- **Ảnh của đá quý và ngọc trai ghi rõ phiếu kiểm định DOJILAB do khách trả phí.** Câu này có ở tấm bảo hành và tấm gói quà của Bộ 9 Ảnh. Ảnh của Moissanite giữ nguyên, không phải đổi lại.
+- Lời dặn AI viết bài nói thêm khách trả phí làm phiếu. Tên bài Shopee do AI soạn cho đá quý và ngọc trai không ghi "Kèm kiểm định" nữa.
+
+### Fixed
+
+- **Đổi ảnh xong mà danh sách trong plugin vẫn hiện bộ ảnh cũ.** Ngay sau khi ghi, Shopee có lúc còn trả bộ ảnh cũ, và plugin cất nhầm bản đó tới lần đồng bộ sau. Nay plugin cất đúng bản nó vừa đối chiếu. Ảnh trên Shopee không bị ảnh hưởng.
+
+### Ghi chú
+
+- Ảnh đang đăng trên hai sàn không tự đổi. Bài đá quý, ngọc trai đã dùng Bộ 9 Ảnh nằm chờ ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Cập nhật mẫu**. Kho R2 tự ghép lại hai tấm này ở lần cất sau.
+
 ## [0.41.0] – beta
 
 ### Added
