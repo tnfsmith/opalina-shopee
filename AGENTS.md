@@ -39,9 +39,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.41.0: trang Cập nhật mẫu, GRA chỉ cho Moissanite, phiếu DOJILAB theo yêu cầu cho đá quý và ngọc trai | Đã gộp, PR #71 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Sáu sản phẩm đang dùng ảnh cũ đã cập nhật; mặt dây Garnet 47813341874 đã sang Bộ 9 Ảnh trên Shopee | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
 | 0.41.1: ảnh ghi phí phiếu DOJILAB do khách trả, danh sách trong plugin đúng ngay sau khi đổi ảnh | Đã gộp, PR #72 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
 | 0.41.2: bài Shopee chỉ bán mặt dây không có tấm độ dài dây, bỏ dấu một ảnh thì website cũng thôi dùng | Đã gộp, PR #73 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Bộ 9 Ảnh đã đủ 38 trên 38 sản phẩm website và 18 bài Shopee; 10 bài Shopee còn lại "Phải xem riêng" vì SKU | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
-| 0.42.0: gõ SKU cho phân loại chỉ có trên Shopee và SKU sản phẩm, trang Cập nhật mẫu hiện tấm sẽ bỏ | `feat/0.42.0-go-sku` | Chờ chủ shop duyệt. Đã sửa 177 trên 192 SKU phân loại trên Shopee; 15 SKU phân loại và 16 SKU sản phẩm còn lại chờ bản này | [`docs/SKU.md`](docs/SKU.md) mục 3 |
+| 0.42.0: gõ SKU cho phân loại chỉ có trên Shopee và SKU sản phẩm, trang Cập nhật mẫu hiện tấm sẽ bỏ | Đã gộp, PR #74 | Đã phát hành ngày 2026-12-26. Đã sửa 177 trên 192 SKU phân loại trên Shopee; 15 SKU phân loại và 16 SKU sản phẩm còn lại chờ bản này | [`docs/SKU.md`](docs/SKU.md) mục 3 |
 
-Bản mới nhất đã phát hành: 0.41.2.
+Bản mới nhất đã phát hành: 0.42.0.
 
 ## 3. Luật không được phá
 

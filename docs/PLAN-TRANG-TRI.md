@@ -215,7 +215,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T56 | Bài Shopee chỉ bán mặt dây không có tấm "Độ dài dây" (0.41.2) | Claude Code | ✅ PR #73 | `NineSetTest`, `tests/smoke/decor.php` |
 | T58 | Đổi ảnh riêng website xong thì bài Shopee "Phải xem riêng" vẫn giữ nguyên chốt (0.41.2) | Claude Code | ✅ PR #73 | Thấy ở 51713596207, 51313538626, 52713595728 lúc website đang đổi ảnh hàng loạt. `ContentSyncTest`, `tests/smoke/decor.php` |
 | T57 | Thay ảnh sáu bài mặt dây trên Shopee để bỏ tấm "Độ dài dây": 47813341874, 40682354426, 55213528319, 51663537608, 57513540992, 45716406951 | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:12 | Xem từng ảnh Shopee trả về: không còn tấm độ dài dây, mỗi bài đủ chín tấm |
-| T59 | Trang Cập nhật mẫu ghi rõ tấm nào sẽ bỏ, và báo cả bài chỉ thừa một tấm chứ không có tấm mới (0.42.0, nhánh `feat/0.42.0-go-sku`) | Claude Code | 🔵 chờ gộp | `StyleWatchTest` |
+| T59 | Trang Cập nhật mẫu ghi rõ tấm nào sẽ bỏ, và báo cả bài chỉ thừa một tấm chứ không có tấm mới (0.42.0) | Claude Code | ✅ PR #74 | `StyleWatchTest` |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
