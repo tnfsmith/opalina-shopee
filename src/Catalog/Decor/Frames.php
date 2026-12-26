@@ -167,7 +167,8 @@ final class Frames {
 
 	/**
 	 * @param string $line One of DecorConfig::LINES: some pictures are drawn differently for each, such as with a certificate.
-	 * @return array{w:int,h:int,photos:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,icons:array<int,array<string,mixed>>}|null
+	 * @return array{w:int,h:int,photos:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,icons:array<int,array<string,mixed>>,at?:int,note?:string}|null
+	 *         at = when it was drawn again, note = what is different since, for the owner.
 	 */
 	public function kind( string $style, string $kind, string $line = '' ): ?array {
 		$frame = $this->styles[ $style ]['kinds'][ $kind ] ?? null;
@@ -176,10 +177,12 @@ final class Frames {
 
 	/**
 	 * Changes when the drawing does, so that pictures made with the old one are not taken for the new one. A kind drawn again
-	 * alone has a number of its own: the others stay as they are.
+	 * alone has a number of its own, and so has its drawing for one line of products: the others stay as they are.
+	 *
+	 * @param string $line As in kind().
 	 */
-	public function version( string $style, string $kind = '' ): string {
-		$own = (string) ( $this->styles[ $style ]['kinds'][ $kind ]['v'] ?? '' );
+	public function version( string $style, string $kind = '', string $line = '' ): string {
+		$own = (string) ( ( (array) $this->kind( $style, $kind, $line ) )['v'] ?? '' );
 		return isset( $this->styles[ $style ]['own'] ) ? 'f' . $this->styles[ $style ]['own'] : 'v' . self::file()['v'] . ( '' !== $own ? '.' . $own : '' );
 	}
 
@@ -187,8 +190,10 @@ final class Frames {
 	public static function drawn(): string {
 		$out = 'v' . self::file()['v'];
 		foreach ( self::file()['styles'] as $id => $style ) {
-			foreach ( array_column( $style['kinds'], 'v' ) as $own ) {
-				$out .= ' ' . $id . $own;
+			foreach ( $style['kinds'] as $kind ) {
+				foreach ( array_column( array_merge( [ $kind ], array_values( $kind['for'] ?? [] ) ), 'v' ) as $own ) {
+					$out .= ' ' . $id . $own;
+				}
 			}
 		}
 		return $out;

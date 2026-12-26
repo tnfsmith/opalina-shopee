@@ -562,6 +562,22 @@ Lần đầu nên đổi thử một sản phẩm bán chậm, mở trên Shopee
 
 Plugin quét mỗi ngày và khoảng 10 phút sau khi có sản phẩm được lưu trên website. Nó chỉ đếm và báo. Ảnh đang đăng chỉ đổi khi có người bấm. Muốn thôi theo dõi một sàn thì chọn **Không theo dõi** rồi lưu.
 
+**Cập nhật mẫu (từ 0.41.0)**
+
+Mẫu trong Kho mẫu có lúc được vẽ lại. Ảnh đã đăng vẫn là bản cũ cho tới khi có người cập nhật.
+
+1. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Cập nhật mẫu**. Số trong ngoặc là số bài còn đăng bản cũ.
+2. Xem từng cặp: bên trái là tấm đang đăng, bên phải là tấm mới. Dưới mỗi cặp ghi vì sao phải thay.
+3. Bấm **Cập nhật** ở từng bài, hoặc **Cập nhật cả N sản phẩm**. Ô **Ghi vào** cho chọn chỉ Shopee, chỉ website, hoặc cả hai.
+
+| Ghi dưới ảnh | Nghĩa là |
+|---|---|
+| Mẫu được vẽ lại | Thiết kế của tấm này đã đổi từ lần đăng trước |
+| Ảnh gốc, tên hoặc lời cam kết đã đổi | Thiết kế vẫn thế, nhưng nội dung trong ảnh đã khác |
+| Tấm mới của mẫu, bài chưa có | Vừa có thêm ảnh gốc hoặc mẫu có thêm tấm |
+
+Chỉ các tấm này được thay. Bấm nhầm thì mở **Lần đổi gần nhất**, bấm **Khôi phục như trước lần ghi này**. Khác với **Theo dõi mẫu** ở chỗ: Theo dõi mẫu nhắc bài nào chưa dùng mẫu đã chọn, còn Cập nhật mẫu nhắc bài nào dùng mẫu rồi mà còn bản vẽ cũ.
+
 Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba góc, các ảnh chi tiết, cuối cùng là một ảnh thật không khung (Shopee yêu cầu). Ảnh cũ chỉ có trên Shopee được giữ ở phía sau nếu còn chỗ (riêng Bộ 9 Ảnh có ô **Khi chưa đủ 9 ảnh**, xem dưới). Muốn bài chỉ còn khung mới thì ở ô **Ảnh cũ chỉ có trên Shopee** chọn **Bỏ khỏi bài** (từ 0.32.0); nút đưa về ảnh trước khi trang trí vẫn trả lại đủ.
 
 | Muốn | Bấm |
@@ -574,7 +590,7 @@ Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba g
 
 **Phải xem riêng** nghĩa là plugin không tự đổi cùng các sản phẩm khác: SKU có thể ghép nhầm, một bài Shopee bán nhiều sản phẩm website, ảnh website quá nhỏ, hoặc bài đang dùng ảnh dọc 3:4. Bấm **Chỉnh ảnh**, chọn ảnh rồi lưu thì đổi được.
 
-**Lời cam kết** lấy theo loại đá trong tên sản phẩm và chỉ viết điều mà tên hoặc bài có nói. Sửa ở phần **Kho mẫu**. Đặt sẵn: Moissanite ghi "kiểm định GRA", đá quý thiên nhiên ghi "Kiểm định GRA theo yêu cầu".
+**Lời cam kết** lấy theo loại đá trong tên sản phẩm và chỉ viết điều mà tên hoặc bài có nói. Sửa ở phần **Kho mẫu**. Đặt sẵn: Moissanite ghi "kiểm định GRA", đá quý thiên nhiên ghi "Kiểm định theo yêu cầu" (phiếu DOJILAB, từ 0.41.0). Chọn nhầm cam kết của dòng khác thì trang ghi **Xem lại cam kết**.
 
 **Mẫu Nền Trắng (từ 0.34.0):** trang trắng, logo phía trên, món hàng to và rõ, chữ đen. Đẹp nhất khi sản phẩm có ảnh chụp nền trắng hoặc ảnh đã tách nền:
 
@@ -632,13 +648,15 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 
 Ảnh gói quà vẽ sẵn, giống nhau ở mọi sản phẩm. Sản phẩm có ảnh chụp trong hộp thì chọn loại ảnh **Trong hộp, gói quà** cho ảnh đó: nó thành một ảnh riêng, đứng sau ảnh gói quà khi còn chỗ (từ 0.37.0).
 
-**GRA trong ảnh gói quà và ảnh bảo hành (từ 0.38.0)** theo dòng hàng, lấy từ thuộc tính và tên sản phẩm:
+**Giấy kiểm định trong ảnh gói quà và ảnh bảo hành (từ 0.41.0)** theo dòng hàng, lấy từ thuộc tính và tên sản phẩm:
 
 | Dòng hàng | Trong ảnh | Lời ghi |
 |---|---|---|
-| Moissanite | Giấy kiểm định và thẻ GRA | Có sẵn trong mỗi hộp |
-| Đá quý, ngọc trai | Thẻ GRA | Theo yêu cầu |
-| Món khác | Không có GRA | Không nhắc |
+| Moissanite trắng, xanh | Giấy kiểm định và thẻ GRA | Có sẵn, nằm trong hộp khi giao |
+| Đá quý, ngọc trai | Phiếu kiểm định DOJILAB, ở tấm bảo hành | Theo yêu cầu, nhắn shop trước khi đặt |
+| Bạc trơn | Không có giấy kiểm định | Không nhắc |
+
+Tấm bảo hành có hai ô so sánh GRA với phiếu DOJILAB, để khách biết món mình xem đi với giấy nào.
 
 **Ảnh cận cảnh (từ 0.38.0)** luôn thấy trọn món hàng ở giữa ảnh, đôi bông tai đủ hai chiếc. Ảnh không phóng to được mà không mất một phần thì bỏ qua, và trang **Chỉnh ảnh** nói rõ lý do. Có bản mới cần AI xem lại ảnh thì: bật **Tự xử lý ảnh mới** là tự chạy ngay sau khi cập nhật (từ 0.39.0), không thì bấm **Nhờ AI xem ảnh chưa nhận**. Trong lúc đó sản phẩm ghi **Chờ AI xem ảnh** và nút đổi tất cả chừa lại.
 

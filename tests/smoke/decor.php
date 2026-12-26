@@ -20,12 +20,14 @@ use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\Originals;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoNeeds;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Catalog\Decor\Redrawn;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
+use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Sync\ProductSync;
@@ -934,7 +936,7 @@ $state = static function ( int $id, string $side ) use ( $plugin ): string {
 	return StyleWatch::board( $rows, $rows->every(), $rows->config->goals() )[ $id ][ $side ]['state'] ?? '';
 };
 opl_smoke_has( 'Bắt đầu theo dõi', opl_smoke_page( $page, $watch ), 'Chưa chọn mẫu thì mời chọn' );
-opl_smoke_is( [ false, 0 ], [ StyleWatch::on(), StyleWatch::open() ], 'Chưa chọn thì không đếm gì' );
+opl_smoke_is( [ false, array_sum( StyleWatch::late() ) ], [ StyleWatch::on(), StyleWatch::open() ], 'Chưa chọn thì chỉ đếm bài đăng ảnh theo bản vẽ cũ' );
 $fake->writes = [];
 opl_smoke_post( 'decor_goals', [ 'goals' => [ 'shopee' => 'chin', 'woo' => 'chin', 'khac' => 'chin' ] ] );
 opl_smoke_has( 'Đã lưu mẫu đang theo', opl_smoke_notice(), 'Chọn mẫu cho hai bên' );
@@ -963,7 +965,80 @@ do_action( Scheduler::H_PHOTOS );
 opl_smoke_is( [ StyleWatch::OLD, $open ], [ $state( $ring9, 'woo' ), StyleWatch::open() ], 'Thêm ảnh mới thì báo cần cập nhật' );
 opl_smoke_post( 'decor_goals', [ 'goals' => [ 'shopee' => '', 'woo' => 'mau-la' ] ] );
 opl_smoke_has( 'Đã dừng theo dõi', opl_smoke_notice(), 'Bỏ chọn thì dừng' );
-opl_smoke_is( [ false, 0 ], [ StyleWatch::on(), StyleWatch::open() ], 'Dừng rồi thì menu không báo nữa' );
+opl_smoke_is( [ false, array_sum( StyleWatch::late() ) ], [ StyleWatch::on(), StyleWatch::open() ], 'Dừng rồi thì menu chỉ còn báo bài đăng ảnh cũ' );
+
+/* Cập nhật mẫu: mẫu được vẽ lại thì tìm ra bài còn đăng bản cũ, cho xem trước, bấm mới thay và chỉ thay tấm đã đổi. */
+
+$renew = [ 'view' => 'decor', 'part' => 'renew' ];
+$board = static function () use ( $plugin ): array {
+	$rows = new DecorRows( 1, $plugin->settings() );
+	return Redrawn::board( $rows, $rows->every() );
+};
+$aged  = static function ( string $column, array $ids ): void {
+	global $wpdb;
+	foreach ( $ids as $id ) {
+		$wpdb->update( Tables::name( 'decor' ), [ 'made_key' => md5( 'bản vẽ cũ ' . $id ), 'made_at' => 1000000000 ], [ $column => $id ] );
+	}
+};
+$kinds_of = static function ( array $made, array $kinds ): array {
+	return array_keys( array_filter( $made, static function ( array $one ) use ( $kinds ): bool { return in_array( $one['kind'], $kinds, true ); } ) );
+};
+opl_smoke_ajax( 'decor_read', 'decor_read', [ 'product' => (string) $ring9, 'photos' => (string) current( array_diff( ( new DecorRows( 1, $plugin->settings() ) )->one( $ring9 )['photos'], $album ) ) ] );
+opl_smoke_is( [ Redrawn::ADDED ], array_values( array_unique( array_column( $board()[ $ring9 ]['woo']['pictures'] ?? [], 'why' ) ) ), 'Thêm ảnh gốc thì mẫu có tấm mới mà bài chưa có' );
+opl_smoke_post( 'decor_renew', [ 'one' => (string) $ring9 ] );
+$draft = opl_smoke_decorate( $plugin, $ring9 );
+opl_smoke_is( [ DraftRepository::DONE, false ], [ $draft['state'], isset( $board()[ $ring9 ] ) ], 'Bấm Cập nhật một sản phẩm thì sản phẩm đó hết cũ ' . $draft['error'] );
+
+$had    = opl_smoke_gallery( $ring9 );
+$papers = array_values( array_intersect( $had, $kinds_of( DecorStore::made( [], $had )[1], [ 'gift', 'care' ] ) ) );
+$aged( 'attachment_id', $papers );
+$shown = opl_smoke_shows( $fake, 2004 );
+$gifts = $kinds_of( DecorStore::made( $shown, [] )[0], [ 'gift' ] );
+$aged( 'image_id', $gifts );
+$fake->writes = [];
+$about        = $board();
+$news         = static function ( array $side ): array {
+	return array_map( static function ( array $one ): string { return $one['after']['kind'] . ' ' . $one['before'] . ' ' . $one['why']; }, $side['pictures'] );
+};
+opl_smoke_is( [ [ 'gift ' . $papers[0] . ' design', 'care ' . $papers[1] . ' design' ], [ 'gift ' . $gifts[0] . ' design' ] ], [ $news( $about[ $ring9 ]['woo'] ), $news( $about[2004]['shopee'] ) ], 'Tìm đúng tấm còn theo bản vẽ cũ ở từng bên' );
+opl_smoke_page( $page, $renew );
+$late = array_sum( StyleWatch::late() );
+$html = html_entity_decode( opl_smoke_page( $page, $renew ) );
+opl_smoke_is( [ true, $late ], [ $late > 1, StyleWatch::open() ], 'Mở trang là đếm lại, menu báo cùng số đó: ' . $late );
+foreach ( [ 'Cập nhật mẫu (' . $late . ')', 'Mẫu vừa đổi gì', 'phiếu kiểm định DOJILAB theo yêu cầu', 'Mẫu được vẽ lại', 'name="one" value="' . $ring9 . '"', 'name="one" value="2004"' ] as $text ) {
+	opl_smoke_has( $text, $html, 'Trang Cập nhật mẫu có: ' . $text );
+}
+opl_smoke_has( 'đăng ảnh theo bản vẽ cũ của mẫu này', opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'library' ] ), 'Kho mẫu nói còn bao nhiêu bài dùng bản vẽ cũ' );
+opl_smoke_has( 'Bản vẽ của mẫu', opl_smoke_page( $page, [ 'view' => 'standard' ] ), 'Kiểm tra cấu hình có dòng bản vẽ của mẫu' );
+foreach ( [ 'shopee', 'woo', 'look' ] as $show ) {
+	opl_smoke_has( 'Xem trước rồi cập nhật', opl_smoke_page( $page, $renew + [ 'show' => $show, 's' => 'deco-' ] ), 'Lọc bài cũ theo ' . $show );
+}
+opl_smoke_is( [ [], $had ], [ $fake->writes, opl_smoke_gallery( $ring9 ) ], 'Chỉ mở trang thì không ghi gì lên hai sàn' );
+opl_smoke_post( 'decor_renew', [ 'go' => 'rows' ] );
+opl_smoke_has( 'Chưa đánh dấu sản phẩm nào', opl_smoke_notice(), 'Không đánh dấu thì không làm gì' );
+opl_smoke_post( 'decor_renew', [ 'go' => 'rows', 'rows' => [ '2004' ], 'to' => 'woo' ] );
+opl_smoke_has( 'bên đã chọn không có ảnh cũ', opl_smoke_notice(), 'Chọn nhầm bên thì nói rõ' );
+
+opl_smoke_post( 'decor_renew', [ 'go' => 'all', 's' => 'DECO-CHIN' ] );
+$draft = opl_smoke_decorate( $plugin, $ring9 );
+$now   = opl_smoke_gallery( $ring9 );
+opl_smoke_is( [ DraftRepository::DONE, count( $had ), array_values( array_diff( $had, $papers ) ), [] ], [ $draft['state'], count( $now ), array_values( array_intersect( $now, $had ) ), array_values( array_intersect( $now, $papers ) ) ], 'Cập nhật cả loạt chỉ thay hai tấm đã vẽ lại, các tấm khác giữ nguyên ' . $draft['error'] );
+opl_smoke_is( [ true, [] ], [ isset( $board()[2004] ), $fake->writes ], 'Bài không khớp ô tìm kiếm thì chưa đổi' );
+opl_smoke_post( 'decor_renew', [ 'go' => 'rows', 'rows' => [ '2004' ], 'to' => 'shopee' ] );
+$draft = opl_smoke_decorate( $plugin, 2004 );
+$now   = opl_smoke_shows( $fake, 2004 );
+opl_smoke_is( [ DraftRepository::DONE, count( $shown ), array_values( array_diff( $shown, $gifts ) ), false ], [ $draft['state'], count( $now ), array_values( array_intersect( $now, $shown ) ), isset( $board()[2004]['shopee'] ) ], 'Trên Shopee cũng chỉ thay đúng tấm gói quà ' . $draft['error'] );
+opl_smoke_is( $late - 2, array_sum( StyleWatch::late() ), 'Cập nhật xong thì số trên menu tự giảm' );
+
+/* Giấy kiểm định đi theo dòng hàng: ngọc trai và đá quý không bao giờ dùng ảnh có thẻ GRA. */
+
+$rows = new DecorRows( 1, $plugin->settings() );
+$line = array_column( array_column( $rows->plan( $rows->one( 2002 ), 'chin', $rows->usual( 'chin' ) )['shopee'], 'deco' ), 'for', 'kind' );
+opl_smoke_is( [ 'ngoc', 'ngoc' ], [ $line['gift'] ?? '', $line['care'] ?? '' ], 'Ngọc trai dùng ảnh có phiếu DOJILAB theo yêu cầu' );
+opl_smoke_post( 'decor_item', array_merge( $form, [ 'line' => 'da' ] ) );
+opl_smoke_has( 'Xem lại cam kết', opl_smoke_page( $page, $sheet ), 'Chọn cam kết đá quý cho Moissanite thì báo sẽ sai giấy kiểm định' );
+opl_smoke_post( 'decor_item', $form );
+opl_smoke_is( false, strpos( opl_smoke_page( $page, $sheet ), 'Xem lại cam kết' ), 'Để tự chọn theo tên thì không báo' );
 
 /* Bổ sung ảnh: tên tệp cho biết ảnh vào sản phẩm nào, trang bán không đổi. */
 

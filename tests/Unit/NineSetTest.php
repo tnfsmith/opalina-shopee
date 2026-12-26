@@ -318,4 +318,19 @@ final class NineSetTest extends TestCase {
 		$this->assertNotSame( $frames->kind( 'chin', Frames::CARE )['photos'], $frames->kind( 'chin', Frames::CARE, 'moi' )['photos'], 'Có giấy GRA thì ảnh tròn nhỏ lại.' );
 		$this->assertSame( $frames->kind( 'vong', Frames::COVER ), $frames->kind( 'vong', Frames::COVER, 'moi' ) );
 	}
+
+	public function test_a_drawing_for_one_line_has_a_number_of_its_own(): void {
+		$frames = new Frames();
+		$this->assertSame( $frames->version( 'chin', Frames::GIFT ), $frames->version( 'chin', Frames::GIFT, 'moi' ), 'Ảnh gói quà của Moissanite không đổi thì không phải làm lại.' );
+		$this->assertNotSame( $frames->version( 'chin', Frames::GIFT ), $frames->version( 'chin', Frames::GIFT, 'da' ) );
+		$this->assertSame( $frames->version( 'chin', Frames::GIFT, 'da' ), $frames->version( 'chin', Frames::GIFT, 'ngoc' ) );
+		$this->assertStringContainsString( ' chin6', Frames::drawn(), 'Kho R2 cũng biết phải ghép lại.' );
+		foreach ( $frames->styles() as $id => $style ) {
+			foreach ( $style['kinds'] as $kind => $frame ) {
+				foreach ( array_merge( [ $frame ], array_values( $frame['for'] ?? [] ) ) as $one ) {
+					$this->assertSame( isset( $one['v'] ), isset( $one['at'] ), "$id $kind: tăng v thì phải ghi ngày vẽ lại (pack.py)." );
+				}
+			}
+		}
+	}
 }

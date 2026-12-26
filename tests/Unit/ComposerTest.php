@@ -174,7 +174,7 @@ final class ComposerTest extends TestCase {
 		foreach ( [
 			'gift'     => 'qua',
 			'gift-moi' => 'qua-moi',
-			'gift-the' => 'qua-the',
+			'gift-the' => 'qua', // Đá quý và ngọc trai: không có thẻ GRA trong cảnh.
 		] as $frame => $drawing ) {
 			$want = $flat( "$root/docs/trang-tri/img/$drawing.webp" );
 			foreach ( [ '', '-s' ] as $size ) {

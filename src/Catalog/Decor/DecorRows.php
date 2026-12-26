@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Catalog\Decor;
 
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\ContentSync;
+use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Catalog\PictureLook;
 use Opalina\ShopeeSync\Catalog\PictureLooks;
@@ -87,9 +88,38 @@ final class DecorRows {
 	}
 
 	/**
+	 * How a style is used, as an address or a form says it and as it is kept with a change that was made.
+	 *
+	 * @param array<string,mixed> $from trio, frames and old (one of CatalogDecor::OLD).
+	 * @param bool                $nine Every picture of this style has a job of its own.
+	 * @return array{trio:bool,frames:bool,old:bool,more:bool}
+	 */
+	public static function wish( array $from, bool $nine ): array {
+		$old = is_scalar( $from['old'] ?? null ) ? (string) $from['old'] : '';
+		$old = '0' === $old || ( '2' === $old && $nine ) ? $old : '1';
+		return [
+			'trio'   => '0' !== (string) ( $from['trio'] ?? '1' ),
+			'frames' => '0' !== (string) ( $from['frames'] ?? '1' ),
+			'old'    => ( $nine ? '2' : '1' ) === $old,
+			'more'   => '1' === $old,
+		];
+	}
+
+	/**
+	 * How the owner used this style when these pictures were made, so that bringing them up to date does not undo a choice.
+	 *
+	 * @param int $id Listing on Shopee, or product of the website.
+	 * @return array{trio:bool,frames:bool,old:bool,more:bool} usual() when it is not known.
+	 */
+	public function chosen( int $id, string $style ): array {
+		$last = ( new DraftRepository() )->find( $this->shop_id, DraftRepository::DECOR, $id )['data']['decor'] ?? null;
+		return is_array( $last ) && ( $last['style'] ?? '' ) === $style ? self::wish( $last, $this->frames->nine( $style ) ) : $this->usual( $style );
+	}
+
+	/**
 	 * @return array<int,array<string,mixed>> ContentCompare::states() with photos (files that may be used, in order, each photo
 	 *         once), twins (file with the same photo as an earlier one => that one), use (photos that are used), focus, line,
-	 *         name, using (style now on shopee and woo, '' = none), others (pictures only Shopee has), max, skip ('' = can be
+	 *         auto (line by its name), name, using (style now on shopee and woo, '' = none), others (pictures only Shopee has), max, skip ('' = can be
 	 *         changed together with the others), held (the same for the website alone) and odd (it is not even clear what belongs to what).
 	 */
 	public function all(): array {
@@ -461,14 +491,15 @@ final class DecorRows {
 		}
 		$picked = array_values( array_intersect( self::once( $chosen['photos'], $twins ), $photos ) );
 		$images = array_map( 'strval', array_column( $shopee['images'], 'image' ) );
-		$line   = '' !== $chosen['line'] ? $chosen['line'] : DecorPlan::line( $main['name'], Text::to_plain( $main['short'] . ' ' . $main['description'] ) );
+		$auto   = DecorPlan::line( $main['name'], Text::to_plain( $main['short'] . ' ' . $main['description'] ) );
 
 		$row['photos'] = $photos;
 		$row['twins']  = $twins;
 		$row['use']    = $picked ? $picked : $photos;
 		$row['tiny']   = $tiny;
 		$row['focus']  = $chosen['focus'];
-		$row['line']   = $line;
+		$row['line']   = '' !== $chosen['line'] ? $chosen['line'] : $auto;
+		$row['auto']   = $auto;
 		$row['chosen'] = $chosen;
 		$row['name']   = '' !== $chosen['name'] ? $chosen['name'] : DecorPlan::short_name( $main['name'] );
 		$row['using']  = [
@@ -634,7 +665,7 @@ final class DecorRows {
 			// Trước 0.35.3 ảnh này ghép từ bản đã nén: đổi khóa để kho ghép lại từ tệp gốc. Ảnh đã tách nền không dùng tới tệp gốc.
 			$files[] = PictureLooks::stamp( $id ) . ( $this->found[ $id ] && ! isset( $spec['cut'][ $i ] ) ? ':' . $this->found[ $id ] : '' );
 		}
-		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style, $kind ), $files ] ) ) ] + $spec;
+		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style, $kind, $line ), $files ] ) ) ] + $spec;
 	}
 
 	/**

@@ -17,8 +17,8 @@ final class Health {
 
 	/**
 	 * @param array<int,array<string,mixed>>                                                                                                          $rows  Matcher::rows().
-	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool,content?:array{images:int,odd:int,wide:int,text:int,poor:int,wait:int,total:int},style?:array<string,int>|null} $state How the website is
-	 *        set up; content = ContentCompare::totals(); style = StyleWatch::todo(), null = no style is looked after.
+	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool,content?:array{images:int,odd:int,wide:int,text:int,poor:int,wait:int,total:int},style?:array<string,int>|null,late?:array<string,int>} $state How the website is
+	 *        set up; content = ContentCompare::totals(); style = StyleWatch::todo(), null = no style is looked after; late = StyleWatch::late().
 	 * @return array<int,array{level:string,label:string,text:string,fix:string}> fix names what to open: settings, wc,
 	 *         products, stock, ai, standard, content, watch, a group of Matcher::GROUPS, or ''.
 	 */
@@ -86,6 +86,10 @@ final class Health {
 			} else {
 				$add( $left ? self::WARN : self::OK, 'Mẫu trang trí', $left ? 'Trên Shopee còn ' . (int) ( $state['style']['shopee'] ?? 0 ) . ', trên website còn ' . (int) ( $state['style']['woo'] ?? 0 ) . ' sản phẩm chưa theo mẫu đã chọn.' : 'Mọi sản phẩm đổi được đều theo mẫu đã chọn.', $left ? 'watch' : '' );
 			}
+		}
+
+		if ( array_sum( $state['late'] ?? [] ) ) {
+			$add( self::WARN, 'Bản vẽ của mẫu', 'Mẫu trong Kho mẫu đã được vẽ lại. Trên Shopee còn ' . (int) ( $state['late']['shopee'] ?? 0 ) . ', trên website còn ' . (int) ( $state['late']['woo'] ?? 0 ) . ' sản phẩm đăng ảnh theo bản vẽ cũ.', 'renew' );
 		}
 
 		if ( ! $state['stock_sync'] ) {

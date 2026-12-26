@@ -250,7 +250,7 @@ final class Scheduler {
 			if ( null !== $next ) {
 				$this->enqueue( self::H_CATALOG, $next + 5 );
 			}
-			if ( PhotoJob::waits() ) {
+			if ( PhotoJob::waits() || StyleWatch::waits() ) {
 				$this->enqueue( self::H_PHOTOS, 15 ); // Plugin vừa lên bản mới: không đợi tới lượt mỗi ngày.
 			}
 			if ( SetJob::waits() || StoreFiles::moving() || Originals::waits( new R2Stores() ) ) {

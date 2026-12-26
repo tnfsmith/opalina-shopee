@@ -84,12 +84,36 @@ final class DecorPlanTest extends TestCase {
 		}
 	}
 
-	public function test_gra_comes_with_moissanite_and_on_request_with_natural_stones(): void {
+	public function test_gra_comes_with_moissanite_only(): void {
 		$lines = ( new DecorConfig() )->lines();
 		$this->assertContains( [ 'cert', 'Moissanite', 'kiểm định GRA' ], $lines['moi'] );
-		$this->assertContains( [ 'cert', 'Kiểm định GRA', 'theo yêu cầu' ], $lines['da'] );
-		foreach ( [ 'ngoc', 'chung' ] as $line ) {
+		$this->assertContains( [ 'cert', 'Kiểm định', 'theo yêu cầu' ], $lines['da'] );
+		foreach ( [ 'da', 'ngoc', 'chung' ] as $line ) {
 			$this->assertStringNotContainsString( 'GRA', (string) json_encode( $lines[ $line ] ) );
+		}
+		$config = new DecorConfig();
+		$config->save_lines(
+			[
+				'da'  => [ 1 => [ 'cert', 'Kiểm định GRA', 'theo yêu cầu' ] ],
+				'moi' => [ 1 => [ 'cert', 'Kiểm định GRA', 'kèm trong hộp' ] ],
+			]
+		);
+		$lines = ( new DecorConfig() )->lines();
+		$this->assertSame( [ [ 'cert', 'Kiểm định', 'theo yêu cầu' ], [ 'cert', 'Kiểm định GRA', 'kèm trong hộp' ] ], [ $lines['da'][1], $lines['moi'][1] ], 'Lời cũ của đá quý đã lỡ lưu thì cũng đổi theo, lời tự viết của Moissanite thì giữ.' );
+	}
+
+	public function test_the_wrong_certificate_is_noticed(): void {
+		foreach ( [
+			[ true, 'da', 'moi' ],
+			[ true, 'moi', 'ngoc' ],
+			[ true, 'ngoc', 'da' ],
+			[ false, '', 'moi' ],
+			[ false, 'da', 'da' ],
+			[ false, 'da', 'chung' ],
+			[ false, DecorPlan::NO_LINE, 'moi' ],
+			[ false, 'chung', 'ngoc' ],
+		] as [ $wrong, $chosen, $auto ] ) {
+			$this->assertSame( $wrong, DecorPlan::mixed_up( $chosen, $auto ), "$chosen, $auto" );
 		}
 	}
 

@@ -9,8 +9,9 @@ Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN
 | `jobs.json`, `render.py`, `cut.php` | Vẽ ảnh mẫu trên ảnh sản phẩm thật, cắt thành từng JPG trong `out/` để xem |
 | `export.py`, `overlay.php` | Xuất khung nền trong suốt cho plugin: 2000 px cạnh ảnh vuông, WebP không mất nét; bản `-s` để xem trước |
 | `slots.js`, `pack.py` | Xuất vị trí ảnh, chữ, biểu tượng thành `assets/frames/frames.json`. Tên mẫu, dịp dùng và lời banner nằm trong `pack.py` |
-| `img/qua.webp`, `qua-the.webp`, `qua-moi.webp`, `qua3d/` | Ảnh gói quà của mẫu `chin` và cảnh 3D để dựng lại nó. Ba bản: không có GRA, có thẻ, có giấy và thẻ |
+| `img/qua.webp`, `qua-moi.webp`, `qua3d/` | Ảnh gói quà của mẫu `chin` và cảnh 3D để dựng lại nó. Hai bản: không có GRA (bạc trơn, đá quý, ngọc trai) và có giấy, thẻ GRA (Moissanite) |
 | `img/giay-gra.webp`, `img/the-gra.webp` | Giấy và thẻ GRA từ ảnh chủ shop gửi 2026-12-25. Đã làm mờ mã QR, địa chỉ web và số giấy. Không đưa bản chưa làm mờ vào git |
+| `img/doji-bia.webp`, `doji-trong.webp` | Phiếu kiểm định DOJILAB từ ảnh chủ shop gửi 2026-12-26, bìa và trang trong. Số phiếu, ngày và phần ghi riêng từng món đã che. Không đưa bản chưa che vào git |
 | `img/vom.webp` | Khung vòm và hộp nhẫn ngọc trai, đã thu nhỏ 18% |
 | `bia3d/` | Ảnh bìa gian hàng: năm cảnh 3D và tám bộ kiểu phẳng, xuất thành `assets/frames/bia/` |
 | `img/hop-ngoc-trai.webp` | Hộp nhung mở có nhẫn ngọc trai, tách nền từ ảnh chủ shop chụp 2026-12-25. Nằm trong ô vòm bên phải ảnh gói quà |
@@ -31,7 +32,8 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 2. `php overlay.php ../../assets/frames vong lua dem xuan trang shop wide icons`
    Chỉ thêm hoặc sửa một mẫu: `python -X utf8 export.py trang`, rồi `php overlay.php ../../assets/frames trang shop wide`. Các mẫu khác giữ nguyên tệp.
 3. Sửa mẫu có sẵn thì tăng số `v` trong `pack.py` (thêm mẫu mới thì không cần), rồi chạy `python -X utf8 pack.py ../../assets/frames`. Số `v` mới làm plugin coi ảnh đã đóng khung trước đó là bản cũ, cần đổi lại.
-   Chỉ vẽ lại một tấm của mẫu `chin` thì đặt `v` riêng cho tấm đó (xem dòng `kinds['gift']['v']`): chỉ tấm đó phải ghép lại.
+   Chỉ vẽ lại một tấm của mẫu `chin` thì tăng `v` riêng của tấm đó (xem các dòng `kinds['gift'].update`): chỉ tấm đó phải ghép lại. Chỉ bản của một dòng hàng đổi thì tăng `v` trong `for` của dòng đó.
+   Tăng `v` ở đâu thì ghi luôn `at` (ngày giờ vẽ lại) và `note` (một câu nói đã đổi gì) ở đó. Trang **Shopee Sync → Ghép 2 sàn → tab Trang trí → Cập nhật mẫu** dùng chúng để chỉ ra bài còn đăng bản cũ.
 4. Bộ ảnh cất trên R2 tự được ghép lại theo số `v` mới ở lần cất sau.
 5. Riêng mẫu `chin`: `python -X utf8 export.py chin`, `php overlay.php ../../assets/frames chin0 chin1 chin2 chin3 chin4 icons`, `git checkout ../../assets/frames/dem/icons.webp ../../assets/frames/xuan/icons.webp`, rồi `pack.py` như trên. Chỉ sửa ảnh gói quà và bảo hành thì `chin2 chin3 chin4`: mỗi ảnh có ba bản theo dòng hàng, nằm ở cả ba tấm. `composer test` báo lỗi nếu còn bản gói quà nào chưa xuất lại.
 6. Chạy `composer test`, mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** xem lại.
@@ -42,7 +44,7 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
    Rồi chạy `python va.py`: nó báo vật nào đâm vào nhau hoặc che nhau. Báo có va chạm thì sửa tiếp, đừng dựng.
 2. Xem nhanh: `python dung.py "dung.html?w=700&spp=60&giay=30&sang=.48&ten=thu" 90`. Thêm `&khung=x,y,w,h` (phần của ảnh, từ 0 đến 1) để chỉ dựng một góc.
 3. Bản cuối: `python dung.py "dung.html?w=2000&spp=640&giay=170&sang=.48&ten=qua" 260`, kết quả ở `ra/qua.png`.
-4. Lưu đủ ba bản `../img/qua.webp`, `qua-the.webp`, `qua-moi.webp` (chất lượng 94), rồi xuất lại mẫu `chin` như trên và xem đủ ba khung `gift`, `gift-the`, `gift-moi`.
+4. Lưu đủ hai bản `../img/qua.webp`, `qua-moi.webp` (chất lượng 94), rồi xuất lại mẫu `chin` như trên và xem đủ ba khung `gift`, `gift-the`, `gift-moi`.
 
 **Dựng lại ảnh bìa gian hàng** (trong thư mục `bia3d/`, cần card đồ họa, mỗi cảnh khoảng một phút rưỡi)
 

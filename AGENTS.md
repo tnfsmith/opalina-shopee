@@ -34,9 +34,10 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.39.0: ảnh bìa đúng khung Trang Trí Shop, AI tự xem ảnh sau khi lên bản mới, khung tròn và ảnh góc nhìn không cắt món | Đã gộp, PR #65 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Banner chưa đưa lên Shopee, chủ shop tự tải lên | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
 | 0.39.1: sản phẩm website có hai bài Shopee chỉ hiện một dòng, chỉ ghi một lần | Đã gộp, PR #67 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 19 |
 | 0.40.0: nhiều kho R2 trong Cài đặt, Bổ sung ảnh theo tên tệp, tám bộ ảnh bìa kiểu phẳng, ảnh gói quà xếp lại | Đã gộp, PR #69 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Sót hai ảnh gói quà có GRA, sửa ở 0.40.1 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 20 |
-| 0.40.1: ảnh gói quà có GRA xếp theo cách mới, mã `#ID` không mất khi đổi thứ tự, nhãn bộ Sương Sớm theo màu đá | Đã gộp, PR #70 | Đã phát hành ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 20 |
+| 0.40.1: ảnh gói quà có GRA xếp theo cách mới, mã `#ID` không mất khi đổi thứ tự, nhãn bộ Sương Sớm theo màu đá | Đã gộp, PR #70 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 20 |
+| 0.41.0: trang Cập nhật mẫu, GRA chỉ cho Moissanite, phiếu DOJILAB theo yêu cầu cho đá quý và ngọc trai | `feat/0.41.0-cap-nhat-mau-kiem-dinh` | Chủ shop đã duyệt phát hành ngày 2026-12-26. Ảnh đang đăng chưa đổi, chờ chủ shop bấm ở Cập nhật mẫu | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
 
-Bản mới nhất đã phát hành: 0.40.1.
+Bản mới nhất đã phát hành: 0.41.0.
 
 ## 3. Luật không được phá
 

@@ -27,6 +27,17 @@
 .opl-decor__go { margin-bottom: 12px; }
 .opl-decor__warn { padding: 8px 12px; }
 
+/* Cập nhật mẫu: tấm đang đăng bên trái, tấm mới bên phải. */
+.opl-renew__side { margin: 0 0 6px; }
+.opl-pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(256px, 100%), 1fr)); gap: 12px 16px; margin: 0 0 14px; padding: 0; list-style: none; }
+.opl-pairs li { margin: 0; }
+.opl-pairs div { display: grid; grid-template-columns: 1fr 14px 1fr; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--opl-text-2); text-align: center; }
+.opl-pairs img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: #f0f0f1; }
+.opl-pairs small { display: block; }
+.opl-pairs__none { display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed #c3c4c7; border-radius: 4px; font-size: calc(var(--opl-fs) - 2px); }
+.opl-news { margin: 0; }
+.opl-news li { margin: 0 0 8px; }
+
 /* Một sản phẩm. */
 .opl-deco-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
 .opl-deco-grid li { margin: 0; }
