@@ -24,6 +24,11 @@ final class CoverPack {
 		Frames::CARD   => 'tab-san-pham',
 	];
 
+	/** Name of the file with the whole set. */
+	public static function zip_name( string $name ): string {
+		return 'opalina-' . sanitize_title( remove_accents( $name ) ) . '.zip';
+	}
+
 	/**
 	 * What a picture is called once downloaded: which set, which of its pictures, for what, how large.
 	 *
@@ -32,7 +37,7 @@ final class CoverPack {
 	 * @param array{kind:string,w:int,h:int}   $place Where it goes: DecorCovers::PLACES.
 	 */
 	public static function file_name( string $name, int $shot, array $place ): string {
-		return 'opalina-' . sanitize_title( $name ) . '-' . ( self::FOLDERS[ $place['kind'] ] ?? $place['kind'] ) . '-' . $shot . '-' . $place['w'] . 'x' . $place['h'] . '.jpg';
+		return 'opalina-' . sanitize_title( remove_accents( $name ) ) . '-' . ( self::FOLDERS[ $place['kind'] ] ?? $place['kind'] ) . '-' . $shot . '-' . $place['w'] . 'x' . $place['h'] . '.jpg';
 	}
 
 	/**

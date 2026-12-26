@@ -47,6 +47,7 @@ out['styles']['chin']={'name':'Bộ 9 Ảnh','when':'Quanh năm, khi muốn mộ
 # Ảnh bìa gian hàng theo dịp: cảnh dựng sẵn, plugin chỉ viết chữ. Lời và chỗ đặt chữ nằm trong bia3d/bia.js.
 out['covers']=json.loads(subprocess.run(['node','bia3d/bia.js'],capture_output=True,check=True).stdout.decode('utf8'))
 for c in out['covers'].values():
-    for k in c['kinds'].values(): k['texts']=[{a:r(b) for a,b in t.items()} for t in k['texts']]
+    for m in [c,*c['more']]: # ba ảnh mỗi bộ
+        for k in m['kinds'].values(): k['texts']=[{a:r(b) for a,b in t.items()} for t in k['texts']]
 json.dump(out,open(sys.argv[1]+'/frames.json','w',encoding='utf8',newline='\n'),ensure_ascii=False,separators=(',',':'))
 print(len(json.dumps(out)))

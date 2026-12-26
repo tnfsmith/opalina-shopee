@@ -204,7 +204,7 @@ if ( ! function_exists( 'wp_remote_request' ) ) {
 }
 if ( ! function_exists( 'remove_accents' ) ) {
 	function remove_accents( $text ) {
-		return strtr( $text, [ 'Ẫ' => 'A', 'ẫ' => 'a', 'ặ' => 'a', 'â' => 'a', 'Đ' => 'D', 'đ' => 'd', 'ạ' => 'a' ] );
+		return strtr( $text, [ 'Ẫ' => 'A', 'ẫ' => 'a', 'ặ' => 'a', 'â' => 'a', 'ấ' => 'a', 'ọ' => 'o', 'Đ' => 'D', 'đ' => 'd', 'ạ' => 'a' ] );
 	}
 	function sanitize_title( $text ) {
 		return trim( (string) preg_replace( '/[^a-z0-9]+/', '-', strtolower( $text ) ), '-' );

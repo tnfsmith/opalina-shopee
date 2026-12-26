@@ -151,7 +151,7 @@ final class DecorCovers {
 		Html::form_start( 'opl_shopee_decor_banner' );
 		$off = disabled( '' !== Composer::problem(), true, false );
 		echo '<input type="hidden" name="cover" value="' . esc_attr( $id ) . '"><div class="opl-card"><h2>2. Xem và tải về: ' . esc_html( $cover['name'] ) . '</h2><p>' . esc_html( $cover['about'] ) . '</p>';
-		echo '<p class="opl-covers__all"><button type="submit" class="button button-primary" name="go" value="zip"' . $off . '>Tải cả bộ (.zip)</button> <span class="description">' . count( $shots ) * count( self::PLACES ) . ' tệp JPG xếp sẵn theo từng chỗ, đủ mọi cỡ. Máy chủ cần khoảng nửa phút để ghép.</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $off là thuộc tính disabled, phần còn lại là số.
+		echo '<p class="opl-covers__all"><button type="submit" class="button button-primary" name="go" value="zip"' . $off . '>Tải cả bộ (.zip)</button> <span class="description">' . count( $shots ) * count( self::PLACES ) . ' tệp JPG xếp sẵn theo từng chỗ, đủ mọi cỡ. Bấm xong chờ một lúc để máy chủ ghép.</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $off là thuộc tính disabled, phần còn lại là số.
 		foreach ( self::KINDS as $kind => [ $label, $hint ] ) {
 			echo '<h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p><div class="opl-shots is-' . esc_attr( $kind ) . '">';
 			foreach ( $shots as $n => $shot ) {
@@ -269,7 +269,7 @@ final class DecorCovers {
 		foreach ( $pages as $url => $label ) {
 			$links[] = '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . ' ↗</a>';
 		}
-		echo '<div class="opl-card"><h2>3. Đưa lên Shopee</h2><p>Shopee chưa cho plugin ghi phần này, nên đưa lên bằng tay: ' . wp_kses_post( implode( ', ', $links ) ) . '.</p><ol class="opl-list">';
+		echo '<div class="opl-card"><h2>4. Đưa lên Shopee</h2><p>Shopee chưa cho plugin ghi phần này, nên đưa lên bằng tay: ' . wp_kses_post( implode( ', ', $links ) ) . '.</p><ol class="opl-list">';
 		foreach ( [
 			'Thẻ Trang chủ có hai bản riêng: Phiên bản di động và Phiên bản máy tính. Sửa cả hai thì khách nào cũng thấy ảnh mới.',
 			'Ảnh bìa: bấm vào ảnh ở đầu bản đang sửa, tải tệp 1200×518 lên. Mỗi lúc chỉ hiện một ảnh; ba ảnh của một bộ để thay phiên.',

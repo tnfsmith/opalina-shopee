@@ -108,6 +108,12 @@ function opl_smoke_sorted( array $list ): array {
 
 /** The JPG a button answers with. */
 function opl_smoke_jpg( string $action, array $get, array $post ): array {
+	$size = getimagesizefromstring( opl_smoke_file( $action, $get, $post ) );
+	return $size ? [ $size[0], $size[1], $size['mime'] ] : [];
+}
+
+/** The file a button sends. */
+function opl_smoke_file( string $action, array $get, array $post ): string {
 	$bytes = '';
 	$take  = static function ( string $file ) use ( &$bytes ) {
 		$bytes = $file;
@@ -118,8 +124,7 @@ function opl_smoke_jpg( string $action, array $get, array $post ): array {
 	opl_smoke_post( $action, $post );
 	$_GET = [];
 	remove_action( 'opl_shopee_file', $take );
-	$size = getimagesizefromstring( $bytes );
-	return $size ? [ $size[0], $size[1], $size['mime'] ] : [];
+	return $bytes;
 }
 
 $five = [ 'nhan1.png', 'nhan2.png', 'nhan3.png', 'nhan4.png', 'nhan5.png' ];
@@ -465,21 +470,40 @@ opl_smoke_is( count( Frames::covers() ), substr_count( $html, 'aria-label="Mẫu
 foreach ( [ 'Trên điện thoại', 'Trên máy tính', 'Shopee nhận ảnh thế nào', '300 KB' ] as $text ) {
 	opl_smoke_has( $text, $html, 'Trang ảnh bìa có: ' . $text );
 }
-$form9 = [ 'cover' => 'tet', 'words' => [ 'Mừng xuân', 'mừng Opalina', 'quà Tết' ] ];
+$form9 = [ 'cover' => 'tet', 'words' => [ 1 => [ 'Mừng xuân', 'mừng Opalina', 'quà Tết' ], 3 => [ 'Quà Tết', 'cho cả họ', 'bạc S925' ] ] ];
 foreach ( [ 'wide' => [ 2000, 1000 ], 'wide-1200' => [ 1200, 600 ], 'square' => [ 2000, 2000 ], 'square-600' => [ 600, 600 ], 'shop' => [ 1200, 518 ], 'card' => [ 720, 1108 ] ] as $go => $size ) {
-	opl_smoke_is( [ $size[0], $size[1], 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => $go ] ), 'Tải được ảnh bìa cỡ ' . $go );
+	opl_smoke_is( [ $size[0], $size[1], 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => $go . '.1' ] ), 'Tải được ảnh bìa cỡ ' . $go );
 }
+opl_smoke_is( false, opl_smoke_file( 'decor_banner', [], $form9 + [ 'go' => 'shop.1' ] ) === opl_smoke_file( 'decor_banner', [], $form9 + [ 'go' => 'shop.2' ] ), 'Ảnh 2 khác ảnh 1' );
 opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
 opl_smoke_has( 'value="mừng Opalina"', opl_smoke_page( $page, $ready + [ 'cover' => 'tet' ] ), 'Nhớ lời của bộ ảnh bìa' );
+opl_smoke_has( 'value="cho cả họ"', opl_smoke_page( $page, $ready + [ 'cover' => 'tet' ] ), 'Mỗi ảnh trong bộ nhớ lời riêng' );
 opl_smoke_is( false, strpos( opl_smoke_page( $page, $ready + [ 'cover' => 'lua' ] ), 'value="mừng Opalina"' ), 'Lời của bộ nào nằm ở bộ đó' );
-$form9 = [ 'cover' => 'suong', 'words' => [ 'MỖI NGÀY', 'MỘT MÀU', '', '', '', 'Garnet đỏ' ] ];
-opl_smoke_is( [ 720, 1108, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => 'card' ] ), 'Tải được bộ kiểu phẳng' );
+$zip   = opl_smoke_file( 'decor_banner', [], [ 'cover' => 'tet', 'go' => 'zip' ] );
+$path  = wp_tempnam( 'opl' );
+file_put_contents( $path, $zip );
+$open  = new ZipArchive();
+opl_smoke_is( [ 'PK', true, 19 ], [ substr( $zip, 0, 2 ), $open->open( $path ), $open->numFiles ], 'Tải cả bộ: mười tám ảnh và một tệp ghi chú' );
+$sizes = [];
+for ( $i = 0; $i < $open->numFiles - 1; $i++ ) {
+	$bytes = (string) $open->getFromIndex( $i );
+	$size  = getimagesizefromstring( $bytes );
+	$name  = $size[0] . 'x' . $size[1] . '.jpg';
+	opl_smoke_is( $name, substr( (string) $open->getNameIndex( $i ), -strlen( $name ) ), 'Tên tệp ghi đúng cỡ ảnh' );
+	opl_smoke_is( true, strlen( $bytes ) <= ( 720 === $size[0] ? 300000 : 2000000 ), 'Ảnh trong tệp nén nhẹ hơn mức Shopee nhận: ' . $name );
+	$sizes[ $name ] = ( $sizes[ $name ] ?? 0 ) + 1;
+}
+opl_smoke_is( [ 3 ], array_values( array_unique( $sizes ) ), 'Cỡ nào cũng đủ ba ảnh' );
+$open->close();
+unlink( $path );
+$form9 = [ 'cover' => 'suong', 'words' => [ 1 => [ 'MỖI NGÀY', 'MỘT MÀU', '', '', '', 'Garnet đỏ' ] ] ];
+opl_smoke_is( [ 720, 1108, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => 'card.1' ] ), 'Tải được bộ kiểu phẳng' );
 opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
 $html = opl_smoke_page( $page, $ready + [ 'cover' => 'suong' ] );
 foreach ( [ 'value="Garnet đỏ"', 'value="Topaz" placeholder="Topaz"', 'Nhãn món 6', 'Kiểu phẳng, tinh giản', 'Cảnh dựng theo dịp' ] as $text ) {
 	opl_smoke_has( $text, $html, 'Bộ kiểu phẳng có ô sửa nhãn: ' . $text );
 }
-opl_smoke_post( 'decor_banner', [ 'cover' => 'la', 'words' => [], 'go' => 'wide' ] );
+opl_smoke_post( 'decor_banner', [ 'cover' => 'la', 'words' => [], 'go' => 'wide.1' ] );
 opl_smoke_has( 'Chọn bộ ảnh bìa trước', opl_smoke_notice(), 'Không có bộ này thì nói rõ' );
 
 /* Ảnh bìa đã tải cũng nằm trong kho; kho không trả lời thì mọi việc vẫn chạy. */

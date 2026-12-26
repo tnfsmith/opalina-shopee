@@ -43,6 +43,8 @@ function bia(id,k,chu){const c=COVERS[id],o=CHO[k],g=c.tone?'#e6c07a':'#b98a45',
 if(typeof module!=='undefined'){const {PHANG,COP,chuPhang}=require('./bo.js'),out={};
  const canh=id=>Object.fromEntries(Object.entries(CHO).map(([k,o])=>[k,{w:o.w,h:o.h,file:`bia/${id}-${k}`,photos:[],texts:o.texts.map(([key,x,y,s,f,w,a])=>({k:key,x,y,s,a,c:key==='sub'?COVERS[id].soft:COVERS[id].ink,f,w})),icons:[]}]));
  const phg=id=>Object.fromEntries(Object.entries(COP).map(([k,[w,h]])=>[k,{w,h,file:`bia/${id}-${k}`,photos:[],texts:chuPhang(id,k),icons:[]}]));
- const goc=o=>Object.keys(o).filter(i=>!i.includes('-')),bo=(o,ve,id)=>['','-2','-3'].map(b=>({banner:o[id+b].banner,kinds:ve(id+b)}));
+ const THU='lua bien ngoc da tet mai hong oai dem khuya suong than cham su lam phan kem reu vang tim luoi giay'.split(' '), // thứ tự trên trang: bộ đổi màu đứng ngay sau bộ gốc của nó
+  goc=o=>THU.filter(i=>o[i]),bo=(o,ve,id)=>['','-2','-3'].map(b=>({banner:o[id+b].banner,kinds:ve(id+b)}));
  for(const [o,ve,flat] of [[COVERS,canh,0],[PHANG,phg,1]])for(const id of goc(o)){const c=o[id],[a,...more]=bo(o,ve,id);out[id]={name:c.name,when:c.when,months:c.months||[],about:c.about,...a,...(flat?{flat:1}:{}),more}}
+ for(const o of [COVERS,PHANG])for(const i in o)if(!THU.includes(i.split('-')[0]))throw Error('Thiếu trong THU: '+i);
  if(process.argv[2]==='ten')process.stdout.write(JSON.stringify([COVERS,PHANG].map(o=>goc(o).flatMap(i=>['','-2','-3'].map(b=>i+b)))));else process.stdout.write(JSON.stringify(out))}

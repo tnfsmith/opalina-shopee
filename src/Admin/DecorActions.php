@@ -452,7 +452,7 @@ final class DecorActions extends FormHandler {
 		if ( $place ) {
 			Download::send( $bytes, CoverPack::file_name( $cover['name'], $n, $place ), 'image/jpeg', 'attachment' );
 		}
-		Download::send( $bytes, 'opalina-' . sanitize_title( $cover['name'] ) . '.zip', 'application/zip', 'attachment' );
+		Download::send( $bytes, CoverPack::zip_name( $cover['name'] ), 'application/zip', 'attachment' );
 	}
 
 	/** One picture of a plan as it will really be sent. */
