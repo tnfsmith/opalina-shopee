@@ -85,7 +85,7 @@ Tài khoản này xem được Tổng quan, Đơn hàng, Sản phẩm, Tài chí
 | Live Callback URL | `https://opalina.vn/wp-json/opalina-shopee/v1/push` |
 | Push cần bật | Shop Deauthorization Push, Order Status Push, Order TrackingNo Push, Open API Authorization Expiry Push |
 
-Sau khi lưu Callback URL, Console hiện **Live Push Partner Key**. Đây là khóa riêng Shopee dùng để ký tin push, khác Partner Key. Dán nó vào **Shopee Sync → Cài đặt → Push Partner Key** của môi trường Live (từ 0.20.1), hoặc khai báo `OPL_SHOPEE_LIVE_PUSH_KEY` trong `wp-config.php`. Thiếu khóa này thì Nhật ký báo "Bỏ qua push không có chữ ký hợp lệ".
+Sau khi lưu Callback URL, Console hiện **Live Push Partner Key**. Đây là khóa riêng Shopee dùng để ký tin push, khác Partner Key. Dán nó vào **Shopee Sync → Cài đặt → tab Kết nối Shopee → Push Partner Key** của môi trường Live (từ 0.20.1), hoặc khai báo `OPL_SHOPEE_LIVE_PUSH_KEY` trong `wp-config.php`. Thiếu khóa này thì Nhật ký báo "Bỏ qua push không có chữ ký hợp lệ".
 
 Push chỉ giúp đơn hàng cập nhật nhanh hơn. Không bật push thì plugin vẫn lấy đủ dữ liệu theo chu kỳ. Nếu Console báo không gọi được Callback URL, kiểm tra tường lửa (Cloudflare, Wordfence, …) có chặn `POST /wp-json/` không.
 
@@ -197,7 +197,7 @@ wp opalina-shopee requeue-escrow --from=2026-12-01 --to=2026-12-14
 
 Shopee không có API xuất hóa đơn VAT cho đơn ở Việt Nam (API hóa đơn chỉ có ở Philippines, Brazil, Indonesia). Hóa đơn điện tử vẫn xuất bằng phần mềm hóa đơn của shop. Thứ lấy về được là **phiếu gửi hàng** (PDF) của từng đơn.
 
-1. Vào **Shopee Sync → Cài đặt**, đánh dấu **Phiếu in đơn hàng**, bấm Lưu.
+1. Vào **Shopee Sync → Cài đặt → tab Đồng bộ và giới hạn**, đánh dấu **Phiếu in đơn hàng**, bấm Lưu.
 2. Cứ 30 phút plugin lấy phiếu của các đơn đã bấm "Chuẩn bị hàng" trên Shopee, đặt trong 30 ngày gần nhất. Đơn chưa chuẩn bị hàng thì chờ, 20 phút sau hỏi lại.
 3. Tải ở **Shopee Sync → Đơn hàng**, cột **Phiếu in** → **Tải PDF**. Thanh "Dữ liệu từ Shopee" ở đầu trang ghi lần lấy phiếu gần nhất; nút **Cập nhật ngay** lấy đơn mới rồi lấy phiếu.
 
@@ -209,7 +209,7 @@ Phiếu có tên, số điện thoại, địa chỉ người nhận: plugin mã
 2. Nếu đã bật quyền PII: kiểm tra IP Whitelist đã có IP máy chủ và đã bật (mục 2.5).
 3. Bấm **Kết nối shop qua Shopee** trong khung Live, đăng nhập bằng tài khoản shop Opalina thật.
 4. Khai báo Push (mục 2.3) nếu muốn.
-5. Dữ liệu Sandbox vẫn nằm trong CSDL (theo shop_id riêng); báo cáo tự chuyển sang shop Live. Muốn dọn sạch thì dùng **Xóa dữ liệu đã đồng bộ** ở cuối trang Cài đặt, rồi để plugin tải lại.
+5. Dữ liệu Sandbox vẫn nằm trong CSDL (theo shop_id riêng); báo cáo tự chuyển sang shop Live. Muốn dọn sạch thì dùng **Xóa dữ liệu đã đồng bộ** ở **Shopee Sync → Cài đặt → tab Cập nhật và dữ liệu**, rồi để plugin tải lại.
 6. Sổ kế toán tính riêng theo từng shop: sổ của shop Live bắt đầu từ ngày kết nối Live (xem mục 10 nếu muốn đổi ngày bắt đầu).
 
 ## 8. Phân quyền
@@ -222,7 +222,7 @@ Phiếu có tên, số điện thoại, địa chỉ người nhận: plugin mã
 
 Gỡ `opl_shopee_view_buyer` khỏi một vai trò (ví dụ bằng plugin quản lý vai trò) thì người đó vẫn xem số liệu nhưng không thấy thông tin cá nhân. Nếu app chưa bật quyền PII và IP Whitelist (mục 2.5), Shopee chỉ trả về tên, SĐT, địa chỉ đã bị che.
 
-Mục **Lưu thông tin người mua (tháng)** trong Cài đặt: đặt số tháng để tự xóa thông tin cá nhân của đơn cũ. Số liệu bán hàng vẫn giữ nguyên.
+Mục **Lưu thông tin người mua (tháng)** ở **Shopee Sync → Cài đặt → tab Đồng bộ và giới hạn**: đặt số tháng để tự xóa thông tin cá nhân của đơn cũ. Số liệu bán hàng vẫn giữ nguyên.
 
 ## 9. REST API (Google Sheets, Looker Studio, …)
 
@@ -281,7 +281,7 @@ Nút **Xuất bảng giá** ở **Shopee Sync → Tổng quan** và **Shopee Syn
 
 ## 11. Bot Telegram
 
-Bot (chạy trên Cloudflare Workers) tự gửi file Excel kế toán mỗi sáng vào nhóm Telegram khi có phát sinh, và trả file theo lệnh `/baocao`, `/tonghop`. Bot dùng khóa API riêng tạo ở **Cài đặt → API cho bot**, chỉ đọc được các endpoint `/opalina-shopee/v1/bot/*`.
+Bot (chạy trên Cloudflare Workers) tự gửi file Excel kế toán mỗi sáng vào nhóm Telegram khi có phát sinh, và trả file theo lệnh `/baocao`, `/tonghop`. Bot dùng khóa API riêng tạo ở **Shopee Sync → Cài đặt → tab API cho bot**, chỉ đọc được các endpoint `/opalina-shopee/v1/bot/*`.
 
 Hướng dẫn từng bước và mã Worker mẫu: [`TELEGRAM-BOT.md`](TELEGRAM-BOT.md), [`telegram-worker.js`](telegram-worker.js).
 
@@ -303,7 +303,7 @@ define( 'OPL_SHOPEE_GITHUB_TOKEN', 'github_pat_...' );
 
 Tạo khóa ở GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**; **Repository access**: Only select repositories → `opalina-shopee`; **Permissions → Contents**: Read-only. Khóa có hạn dùng (GitHub cho chọn lúc tạo), hết hạn thì phải tạo khóa mới và thay trong `wp-config.php`.
 
-**Kiểm tra khóa**: **Shopee Sync → Cài đặt → Cập nhật plugin → Kiểm tra bản mới** (từ 0.14.0). Khóa sai, hết hạn hoặc thiếu quyền thì thẻ này ghi rõ lý do, và plugin gửi email cảnh báo. Từ 0.15.0, thẻ này chỉ đúng chỗ sai và ghi từng bước sửa.
+**Kiểm tra khóa**: **Shopee Sync → Cài đặt → tab Cập nhật và dữ liệu → Kiểm tra bản mới** (từ 0.14.0). Khóa sai, hết hạn hoặc thiếu quyền thì thẻ này ghi rõ lý do, và plugin gửi email cảnh báo. Từ 0.15.0, thẻ này chỉ đúng chỗ sai và ghi từng bước sửa.
 
 **Báo "không đọc được kho mã"** nghĩa là khóa có thật nhưng không được phép xem kho riêng tư. Nguyên nhân thường gặp là **Repository access** còn để mặc định *Public repositories*. Cách sửa, không cần tạo khóa mới:
 
@@ -316,7 +316,7 @@ Tạo khóa ở GitHub: **Settings → Developer settings → Personal access to
 **Cập nhật**: khi có bản mới, WordPress báo ở **Bảng tin → Cập nhật** và trang **Plugin** như plugin bình thường. Bấm **Cập nhật** một lần là WordPress tự tải và cài, không phải tải file về. Dữ liệu và cài đặt được giữ nguyên.
 
 - Bản cập nhật chỉ hiện khi GitHub đã có **Release** với số phiên bản cao hơn bản đang cài. Từ 0.14.0, gộp phiên bản mới vào `main` là Release được tạo tự động sau vài phút, trừ khi tiêu đề phiên bản trong `CHANGELOG.md` ghi "chờ phát hành".
-- WordPress tự kiểm tra hai lần mỗi ngày, nên thông báo có thể đến chậm vài giờ. Muốn thấy ngay, bấm **Kiểm tra bản mới** ở trang Cài đặt của plugin, hoặc **Bảng tin → Cập nhật → Kiểm tra lại** (từ 0.10.2). Với bản 0.10.1 trở về trước, nút này không bỏ qua bộ đệm: hoặc chờ, hoặc tải file `opalina-shopee-sync.zip` của Release rồi vào **Plugin → Cài mới → Tải plugin lên → Thay thế bản hiện tại**.
+- WordPress tự kiểm tra hai lần mỗi ngày, nên thông báo có thể đến chậm vài giờ. Muốn thấy ngay, bấm **Kiểm tra bản mới** ở **Shopee Sync → Cài đặt → tab Cập nhật và dữ liệu**, hoặc **Bảng tin → Cập nhật → Kiểm tra lại** (từ 0.10.2). Với bản 0.10.1 trở về trước, nút này không bỏ qua bộ đệm: hoặc chờ, hoặc tải file `opalina-shopee-sync.zip` của Release rồi vào **Plugin → Cài mới → Tải plugin lên → Thay thế bản hiện tại**.
 
 ## 13. Checklist kiểm thử (Sandbox → Live)
 
@@ -368,7 +368,7 @@ Chi tiết lỗi nằm ở **Shopee Sync → Đồng bộ → Nhật ký**. Nh�
 
 ## 15. Gỡ plugin
 
-Gỡ plugin mặc định **giữ** dữ liệu và cấu hình. Muốn xóa sạch thì trước khi gỡ, bật **Khi xóa plugin: Xóa toàn bộ bảng dữ liệu và cấu hình** trong Cài đặt.
+Gỡ plugin mặc định **giữ** dữ liệu và cấu hình. Muốn xóa sạch thì trước khi gỡ, bật **Khi xóa plugin: Xóa toàn bộ bảng dữ liệu và cấu hình** ở **Shopee Sync → Cài đặt → tab Đồng bộ và giới hạn**.
 
 ## 16. Đồng bộ tồn kho Woo → Shopee (từ 0.14.0)
 
@@ -390,7 +390,7 @@ Plugin không sửa giá, đơn hàng hay giao hàng.
 
 1. **Không bật nếu đã có phần mềm khác** (quản lý kho, đa kênh, plugin khác) trừ tồn Woo theo đơn Shopee hoặc ghi tồn lên Shopee. Hai bên cùng trừ thì tồn sai gấp đôi.
 2. Sửa tồn Woo của các SKU định chọn cho đúng **số hàng còn bán được**: đếm hàng trong kho rồi trừ các đơn Shopee và đơn web chưa giao. Đơn đặt trước lúc bật không được plugin trừ, và nếu đơn đó hủy thì cũng không được cộng lại.
-3. Nên đặt **Cài đặt → Chu kỳ đơn hàng** thành 5 phút, và bật push (mục 2.3) để đơn về nhanh.
+3. Nên đặt **Shopee Sync → Cài đặt → tab Đồng bộ và giới hạn → Chu kỳ đơn hàng** thành 5 phút, và bật push (mục 2.3) để đơn về nhanh.
 
 ### 16.2. Chạy thử với 1–2 SKU
 
@@ -536,7 +536,7 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 **Shopee Sync → Ghép 2 sàn → tab Trang trí** ghép ảnh sản phẩm trên website vào khung thương hiệu rồi đưa lên đúng sản phẩm Shopee tương ứng.
 
-**Trước lần đầu:** vào **Shopee Sync → Cài đặt → Giới hạn đăng bài**, chọn loại shop và xem lại hai số tối đa. Đặt sẵn cho Shopee Mall là 9 ảnh, 5.000 ký tự. Plugin không gửi quá mức này; ngành hàng nào Shopee cho ít hơn thì lấy số của Shopee.
+**Trước lần đầu:** vào **Shopee Sync → Cài đặt → tab Đồng bộ và giới hạn → Giới hạn đăng bài**, chọn loại shop và xem lại hai số tối đa. Đặt sẵn cho Shopee Mall là 9 ảnh, 5.000 ký tự. Plugin không gửi quá mức này; ngành hàng nào Shopee cho ít hơn thì lấy số của Shopee.
 
 **Đổi ảnh sản phẩm**
 
@@ -562,7 +562,7 @@ Lần đầu nên đổi thử một sản phẩm bán chậm, mở trên Shopee
 
 Plugin quét mỗi ngày và khoảng 10 phút sau khi có sản phẩm được lưu trên website. Nó chỉ đếm và báo. Ảnh đang đăng chỉ đổi khi có người bấm. Muốn thôi theo dõi một sàn thì chọn **Không theo dõi** rồi lưu.
 
-Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba góc, các ảnh chi tiết, cuối cùng là một ảnh thật không khung (Shopee yêu cầu). Ảnh cũ chỉ có trên Shopee được giữ ở phía sau nếu còn chỗ. Muốn bài chỉ còn khung mới thì ở ô **Ảnh cũ chỉ có trên Shopee** chọn **Bỏ khỏi bài** (từ 0.32.0); nút đưa về ảnh trước khi trang trí vẫn trả lại đủ.
+Thứ tự ảnh sau khi đổi: ảnh đại diện có khung, ảnh ghép ba góc, các ảnh chi tiết, cuối cùng là một ảnh thật không khung (Shopee yêu cầu). Ảnh cũ chỉ có trên Shopee được giữ ở phía sau nếu còn chỗ (riêng Bộ 9 Ảnh có ô **Khi chưa đủ 9 ảnh**, xem dưới). Muốn bài chỉ còn khung mới thì ở ô **Ảnh cũ chỉ có trên Shopee** chọn **Bỏ khỏi bài** (từ 0.32.0); nút đưa về ảnh trước khi trang trí vẫn trả lại đủ.
 
 | Muốn | Bấm |
 |---|---|
@@ -605,6 +605,31 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 3. Về **Đổi ảnh sản phẩm**, chọn mẫu **Bộ 9 Ảnh**, bấm **Chỉnh ảnh** ở sản phẩm muốn làm. Trang liệt kê ô nào đang thiếu và vì sao. AI nhận nhầm thì chọn lại loại ảnh ngay dưới ảnh đó.
 4. Ưng rồi thì đổi như các mẫu khác. Khôi phục cũng như các mẫu khác.
 
+**Khi chưa đủ 9 ảnh (từ 0.40.0)** chọn một trong ba cách:
+
+| Chọn | Kết quả |
+|---|---|
+| **Thêm góc nhìn từ ảnh của sản phẩm** (đặt sẵn) | Plugin làm thêm góc nhìn lớn, cận cảnh thứ hai, hoặc ghép món hàng với ảnh đeo thật. Cả bộ cùng một kiểu |
+| **Dùng lại ảnh cũ trên Shopee** | Như các bản trước: ảnh đang có trên Shopee đứng sau cùng |
+| **Để trống, bỏ ảnh cũ** | Bài chỉ có số ảnh làm được |
+
+**Bổ sung ảnh còn thiếu (từ 0.40.0):** ảnh chụp thật luôn tốt hơn ảnh làm thêm. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Bổ sung ảnh**.
+
+1. Bấm **Tải danh sách ảnh cần chụp (Excel)**, giao cho người chụp. Mỗi dòng là một ảnh: sản phẩm, SKU, chụp thế nào, tên tệp.
+2. Đặt tên ảnh đúng như danh sách: `SKU_chỗ.jpg`. Sản phẩm chưa có SKU dùng mã website: `W1524_deo-that.jpg`. Hai ảnh cho một chỗ thì thêm số: `…_deo-that-2.jpg`.
+3. Chọn hết ảnh ở ô tải lên. Bảng hiện ra cho biết ảnh nào vào sản phẩm nào, ảnh nào không nhận và vì sao. Đúng rồi thì bấm tải lên.
+4. Ảnh nằm riêng cho bộ ảnh, chưa hiện trên trang bán. Muốn đổi ảnh thì vào **Đổi ảnh sản phẩm** như thường.
+
+| Chỗ | Đuôi tên tệp |
+|---|---|
+| Ảnh đại diện nền trắng | `_nen-trang` |
+| Đeo thật | `_deo-that` |
+| Cận cảnh | `_can-canh` |
+| Góc nhìn thứ hai, thứ ba | `_goc-2`, `_goc-3` |
+| Phối cùng bộ, trong hộp, giấy kiểm định (có thì tốt) | `_phoi-bo`, `_trong-hop`, `_kiem-dinh` |
+
+Ảnh cần cạnh ngắn từ 1000 px. Ảnh iPhone đuôi HEIC thì đổi sang JPG trước.
+
 Ảnh gói quà vẽ sẵn, giống nhau ở mọi sản phẩm. Sản phẩm có ảnh chụp trong hộp thì chọn loại ảnh **Trong hộp, gói quà** cho ảnh đó: nó thành một ảnh riêng, đứng sau ảnh gói quà khi còn chỗ (từ 0.37.0).
 
 **GRA trong ảnh gói quà và ảnh bảo hành (từ 0.38.0)** theo dòng hàng, lấy từ thuộc tính và tên sản phẩm:
@@ -638,7 +663,7 @@ Mỗi ảnh dùng một lượt AI của gói Canva Pro. Xem còn bao nhiêu lư
 
 **Ảnh bìa gian hàng:** Shopee chưa cho phần mềm ghi ảnh bìa và banner. Tạo ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh bìa gian hàng**, tải về, rồi đưa lên trang Trang trí shop (có sẵn liên kết).
 
-Có năm bộ làm sẵn theo dịp. Trang mở sẵn bộ hợp với tháng hiện tại, có nhãn **Hợp lúc này**. Từ 0.39.0 mỗi tệp tải về đúng cỡ và đủ nhẹ cho một chỗ trên Shopee:
+Có mười ba bộ làm sẵn: tám bộ kiểu phẳng, tinh giản (từ 0.40.0) dùng quanh năm, và năm bộ dựng cảnh theo dịp. Trang mở sẵn bộ hợp với tháng hiện tại, có nhãn **Hợp lúc này**. Bộ kiểu phẳng có thêm ô **Nhãn món** để sửa chữ dưới từng món hàng. Từ 0.39.0 mỗi tệp tải về đúng cỡ và đủ nhẹ cho một chỗ trên Shopee:
 
 | Chỗ trong Trang trí shop | Shopee nhận | Tải tệp |
 |---|---|---|
@@ -664,7 +689,7 @@ Muốn tự ghép với một sản phẩm thì bấm **Tự làm với một s�
 
 **Kho ảnh R2 (từ 0.32.0)**
 
-Bộ ảnh ghép sẵn nằm trong một kho riêng trên Cloudflare R2. Khi đổi mẫu, plugin lấy ảnh từ kho đưa lên Shopee hoặc website, nên máy chủ website không phải ghép lại và không phải chứa các mẫu chưa dùng. Không nối kho thì phần trang trí vẫn chạy như thường.
+Bộ ảnh ghép sẵn nằm trong kho riêng trên Cloudflare R2. Từ 0.40.0 nối được nhiều kho. Khi đổi mẫu, plugin lấy ảnh từ kho đưa lên Shopee hoặc website, nên máy chủ website không phải ghép lại và không phải chứa các mẫu chưa dùng. Không nối kho thì phần trang trí vẫn chạy như thường.
 
 Nối kho, làm một lần:
 
@@ -672,9 +697,24 @@ Nối kho, làm một lần:
 2. Bấm **Create bucket**, đặt tên `opalina-trang-tri`. Không bật truy cập công khai.
 3. Trong kho, mở **Settings**, chép dòng **S3 API**.
 4. Về trang R2, bấm **Manage API Tokens → Create Account API token**. Quyền **Object Read & Write**, chỉ chọn đúng kho này. Đừng dùng lại khóa cũ mở được mọi kho.
-5. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**, dán địa chỉ, **Access Key ID**, **Secret Access Key**, bấm **Lưu và thử nối**. Không gửi khóa qua chat hay email.
+5. Mở **Shopee Sync → Cài đặt → tab Kho ảnh R2**, dán địa chỉ, **Access Key ID**, **Secret Access Key**, bấm **Lưu và thử nối**. Không gửi khóa qua chat hay email.
 
-Sau đó chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**. Có thể đóng trang. Mỗi ngày plugin tự thêm sản phẩm mới và ảnh vừa đổi. Từ 0.35.0 kho có đủ bộ cho mọi sản phẩm website, kể cả loại **Phải xem riêng** và sản phẩm chưa có bài Shopee; nối kho rồi thì đánh dấu thêm mẫu mới và bấm **Kiểm tra và cất phần còn thiếu**.
+**Thêm kho thứ hai (từ 0.40.0):** ở tab đó mở **Thêm kho khác**, làm lại các bước trên bằng tài khoản Cloudflare khác hoặc cùng tài khoản. Rồi chọn **Cách cất ảnh mới**:
+
+| Cách | Ảnh mới đi đâu | Hợp khi |
+|---|---|---|
+| **Dùng kho chính** | Kho đứng đầu danh sách, đầy thì sang kho kế tiếp | Kho đầu còn rộng, kho sau để dự phòng |
+| **Xoay vòng, chia đều** | Kho đang chứa ít nhất. Ảnh ghép của một sản phẩm luôn nằm chung một kho | Muốn các kho đầy đều nhau |
+| **Theo từng đợt** | Mỗi kho có ngày bắt đầu, tới ngày thì tự chuyển | Mỗi quý hoặc mỗi năm một kho |
+
+- Đổi cách chia hay thêm kho thì ảnh đã cất vẫn nằm yên và vẫn mở được, vì mỗi tệp được ghi nhớ đang ở kho nào.
+- **Kiểm kê** so từng tệp website ghi nhớ với tệp thật trong kho, báo thiếu bao nhiêu. Mỗi tuần tự chạy một lần.
+- **Chuyển sang kho đó** chép mọi tệp sang kho khác, tệp nào chép xong mới đổi địa chỉ tệp đó. Tệp ở kho cũ còn nguyên.
+- **Bỏ kho khỏi website** chỉ xóa khóa trên website. Tệp trong Cloudflare còn nguyên, thêm lại đúng kho đó thì dùng tiếp.
+- **Cất thêm bản gốc** (đặt sẵn là tắt) chép ảnh gốc và video của mọi sản phẩm vào thư mục `ban-goc/`.
+- Mức đầy đặt sẵn là 9 GB, vì Cloudflare cho mỗi tài khoản 10 GB miễn phí mỗi tháng.
+
+Sau khi nối kho, về **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2**, chọn các mẫu muốn có sẵn, bấm **Ghép và cất vào kho**. Có thể đóng trang. Mỗi ngày plugin tự thêm sản phẩm mới và ảnh vừa đổi. Từ 0.35.0 kho có đủ bộ cho mọi sản phẩm website, kể cả loại **Phải xem riêng** và sản phẩm chưa có bài Shopee; nối kho rồi thì đánh dấu thêm mẫu mới và bấm **Kiểm tra và cất phần còn thiếu**.
 
 | Thấy | Nghĩa là |
 |---|---|

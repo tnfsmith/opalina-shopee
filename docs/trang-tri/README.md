@@ -12,7 +12,7 @@ Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN
 | `img/qua.webp`, `qua-the.webp`, `qua-moi.webp`, `qua3d/` | Ảnh gói quà của mẫu `chin` và cảnh 3D để dựng lại nó. Ba bản: không có GRA, có thẻ, có giấy và thẻ |
 | `img/giay-gra.webp`, `img/the-gra.webp` | Giấy và thẻ GRA từ ảnh chủ shop gửi 2026-12-25. Đã làm mờ mã QR, địa chỉ web và số giấy. Không đưa bản chưa làm mờ vào git |
 | `img/vom.webp` | Khung vòm và hộp nhẫn ngọc trai, đã thu nhỏ 18% |
-| `bia3d/` | Năm cảnh 3D cho ảnh bìa gian hàng, xuất thành `assets/frames/bia/` |
+| `bia3d/` | Ảnh bìa gian hàng: năm cảnh 3D và tám bộ kiểu phẳng, xuất thành `assets/frames/bia/` |
 | `img/hop-ngoc-trai.webp` | Hộp nhung mở có nhẫn ngọc trai, tách nền từ ảnh chủ shop chụp 2026-12-25. Nằm trong ô vòm bên phải ảnh gói quà |
 | `img/the-cam-on.webp`, `img/the-bao-hanh.webp` | Thiệp cảm ơn (đã cắt bỏ dòng số điện thoại) và thẻ bảo hành thật |
 | `img/wordmark.png` | Chữ OPALINA của website (thư viện ảnh #1223) |
@@ -39,6 +39,7 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 **Dựng lại ảnh gói quà** (trong thư mục `qua3d/`, cần card đồ họa, khoảng 3 phút)
 
 1. Sửa cảnh ở `canh.glsl` (hình khối, vị trí, màu) hoặc `dung.html` (chữ thêu, ánh sáng).
+   Rồi chạy `python va.py`: nó báo vật nào đâm vào nhau hoặc che nhau. Báo có va chạm thì sửa tiếp, đừng dựng.
 2. Xem nhanh: `python dung.py "dung.html?w=700&spp=60&giay=30&sang=.48&ten=thu" 90`. Thêm `&khung=x,y,w,h` (phần của ảnh, từ 0 đến 1) để chỉ dựng một góc.
 3. Bản cuối: `python dung.py "dung.html?w=2000&spp=640&giay=170&sang=.48&ten=qua" 260`, kết quả ở `ra/qua.png`.
 4. Lưu thành `../img/qua.webp` (chất lượng 94), rồi xuất lại mẫu `chin` như trên.
@@ -57,5 +58,17 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 2. Xem nhanh: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=900&spp=40&giay=20&ten=thu" 60`. Thêm `&kieu=vuong` cho banner vuông, `&kieu=bia` cho ảnh bìa, `&kieu=the` cho banner tab Sản phẩm; không ghi là banner ngang.
 3. Bản cuối: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=2200&spp=260&giay=100" 170`. Ba kiểu còn lại thêm `&kieu=vuong&w=2000`, `&kieu=bia&w=1800`, `&kieu=the&w=1080`. Kết quả ở `qua3d/ra/bia-<cảnh>.png`, có thêm `-vuong`, `-bia`, `-the`.
 4. `python bia.py xem`, xem lại, rồi `python bia.py xuat`, rồi `pack.py` như trên.
+
+**Bộ ảnh bìa kiểu phẳng** (không cần card đồ họa, cả tám bộ khoảng một phút)
+
+| Tệp | Là gì |
+|---|---|
+| `phang.js` | Tám bộ `suong`, `than`, `su`, `phan`, `reu`, `vang`, `luoi`, `giay`: màu nền, món hàng, nhãn, chữ, logo của từng kiểu ảnh. Cách ghi nằm ở đầu tệp |
+| `soi.py` | Tìm chỗ chữ, nhãn, logo, món hàng đè nhau hoặc sát mép; ở ảnh bìa shop thì xem món có nằm dưới nút của Shopee không, nền có đủ đậm cho chữ trắng không |
+
+1. Sửa `phang.js`. Thêm món mới thì chạy lại `python mon.py <thư mục ảnh tách nền trong suốt>`.
+2. `python soi.py <bộ>` tới khi in ra **Đạt**.
+3. `python bia.py xem <bộ>`, xem ảnh trong `../exp/`, rồi `python bia.py xuat <bộ>`, rồi `pack.py` như trên. Chỉ làm một kiểu ảnh thì đặt biến `KIEU=shop`.
+4. Thêm bộ mới thì thêm tên vào danh sách `PH` trong `bia.py`.
 
 Phông chữ: Work Sans và Lora trong `assets/fonts/`, giấy phép OFL, có đủ dấu tiếng Việt.

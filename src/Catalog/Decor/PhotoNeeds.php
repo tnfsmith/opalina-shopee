@@ -180,7 +180,7 @@ final class PhotoNeeds {
 	 * @return array{product:int,place:string,why:string} 0 and '' = to be chosen by hand; why = what is not clear.
 	 */
 	public static function find( string $name, array $codes, array $products ): array {
-		$name  = (string) preg_replace( '/\.[A-Za-z0-9]{2,5}$/D', '', wp_basename( trim( $name ) ) );
+		$name  = (string) preg_replace( '/\.[A-Za-z0-9]{2,5}$/D', '', wp_basename( str_replace( '\\', '/', trim( $name ) ) ) );
 		$name  = (string) preg_replace( '/(?:\s*\(\d+\)|\s*-\s*(?:copy|bản sao)|-scaled)+$/iuD', '', $name ); // Máy tính tự thêm khi tải trùng tên.
 		$split = strrpos( $name, '_' );
 		$code  = strtoupper( trim( false === $split ? $name : substr( $name, 0, $split ) ) );
