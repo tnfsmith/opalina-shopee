@@ -627,7 +627,7 @@ Hai ảnh gần như giống hệt nhau thì chỉ dùng một. Vẫn thiếu th
 
 - Bộ 9 Ảnh lấy phân loại của sản phẩm trên website để biết có làm tấm "Độ dài dây" không. Sáu bài mặt dây trên Shopee chỉ bán riêng mặt dây (một SKU), nên tấm này làm khách tưởng có kèm dây. Nay `NineSet::measures()` nhận thêm tên các phân loại của bài Shopee: bài không bán kèm cả hai cỡ dây thì bỏ tấm này, chỗ trống dùng thêm một góc nhìn.
 - Bảng đo size nhẫn không đổi theo cách này, vì nhẫn nào cũng cần đo size và shop ghi size trên Shopee nhiều kiểu.
-- `DecorConfig` nhớ thêm danh sách ảnh đã bỏ dấu (`off`). Mẫu có khung thì cả hai bên không dùng các ảnh này; mẫu Ảnh gốc vẫn trả lại đủ ảnh ban đầu. Bài Shopee bán nhiều sản phẩm website thì dấu chỉ tính cho Shopee như trước.
+- `DecorConfig` nhớ thêm danh sách ảnh đã bỏ dấu (`off`), và ảnh từng bỏ dấu (`known`) để đánh dấu lại thì còn tìm thấy. Mẫu có khung thì cả hai bên không dùng các ảnh này; mẫu Ảnh gốc vẫn trả lại đủ ảnh ban đầu. Bài Shopee bán nhiều sản phẩm website thì dấu chỉ tính cho Shopee như trước.
 
 **Đọc lại sau khi ghi (0.41.1)**
 

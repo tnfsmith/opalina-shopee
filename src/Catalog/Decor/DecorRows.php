@@ -591,7 +591,7 @@ final class DecorRows {
 				$out = array_merge( $out, $made ? $made['sources'] : [ $id ] );
 			}
 		}
-		return array_values( array_filter( array_unique( array_merge( $out, PhotoNeeds::added( $product['id'] ), DecorConfig::product( $product['id'] )['off'] ) ), 'wp_attachment_is_image' ) );
+		return array_values( array_filter( array_unique( array_merge( $out, PhotoNeeds::added( $product['id'] ), DecorConfig::product( $product['id'] )['known'] ) ), 'wp_attachment_is_image' ) );
 	}
 
 	/**
@@ -699,7 +699,7 @@ final class DecorRows {
 		$own  = self::once( self::originals( $main ), $row['twins'] );
 		$off  = array_diff( $row['off'], $row['use'] );
 		if ( Frames::PLAIN === $style ) {
-			$off = $main['decor'] ? [] : array_diff( $off, $main['images'] );
+			$off = $main['decor'] ? [] : array_diff( $row['chosen']['known'], $main['images'] );
 		}
 		return array_values( array_unique( array_merge( array_intersect( $row['use'], $own ), array_diff( $own, $off ) ) ) );
 	}
