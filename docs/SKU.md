@@ -32,11 +32,11 @@ Cập nhật: 2026-12-26. SKU là mã duy nhất nối một món trên Shopee v
 
 Chủ shop yêu cầu sửa và bổ sung mọi SKU sai, thiếu trên hai sàn. Shopee có 192 phân loại trong 32 bài: 172 phân loại phải sửa, trong đó 53 đang trống. Đã so từng dòng với ảnh, giá và tên.
 
-- Đã ghi đúng 177 trên 192 phân loại. Giá, tồn, trạng thái của cả 192 phân loại không đổi (so trước và sau).
+- **Xong lúc 20:52: đủ 192 trên 192 SKU phân loại và 32 trên 32 SKU sản phẩm.** 177 phân loại ghi bằng 0.41.2; 15 phân loại và 16 SKU sản phẩm trong hai bảng dưới ghi bằng 0.42.0. Giá, tồn, tên, trạng thái của cả 192 phân loại không đổi (so trước và sau). Đã đối chiếu SKU sản phẩm trên Kênh Người Bán.
 - Website: 38 sản phẩm đều đúng SKU. Chỉ có một dòng biến thể rỗng #2310 của #1535 (không giá, khách không thấy), không đặt SKU; chờ chủ shop cho xóa.
 - Số bài Shopee ghép được với website tăng từ 28 lên 31. "Phải xem riêng" ở trang Trang trí còn 9 bài. Bốn bài vừa hết vướng (55263313534, 52713595728, 50263321906, 50213280233) đã sang Bộ 9 Ảnh cùng ngày, theo lời duyệt đổi hết trước đó.
 
-**Còn lại, ghi sau khi website chạy 0.42.0:**
+**Phân loại website không bán, đã gõ tay:**
 
 | Bài Shopee | Phân loại | Mã phân loại | SKU |
 |---|---|---|---|
@@ -56,7 +56,9 @@ Chủ shop yêu cầu sửa và bổ sung mọi SKU sai, thiếu trên hai sàn.
 | 57913555765 | trắng + dây 50 cm | 326481646274 | `OPL-PC-MSW-6-C50` |
 | 57913555765 | xanh lá + dây 50 cm | 326481646265 | `OPL-PC-MSG-6-C50` |
 
-| Bài Shopee | SKU sản phẩm đang có | SKU sản phẩm đúng |
+**SKU sản phẩm đã sửa:**
+
+| Bài Shopee | Trước | Nay |
 |---|---|---|
 | 55263313534 | `OPL-E3-GAR-4` | `OPL-E4-GAR-4` |
 | 52713595728 | `OPL-E4-CIT-4` | `OPL-E3-CIT-4` |
