@@ -1,4 +1,5 @@
 /* Ảnh bìa kiểu phẳng: một màu nền, chữ lớn, nhãn trong khung nét mảnh, món hàng tách nền rải thoáng. Không dựng 3D.
+   Tệp này là ảnh thứ nhất của tám bộ và cách vẽ. Ảnh thứ hai, thứ ba và các bộ khác màu ở bo.js.
    Mỗi kiểu ảnh ghi: m = món [mã ảnh, tâm x, tâm y, cao, xoay], p = khung nhãn [thứ tự nhãn, tâm x, tâm y, rộng, cao, 'o' bầu dục | 'b' bo tròn | '' chỉ có chữ | '<' chữ canh trái],
    t = chữ [ô chữ, x, y, cỡ, phông, rộng nhất, canh], l = logo [tâm x, y, rộng], x = nét vẽ thêm, o = ô [x, y, rộng, cao, màu]: món thứ mấy nằm trong ô thứ ấy, dây chuyền bị cắt gọn ở mép ô.
    Ảnh bìa shop (shop): Shopee đè ô tìm kiếm, tên shop và hai nút lên, chỉ còn trống khoảng x 590–900, y 230–470. Món hàng nằm trong khoảng đó, dây chuyền được đi qua sau ô tìm kiếm.
@@ -47,8 +48,8 @@ const PHANG={
   card:{l:[360,48,186],t:[['h1',360,190,76,V,660,'middle'],['h2',360,276,76,V,660,'middle'],['sub',360,328,28,L,620,'middle']],x:c=>net('M0 640H720M0 1032H720',c,1.3,.5),
    m:[[2171,190,505,270,0],[2176,530,517,246,0],[2160,190,911,242,0],[2156,530,888,288,0]],
    p:[[1,190,688,0,0,''],[2,530,688,0,0,''],[3,190,1078,0,0,''],[4,530,1078,0,0,'']]}},
- phan:{name:'Phấn Ngọc',when:'Quanh năm, 8/3, 20/10, khi muốn đẩy ngọc trai',about:'Nền hồng đất nhạt, chữ nâu mận. Ngọc trai trắng, vàng kim, vỏ sò, lắc tay và dây bướm.',nen:'#e7d3c9',ink:'#5b3a35',soft:'#5b3a35',bong:.2,
-  banner:['NGỌC TRAI','CHO MỖI NGÀY','( Dây chuyền, lắc tay )','','Ngọc trắng','Vàng kim','Vỏ sò','Lắc tay','Dây bướm'],
+ phan:{name:'Phấn Ngọc',when:'Quanh năm, 8/3, 20/10, khi muốn đẩy ngọc trai',about:'Nền hồng đất nhạt, chữ nâu mận. Ngọc trai trên dây bạc trắng và bạc hồng, mặt dây vỏ ốc, lắc tay, dây bướm.',nen:'#e7d3c9',ink:'#5b3a35',soft:'#5b3a35',bong:.2,
+  banner:['NGỌC TRAI','CHO MỖI NGÀY','( Dây chuyền, lắc tay )','','Ngọc trắng','Bạc hồng','Vỏ ốc','Lắc tay','Dây bướm'],
   wide:{l:[1074,40,140],t:[['h1',1144,430,62,S,520,'end'],['h2',1144,512,62,S,520,'end'],['sub',1142,560,23,L,420,'end']],
    m:[[2122,186,130,330,0],[2124,512,186,440,0],[3220,780,118,290,0],[3236,150,478,180,8],[2850,996,206,190,0]],
    p:[[1,186,336,166,44,'o'],[2,512,448,156,44,'o'],[3,780,304,140,44,'o'],[4,330,540,140,44,'b'],[5,1074,330,156,44,'b']]},
@@ -122,4 +123,4 @@ function phang(id,k,chu,TL){const c=PHANG[id],o=c[k],[w,h]=COP[k],n=(w>800&&h<70
  if(o.l)s+=logo(...o.l,c.ink,{bare:1});
  if(chu)for(const t of chuPhang(id,k)){const v=c.banner[{h1:0,h2:1,sub:2,goc:3}[t.k]??3+Number(t.k.slice(1))];if(v)s+=`<text x="${t.x}" y="${t.y}" font-size="${t.s}" text-anchor="${t.a}" fill="${t.c}" font-family="${t.f[1]==='e'?'Lora':'Work Sans'}" font-weight="${/bold/.test(t.f)?600:400}">${v}</text>`}
  return s+'</svg>'}
-if(typeof module!=='undefined')module.exports={PHANG,COP,chuPhang};
+if(typeof module!=='undefined')module.exports={PHANG,COP,chuPhang,S,L,V,net,vong,vom};

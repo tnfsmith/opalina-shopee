@@ -1,10 +1,10 @@
-# Ghép logo lên cảnh đã dựng, hoặc vẽ kiểu phẳng (phang.js) → ảnh bìa cho plugin. Chạy: python bia.py xem [dịp…] (có chữ, để xem) | python bia.py xuat (ghi vào assets/frames/bia)
+# Ghép logo lên cảnh đã dựng, hoặc vẽ kiểu phẳng (phang.js) → ảnh bìa cho plugin. Chạy: python bia.py xem [dịp…] (có chữ, để xem) | python bia.py xuat (ghi vào assets/frames/bia) | python bia.py to <bộ phẳng…> (mọi ảnh của các bộ lên một tờ, exp/to-<bộ>.png)
 import json,os,subprocess,sys,time
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 here=os.path.dirname(os.path.abspath(__file__)).replace('\\','/'); K=os.path.dirname(here); O=K+'/exp'; os.makedirs(O,exist_ok=True)
 E='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'; HEAD=open(K+'/render.py',encoding='utf8').read().split("HEAD='")[1].split("'\n")[0]
-xuat=sys.argv[1]=='xuat'; P3=['lua','ngoc','tet','hong','dem']; PH=['suong','than','su','phan','reu','vang','luoi','giay']; ds=sys.argv[2:] or P3+PH; CO={'wide':(1200,600,2000/1200),'square':(1200,1200,2000/1200),'shop':(1200,518,1),'card':(720,1108,1)}
+xuat=sys.argv[1]=='xuat'; P3,PH=json.loads(subprocess.run(['node','bia.js','ten'],capture_output=True,check=True,cwd=here).stdout); NUT='<script src="bia3d/phang.js"></script><script src="bia3d/bo.js"></script>'; ds=sys.argv[2:] or P3+PH; CO={'wide':(1200,600,2000/1200),'square':(1200,1200,2000/1200),'shop':(1200,518,1),'card':(720,1108,1)}
 def chup(id,k):
     w,h,s=CO[k]; p=f'{K}/_bia-{id}-{k}.html'; out=f'{O}/bia-{id}-{k}.png'
     open(p,'w',encoding='utf8').write(HEAD+f"""</script><script src="bia3d/{'phang' if id in PH else 'bia'}.js"></script><script>Promise.all([{"fetch('bia3d/mon/mon.json').then(r=>r.json())," if id in PH else ''}...['400','600'].flatMap(w=>[document.fonts.load(w+' 20px "Work Sans"','ếa'),document.fonts.load(w+' 20px Lora','ếa')])]).then(T=>document.body.innerHTML={f"phang('{id}','{k}',{0 if xuat else 1},T[0])" if id in PH else f"bia('{id}','{k}',{0 if xuat else 1})"})</script>""")
