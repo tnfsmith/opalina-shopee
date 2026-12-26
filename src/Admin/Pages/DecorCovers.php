@@ -135,7 +135,7 @@ final class DecorCovers {
 		echo '<div class="opl-card"><h2>1. Chọn bộ ảnh</h2><p>' . count( $covers ) . ' bộ, mỗi bộ có bốn ảnh cùng kiểu, bày món thật của Opalina, đúng cỡ từng chỗ trong Trang trí shop của Shopee.</p>';
 		foreach ( self::GROUPS as $flat => [ $group, $hint ] ) {
 			echo '<h3>' . esc_html( $group ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
-			self::choices( $covers, $flat, $id, $now );
+			$this->choices( $covers, $flat, $id, $now );
 		}
 		echo '</div>';
 
@@ -166,21 +166,22 @@ final class DecorCovers {
 	}
 
 	/**
-	 * The covers of one group to choose from.
+	 * The covers of one group to choose from, each with the words it has now.
 	 *
 	 * @param array<string,array<string,mixed>> $covers Frames::covers().
 	 * @param int                               $flat   1 = without a scene.
 	 * @param string                            $id     The one that is open.
 	 * @param string                            $now    The one that goes with this month.
 	 */
-	private static function choices( array $covers, int $flat, string $id, string $now ): void {
+	private function choices( array $covers, int $flat, string $id, string $now ): void {
 		echo '<ul class="opl-styles opl-covers">';
 		foreach ( $covers as $one => $about ) {
 			if ( ( $about['flat'] ?? 0 ) !== $flat ) {
 				continue;
 			}
 			echo '<li><a class="opl-style' . ( $one === $id ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( self::url( (string) $one ) ) . '">';
-			echo '<img src="' . esc_url( OPL_SHOPEE_URL . 'assets/frames/' . $about['kinds'][ Frames::WIDE ]['file'] . '-s.webp?ver=' . OPL_SHOPEE_VERSION ) . '" alt="" loading="lazy"><strong>' . esc_html( $about['name'] ) . '</strong><small>' . esc_html( $about['when'] ) . '</small>';
+			echo self::picture( (string) $one, Frames::WIDE, 'Mẫu ' . $about['name'], $about['kinds'][ Frames::WIDE ], $this->config->banner( Frames::COVERS . $one, $about ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
+			echo '<strong>' . esc_html( $about['name'] ) . '</strong><small>' . esc_html( $about['when'] ) . '</small>';
 			echo $one === $now ? wp_kses_post( Html::badge( 'Hợp lúc này', 'ok' ) ) : '';
 			echo '</a></li>';
 		}

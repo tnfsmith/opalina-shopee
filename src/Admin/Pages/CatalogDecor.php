@@ -1061,7 +1061,7 @@ final class CatalogDecor {
 		$one = '' !== CatalogPage::param( 'style' ) || '' !== CatalogPage::param( 'item' );
 		echo '<p class="opl-parts">';
 		foreach ( [
-			[ ! $one, self::url( [ 'part' => 'cover' ] ), 'Bộ ảnh theo dịp, nhiều sản phẩm' ],
+			[ ! $one, self::url( [ 'part' => 'cover' ] ), 'Bộ ảnh làm sẵn, nhiều sản phẩm' ],
 			[
 				$one,
 				self::url(
@@ -1179,7 +1179,7 @@ final class CatalogDecor {
 		echo '<p><button type="submit" class="button" name="go" value="save">Lưu lời của mẫu này</button> <span class="description">Xóa trống cả ba ô rồi lưu để lấy lại lời có sẵn.</span></p></div></div>';
 		foreach ( [
 			Frames::WIDE => [ 'Banner 1920×960', 'Cho Banner quay vòng tỷ lệ 2:1 trong Trang trí shop, và cho trang chủ website.' ],
-			Frames::SHOP => [ 'Ảnh bìa shop 1200×518', 'Shopee đặt tên shop, ô tìm kiếm và nút bấm đè lên, nên bên trái để trống. Bộ ảnh theo dịp đã canh sẵn cho các phần đó.' ],
+			Frames::SHOP => [ 'Ảnh bìa shop 1200×518', 'Shopee đặt tên shop, ô tìm kiếm và nút bấm đè lên, nên bên trái để trống. Bộ ảnh làm sẵn đã canh sẵn cho các phần đó.' ],
 		] as $kind => [ $label, $hint ] ) {
 			echo '<div class="opl-banner__one"><h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
 			echo $this->preview( $spec( $kind ), 'large' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().

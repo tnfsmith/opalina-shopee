@@ -78,7 +78,6 @@
 .opl-banner__one { max-width: 960px; margin-top: 20px; }
 .opl-banner__one h3 { margin-bottom: 2px; }
 .opl-covers { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
-.opl-covers .opl-style > img { aspect-ratio: 2; }
 .opl-covers + h3 { margin-top: 22px; }
 .opl-banner--words { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); max-width: 960px; }
 .opl-covers__sizes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px 32px; align-items: start; }

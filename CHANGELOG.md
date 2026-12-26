@@ -10,7 +10,7 @@
 - **Bộ 9 Ảnh tự đủ 9 tấm từ ảnh của chính sản phẩm.** Khi thiếu, plugin làm thêm góc nhìn lớn, cận cảnh thứ hai, hoặc tấm ghép món hàng với ảnh đeo thật, thay cho việc lấy lại ảnh khung cũ trên Shopee. Ô **Khi chưa đủ 9 ảnh** cho chọn lại cách cũ hoặc để trống.
 - **Shopee Sync → Cài đặt → tab Kho ảnh R2.** Nối được nhiều kho, nhiều tài khoản Cloudflare. Ba cách chia ảnh mới: dùng kho chính, xoay vòng chia đều, hoặc theo từng đợt có ngày bắt đầu. Kho đầy thì tự sang kho kế tiếp. Có kiểm kê từng kho và chuyển ảnh giữa hai kho.
 - **Cất thêm bản gốc** ảnh và video sản phẩm vào kho R2, để lỡ mất Thư viện thì vẫn còn. Đặt sẵn là tắt.
-- **Tám bộ ảnh bìa gian hàng kiểu phẳng:** Sương Sớm, Than Chì, Men Sứ, Phấn Ngọc, Rêu Đậm, Vang Đỏ, Ô Màu, Trang Mục Lục. Một màu nền, chữ lớn, món hàng tách nền xếp thoáng, mỗi món một nhãn sửa được. Cùng năm bộ dựng cảnh là mười ba bộ.
+- **Tám bộ ảnh bìa gian hàng kiểu phẳng:** Sương Sớm, Than Chì, Men Sứ, Phấn Ngọc, Rêu Đậm, Vang Đỏ, Ô Màu, Trang Mục Lục. Một màu nền, chữ lớn, món hàng tách nền xếp thoáng, mỗi món một nhãn sửa được. Cùng năm bộ dựng cảnh là mười ba bộ, thẻ chọn hiện sẵn ảnh có chữ.
 - Ảnh trong phần **Ảnh gốc: chọn, xếp thứ tự, canh giữa** có thêm mã `#ID`, trùng với mã ở phần **Cận cảnh**.
 
 ### Changed

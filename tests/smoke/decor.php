@@ -459,6 +459,7 @@ foreach ( Frames::covers() as $one ) {
 	opl_smoke_has( '<strong>' . $one['name'] . '</strong>', $html, 'Có bộ ảnh bìa ' . $one['name'] );
 }
 opl_smoke_is( 1, substr_count( $html, 'Hợp lúc này' ), 'Gợi ý một bộ hợp với tháng này' );
+opl_smoke_is( count( Frames::covers() ), substr_count( $html, 'aria-label="Mẫu ' ), 'Thẻ chọn bộ nào cũng hiện ảnh có chữ' );
 foreach ( [ 'Trên điện thoại', 'Trên máy tính', 'Shopee nhận ảnh thế nào', '300 KB' ] as $text ) {
 	opl_smoke_has( $text, $html, 'Trang ảnh bìa có: ' . $text );
 }
@@ -468,7 +469,7 @@ foreach ( [ 'wide' => [ 2000, 1000 ], 'wide-1200' => [ 1200, 600 ], 'square' => 
 }
 opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
 opl_smoke_has( 'value="mừng Opalina"', opl_smoke_page( $page, $ready + [ 'cover' => 'tet' ] ), 'Nhớ lời của bộ ảnh bìa' );
-opl_smoke_is( false, strpos( opl_smoke_page( $page, $ready + [ 'cover' => 'lua' ] ), 'mừng Opalina' ), 'Lời của bộ nào nằm ở bộ đó' );
+opl_smoke_is( false, strpos( opl_smoke_page( $page, $ready + [ 'cover' => 'lua' ] ), 'value="mừng Opalina"' ), 'Lời của bộ nào nằm ở bộ đó' );
 $form9 = [ 'cover' => 'suong', 'words' => [ 'MỖI NGÀY', 'MỘT MÀU', '', '', '', 'Garnet đỏ' ] ];
 opl_smoke_is( [ 720, 1108, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => 'card' ] ), 'Tải được bộ kiểu phẳng' );
 opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
