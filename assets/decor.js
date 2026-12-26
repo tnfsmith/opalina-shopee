@@ -253,7 +253,7 @@
 			boxes.forEach( function ( box ) {
 				if ( form.contains( box ) ) {
 					change( box, function ( spec ) {
-						spec.t[ field.getAttribute( 'data-opl-word' ) ] = field.value;
+						spec.t[ field.getAttribute( 'data-opl-word' ) ] = field.value || field.placeholder;
 					} );
 				}
 			} );

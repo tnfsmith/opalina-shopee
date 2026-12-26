@@ -27,7 +27,10 @@ final class DecorConfig {
 	/** Chữ dài hơn mức này thì không vừa khung. */
 	const MAX_WORDS  = 22;
 	const MAX_BANNER = 48;
-	const MAX_NAME   = 70;
+
+	/** Bốn lời đầu của ảnh bìa được phép để trống, các lời sau là nhãn của từng món. */
+	const TITLES   = 4;
+	const MAX_NAME = 70;
 
 	/** Ảnh cận cảnh: không làm tấm này. */
 	const NO_CLOSE = -1;
@@ -73,24 +76,41 @@ final class DecorConfig {
 
 	/**
 	 * @param array<string,mixed> $style Frames::styles() entry.
-	 * @return string[] Two lines and a small one.
+	 * @return string[] Two lines, a small one, and what a ready-made cover has besides: DecorPlan::BANNER.
 	 */
 	public function banner( string $id, array $style ): array {
-		return (array) ( $this->saved['banner'][ $id ] ?? $style['banner'] );
+		return self::labels( (array) ( $this->saved['banner'][ $id ] ?? $style['banner'] ), $style['banner'] );
 	}
 
-	/** @param mixed $raw Form: three texts. */
+	/**
+	 * The words with every name of a piece filled in: those stand in a drawn border, which must not stay empty.
+	 *
+	 * @param string[] $words Words of the owner.
+	 * @param string[] $ready Words of the cover.
+	 * @return string[]
+	 */
+	public static function labels( array $words, array $ready ): array {
+		foreach ( array_slice( $ready, self::TITLES, null, true ) as $i => $text ) {
+			$words[ $i ] = '' !== ( $words[ $i ] ?? '' ) ? $words[ $i ] : $text;
+		}
+		$words += $words ? array_fill( 0, max( array_keys( $words ) ), '' ) : [];
+		ksort( $words );
+		return $words;
+	}
+
+	/** @param mixed $raw Form: the texts in the order of DecorPlan::BANNER. */
 	public function save_banner( string $id, $raw ): void {
 		$raw    = is_array( $raw ) ? array_values( $raw ) : [];
 		$banner = (array) ( $this->saved['banner'] ?? [] );
 		$words  = [];
-		for ( $i = 0; $i < 3; $i++ ) {
+		$count  = max( 3, min( count( $raw ), count( DecorPlan::BANNER ) ) );
+		for ( $i = 0; $i < $count; $i++ ) {
 			$words[] = self::clean( (string) ( $raw[ $i ] ?? '' ), self::MAX_BANNER );
 		}
-		if ( implode( '', $words ) ) {
+		if ( implode( '', array_slice( $words, 0, 3 ) ) ) {
 			$banner[ $id ] = $words;
 		} else {
-			unset( $banner[ $id ] ); // Để trống cả ba ô là lấy lại lời có sẵn.
+			unset( $banner[ $id ] ); // Để trống ba ô đầu là lấy lại lời có sẵn.
 		}
 		$this->put( 'banner', $banner );
 	}

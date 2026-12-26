@@ -416,7 +416,9 @@ as_unschedule_all_actions( Scheduler::H_SETS );
 do_action( Scheduler::H_SETS );
 opl_smoke_is( [ $kept, [] ], [ $fake->bucket, $fake->writes ], 'Đổi cách chia thì ảnh cũ nằm yên, không ghi gì lên Shopee' );
 $state = Originals::state();
-opl_smoke_is( [ true, true ], [ $state['done'] && $state['kept'] > 0, count( preg_grep( '~^ban-goc/\d+-[a-z0-9-]+/\d+-[a-z0-9-]+\.(?:jpg|png|mp4)$~', array_keys( $fake->second ) ) ) === $state['kept'] ], 'Bản gốc vào kho đang tới đợt: ' . wp_json_encode( $state ) );
+$copies = array_values( preg_grep( '~^ban-goc/~', array_keys( $fake->second ) ) );
+opl_smoke_is( [ true, $state['files'], $state['files'] ], [ $state['done'], $state['kept'], count( $copies ) ], 'Bản gốc vào kho đang tới đợt: ' . wp_json_encode( $state ) );
+opl_smoke_is( [], array_values( preg_grep( '~^ban-goc/\d+(?:-[a-z0-9]+)+/\d+(?:-[a-z0-9]+)*\.(?:jpe?g|png|webp|mp4)$~', $copies, PREG_GREP_INVERT ) ), 'Tên bản gốc đọc là biết của sản phẩm nào' );
 opl_smoke_has( 'Kho năm sau', opl_smoke_page( $setup, $tab ), 'Trang liệt kê các kho' );
 opl_smoke_post( 'store_do', [ 'go' => 'move', 'store' => $kho, 'to' => $hai ] );
 opl_smoke_has( 'Đang chép ảnh sang Kho năm sau', opl_smoke_notice(), 'Bắt đầu chuyển kho' );
@@ -467,6 +469,13 @@ foreach ( [ 'wide' => [ 2000, 1000 ], 'wide-1200' => [ 1200, 600 ], 'square' => 
 opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
 opl_smoke_has( 'value="mừng Opalina"', opl_smoke_page( $page, $ready + [ 'cover' => 'tet' ] ), 'Nhớ lời của bộ ảnh bìa' );
 opl_smoke_is( false, strpos( opl_smoke_page( $page, $ready + [ 'cover' => 'lua' ] ), 'mừng Opalina' ), 'Lời của bộ nào nằm ở bộ đó' );
+$form9 = [ 'cover' => 'suong', 'words' => [ 'MỖI NGÀY', 'MỘT MÀU', '', '', '', 'Garnet đỏ' ] ];
+opl_smoke_is( [ 720, 1108, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => 'card' ] ), 'Tải được bộ kiểu phẳng' );
+opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
+$html = opl_smoke_page( $page, $ready + [ 'cover' => 'suong' ] );
+foreach ( [ 'value="Garnet đỏ"', 'value="Topaz" placeholder="Topaz"', 'Nhãn món 6', 'Kiểu phẳng, tinh giản', 'Cảnh dựng theo dịp' ] as $text ) {
+	opl_smoke_has( $text, $html, 'Bộ kiểu phẳng có ô sửa nhãn: ' . $text );
+}
 opl_smoke_post( 'decor_banner', [ 'cover' => 'la', 'words' => [], 'go' => 'wide' ] );
 opl_smoke_has( 'Chọn bộ ảnh bìa trước', opl_smoke_notice(), 'Không có bộ này thì nói rõ' );
 

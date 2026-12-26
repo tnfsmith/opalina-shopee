@@ -348,7 +348,7 @@ final class DecorActions extends FormHandler {
 	/**
 	 * A finished cover with the words of the owner.
 	 *
-	 * @param string[] $words Two lines and a small one.
+	 * @param string[] $words In the order of DecorPlan::BANNER.
 	 * @return never
 	 */
 	private function ready_cover( DecorConfig $config, string $id, string $go, array $words ): void {
@@ -362,7 +362,7 @@ final class DecorActions extends FormHandler {
 			$this->back_to( 'success', 'Đã lưu lời của bộ ' . $cover['name'] . '.', DecorCovers::url( $id ) );
 		}
 		try {
-			$bytes = DecorStore::cover( $cover['kinds'][ $place['kind'] ], $words, $place['w'], $place['most'] );
+			$bytes = DecorStore::cover( $cover['kinds'][ $place['kind'] ], DecorConfig::labels( $words, $cover['banner'] ), $place['w'], $place['most'] );
 		} catch ( SyncException $e ) {
 			$this->back_to( 'error', 'Chưa làm được ảnh: ' . $e->getMessage(), DecorCovers::url( $id ) );
 		}
