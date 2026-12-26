@@ -26,7 +26,7 @@ def lam(id):
 if sys.argv[1]=='to': # mọi ảnh của vài bộ phẳng lên một tờ, một lần chụp
     for n in sys.argv[2:]:
         ks=[i for i in PH if i.split('-')[0]==n]; p=f'{K}/_to-{n}.html'; out=f'{O}/to-{n}.png'; T=json.load(open(here+'/mon/mon.json'))
-        open(p,'w',encoding='utf8').write(HEAD+f"</script>{NUT}<style>body{{width:2010px}}svg{{display:inline-block!important;height:440px!important;width:auto!important;margin:0 5px 5px 0}}svg.s{{height:282px!important}}</style><script>const TLE={json.dumps(T)};onload=()=>{{dungBo(TLE);document.head.append(...document.querySelectorAll('style'));document.body.innerHTML={json.dumps(ks)}.map(i=>['wide','square','card'].map(k=>phang(i,k,1,TLE).replaceAll('b-'+k,'b-'+i+k).replaceAll('o-'+k,'o-'+i+k)).join('')).join('')+'<br>'+{json.dumps(ks)}.map(i=>phang(i,'shop',1,TLE).replaceAll('b-shop','b-'+i+'shop').replaceAll('o-shop','o-'+i+'shop').replace('<svg','<svg class=s').join('')}}</script>")
+        open(p,'w',encoding='utf8').write(HEAD+f"</script>{NUT}<style>body{{width:2010px}}svg{{display:inline-block!important;height:440px!important;width:auto!important;margin:0 5px 5px 0}}svg.s{{height:282px!important}}</style><script>const TLE={json.dumps(T)};onload=()=>{{dungBo(TLE);document.head.append(...document.querySelectorAll('style'));document.body.innerHTML={json.dumps(ks)}.map(i=>['wide','square','card'].map(k=>phang(i,k,1,TLE).replaceAll('b-'+k,'b-'+i+k).replaceAll('o-'+k,'o-'+i+k)).join('')).join('')+'<br>'+{json.dumps(ks)}.map(i=>phang(i,'shop',1,TLE).replaceAll('b-shop','b-'+i+'shop').replaceAll('o-shop','o-'+i+'shop').replace('<svg','<svg class=s')).join('')}}</script>")
         print(anh(p,out,2010,1640,1,'to-'+n))
     sys.exit()
 with ThreadPoolExecutor(3) as x: list(x.map(lam,ds))
