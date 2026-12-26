@@ -70,6 +70,12 @@ final class NineSet {
 	/** Phóng ít hơn mức này thì không còn là cận cảnh. */
 	const LEAST_ZOOM = 1.25;
 
+	/** Một bộ đủ có chừng này ảnh. */
+	const WHOLE = 9;
+
+	/** Thêm nhiều ảnh cận cảnh hơn mức này thì bộ ảnh lặp lại. */
+	const MORE_CLOSE = 2;
+
 	/** Bỏ dần từ cuối danh sách này khi shop được ít ảnh hơn. */
 	const FIRST = [ Frames::COVER, PhotoRole::WORN, Frames::CLOSE, Frames::SPEC, Frames::SIZE, Frames::CHAIN, PhotoRole::CERT, Frames::ANGLES, Frames::PAIR, Frames::GIFT, PhotoRole::SET, Frames::CARE ];
 
@@ -171,33 +177,105 @@ final class NineSet {
 	}
 
 	/**
+	 * More pictures from the photos of the product until the set is whole, instead of old pictures in other frames. Each
+	 * one shows the customer something the set does not show yet: a side that was only a small part of another picture, a
+	 * second look from nearby, the scene behind a cut-out, and last the product next to how it is worn.
+	 *
+	 * @param array<int,array{kind:string,sources:int[]}>   $set    arrange().
+	 * @param int[]                                         $photos Photos, the one for the cover first.
+	 * @param array<int,string>                             $roles  Photo => role (PhotoRole).
+	 * @param array<string,mixed>                           $kinds  Frames that can be used for this product, by kind.
+	 * @param array{scene:bool,close:int[],again:int[]} $more   scene = the cover shows a cut-out, so its photo is something new;
+	 *                                                              close = photos with enough to see from nearby; again =
+	 *                                                              photos nearly the same as another one.
+	 * @param int                                           $max    Most pictures, 0 = any number.
+	 * @return array<int,array{kind:string,sources:int[]}>
+	 */
+	public static function fill( array $set, array $photos, array $roles, array $kinds, array $more, int $max ): array {
+		$room = ( $max ? min( self::WHOLE, $max ) : self::WHOLE ) - count( $set );
+		if ( ! $set || $room < 1 ) {
+			return $set;
+		}
+		$cover = $set[0]['sources'][0];
+		$alone = [
+			Frames::VIEW  => [],
+			Frames::CLOSE => [],
+		];
+		$first = 0; // Hết các tấm mở đầu: ảnh bìa, đeo thật, cận cảnh. Tấm hai góc đứng ngay sau đó như thường lệ.
+		foreach ( $set as $i => $step ) {
+			if ( isset( $alone[ $step['kind'] ] ) ) {
+				$alone[ $step['kind'] ][] = $step['sources'][0];
+			}
+			$opens = Frames::COVER === $step['kind'] || Frames::CLOSE === $step['kind'] || ( Frames::VIEW === $step['kind'] && PhotoRole::WORN === ( $roles[ $step['sources'][0] ] ?? '' ) );
+			$first = $opens && $i === $first ? $i + 1 : $first;
+		}
+		$steps = static function ( string $kind, array $ids ) use ( $kinds ): array {
+			return isset( $kinds[ $kind ] ) ? array_map(
+				static function ( int $id ) use ( $kind ): array {
+					return [
+						'kind'    => $kind,
+						'sources' => [ $id ],
+					];
+				},
+				array_values( $ids )
+			) : [];
+		};
+		$extra = array_slice(
+			array_merge(
+				$steps( Frames::VIEW, array_diff( $photos, $alone[ Frames::VIEW ], $more['again'], [ $cover ] ) ),
+				$steps( Frames::CLOSE, array_slice( array_diff( $more['close'], $alone[ Frames::CLOSE ], $more['again'] ), 0, self::MORE_CLOSE ) ),
+				$steps( Frames::VIEW, $more['scene'] ? array_diff( [ $cover ], $alone[ Frames::VIEW ] ) : [] )
+			),
+			0,
+			$room
+		);
+		$worn  = array_search( PhotoRole::WORN, array_diff_key( $roles, [ $cover => 1 ] ), true );
+		$last  = end( $set );
+		array_splice( $set, Frames::CARE === $last['kind'] ? count( $set ) - 1 : count( $set ), 0, $extra );
+		if ( count( $extra ) < $room && $worn && isset( $kinds[ Frames::PAIR ] ) && ! array_intersect( [ Frames::ANGLES, Frames::PAIR ], array_column( $set, 'kind' ) ) ) {
+			array_splice(
+				$set,
+				$first,
+				0,
+				[
+					[
+						'kind'    => Frames::PAIR,
+						'sources' => [ $cover, $worn ],
+					],
+				]
+			);
+		}
+		return $set;
+	}
+
+	/**
 	 * What the set of a product lacks, and what to do about it.
 	 *
 	 * @param string[]          $kinds Kinds of the pictures in the set.
 	 * @param array<int,string> $roles Photo => role (PhotoRole).
 	 * @param string            $name  Name of the product.
-	 * @return string[]
+	 * @return array<string,string> PhotoRole::WORN or one of Frames::KINDS => what to do.
 	 */
 	public static function missing( array $kinds, array $roles, string $name ): array {
 		$type = self::type( $name );
 		$out  = [];
 		if ( ! in_array( PhotoRole::WORN, $roles, true ) ) {
-			$out[] = 'Đeo thật: chưa có ảnh nào được nhận là "' . PhotoRole::LABELS[ PhotoRole::WORN ] . '".';
+			$out[ PhotoRole::WORN ] = 'Đeo thật: chưa có ảnh nào được nhận là "' . PhotoRole::LABELS[ PhotoRole::WORN ] . '".';
 		}
 		if ( ! in_array( Frames::CLOSE, $kinds, true ) ) {
-			$out[] = 'Cận cảnh: chưa biết viên đá nằm ở đâu, hoặc ảnh không đủ nét để phóng. Chọn ảnh ở mục Cận cảnh bên dưới.';
+			$out[ Frames::CLOSE ] = 'Cận cảnh: chưa biết viên đá nằm ở đâu, hoặc ảnh không đủ nét để phóng. Chọn ảnh ở mục Cận cảnh bên dưới.';
 		}
 		if ( ! array_intersect( [ Frames::ANGLES, Frames::PAIR ], $kinds ) ) {
-			$out[] = 'Nhiều góc: sản phẩm mới có một góc chụp.';
+			$out[ Frames::ANGLES ] = 'Nhiều góc: sản phẩm mới có một góc chụp.';
 		}
 		if ( ! in_array( Frames::SPEC, $kinds, true ) ) {
-			$out[] = 'Thông số: thuộc tính của sản phẩm trên website chưa đủ ' . self::FACTS . ' dòng.';
+			$out[ Frames::SPEC ] = 'Thông số: thuộc tính của sản phẩm trên website chưa đủ ' . self::FACTS . ' dòng.';
 		}
 		if ( self::RING === $type && ! in_array( Frames::SIZE, $kinds, true ) ) {
-			$out[] = 'Bảng size: sản phẩm chưa có phân loại size.';
+			$out[ Frames::SIZE ] = 'Bảng size: sản phẩm chưa có phân loại size.';
 		}
 		if ( self::NECKLACE === $type && ! in_array( Frames::CHAIN, $kinds, true ) ) {
-			$out[] = 'Độ dài dây: sản phẩm không bán kèm cả dây 42 cm và 45 cm.';
+			$out[ Frames::CHAIN ] = 'Độ dài dây: sản phẩm không bán kèm cả dây 42 cm và 45 cm.';
 		}
 		return $out;
 	}
@@ -218,13 +296,14 @@ final class NineSet {
 	 *
 	 * @param string $name  Name of the product.
 	 * @param string $short Short name for pictures.
+	 * @param bool   $again Not the first look from nearby.
 	 * @return array{t:string,s:string}
 	 */
-	public static function caption( string $kind, string $role, string $name, string $short ): array {
+	public static function caption( string $kind, string $role, string $name, string $short, bool $again = false ): array {
 		if ( Frames::CLOSE === $kind ) {
 			$pearl = preg_match( '/ngọc trai/u', mb_strtolower( $name ) );
 			return [
-				't' => $pearl ? 'Cận cảnh ngọc trai' : ( DecorPlan::has_stone( $name ) ? 'Cận cảnh viên đá' : 'Cận cảnh chi tiết' ),
+				't' => $again && PhotoRole::WORN === $role ? 'Cận cảnh khi đeo' : ( $pearl ? 'Cận cảnh ngọc trai' : ( DecorPlan::has_stone( $name ) ? 'Cận cảnh viên đá' : 'Cận cảnh chi tiết' ) ),
 				's' => $short,
 			];
 		}

@@ -20,6 +20,9 @@ final class DecorPlan {
 	/** Tên đá thiên nhiên hay gặp, dùng để chọn dòng cam kết. */
 	const STONES = 'garnet|amethyst|citrine|peridot|topaz|ruby|sapphire|aquamarine|tourmaline|spinel|zircon|opal|thạch anh|ngọc hồng lựu|ngọc lục bảo|emerald|ngọc bích|cẩm thạch|mã não|mắt hổ|đá quý|đá thiên nhiên';
 
+	/** Các ô lời của ảnh bìa, theo thứ tự cất: hai dòng lớn, dòng nhỏ, dòng ở góc, rồi nhãn của từng món. */
+	const BANNER = [ 'h1', 'h2', 'sub', 'goc', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7' ];
+
 	const FOCUS = [ 50.0, 50.0, 1.0 ];
 
 	/** Phóng to tối đa, quá mức này thì ảnh vỡ. */
@@ -122,17 +125,17 @@ final class DecorPlan {
 	 *
 	 * @param array<string,mixed>                          $frame  Frames::kind().
 	 * @param array<int,array{0:string,1:string,2:string}> $line   Icon, first and second part of every promise; [] = none.
-	 * @param string[]                                     $banner Two lines and a small one.
+	 * @param string[]                                     $banner In the order of BANNER.
 	 * @param array<string,string>                         $more   Words only this picture has, by their place in the frame.
 	 * @return array{0:array<string,string>,1:string[]} Only what this frame has a place for.
 	 */
 	public static function words( array $frame, array $line, string $name, array $banner = [], array $more = [] ): array {
 		$all = $more + [
 			'name' => $name,
-			'h1'   => (string) ( $banner[0] ?? '' ),
-			'h2'   => (string) ( $banner[1] ?? '' ),
-			'sub'  => (string) ( $banner[2] ?? '' ),
 		];
+		foreach ( self::BANNER as $i => $key ) {
+			$all += [ $key => (string) ( $banner[ $i ] ?? '' ) ];
+		}
 		foreach ( array_values( $line ) as $i => [ , $first, $second ] ) {
 			$all[ 'a' . $i ] = $first;
 			$all[ 'b' . $i ] = $second;

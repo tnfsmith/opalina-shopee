@@ -1,6 +1,6 @@
 <?php
 /**
- * Photos with their background taken away, on plain white, kept in the private bucket next to the ready-made sets. The
+ * Photos with their background taken away, on plain white, kept in a private bucket next to the ready-made sets. The
  * photos in the media library are never changed; a photo knows its cut-out, or that it has to stay as it is (people
  * wearing the jewellery, pictures with words).
  *
@@ -14,7 +14,7 @@ use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Catalog\PictureLook;
 use Opalina\ShopeeSync\Catalog\ShopeeMedia;
 use Opalina\ShopeeSync\Storage\R2;
-use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 
@@ -52,20 +52,32 @@ final class CutStore {
 	/** @var array<string,string> Hash => bytes just read from the bucket. */
 	private static $read = [];
 
-	/** @var R2|null */
-	private $r2;
+	/** @var R2Stores */
+	private $stores;
 
-	/** @var string Which bucket it is: what is in another one does not count. */
-	private $bucket;
+	/** @var array<string,R2|null> Bucket => the way to it. */
+	private $open = [];
 
 	public function __construct() {
-		$config       = new R2Config();
-		$this->r2     = $config->client();
-		$this->bucket = md5( $config->url() );
+		$this->stores = new R2Stores();
 	}
 
 	public function ready(): bool {
-		return null !== $this->r2;
+		return $this->stores->ready();
+	}
+
+	/**
+	 * The bucket a file is in.
+	 *
+	 * @param array<string,mixed> $saved What is remembered of the file.
+	 * @return R2|null null = this website has no key to it (any more): the file does not count.
+	 */
+	private function bucket( array $saved ): ?R2 {
+		$id = (string) ( $saved['in'] ?? '' );
+		if ( ! array_key_exists( $id, $this->open ) ) {
+			$this->open[ $id ] = $this->stores->client( $id );
+		}
+		return $this->open[ $id ];
 	}
 
 	/**
@@ -120,11 +132,11 @@ final class CutStore {
 	/**
 	 * The cut-out to use for a photo.
 	 *
-	 * @return array{path:string,small:string,hash:string,bytes:int,white:array<int,float|int>,at:int}|null white = PictureLook::white().
+	 * @return array{in:string,path:string,small:string,hash:string,bytes:int,white:array<int,float|int>,at:int}|null white = PictureLook::white().
 	 */
 	public function of( int $photo ): ?array {
-		$saved = $this->r2 ? self::saved( $photo ) : [];
-		return isset( $saved['path'] ) && empty( $saved['keep'] ) && ( $saved['in'] ?? '' ) === $this->bucket ? $saved : null;
+		$saved = self::saved( $photo );
+		return isset( $saved['path'] ) && empty( $saved['keep'] ) && $this->bucket( $saved ) ? $saved : null;
 	}
 
 	/**
@@ -155,16 +167,19 @@ final class CutStore {
 	 * @throws SyncException When it cannot be used or stored.
 	 */
 	private function store( int $photo, string $bytes ): array {
-		if ( ! $this->r2 ) {
+		$in = $this->stores->pick( StoreFiles::bytes() );
+		$r2 = $this->bucket( [ 'in' => $in ] );
+		if ( ! $r2 ) {
 			throw new SyncException( 'Chưa nối với Cloudflare R2.' );
 		}
 		[ $bytes, $small, $white ] = self::prepare( $bytes );
 		$hash                      = md5( $bytes );
 		$name                      = $photo . '-' . rtrim( substr( (string) preg_replace( '/[^a-z0-9-]/', '', sanitize_title( remove_accents( pathinfo( self::name( $photo ), PATHINFO_FILENAME ) ) ) ), 0, 60 ), '-' ) . '-' . substr( $hash, 0, 8 ) . '.jpg';
-		$this->r2->put( self::FOLDER . '/' . $name, $bytes, 'image/jpeg' );
-		$this->r2->put( self::FOLDER . '/nho/' . $name, $small, 'image/jpeg' );
+		$r2->put( self::FOLDER . '/' . $name, $bytes, 'image/jpeg' );
+		$r2->put( self::FOLDER . '/nho/' . $name, $small, 'image/jpeg' );
+		StoreFiles::grown( $in, strlen( $bytes ) + strlen( $small ) );
 		return [
-			'in'    => $this->bucket,
+			'in'    => $in,
 			'path'  => self::FOLDER . '/' . $name,
 			'small' => self::FOLDER . '/nho/' . $name,
 			'hash'  => $hash,
@@ -191,7 +206,7 @@ final class CutStore {
 	 */
 	public function waiting( int $photo ): array {
 		$saved = get_post_meta( $photo, self::WAIT, true );
-		return is_array( $saved ) && ( $saved['of'] ?? '' ) === self::name( $photo ) && ( ! empty( $saved['no'] ) || ( $saved['in'] ?? '' ) === $this->bucket ) ? $saved : [];
+		return is_array( $saved ) && ( $saved['of'] ?? '' ) === self::name( $photo ) && ( ! empty( $saved['no'] ) || $this->bucket( $saved ) ) ? $saved : [];
 	}
 
 	/**
@@ -234,7 +249,8 @@ final class CutStore {
 	/** Address of a cut-out that waits, for the owner's browser. */
 	public function waiting_link( int $photo, bool $small ): string {
 		$wait = $this->waiting( $photo );
-		return isset( $wait['path'] ) && $this->r2 ? $this->r2->link( $small ? $wait['small'] : $wait['path'] ) : '';
+		$r2   = isset( $wait['path'] ) ? $this->bucket( $wait ) : null;
+		return $r2 ? $r2->link( $small ? $wait['small'] : $wait['path'] ) : '';
 	}
 
 	/**
@@ -330,10 +346,11 @@ final class CutStore {
 			return self::$read[ $hash ];
 		}
 		$cut = $this->of( $photo );
-		if ( ! $cut || ! $this->r2 || $cut['hash'] !== $hash ) {
+		$r2  = $cut ? $this->bucket( $cut ) : null;
+		if ( ! $cut || ! $r2 || $cut['hash'] !== $hash ) {
 			throw new SyncException( 'ảnh tách nền của ảnh #' . $photo . ' vừa được thay hoặc không còn dùng. Xem lại rồi đổi lại.' );
 		}
-		$bytes = $this->r2->get( $cut['path'] );
+		$bytes = $r2->get( $cut['path'] );
 		if ( md5( $bytes ) !== $hash ) {
 			throw new SyncException( 'ảnh tách nền của ảnh #' . $photo . ' trong kho không còn đúng như lúc cất. Tải ảnh đó lên lại.' );
 		}
@@ -348,7 +365,8 @@ final class CutStore {
 	 */
 	public function link( int $photo, bool $small ): string {
 		$cut = $this->of( $photo );
-		return $cut && $this->r2 ? $this->r2->link( $small ? $cut['small'] : $cut['path'] ) : '';
+		$r2  = $cut ? $this->bucket( $cut ) : null;
+		return $r2 ? $r2->link( $small ? $cut['small'] : $cut['path'] ) : '';
 	}
 
 	/**

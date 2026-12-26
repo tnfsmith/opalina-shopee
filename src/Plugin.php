@@ -184,7 +184,7 @@ final class Plugin {
 	 */
 	public function sync_blocker(): string {
 		if ( $this->settings()->get( 'sync_paused' ) ) {
-			return 'Đồng bộ đang tạm dừng (Cài đặt).';
+			return 'Đồng bộ đang tạm dừng (bật lại ở Shopee Sync → Cài đặt → tab Đồng bộ và giới hạn).';
 		}
 		if ( self::legacy_active() ) {
 			return 'Snippet cũ "Opalina Shopee Reports" vẫn đang bật. Hãy tắt nó để hai bên không cùng làm mới token.';

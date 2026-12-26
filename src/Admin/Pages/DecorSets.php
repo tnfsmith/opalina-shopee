@@ -1,7 +1,7 @@
 <?php
 /**
- * "Kho ảnh R2" part of the "Trang trí" tab: connect a private bucket of Cloudflare R2, fill it with ready-made sets,
- * look at what is there. Pictures go from Cloudflare straight to the owner's browser, not through the website.
+ * "Kho ảnh R2" part of the "Trang trí" tab: fill the private buckets of Cloudflare R2 with ready-made sets, look at what
+ * is there. The buckets themselves are set up on the settings page. Pictures go from Cloudflare straight to the owner's browser, not through the website.
  *
  * @package OpalinaShopeeSync
  */
@@ -14,7 +14,7 @@ use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Plugin;
-use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
@@ -27,8 +27,8 @@ final class DecorSets {
 	/** @var DecorRows */
 	private $decor;
 
-	/** @var R2Config */
-	private $config;
+	/** @var R2Stores */
+	private $stores;
 
 	/** @var SetStore */
 	private $sets;
@@ -36,7 +36,7 @@ final class DecorSets {
 	public function __construct( Plugin $plugin, DecorRows $decor ) {
 		$this->plugin = $plugin;
 		$this->decor  = $decor;
-		$this->config = new R2Config();
+		$this->stores = new R2Stores();
 		$this->sets   = new SetStore();
 	}
 
@@ -47,9 +47,7 @@ final class DecorSets {
 	 */
 	public function render( array $rows, int $item, string $style ): void {
 		if ( ! $this->sets->ready() ) {
-			echo '<div class="opl-card"><h2>Nối với Cloudflare R2</h2><p>Plugin ghép sẵn mọi bộ ảnh rồi cất vào một kho riêng trên Cloudflare. Khi đổi mẫu cho Shopee hay website, plugin lấy ảnh có sẵn từ kho, nên máy chủ opalina.vn không phải ghép lại và không phải chứa các mẫu chưa dùng.</p>';
-			$this->form();
-			echo '</div>';
+			echo '<div class="opl-card"><h2>Nối với Cloudflare R2</h2><p>Plugin ghép sẵn mọi bộ ảnh rồi cất vào một kho riêng trên Cloudflare. Khi đổi mẫu cho Shopee hay website, plugin lấy ảnh có sẵn từ kho, nên máy chủ website không phải ghép lại và không phải chứa các mẫu chưa dùng.</p><p><a class="button button-primary" href="' . esc_url( StoresSettings::url() ) . '">Nối kho ở Shopee Sync → Cài đặt → Kho ảnh R2</a></p></div>';
 			return;
 		}
 		if ( $item && isset( $rows[ $item ] ) && Frames::PLAIN !== $style ) {
@@ -57,35 +55,6 @@ final class DecorSets {
 			return;
 		}
 		$this->overview( $rows );
-	}
-
-	/** Address and keys of the bucket. */
-	private function form(): void {
-		$known = '' !== $this->config->url();
-		if ( $known && ! $this->config->checked_at() ) {
-			echo '<div class="notice notice-error inline"><p>Đã lưu khóa nhưng lần thử gần nhất chưa nối được kho <strong>' . esc_html( $this->config->bucket() ) . '</strong>.</p></div>';
-		}
-		if ( ! $known ) {
-			echo '<ol><li>Mở <a href="https://dash.cloudflare.com/?to=/:account/r2/overview" target="_blank" rel="noopener noreferrer">Cloudflare → R2 Object Storage ↗</a>, bấm <strong>Create bucket</strong>, đặt tên ví dụ <code>opalina-trang-tri</code>. Không bật truy cập công khai.</li>';
-			echo '<li>Trong kho vừa tạo, mở <strong>Settings</strong>, chép dòng <strong>S3 API</strong>.</li>';
-			echo '<li>Ở trang R2 bấm <strong>Manage API Tokens → Create Account API token</strong>: quyền <strong>Object Read &amp; Write</strong>, chỉ chọn đúng kho này, đừng dùng lại khóa mở được mọi kho. Chép <strong>Access Key ID</strong> và <strong>Secret Access Key</strong>, dán thẳng vào đây.</li></ol>';
-		}
-		Html::form_start( 'opl_shopee_decor_bucket' );
-		echo '<table class="form-table" role="presentation"><tbody>';
-		echo '<tr><th scope="row"><label for="opl-r2-url">Địa chỉ kho (S3 API)</label></th><td><input type="url" class="large-text code" id="opl-r2-url" name="url" value="' . esc_attr( $this->config->url() ) . '" placeholder="https://….r2.cloudflarestorage.com/opalina-trang-tri" autocomplete="off" required></td></tr>';
-		$tail = $this->config->tail();
-		foreach ( [
-			'key_id' => [ 'Access Key ID', '' !== $tail ? '•••• ' . $tail . ' (đã lưu, để trống nếu không đổi)' : '' ],
-			'secret' => [ 'Secret Access Key', '' !== $tail ? '•••••••• (đã lưu, để trống nếu không đổi)' : '' ],
-		] as $name => [ $label, $hint ] ) {
-			echo '<tr><th scope="row"><label for="opl-r2-' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></th><td><input type="password" class="large-text code" id="opl-r2-' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="" placeholder="' . esc_attr( $hint ) . '" autocomplete="new-password"></td></tr>';
-		}
-		echo '</tbody></table><p class="description">Khóa được mã hóa trước khi lưu và không hiện lại. Plugin chỉ ghi và đọc ảnh trong kho này, không xóa gì.</p>';
-		echo '<p class="opl-actions"><button type="submit" class="button button-primary" name="go" value="save">Lưu và thử nối</button> ';
-		if ( $known ) {
-			echo '<button type="submit" class="button" name="go" value="check">Thử nối lại</button> <button type="submit" class="button" name="go" value="forget" formnovalidate onclick="return confirm(\'Xóa khóa khỏi website? Ảnh trong kho vẫn còn trên Cloudflare.\');">Xóa khóa</button>';
-		}
-		echo '</p></form>';
 	}
 
 	/**
@@ -143,7 +112,7 @@ final class DecorSets {
 		$now = $busy ? Html::badge( 'Đang cất ở nền', 'info' ) : ( $chosen ? Html::badge( 'Đủ', 'ok' ) . ' xong lúc ' . Html::date( $state['at'] ) . '. Mỗi ngày tự thêm sản phẩm mới và ảnh vừa đổi.' : Html::badge( 'Chưa chạy', 'muted' ) );
 		Html::kv(
 			[
-				'Kho'        => '<strong>' . esc_html( $this->config->bucket() ) . '</strong> <span class="opl-muted">nối được lúc ' . Html::date( $this->config->checked_at() ) . '</span>',
+				'Kho'        => $this->where( $have ) . ' <a href="' . esc_url( StoresSettings::url() ) . '">Thêm kho, đổi khóa, kiểm kê</a>',
 				'Đã cất'     => '<strong>' . number_format_i18n( $total[0] ) . ' trên ' . number_format_i18n( $total[1] ) . ' ảnh</strong>' . ( $bytes ? ', ' . esc_html( (string) size_format( $bytes, 1 ) ) : '' ) . '. <span class="opl-muted">Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản.</span>',
 				'Nặng nhất'  => $most ? '<strong>' . esc_html( (string) size_format( $most, 1 ) ) . '</strong> một ảnh. <span class="opl-muted">Plugin giữ mọi ảnh dưới 2 MB.</span>' : '—',
 				'Tình trạng' => $now,
@@ -170,9 +139,26 @@ final class DecorSets {
 			$this->table( $rows, $shown, $counts );
 		}
 		$this->banners( $have );
-		echo '<details class="opl-card"><summary><strong>Kết nối Cloudflare R2</strong></summary>';
-		$this->form();
-		echo '</details>';
+	}
+
+	/**
+	 * How many pictures each bucket holds.
+	 *
+	 * @param array<string,array<int,array<string,array<string,mixed>>>> $have SetStore::all().
+	 */
+	private function where( array $have ): string {
+		$files = [];
+		foreach ( $have as $items ) {
+			foreach ( $items as $slots ) {
+				$files = array_merge( $files, array_column( $slots, 'store' ) );
+			}
+		}
+		$files = array_count_values( $files );
+		$out   = [];
+		foreach ( $this->stores->all() as $id => $store ) {
+			$out[] = '<strong>' . esc_html( $store['name'] ) . '</strong> <span class="opl-muted">' . esc_html( number_format_i18n( $files[ $id ] ?? 0 ) ) . ' ảnh' . ( $store['ok'] ? '' : ', lần thử gần nhất không nối được' ) . '</span>';
+		}
+		return implode( ' · ', $out ) . '.';
 	}
 
 	/**
@@ -241,7 +227,7 @@ final class DecorSets {
 		echo '<ul class="opl-deco-grid opl-deco-grid--wide">';
 		foreach ( $list as [ $what, $file ] ) {
 			echo '<li>';
-			self::thumb( $this->sets->link( $file['path'] ), $what );
+			self::thumb( $this->sets->link( $file ), $what );
 			echo '<small>' . esc_html( $what ) . ' · ' . wp_kses_post( Html::date( $file['at'] ) ) . '</small></li>';
 		}
 		echo '</ul></div>';
@@ -263,7 +249,7 @@ final class DecorSets {
 			echo '<li>';
 			$file = $have[ $slot ] ?? null;
 			if ( $file && $file['key'] === $spec['key'] ) {
-				self::thumb( $this->sets->link( $file['path'] ), $what );
+				self::thumb( $this->sets->link( $file ), $what );
 			} else {
 				echo '<span class="opl-deco-grid__none">chưa cất</span>';
 				$file = null;

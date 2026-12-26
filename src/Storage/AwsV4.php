@@ -19,16 +19,17 @@ final class AwsV4 {
 	 * @param string               $url     Address without a query, its path already percent-encoded.
 	 * @param array<string,string> $headers More headers to send and sign, names in lower case.
 	 * @param array{0:string,1:string,2:string} $key Region, access key id and secret.
+	 * @param string               $query   Query of the address: names in alphabetical order, percent-encoded.
 	 * @return array<string,string>
 	 */
-	public static function headers( string $method, string $url, array $headers, string $body, array $key, int $now ): array {
+	public static function headers( string $method, string $url, array $headers, string $body, array $key, int $now, string $query = '' ): array {
 		$hash    = hash( 'sha256', $body );
 		$headers = [
 			'host'                 => (string) wp_parse_url( $url, PHP_URL_HOST ),
 			'x-amz-content-sha256' => $hash,
 			'x-amz-date'           => gmdate( 'Ymd\THis\Z', $now ),
 		] + $headers;
-		$sign    = self::sign( $method, $url, '', $headers, $hash, $key, $now );
+		$sign    = self::sign( $method, $url, $query, $headers, $hash, $key, $now );
 		unset( $headers['host'] ); // WordPress tự gửi.
 		$headers['authorization'] = self::ALGORITHM . ' Credential=' . $key[1] . '/' . self::scope( $key[0], $now ) . ',SignedHeaders=' . $sign[0] . ',Signature=' . $sign[1];
 		return $headers;

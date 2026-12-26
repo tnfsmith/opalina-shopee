@@ -51,6 +51,71 @@ final class NineSetTest extends TestCase {
 		$this->assertSame( '', self::said( [], self::KINDS ) );
 	}
 
+	/** The set of these photos, filled up. */
+	private static function filled( array $roles, array $kinds, array $more, int $max = 9 ): string {
+		$frames = array_fill_keys( $kinds, [] );
+		$photos = array_keys( $roles );
+		$more  += [
+			'scene' => false,
+			'close' => [],
+			'again' => [],
+		];
+		return implode(
+			' ',
+			array_map(
+				static function ( array $step ): string {
+					return $step['kind'] . ':' . implode( ',', $step['sources'] );
+				},
+				NineSet::fill( NineSet::arrange( $photos, $roles, $frames, $more['close'][0] ?? 0, $max ), $photos, $roles, $frames, $more, $max )
+			)
+		);
+	}
+
+	public function test_a_short_set_gets_other_views_of_the_same_photos(): void {
+		$two  = [
+			1 => 'item',
+			2 => 'worn',
+		];
+		$have = array_diff( self::KINDS, [ 'size' ] );
+		$more = [
+			'close' => [ 1, 2 ],
+			'scene' => true,
+		];
+		$this->assertSame( 'cover:1 view:2 close:1 pair:1,2 spec:1 gift:1 close:2 view:1 care:1', self::filled( $two, $have, $more ), 'Hai ảnh thật cũng đủ chín tấm, bảo hành vẫn đứng cuối.' );
+		$this->assertSame( 'cover:1 view:2 close:1 spec:1 gift:1 care:1', self::said( $two, $have, 1 ), 'Không thêm thì chỉ có sáu.' );
+		$this->assertSame( 'cover:1 view:2 close:1 spec:1 gift:1 care:1', self::filled( $two, $have, $more, 6 ), 'Shop chỉ được sáu ảnh thì không thêm.' );
+		$this->assertSame( 'cover:1 view:2 close:1 spec:1 gift:1 close:2 care:1', self::filled( $two, $have, $more, 7 ), 'Còn một chỗ thì thêm một.' );
+	}
+
+	public function test_a_filled_set_repeats_nothing(): void {
+		$names = [ 'item', 'worn', 'item', 'set', 'other', 'box' ];
+		foreach ( range( 1, 8 ) as $many ) {
+			$roles = [];
+			foreach ( range( 1, $many ) as $i ) {
+				$roles[ $i ] = $names[ ( $i * 5 + $many ) % count( $names ) ];
+			}
+			$list = explode(
+				' ',
+				self::filled(
+					$roles,
+					self::KINDS,
+					[
+						'close' => array_keys( $roles ),
+						'scene' => true,
+						'again' => $many > 2 ? [ $many ] : [],
+					]
+				)
+			);
+			$this->assertSame( array_unique( $list ), $list, 'Không tấm nào lặp lại với ' . $many . ' ảnh.' );
+			$this->assertLessThanOrEqual( 9, count( $list ) );
+			$this->assertStringStartsWith( 'cover:', $list[0] );
+			$this->assertStringStartsWith( 'care:', end( $list ) );
+			$this->assertLessThanOrEqual( 1 + NineSet::MORE_CLOSE, count( preg_grep( '/^close:/', $list ) ) );
+		}
+		$this->assertSame( 'cover:1 gift:1 care:1', self::filled( [ 1 => 'item' ], [ 'cover', 'gift', 'care' ], [] ), 'Không có gì để thêm thì thôi.' );
+		$this->assertSame( [ 'Cận cảnh khi đeo', 'Cận cảnh viên đá' ], [ NineSet::caption( 'close', 'worn', self::RING, '', true )['t'], NineSet::caption( 'close', 'worn', self::RING, '' )['t'] ] );
+	}
+
 	public function test_never_more_than_allowed_and_nothing_lost_without_a_limit(): void {
 		$names = array_keys( PhotoRole::LABELS );
 		foreach ( range( 1, 12 ) as $many ) {
@@ -186,6 +251,7 @@ final class NineSetTest extends TestCase {
 			$this->assertStringContainsString( $what, $lack );
 		}
 		$this->assertStringNotContainsString( 'Độ dài dây', $lack, 'Nhẫn thì không cần dây.' );
+		$this->assertSame( [ 'worn', 'close', 'angles', 'spec', 'size' ], array_keys( NineSet::missing( [ 'cover', 'gift' ], [ 1 => 'item' ], self::RING ) ) );
 	}
 
 	public function test_pictures_of_the_set_stand_for_their_photos(): void {

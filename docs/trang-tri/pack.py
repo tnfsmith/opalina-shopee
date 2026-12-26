@@ -29,7 +29,7 @@ kinds={}
 for k,o in j['chin'].items():
     kinds[k]={'w':1200,'h':1200,'photos':[{a:r(b) for a,b in p.items()} for p in o['photos']],'texts':[{a:r(b) for a,b in t.items()} for t in o['texts']],'icons':[{a:r(b) for a,b in i.items() if a!='c'} for i in o['icons']],'white':1}
 kinds['close']={**kinds['view'],'file':'chin/view'}
-kinds['gift']['v']=3; kinds['care']['v']=3 # vẽ lại riêng một tấm thì tăng số ở đây, các tấm khác không phải làm lại
+kinds['gift']['v']=4; kinds['care']['v']=3 # vẽ lại riêng một tấm thì tăng số ở đây, các tấm khác không phải làm lại
 # Gói quà và bảo hành có bản riêng theo dòng hàng: Moissanite có giấy và thẻ GRA, đá quý và ngọc trai có thẻ GRA theo yêu cầu.
 for k in ('gift','care'):
     b={m:{'file':f'chin/{k}-{m}',**({'photos':kinds[f'{k}-{m}']['photos']} if kinds[f'{k}-{m}']['photos']!=kinds[k]['photos'] else {})} for m in ('moi','the')}

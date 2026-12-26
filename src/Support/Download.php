@@ -25,4 +25,23 @@ final class Download {
 			}
 		}
 	}
+
+	/**
+	 * Send a file and stop.
+	 *
+	 * @param string $how attachment or inline.
+	 * @return never
+	 */
+	public static function send( string $bytes, string $name, string $type, string $how ): void {
+		/** Only for the tests, which cannot take a file. */
+		do_action( 'opl_shopee_file', $bytes, $name );
+		self::clean_buffers();
+		nocache_headers();
+		header( 'Content-Type: ' . $type );
+		header( 'Content-Length: ' . strlen( $bytes ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Content-Disposition: ' . $how . '; filename="' . sanitize_file_name( $name ) . '"' );
+		echo $bytes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- nội dung tệp nhị phân.
+		exit;
+	}
 }

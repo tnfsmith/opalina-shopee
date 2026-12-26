@@ -17,14 +17,17 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Decor\Originals;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoNeeds;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
+use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Plugin;
-use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Sync\ProductSync;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -108,11 +111,11 @@ function opl_smoke_jpg( string $action, array $get, array $post ): array {
 		$bytes = $file;
 		throw new Opl_Smoke_Redirect( 'tệp ảnh' );
 	};
-	add_action( 'opl_shopee_decor_file', $take );
+	add_action( 'opl_shopee_file', $take );
 	$_GET = $get;
 	opl_smoke_post( $action, $post );
 	$_GET = [];
-	remove_action( 'opl_shopee_decor_file', $take );
+	remove_action( 'opl_shopee_file', $take );
 	$size = getimagesizefromstring( $bytes );
 	return $size ? [ $size[0], $size[1], $size['mime'] ] : [];
 }
@@ -315,17 +318,24 @@ function opl_smoke_fill(): void {
 $there  = [ 'view' => 'decor', 'part' => 'sets' ];
 $secret = str_repeat( 'b1', 32 );
 $bucket = 'https://' . str_repeat( 'c', 32 ) . '.r2.cloudflarestorage.com/kho-thu';
-opl_smoke_has( 'Object Read &amp; Write', opl_smoke_page( $page, $there ), 'Chưa nối thì chỉ cách lấy khóa' );
+$setup  = new Opalina\ShopeeSync\Admin\Pages\SettingsPage( $plugin );
+$tab    = [ 'tab' => 'r2' ];
+$kho    = R2Stores::id( $bucket );
+opl_smoke_has( 'tab=r2', opl_smoke_page( $page, $there ), 'Chưa nối thì chỉ sang trang Cài đặt' );
+opl_smoke_has( 'Object Read &amp; Write', opl_smoke_page( $setup, $tab ), 'Chưa nối thì chỉ cách lấy khóa' );
+foreach ( [ '' => 'Partner Key', 'sync' => 'Giới hạn đăng bài', 'bot' => 'X-Opl-Token', 'system' => 'Bản đang chạy' ] as $one => $text ) {
+	opl_smoke_has( $text, opl_smoke_page( $setup, [ 'tab' => (string) $one ] ), 'Trang Cài đặt có tab ' . $one );
+}
 opl_smoke_post( 'decor_sets', [ 'go' => 'start', 'styles' => [ 'vong' ] ] );
 opl_smoke_has( 'Chưa nối với Cloudflare R2', opl_smoke_notice(), 'Chưa nối thì không chạy' );
-opl_smoke_post( 'decor_bucket', [ 'go' => 'save', 'url' => 'https://opalina.vn/kho', 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
+opl_smoke_post( 'store_save', [ 'url' => 'https://opalina.vn/kho', 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
 opl_smoke_has( 'địa chỉ kho không đúng', opl_smoke_notice(), 'Chỉ nhận địa chỉ của Cloudflare R2' );
-opl_smoke_post( 'decor_bucket', [ 'go' => 'save', 'url' => $bucket . 'x', 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
+opl_smoke_post( 'store_save', [ 'url' => $bucket . 'x', 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
 opl_smoke_has( 'không có kho nào tên này', opl_smoke_notice(), 'Sai tên kho thì nói rõ' );
-opl_smoke_has( 'chưa nối được kho', opl_smoke_page( $page, $there ), 'Chưa nối được thì chưa dùng' );
-opl_smoke_post( 'decor_bucket', [ 'go' => 'save', 'url' => $bucket . '/', 'key_id' => '', 'secret' => '' ] );
+opl_smoke_has( 'chưa nối được kho', opl_smoke_page( $setup, $tab ), 'Chưa nối được thì chưa dùng' );
+opl_smoke_post( 'store_save', [ 'store' => R2Stores::id( $bucket . 'x' ), 'url' => $bucket . '/', 'key_id' => '', 'secret' => '' ] );
 opl_smoke_has( 'ghi và đọc đều được', opl_smoke_notice(), 'Sửa tên kho, giữ khóa đã lưu' );
-opl_smoke_is( false, strpos( wp_json_encode( get_option( R2Config::OPTION ) ), 'b1b1' ), 'Khóa được mã hóa khi lưu' );
+opl_smoke_is( false, strpos( wp_json_encode( get_option( R2Stores::OPTION ) ), 'b1b1' ), 'Khóa được mã hóa khi lưu' );
 $fake->bucket = [];
 opl_smoke_post( 'decor_sets', [ 'go' => 'start', 'styles' => [ 'vong', 'khong-co' ] ] );
 opl_smoke_is( [ 'vong' ], SetJob::state()['styles'], 'Chỉ nhận mẫu có trong kho mẫu' );
@@ -338,7 +348,7 @@ opl_smoke_is( true, count( $mine_there ) >= 4 && isset( $fake->bucket[ 'san-pham
 opl_smoke_is( [], array_filter( $fake->bucket, static function ( string $file ): bool { return 'image/jpeg' !== ( getimagesizefromstring( $file )['mime'] ?? '' ); } ), 'Trong kho toàn ảnh JPG' );
 $html = opl_smoke_page( $page, $there );
 opl_smoke_has( count( $fake->bucket ) . ' trên ' . count( $fake->bucket ) . ' ảnh', $html, 'Trang ghi đủ số ảnh đã cất' );
-opl_smoke_is( false, strpos( $html, $secret ), 'Khóa không hiện lại' );
+opl_smoke_is( false, strpos( $html . opl_smoke_page( $setup, $tab ), $secret ), 'Khóa không hiện lại' );
 $html = opl_smoke_page( $page, $there + [ 'item' => '2001', 'style' => 'vong' ] );
 opl_smoke_has( 'X-Amz-Signature=', $html, 'Xem được bộ ảnh bằng liên kết có hạn' );
 opl_smoke_has( 'Ảnh đại diện · ' . size_format( strlen( $fake->bucket[ 'san-pham/2001-nhan-moissanite-5-li-bac-s925/vong/dai-dien-' . $ours[2] . '.jpg' ] ), 1 ), $html, 'Mỗi ảnh ghi dung lượng' );
@@ -381,6 +391,56 @@ SetJob::restart();
 opl_smoke_fill();
 opl_smoke_is( count( $put ), count( $fake->bucket ), 'Tệp thiếu được cất lại' );
 
+/* Nhiều kho: kiểm kê, thêm kho, chia theo cách đã chọn, chuyển kho, bản gốc. */
+
+unset( $fake->bucket[ $fake->reads[0] ] );
+opl_smoke_post( 'store_do', [ 'go' => 'audit', 'store' => $kho ] );
+opl_smoke_has( 'Thiếu 1 tệp, plugin tự cất lại', opl_smoke_notice(), 'Kiểm kê thấy tệp bị mất' );
+opl_smoke_fill();
+opl_smoke_is( count( $put ), count( $fake->bucket ), 'Tệp mất được cất lại sau khi kiểm kê' );
+opl_smoke_post( 'store_do', [ 'go' => 'audit', 'store' => $kho ] );
+opl_smoke_has( 'Đủ, không thiếu tệp nào', opl_smoke_notice(), 'Kiểm kê lại thì đủ' );
+$two = str_replace( 'kho-thu', 'kho-hai', $bucket );
+$hai = R2Stores::id( $two );
+opl_smoke_post( 'store_save', [ 'url' => $bucket, 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
+opl_smoke_has( 'đã có trong danh sách', opl_smoke_notice(), 'Không thêm một kho hai lần' );
+opl_smoke_post( 'store_save', [ 'name' => 'Kho năm sau', 'url' => $two, 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
+opl_smoke_has( 'Đã nối với kho Kho năm sau', opl_smoke_notice(), 'Thêm được kho thứ hai' );
+opl_smoke_post( 'store_rule', [ 'mode' => 'time', 'stores' => [ $kho => [ 'on' => '1', 'full' => '9' ], $hai => [ 'on' => '1', 'full' => '9' ] ] ] );
+opl_smoke_has( 'ghi ngày bắt đầu', opl_smoke_notice(), 'Chia theo đợt thì phải có ngày' );
+opl_smoke_post( 'store_rule', [ 'mode' => 'time', 'originals' => '1', 'stores' => [ $kho => [ 'on' => '1', 'full' => '9' ], $hai => [ 'on' => '1', 'full' => '9', 'from' => wp_date( 'Y-m-d' ) ] ] ] );
+opl_smoke_has( 'Đã lưu cách cất ảnh mới', opl_smoke_notice(), 'Lưu được cách chia' );
+$kept = $fake->bucket;
+$fake->writes = [];
+as_unschedule_all_actions( Scheduler::H_SETS );
+do_action( Scheduler::H_SETS );
+opl_smoke_is( [ $kept, [] ], [ $fake->bucket, $fake->writes ], 'Đổi cách chia thì ảnh cũ nằm yên, không ghi gì lên Shopee' );
+$state = Originals::state();
+$copies = array_values( preg_grep( '~^ban-goc/~', array_keys( $fake->second ) ) );
+opl_smoke_is( [ true, $state['files'], $state['files'] ], [ $state['done'], $state['kept'], count( $copies ) ], 'Bản gốc vào kho đang tới đợt: ' . wp_json_encode( $state ) );
+opl_smoke_is( [], array_values( preg_grep( '~^ban-goc/\d+(?:-[a-z0-9]+)+/\d+(?:-[a-z0-9]+)*\.(?:jpe?g|png|webp|mp4)$~', $copies, PREG_GREP_INVERT ) ), 'Tên bản gốc đọc là biết của sản phẩm nào' );
+opl_smoke_has( 'Kho năm sau', opl_smoke_page( $setup, $tab ), 'Trang liệt kê các kho' );
+opl_smoke_post( 'store_do', [ 'go' => 'move', 'store' => $kho, 'to' => $hai ] );
+opl_smoke_has( 'Đang chép ảnh sang Kho năm sau', opl_smoke_notice(), 'Bắt đầu chuyển kho' );
+for ( $i = 0; $i < 10 && StoreFiles::moving(); $i++ ) {
+	as_unschedule_all_actions( Scheduler::H_SETS );
+	do_action( Scheduler::H_SETS );
+}
+unset( $kept[ Opalina\ShopeeSync\Storage\R2::PROBE ] );
+opl_smoke_is( [ null, [], true ], [ StoreFiles::moving(), array_diff_assoc( $kept, $fake->second ), $kept === array_intersect_key( $fake->bucket, $kept ) ], 'Chuyển đủ sang kho mới, kho cũ còn nguyên' );
+opl_smoke_is( [ $hai ], array_keys( StoreFiles::counts() ), 'Mọi tệp được dùng ở kho mới' );
+opl_smoke_post( 'store_do', [ 'go' => 'forget', 'store' => $hai ] );
+opl_smoke_has( 'Chưa bỏ kho', opl_smoke_notice(), 'Kho đang có ảnh thì không bỏ khi chưa xác nhận' );
+opl_smoke_post( 'store_rule', [ 'mode' => 'one', 'stores' => [ $kho => [ 'on' => '1', 'full' => '9' ], $hai => [ 'on' => '1', 'full' => '9' ] ] ] );
+opl_smoke_post( 'store_do', [ 'go' => 'move', 'store' => $hai, 'to' => $kho ] );
+for ( $i = 0; $i < 10 && StoreFiles::moving(); $i++ ) {
+	as_unschedule_all_actions( Scheduler::H_SETS );
+	do_action( Scheduler::H_SETS );
+}
+opl_smoke_post( 'store_do', [ 'go' => 'forget', 'store' => $hai ] );
+opl_smoke_has( 'Đã xóa khóa của kho Kho năm sau', opl_smoke_notice(), 'Kho trống thì bỏ được ngay' );
+opl_smoke_is( [ [ $kho ], [ 'vong' ] ], [ array_keys( ( new R2Stores() )->all() ), SetJob::state()['styles'] ], 'Còn lại một kho, vẫn giữ các mẫu' );
+
 /* Ảnh bìa gian hàng. */
 
 $cover = [ 'view' => 'decor', 'part' => 'cover', 'style' => 'dem', 'item' => '2001' ];
@@ -399,6 +459,7 @@ foreach ( Frames::covers() as $one ) {
 	opl_smoke_has( '<strong>' . $one['name'] . '</strong>', $html, 'Có bộ ảnh bìa ' . $one['name'] );
 }
 opl_smoke_is( 1, substr_count( $html, 'Hợp lúc này' ), 'Gợi ý một bộ hợp với tháng này' );
+opl_smoke_is( count( Frames::covers() ), substr_count( $html, 'aria-label="Mẫu ' ), 'Thẻ chọn bộ nào cũng hiện ảnh có chữ' );
 foreach ( [ 'Trên điện thoại', 'Trên máy tính', 'Shopee nhận ảnh thế nào', '300 KB' ] as $text ) {
 	opl_smoke_has( $text, $html, 'Trang ảnh bìa có: ' . $text );
 }
@@ -408,7 +469,14 @@ foreach ( [ 'wide' => [ 2000, 1000 ], 'wide-1200' => [ 1200, 600 ], 'square' => 
 }
 opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
 opl_smoke_has( 'value="mừng Opalina"', opl_smoke_page( $page, $ready + [ 'cover' => 'tet' ] ), 'Nhớ lời của bộ ảnh bìa' );
-opl_smoke_is( false, strpos( opl_smoke_page( $page, $ready + [ 'cover' => 'lua' ] ), 'mừng Opalina' ), 'Lời của bộ nào nằm ở bộ đó' );
+opl_smoke_is( false, strpos( opl_smoke_page( $page, $ready + [ 'cover' => 'lua' ] ), 'value="mừng Opalina"' ), 'Lời của bộ nào nằm ở bộ đó' );
+$form9 = [ 'cover' => 'suong', 'words' => [ 'MỖI NGÀY', 'MỘT MÀU', '', '', '', 'Garnet đỏ' ] ];
+opl_smoke_is( [ 720, 1108, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], $form9 + [ 'go' => 'card' ] ), 'Tải được bộ kiểu phẳng' );
+opl_smoke_post( 'decor_banner', $form9 + [ 'go' => 'save' ] );
+$html = opl_smoke_page( $page, $ready + [ 'cover' => 'suong' ] );
+foreach ( [ 'value="Garnet đỏ"', 'value="Topaz" placeholder="Topaz"', 'Nhãn món 6', 'Kiểu phẳng, tinh giản', 'Cảnh dựng theo dịp' ] as $text ) {
+	opl_smoke_has( $text, $html, 'Bộ kiểu phẳng có ô sửa nhãn: ' . $text );
+}
 opl_smoke_post( 'decor_banner', [ 'cover' => 'la', 'words' => [], 'go' => 'wide' ] );
 opl_smoke_has( 'Chọn bộ ảnh bìa trước', opl_smoke_notice(), 'Không có bộ này thì nói rõ' );
 
@@ -426,11 +494,11 @@ opl_smoke_is( [ DraftRepository::DONE, 'vong cover' ], [ $draft['state'], opl_sm
 opl_smoke_is( [ 1200, 518, 'image/jpeg' ], opl_smoke_jpg( 'decor_banner', [], [ 'words' => [ 'Khác' ] ] + $form + [ 'go' => 'shop' ] ), 'Kho hỏng vẫn tải được ảnh bìa' );
 $rows_there = SetStore::all();
 opl_smoke_is( true, isset( $rows_there['vong'][2001] ), 'Kho hỏng một lúc thì không quên ảnh đã cất' );
-opl_smoke_post( 'decor_bucket', [ 'go' => 'check' ] );
+opl_smoke_post( 'store_do', [ 'go' => 'check', 'store' => $kho ] );
 opl_smoke_has( 'trả lời mã 500', opl_smoke_notice(), 'Thử nối lại báo đúng lỗi' );
 $fake->bucket_error = 0;
-opl_smoke_post( 'decor_bucket', [ 'go' => 'forget' ] );
-opl_smoke_is( [ false, [] ], [ get_option( R2Config::OPTION ), SetJob::state()['styles'] ], 'Xóa được khóa' );
+opl_smoke_post( 'store_do', [ 'go' => 'forget', 'store' => $kho, 'sure' => '1' ] );
+opl_smoke_is( [ false, [] ], [ get_option( R2Stores::OPTION ), SetJob::state()['styles'] ], 'Xóa được khóa' );
 
 /* Mẫu Nền Trắng: ảnh nền trắng tự lên làm ảnh đại diện, thấy trọn món hàng, không đổi gì ở các mẫu khác. */
 
@@ -493,7 +561,7 @@ $cuts_page = [ 'view' => 'decor', 'part' => 'cuts' ];
 $ruby      = opl_smoke_cut_out( 190, 20, 40 );
 opl_smoke_has( 'Nối kho ở', opl_smoke_page( $page, $cuts_page ), 'Chưa nối kho thì chỉ chỗ nối' );
 opl_smoke_is( [ false, 'Chưa nối với Cloudflare R2.' ], opl_smoke_upload_cut( $ours[0] . '-canh1.png', $ruby ), 'Chưa nối kho thì không nhận ảnh' );
-opl_smoke_post( 'decor_bucket', [ 'go' => 'save', 'url' => $bucket, 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
+opl_smoke_post( 'store_save', [ 'url' => $bucket, 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
 $html = opl_smoke_page( $page, $cuts_page );
 opl_smoke_has( 'Chưa có ảnh tách nền (', $html, 'Trang liệt kê ảnh chưa tách nền' );
 opl_smoke_has( 'Nền đã trắng sẵn (', $html, 'Ảnh vốn nền trắng thì không đòi tách' );
@@ -633,7 +701,7 @@ foreach ( $ours as $photo ) {
 opl_smoke_is( 5, count( preg_grep( '~^website/' . $solo_id . '-[a-z0-9-]+/dem/~', $folder ) ), 'Sản phẩm chưa có bài Shopee cũng có đủ bộ: đại diện, ghép ba góc, ba khung mỏng' );
 $html = opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'sets' ] );
 opl_smoke_has( 'dùng riêng cho website', $html, 'Bảng kho ghi rõ bộ nào của website' );
-opl_smoke_is( 0, preg_match( '~opl-badge--(?:warn|muted)">\d+/\d+ ảnh~', $html ), 'Mọi ô trong bảng đều đủ' );
+opl_smoke_is( 0, preg_match( '~style=(?:dem|tach)[^>]*><span class="opl-badge opl-badge--(?:warn|muted)">\d+/\d+ ảnh~', $html ), 'Mọi ô của hai mẫu đã chọn đều đủ' );
 opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'sets', 'item' => (string) $solo_id, 'style' => 'tach' ] );
 
 /* Ảnh đã là một tấm thiết kế có chữ, giá: không lồng khung, không làm ảnh đại diện. */
@@ -806,7 +874,7 @@ $kinds = static function () use ( $plugin, $ring9 ): array {
 	return array_map( static function ( array $entry ): string { return ( $entry['deco']['kind'] ?? 'gốc' ) . ' ' . implode( ',', $entry['deco']['sources'] ?? [ $entry['id'] ] ); }, $rows->plan( $rows->one( $ring9 ), 'chin', [ 'trio' => true, 'frames' => true, 'old' => true ] )['woo'] );
 };
 $html = opl_smoke_page( $page, $sheet );
-foreach ( [ 'Các ô đang bỏ trống vì thiếu dữ liệu', 'Đeo thật: chưa có ảnh nào', 'Cận cảnh: chưa biết viên đá nằm ở đâu', 'name="role[' . $album[2] . ']"' ] as $text ) {
+foreach ( [ 'Ảnh và dữ liệu có sẵn đủ cho 8 trên 9 tấm', 'Đeo thật: người thật đang đeo', 'Cận cảnh: máy đặt sát viên đá', 'part=need&s=' . $ring9, 'name="role[' . $album[2] . ']"', '#' . $album[2] . ' · Ảnh 3' ] as $text ) {
 	opl_smoke_has( $text, html_entity_decode( $html ), 'Chưa ai nói ảnh nào là gì: ' . $text );
 }
 opl_smoke_has( 'ảnh chưa được xem', opl_smoke_page( $page, $cuts_page ), 'Trang Ảnh tách nền mời AI xem ảnh' );
@@ -820,7 +888,7 @@ opl_smoke_is( [ true, 5 ], [ $answer['ok'], $answer['done'] ?? 0 ], 'AI xem đư
 $nine = [ "cover $front", "view $worn", "close $front", "angles $front,$side,$worn", "view $with", "spec $front", "size $front", "gift $front", "view $box", "care $front" ];
 opl_smoke_is( $nine, $kinds(), 'Đủ chín ảnh, mỗi ảnh một việc, thêm ảnh chụp trong hộp' );
 $html = html_entity_decode( opl_smoke_page( $page, $sheet ) );
-opl_smoke_is( false, strpos( $html, 'Các ô đang bỏ trống' ), 'Đủ rồi thì không còn nhắc thiếu' );
+opl_smoke_is( false, strpos( $html, 'Ảnh và dữ liệu có sẵn đủ cho' ), 'Đủ rồi thì không còn nhắc thiếu' );
 foreach ( [ 'Đeo thật trên tay', 'Cận cảnh viên đá', 'Phối cùng bộ', 'Moissanite Trắng' ] as $text ) {
 	opl_smoke_has( trim( (string) wp_json_encode( $text ), '"' ), $html, 'Chữ trên ảnh xem trước: ' . $text );
 }
@@ -896,6 +964,76 @@ opl_smoke_is( [ StyleWatch::OLD, $open ], [ $state( $ring9, 'woo' ), StyleWatch:
 opl_smoke_post( 'decor_goals', [ 'goals' => [ 'shopee' => '', 'woo' => 'mau-la' ] ] );
 opl_smoke_has( 'Đã dừng theo dõi', opl_smoke_notice(), 'Bỏ chọn thì dừng' );
 opl_smoke_is( [ false, 0 ], [ StyleWatch::on(), StyleWatch::open() ], 'Dừng rồi thì menu không báo nữa' );
+
+/* Bổ sung ảnh: tên tệp cho biết ảnh vào sản phẩm nào, trang bán không đổi. */
+
+function opl_smoke_need( int $product, string $place, string $bytes, bool $sure = false ): array {
+	$path = wp_tempnam( 'opl-smoke-need' );
+	file_put_contents( $path, $bytes );
+	$_FILES = [ 'file' => [ 'name' => 'anh.png', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $bytes ) ] ];
+	$answer = opl_smoke_ajax( 'decor_need', 'decor_need', [ 'product' => (string) $product, 'place' => $place, 'sure' => $sure ? '1' : '' ] );
+	$_FILES = [];
+	if ( file_exists( $path ) ) {
+		unlink( $path );
+	}
+	return $answer;
+}
+
+$first = opl_smoke_picture( 'thieu1.png', 1600 );
+$short = new WC_Product_Simple();
+$short->set_props( [ 'name' => 'Nhẫn Bạc Thiếu Ảnh', 'sku' => 'DECO-THIEU', 'regular_price' => '500000', 'image_id' => $first ] );
+$short = $short->save();
+do_action( Scheduler::H_CATALOG );
+$plain = opl_smoke_gallery( $short );
+$needs = [ 'view' => 'decor', 'part' => 'need', 's' => 'DECO-THIEU' ];
+$html  = opl_smoke_page( $page, $needs );
+foreach ( [ 'DECO-THIEU_deo-that.jpg', 'DECO-THIEU_can-canh.jpg', 'DECO-THIEU_goc-2.jpg', 'Nên chụp thêm (', 'Tải danh sách ảnh cần chụp' ] as $text ) {
+	opl_smoke_has( $text, $html, 'Trang Bổ sung ảnh có: ' . $text );
+}
+$answer = opl_smoke_ajax( 'decor_need_names', 'decor_need', [ 'names' => (string) wp_json_encode( [ 'DECO-THIEU_deo-that.jpg', 'W' . $ring9 . '_can-canh (1).png', 'IMG_2034.jpg' ] ) ] );
+opl_smoke_is( [ [ $short, 'deo-that', '' ], [ $ring9, 'can-canh', '' ], [ 0, '' ] ], [ array_values( $answer['files'][0] ), array_values( $answer['files'][1] ), array_slice( array_values( $answer['files'][2] ), 0, 2 ) ], 'Đọc tên tệp ra đúng sản phẩm, tên lạ thì không đoán' );
+$fake->writes = [];
+$worn_photo   = opl_smoke_photo( 'thieu-deo.png', 1400, 1400, 'png' );
+foreach ( [
+	[ 'không phải ảnh', 'deo-that', 'chữ thường', false ],
+	[ 'cạnh ngắn cần từ', 'deo-that', opl_smoke_photo( 'nho.png', 1400, 800, 'png' ), false ],
+	[ 'Sản phẩm đã có ảnh này', 'goc-2', (string) file_get_contents( get_attached_file( $first ) ), true ],
+	[ 'của sản phẩm khác: Nhẫn Moissanite Trắng 7 Li', 'goc-2', (string) file_get_contents( get_attached_file( $album[0] ) ), true ],
+	[ 'Chưa chọn sản phẩm hoặc chỗ', 'cho-la', $worn_photo, false ],
+] as [ $why, $place, $bytes, $sure ] ) {
+	$answer = opl_smoke_need( $short, $place, $bytes, $sure );
+	opl_smoke_is( [ false, true ], [ $answer['ok'], false !== strpos( $answer['message'], $why ) ], 'Không nhận: ' . $answer['message'] );
+}
+$answer = opl_smoke_need( $short, 'deo-that', $worn_photo );
+opl_smoke_is( true, $answer['ok'], 'Nhận ảnh đeo thật ' . ( $answer['message'] ?? '' ) );
+$new_worn = (int) ( $answer['photo'] ?? 0 );
+$answer   = opl_smoke_need( $short, 'can-canh', opl_smoke_photo( 'thieu-can.png', 1400, 1400, 'png' ) );
+$new_near = (int) ( $answer['photo'] ?? 0 );
+$rows     = new DecorRows( 1, $plugin->settings() );
+$row      = $rows->one( $short );
+opl_smoke_is( [ 'DECO-THIEU_deo-that.png', [ $first, $new_worn, $new_near ], 'worn', $plain, [] ], [ basename( (string) get_attached_file( $new_worn ) ), $row['photos'], $rows->role( $new_worn ), opl_smoke_gallery( $short ), $fake->writes ], 'Ảnh mới có tên theo SKU, vào bộ ảnh, trang bán và Shopee chưa đổi ' . ( $answer['message'] ?? '' ) );
+$list = array_map( static function ( array $spec ): string { return $spec['kind'] . ' ' . implode( ',', $spec['sources'] ); }, $rows->own( $row, 'chin', false ) );
+opl_smoke_is( [ "cover $first", "view $new_worn", "close $new_near" ], array_slice( $list, 0, 3 ), 'Bộ 9 Ảnh dùng ngay ảnh mới đúng chỗ' );
+$html = opl_smoke_page( $page, $needs );
+opl_smoke_is( [ true, false ], [ false !== strpos( $html, 'Đã bổ sung:' ), strpos( $html, 'DECO-THIEU_deo-that.jpg' ) ], 'Có rồi thì không đòi nữa' );
+opl_smoke_post( 'decor_apply', $chin + [ 'go' => 'rows', 'rows' => [ (string) $short ] ] );
+$draft = opl_smoke_decorate( $plugin, $short );
+$made  = DecorStore::made( [], opl_smoke_gallery( $short ) )[1];
+opl_smoke_is( [ DraftRepository::DONE, true ], [ $draft['state'], count( $made ) > count( $list ) ], 'Bấm đổi ảnh thì website nhận bộ ảnh đã thêm góc nhìn: ' . implode( ' ', array_column( $made, 'kind' ) ) . ' ' . $draft['error'] );
+$rows = new DecorRows( 1, $plugin->settings() );
+opl_smoke_is( true, $rows->plan( $rows->one( $short ), 'chin', $rows->usual( 'chin' ) )['same']['woo'], 'Đổi xong thì không báo phải đổi lại' );
+opl_smoke_post( 'decor_need_drop', [ 'product' => (string) $short, 'photo' => (string) $new_near ] );
+opl_smoke_has( 'Tệp vẫn còn trong Thư viện', opl_smoke_notice(), 'Bỏ ra được ảnh đã bổ sung' );
+opl_smoke_is( [ [ $new_worn ], true ], [ PhotoNeeds::added( $short ), wp_attachment_is_image( $new_near ) ], 'Bỏ ra khỏi bộ ảnh, không xóa tệp' );
+$sheet_bytes = '';
+$take        = static function ( string $file ) use ( &$sheet_bytes ) {
+	$sheet_bytes = $file;
+	throw new Opl_Smoke_Redirect( 'tệp Excel' );
+};
+add_action( 'opl_shopee_file', $take );
+opl_smoke_post( 'decor_need_file', [] );
+remove_action( 'opl_shopee_file', $take );
+opl_smoke_is( 'PK', substr( $sheet_bytes, 0, 2 ), 'Tải được danh sách Excel' );
 
 /* Canva Pro tách nền: chủ shop cho phép một lần, kết quả luôn chờ duyệt. */
 

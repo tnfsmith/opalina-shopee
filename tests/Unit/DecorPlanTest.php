@@ -207,12 +207,29 @@ final class DecorPlanTest extends TestCase {
 
 	public function test_the_choices_of_the_page(): void {
 		$frames = new Frames();
-		$usual  = [ 'style' => 'vong', 'wish' => self::WISH + [ 'old' => true ], 'to' => 'shopee' ];
+		$usual  = [ 'style' => 'vong', 'wish' => self::WISH + [ 'old' => true, 'more' => true ], 'to' => 'shopee' ];
 		$this->assertSame( $usual, CatalogDecor::choice( [], $frames ), 'Không chọn gì thì chỉ ghi Shopee.' );
 		$this->assertSame( $usual, CatalogDecor::choice( [ 'style' => [ 'x' ], 'to' => 'x', 'trio' => '1' ], $frames ) );
 		$choice = CatalogDecor::choice( [ 'style' => 'none', 'to' => 'both', 'trio' => '0', 'frames' => '0', 'old' => '0' ], $frames );
 		$this->assertFalse( $choice['wish']['old'] );
 		$this->assertSame( $choice, CatalogDecor::choice( CatalogDecor::args( $choice ), $frames ) );
+		foreach ( [
+			'1' => [ false, true ],
+			'2' => [ true, false ],
+			'0' => [ false, false ],
+		] as $old => $wish ) {
+			$choice = CatalogDecor::choice(
+				[
+					'style' => 'chin',
+					'old'   => (string) $old,
+				],
+				$frames
+			);
+			$this->assertSame( $wish, [ $choice['wish']['old'], $choice['wish']['more'] ], 'Bộ 9 Ảnh: thêm góc nhìn, dùng lại ảnh cũ, hoặc để trống.' );
+			$this->assertSame( $choice, CatalogDecor::choice( CatalogDecor::args( $choice ), $frames ) );
+		}
+		$this->assertTrue( CatalogDecor::choice( [ 'style' => 'chin', 'old' => '2', 'to' => 'woo' ], $frames )['wish']['more'], 'Website không có ảnh cũ của Shopee để dùng lại.' );
+		$this->assertTrue( CatalogDecor::choice( [ 'style' => 'vong', 'old' => '2' ], $frames )['wish']['old'] );
 		$this->assertSame( [ 'xuan', 'dem', 'vong' ], array_map( [ CatalogDecor::class, 'season' ], [ 2, 12, 6 ] ) );
 	}
 

@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
@@ -108,10 +109,13 @@ final class StyleWatchTest extends TestCase {
 
 	public function test_every_cover_is_complete(): void {
 		$covers = Frames::covers();
-		$this->assertSame( [ 'lua', 'ngoc', 'tet', 'hong', 'dem' ], array_keys( $covers ) );
+		$this->assertSame( [ 'lua', 'ngoc', 'tet', 'hong', 'dem', 'suong', 'than', 'su', 'phan', 'reu', 'vang', 'luoi', 'giay' ], array_keys( $covers ) );
 		foreach ( $covers as $id => $cover ) {
 			$this->assertSame( array_keys( DecorCovers::KINDS ), array_keys( $cover['kinds'] ), $id );
-			$this->assertCount( 3, $cover['banner'] );
+			$flat = ! empty( $cover['flat'] );
+			$this->assertGreaterThanOrEqual( 3, count( $cover['banner'] ) );
+			$this->assertLessThanOrEqual( $flat ? count( DecorPlan::BANNER ) : 3, count( $cover['banner'] ) );
+			$this->assertSame( '', implode( '', array_keys( array_slice( $cover['banner'], DecorConfig::TITLES ), '', true ) ), 'Nhãn của món nào cũng có chữ sẵn' );
 			foreach ( $cover['banner'] as $words ) {
 				$this->assertLessThanOrEqual( DecorConfig::MAX_BANNER, mb_strlen( $words ) );
 			}
@@ -122,9 +126,27 @@ final class StyleWatchTest extends TestCase {
 				$this->assertGreaterThanOrEqual( $place['w'], $real[0], 'Không phóng to hình có sẵn: ' . $file );
 				$this->assertSame( $place['h'], (int) round( $place['w'] * $real[1] / $real[0] ), $file );
 				$this->assertFileExists( $file . '-s.webp' );
-				$this->assertSame( Frames::SHOP === $kind ? [] : [ 'h1', 'h2', 'sub' ], array_column( $cover['kinds'][ $kind ]['texts'], 'k' ), 'Ảnh bìa shop không có chữ: Shopee đè tên shop lên đó.' );
+				$keys = array_column( $cover['kinds'][ $kind ]['texts'], 'k' );
+				$this->assertSame( [], array_diff( $keys, array_slice( DecorPlan::BANNER, 0, count( $cover['banner'] ) ) ), 'Chỗ nào cũng có lời: ' . $file );
+				$this->assertSame( $keys, array_unique( $keys ) );
+				$this->assertSame( Frames::SHOP === $kind ? [] : [ 'h1', 'h2', 'sub' ], array_slice( $keys, 0, 3 ), 'Ảnh bìa shop không có chữ: Shopee đè tên shop lên đó.' );
 			}
 		}
+	}
+
+	public function test_the_names_of_the_pieces_are_never_empty(): void {
+		$ready = [ 'Một', 'Hai', 'Nhỏ', '', 'Garnet', 'Citrine' ];
+		$this->assertSame( [ 'A', '', '', '', 'Garnet', 'Topaz' ], DecorConfig::labels( [ 'A', '', '', '', '', 'Topaz' ], $ready ) );
+		$this->assertSame( [ 'A', 'B', 'C', '', 'Garnet', 'Citrine' ], DecorConfig::labels( [ 'A', 'B', 'C' ], $ready ), 'Lời lưu từ bản trước chỉ có ba dòng' );
+		$config = new DecorConfig();
+		$config->save_banner( 'cover-suong', [ 'A', '', '', '', '', 'Topaz' ] );
+		$this->assertSame( [ 'A', '', '', '', 'Garnet', 'Topaz' ], ( new DecorConfig() )->banner( 'cover-suong', [ 'banner' => $ready ] ) );
+		$config->save_banner( 'cover-suong', [ '', '', '', '', 'Garnet', 'Topaz' ] );
+		$this->assertSame( $ready, ( new DecorConfig() )->banner( 'cover-suong', [ 'banner' => $ready ] ), 'Xóa ba ô đầu là lấy lại lời có sẵn' );
+		$frame = Frames::covers()['suong']['kinds'][ Frames::CARD ];
+		$words = DecorPlan::words( $frame, [], '', Frames::covers()['suong']['banner'] )[0];
+		$this->assertSame( [ 'MỖI NGÀY', 'Topaz', 'Moissanite xanh' ], [ $words['h1'], $words['m1'], $words['m6'] ] );
+		$this->assertArrayNotHasKey( 'goc', $words, 'Banner đứng không có dòng ở góc' );
 	}
 
 	public function test_there_is_a_cover_for_every_month(): void {

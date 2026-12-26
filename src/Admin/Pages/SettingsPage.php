@@ -27,22 +27,58 @@ final class SettingsPage extends BasePage {
 
 	const SLUG = 'opl-shopee-settings';
 
+	const SYNC   = 'sync';
+	const R2     = 'r2';
+	const BOT    = 'bot';
+	const SYSTEM = 'system';
+
+	const TABS = [
+		''           => 'Kết nối Shopee',
+		self::SYNC   => 'Đồng bộ và giới hạn',
+		self::R2     => 'Kho ảnh R2',
+		self::BOT    => 'API cho bot',
+		self::SYSTEM => 'Cập nhật và dữ liệu',
+	];
+
+	public static function tab_url( string $tab ): string {
+		return Html::url( self::SLUG, '' === $tab ? [] : [ 'tab' => $tab ] );
+	}
+
 	public function render(): void {
 		$this->guard( Caps::MANAGE );
+		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
+		$tab = isset( self::TABS[ $tab ] ) ? $tab : '';
 		Html::page_start( 'Shopee – Cài đặt' );
+		echo '<nav class="nav-tab-wrapper opl-tabs">';
+		foreach ( self::TABS as $slug => $label ) {
+			echo '<a class="nav-tab' . ( $slug === $tab ? ' nav-tab-active" aria-current="page' : '' ) . '" href="' . esc_url( self::tab_url( $slug ) ) . '">' . esc_html( $label ) . '</a>';
+		}
+		echo '</nav>';
 		if ( Plugin::legacy_active() ) {
 			echo '<div class="notice notice-error inline"><p>Snippet cũ "Opalina Shopee Reports" đang bật. Hãy tắt snippet trước khi kết nối hoặc đồng bộ.</p></div>';
 		}
-		$this->console_values();
-		echo '<div class="opl-grid">';
-		foreach ( Environment::ENVS as $env ) {
-			$this->environment( $env );
+		switch ( $tab ) {
+			case self::SYNC:
+				$this->settings_form();
+				break;
+			case self::R2:
+				( new StoresSettings() )->render();
+				break;
+			case self::BOT:
+				$this->bot_section();
+				break;
+			case self::SYSTEM:
+				$this->update_section();
+				$this->danger_zone();
+				break;
+			default:
+				$this->console_values();
+				echo '<div class="opl-grid">';
+				foreach ( Environment::ENVS as $env ) {
+					$this->environment( $env );
+				}
+				echo '</div>';
 		}
-		echo '</div>';
-		$this->settings_form();
-		$this->bot_section();
-		$this->update_section();
-		$this->danger_zone();
 		Html::page_end();
 	}
 

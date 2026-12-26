@@ -253,7 +253,7 @@
 			boxes.forEach( function ( box ) {
 				if ( form.contains( box ) ) {
 					change( box, function ( spec ) {
-						spec.t[ field.getAttribute( 'data-opl-word' ) ] = field.value;
+						spec.t[ field.getAttribute( 'data-opl-word' ) ] = field.value || field.placeholder;
 					} );
 				}
 			} );
@@ -358,6 +358,126 @@
 						file: file,
 					} );
 				} );
+			} );
+		} );
+	} );
+
+	/** Photos a set still needs: the server reads from the names where each belongs, the owner looks, then they go up. */
+	document.querySelectorAll( '[data-opl-need]' ).forEach( function ( box ) {
+		var most = Number( box.getAttribute( 'data-opl-most' ) );
+		var pick = box.querySelector( '[data-opl-need-pick]' );
+		var list = box.querySelector( '[data-opl-need-list]' );
+		var rows = list.querySelector( 'tbody' );
+		var go = box.querySelector( '[data-opl-need-go]' );
+		var said = box.querySelector( '[role="status"]' );
+		var chosen = [];
+
+		function ask( action, fields ) {
+			return post( Object.assign( { action: 'opl_shopee_' + action, _wpnonce: box.getAttribute( 'data-opl-need' ) }, fields ) );
+		}
+
+		function send( one ) {
+			return one.file.size > most ? Promise.reject( new Error( 'Tệp quá nặng.' ) ) : ask( 'decor_need', {
+				product: one.product,
+				place: one.place,
+				sure: one.sure ? '1' : '',
+				file: one.file,
+			} );
+		}
+
+		function name( one ) {
+			return one.file.name;
+		}
+
+		function clear( one ) {
+			return ! Number( one.product ) || ! one.place;
+		}
+
+		function count() {
+			var ready = chosen.filter( function ( one ) {
+				return ! clear( one );
+			} ).length;
+			list.hidden = ! chosen.length;
+			go.disabled = ! ready;
+			go.textContent = ready ? 'Đưa ' + ready + ' ảnh vào bộ ảnh' : 'Chưa có ảnh nào rõ chỗ';
+			box.toggleAttribute( 'data-opl-busy', chosen.length > 0 ); // Trang không tự tải lại khi đang xem danh sách.
+		}
+
+		function line( one, why ) {
+			var row = box.querySelector( 'template' ).content.firstElementChild.cloneNode( true );
+			var product = row.querySelector( '[data-opl-need-product]' );
+			var place = row.querySelector( '[data-opl-need-place]' );
+			var state = row.querySelector( '.opl-need__why' );
+			var picture = row.querySelector( 'img' );
+
+			function tell( text ) {
+				state.textContent = text || ( clear( one ) ? 'Chọn sản phẩm và chỗ dùng.' : 'Sẵn sàng' );
+				state.classList.toggle( 'opl-bad', clear( one ) );
+				count();
+			}
+			picture.src = URL.createObjectURL( one.file );
+			row.querySelector( '.opl-need__name' ).textContent = one.file.name;
+			product.value = String( one.product );
+			place.value = one.place;
+			product.addEventListener( 'change', function () {
+				one.product = product.value;
+				one.sure = true;
+				tell();
+			} );
+			place.addEventListener( 'change', function () {
+				one.place = place.value;
+				tell();
+			} );
+			row.querySelector( '[data-opl-need-out]' ).addEventListener( 'click', function () {
+				URL.revokeObjectURL( picture.src );
+				chosen.splice( chosen.indexOf( one ), 1 );
+				row.remove();
+				count();
+			} );
+			rows.appendChild( row );
+			tell( why );
+		}
+
+		pick.addEventListener( 'change', function () {
+			var files = Array.prototype.slice.call( pick.files );
+			pick.value = '';
+			if ( busy || ! files.length ) {
+				return;
+			}
+			said.textContent = 'Đang đọc tên ' + files.length + ' tệp…';
+			ask( 'decor_need_names', { names: JSON.stringify( files.map( function ( file ) {
+				return file.name;
+			} ) ) } ).then( function ( answer ) {
+				said.textContent = answer.files.length < files.length ? 'Mỗi lần xem được ' + answer.files.length + ' tệp. Các tệp còn lại chọn ở lượt sau.' : '';
+				answer.files.forEach( function ( found, i ) {
+					var one = { file: files[ i ], product: found.product, place: found.place, sure: false };
+					chosen.push( one );
+					line( one, found.why );
+				} );
+			} ).catch( function ( error ) {
+				said.textContent = error.message;
+			} );
+		} );
+		go.addEventListener( 'click', function () {
+			if ( busy ) {
+				return;
+			}
+			go.disabled = true;
+			queue( box, chosen.filter( function ( one ) {
+				return ! clear( one );
+			} ), 'Đang tải', name, send );
+		} );
+		document.querySelectorAll( '[data-opl-need-one]' ).forEach( function ( item ) {
+			var field = item.querySelector( 'input[type="file"]' );
+			field.addEventListener( 'change', function () {
+				var file = field.files[ 0 ];
+				field.value = '';
+				queue( item, file ? [ {
+					file: file,
+					product: item.getAttribute( 'data-opl-need-one' ),
+					place: item.getAttribute( 'data-opl-place' ),
+					sure: true,
+				} ] : [], 'Đang tải', name, send );
 			} );
 		} );
 	} );

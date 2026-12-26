@@ -20,6 +20,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\NineSet;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoNeeds;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ShopLimits;
@@ -35,6 +36,7 @@ final class CatalogDecor {
 
 	const PARTS = [
 		''        => 'Đổi ảnh sản phẩm',
+		'need'    => 'Bổ sung ảnh',
 		'watch'   => 'Theo dõi mẫu',
 		'library' => 'Kho mẫu',
 		'cover'   => 'Ảnh bìa gian hàng',
@@ -53,6 +55,13 @@ final class CatalogDecor {
 		'shopee' => 'trên Shopee',
 		'both'   => 'trên Shopee và website',
 		'woo'    => 'trên website',
+	];
+
+	/** Bộ ảnh chưa đủ, hoặc bài Shopee có ảnh mà website không có, thì làm gì. */
+	const OLD = [
+		'1' => 'Thêm góc nhìn từ ảnh của sản phẩm',
+		'2' => 'Dùng lại ảnh cũ trên Shopee',
+		'0' => 'Để trống, bỏ ảnh cũ',
 	];
 
 	const ONLY_SHOPEE = 'một bài Shopee bán nhiều sản phẩm website, nên chỉ đổi được ảnh trên Shopee';
@@ -81,17 +90,22 @@ final class CatalogDecor {
 	 *
 	 * @param array<string,mixed> $from  $_GET or $_POST, unslashed.
 	 * @param string              $usual Style when none is asked for.
-	 * @return array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string}
+	 * @return array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string}
 	 */
 	public static function choice( array $from, Frames $frames, string $usual = 'vong' ): array {
 		$style = is_string( $from['style'] ?? null ) ? sanitize_key( $from['style'] ) : '';
+		$style = $frames->has( $style ) ? $style : $usual;
 		$to    = is_string( $from['to'] ?? null ) ? $from['to'] : '';
+		$old   = is_scalar( $from['old'] ?? null ) ? (string) $from['old'] : '';
+		$nine  = $frames->nine( $style );
+		$old   = isset( self::OLD[ $old ] ) && ( '2' !== $old || ( $nine && 'woo' !== $to ) ) ? $old : '1';
 		return [
-			'style' => $frames->has( $style ) ? $style : $usual,
+			'style' => $style,
 			'wish'  => [
 				'trio'   => '0' !== (string) ( $from['trio'] ?? '1' ),
 				'frames' => '0' !== (string) ( $from['frames'] ?? '1' ),
-				'old'    => '0' !== (string) ( $from['old'] ?? '1' ),
+				'old'    => ( $nine ? '2' : '1' ) === $old,
+				'more'   => '1' === $old,
 			],
 			'to'    => isset( DecorRows::TARGETS[ $to ] ) ? $to : 'shopee',
 		];
@@ -100,16 +114,16 @@ final class CatalogDecor {
 	/**
 	 * A product only the website has can only be changed there.
 	 *
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 * @param array<string,mixed>                                             $row    DecorRows row.
-	 * @return array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string}
+	 * @return array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string}
 	 */
 	public static function fit( array $choice, array $row ): array {
 		return empty( $row['web'] ) ? $choice : [ 'to' => 'woo' ] + $choice;
 	}
 
 	/**
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 * @return array<string,string> For an address or hidden fields.
 	 */
 	public static function args( array $choice ): array {
@@ -117,7 +131,7 @@ final class CatalogDecor {
 			'style'  => $choice['style'],
 			'trio'   => $choice['wish']['trio'] ? '1' : '0',
 			'frames' => $choice['wish']['frames'] ? '1' : '0',
-			'old'    => $choice['wish']['old'] ? '1' : '0',
+			'old'    => $choice['wish']['more'] ? '1' : ( $choice['wish']['old'] ? '2' : '0' ),
 			'to'     => $choice['to'],
 		];
 	}
@@ -175,6 +189,8 @@ final class CatalogDecor {
 		} elseif ( 'watch' === $part ) {
 			$busy = array_keys( array_column( $state, 'state', 'source_id' ), DraftRepository::WAIT, true );
 			( new DecorWatch( $this->plugin, $this->decor ) )->render( $rows + $more, array_map( 'intval', $busy ), $usual, $shop_id );
+		} elseif ( 'need' === $part ) {
+			( new DecorNeeds( $this->decor ) )->render( $rows + $more, $shop_id );
 		} elseif ( 'cuts' === $part ) {
 			( new DecorCuts( $this->plugin, $this->decor ) )->render( $rows + $more );
 		} elseif ( 'sets' === $part ) {
@@ -359,12 +375,13 @@ final class CatalogDecor {
 	/**
 	 * How the chosen style is used.
 	 *
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 * @param array<string,string>                                            $keep   Other query args.
 	 * @param bool                                                            $web    Only the website can be changed.
 	 */
 	private function options( array $choice, array $keep, bool $web = false ): void {
 		$args = self::args( $choice );
+		$nine = $this->decor->frames->nine( $choice['style'] );
 		echo '<form method="get" class="opl-filter opl-decor__options">';
 		self::hidden(
 			[
@@ -388,16 +405,19 @@ final class CatalogDecor {
 					'0' => 'Không',
 				],
 			],
-			'old'    => [
-				'Ảnh cũ chỉ có trên Shopee',
+			'old'    => $nine ? [
+				'Khi chưa đủ ' . NineSet::WHOLE . ' ảnh',
+				'woo' === $choice['to'] ? array_diff_key( self::OLD, [ '2' => 1 ] ) : self::OLD,
+			] : [
+				'Ảnh chỉ có trên Shopee',
 				[
-					'1' => 'Giữ ở phía sau',
+					'1' => 'Giữ, xếp sau ảnh mới',
 					'0' => 'Bỏ khỏi bài',
 				],
 			],
 			'to'     => [ 'Ghi vào', DecorRows::TARGETS ],
 		] as $name => [ $label, $values ] ) {
-			if ( ( ( Frames::PLAIN === $choice['style'] || $this->decor->frames->nine( $choice['style'] ) ) && in_array( $name, [ 'frames', 'trio' ], true ) ) || ( 'woo' === $choice['to'] && 'old' === $name ) || ( $web && 'to' === $name ) ) {
+			if ( ( ( Frames::PLAIN === $choice['style'] || $nine ) && in_array( $name, [ 'frames', 'trio' ], true ) ) || ( 'woo' === $choice['to'] && ! $nine && 'old' === $name ) || ( $web && 'to' === $name ) ) {
 				continue;
 			}
 			echo '<label>' . esc_html( $label ) . ' <select name="' . esc_attr( $name ) . '" data-opl-submit="1">';
@@ -453,7 +473,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 * @param array<int,array<string,mixed>>                                  $state  Item => its draft.
 	 * @param int                                                             $more   Products that can only be changed on the website.
 	 */
@@ -522,7 +542,7 @@ final class CatalogDecor {
 		echo '</div>';
 
 		echo '<div class="opl-card"><h2>2. Xem trước rồi đổi ảnh</h2>';
-		echo '<p>Bảng dưới cho thấy từng sản phẩm <strong>sau khi đổi sang ' . esc_html( $name ) . '</strong>. Chưa có gì được ghi cho tới khi bấm nút. Ảnh gốc không bao giờ bị sửa, nên đổi qua đổi lại bao nhiêu lần cũng được. Tối đa ' . (int) ShopLimits::declared( $this->plugin->settings() )['images'] . ' ảnh mỗi sản phẩm Shopee (<a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '#opl-limits">đổi mức này</a>).</p>';
+		echo '<p>Bảng dưới cho thấy từng sản phẩm <strong>sau khi đổi sang ' . esc_html( $name ) . '</strong>. Chưa có gì được ghi cho tới khi bấm nút. Ảnh gốc không bao giờ bị sửa, nên đổi qua đổi lại bao nhiêu lần cũng được. Tối đa ' . (int) ShopLimits::declared( $this->plugin->settings() )['images'] . ' ảnh mỗi sản phẩm Shopee (<a href="' . esc_url( SettingsPage::tab_url( SettingsPage::SYNC ) ) . '#opl-limits">đổi mức này</a>).</p>';
 		if ( $more && 'woo' !== $choice['to'] ) {
 			echo '<p class="opl-muted">Còn ' . (int) $more . ' sản phẩm website không có bài Shopee riêng. Chọn <strong>Ghi vào: Chỉ website</strong> ở trên để đổi ảnh cho cả các sản phẩm đó.</p>';
 		}
@@ -587,7 +607,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<string,mixed>                                             $row    Row with plan, want and kind.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 * @param array<string,mixed>|null                                        $draft  Its last change.
 	 */
 	private function row( int $item_id, array $row, array $choice, ?array $draft ): void {
@@ -614,7 +634,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<string,mixed>                                             $row    Row with plan, want and kind.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 * @param array<string,mixed>|null                                        $draft  Its last change.
 	 */
 	private function verdict( array $row, array $choice, ?array $draft ): void {
@@ -678,7 +698,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<string,mixed>|null                                        $row    DecorRows row.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 * @param array<string,mixed>|null                                        $draft  Its last change.
 	 */
 	private function item( int $item_id, ?array $row, array $choice, ?array $draft ): void {
@@ -779,14 +799,24 @@ final class CatalogDecor {
 	 * @param array<string,mixed> $row DecorRows row with its plan.
 	 */
 	private function nine( array $row, string $style ): void {
-		$lead = $this->decor->lead( $style, $row['use'] );
-		$lack = NineSet::missing( array_column( $this->decor->set( $row, $style ), 'kind' ), $this->decor->roles( $lead ), $row['products'][0]['name'] );
-		if ( $lack ) {
-			echo '<div class="opl-decor__lack"><p><strong>Các ô đang bỏ trống vì thiếu dữ liệu:</strong></p><ul>';
+		$need = PhotoNeeds::of( $this->decor, $row, $style );
+		$lack = $need['facts'];
+		foreach ( $need['places'] as $place ) {
+			$lack[] = PhotoNeeds::PLACES[ $place ][0] . ': ' . mb_strtolower( mb_substr( PhotoNeeds::PLACES[ $place ][1], 0, 1 ) ) . mb_substr( PhotoNeeds::PLACES[ $place ][1], 1 ) . '.';
+		}
+		if ( $lack && ( $need['have'] < NineSet::WHOLE || $need['facts'] ) ) {
+			echo '<div class="opl-decor__lack"><p><strong>Ảnh và dữ liệu có sẵn đủ cho ' . (int) $need['have'] . ' trên ' . (int) NineSet::WHOLE . ' tấm.</strong>' . ( $need['full'] > $need['have'] ? ' Thêm góc nhìn từ chính các ảnh này thì được ' . (int) $need['full'] . ' tấm.' : '' ) . ' Muốn bộ ảnh đẹp hơn thì bổ sung:</p><ul>';
 			foreach ( $lack as $line ) {
 				echo '<li>' . esc_html( $line ) . '</li>';
 			}
-			echo '</ul></div>';
+			echo '</ul><p><a class="button" href="' . esc_url(
+				self::url(
+					[
+						'part' => 'need',
+						's'    => $row['products'][0]['id'],
+					]
+				)
+			) . '">Bổ sung ảnh cho sản phẩm này</a></p></div>';
 		}
 		( new DecorCuts( $this->plugin, $this->decor ) )->reader( [ $row ] );
 	}
@@ -824,7 +854,7 @@ final class CatalogDecor {
 	 */
 	private function photos( array $row, bool $nine ): void {
 		$list = array_merge( $row['use'], array_diff( $row['photos'], $row['use'] ) );
-		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>' . ( $nine ? 'Ảnh tách nền đầu tiên là ảnh đại diện. Mỗi ảnh cho thấy gì thì chọn đúng ở ô bên dưới ảnh: bộ ảnh xếp theo đó.' : 'Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép.' ) . ' Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay.' . ( $row['twins'] ? ' Website có ' . count( $row['twins'] ) . ' tệp trùng với ảnh khác của sản phẩm nên không bày lại ở đây.' : '' ) . '</p>';
+		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>' . ( $nine ? 'Ảnh tách nền đầu tiên là ảnh đại diện. Mỗi ảnh cho thấy gì thì chọn đúng ở ô bên dưới ảnh: bộ ảnh xếp theo đó.' : 'Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép.' ) . ' Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay. Mã <strong>#</strong> trên mỗi ảnh là mã trong Thư viện, trùng với mã ở mục Cận cảnh.' . ( $row['twins'] ? ' Website có ' . count( $row['twins'] ) . ' tệp trùng với ảnh khác của sản phẩm nên không bày lại ở đây.' : '' ) . '</p>';
 		echo '<ol class="opl-pics" data-opl-pics="' . (int) max( $row['max'], count( $list ) ) . '">';
 		foreach ( $list as $i => $id ) {
 			$on    = in_array( $id, $row['use'], true );
@@ -832,7 +862,7 @@ final class CatalogDecor {
 			$full  = (string) wp_get_attachment_image_url( $id, 'full' );
 			echo '<li class="opl-pic' . ( $on ? '' : ' is-off' ) . '"><div class="opl-pic__image"><a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn">';
 			CatalogContent::picture( (string) wp_get_attachment_image_url( $id, 'medium' ), $full );
-			echo '</a><span class="opl-pic__role">' . esc_html( ! $on ? 'Không dùng' : ( $i ? 'Ảnh ' . ( $i + 1 ) : 'Ảnh bìa' ) ) . ( $this->decor->cuts->of( $id ) ? ' · có ảnh tách nền' : ( $this->decor->white( $id ) ? ' · nền trắng' : '' ) ) . '</span></div>';
+			echo '</a><span class="opl-pic__role">' . esc_html( '#' . $id . ' · ' . ( ! $on ? 'Không dùng' : ( $i ? 'Ảnh ' . ( $i + 1 ) : 'Ảnh bìa' ) ) ) . ( $this->decor->cuts->of( $id ) ? ' · có ảnh tách nền' : ( $this->decor->white( $id ) ? ' · nền trắng' : '' ) ) . '</span></div>';
 			if ( CutStore::worded( $id ) ) {
 				echo '<small>' . ( $this->decor->cuts->of( $id ) ? 'Ảnh có chữ: mẫu dùng bản tách nền.' : 'Ảnh có chữ: không lồng khung, đứng cuối.' ) . '</small>';
 			}
@@ -1025,13 +1055,13 @@ final class CatalogDecor {
 	 * The ready-made covers, or one product in the frame of a style.
 	 *
 	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 */
 	private function covers( array $rows, array $choice ): void {
 		$one = '' !== CatalogPage::param( 'style' ) || '' !== CatalogPage::param( 'item' );
 		echo '<p class="opl-parts">';
 		foreach ( [
-			[ ! $one, self::url( [ 'part' => 'cover' ] ), 'Bộ ảnh theo dịp, nhiều sản phẩm' ],
+			[ ! $one, self::url( [ 'part' => 'cover' ] ), 'Bộ ảnh làm sẵn, nhiều sản phẩm' ],
 			[
 				$one,
 				self::url(
@@ -1055,7 +1085,7 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<int,array<string,mixed>>                                  $rows   DecorRows::all().
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice choice().
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 */
 	private function cover( array $rows, array $choice ): void {
 		$rows   = array_filter( $rows, [ self::class, 'has_photos' ] );
@@ -1149,7 +1179,7 @@ final class CatalogDecor {
 		echo '<p><button type="submit" class="button" name="go" value="save">Lưu lời của mẫu này</button> <span class="description">Xóa trống cả ba ô rồi lưu để lấy lại lời có sẵn.</span></p></div></div>';
 		foreach ( [
 			Frames::WIDE => [ 'Banner 1920×960', 'Cho Banner quay vòng tỷ lệ 2:1 trong Trang trí shop, và cho trang chủ website.' ],
-			Frames::SHOP => [ 'Ảnh bìa shop 1200×518', 'Shopee đặt tên shop, ô tìm kiếm và nút bấm đè lên, nên bên trái để trống. Bộ ảnh theo dịp đã canh sẵn cho các phần đó.' ],
+			Frames::SHOP => [ 'Ảnh bìa shop 1200×518', 'Shopee đặt tên shop, ô tìm kiếm và nút bấm đè lên, nên bên trái để trống. Bộ ảnh làm sẵn đã canh sẵn cho các phần đó.' ],
 		] as $kind => [ $label, $hint ] ) {
 			echo '<div class="opl-banner__one"><h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
 			echo $this->preview( $spec( $kind ), 'large' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().

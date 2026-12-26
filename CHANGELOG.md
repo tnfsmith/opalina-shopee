@@ -2,6 +2,31 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.40.0] – beta
+
+### Added
+
+- **Shopee Sync → Ghép 2 sàn → tab Trang trí → Bổ sung ảnh.** Trang liệt kê từng sản phẩm còn thiếu ảnh nào cho Bộ 9 Ảnh, kèm tên tệp ghi sẵn theo SKU, ví dụ `OPL-RG-GAR-7_deo-that.jpg`. Tải danh sách cần chụp ra Excel. Đặt đúng tên, chọn hết ảnh một lượt, plugin cho xem ảnh nào vào sản phẩm nào rồi mới tải lên. Tên không khớp sản phẩm nào, ảnh quá nhỏ, hoặc ảnh giống ảnh của sản phẩm khác thì bị từ chối và nói rõ lý do.
+- **Bộ 9 Ảnh tự đủ 9 tấm từ ảnh của chính sản phẩm.** Khi thiếu, plugin làm thêm góc nhìn lớn, cận cảnh thứ hai, hoặc tấm ghép món hàng với ảnh đeo thật, thay cho việc lấy lại ảnh khung cũ trên Shopee. Ô **Khi chưa đủ 9 ảnh** cho chọn lại cách cũ hoặc để trống.
+- **Shopee Sync → Cài đặt → tab Kho ảnh R2.** Nối được nhiều kho, nhiều tài khoản Cloudflare. Ba cách chia ảnh mới: dùng kho chính, xoay vòng chia đều, hoặc theo từng đợt có ngày bắt đầu. Kho đầy thì tự sang kho kế tiếp. Có kiểm kê từng kho và chuyển ảnh giữa hai kho.
+- **Cất thêm bản gốc** ảnh và video sản phẩm vào kho R2, để lỡ mất Thư viện thì vẫn còn. Đặt sẵn là tắt.
+- **Tám bộ ảnh bìa gian hàng kiểu phẳng:** Sương Sớm, Than Chì, Men Sứ, Phấn Ngọc, Rêu Đậm, Vang Đỏ, Ô Màu, Trang Mục Lục. Một màu nền, chữ lớn, món hàng tách nền xếp thoáng, mỗi món một nhãn sửa được. Cùng năm bộ dựng cảnh là mười ba bộ, thẻ chọn hiện sẵn ảnh có chữ.
+- Ảnh trong phần **Ảnh gốc: chọn, xếp thứ tự, canh giữa** có thêm mã `#ID`, trùng với mã ở phần **Cận cảnh**.
+
+### Changed
+
+- **Trang Cài đặt chia thành năm tab:** Kết nối Shopee, Đồng bộ và giới hạn, Kho ảnh R2, API cho bot, Cập nhật và dữ liệu. Phần nối kho R2 chuyển từ tab Trang trí sang đây.
+- **Ảnh gói quà xếp lại.** Thẻ bảo hành nằm ở khoảng trống giữa hộp trang sức và hộp nhẫn, không che hai hộp trang sức. Thiệp cảm ơn dời sang bên, chữ trên túi Opalina lộ rõ. Cả cụm quà cách mép trái thêm một chút.
+
+### Fixed
+
+- **Hộp trang sức trong ảnh gói quà không còn bị thẻ bảo hành cắt ngang.** Bản vẽ có thêm bước tự kiểm tra các vật có đâm vào nhau không.
+
+### Ghi chú
+
+- Ảnh gói quà đổi hình, nên sản phẩm đã dùng Bộ 9 Ảnh sẽ ghi "có ảnh mới hơn ảnh đang đăng". Ảnh trên hai sàn chỉ đổi khi có người bấm.
+- Kho R2 đang nối vẫn dùng tiếp, không phải nhập lại khóa. Plugin vẫn không có lệnh xóa tệp trong kho.
+
 ## [0.39.1] – beta
 
 ### Changed

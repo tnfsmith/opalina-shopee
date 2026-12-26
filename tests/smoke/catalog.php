@@ -93,6 +93,9 @@ final class Opl_Smoke_Catalog {
 	/** @var array<string,string> Files in the bucket of Cloudflare R2, path => bytes. */
 	public $bucket = [];
 
+	/** @var array<string,string> Files in a second bucket. */
+	public $second = [];
+
 	/** @var string[] What was read from the bucket. */
 	public $reads = [];
 
@@ -199,19 +202,28 @@ final class Opl_Smoke_Catalog {
 		if ( hash( 'sha256', $body ) !== $head['x-amz-content-sha256'] || ! preg_match( '~^AWS4-HMAC-SHA256 Credential=A{32}/\d{8}/auto/s3/aws4_request,SignedHeaders=(?:content-type;)?host;x-amz-content-sha256;x-amz-date,Signature=[a-f0-9]{64}$~', $head['authorization'] ) ) {
 			return self::answer( '<Error><Code>SignatureDoesNotMatch</Code></Error>', 403 );
 		}
-		if ( 0 !== strpos( $path, '/kho-thu/' ) ) {
+		[ , $name, $file ] = explode( '/', $path, 3 ) + [ '', '', '' ];
+		if ( ! in_array( $name, [ 'kho-thu', 'kho-hai' ], true ) ) {
 			return self::answer( '<Error><Code>NoSuchBucket</Code></Error>', 404 );
 		}
-		$file = substr( $path, 9 );
+		$files = &$this->{ 'kho-hai' === $name ? 'second' : 'bucket' };
 		if ( 'PUT' === $args['method'] ) {
-			$this->bucket[ $file ] = $body;
+			$files[ $file ] = $body;
 			return self::answer( '', 200 );
 		}
 		if ( 'GET' !== $args['method'] ) {
 			return self::answer( '<Error><Code>MethodNotAllowed</Code></Error>', 405 );
 		}
+		if ( '' === $file ) {
+			ksort( $files );
+			$list = '';
+			foreach ( $files as $key => $bytes ) {
+				$list .= '<Contents><Key>' . esc_html( $key ) . '</Key><Size>' . strlen( $bytes ) . '</Size><ETag>&quot;' . md5( $bytes ) . '&quot;</ETag></Contents>';
+			}
+			return self::answer( '<ListBucketResult><IsTruncated>false</IsTruncated>' . $list . '</ListBucketResult>', 200 );
+		}
 		$this->reads[] = $file;
-		return isset( $this->bucket[ $file ] ) ? self::answer( $this->bucket[ $file ], 200 ) : self::answer( '<Error><Code>NoSuchKey</Code></Error>', 404 );
+		return isset( $files[ $file ] ) ? self::answer( $files[ $file ], 200 ) : self::answer( '<Error><Code>NoSuchKey</Code></Error>', 404 );
 	}
 
 	/** Số quảng cáo mỗi ngày trong khoảng được hỏi. */

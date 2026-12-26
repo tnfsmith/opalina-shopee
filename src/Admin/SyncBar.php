@@ -111,7 +111,7 @@ final class SyncBar {
 			return $badge . ' <a href="' . esc_url( Html::url( AdsPage::SLUG, [ 'view' => 'setup' ] ) ) . '">Bật ở tab Thiết lập</a>';
 		}
 		if ( Scheduler::H_WAYBILLS === $hook ) {
-			return $badge . ( Caps::can_manage() ? ' <a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '">Bật ở trang Cài đặt</a>' : '' );
+			return $badge . ( Caps::can_manage() ? ' <a href="' . esc_url( SettingsPage::tab_url( SettingsPage::SYNC ) ) . '">Bật ở trang Cài đặt</a>' : '' );
 		}
 		return $badge . ( 'stock' === $bar ? ' Bật ở phần bên dưới.' : ' <a href="' . esc_url( Html::url( StockPage::SLUG ) ) . '">Bật ở trang Tồn kho</a>' );
 	}

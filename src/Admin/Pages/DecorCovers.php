@@ -12,6 +12,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Support\Time;
@@ -24,7 +25,7 @@ final class DecorCovers {
 	const KINDS = [
 		Frames::WIDE   => [ 'Banner ngang', 'Thấy trọn trên cả máy tính và điện thoại. Dùng được cho trang chủ website.' ],
 		Frames::SQUARE => [ 'Banner vuông', 'To gấp đôi banner ngang khi khách xem bằng điện thoại.' ],
-		Frames::SHOP   => [ 'Ảnh bìa', 'Không có chữ và logo, vì Shopee đặt tên shop, ô tìm kiếm và nút bấm đè lên. Món hàng nằm đúng khoảng trống còn lại. Hai hình dưới cho thấy khách sẽ nhìn thấy gì.' ],
+		Frames::SHOP   => [ 'Ảnh bìa', 'Không có chữ và logo, vì Shopee đặt tên shop, ô tìm kiếm và nút bấm đè lên. Món hàng nằm đúng khoảng trống còn lại, nền luôn đậm để chữ trắng của Shopee dễ đọc. Hai hình dưới cho thấy khách sẽ nhìn thấy gì.' ],
 		Frames::CARD   => [ 'Banner tab Sản phẩm', 'Đứng xen giữa các sản phẩm, ở vị trí thứ 6 và thứ 11.' ],
 	];
 
@@ -87,10 +88,13 @@ final class DecorCovers {
 		[ 'Tab Sản phẩm', '720×1108', '300 KB', '2 ảnh', 'Banner tab Sản phẩm' ],
 	];
 
-	const WORDS = [
-		'h1'  => 'Dòng một',
-		'h2'  => 'Dòng hai',
-		'sub' => 'Dòng nhỏ',
+	/** Tên từng ô lời, theo thứ tự của DecorPlan::BANNER. Các ô sau đó là nhãn của từng món. */
+	const WORDS = [ 'Dòng một', 'Dòng hai', 'Dòng nhỏ', 'Dòng ở góc trên' ];
+
+	/** Hai nhóm trên trang: có phải kiểu phẳng không => tên, một câu nói rõ. */
+	const GROUPS = [
+		1 => [ 'Kiểu phẳng, tinh giản', 'Một màu nền, chữ lớn, món hàng đã tách nền xếp thoáng, mỗi món một nhãn. Dùng được quanh năm.' ],
+		0 => [ 'Cảnh dựng theo dịp', 'Món hàng bày trong một cảnh có lụa, đá, hoa, hợp với từng mùa.' ],
 	];
 
 	/** @var DecorConfig */
@@ -128,21 +132,19 @@ final class DecorCovers {
 		$id     = isset( $covers[ $asked ] ) ? $asked : $now;
 		$cover  = $covers[ $id ];
 		$words  = $this->config->banner( Frames::COVERS . $id, $cover );
-		echo '<div class="opl-card"><h2>1. Chọn bộ ảnh theo dịp</h2><p>Mỗi bộ có bốn ảnh cùng kiểu, bày món thật của Opalina trong một cảnh dựng riêng, đúng cỡ từng chỗ trong Trang trí shop của Shopee.</p><ul class="opl-styles opl-covers">';
-		foreach ( $covers as $one => $about ) {
-			echo '<li><a class="opl-style' . ( $one === $id ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( self::url( (string) $one ) ) . '">';
-			echo '<img src="' . esc_url( OPL_SHOPEE_URL . 'assets/frames/' . $about['kinds'][ Frames::WIDE ]['file'] . '-s.webp?ver=' . OPL_SHOPEE_VERSION ) . '" alt="" loading="lazy"><strong>' . esc_html( $about['name'] ) . '</strong><small>' . esc_html( $about['when'] ) . '</small>';
-			echo $one === $now ? wp_kses_post( Html::badge( 'Hợp lúc này', 'ok' ) ) : '';
-			echo '</a></li>';
+		echo '<div class="opl-card"><h2>1. Chọn bộ ảnh</h2><p>' . count( $covers ) . ' bộ, mỗi bộ có bốn ảnh cùng kiểu, bày món thật của Opalina, đúng cỡ từng chỗ trong Trang trí shop của Shopee.</p>';
+		foreach ( self::GROUPS as $flat => [ $group, $hint ] ) {
+			echo '<h3>' . esc_html( $group ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
+			$this->choices( $covers, $flat, $id, $now );
 		}
-		echo '</ul></div>';
+		echo '</div>';
 
 		Html::form_start( 'opl_shopee_decor_banner' );
 		echo '<input type="hidden" name="cover" value="' . esc_attr( $id ) . '"><div class="opl-card"><h2>2. Sửa lời, tải về: ' . esc_html( $cover['name'] ) . '</h2><p>' . esc_html( $cover['about'] ) . '</p><div class="opl-banner opl-banner--words">';
-		foreach ( array_keys( self::WORDS ) as $i => $key ) {
-			echo '<label>' . esc_html( self::WORDS[ $key ] ) . ' <input type="text" name="words[]" data-opl-word="' . esc_attr( $key ) . '" maxlength="' . (int) DecorConfig::MAX_BANNER . '" value="' . esc_attr( $words[ $i ] ?? '' ) . '"></label>';
+		foreach ( $cover['banner'] as $i => $ready ) {
+			self::field( (int) $i, $ready, $words[ $i ] ?? '' );
 		}
-		echo '</div><p><button type="submit" class="button" name="go" value="save">Lưu lời của bộ này</button> <span class="description">Xóa trống cả ba ô rồi lưu để lấy lại lời có sẵn.</span></p><div class="opl-covers__sizes">';
+		echo '</div><p><button type="submit" class="button" name="go" value="save">Lưu lời của bộ này</button> <span class="description">Xóa trống ba ô đầu rồi lưu để lấy lại lời có sẵn.</span></p><div class="opl-covers__sizes">';
 		foreach ( self::KINDS as $kind => [ $label, $hint ] ) {
 			echo '<div class="opl-banner__one is-' . esc_attr( $kind ) . '"><h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
 			$picture = self::picture( $id, $kind, $label . ' ' . $cover['name'], $cover['kinds'][ $kind ], $words );
@@ -164,6 +166,39 @@ final class DecorCovers {
 	}
 
 	/**
+	 * The covers of one group to choose from, each with the words it has now.
+	 *
+	 * @param array<string,array<string,mixed>> $covers Frames::covers().
+	 * @param int                               $flat   1 = without a scene.
+	 * @param string                            $id     The one that is open.
+	 * @param string                            $now    The one that goes with this month.
+	 */
+	private function choices( array $covers, int $flat, string $id, string $now ): void {
+		echo '<ul class="opl-styles opl-covers">';
+		foreach ( $covers as $one => $about ) {
+			if ( ( $about['flat'] ?? 0 ) !== $flat ) {
+				continue;
+			}
+			echo '<li><a class="opl-style' . ( $one === $id ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( self::url( (string) $one ) ) . '">';
+			echo self::picture( (string) $one, Frames::WIDE, 'Mẫu ' . $about['name'], $about['kinds'][ Frames::WIDE ], $this->config->banner( Frames::COVERS . $one, $about ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
+			echo '<strong>' . esc_html( $about['name'] ) . '</strong><small>' . esc_html( $about['when'] ) . '</small>';
+			echo $one === $now ? wp_kses_post( Html::badge( 'Hợp lúc này', 'ok' ) ) : '';
+			echo '</a></li>';
+		}
+		echo '</ul>';
+	}
+
+	/** One text of the cover; a place this cover does not have is only passed on, so that the others keep their number. */
+	private static function field( int $i, string $ready, string $text ): void {
+		$line = $i < DecorConfig::TITLES;
+		if ( $line && $i > 2 && '' === $ready ) {
+			echo '<input type="hidden" name="words[]" value="">';
+			return;
+		}
+		echo '<label>' . esc_html( $line ? self::WORDS[ $i ] : 'Nhãn món ' . ( $i - DecorConfig::TITLES + 1 ) ) . ' <input type="text" name="words[]" data-opl-word="' . esc_attr( DecorPlan::BANNER[ $i ] ) . '" maxlength="' . (int) DecorConfig::MAX_BANNER . '" value="' . esc_attr( $text ) . '"' . ( $line ? '' : ' placeholder="' . esc_attr( $ready ) . '"' ) . '></label>';
+	}
+
+	/**
 	 * One of the pictures, drawn by the browser with the words as they are typed.
 	 *
 	 * @param array<string,mixed> $frame Frames::covers() kind.
@@ -174,7 +209,7 @@ final class DecorCovers {
 			's' => Frames::COVERS . $id,
 			'k' => $kind,
 			'p' => [],
-			't' => (object) array_combine( array_keys( self::WORDS ), array_pad( array_slice( $words, 0, 3 ), 3, '' ) ),
+			't' => (object) DecorPlan::words( $frame, [], '', $words )[0],
 			'i' => [],
 		];
 		return '<span class="opl-deco" role="img" aria-label="' . esc_attr( $name ) . '" style="aspect-ratio:' . (int) $frame['w'] . '/' . (int) $frame['h'] . '" data-opl-deco="' . esc_attr( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) ) . '"></span>';
