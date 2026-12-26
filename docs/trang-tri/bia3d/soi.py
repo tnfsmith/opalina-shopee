@@ -7,6 +7,9 @@ A={}; bad=0
 def alpha(i):
     if i not in A: A[i]=Image.open(f'{here}/mon/{i}.webp').getchannel('A')
     return A[i]
+def sang(mau):
+    v=[int(mau[i:i+2],16)/255 for i in (1,3,5)]; return sum(a*(u/12.92 if u<=.04045 else ((u+.055)/1.055)**2.4) for a,u in zip((.2126,.7152,.0722),v))+.05
+def ro(a,b): x,y=sorted((sang(a),sang(b))); return y/x # độ tương phản, chữ nhỏ cần từ 4,5
 font=lambda t:ImageFont.truetype(F+{'sans':'WorkSans-Regular','sans-bold':'WorkSans-Bold','serif':'Lora-Regular','serif-bold':'Lora-Bold'}[t['f']]+'.ttf',t['s'])
 for name,o in J.items():
     if sys.argv[1:] and name.split()[0] not in sys.argv[1:]: continue
@@ -21,8 +24,10 @@ for name,o in J.items():
     hop=[]
     if name.endswith(' shop'): # chữ trắng của Shopee phải đọc được
         for mau in {o['nen'],*(b[4] for b in o.get('o',[]))}:
-            v=[int(mau[i:i+2],16)/255 for i in (1,3,5)]; L=sum(a*(u/12.92 if u<=.04045 else ((u+.055)/1.055)**2.4) for a,u in zip((.2126,.7152,.0722),v))
-            if 1.05/(L+.05)<4.5: ra.append(f'nền {mau} sáng quá, chữ trắng của Shopee khó đọc ({1.05/(L+.05):.1f})')
+            if ro('#ffffff',mau)<4.5: ra.append(f"nền {mau} sáng quá, chữ trắng của Shopee khó đọc ({ro('#ffffff',mau):.1f})")
+    for i,(vien,chu,nen) in enumerate(o.get('mau',[]) if o.get('p') else []): # nhãn có màu riêng
+        if ro(chu,nen)<4.5: ra.append(f'nhãn {i+1}: chữ {chu} trên nền {nen} khó đọc ({ro(chu,nen):.1f})')
+        if ro(vien,o['nen'])<2: ra.append(f"nhãn {i+1}: viền {vien} chìm vào nền ({ro(vien,o['nen']):.1f})")
     for q,c in mon if name.endswith(' shop') else []: # chỗ Shopee đặt hai nút và tên shop trên điện thoại
         for cho,b in (('nút Theo dõi, Chat',(906,262,1162,427)),('tên shop',(240,300,590,420))):
             if c.crop(b).getbbox(): ra.append(f'{q} nằm dưới {cho}')

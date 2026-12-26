@@ -2,6 +2,7 @@
    Mỗi kiểu ảnh ghi: m = món [mã ảnh, tâm x, tâm y, cao, xoay], p = khung nhãn [thứ tự nhãn, tâm x, tâm y, rộng, cao, 'o' bầu dục | 'b' bo tròn | '' chỉ có chữ | '<' chữ canh trái],
    t = chữ [ô chữ, x, y, cỡ, phông, rộng nhất, canh], l = logo [tâm x, y, rộng], x = nét vẽ thêm, o = ô [x, y, rộng, cao, màu]: món thứ mấy nằm trong ô thứ ấy, dây chuyền bị cắt gọn ở mép ô.
    Ảnh bìa shop (shop): Shopee đè ô tìm kiếm, tên shop và hai nút lên, chỉ còn trống khoảng x 590–900, y 230–470. Món hàng nằm trong khoảng đó, dây chuyền được đi qua sau ô tìm kiếm.
+   mau (của cả bộ, không bắt buộc) = màu từng nhãn theo thứ tự nhãn: [viền, chữ, nền]. Không ghi thì viền và chữ theo ink, nền trong suốt.
    Shopee viết chữ trắng lên ảnh này nên nền phải đậm: bộ nền sáng có nen riêng cho shop.
    Sửa vị trí xong thì chạy python soi.py để tìm chỗ chữ, nhãn, món hàng đè nhau. */
 const S='sans-bold',L='sans',V='serif';
@@ -9,7 +10,8 @@ const net=(d,c,w=1.3,o=1)=>`<path d="${d}" fill="none" stroke="${c}" stroke-widt
 /* Khung vòm nét mảnh: x, y góc trái trên, rộng, cao */
 const vom=(x,y,w,h,c)=>net(`M${x} ${y+h}V${y+w/2}A${w/2} ${w/2} 0 0 1 ${x+w} ${y+w/2}V${y+h}Z`,c,1.2,.6);
 const PHANG={
- suong:{name:'Sương Sớm',when:'Quanh năm, khi muốn đẩy bông tai',about:'Nền xanh sương, chữ than đậm. Sáu đôi bông tai sáu màu đá, mỗi đôi một nhãn.',nen:'#c8d2dc',ink:'#3a3e44',soft:'#3a3e44',bong:.2,
+ suong:{name:'Sương Sớm',when:'Quanh năm, khi muốn đẩy bông tai',about:'Nền xanh sương, chữ than đậm. Sáu đôi bông tai sáu màu đá, nhãn của đôi nào mang màu đá của đôi đó.',nen:'#c8d2dc',ink:'#3a3e44',soft:'#3a3e44',bong:.2,
+  mau:[['#1a799e','#0f5878','#dbe8ef'],['#a32a20','#8e2018','#f0dfdd'],['#7c828a','#4d535b','#eceff2'],['#5b3a86','#54357d','#e4deec'],['#bd8014','#7a4f00','#f4e8cd'],['#3f7a62','#245a44','#dae8e1']], // màu lấy từ chính viên đá trong ảnh
   banner:['MỖI NGÀY','MỘT SẮC ĐÁ','( Bông tai bạc S925 )','Sáu màu, chọn theo ngày','Topaz','Garnet','Moissanite','Amethyst','Citrine','Moissanite xanh'],
   wide:{l:[122,40,140],t:[['h1',600,120,66,S,640,'middle'],['h2',600,202,66,S,640,'middle'],['sub',600,250,24,L,420,'middle'],['goc',1140,60,20,L,330,'end']],
    m:[[2106,152,222,96,-6],[2097,404,356,88,4],[2079,1044,226,92,4],[2089,176,446,92,-3],[2091,772,390,88,2],[2101,1010,450,90,-4]],
@@ -112,11 +114,11 @@ const PHANG={
 const COP={wide:[1200,600,22],square:[1200,1200,31],shop:[1200,518,22],card:[720,1108,25]};
 /* Chỗ đặt chữ mà plugin viết: k, x, y, s, a, c, f, w */
 function chuPhang(id,k){const c=PHANG[id],o=c[k],s=o.s||COP[k][2],[W]=COP[k];
- return (o.t||[]).map(([key,x,y,z,f,w,a])=>({k:key,x,y,s:z,a,c:key==='sub'||key==='goc'?c.soft:c.ink,f,w})).concat((o.p||[]).map(([n,x,y,w,h,d])=>({k:'m'+n,x,y:h?y+Math.round(s*.35):y,s,a:d==='<'?'start':'middle',c:c.ink,f:L,w:w?Math.round(w-s*1.3):W===720?320:Math.round(s*8.4)})))}
-function phang(id,k,chu,TL){const c=PHANG[id],o=c[k],[w,h]=COP[k],n=w>800&&h<700?1.2:1.6;
+ return (o.t||[]).map(([key,x,y,z,f,w,a])=>({k:key,x,y,s:z,a,c:key==='sub'||key==='goc'?c.soft:c.ink,f,w})).concat((o.p||[]).map(([n,x,y,w,h,d])=>({k:'m'+n,x,y:h?y+Math.round(s*.35):y,s,a:d==='<'?'start':'middle',c:c.mau?c.mau[n-1][1]:c.ink,f:L,w:w?Math.round(w-s*1.3):W===720?320:Math.round(s*8.4)})))}
+function phang(id,k,chu,TL){const c=PHANG[id],o=c[k],[w,h]=COP[k],n=(w>800&&h<700?1.2:1.6)*(c.mau?1.35:1);
  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${GOLD}<filter id="b-${k}" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="${h/60}" stdDeviation="${h/75}" flood-color="${o.nen?'#000':c.ink}" flood-opacity="${c.bong||0}"/></filter>${(o.o||[]).map((b,i)=>`<clipPath id="o-${k}${i}"><rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/></clipPath>`).join('')}</defs><rect width="${w}" height="${h}" fill="${o.nen||c.nen}"/>`+(o.o||[]).map(b=>b[4]?`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="${b[4]}"/>`:'').join('')+(o.x?o.x(o.nen?'#ffffff':c.ink):'');
  o.m.forEach(([m,x,y,z,g],i)=>{const r=z*TL[m];s+=`<g${o.o?` clip-path="url(#o-${k}${i})"`:''}><g transform="translate(${x} ${y}) rotate(${g||0})"${c.bong?' filter="url(#b-${k})"':''}><image href="bia3d/mon/${m}.webp" x="${-r/2}" y="${-z/2}" width="${r}" height="${z}"/></g></g>`});
- for(const [,x,y,a,b,d] of o.p||[])if(d==='o')s+=`<ellipse cx="${x}" cy="${y}" rx="${a/2}" ry="${b/2}" fill="none" stroke="${c.ink}" stroke-width="${n}"/>`;else if(d==='b')s+=`<rect x="${x-a/2}" y="${y-b/2}" width="${a}" height="${b}" rx="${b/2}" fill="none" stroke="${c.ink}" stroke-width="${n}"/>`;
+ for(const [q,x,y,a,b,d] of o.p||[]){const [vien,,nen]=c.mau?c.mau[q-1]:[c.ink,'','none'];if(d==='o')s+=`<ellipse cx="${x}" cy="${y}" rx="${a/2}" ry="${b/2}" fill="${nen}" stroke="${vien}" stroke-width="${n}"/>`;else if(d==='b')s+=`<rect x="${x-a/2}" y="${y-b/2}" width="${a}" height="${b}" rx="${b/2}" fill="${nen}" stroke="${vien}" stroke-width="${n}"/>`}
  if(o.l)s+=logo(...o.l,c.ink,{bare:1});
  if(chu)for(const t of chuPhang(id,k)){const v=c.banner[{h1:0,h2:1,sub:2,goc:3}[t.k]??3+Number(t.k.slice(1))];if(v)s+=`<text x="${t.x}" y="${t.y}" font-size="${t.s}" text-anchor="${t.a}" fill="${t.c}" font-family="${t.f[1]==='e'?'Lora':'Work Sans'}" font-weight="${/bold/.test(t.f)?600:400}">${v}</text>`}
  return s+'</svg>'}

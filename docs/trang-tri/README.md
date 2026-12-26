@@ -33,7 +33,7 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 3. Sửa mẫu có sẵn thì tăng số `v` trong `pack.py` (thêm mẫu mới thì không cần), rồi chạy `python -X utf8 pack.py ../../assets/frames`. Số `v` mới làm plugin coi ảnh đã đóng khung trước đó là bản cũ, cần đổi lại.
    Chỉ vẽ lại một tấm của mẫu `chin` thì đặt `v` riêng cho tấm đó (xem dòng `kinds['gift']['v']`): chỉ tấm đó phải ghép lại.
 4. Bộ ảnh cất trên R2 tự được ghép lại theo số `v` mới ở lần cất sau.
-5. Riêng mẫu `chin`: `python -X utf8 export.py chin`, `php overlay.php ../../assets/frames chin0 chin1 chin2 icons`, `git checkout ../../assets/frames/dem/icons.webp ../../assets/frames/xuan/icons.webp`, rồi `pack.py` như trên. Chỉ sửa ảnh gói quà và bảo hành thì `chin2` là đủ.
+5. Riêng mẫu `chin`: `python -X utf8 export.py chin`, `php overlay.php ../../assets/frames chin0 chin1 chin2 chin3 chin4 icons`, `git checkout ../../assets/frames/dem/icons.webp ../../assets/frames/xuan/icons.webp`, rồi `pack.py` như trên. Chỉ sửa ảnh gói quà và bảo hành thì `chin2 chin3 chin4`: mỗi ảnh có ba bản theo dòng hàng, nằm ở cả ba tấm. `composer test` báo lỗi nếu còn bản gói quà nào chưa xuất lại.
 6. Chạy `composer test`, mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** xem lại.
 
 **Dựng lại ảnh gói quà** (trong thư mục `qua3d/`, cần card đồ họa, khoảng 3 phút)
@@ -42,7 +42,7 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
    Rồi chạy `python va.py`: nó báo vật nào đâm vào nhau hoặc che nhau. Báo có va chạm thì sửa tiếp, đừng dựng.
 2. Xem nhanh: `python dung.py "dung.html?w=700&spp=60&giay=30&sang=.48&ten=thu" 90`. Thêm `&khung=x,y,w,h` (phần của ảnh, từ 0 đến 1) để chỉ dựng một góc.
 3. Bản cuối: `python dung.py "dung.html?w=2000&spp=640&giay=170&sang=.48&ten=qua" 260`, kết quả ở `ra/qua.png`.
-4. Lưu thành `../img/qua.webp` (chất lượng 94), rồi xuất lại mẫu `chin` như trên.
+4. Lưu đủ ba bản `../img/qua.webp`, `qua-the.webp`, `qua-moi.webp` (chất lượng 94), rồi xuất lại mẫu `chin` như trên và xem đủ ba khung `gift`, `gift-the`, `gift-moi`.
 
 **Dựng lại ảnh bìa gian hàng** (trong thư mục `bia3d/`, cần card đồ họa, mỗi cảnh khoảng một phút rưỡi)
 
@@ -63,8 +63,8 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 
 | Tệp | Là gì |
 |---|---|
-| `phang.js` | Tám bộ `suong`, `than`, `su`, `phan`, `reu`, `vang`, `luoi`, `giay`: màu nền, món hàng, nhãn, chữ, logo của từng kiểu ảnh. Cách ghi nằm ở đầu tệp |
-| `soi.py` | Tìm chỗ chữ, nhãn, logo, món hàng đè nhau hoặc sát mép; ở ảnh bìa shop thì xem món có nằm dưới nút của Shopee không, nền có đủ đậm cho chữ trắng không |
+| `phang.js` | Tám bộ `suong`, `than`, `su`, `phan`, `reu`, `vang`, `luoi`, `giay`: màu nền, món hàng, nhãn, chữ, logo của từng kiểu ảnh. Cách ghi nằm ở đầu tệp. Nhãn muốn có màu riêng từng món thì thêm `mau`, xem bộ `suong` |
+| `soi.py` | Tìm chỗ chữ, nhãn, logo, món hàng đè nhau hoặc sát mép; ở ảnh bìa shop thì xem món có nằm dưới nút của Shopee không, nền có đủ đậm cho chữ trắng không, chữ trong nhãn màu có dễ đọc không |
 
 1. Sửa `phang.js`. Thêm món mới thì chạy lại `python mon.py <thư mục ảnh tách nền trong suốt>`.
 2. `python soi.py <bộ>` tới khi in ra **Đạt**.

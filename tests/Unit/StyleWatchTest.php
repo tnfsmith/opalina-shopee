@@ -149,6 +149,21 @@ final class StyleWatchTest extends TestCase {
 		$this->assertArrayNotHasKey( 'goc', $words, 'Banner đứng không có dòng ở góc' );
 	}
 
+	public function test_every_label_wears_the_colour_of_its_stone(): void {
+		$cover = Frames::covers()['suong'];
+		$seen  = [];
+		foreach ( [ Frames::WIDE, Frames::SQUARE, Frames::CARD ] as $kind ) {
+			$ink = array_column( $cover['kinds'][ $kind ]['texts'], 'c', 'k' );
+			$own = array_intersect_key( $ink, array_flip( [ 'm1', 'm2', 'm3', 'm4', 'm5', 'm6' ] ) );
+			ksort( $own );
+			$this->assertCount( 6, array_unique( $own ), $kind );
+			$this->assertNotContains( $ink['h1'], $own, 'Nhãn không còn dùng chung màu với tiêu đề: ' . $kind );
+			$seen[] = $own;
+		}
+		$this->assertSame( $seen[0], $seen[1], 'Một loại đá một màu, ở kiểu ảnh nào cũng vậy' );
+		$this->assertSame( $seen[0], $seen[2] );
+	}
+
 	public function test_there_is_a_cover_for_every_month(): void {
 		$picks = array_map( [ DecorCovers::class, 'season' ], range( 1, 12 ) );
 		$this->assertSame( [ 'tet', 'tet', 'hong', 'lua', 'lua', 'lua', 'lua', 'lua', 'dem', 'hong', 'dem', 'dem' ], $picks );

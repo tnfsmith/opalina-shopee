@@ -511,7 +511,7 @@ $html = opl_smoke_page( $page, $mine + $pick );
 opl_smoke_has( '5 trên 6 sản phẩm chưa có ảnh nền trắng', $html, 'Nói rõ mấy sản phẩm chưa có ảnh nền trắng' );
 opl_smoke_is( 3, substr_count( $html, 'ảnh đại diện vẫn thấy cảnh chụp</' ), 'Đánh dấu đúng dòng chưa có ảnh nền trắng' );
 $html = opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2004' ] + $pick );
-opl_smoke_has( ' · nền trắng</span>', $html, 'Trang một sản phẩm chỉ ra ảnh nền trắng' );
+opl_smoke_has( '>Nền trắng</span>', $html, 'Trang một sản phẩm chỉ ra ảnh nền trắng' );
 opl_smoke_has( 'lấy ảnh nền trắng đầu tiên làm ảnh đại diện', $html, 'Nói rõ mẫu này chọn ảnh nào' );
 opl_smoke_has( ',50,50,1,[', html_entity_decode( $html ), 'Bản xem trước biết chỗ của món hàng trong ảnh' );
 opl_smoke_post( 'decor_apply', $pick + [ 'go' => 'rows', 'rows' => [ '2004' ] ] );
@@ -874,7 +874,7 @@ $kinds = static function () use ( $plugin, $ring9 ): array {
 	return array_map( static function ( array $entry ): string { return ( $entry['deco']['kind'] ?? 'gốc' ) . ' ' . implode( ',', $entry['deco']['sources'] ?? [ $entry['id'] ] ); }, $rows->plan( $rows->one( $ring9 ), 'chin', [ 'trio' => true, 'frames' => true, 'old' => true ] )['woo'] );
 };
 $html = opl_smoke_page( $page, $sheet );
-foreach ( [ 'Ảnh và dữ liệu có sẵn đủ cho 8 trên 9 tấm', 'Đeo thật: người thật đang đeo', 'Cận cảnh: máy đặt sát viên đá', 'part=need&s=' . $ring9, 'name="role[' . $album[2] . ']"', '#' . $album[2] . ' · Ảnh 3' ] as $text ) {
+foreach ( [ 'Ảnh và dữ liệu có sẵn đủ cho 8 trên 9 tấm', 'Đeo thật: người thật đang đeo', 'Cận cảnh: máy đặt sát viên đá', 'part=need&s=' . $ring9, 'name="role[' . $album[2] . ']"', 'Ảnh 3</span><span class="opl-pic__role is-id">#' . $album[2] . '<' ] as $text ) {
 	opl_smoke_has( $text, html_entity_decode( $html ), 'Chưa ai nói ảnh nào là gì: ' . $text );
 }
 opl_smoke_has( 'ảnh chưa được xem', opl_smoke_page( $page, $cuts_page ), 'Trang Ảnh tách nền mời AI xem ảnh' );

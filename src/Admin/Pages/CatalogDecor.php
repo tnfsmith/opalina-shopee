@@ -862,7 +862,7 @@ final class CatalogDecor {
 			$full  = (string) wp_get_attachment_image_url( $id, 'full' );
 			echo '<li class="opl-pic' . ( $on ? '' : ' is-off' ) . '"><div class="opl-pic__image"><a href="' . esc_url( $full ) . '" target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn">';
 			CatalogContent::picture( (string) wp_get_attachment_image_url( $id, 'medium' ), $full );
-			echo '</a><span class="opl-pic__role">' . esc_html( '#' . $id . ' · ' . ( ! $on ? 'Không dùng' : ( $i ? 'Ảnh ' . ( $i + 1 ) : 'Ảnh bìa' ) ) ) . ( $this->decor->cuts->of( $id ) ? ' · có ảnh tách nền' : ( $this->decor->white( $id ) ? ' · nền trắng' : '' ) ) . '</span></div>';
+			echo '</a><span class="opl-pic__role">' . esc_html( ! $on ? 'Không dùng' : ( $i ? 'Ảnh ' . ( $i + 1 ) : 'Ảnh bìa' ) ) . '</span><span class="opl-pic__role is-id">#' . (int) $id . '</span>' . ( $this->decor->cuts->of( $id ) ? '<span class="opl-pic__role is-low">Có ảnh tách nền</span>' : ( $this->decor->white( $id ) ? '<span class="opl-pic__role is-low">Nền trắng</span>' : '' ) ) . '</div>';
 			if ( CutStore::worded( $id ) ) {
 				echo '<small>' . ( $this->decor->cuts->of( $id ) ? 'Ảnh có chữ: mẫu dùng bản tách nền.' : 'Ảnh có chữ: không lồng khung, đứng cuối.' ) . '</small>';
 			}
