@@ -2,7 +2,7 @@
 import json,os,subprocess,sys
 from PIL import Image,ImageChops,ImageDraw,ImageFilter,ImageFont
 here=os.path.dirname(os.path.abspath(__file__)).replace('\\','/'); F=here+'/../../../assets/fonts/'
-J=json.loads(subprocess.run(['node','-e',"const {PHANG,COP,chuPhang}=require('./bo.js'),o={};for(const i in PHANG)for(const k in COP)o[i+' '+k]={...PHANG[i][k],co:COP[k],chu:chuPhang(i,k),banner:PHANG[i].banner,nen:PHANG[i][k].nen||PHANG[i].nen};console.log(JSON.stringify(o))"],capture_output=True,check=True,cwd=here).stdout.decode('utf8'))
+J=json.loads(subprocess.run(['node','-e',"(b=>{const o={};for(const i in b.PHANG)for(const k in b.COP)o[i+' '+k]={mau:b.PHANG[i].mau,...b.PHANG[i][k],co:b.COP[k],chu:b.chuPhang(i,k),banner:b.PHANG[i].banner,nen:b.PHANG[i][k].nen||b.PHANG[i].nen};console.log(JSON.stringify(o))})(require('./bo.js'))"],capture_output=True,check=True,cwd=here).stdout.decode('utf8'))
 A={}; bad=0; TREO=set(json.loads(open(here+'/bo.js',encoding='utf8').read().split('const TREO=')[1].split(';')[0]))
 def alpha(i):
     if i not in A: A[i]=Image.open(f'{here}/mon/{i}.webp').getchannel('A')
@@ -36,7 +36,7 @@ for name,o in J.items():
         if not v: continue
         f=font(t); d=f.getlength(v); x=t['x']-{'start':0,'middle':d/2,'end':d}[t['a']]; b=f.getbbox(v,anchor='ls'); hop.append((t['k']+' '+v,(x,t['y']+b[1],x+d,t['y']+b[3])))
         if d>t['w']: ra.append(f"{t['k']} dài {round(d)} > {t['w']}")
-    for n,x,y,a,b,d in o.get('p',[]):
+    for n,x,y,a,b,d,*_ in o.get('p',[]):
         if d in ('o','b'): hop.append((f'khung {n}',(x-a/2,y-b/2,x+a/2,y+b/2)))
     if o.get('l'): x,y,a=o['l']; hop.append(('logo',(x-a/2,y,x+a/2,y+a*.13)))
     for i,(n,b) in enumerate(hop):

@@ -1,6 +1,6 @@
 /* Ảnh bìa kiểu phẳng: một màu nền, chữ lớn, nhãn trong khung nét mảnh, món hàng tách nền rải thoáng. Không dựng 3D.
    Tệp này là ảnh thứ nhất của tám bộ và cách vẽ. Ảnh thứ hai, thứ ba và các bộ khác màu ở bo.js.
-   Mỗi kiểu ảnh ghi: m = món [mã ảnh, tâm x, tâm y, cao, xoay], p = khung nhãn [thứ tự nhãn, tâm x, tâm y, rộng, cao, 'o' bầu dục | 'b' bo tròn | '' chỉ có chữ | '<' chữ canh trái],
+   Mỗi kiểu ảnh ghi: m = món [mã ảnh, tâm x, tâm y, cao, xoay], p = khung nhãn [thứ tự nhãn, tâm x, tâm y, rộng, cao, 'o' bầu dục | 'b' bo tròn | '' chỉ có chữ | '<' chữ canh trái, chữ rộng nhất (không bắt buộc)],
    t = chữ [ô chữ, x, y, cỡ, phông, rộng nhất, canh], l = logo [tâm x, y, rộng], x = nét vẽ thêm, o = ô [x, y, rộng, cao, màu]: món thứ mấy nằm trong ô thứ ấy, dây chuyền bị cắt gọn ở mép ô.
    Ảnh bìa shop (shop): Shopee đè ô tìm kiếm, tên shop và hai nút lên, chỉ còn trống khoảng x 590–900, y 230–470. Món hàng nằm trong khoảng đó, dây chuyền được đi qua sau ô tìm kiếm.
    mau (của cả bộ, không bắt buộc) = màu từng nhãn theo thứ tự nhãn: [viền, chữ, nền]. Không ghi thì viền và chữ theo ink, nền trong suốt.
@@ -115,7 +115,7 @@ const PHANG={
 const COP={wide:[1200,600,22],square:[1200,1200,31],shop:[1200,518,22],card:[720,1108,25]};
 /* Chỗ đặt chữ mà plugin viết: k, x, y, s, a, c, f, w */
 function chuPhang(id,k){const c=PHANG[id],o=c[k],s=o.s||COP[k][2],[W]=COP[k];
- return (o.t||[]).map(([key,x,y,z,f,w,a])=>({k:key,x,y,s:z,a,c:key==='sub'||key==='goc'?c.soft:c.ink,f,w})).concat((o.p||[]).map(([n,x,y,w,h,d])=>({k:'m'+n,x,y:h?y+Math.round(s*.35):y,s,a:d==='<'?'start':'middle',c:c.mau?c.mau[n-1][1]:c.ink,f:L,w:w?Math.round(w-s*1.3):W===720?320:Math.round(s*8.4)})))}
+ return (o.t||[]).map(([key,x,y,z,f,w,a])=>({k:key,x,y,s:z,a,c:key==='sub'||key==='goc'?c.soft:c.ink,f,w})).concat((o.p||[]).map(([n,x,y,w,h,d,q])=>({k:'m'+n,x,y:h?y+Math.round(s*.35):y,s,a:d==='<'?'start':'middle',c:c.mau?c.mau[n-1][1]:c.ink,f:L,w:w?Math.round(w-s*1.3):q||(W===720?320:Math.round(s*8.4))})))}
 function phang(id,k,chu,TL){const c=PHANG[id],o=c[k],[w,h]=COP[k],n=(w>800&&h<700?1.2:1.6)*(c.mau?1.35:1);
  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${GOLD}<filter id="b-${k}" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="${h/60}" stdDeviation="${h/75}" flood-color="${o.nen?'#000':c.ink}" flood-opacity="${c.bong||0}"/></filter>${(o.o||[]).map((b,i)=>`<clipPath id="o-${k}${i}"><rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/></clipPath>`).join('')}</defs><rect width="${w}" height="${h}" fill="${o.nen||c.nen}"/>`+(o.o||[]).map(b=>b[4]?`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="${b[4]}"/>`:'').join('')+(o.x?o.x(o.nen?'#ffffff':c.ink):'');
  o.m.forEach(([m,x,y,z,g],i)=>{const r=z*TL[m];s+=`<g${o.o?` clip-path="url(#o-${k}${i})"`:''}><g transform="translate(${x} ${y}) rotate(${g||0})"${c.bong?' filter="url(#b-${k})"':''}><image href="bia3d/mon/${m}.webp" x="${-r/2}" y="${-z/2}" width="${r}" height="${z}"/></g></g>`});
