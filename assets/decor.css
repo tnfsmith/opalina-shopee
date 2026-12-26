@@ -61,6 +61,8 @@
 .opl-focus input[type="range"] { width: 100%; min-width: 0; margin: 2px 0; accent-color: #876345; }
 .opl-pic__image { overflow: hidden; border-radius: 6px; }
 .opl-pic__image img { object-fit: cover; }
+.opl-pic__role.is-id { left: auto; right: 6px; }
+.opl-pic__role.is-low { top: auto; bottom: 6px; }
 
 /* Kho mẫu và ảnh bìa. */
 .opl-library { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }

@@ -2,6 +2,22 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.40.1] – chờ phát hành
+
+### Fixed
+
+- **Ảnh gói quà của Moissanite, đá quý và ngọc trai nay cũng xếp theo cách mới.** Ở bản 0.40.0 chỉ ảnh gói quà không có GRA được đổi, hai bản có GRA vẫn là hình cũ, thẻ bảo hành che hộp trang sức. Đã xuất lại cả hai: hai hộp trang sức lộ trọn, thẻ bảo hành nằm ở khoảng trống cạnh thẻ GRA.
+- **Mã `#ID` trên ảnh không mất khi đổi thứ tự.** Trước đây bấm mũi tên hoặc bỏ chọn một ảnh thì mã trên mọi ảnh biến mất cho tới khi tải lại trang.
+
+### Changed
+
+- Nhãn trên ảnh gốc gọn lại, không che món hàng: vị trí ở góc trái, mã `#ID` ở góc phải, "Có ảnh tách nền" nằm sát mép dưới.
+- Có bài kiểm tra so từng ảnh gói quà với bản vẽ gốc. Sót một bản là không phát hành được.
+
+### Ghi chú
+
+- Sản phẩm đã dùng Bộ 9 Ảnh sẽ ghi "có ảnh mới hơn ảnh đang đăng". Ảnh trên hai sàn chỉ đổi khi có người bấm. Kho R2 tự ghép lại ảnh gói quà ở lần cất sau.
+
 ## [0.40.0] – beta
 
 ### Added

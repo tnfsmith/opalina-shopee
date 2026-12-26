@@ -161,6 +161,38 @@ final class ComposerTest extends TestCase {
 		$this->assertSame( [ false, false, false, false ], [ $red( 90, 600 ), $red( 715, 600 ), $red( 400, 290 ), $red( 400, 915 ) ], 'Không chui xuống dưới logo hay cột cam kết.' );
 	}
 
+	/** A frame left behind when its drawing changed is not noticed by eye: every product line has its own. */
+	public function test_every_gift_frame_shows_the_newest_drawing(): void {
+		$flat = static function ( string $file ) {
+			$from = imagecreatefromwebp( $file );
+			$to   = imagecreatetruecolor( 240, 240 );
+			imagefill( $to, 0, 0, 0xFFFFFF );
+			imagecopyresampled( $to, $from, 0, 0, 0, 0, 240, 240, imagesx( $from ), imagesy( $from ) );
+			return $to;
+		};
+		$root = dirname( __DIR__, 2 );
+		foreach ( [
+			'gift'     => 'qua',
+			'gift-moi' => 'qua-moi',
+			'gift-the' => 'qua-the',
+		] as $frame => $drawing ) {
+			$want = $flat( "$root/docs/trang-tri/img/$drawing.webp" );
+			foreach ( [ '', '-s' ] as $size ) {
+				$have = $flat( "$root/assets/frames/chin/$frame$size.webp" );
+				$off  = 0;
+				// Between the heading and the strip of words: only the scene.
+				for ( $y = 50; $y < 218; $y++ ) {
+					for ( $x = 0; $x < 240; $x++ ) {
+						$a    = imagecolorat( $want, $x, $y );
+						$b    = imagecolorat( $have, $x, $y );
+						$off += abs( ( $a >> 8 & 255 ) - ( $b >> 8 & 255 ) );
+					}
+				}
+				$this->assertLessThan( 5, $off / ( 168 * 240 ), "$frame$size.webp chưa được xuất lại từ $drawing.webp: xem docs/trang-tri/README.md." );
+			}
+		}
+	}
+
 	public function test_long_words_are_made_to_fit(): void {
 		$font = Frames::font( 'serif-bold' );
 		$this->assertSame( [ 40.0, 'Nhẫn' ], Composer::fit( 'Nhẫn', $font, 40.0, 900.0 ) );
