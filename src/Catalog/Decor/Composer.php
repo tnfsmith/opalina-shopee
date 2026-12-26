@@ -277,7 +277,12 @@ final class Composer {
 		if ( $room <= 0 || $long <= $room ) {
 			return [ $size, $words ];
 		}
-		$small = max( self::SMALLEST * $size, $size * $room / $long * 0.995 );
+		$least = self::SMALLEST * $size;
+		$small = max( $least, $size * $room / $long * 0.995 );
+		// Bề ngang chữ không nhỏ đi đều theo cỡ: thu thêm từng chút rồi mới tính tới việc bỏ bớt từ.
+		while ( $small > $least && self::length( $words, $font, $small ) > $room ) {
+			$small = max( $least, $small * 0.99 );
+		}
 		while ( self::length( $words, $font, $small ) > $room && false !== mb_strrpos( $words, ' ' ) ) {
 			$words = rtrim( mb_substr( $words, 0, (int) mb_strrpos( $words, ' ' ) ), ' ,;–-' );
 		}

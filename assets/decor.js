@@ -75,7 +75,13 @@
 		if ( ! spot.w || long <= spot.w ) {
 			return;
 		}
-		node.setAttribute( 'font-size', Math.max( SMALLEST * spot.s, spot.s * spot.w / long * 0.995 ) );
+		var least = SMALLEST * spot.s;
+		var size = Math.max( least, spot.s * spot.w / long * 0.995 );
+		node.setAttribute( 'font-size', size );
+		while ( size > least && node.getComputedTextLength() > spot.w ) {
+			size = Math.max( least, size * 0.99 );
+			node.setAttribute( 'font-size', size );
+		}
 		while ( node.getComputedTextLength() > spot.w && words.lastIndexOf( ' ' ) > 0 ) {
 			words = words.slice( 0, words.lastIndexOf( ' ' ) ).replace( /[ ,;–-]+$/, '' );
 			node.textContent = words;

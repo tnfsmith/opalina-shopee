@@ -19,6 +19,7 @@
 ### Fixed
 
 - **Bộ Phấn Ngọc: dây chuyền ngọc trai xuyên tâm là bạc hồng, không phải vàng kim.** Màu dây đã nắn theo ảnh chụp nền trắng của chính món đó, nhãn và phần giới thiệu ghi "Bạc hồng". Bộ Ngọc Trai và bộ Ô Màu cũng dùng món này nên đã làm lại.
+- **Chữ trên ảnh không còn mất từ cuối.** Dòng dài hơn chỗ dành sẵn thì chữ nhỏ lại cho vừa. Trước đây có lúc plugin vẫn bỏ từ cuối dù chỉ dài hơn một chút, cả trên ảnh sản phẩm lẫn ảnh bìa.
 
 ## [0.42.0] – beta
 

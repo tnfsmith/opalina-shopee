@@ -17,13 +17,13 @@ const LOI={
  lua:[['Một sáng','nhẹ nhàng','Ngọc trai và Citrine, bạc S925'],['Món nhỏ','mỗi ngày','Nhẫn, bông tai, mặt dây bạc S925']],
  ngoc:[['Vỏ ốc','giữ ngọc','Mặt dây, lắc tay ngọc trai biển'],['Bạc hồng','ôm viên ngọc','Dây chuyền bạc S925 sắc hồng']],
  tet:[['Đỏ thắm','đầu năm','Garnet, Citrine và ngọc trai'],['Quà Tết','cho cả nhà','Nhẫn, mặt dây, bông tai bạc S925']],
- hong:[['Tím và trắng','cho ngày vui','Ngọc trai, Amethyst, Moissanite'],['Có hoa rồi','thêm món này','Garnet, Citrine, Amethyst']],
- dem:[['Xuống phố','đêm cuối năm','Moissanite xanh, Topaz, ngọc trai'],['Hộp quà','mở lúc khuya','Nhẫn, mặt dây, bông tai bạc S925']],
- bien:[['Áo trắng','thêm chút xanh','Moissanite, Topaz và ngọc trai'],['Hẹn nhau','chiều nay','Nhẫn, mặt dây, bông tai bạc S925']],
+ hong:[['Tím và trắng','cho ngày vui','Ngọc trai, Amethyst, Moissanite'],['Có hoa','và có quà','Garnet, Citrine, Amethyst']],
+ dem:[['Xuống phố','cuối năm','Moissanite, Topaz, ngọc trai'],['Hộp quà','mở lúc khuya','Nhẫn, mặt dây, bông tai bạc S925']],
+ bien:[['Áo trắng','đá xanh','Moissanite, Topaz và ngọc trai'],['Hẹn nhau','chiều nay','Nhẫn, mặt dây, bông tai bạc S925']],
  da:[['Cánh bướm','và vỏ ốc','Lắc tay, mặt dây ngọc trai biển'],['Váy đen','ngọc trắng','Dây chuyền ngọc trai, bạc S925']],
  mai:[['Đào đã nở','quà đã gói','Garnet, Citrine và ngọc trai'],['Mùng một','đeo gì đẹp?','Nhẫn, mặt dây, bông tai bạc S925']],
- oai:[['Nàng hợp','màu tím','Amethyst và ngọc trai, bạc S925'],['Hoa sẽ tàn','quà ở lại','Nhẫn, mặt dây, bông tai bạc S925']],
- khuya:[['Trời đầy sao','mình hẹn nhau','Ngọc trai, Citrine, Moissanite'],['Pháo hoa','trên tay','Moissanite xanh và Garnet']],
+ oai:[['Nàng hợp','màu tím','Amethyst và ngọc trai'],['Hoa sẽ tàn','quà ở lại','Nhẫn, mặt dây, bông tai bạc S925']],
+ khuya:[['Trời đầy sao','tối nay','Ngọc trai, Citrine, Moissanite'],['Pháo hoa','trên tay','Moissanite xanh và Garnet']],
 };
 for(const id in LOI)LOI[id].forEach((b,i)=>COVERS[id+'-'+(i+2)]={...COVERS[id],banner:b});
 const NET=(x,y,w,c,giua)=>{const m=giua?x:x+w/2,a=m-w/2,b=m+w/2;return `<g fill="${c}"><path d="M${a},${y}L${m-26},${y-1.1}Q${m-10},${y-1} ${m},${y+9}Q${m+10},${y-1} ${m+26},${y-1.1}L${b},${y}L${m+26},${y+1.1}Q${m+9},${y+2} ${m},${y+13}Q${m-9},${y+2} ${m-26},${y+1.1}Z"/><path d="M${m},${y-13}Q${m+2},${y-2} ${m+9},${y}Q${m+2},${y+2} ${m},${y+9}Q${m-2},${y+2} ${m-9},${y}Q${m-2},${y-2} ${m},${y-13}Z"/><circle cx="${a}" cy="${y}" r="2.6"/><circle cx="${b}" cy="${y}" r="2.6"/></g>`};

@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
 use Opalina\ShopeeSync\Admin\Pages\DecorRenew;
+use Opalina\ShopeeSync\Catalog\Decor\Composer;
 use Opalina\ShopeeSync\Catalog\Decor\CoverPack;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
@@ -258,6 +259,36 @@ final class StyleWatchTest extends TestCase {
 			}
 		}
 		$this->assertCount( 22 * 3 * 4, array_unique( $files ), 'Không ảnh nào lặp lại ảnh khác' );
+	}
+
+	public function test_no_ready_word_is_left_out_of_a_picture(): void {
+		foreach ( Frames::covers() as $id => $cover ) {
+			foreach ( Frames::shots( $cover ) as $i => $shot ) {
+				$words = array_combine( array_slice( DecorPlan::BANNER, 0, count( $shot['banner'] ) ), $shot['banner'] );
+				foreach ( DecorCovers::PLACES as $place ) {
+					$kind  = $shot['kinds'][ $place['kind'] ];
+					$scale = $place['w'] / $kind['w'];
+					foreach ( $kind['texts'] as $spot ) {
+						$line = $words[ $spot['k'] ] ?? '';
+						$said = Composer::fit( $line, Frames::font( $spot['f'] ), $spot['s'] * $scale, $spot['w'] * $scale );
+						$this->assertSame( $line, $said[1], "$id, ảnh " . ( $i + 1 ) . ", {$place['w']} px: chữ dài hơn chỗ dành sẵn" );
+						$this->assertGreaterThan( 0.85, $said[0] / ( $spot['s'] * $scale ), "$id, ảnh " . ( $i + 1 ) . ': chữ bị thu nhỏ quá' );
+					}
+				}
+			}
+		}
+	}
+
+	public function test_long_words_get_smaller_before_they_are_cut(): void {
+		$font = Frames::font( 'serif-bold' );
+		foreach ( [ 'thêm món này', 'thêm chút xanh', 'đêm cuối năm' ] as $line ) {
+			foreach ( [ 34, 68, 113.33 ] as $size ) {
+				[ $small, $said ] = Composer::fit( $line, $font, $size, $size * 5.2 );
+				$this->assertSame( $line, $said );
+				$this->assertLessThanOrEqual( $size, $small );
+			}
+		}
+		$this->assertNotSame( 'Một câu dài hơn hẳn chỗ dành sẵn', Composer::fit( 'Một câu dài hơn hẳn chỗ dành sẵn', $font, 68, 200 )[1] );
 	}
 
 	public function test_the_first_picture_keeps_the_words_saved_before(): void {
