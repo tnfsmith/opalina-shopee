@@ -150,7 +150,8 @@ final class DecorCovers {
 
 		Html::form_start( 'opl_shopee_decor_banner' );
 		$off = disabled( '' !== Composer::problem(), true, false );
-		echo '<input type="hidden" name="cover" value="' . esc_attr( $id ) . '"><div class="opl-card"><h2>2. Xem và tải về: ' . esc_html( $cover['name'] ) . '</h2><p>' . esc_html( $cover['about'] ) . '</p>';
+		echo '<button type="submit" name="go" value="save" hidden></button>'; // Bấm Enter trong ô lời là lưu, không phải tải tệp.
+		echo '<input type="hidden" name="cover" value="' . esc_attr( $id ) . '"><div class="opl-card" id="opl-cover"><h2>2. Xem và tải về: ' . esc_html( $cover['name'] ) . '</h2><p>' . esc_html( $cover['about'] ) . '</p>';
 		echo '<p class="opl-covers__all"><button type="submit" class="button button-primary" name="go" value="zip"' . $off . '>Tải cả bộ (.zip)</button> <span class="description">' . count( $shots ) * count( self::PLACES ) . ' tệp JPG xếp sẵn theo từng chỗ, đủ mọi cỡ. Bấm xong chờ một lúc để máy chủ ghép.</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $off là thuộc tính disabled, phần còn lại là số.
 		foreach ( self::KINDS as $kind => [ $label, $hint ] ) {
 			echo '<h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p><div class="opl-shots is-' . esc_attr( $kind ) . '">';
@@ -201,7 +202,7 @@ final class DecorCovers {
 			if ( ( $about['flat'] ?? 0 ) !== $flat ) {
 				continue;
 			}
-			echo '<li><a class="opl-style' . ( $one === $id ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( self::url( (string) $one ) ) . '">';
+			echo '<li><a class="opl-style' . ( $one === $id ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( self::url( (string) $one ) . '#opl-cover' ) . '">';
 			echo self::picture( Frames::cover_key( (string) $one, 1 ), Frames::WIDE, 'Mẫu ' . $about['name'], $about['kinds'][ Frames::WIDE ], $this->config->banner( Frames::COVERS . $one, $about ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
 			echo '<strong>' . esc_html( $about['name'] ) . '</strong><small>' . esc_html( $about['when'] ) . '</small>';
 			echo $one === $now ? wp_kses_post( Html::badge( 'Hợp lúc này', 'ok' ) ) : '';

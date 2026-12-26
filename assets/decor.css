@@ -93,6 +93,7 @@
 .opl-covers { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
 .opl-covers + h3 { margin-top: 22px; }
 .opl-banner--words { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); max-width: 960px; }
+#opl-cover { scroll-margin-top: 48px; }
 .opl-covers__all { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .opl-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 10px 0 26px; }
 .opl-shots.is-card { max-width: 900px; }
@@ -152,7 +153,8 @@
 	.opl-choices label { grid-template-columns: 20px 1fr; }
 	.opl-choices span { grid-column: 2; }
 	.opl-styles { grid-template-columns: repeat(2, 1fr); }
-	.opl-covers, .opl-shots, .opl-words__in { grid-template-columns: 1fr; }
+	.opl-shots, .opl-words__in { grid-template-columns: 1fr; }
+	.opl-covers { grid-template-columns: 1fr 1fr; gap: 10px; }
 	.opl-decor thead { display: none; }
 	.opl-decor tr { display: grid; grid-template-columns: 36px 1fr; }
 	.opl-shopee .opl-decor td { grid-column: 2; width: auto; min-width: 0; max-width: none; }
