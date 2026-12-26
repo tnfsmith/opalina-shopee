@@ -250,9 +250,13 @@
 	document.querySelectorAll( '[data-opl-word]' ).forEach( function ( field ) {
 		field.addEventListener( 'input', function () {
 			var form = field.closest( 'form' );
+			var only = field.closest( '[data-opl-words]' ); // Bộ ảnh bìa có ba ảnh, mỗi ảnh một lời.
 			boxes.forEach( function ( box ) {
 				if ( form.contains( box ) ) {
 					change( box, function ( spec ) {
+						if ( only && spec.s !== only.getAttribute( 'data-opl-words' ) ) {
+							return false;
+						}
 						spec.t[ field.getAttribute( 'data-opl-word' ) ] = field.value || field.placeholder;
 					} );
 				}

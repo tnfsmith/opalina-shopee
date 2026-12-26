@@ -19,6 +19,7 @@ use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
+use Opalina\ShopeeSync\Catalog\Decor\CoverPack;
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
@@ -374,7 +375,7 @@ final class DecorActions extends FormHandler {
 		$styles = $decor->frames->styles();
 		$cover  = sanitize_key( self::text( $post, 'cover' ) );
 		if ( '' !== $cover ) {
-			$this->ready_cover( $decor->config, $cover, $go, array_values( $words ) );
+			$this->ready_cover( $decor->config, $cover, $go, (array) ( $post['words'] ?? [] ) );
 		}
 		$back = CatalogDecor::url(
 			[
@@ -409,27 +410,49 @@ final class DecorActions extends FormHandler {
 	}
 
 	/**
-	 * A finished cover with the words of the owner.
+	 * A finished cover with the words of the owner, or every picture of the set in one file.
 	 *
-	 * @param string[] $words In the order of DecorPlan::BANNER.
+	 * @param string             $go  save, zip, or a place and which picture of the set: wide.2.
+	 * @param array<mixed,mixed> $raw Form: picture of the set => words in the order of DecorPlan::BANNER.
 	 * @return never
 	 */
-	private function ready_cover( DecorConfig $config, string $id, string $go, array $words ): void {
+	private function ready_cover( DecorConfig $config, string $id, string $go, array $raw ): void {
 		$cover = Frames::covers()[ $id ] ?? null;
 		if ( ! $cover ) {
 			$this->back_to( 'error', 'Chọn bộ ảnh bìa trước.', CatalogDecor::url( [ 'part' => 'cover' ] ) );
 		}
-		$place = DecorCovers::PLACES[ $go ] ?? null;
-		if ( ! $place ) {
-			$config->save_banner( Frames::COVERS . $id, $words );
+		$shots = Frames::shots( $cover );
+		$words = [];
+		foreach ( array_intersect_key( $raw, $shots ) as $i => $lines ) {
+			$words[ $i ] = array_values( array_map( 'sanitize_text_field', array_map( 'strval', array_filter( (array) $lines, 'is_scalar' ) ) ) );
+		}
+		[ $where, $n ] = explode( '.', $go . '.1' );
+		$place         = DecorCovers::PLACES[ $where ] ?? null;
+		$n             = isset( $shots[ (int) $n ] ) ? (int) $n : 1;
+		if ( ! $place && 'zip' !== $go ) {
+			foreach ( $words as $i => $lines ) {
+				$config->save_banner( Frames::cover_key( $id, (int) $i ), $lines );
+			}
 			$this->back_to( 'success', 'Đã lưu lời của bộ ' . $cover['name'] . '.', DecorCovers::url( $id ) );
 		}
+		foreach ( $shots as $i => $shot ) {
+			$words[ $i ] = isset( $words[ $i ] ) ? DecorConfig::labels( $words[ $i ], $shot['banner'] ) : $config->banner( Frames::cover_key( $id, $i ), $shot );
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( 180 ); // Cả bộ là mười tám tệp.
+		}
+		wp_raise_memory_limit( 'image' );
 		try {
-			$bytes = DecorStore::cover( $cover['kinds'][ $place['kind'] ], DecorConfig::labels( $words, $cover['banner'] ), $place['w'], $place['most'] );
+			$bytes = $place
+				? DecorStore::cover( $shots[ $n ]['kinds'][ $place['kind'] ], $words[ $n ], $place['w'], $place['most'] )
+				: CoverPack::build( $cover, $words, DecorCovers::PLACES );
 		} catch ( SyncException $e ) {
 			$this->back_to( 'error', 'Chưa làm được ảnh: ' . $e->getMessage(), DecorCovers::url( $id ) );
 		}
-		Download::send( $bytes, 'opalina-' . $id . '-' . $place['kind'] . '-' . $place['w'] . 'x' . $place['h'] . '.jpg', 'image/jpeg', 'attachment' );
+		if ( $place ) {
+			Download::send( $bytes, CoverPack::file_name( $cover['name'], $n, $place ), 'image/jpeg', 'attachment' );
+		}
+		Download::send( $bytes, 'opalina-' . sanitize_title( $cover['name'] ) . '.zip', 'application/zip', 'attachment' );
 	}
 
 	/** One picture of a plan as it will really be sent. */

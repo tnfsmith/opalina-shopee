@@ -130,10 +130,32 @@ final class Frames {
 	/**
 	 * Finished covers of the shop for each occasion: scenes with several products, only the words are added.
 	 *
-	 * @return array<string,array{name:string,when:string,months:int[],about:string,banner:string[],kinds:array<string,array<string,mixed>>}>
+	 * @return array<string,array{name:string,when:string,months:int[],about:string,banner:string[],kinds:array<string,array<string,mixed>>,more?:array<int,array{banner:string[],kinds:array<string,array<string,mixed>>}>}>
 	 */
 	public static function covers(): array {
 		return self::file()['covers'] ?? [];
+	}
+
+	/**
+	 * The pictures of one set: the first one, and the others with the same colours but other products and words.
+	 *
+	 * @param array<string,mixed> $cover covers() entry.
+	 * @return array<int,array{banner:string[],kinds:array<string,array<string,mixed>>}> Counted from 1.
+	 */
+	public static function shots( array $cover ): array {
+		$out = [];
+		foreach ( array_merge( [ $cover ], $cover['more'] ?? [] ) as $i => $shot ) {
+			$out[ $i + 1 ] = [
+				'banner' => $shot['banner'],
+				'kinds'  => $shot['kinds'],
+			];
+		}
+		return $out;
+	}
+
+	/** Under which name the words of a picture are kept. The first one has the name it had when a set was one picture. */
+	public static function cover_key( string $id, int $shot ): string {
+		return self::COVERS . $id . ( $shot > 1 ? '-' . $shot : '' );
 	}
 
 	public static function folder(): string {

@@ -232,12 +232,15 @@ final class CatalogDecor {
 				'kinds' => $style['kinds'],
 			];
 		}
+		$open = DecorCovers::opened( CatalogPage::param( 'cover' ) );
 		foreach ( 'cover' === CatalogPage::param( 'part' ) ? Frames::covers() : [] as $id => $cover ) {
-			$styles[ Frames::COVERS . $id ] = [
-				'own'   => '',
-				'files' => 'bia',
-				'kinds' => $cover['kinds'],
-			];
+			foreach ( $id === $open ? Frames::shots( $cover ) : [ 1 => [ 'kinds' => array_intersect_key( $cover['kinds'], [ Frames::WIDE => 1 ] ) ] ] as $shot => $one ) { // Bộ không mở chỉ hiện banner ngang thứ nhất ở thẻ chọn.
+				$styles[ Frames::cover_key( (string) $id, $shot ) ] = [
+					'own'   => '',
+					'files' => 'bia',
+					'kinds' => $one['kinds'],
+				];
+			}
 		}
 		$data = [
 			'base'   => OPL_SHOPEE_URL . 'assets/frames/',
