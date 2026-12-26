@@ -390,6 +390,8 @@ final class ContentSyncTest extends TestCase {
 		$this->assertSame( [], Kinds::missing( $units( [ 'Garnet, 12', 'Garnet, 13' ] ), $web( 'Nhẫn Amethyst' ) ), 'Chỉ bán một loại: ghép nhầm chứ không phải bán nhiều loại.' );
 		$this->assertSame( [], Kinds::missing( $units( [ 'Trắng', 'Xanh lá' ] ), $web( 'Nhẫn Moissanite 5 Li' ) ), 'Website không ghi màu thì không kết luận.' );
 		$this->assertSame( [], Kinds::missing( $units( [ 'Bạc xi vàng', 'Bạc xi bạch kim', 'Vàng 18K' ] ), $web( 'Dây Chuyền Ngọc Trai Trắng' ) ), 'Lớp xi không phải màu đá.' );
+		$green = 'Bông Tai Nụ Moissanite Xanh Lá 4 Li – Bạc S925 Xi Bạch Kim , 1 đôi 4 li';
+		$this->assertSame( [ true, false, true, false ], array_map( static function ( string $unit ) use ( $green ): bool { return Kinds::apart( $unit, $green ); }, [ '1 đôi trắng 4 li', '1 đôi xanh lá 4 li', '1 đôi Garnet 4li', '1 đôi 4 li' ] ), 'Chỉ khác khi cả hai tên cùng nói rõ.' );
 		$this->assertSame( [ 'Citrine' ], Kinds::missing( $units( [ 'OPL-1' => 'Thạch anh tím', 'OPL-2' => 'Thạch anh vàng', 'OPL-3' => 'Topaz xanh' ] ), $web( 'Nhẫn Amethyst', [ 'OPL-3' => 'Cỡ 12' ] ) ), 'SKU đã khớp thì là có.' );
 	}
 

@@ -369,6 +369,53 @@ final class CatalogJobTest extends TestCase {
 		$merge->to_shopee( 1000, [ 3 => 'mat' ] );
 	}
 
+	public function test_typed_skus_reach_the_listing_and_its_variations(): void {
+		$this->run_created();
+		$was                 = $this->items[1000]['base']['item_sku'];
+		$merge               = new SkuMerge( $this->ctx );
+		$this->shopee->calls = [];
+		$this->assertSame( 0, $merge->typed( 1000, $was, [ 1 => 'OPL-PC-AME-6-MAT', 2 => '' ] ) );
+		$this->assertSame( [ [], [] ], [ $this->shopee->calls_to( '/api/v2/product/update_item' ), $this->shopee->calls_to( '/api/v2/product/update_model' ) ], 'Ô không sửa hoặc để trống thì không ghi.' );
+		$this->assertSame( 2, $merge->typed( 1000, ' OPL-PC-AME-9 ', [ 1 => 'OPL-PC-AME-6-MAT', 2 => 'OPL-PC-AME-6-C50' ] ) );
+		$this->assertSame( [ [ 'item_id' => 1000, 'item_sku' => 'OPL-PC-AME-9' ] ], $this->shopee->calls_to( '/api/v2/product/update_item' ) );
+		$this->assertSame( [ 'OPL-PC-AME-6-MAT', 'OPL-PC-AME-6-C50' ], array_column( $this->items[1000]['models'], 'model_sku' ) );
+		$this->assertSame( 'OPL-PC-AME-9', $this->db->get_var( 'SELECT item_sku FROM wp_opl_shopee_items WHERE item_id = 1000' ), 'Bản lưu trong plugin theo ngay.' );
+	}
+
+	/** Gặp thật ngày 2026-12-26: Shopee nhận SKU xong thì báo gọi quá nhanh, plugin tưởng là chưa ghi. */
+	public function test_shopee_being_busy_after_the_write_is_no_failure(): void {
+		$this->run_created();
+		$wrote         = false;
+		$this->on_call = static function ( string $path ) use ( &$wrote ): ?array {
+			$busy  = $wrote && '/api/v2/product/get_item_base_info' === $path;
+			$wrote = $wrote || '/api/v2/product/update_model' === $path;
+			return $busy ? [
+				'error'   => 'error_rate_limit',
+				'message' => 'Too fast.',
+			] : null;
+		};
+		$merge         = new SkuMerge( $this->ctx );
+		$this->assertSame( 1, $merge->to_shopee( 1000, [ 2 => 'MOI' ] ) );
+		$sku           = 'SELECT sku FROM wp_opl_shopee_models WHERE item_id = 1000 AND model_id = 2';
+		$this->assertNotSame( 'MOI', $this->db->get_var( $sku ) );
+		$this->on_call = null;
+		$this->assertSame( 0, $merge->to_shopee( 1000, [ 2 => 'MOI' ] ) );
+		$this->assertSame( 'MOI', $this->db->get_var( $sku ), 'Bấm lại thì không ghi nữa, nhưng bản lưu trong plugin phải theo Shopee.' );
+	}
+
+	public function test_typed_skus_are_all_checked_before_the_first_is_written(): void {
+		$this->run_created();
+		$this->shopee->calls = [];
+		foreach ( [ [ 'CÓ DẤU', [] ], [ '', [ 1 => 'OPL-A-B', 2 => 'mã có cách' ] ], [ '', [ 1 => 'opl-moi', 2 => 'OPL-MOI' ] ], [ '', [ 2 => 'opl-pc-ame-6-mat' ] ], [ '', [ 9 => 'OPL-A-B' ] ], [ str_repeat( 'A', 101 ), [] ] ] as [ $own, $skus ] ) {
+			try {
+				( new SkuMerge( $this->ctx ) )->typed( 1000, $own, $skus );
+				$this->fail( 'Expected exception' );
+			} catch ( SyncException $e ) {
+				$this->assertSame( [ [], [] ], [ $this->shopee->calls_to( '/api/v2/product/update_item' ), $this->shopee->calls_to( '/api/v2/product/update_model' ) ] );
+			}
+		}
+	}
+
 	private function run_created(): void {
 		$id = $this->approved();
 		$this->run_job();
@@ -448,6 +495,9 @@ final class CatalogJobTest extends TestCase {
 				foreach ( $params['model'] as $model ) {
 					$this->items[ (int) $params['item_id'] ]['models'][ $model['model_id'] ]['model_sku'] = $model['model_sku'];
 				}
+				return self::ok( [] );
+			case '/api/v2/product/update_item':
+				$this->items[ (int) $params['item_id'] ]['base']['item_sku'] = $params['item_sku'];
 				return self::ok( [] );
 		}
 		$this->fail( 'API không mong đợi: ' . $path );

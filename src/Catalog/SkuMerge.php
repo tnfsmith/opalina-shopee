@@ -24,6 +24,9 @@ final class SkuMerge {
 	/** update_model nhận tối đa 50 phân loại mỗi lần. */
 	const MAX_MODELS = 50;
 
+	/** SKU gõ tay: có dấu hoặc dấu cách thì hai sàn dễ hiểu khác nhau. */
+	const TYPED = '/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/D';
+
 	/** @var Context */
 	private $ctx;
 
@@ -61,8 +64,59 @@ final class SkuMerge {
 				throw new SyncException( 'Ghi SKU ' . $sku . ' sẽ làm trùng SKU với một phân loại khác của sản phẩm này đang để "Bỏ qua". Hãy chọn cả phân loại đó, hoặc chọn phân loại Woo khác.' );
 			}
 		}
+		$this->write( $item_id, $live, $want );
+		$this->reread( $item_id );
+		return count( $want );
+	}
+
+	/**
+	 * Write SKUs somebody typed: that of the listing itself, and those of variations the website does not have. Everything
+	 * is checked before the first one is written.
+	 *
+	 * @param string            $own  SKU of the listing; '' = leave it. Only for a listing with variations.
+	 * @param array<int,string> $skus model_id (0 = product without models) => SKU; '' = leave it.
+	 * @return int How many were changed.
+	 * @throws SyncException When a SKU is not usable or Shopee refused.
+	 */
+	public function typed( int $item_id, string $own, array $skus ): int {
+		[ $was, $live ] = $this->read( $item_id );
+		$want           = [];
+		foreach ( array_map( 'trim', $skus ) as $model_id => $sku ) {
+			if ( ! isset( $live[ $model_id ] ) ) {
+				throw new SyncException( 'Phân loại ' . $model_id . ' không còn trên Shopee. Hãy đồng bộ lại sản phẩm rồi thử lại.' );
+			}
+			if ( '' !== $sku && $sku !== $live[ $model_id ]['sku'] ) {
+				$want[ $model_id ] = $sku;
+			}
+		}
+		$own = isset( $live[0] ) || trim( $own ) === $was ? '' : trim( $own );
+		foreach ( '' === $own ? $want : array_merge( $want, [ $own ] ) as $sku ) {
+			if ( strlen( $sku ) > self::MAX_SKU || ! preg_match( self::TYPED, $sku ) ) {
+				throw new SyncException( 'SKU ' . $sku . ' không dùng được: chỉ gồm chữ không dấu, số và dấu gạch, dài tối đa ' . self::MAX_SKU . ' ký tự.' );
+			}
+		}
+		$after = array_map( [ WooStock::class, 'key' ], $want + array_column( $live, 'sku', 'id' ) );
+		foreach ( $want as $model_id => $sku ) {
+			if ( count( array_keys( $after, $after[ $model_id ], true ) ) > 1 ) {
+				throw new SyncException( 'SKU ' . $sku . ' trùng SKU với một phân loại khác của bài này. Hai phân loại là cùng một món thì ghép cả hai với món đó ở bảng "Là phân loại Woo nào".' );
+			}
+		}
+		$this->write( $item_id, $live, $want );
+		if ( '' !== $own ) {
+			$this->ctx->api->set_item_sku( $item_id, $own );
+			$this->ctx->log->info( 'catalog', 'Ghi SKU sản phẩm lên Shopee: ' . $item_id . ', "' . $was . '" → "' . $own . '".' );
+		}
+		$this->reread( $item_id );
+		return count( $want ) + ( '' !== $own ? 1 : 0 );
+	}
+
+	/**
+	 * @param array<int,array{id:int,sku:string,stock:?int}> $live live().
+	 * @param array<int,string>                              $want model_id => new SKU.
+	 */
+	private function write( int $item_id, array $live, array $want ): void {
 		if ( ! $want ) {
-			return 0;
+			return;
 		}
 		if ( isset( $live[0] ) ) {
 			$this->ctx->api->set_item_sku( $item_id, $want[0] );
@@ -74,8 +128,18 @@ final class SkuMerge {
 		foreach ( $want as $model_id => $sku ) {
 			$this->ctx->log->info( 'catalog', 'Ghi SKU lên Shopee: sản phẩm ' . $item_id . ( $model_id ? ', phân loại ' . $model_id : '' ) . ', "' . $live[ $model_id ]['sku'] . '" → "' . $sku . '".' );
 		}
-		( new ProductSync( $this->ctx ) )->process( [ $item_id ] );
-		return count( $want );
+	}
+
+	/**
+	 * The plugin's own copy follows what Shopee has, also when Shopee already had the right SKUs. The SKUs are written by
+	 * now, so Shopee being busy at this moment is no failure: the next sync reads them.
+	 */
+	private function reread( int $item_id ): void {
+		try {
+			( new ProductSync( $this->ctx ) )->process( [ $item_id ] );
+		} catch ( SyncException $e ) {
+			$this->ctx->log->warning( 'catalog', 'SKU của sản phẩm ' . $item_id . ' trên Shopee đã đúng, nhưng chưa đọc lại được: ' . $e->getMessage() . ' Lần đồng bộ sản phẩm sau sẽ đọc lại.' );
+		}
 	}
 
 	/**
@@ -152,18 +216,26 @@ final class SkuMerge {
 	 * @throws SyncException When Shopee does not return the product.
 	 */
 	public function live( int $item_id ): array {
+		return $this->read( $item_id )[1];
+	}
+
+	/**
+	 * @return array{0:string,1:array<int,array{id:int,sku:string,stock:?int}>} SKU of the product itself, and live().
+	 * @throws SyncException When Shopee does not return the product.
+	 */
+	private function read( int $item_id ): array {
 		$base = $this->ctx->api->item_base_info( [ $item_id ] )[0] ?? null;
 		if ( ! $base ) {
 			throw new SyncException( 'Shopee không trả sản phẩm ' . $item_id . ' (có thể đã xóa).' );
 		}
+		$own = trim( (string) ( $base['item_sku'] ?? '' ) );
 		if ( empty( $base['has_model'] ) ) {
-			return [
-				0 => [
-					'id'    => 0,
-					'sku'   => trim( (string) ( $base['item_sku'] ?? '' ) ),
-					'stock' => ItemMapper::live_stock( $base )['seller'],
-				],
+			$unit = [
+				'id'    => 0,
+				'sku'   => $own,
+				'stock' => ItemMapper::live_stock( $base )['seller'],
 			];
+			return [ $own, [ $unit ] ];
 		}
 		$out    = [];
 		$models = $this->ctx->api->model_list( $item_id )['model'] ?? [];
@@ -177,6 +249,6 @@ final class SkuMerge {
 				];
 			}
 		}
-		return $out;
+		return [ $own, $out ];
 	}
 }

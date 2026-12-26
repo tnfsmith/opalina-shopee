@@ -39,7 +39,7 @@ final class CatalogActions extends FormHandler {
 	const MAX_ROWS = 50;
 
 	public function register(): void {
-		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_check', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
+		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_sku', 'catalog_check', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 		add_action( 'wp_ajax_opl_shopee_ai_test', [ $this, 'ai_test' ] );
@@ -307,14 +307,7 @@ final class CatalogActions extends FormHandler {
 		if ( ! $item || ! $product ) {
 			$this->back( 'error', 'Một trong hai sản phẩm không còn.', 'catalog' );
 		}
-		$url = Html::url(
-			CatalogPage::SLUG,
-			[
-				'view'    => 'link',
-				'item'    => $item['id'],
-				'product' => $product['id'],
-			]
-		);
+		$url = CatalogPage::link_url( $item['id'], $product['id'] );
 		try {
 			$units   = array_column( array_merge( ...array_values( array_column( $woo, 'units' ) ) ), null, 'id' );
 			$pairs   = self::pairs( $item, $units, (array) ( $post['pairs'] ?? [] ) );
@@ -341,6 +334,33 @@ final class CatalogActions extends FormHandler {
 			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
 		}
 		$this->back_to( 'success', $message, $url );
+	}
+
+	/** SKUs typed by hand for one Shopee listing. */
+	public function catalog_sku(): void {
+		$this->guard( 'opl_shopee_catalog_sku' );
+		$post = self::post();
+		$item = ( new ShopeeCatalog() )->items( $this->shop_id() )[ absint( $post['item'] ?? 0 ) ] ?? null;
+		if ( ! $item ) {
+			$this->back( 'error', 'Bài Shopee này không còn.', 'catalog' );
+		}
+		$url  = CatalogPage::link_url( $item['id'], absint( $post['product'] ?? 0 ) );
+		$text = static function ( $value ): string {
+			return is_string( $value ) ? trim( sanitize_text_field( $value ) ) : '';
+		};
+		$skus = [];
+		foreach ( (array) ( $post['skus'] ?? [] ) as $model_id => $sku ) {
+			$skus[ absint( $model_id ) ] = $text( $sku );
+		}
+		try {
+			$changed = ( new SkuMerge( $this->plugin->context() ) )->typed( $item['id'], $text( $post['own'] ?? '' ), $skus );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $url );
+		}
+		if ( $changed ) {
+			$this->plugin->logger()->warning( 'catalog', self::user() . ' sửa tay ' . $changed . ' SKU của bài Shopee ' . $item['id'] . '.' );
+		}
+		$this->back_to( 'success', $changed ? 'Đã ghi ' . $changed . ' SKU lên Shopee. Giá, tồn, tên và ảnh không đổi.' : 'SKU trên Shopee đã đúng như vậy, không phải ghi gì.', $url );
 	}
 
 	/**
