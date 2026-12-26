@@ -16,18 +16,20 @@ final class Redrawn {
 	const DESIGN  = 'design';
 	const CONTENT = 'content';
 	const ADDED   = 'added';
+	const DROPPED = 'dropped';
 
 	/** Vì sao một tấm phải thay. */
 	const WHY = [
 		self::DESIGN  => 'Mẫu được vẽ lại',
 		self::CONTENT => 'Ảnh gốc, tên hoặc lời cam kết đã đổi',
 		self::ADDED   => 'Tấm mới của mẫu, bài chưa có',
+		self::DROPPED => 'Mẫu không còn dùng tấm này cho bài này',
 	];
 
 	/**
 	 * @param array<int,array<string,mixed>> $rows DecorRows::every().
 	 * @param int[]                          $busy Rows that are being changed now.
-	 * @return array<int,array<string,array{style:string,choice:array<string,mixed>,want:array<string,mixed>,look:string,pictures:array<int,array{before:int|string,after:array<string,mixed>,why:string,note:string}>}>>
+	 * @return array<int,array<string,array{style:string,choice:array<string,mixed>,want:array<string,mixed>,look:string,pictures:array<int,array{kind:string,before:int|string,after:array<string,mixed>,why:string,note:string}>}>>
 	 *         Listing or product => side => what it wears and what would be new. look = why it cannot be changed together with
 	 *         the others, '' = it can. Every product of the website counts once, as in StyleWatch::board().
 	 */
@@ -48,7 +50,7 @@ final class Redrawn {
 
 	/**
 	 * @param array<string,mixed> $row One of DecorRows::every().
-	 * @return array{style:string,choice:array<string,mixed>,want:array<string,mixed>,look:string,pictures:array<int,array{before:int|string,after:array<string,mixed>,why:string,note:string}>}|null
+	 * @return array{style:string,choice:array<string,mixed>,want:array<string,mixed>,look:string,pictures:array<int,array{kind:string,before:int|string,after:array<string,mixed>,why:string,note:string}>}|null
 	 *         null = everything there is as it would be drawn today.
 	 */
 	private static function side( DecorRows $decor, int $id, array $row, string $side ): ?array {
@@ -71,10 +73,11 @@ final class Redrawn {
 
 	/**
 	 * Which picture takes the place of which: the one with the same job made from the same photos, or else with the same job.
+	 * Pictures that nothing takes the place of come last.
 	 *
 	 * @param array<int,array<string,mixed>>                                                                          $list List of DecorRows::want().
 	 * @param array<int|string,array{key:string,style:string,kind:string,sources:int[],at?:int}> $live What is there now, DecorStore::made().
-	 * @return array<int,array{before:int|string,after:array<string,mixed>,why:string,note:string}> before = picture there, '' = none.
+	 * @return array<int,array{kind:string,before:int|string,after:array<string,mixed>,why:string,note:string}> before = picture there, '' = none; after = [] when it goes and nothing takes its place.
 	 */
 	public static function pictures( Frames $frames, array $list, array $live, string $line ): array {
 		$left = array_diff_key( $live, array_flip( array_merge( array_column( $list, 'image' ), array_column( $list, 'id' ) ) ) );
@@ -87,6 +90,7 @@ final class Redrawn {
 						$frame     = (array) $frames->kind( $spec['style'], $spec['kind'], $line );
 						$drawn     = (int) ( $frame['at'] ?? 0 ) > (int) ( $made['at'] ?? 0 );
 						$out[ $i ] = [
+							'kind'   => $spec['kind'],
 							'before' => $id,
 							'after'  => $spec,
 							'why'    => $drawn ? self::DESIGN : self::CONTENT,
@@ -100,6 +104,7 @@ final class Redrawn {
 		}
 		foreach ( array_diff_key( $news, $out ) as $i => $spec ) {
 			$out[ $i ] = [
+				'kind'   => $spec['kind'],
 				'before' => '',
 				'after'  => $spec,
 				'why'    => self::ADDED,
@@ -107,6 +112,15 @@ final class Redrawn {
 			];
 		}
 		ksort( $out );
+		foreach ( $list ? $left : [] as $id => $made ) { // Không có danh sách mới thì không tấm nào bị bỏ.
+			$out[] = [
+				'kind'   => $made['kind'],
+				'before' => $id,
+				'after'  => [],
+				'why'    => self::DROPPED,
+				'note'   => '',
+			];
+		}
 		return array_values( $out );
 	}
 

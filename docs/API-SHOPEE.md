@@ -48,7 +48,7 @@ Cập nhật: 2026-12-23, theo tài liệu chính thức của Shopee Open Platf
 | Phần | Khi nào được sửa |
 |---|---|
 | Tồn kho | Khi bật đồng bộ tồn kho |
-| SKU | Khi người quản trị bấm ghép |
+| SKU của phân loại và SKU sản phẩm | Khi người quản trị bấm ghép, hoặc gõ rồi bấm ghi (từ 0.42.0) |
 | Ảnh, mô tả, tên, video (từ 0.29.0) | Khi người quản trị xem trước rồi bấm đồng bộ **từng sản phẩm** |
 | Ảnh trang trí (từ 0.31.0) | Khi người quản trị xem trước cả danh sách rồi bấm; một lần bấm đổi được nhiều sản phẩm |
 | Giá, phân loại, ảnh của phân loại, ngành hàng, vận chuyển | Không bao giờ |

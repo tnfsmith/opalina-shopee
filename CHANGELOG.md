@@ -2,6 +2,19 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.42.0] – chờ phát hành
+
+### Added
+
+- **Gõ được SKU cho phân loại chỉ có trên Shopee, và SKU sản phẩm của cả bài.** Trước đây plugin chỉ chép SKU từ website sang, nên phân loại website không bán (combo dây 50 cm, bông tai bán lẻ một chiếc, Peridot) không sửa được, và SKU sản phẩm phải sửa trong Kênh Người Bán. Ở **Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn → Xem và sửa SKU** có thêm bảng **Gõ SKU trên Shopee**. Bảng ghi rõ SKU nào còn trống, dùng chung, khác kiểu của website hoặc website không có. Chỉ ô đã sửa mới được ghi; giá, tồn, tên, ảnh không đổi.
+- Trang **Cập nhật mẫu** hiện cả tấm sẽ bỏ, và báo cả bài chỉ thừa một tấm.
+- Mã đá `PER` (Peridot) và mã combo `C50` (dây 50 cm) có trong lời dặn AI và bảng giá vốn. Cách đặt SKU gom về một chỗ: `docs/SKU.md`.
+
+### Fixed
+
+- **Trang Ghép SKU chọn sẵn đúng món hơn.** Phân loại đã đúng SKU thì chọn theo SKU trước. Tên hai bên nói rõ hai màu hoặc hai loại đá khác nhau thì để "Bỏ qua", không chọn sẵn món khác màu cùng cỡ.
+- **Shopee báo bận ngay sau khi nhận SKU thì không còn báo lỗi nhầm.** SKU đã ghi rồi, chỉ là plugin chưa đọc lại được. Bấm lại thì bản lưu trong plugin theo đúng Shopee.
+
 ## [0.41.2] – beta
 
 ### Fixed

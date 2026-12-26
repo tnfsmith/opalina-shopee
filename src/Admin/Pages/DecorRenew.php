@@ -220,8 +220,12 @@ final class DecorRenew {
 					$this->page->picture( 'shopee' === $side ? [ 'url' => (string) ( $urls[ $picture['before'] ] ?? '' ) ] : [ 'id' => (int) $picture['before'] ] );
 				}
 				echo '<span aria-hidden="true">→</span>';
-				$this->page->picture( [ 'deco' => $picture['after'] ] );
-				echo '</div><strong>' . esc_html( Frames::KINDS[ $picture['after']['kind'] ] ?? '' ) . '</strong> <small class="opl-muted">' . esc_html( Redrawn::WHY[ $picture['why'] ] ) . '</small></li>';
+				if ( $picture['after'] ) {
+					$this->page->picture( [ 'deco' => $picture['after'] ] );
+				} else {
+					echo '<span class="opl-pairs__none">bỏ</span>';
+				}
+				echo '</div><strong>' . esc_html( Frames::KINDS[ $picture['kind'] ] ?? '' ) . '</strong> <small class="opl-muted">' . esc_html( Redrawn::WHY[ $picture['why'] ] ) . '</small></li>';
 			}
 			echo '</ul>';
 		}

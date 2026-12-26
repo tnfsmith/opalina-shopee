@@ -16,9 +16,12 @@ use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Health;
+use Opalina\ShopeeSync\Catalog\Kinds;
 use Opalina\ShopeeSync\Catalog\ListingCheck;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
+use Opalina\ShopeeSync\Catalog\SkuGuide;
+use Opalina\ShopeeSync\Catalog\SkuMerge;
 use Opalina\ShopeeSync\Catalog\Text;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Db\ProductRepository;
@@ -569,15 +572,22 @@ final class CatalogPage extends BasePage {
 		self::link_to( $item_id, $product_id, 'Ghép với sản phẩm có sẵn' );
 	}
 
-	public static function link_to( int $item_id, int $product_id, string $label, string $class = 'button' ): void {
-		$args = array_filter(
-			[
-				'view'    => 'link',
-				'item'    => $item_id,
-				'product' => $product_id,
-			]
+	/** The page with the SKUs of a listing. 0 = none chosen yet. */
+	public static function link_url( int $item_id, int $product_id ): string {
+		return Html::url(
+			self::SLUG,
+			array_filter(
+				[
+					'view'    => 'link',
+					'item'    => $item_id,
+					'product' => $product_id,
+				]
+			)
 		);
-		echo '<a class="' . esc_attr( $class ) . '" href="' . esc_url( Html::url( self::SLUG, $args ) ) . '">' . esc_html( $label ) . '</a> ';
+	}
+
+	public static function link_to( int $item_id, int $product_id, string $label, string $class = 'button' ): void {
+		echo '<a class="' . esc_attr( $class ) . '" href="' . esc_url( self::link_url( $item_id, $product_id ) ) . '">' . esc_html( $label ) . '</a> ';
 	}
 
 	public static function content_url(): string {
@@ -726,6 +736,9 @@ final class CatalogPage extends BasePage {
 		echo '</form>';
 		if ( ! $item || ! $product ) {
 			echo '<p class="opl-muted">Chọn đủ hai sản phẩm rồi bấm Xem.</p></div>';
+			if ( $item ) {
+				$this->typed( $item, 0, $products );
+			}
 			return;
 		}
 		echo '<p>' . wp_kses_post( ProductLinks::both( $this->shop_id, $item['id'], [ $product['id'] ], $item['status'] ) ) . '</p>';
@@ -762,6 +775,63 @@ final class CatalogPage extends BasePage {
 		echo '<label><input type="checkbox" name="link_stock" value="1" checked> Chọn các SKU này vào đồng bộ tồn kho</label></p>';
 		submit_button( 'Ghép các phân loại đã chọn', 'primary', '', false, [ 'onclick' => "return confirm('Sửa SKU cho khớp theo lựa chọn này? Giá, tên và mô tả không đổi.');" ] );
 		echo '<p class="description">Đổi SKU trên Shopee thì báo cáo kế toán dùng SKU mới cho các đơn đặt từ lúc đó. Đơn cũ giữ SKU cũ.</p></div></form></div>';
+		$this->typed( $item, $product['id'], $products );
+	}
+
+	/**
+	 * The SKUs of a listing, to be typed: for the listing itself, and for variations the website does not sell.
+	 *
+	 * @param array<string,mixed>            $item     Shopee item.
+	 * @param int                            $product  Woo product chosen on this page, 0 = none.
+	 * @param array<int,array<string,mixed>> $products WooCatalog::products().
+	 */
+	private function typed( array $item, int $product, array $products ): void {
+		$guide = new SkuGuide( $products );
+		$known = array_map( [ WooStock::class, 'key' ], array_merge( [], ...array_map( [ self::class, 'unit_skus' ], array_values( $products ) ) ) );
+		$times = array_count_values( array_map( [ WooStock::class, 'key' ], array_column( $item['units'], 'own_sku' ) ) );
+		echo '<div class="opl-card"><h2>Gõ SKU trên Shopee</h2><p>Dùng cho phân loại mà website không bán, và cho SKU sản phẩm (mã chung của cả bài). Phân loại website có bán thì ghép ở bảng trên, SKU tự theo Woo. Chỉ những ô đã sửa mới được ghi; ô trống thì giữ nguyên.</p>';
+		Html::form_start( 'opl_shopee_catalog_sku' );
+		echo '<input type="hidden" name="item" value="' . (int) $item['id'] . '"><input type="hidden" name="product" value="' . (int) $product . '">';
+		echo '<table class="widefat striped"><thead><tr><th>Tên trên Shopee</th><th>SKU</th><th>Ghi chú</th></tr></thead><tbody>';
+		if ( $item['units'][0]['id'] ) {
+			self::typed_row( 'SKU sản phẩm', 'own', $item['sku'], '' === $item['sku'] ? [ 'chưa có' ] : self::odd_sku( $guide, $item['sku'] ) );
+		}
+		foreach ( $item['units'] as $unit ) {
+			$key   = WooStock::key( $unit['own_sku'] );
+			$notes = '' === $unit['own_sku'] ? [ 'chưa có' ] : self::odd_sku( $guide, $unit['own_sku'] );
+			if ( '' !== $unit['own_sku'] && ! in_array( $key, $known, true ) ) {
+				$notes[] = 'website không có SKU này';
+			}
+			if ( '' !== $unit['own_sku'] && $times[ $key ] > 1 ) {
+				$notes[] = 'dùng chung cho ' . $times[ $key ] . ' phân loại';
+			}
+			self::typed_row( '' !== $unit['name'] ? $unit['name'] : 'Không có phân loại', 'skus[' . $unit['id'] . ']', $unit['own_sku'], $notes );
+		}
+		echo '</tbody></table><div class="opl-actions">';
+		submit_button( 'Ghi SKU đã sửa lên Shopee', 'secondary', '', false, [ 'onclick' => "return confirm('Ghi các SKU đã sửa lên Shopee? Giá, tồn, tên và ảnh không đổi.');" ] );
+		echo '</div></form></div>';
+	}
+
+	/**
+	 * @param array<string,mixed> $product Woo product.
+	 * @return string[]
+	 */
+	private static function unit_skus( array $product ): array {
+		return array_column( $product['units'], 'sku' );
+	}
+
+	/**
+	 * @return string[] A note when the SKU is not written the way the website writes them.
+	 */
+	private static function odd_sku( SkuGuide $guide, string $sku ): array {
+		return $guide->fits( $sku ) ? [] : [ 'khác kiểu SKU của website' ];
+	}
+
+	/**
+	 * @param string[] $notes Notes.
+	 */
+	private static function typed_row( string $label, string $name, string $sku, array $notes ): void {
+		echo '<tr><td>' . esc_html( $label ) . '</td><td><input type="text" class="regular-text code" name="' . esc_attr( $name ) . '" value="' . esc_attr( $sku ) . '" maxlength="' . (int) SkuMerge::MAX_SKU . '" aria-label="' . esc_attr( 'SKU của ' . $label ) . '"></td><td class="opl-muted">' . esc_html( implode( ', ', $notes ) ) . '</td></tr>';
 	}
 
 	/**
@@ -789,7 +859,8 @@ final class CatalogPage extends BasePage {
 	}
 
 	/**
-	 * Chosen at first: units of the product picked above, and units of any product that already have the same SKU.
+	 * Chosen at first: units of any product that already have the same SKU, then units of the product picked above whose
+	 * names fit.
 	 *
 	 * @param array<string,mixed>            $item    Shopee item.
 	 * @param array<string,mixed>            $product Woo product picked above.
@@ -797,20 +868,29 @@ final class CatalogPage extends BasePage {
 	 * @return array<int,int> model_id => Woo unit id, 0 = not sure.
 	 */
 	private static function suggest( array $item, array $product, array $groups ): array {
-		$pairs  = Matcher::pair_units( $item['units'], $product['units'] );
 		$by_sku = [];
 		foreach ( $groups as $group ) {
 			foreach ( $group['units'] as $unit ) {
 				$by_sku[ WooStock::key( $unit['sku'] ) ][] = $unit['id'];
 			}
 		}
+		$pairs = [];
+		$left  = [];
 		foreach ( $item['units'] as $unit ) {
-			$same = $by_sku[ WooStock::key( $unit['sku'] ) ] ?? [];
-			if ( empty( $pairs[ $unit['id'] ] ) && '' !== $unit['sku'] && 1 === count( $same ) ) {
+			$same = '' !== $unit['own_sku'] ? $by_sku[ WooStock::key( $unit['own_sku'] ) ] ?? [] : [];
+			if ( 1 === count( $same ) ) {
 				$pairs[ $unit['id'] ] = $same[0];
+			} elseif ( ! Kinds::apart( $unit['name'], $product['name'] . ' , ' . implode( ' , ', array_column( $product['units'], 'name' ) ) ) ) {
+				$left[] = $unit; // "Trắng 4 li" không phải là một phân loại của sản phẩm xanh lá, dù cỡ giống nhau.
 			}
 		}
-		return $pairs;
+		$free = array_filter(
+			$product['units'],
+			static function ( array $unit ) use ( $pairs ): bool {
+				return ! in_array( $unit['id'], $pairs, true );
+			}
+		);
+		return $pairs + Matcher::pair_units( $left, array_values( $free ) );
 	}
 
 	/**

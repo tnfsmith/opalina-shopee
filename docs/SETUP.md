@@ -449,6 +449,8 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 - Nhiều phân loại Shopee là cùng một món trên Woo (mặt dây 42/45/50cm) thì chọn cùng một phân loại Woo. Chúng dùng chung SKU và mỗi phân loại đều hiện đủ tồn Woo, nên đặt số **Giữ lại** để tránh bán trùng.
 - Phân loại chưa rõ để **Bỏ qua**; làm tiếp lúc khác được.
 
+**Gõ SKU trên Shopee** (từ 0.42.0, cùng trang, bảng phía dưới): dùng cho phân loại website không bán và cho **SKU sản phẩm** (mã chung của cả bài). Cột Ghi chú nói SKU nào còn trống, dùng chung, khác kiểu của website hoặc website không có. Sửa ô cần sửa rồi bấm **Ghi SKU đã sửa lên Shopee**; ô không sửa hoặc để trống thì giữ nguyên. Giá, tồn, tên, ảnh không đổi. Cách đặt mã: [`SKU.md`](SKU.md).
+
 **Tìm và mở sản phẩm (từ 0.30.0).** Ở mọi tab, dưới tên sản phẩm có ID của cả hai sàn. Bấm **Shopee …** hoặc **Website #…** để xem như khách thấy; bấm **Sửa trên Shopee** (Kênh Người Bán) hoặc **Sửa trên website** (WooCommerce) để sửa. Liên kết mở ở thẻ mới nên không mất chỗ đang xem trong bảng. Ô tìm nhận tên, SKU, ID Shopee, ID website. Mỗi tab mở ra với 20 sản phẩm; chọn 10 hoặc 30 thì giữ trong lúc lọc và lật trang.
 
 ### 17.1. Plugin làm gì
@@ -787,16 +789,9 @@ Nút có biểu tượng AI màu tím là nút gọi AI. "Kéo về Woo" và "Đ
 
 **Sửa lời dặn** (từ 0.16.0). Trang Cấu hình AI → **Sửa lời dặn** có bốn mục: Quy tắc chung (gửi kèm mọi lần hỏi), Kéo về Woo, Đưa lên Shopee, AI rà soát. Sửa xong bấm **Lưu lời dặn**, lần hỏi sau dùng ngay; bản nháp đã viết không đổi, muốn viết lại thì bấm **Viết lại bằng AI**. Bấm **Về mặc định** để lấy lại bản gốc. Nên sửa từng ít một và thử với một sản phẩm.
 
-**SKU do AI đề xuất** theo cách đặt của website:
+**SKU do AI đề xuất** theo cách đặt của website.
 
-| Phần | Mã |
-|---|---|
-| Loại | `RG` nhẫn · `E3` bông tai nụ trơn · `E4` bông tai nụ 4 cánh hoa · `PP` mặt dây một viên đá · `PF` mặt dây 3 cánh hoa · `PC` mặt dây 4 cánh hoa · `NK` dây chuyền gắn sẵn ngọc, đá · `CH` dây chuyền trơn |
-| Đá, ngọc | `GAR` Garnet · `AME` Amethyst · `CIT` Citrine · `TPZ` Topaz · `MSW` Moissanite trắng · `MSG` Moissanite xanh lá · `PRL` ngọc trai |
-| Cỡ | Số li của viên chủ; dây chuyền ngọc trai đánh số thứ tự mẫu |
-| Phân loại | `M` mặt dây · `D` dây · `C` combo 45cm · `C42` combo 42cm · `S8` size 8 · `DOI4` một đôi 4 li · `CHIEC4` một chiếc 4 li |
-
-Ví dụ `OPL-RG-GAR-7-S8` là nhẫn Garnet 7 li size 8. Có thêm loại hoặc đá mới thì bổ sung mã vào lời dặn "Kéo về Woo".
+Bảng mã nằm ở [`SKU.md`](SKU.md). Ví dụ `OPL-RG-GAR-7-S8` là nhẫn Garnet 7 li size 8. Có thêm loại hoặc đá mới thì bổ sung mã vào lời dặn "Kéo về Woo".
 
 AI viết lại bài khi kéo về Woo và khi đưa lên Shopee, gợi ý thuộc tính ngành hàng, và so hai bài của cùng một sản phẩm để chỉ ra chỗ lệch. AI viết chữ và đề xuất SKU; giá, tồn, ảnh luôn lấy từ dữ liệu thật. Số đo AI viết mà dữ liệu gốc không có thì bản nháp báo lại. Plugin chỉ gửi nội dung sản phẩm cho AI, không gửi đơn hàng hay thông tin người mua.
 

@@ -66,6 +66,7 @@ final class CostParts {
 		'AME' => 'Amethyst',
 		'CIT' => 'Citrine',
 		'TPZ' => 'Topaz',
+		'PER' => 'Peridot',
 		'MSW' => 'Moissanite Trắng',
 		'MSG' => 'Moissanite Xanh Lá',
 		'PRL' => 'Ngọc Trai Biển',

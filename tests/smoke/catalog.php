@@ -890,6 +890,30 @@ $fake->items[920]['models'][2]['model_sku'] = 'KHAC';
 opl_smoke_post( 'catalog_link', $form + [ 'keep' => 'shopee' ] );
 opl_smoke_is( $red, wc_get_product_id_by_sku( 'SON-DO' ), 'Một phân loại Woo không nhận hai SKU khác nhau' );
 
+/* ---------- Gõ SKU cho phân loại website không bán, và SKU sản phẩm ---------- */
+
+$html = opl_smoke_page( $page, [ 'view' => 'link', 'item' => '920' ] );
+opl_smoke_has( 'name="skus[4]" value="CHUNG"', $html, 'Chưa chọn sản phẩm Woo vẫn gõ được SKU' );
+opl_smoke_has( 'website không có SKU này', $html, 'Nói rõ SKU nào website không có' );
+$fake->writes = [];
+$typed        = [ 'item' => '920', 'product' => $parent, 'own' => 'OPL-SON-1', 'skus' => [ 1 => 'SERUM', 2 => 'KHAC', 3 => '', 4 => 'OPL-SON-1-C50' ] ];
+opl_smoke_post( 'catalog_sku', [ 'own' => 'SKU có dấu' ] + $typed );
+opl_smoke_is( [ [], true ], [ $fake->writes, false !== strpos( opl_smoke_notice(), 'không dùng được' ) ], 'SKU có dấu thì không ghi gì' );
+$prices = array_column( $fake->items[920]['models'], 'price_info' );
+opl_smoke_post( 'catalog_sku', $typed );
+opl_smoke_has( 'Đã ghi 2 SKU', opl_smoke_notice(), 'Báo đúng số SKU đã ghi' );
+opl_smoke_is( [ 'SERUM', 'KHAC', 'SON-DO', 'OPL-SON-1-C50' ], array_column( $fake->items[920]['models'], 'model_sku' ), 'Chỉ ô đã sửa mới ghi, ô trống giữ nguyên' );
+opl_smoke_is(
+	[
+		'/api/v2/product/update_model' => [ [ 'item_id' => 920, 'model' => [ [ 'model_id' => 4, 'model_sku' => 'OPL-SON-1-C50' ] ] ] ],
+		'/api/v2/product/update_item'  => [ [ 'item_id' => 920, 'item_sku' => 'OPL-SON-1' ] ],
+	],
+	$fake->writes,
+	'Lên Shopee chỉ có SKU, không có giá, tồn, tên'
+);
+opl_smoke_is( $prices, array_column( $fake->items[920]['models'], 'price_info' ), 'Giá không đổi' );
+opl_smoke_has( 'value="OPL-SON-1"', opl_smoke_page( $page, [ 'view' => 'link', 'item' => '920', 'product' => $parent ] ), 'Trang hiện SKU vừa ghi' );
+
 /* ---------- AI rà soát ---------- */
 
 opl_smoke_post( 'catalog_queue', [ 'one' => 'audit:item:900' ] );

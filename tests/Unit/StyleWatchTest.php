@@ -156,6 +156,13 @@ final class StyleWatchTest extends TestCase {
 		$after = Redrawn::pictures( $frames, [ $spec( Frames::CARE, [ 1 ] ) ], [ 'bh' => $live( Frames::CARE, [ 1 ], $drawn + 60 ) ], 'da' );
 		$this->assertSame( [ Redrawn::CONTENT ], array_column( $after, 'why' ), 'Làm sau ngày vẽ lại mà vẫn khác thì do ảnh hoặc chữ đã đổi.' );
 		$this->assertSame( [], Redrawn::pictures( $frames, [ [ 'image' => 'bia' ], [ 'id' => 5 ] ], [ 'bia' => $live( Frames::COVER, [ 1 ], 1 ) ], 'da' ), 'Không có tấm nào phải làm lại.' );
+		$two  = [
+			'bia' => $live( Frames::COVER, [ 1 ], 1 ),
+			'cd'  => $live( Frames::SIZE, [ 1 ], $drawn + 60 ),
+		];
+		$gone = Redrawn::pictures( $frames, [ [ 'image' => 'bia' ] ], $two, 'da' );
+		$this->assertSame( [ [ Frames::SIZE, 'cd', [], Redrawn::DROPPED ] ], array_map( static function ( array $one ): array { return [ $one['kind'], $one['before'], $one['after'], $one['why'] ]; }, $gone ), 'Bài chỉ thừa một tấm cũng phải báo.' );
+		$this->assertSame( [], Redrawn::pictures( $frames, [], $two, 'da' ), 'Không có gì phải ghi thì không tấm nào bị bỏ.' );
 	}
 
 	public function test_what_one_press_updates(): void {

@@ -1,0 +1,78 @@
+# SKU của Opalina trên website và Shopee
+
+Cập nhật: 2026-12-26. SKU là mã duy nhất nối một món trên Shopee với đúng món đó trên website: tồn kho, báo cáo, giá vốn, ảnh trang trí đều dựa vào nó. SKU của website là gốc, Shopee theo website.
+
+## 1. Cách đặt
+
+`OPL-loại-đá-cỡ`, có phân loại thì thêm `-mã phân loại`. Ví dụ `OPL-RG-GAR-7-S8` là nhẫn Garnet 7 li size 8.
+
+| Phần | Mã |
+|---|---|
+| Loại | `RG` nhẫn · `E3` bông tai nụ trơn · `E4` bông tai nụ 4 cánh hoa · `PP` mặt dây một viên đá · `PF` mặt dây 3 cánh hoa · `PC` mặt dây 4 cánh hoa · `NK` dây chuyền gắn sẵn ngọc, đá · `CH` dây chuyền trơn |
+| Đá, ngọc | `GAR` Garnet · `AME` Amethyst · `CIT` Citrine · `TPZ` Topaz · `PER` Peridot · `MSW` Moissanite trắng · `MSG` Moissanite xanh lá · `PRL` ngọc trai |
+| Cỡ | Số li của viên chủ; dây chuyền ngọc trai đánh số thứ tự mẫu |
+| Mặt dây | `M` mặt dây · `D` dây · `C42`, `C`, `C50` combo dây 42, 45, 50 cm · `M4`, `C4` viên 4 li trong sản phẩm 5 li |
+| Nhẫn | `S8` size 8 |
+| Bông tai | `DOI4` một đôi 4 li · `CHIEC4` một chiếc 4 li. Sản phẩm chỉ bán theo đôi thì không thêm mã; phân loại bán lẻ một chiếc của nó thêm `CHIEC4` |
+
+- Phân loại chỉ bán mặt dây ghi 42, 45, 50 cm vẫn là một mặt dây: dùng chung SKU `-M`.
+- **SKU sản phẩm** (mã chung của cả bài Shopee) là SKU không có mã phân loại. Bài bán nhiều loại đá thì lấy của loại chính.
+- Mã mới do chủ shop quyết định. `PER` và `C50` thêm ngày 2026-12-26 cho phân loại chỉ có trên Shopee.
+
+## 2. Sửa ở đâu
+
+**Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn → Xem và sửa SKU.**
+
+- Phân loại website có bán: ghép ở bảng trên, SKU tự theo website.
+- Phân loại website không bán, và SKU sản phẩm: gõ ở bảng **Gõ SKU trên Shopee** (từ 0.42.0).
+
+Đổi SKU không đổi giá, tồn, tên, ảnh. Đơn cũ giữ SKU cũ.
+
+## 3. Đợt sửa ngày 2026-12-26
+
+Chủ shop yêu cầu sửa và bổ sung mọi SKU sai, thiếu trên hai sàn. Shopee có 192 phân loại trong 32 bài: 172 phân loại phải sửa, trong đó 53 đang trống. Đã so từng dòng với ảnh, giá và tên.
+
+- Đã ghi đúng 177 trên 192 phân loại. Giá, tồn, trạng thái của cả 192 phân loại không đổi (so trước và sau).
+- Website: 38 sản phẩm đều đúng SKU. Chỉ có một dòng biến thể rỗng #2310 của #1535 (không giá, khách không thấy), không đặt SKU; chờ chủ shop cho xóa.
+- Số bài Shopee ghép được với website tăng từ 28 lên 31. "Phải xem riêng" ở trang Trang trí còn 9 bài. Bốn bài vừa hết vướng (55263313534, 52713595728, 50263321906, 50213280233) đã sang Bộ 9 Ảnh cùng ngày, theo lời duyệt đổi hết trước đó.
+
+**Còn lại, ghi sau khi website chạy 0.42.0:**
+
+| Bài Shopee | Phân loại | Mã phân loại | SKU |
+|---|---|---|---|
+| 51713596207 | 1 chiếc Amethyst 4li | 336818758002 | `OPL-E3-AME-4-CHIEC4` |
+| 51713596207 | 1 chiếc Garnet 4li | 336818758006 | `OPL-E3-GAR-4-CHIEC4` |
+| 51713596207 | 1 chiếc Topaz 4li | 336818758008 | `OPL-E3-TPZ-4-CHIEC4` |
+| 54863586985 | 1 chiếc Amethyst | 288139755844 | `OPL-E3-AME-4-CHIEC4` |
+| 54863586985 | 1 chiếc Garnet | 288139755848 | `OPL-E3-GAR-4-CHIEC4` |
+| 54863586985 | 1 chiếc Topaz | 326818597980 | `OPL-E3-TPZ-4-CHIEC4` |
+| 42687255000 | Peridot Xanh chuối | 346811570229 | `OPL-E4-PER-4` |
+| 51313538626 | trắng + dây 50 cm | 316482195818 | `OPL-PF-MSW-4-C50` |
+| 51313538626 | xanh lá + dây 50 cm | 316482195822 | `OPL-PF-MSG-4-C50` |
+| 45613575647 | trắng + dây 50 cm | 351481596899 | `OPL-PF-MSW-4-C50` |
+| 45613575647 | xanh lá + dây 50 cm | 351481596898 | `OPL-PF-MSG-4-C50` |
+| 52613543244 | trắng + dây 50 cm | 346481623980 | `OPL-PC-MSW-6-C50` |
+| 52613543244 | xanh lá + dây 50 cm | 346481623979 | `OPL-PC-MSG-6-C50` |
+| 57913555765 | trắng + dây 50 cm | 326481646274 | `OPL-PC-MSW-6-C50` |
+| 57913555765 | xanh lá + dây 50 cm | 326481646265 | `OPL-PC-MSG-6-C50` |
+
+| Bài Shopee | SKU sản phẩm đang có | SKU sản phẩm đúng |
+|---|---|---|
+| 55263313534 | `OPL-E3-GAR-4` | `OPL-E4-GAR-4` |
+| 52713595728 | `OPL-E4-CIT-4` | `OPL-E3-CIT-4` |
+| 42687255000 | trống | `OPL-E4-MSW-4` |
+| 51313538626 | trống | `OPL-PF-MSW-4` |
+| 52613543244 | trống | `OPL-PC-MSW-6` |
+| 57913555765 | trống | `OPL-PC-MSG-6` |
+| 52016440909 | trống | `OPL-CH-MXCB` |
+| 57513540992 | trống | `OPL-PC-AME-6` |
+| 47813341874 | trống | `OPL-PF-GAR-4` |
+| 51663537608 | trống | `OPL-PC-GAR-6` |
+| 45716406951 | trống | `OPL-PC-CIT-6` |
+| 41232265724 | trống | `OPL-RG-AME-7` |
+| 50263321906 | trống | `OPL-RG-CIT-7` |
+| 53363312635 | trống | `OPL-RG-GAR-7` |
+| 57313320395 | trống | `OPL-RG-MSW-7` |
+| 50213280233 | trống | `OPL-RG-MSG-7` |
+
+**Shopee có bán mà website không có:** combo dây 50 cm; mặt dây một viên Garnet, Citrine, Amethyst, Topaz 4 li (bài 45163612220, SKU `OPL-PP-…-4` đã đúng); bông tai bán lẻ một chiếc Amethyst, Garnet, Topaz; bông tai Peridot. Tồn của các phân loại này không theo website.

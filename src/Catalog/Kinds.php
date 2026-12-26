@@ -63,6 +63,14 @@ final class Kinds {
 		return $out;
 	}
 
+	/** Do two names clearly speak of different stones or colours? Silent whenever one of them does not say. */
+	public static function apart( string $one, string $other ): bool {
+		$a    = self::of( $one );
+		$b    = self::of( $other );
+		$sort = $a['stones'] ? 'stones' : 'colours';
+		return $a[ $sort ] && ( $b[ $sort ] || ( 'stones' === $sort && $b['colours'] ) ) && ! array_intersect( $a[ $sort ], $b[ $sort ] );
+	}
+
 	/**
 	 * Stones or colours the listing sells and the linked products of the website do not have. A
 	 * variation whose SKU is linked is there, whatever it is called. Silent whenever the names do not say enough.

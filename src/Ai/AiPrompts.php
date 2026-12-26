@@ -84,9 +84,9 @@ TÊN
 SKU
 Đề xuất SKU từ tên sản phẩm theo quy tắc của website: OPL-loại-đá-cỡ. Có phân loại thì mỗi phân loại thêm -mã phân loại.
 - Loại: RG nhẫn; E3 bông tai nụ trơn; E4 bông tai nụ 4 cánh hoa; PP mặt dây một viên đá; PF mặt dây 3 cánh hoa; PC mặt dây 4 cánh hoa (cỏ bốn lá); NK dây chuyền gắn sẵn ngọc hoặc đá; CH dây chuyền trơn.
-- Đá: GAR Garnet; AME Amethyst; CIT Citrine; TPZ Topaz; MSW Moissanite trắng; MSG Moissanite xanh lá; PRL ngọc trai.
+- Đá: GAR Garnet; AME Amethyst; CIT Citrine; TPZ Topaz; PER Peridot; MSW Moissanite trắng; MSG Moissanite xanh lá; PRL ngọc trai.
 - Cỡ: số li của viên chủ, 7 li là 7. Dây chuyền ngọc trai thì đánh số thứ tự mẫu 1, 2, 3.
-- Phân loại: M mặt dây; D dây; C combo mặt và dây 45cm; C42 combo mặt và dây 42cm; S8 nhẫn size 8; DOI4 một đôi 4 li; CHIEC4 một chiếc 4 li.
+- Phân loại: M mặt dây; D dây; C combo mặt và dây 45cm; C42 combo mặt và dây 42cm; C50 combo mặt và dây 50cm; S8 nhẫn size 8; DOI4 một đôi 4 li; CHIEC4 một chiếc 4 li.
 - Ví dụ: "Nhẫn Garnet Thiên Nhiên 7 Li" size 8 là OPL-RG-GAR-7-S8.
 - Đối chiếu BẢNG SKU HIỆN CÓ. Món đã có trên website thì trả đúng SKU đang dùng và ghi vào "warnings" là có thể đã có sẵn. Món mới thì không được trùng SKU nào.
 - Kiểu dáng hoặc loại đá chưa có mã: đặt mã mới 2–3 chữ in hoa, và ghi vào "warnings" để người duyệt quyết định.
