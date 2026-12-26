@@ -683,3 +683,8 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 **Bạc hồng**
 
 Ảnh chụp 2124, 2125, 2126 của dây chuyền xuyên tâm bạc hồng (#1540) bị đèn vàng nên dây trông như vàng kim. `bia3d/hong.py` nắn màu theo ảnh 2127 chụp nền trắng: chỉ đổi màu dây và viên ngọc, không đổi hình. Ba ảnh gốc trên website và Shopee giữ nguyên.
+
+**Hai luật khi thêm hoặc sửa bộ**
+
+- Ảnh bìa: mép phải của món không quá 75% bề ngang, vì trên điện thoại hai nút của Shopee bắt đầu ở 75,5%. Kiểu phẳng có `bia3d/soi.py` đo. Kiểu cảnh phải xem ở trang quản trị, hình "Trên điện thoại".
+- Lời có sẵn phải vừa chỗ ở mọi cỡ tải về, không bị bỏ từ và không nhỏ hơn 85% cỡ gốc. `StyleWatchTest` đo tất cả.
