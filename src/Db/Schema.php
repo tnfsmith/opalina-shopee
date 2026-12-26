@@ -9,13 +9,14 @@ namespace Opalina\ShopeeSync\Db;
 
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
 
 defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '13';
+	const VERSION = '14';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -30,6 +31,7 @@ final class Schema {
 		foreach ( self::sql() as $statement ) {
 			dbDelta( $statement );
 		}
+		StoreFiles::settle();
 		Caps::add_to_roles();
 		update_option( self::OPTION, self::VERSION, true );
 	}
@@ -461,10 +463,12 @@ final class Schema {
 	hash char(32) NOT NULL DEFAULT '',
 	bytes int(10) unsigned NOT NULL DEFAULT 0,
 	path varchar(191) NOT NULL DEFAULT '',
+	store char(32) NOT NULL DEFAULT '',
 	stored_at int(10) unsigned NOT NULL DEFAULT 0,
 	PRIMARY KEY  (id),
 	UNIQUE KEY place (style,item_id,slot),
-	KEY made_key (made_key)
+	KEY made_key (made_key),
+	KEY store (store)
 ) {$collate};",
 
 			"CREATE TABLE {$ads} (

@@ -11,12 +11,12 @@ float rect(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+m
 float ext(float d,float h,float r){ vec2 w=vec2(d+r,h+r); return min(max(w.x,w.y),0.)+length(max(w,0.))-r; }
 float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
 float ell(vec2 p,vec2 r){ float f=length(p/r),g=length(p/(r*r)); return f*(f-1.)/max(g,1e-4); }
-/* vị trí từng món (cm) */
-vec3 toFelt(vec3 p){ p-=vec3(-26.6,0,-10.2); p.xz=R(-.30)*p.xz; return p; }
-vec3 toRed(vec3 p){ p-=vec3(-26.0,0,15.2); p.xz=R(.36)*p.xz; return p; }
-vec3 toLong(vec3 p){ p-=vec3(-23.0,0,26.2); p.xz=R(-.20)*p.xz; return p; }
-vec3 toSq(vec3 p){ p-=vec3(-12.8,0,26.4); p.xz=R(.16)*p.xz; return p; }
-vec3 toGift(vec3 p){ p-=vec3(-13.8,0,15.2); p.xz=R(.34)*p.xz; return p; }
+/* vị trí từng món (cm). Đổi số nào ở đây thì chạy va.py: hai món đâm vào nhau là lỗi */
+vec3 toFelt(vec3 p){ p-=vec3(-25.2,0,-10.2); p.xz=R(-.30)*p.xz; return p; }
+vec3 toRed(vec3 p){ p-=vec3(-24.5,0,15.2); p.xz=R(.36)*p.xz; return p; }
+vec3 toLong(vec3 p){ p-=vec3(-21.5,0,26.2); p.xz=R(-.20)*p.xz; return p; }
+vec3 toSq(vec3 p){ p-=vec3(-11.5,0,26.4); p.xz=R(.16)*p.xz; return p; }
+vec3 toGift(vec3 p){ p-=vec3(-12.5,0,15.2); p.xz=R(.34)*p.xz; return p; }
 const vec3 LONG=vec3(5.1,4.6,3.6), SQ=vec3(3.6,4.2,3.6);
 float zf(float y){ return mix(4.1,3.2,clamp(y/18.,0.,1.)); }
 float handle(vec3 p,float top,float lean){
@@ -82,11 +82,11 @@ vec2 gift(vec3 p){
 }
 /* thẻ, giấy: đứng trên sàn, ngả ra sau, tựa vào món đằng sau */
 vec3 the(vec3 p,vec3 o,float xoay,float nga,float cao){ p-=o; p.xz=R(xoay)*p.xz; p.yz=R(-nga)*p.yz; return p-vec3(0,cao+.02,0); }
-const vec2 H1=vec2(4.3,5.67),H2=vec2(5.9,3.63),HG=vec2(5.0,7.05),HT=vec2(5.6,3.52);
-vec3 toC1(vec3 p){ return the(p,vec3(-15.6,0,5.6),.12,.22,H1.y); }
-vec3 toC2(vec3 p){ return the(p,vec3(-21.6,0,31.8),.10,.30,H2.y); }
-vec3 toG1(vec3 p){ return the(p,vec3(16.6,0,28.4),.14,.36,HG.y); }
-vec3 toG2(vec3 p){ return the(p,uDong==1?vec3(13.0,0,31.0):vec3(8.2,0,32.4),uDong==1?.10:-.10,.34,HT.y); }
+const vec2 H1=vec2(4.3,5.67),H2=vec2(5.4,3.32),HG=vec2(5.0,7.05),HT=vec2(5.6,3.52);
+vec3 toC1(vec3 p){ return the(p,vec3(-10.9,0,4.6),.12,.22,H1.y); }
+vec3 toC2(vec3 p){ return the(p,vec3(-1.0,0,32.0),.08,.34,H2.y); }
+vec3 toG1(vec3 p){ return the(p,vec3(18.0,0,28.4),.14,.36,HG.y); }
+vec3 toG2(vec3 p){ return the(p,uDong==1?vec3(12.0,0,31.6):vec3(11.0,0,31.6),uDong==1?.10:-.10,.34,HT.y); }
 /* khung vòm có hộp thật: một tấm trong suốt song song với máy ảnh, chân chạm sàn. Tính bằng đơn vị của ảnh 1200 */
 const vec4 VOM=vec4(536,166,640,779.5); const float VZ=25.;
 const vec3 TA=vec3(-1.2,8.,0.),RO=TA+vec3(8.5,73.1,121.4);
@@ -135,7 +135,7 @@ void mat(float id,vec3 p,vec3 rd,inout vec3 n,out vec3 al,out float sp,out float
       if(gold){ float s=q.y*66.+q.x*18.; th=normalize(th+vec3(.05*cos(s),.24*cos(s),0.)+.26*(N(q*vec3(20.,34.,20.)).xyz-.5)); m=th; al=L(vec3(.63,.485,.265)); sp=.55; ro=.42; sc=L(vec3(.90,.72,.44)); }
       else { al*=mix(1.,.50,t.a); al*=mix(vec3(1),vec3(.42,.36,.30),t.r*.85); m=normalize(m+(n-n0)*.8); }
       m.xz=R(.30)*m.xz; n=normalize(m); } }
-  else if(id<2.5){ vec3 q=p; vec4 c=N(p*.55+11.),b=N(p*15.); al=L(vec3(.880,.800,.738)); float e=pow(nv,2.2); al*=.80+.26*c.x+.16*b.w; float k=(p.y-.54*(p.x<-17.4?LONG.y:SQ.y))/.04; al*=1.-.62*exp(-k*k); al=mix(al,min(al*1.38+.05,vec3(.93)),e); n=bump(n,p,13.,.16); sp=0.; }
+  else if(id<2.5){ vec3 q=p; vec4 c=N(p*.55+11.),b=N(p*15.); al=L(vec3(.880,.800,.738)); float e=pow(nv,2.2); al*=.80+.26*c.x+.16*b.w; float k=(p.y-.54*(p.x<-16.?LONG.y:SQ.y))/.04; al*=1.-.62*exp(-k*k); al=mix(al,min(al*1.38+.05,vec3(.93)),e); n=bump(n,p,13.,.16); sp=0.; }
   else if(id<4.5){ vec3 q=toRed(p); al=L(vec3(.70,.075,.115)); vec4 b=N(q*12.); al*=.95+.10*b.w; vec3 ln=n; ln.xz=R(.36)*ln.xz; n=bump(n,q,14.,.05); sp=.035+.5*pow(nv,5.); ro=.42;
     vec2 u=(q.xy-vec2(0,5.45))/1.95; if(ln.z>.8&&q.z>0.&&dot(u,u)<1.){ float e=length(u); al=min(L(textureLod(uStk,u*.5+.5,0.).rgb*vec3(1.03,1.02,.985)),vec3(.95)); if(e>.985) al*=.7; n=normalize(mix(n,p-p+vec3(sin(-.36+.72),0.,cos(.36)),.0)); sp=.05; ro=.25; } }
   else if(id<5.5){ al=L(vec3(.80,.10,.12)); n=bump(n,p,20.,.25); sp=.03; ro=.5; }

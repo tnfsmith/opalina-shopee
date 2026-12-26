@@ -48,6 +48,8 @@ final class Admin {
 		( new CatalogActions( $this->plugin ) )->register();
 		( new ContentActions( $this->plugin ) )->register();
 		( new DecorActions( $this->plugin ) )->register();
+		( new NeedActions( $this->plugin ) )->register();
+		( new StoreActions( $this->plugin ) )->register();
 		( new AdsActions( $this->plugin ) )->register();
 	}
 
@@ -109,6 +111,9 @@ final class Admin {
 		}
 		wp_enqueue_style( 'opl-shopee-admin', OPL_SHOPEE_URL . 'assets/admin.css', [], OPL_SHOPEE_VERSION );
 		wp_enqueue_script( 'opl-shopee-admin', OPL_SHOPEE_URL . 'assets/admin.js', [], OPL_SHOPEE_VERSION, true );
+		if ( isset( $_GET['page'] ) && self::SLUG . '-settings' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ chọn tệp giao diện.
+			wp_enqueue_style( 'opl-shopee-decor', OPL_SHOPEE_URL . 'assets/decor.css', [], OPL_SHOPEE_VERSION ); // Bảng các kho ảnh dùng chung kiểu với tab Trang trí.
+		}
 		if ( isset( $_GET['page'], $_GET['view'] ) && CatalogPage::SLUG === $_GET['page'] && 'decor' === $_GET['view'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ chọn tệp giao diện.
 			wp_enqueue_style( 'opl-shopee-decor', OPL_SHOPEE_URL . 'assets/decor.css', [], OPL_SHOPEE_VERSION );
 			wp_enqueue_script( 'opl-shopee-decor', OPL_SHOPEE_URL . 'assets/decor.js', [], OPL_SHOPEE_VERSION, true );
@@ -141,6 +146,9 @@ final class Admin {
 		}
 		if ( 0 === strpos( $type, 'job_' ) ) {
 			return Html::url( self::SLUG . '-sync' );
+		}
+		if ( 'updater' === $type ) {
+			return SettingsPage::tab_url( SettingsPage::SYSTEM );
 		}
 		return Html::url( MenuBadges::ALERTS[ $type ] ?? self::SLUG . '-sync' );
 	}

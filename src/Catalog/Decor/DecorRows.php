@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Catalog\ContentSync;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Catalog\PictureLook;
 use Opalina\ShopeeSync\Catalog\PictureLooks;
+use Opalina\ShopeeSync\Catalog\PictureMatch;
 use Opalina\ShopeeSync\Catalog\ShopLimits;
 use Opalina\ShopeeSync\Catalog\Text;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
@@ -46,6 +47,12 @@ final class DecorRows {
 	/** @var array<int,array<int,float|int>|null> Photo => PictureLook::white(). */
 	private $white = [];
 
+	/** @var array<int,array<string,mixed>> Photo => PictureLook::of(). */
+	private $looks = [];
+
+	/** @var PictureLooks */
+	private $seen;
+
 	/** @var array<int,string> Photo => Picture::fingerprint(). */
 	private $prints = [];
 
@@ -61,6 +68,22 @@ final class DecorRows {
 		$this->config   = new DecorConfig();
 		$this->frames   = new Frames( $this->config->own() );
 		$this->cuts     = new CutStore();
+		$this->seen     = new PictureLooks();
+	}
+
+	/**
+	 * The way a style is used when nobody chose anything else. A set in which every picture has a job is filled up with
+	 * views of the product itself; the other styles keep the pictures only Shopee has.
+	 *
+	 * @return array{trio:bool,frames:bool,old:bool,more:bool}
+	 */
+	public function usual( string $style ): array {
+		return [
+			'trio'   => true,
+			'frames' => true,
+			'old'    => ! $this->frames->nine( $style ),
+			'more'   => true,
+		];
 	}
 
 	/**
@@ -74,7 +97,7 @@ final class DecorRows {
 		foreach ( ( new ContentCompare( $this->shop_id ) )->states() as $id => $row ) {
 			$out[ $id ] = $this->row( $row );
 		}
-		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
+		$this->recall( $out );
 		return $out;
 	}
 
@@ -129,7 +152,7 @@ final class DecorRows {
 				]
 			);
 		}
-		$this->look( array_merge( [], ...array_column( $out, 'photos' ) ) );
+		$this->recall( $out );
 		return $out;
 	}
 
@@ -191,14 +214,105 @@ final class DecorRows {
 	 */
 	public function learn( array $rows, int $deadline ): bool {
 		$this->white = [];
-		return ( new PictureLooks() )->learn( [], array_values( array_unique( array_merge( [], ...array_column( $rows, 'photos' ) ) ) ), $deadline );
+		if ( ! $this->seen->learn( [], array_values( array_unique( array_merge( [], ...array_column( $rows, 'photos' ) ) ) ), $deadline ) ) {
+			return false;
+		}
+		$this->recall( $rows );
+		foreach ( $rows as $row ) {
+			foreach ( $this->couples( $row['photos'] ) as [ $a, $b ] ) {
+				if ( null === $this->seen->same( $this->looks[ $a ], $this->looks[ $b ] ) ) {
+					if ( time() >= $deadline ) {
+						return false;
+					}
+					$this->seen->same( $this->looks[ $a ], $this->looks[ $b ], true );
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Photos of one product to compare with each other.
+	 *
+	 * @param int[] $photos Photos.
+	 * @return array<int,array{0:int,1:int}> The earlier one first.
+	 */
+	private function couples( array $photos ): array {
+		$this->look( $photos );
+		$photos = array_values( array_filter( $photos, [ $this, 'looked' ] ) );
+		$out    = [];
+		foreach ( $photos as $i => $b ) {
+			foreach ( array_slice( $photos, 0, $i ) as $a ) {
+				$out[] = [ $a, $b ];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Read what is known of all these photos at once.
+	 *
+	 * @param array<int,array<string,mixed>> $rows Rows with photos.
+	 */
+	private function recall( array $rows ): void {
+		$this->look( array_merge( [], ...array_column( $rows, 'photos' ) ) );
+		$pairs = [];
+		foreach ( $rows as $row ) {
+			foreach ( $this->couples( $row['photos'] ) as [ $a, $b ] ) {
+				$pairs[] = [ $this->looks[ $a ], $this->looks[ $b ] ];
+			}
+		}
+		$this->seen->recall( $pairs );
+	}
+
+	private function looked( int $photo ): bool {
+		return ! empty( $this->looks[ $photo ] );
+	}
+
+	/**
+	 * Photos nearly the same as an earlier one: the same shot with other light. Not certain enough to leave them out.
+	 *
+	 * @param int[] $photos Photos of one product in order.
+	 * @return int[]
+	 */
+	public function alike( array $photos ): array {
+		$out = [];
+		foreach ( $this->couples( $photos ) as [ $a, $b ] ) {
+			$same = in_array( $a, $out, true ) ? null : $this->seen->same( $this->looks[ $a ], $this->looks[ $b ] );
+			if ( $same && $same['score'] >= PictureMatch::SURE ) {
+				$out[] = $b;
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * What every photo looks like, to compare a new one with.
+	 *
+	 * @param int[] $photos Photos.
+	 * @return array<int,array<string,mixed>> Photo => PictureLook::of(), those nobody has looked at yet are left out.
+	 */
+	public function looks( array $photos ): array {
+		$this->look( $photos );
+		return array_filter( array_intersect_key( $this->looks, array_flip( $photos ) ) );
+	}
+
+	/**
+	 * Which photo is this very file?
+	 *
+	 * @param string $print Picture::print_of().
+	 * @return int 0 = none of those that were looked at in rows().
+	 */
+	public function is_there( string $print ): int {
+		return '' === $print ? 0 : (int) array_search( $print, $this->prints, true );
 	}
 
 	/** @param int[] $photos Photos of the website. */
 	private function look( array $photos ): void {
 		$photos = array_diff( $photos, array_keys( $this->white ) );
-		$looks  = $photos ? ( new PictureLooks() )->woo( $photos ) : [];
+		$looks  = $photos ? $this->seen->woo( $photos ) : [];
 		foreach ( $photos as $id ) {
+			$this->looks[ $id ] = $looks[ $id ] ?? [];
 			$this->white[ $id ] = empty( $looks[ $id ] ) ? null : PictureLook::white( $looks[ $id ] );
 		}
 	}
@@ -429,7 +543,7 @@ final class DecorRows {
 	}
 
 	/**
-	 * The photos behind what a product of the website shows now.
+	 * The photos behind what a product of the website shows now, and those that were added for its pictures only.
 	 *
 	 * @param array<string,mixed> $product WooCatalog::content() with decor.
 	 * @return int[]
@@ -442,7 +556,7 @@ final class DecorRows {
 				$out = array_merge( $out, $made ? $made['sources'] : [ $id ] );
 			}
 		}
-		return array_values( array_filter( array_unique( $out ), 'wp_attachment_is_image' ) );
+		return array_values( array_filter( array_unique( array_merge( $out, PhotoNeeds::added( $product['id'] ) ) ), 'wp_attachment_is_image' ) );
 	}
 
 	/**
@@ -551,7 +665,7 @@ final class DecorRows {
 
 	/**
 	 * @param array<string,mixed>         $row    One of all().
-	 * @param array{trio:bool,frames:bool} $wish   DecorPlan::arrange().
+	 * @param array{trio:bool,frames:bool,old:bool,more?:bool} $wish   DecorPlan::arrange(); more = fill the set up, see nine().
 	 * @param int[]                       $photos Photos in order.
 	 * @return array<int,array<string,mixed>> deco (spec()) or id (a photo as it is). Finished designs with words come last, as they are.
 	 */
@@ -560,7 +674,7 @@ final class DecorRows {
 		$lead  = $this->lead( $style, $photos );
 		$kinds = $this->kinds( $style, $row['line'] );
 		$nine  = $this->frames->nine( $style );
-		foreach ( $nine ? $this->nine( $row, $style, $lead, $kinds, $max ) : [] as $spec ) {
+		foreach ( $nine ? $this->nine( $row, $style, $lead, $kinds, $max, ! empty( $wish['more'] ) ) : [] as $spec ) {
 			$out[] = [ 'deco' => $spec ];
 		}
 		foreach ( $nine ? [] : DecorPlan::arrange( $lead, $kinds, $wish, $max ) as $step ) {
@@ -585,10 +699,13 @@ final class DecorRows {
 	 * @param array<string,mixed>               $row    One of all().
 	 * @param int[]                             $photos lead().
 	 * @param array<string,array<string,mixed>> $kinds  kinds().
+	 * @param bool                              $more   Fill it up with other views of the product.
 	 * @return array<int,array<string,mixed>> spec() of every picture, in order.
 	 */
-	private function nine( array $row, string $style, array $photos, array $kinds, int $max ): array {
+	private function nine( array $row, string $style, array $photos, array $kinds, int $max, bool $more ): array {
 		$main                       = $row['products'][0];
+		$again                      = array_diff( $this->alike( $photos ), array_slice( $photos, 0, 1 ) );
+		$photos                     = array_values( array_merge( array_diff( $photos, $again ), $again ) ); // Hai ảnh gần như một thì ảnh sau đứng cuối.
 		$roles                      = $this->roles( $photos );
 		$this->facts[ $main['id'] ] = $this->facts[ $main['id'] ] ?? WooCatalog::facts( $main['id'] );
 		[ $facts, $options ]        = $this->facts[ $main['id'] ];
@@ -596,12 +713,31 @@ final class DecorRows {
 		$table = NineSet::table( $facts, $this->config->lines()[ $row['line'] ] ?? [] );
 		$close = $this->close( $row, $style, $photos );
 		$drop  = array_merge( $table ? [] : [ Frames::SPEC ], array_diff( [ Frames::SIZE, Frames::CHAIN ], NineSet::measures( $main['name'], $options ) ) );
-		$out   = [];
-		foreach ( NineSet::arrange( $photos, $roles, array_diff_key( $kinds, array_flip( $drop ) ), $close['photo'] ?? 0, $max ) as $step ) {
+		$kinds = array_diff_key( $kinds, array_flip( $drop ) );
+		$near  = $close ? [ $close['photo'] => $close['at'] ] : [];
+		$set   = NineSet::arrange( $photos, $roles, $kinds, $close['photo'] ?? 0, $max );
+		if ( $more && $set ) {
+			$near += $close ? $this->near( $row, $style, $photos ) : [];
+			$cover = $photos[0];
+			$set   = NineSet::fill(
+				$set,
+				$photos,
+				$roles,
+				$kinds,
+				[
+					'scene' => $this->cut( $style, $cover ) && ! CutStore::worded( $cover ) && ! $this->white( $cover ),
+					'close' => array_keys( $near ),
+					'again' => $again,
+				],
+				$max
+			);
+		}
+		$out = [];
+		foreach ( $set as $step ) {
 			$kind  = $step['kind'];
 			$photo = $step['sources'][0];
-			$words = Frames::SPEC === $kind ? $table : ( in_array( $kind, [ Frames::VIEW, Frames::CLOSE ], true ) ? NineSet::caption( $kind, $roles[ $photo ] ?? '', $main['name'], $row['name'] ) : [] );
-			$out[] = $this->spec( $style, $kind, $step['sources'], $close && Frames::CLOSE === $kind ? [ $photo => $close['at'] ] : $row['focus'], $row['line'], $row['name'], [], $words );
+			$words = Frames::SPEC === $kind ? $table : ( in_array( $kind, [ Frames::VIEW, Frames::CLOSE ], true ) ? NineSet::caption( $kind, $roles[ $photo ] ?? '', $main['name'], $row['name'], $photo !== ( $close['photo'] ?? 0 ) ) : [] );
+			$out[] = $this->spec( $style, $kind, $step['sources'], Frames::CLOSE === $kind ? [ $photo => $near[ $photo ] ] : $row['focus'], $row['line'], $row['name'], [], $words );
 		}
 		return $out;
 	}
@@ -619,6 +755,23 @@ final class DecorRows {
 		if ( DecorConfig::NO_CLOSE === $chosen['photo'] || in_array( $chosen['photo'], $photos, true ) ) {
 			return $chosen['photo'] > 0 ? $chosen : null;
 		}
+		$near  = $this->near( $row, $style, $photos );
+		$first = array_key_first( $near );
+		return null === $first ? null : [
+			'photo' => $first,
+			'at'    => $near[ $first ],
+		];
+	}
+
+	/**
+	 * Every photo with enough to see from nearby, the product alone first.
+	 *
+	 * @param array<string,mixed> $row    One of all().
+	 * @param int[]               $photos Photos that may be used.
+	 * @return array<int,array{0:float,1:float,2:float}> Photo => which part of it, DecorPlan::focus().
+	 */
+	private function near( array $row, string $style, array $photos ): array {
+		$out  = [];
 		$slot = $this->frames->kind( $style, Frames::CLOSE )['photos'][0] ?? null;
 		$pair = NineSet::EARRING === NineSet::type( $row['products'][0]['name'] );
 		foreach ( $slot ? [ PhotoRole::ITEM, PhotoRole::WORN ] : [] as $role ) {
@@ -631,14 +784,22 @@ final class DecorRows {
 				$at   = NineSet::zoom( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ), $known['spot'], $known['box'], $slot );
 				$at   = $at || $pair || ! $known['box'] ? $at : NineSet::zoom( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ), $known['spot'], null, $slot );
 				if ( $at ) {
-					return [
-						'photo' => $photo,
-						'at'    => $at,
-					];
+					$out[ $photo ] = $at;
 				}
 			}
 		}
-		return null;
+		return $out;
+	}
+
+	/**
+	 * The set there is material for in the photos of a product.
+	 *
+	 * @param array<string,mixed> $row  One of all().
+	 * @param bool                $more With other views of the same photos.
+	 * @return array<int,array<string,mixed>> spec() of every picture, in order.
+	 */
+	public function own( array $row, string $style, bool $more ): array {
+		return $row['use'] ? $this->nine( $row, $style, $this->lead( $style, $row['use'] ), $this->kinds( $style, $row['line'] ), 0, $more ) : [];
 	}
 
 	/**
@@ -650,10 +811,7 @@ final class DecorRows {
 	 */
 	public function set( array $row, string $style ): array {
 		$out  = [];
-		$wish = [
-			'trio'   => true,
-			'frames' => true,
-		];
+		$wish = $this->usual( $style );
 		foreach ( [ $row['use'], self::for_woo( $row ) ] as $photos ) {
 			foreach ( array_column( $this->entries( $row, $style, $wish, $photos, 0 ), 'deco' ) as $spec ) {
 				$out += [ SetStore::slot( $spec ) => $spec ];
@@ -670,7 +828,7 @@ final class DecorRows {
 	 * What both sides would show in this style.
 	 *
 	 * @param array<string,mixed>                   $row  One of all().
-	 * @param array{trio:bool,frames:bool,old:bool} $wish DecorPlan::arrange(); old = keep the pictures only Shopee has.
+	 * @param array{trio:bool,frames:bool,old:bool,more?:bool} $wish entries(); old = keep the pictures only Shopee has.
 	 * @return array{shopee:array<int,array<string,mixed>>,woo:array<int,array<string,mixed>>,same:array{shopee:bool,woo:bool},left:int,gone:int}
 	 *         Entries for SyncWriter: deco (spec()) for a picture to be made, image and url for one Shopee has, id for a file;
 	 *         same = nothing would change; left = photos and Shopee pictures there is no room for; gone = Shopee pictures left out by choice.
@@ -752,7 +910,7 @@ final class DecorRows {
 	 * What a change of this product would do.
 	 *
 	 * @param array<string,mixed>                                                     $row    One of every().
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice Style and how it is used, where to.
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more?:bool},to:string} $choice Style and how it is used, where to.
 	 * @return array{0:array<string,mixed>,1:array<string,mixed>,2:string} plan(), want(), and todo, done or skip = has to be looked at alone.
 	 */
 	public function outlook( array $row, array $choice ): array {

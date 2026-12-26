@@ -16,7 +16,9 @@ use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\Originals;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
+use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
 use Opalina\ShopeeSync\Canva\PhotoJob;
@@ -24,6 +26,7 @@ use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Stock\StockSync;
+use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -250,7 +253,7 @@ final class Scheduler {
 			if ( PhotoJob::waits() ) {
 				$this->enqueue( self::H_PHOTOS, 15 ); // Plugin vừa lên bản mới: không đợi tới lượt mỗi ngày.
 			}
-			if ( SetJob::waits() ) {
+			if ( SetJob::waits() || StoreFiles::moving() || Originals::waits( new R2Stores() ) ) {
 				$this->enqueue( self::H_SETS, 60 );
 			}
 			if ( $this->plugin->settings()->get( 'ads_sync' ) && $this->ads_history_waits() ) {
@@ -261,6 +264,19 @@ final class Scheduler {
 			$this->enqueue( self::H_PUSH, 15 );
 		}
 		$this->stock_after( '' );
+	}
+
+	/**
+	 * What belongs in the buckets of Cloudflare R2, one after the other: files that are moving, ready-made sets, originals.
+	 *
+	 * @throws SyncException When a bucket does not answer.
+	 */
+	private function fill_stores( Context $ctx, int $deadline ): bool {
+		$stores = new R2Stores();
+		$decor  = new DecorRows( $ctx->shop_id, $this->plugin->settings() );
+		return StoreFiles::move( $stores, $this->plugin->logger(), $deadline )
+			&& ( new SetJob( $decor ) )->run( $deadline )
+			&& ( ! Originals::waits( $stores ) || Originals::run( $stores, $decor->every(), $deadline ) );
 	}
 
 	/** What follows fresh ads numbers: changes to confirm, history, promotions, then the AI. One after the other. */
@@ -388,6 +404,8 @@ final class Scheduler {
 	private function dispatch( string $hook, int $deadline ): bool {
 		if ( self::H_MAINTENANCE === $hook ) {
 			$this->photos_later();
+			StoreFiles::check_old( new R2Stores(), $this->plugin->logger(), $deadline );
+			Originals::restart();
 			SetJob::restart(); // Mỗi ngày một lần: sản phẩm mới, ảnh vừa đổi cũng được cất vào kho.
 			$this->ensure_schedules();
 			return ( new Maintenance( $this->plugin->settings(), $this->plugin->logger() ) )->run();
@@ -445,7 +463,7 @@ final class Scheduler {
 					return false;
 				}
 				$this->pause = SetJob::REST;
-				return ( new SetJob( new DecorRows( $ctx->shop_id, $this->plugin->settings() ) ) )->run( $deadline );
+				return $this->fill_stores( $ctx, $deadline );
 			case self::H_PHOTOS:
 				if ( function_exists( 'set_time_limit' ) ) {
 					set_time_limit( 300 ); // AI nhìn ảnh có thể mất hơn một phút.
@@ -455,7 +473,8 @@ final class Scheduler {
 				$done        = $photos->run( $this->plugin->lock(), $deadline );
 				$this->pause = $photos->pause();
 				if ( $done ) {
-					if ( SetJob::restart() ) { // Ảnh mới, hoặc ảnh vừa biết là gì: ghép sẵn cho mọi mẫu trong kho.
+					Originals::restart();
+					if ( SetJob::restart() || Originals::waits( new R2Stores() ) ) { // Ảnh mới, hoặc ảnh vừa biết là gì: ghép sẵn cho mọi mẫu trong kho.
 						$this->enqueue( self::H_SETS, 60 );
 					}
 					StyleWatch::run( $decor, $this->plugin->logger() );

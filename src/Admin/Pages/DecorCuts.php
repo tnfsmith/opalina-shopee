@@ -120,7 +120,7 @@ final class DecorCuts {
 	 */
 	public function render( array $rows ): void {
 		if ( ! $this->decor->cuts->ready() ) {
-			echo '<div class="opl-card"><h2>Ảnh tách nền</h2><p>Ảnh tách nền được cất trong kho riêng trên Cloudflare R2. Nối kho ở <a href="' . esc_url( CatalogDecor::url( [ 'part' => 'sets' ] ) ) . '">Kho ảnh R2</a> trước.</p></div>';
+			echo '<div class="opl-card"><h2>Ảnh tách nền</h2><p>Ảnh tách nền được cất trong kho riêng trên Cloudflare R2. Nối kho ở <a href="' . esc_url( StoresSettings::url() ) . '">Shopee Sync → Cài đặt → Kho ảnh R2</a> trước.</p></div>';
 			return;
 		}
 		$groups = array_fill_keys( array_keys( self::GROUPS ), [] );

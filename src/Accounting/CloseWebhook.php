@@ -127,7 +127,7 @@ final class CloseWebhook {
 			];
 		}
 		if ( ! $info ) {
-			$this->log->warning( 'accounting', 'Chưa có khóa API bot nên không báo được cho n8n khi chốt sổ. Tạo khóa ở Cài đặt → API cho bot.' );
+			$this->log->warning( 'accounting', 'Chưa có khóa API bot nên không báo được cho n8n khi chốt sổ. Tạo khóa ở Shopee Sync → Cài đặt → tab API cho bot.' );
 			return [
 				'ok'      => false,
 				'code'    => 0,

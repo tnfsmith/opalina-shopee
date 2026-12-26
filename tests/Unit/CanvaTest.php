@@ -15,7 +15,8 @@ use Opalina\ShopeeSync\Canva\CanvaCutter;
 use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
-use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
+use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -44,6 +45,8 @@ final class CanvaTest extends TestCase {
 			public $prefix = 'wp_';
 			/** @var string */
 			public $options = 'wp_options';
+			/** @var string */
+			public $postmeta = 'wp_postmeta';
 			public function suppress_errors( $on ) {
 				return $on;
 			}
@@ -53,6 +56,9 @@ final class CanvaTest extends TestCase {
 			public function get_var( $sql ) {
 				return '1';
 			}
+			public function get_results( $sql ) {
+				return [];
+			}
 			public function query( $sql ) {
 				return 1;
 			}
@@ -61,7 +67,8 @@ final class CanvaTest extends TestCase {
 		$GLOBALS['opl_test_meta']  = [];
 		$GLOBALS['opl_test_files'] = [];
 		delete_option( CanvaConfig::OPTION );
-		delete_option( R2Config::OPTION );
+		delete_option( R2Stores::OPTION );
+		StoreFiles::recount();
 		delete_option( PhotoJob::OPTION );
 		$this->folder = sys_get_temp_dir() . '/opl-canva-' . getmypid();
 		@mkdir( $this->folder );
@@ -112,9 +119,8 @@ final class CanvaTest extends TestCase {
 	}
 
 	private function bucket(): CutStore {
-		$r2 = new R2Config();
-		$r2->save( 'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/kho-thu', str_repeat( 'a1', 16 ), str_repeat( 'b2', 32 ) );
-		$r2->check();
+		$r2 = new R2Stores();
+		$r2->check( $r2->save( '', 'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/kho-thu', str_repeat( 'a1', 16 ), str_repeat( 'b2', 32 ) ) );
 		$this->files = [];
 		return new CutStore();
 	}

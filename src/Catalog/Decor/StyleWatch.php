@@ -37,13 +37,6 @@ final class StyleWatch {
 		self::BUSY => [ 'Đang đổi', 'info', 'Đang được ghi ở nền.' ],
 	];
 
-	/** Cách dùng mẫu khi so: giống lựa chọn có sẵn ở trang Đổi ảnh sản phẩm. */
-	const WISH = [
-		'trio'   => true,
-		'frames' => true,
-		'old'    => true,
-	];
-
 	/**
 	 * @param array<int,array<string,mixed>>    $rows  DecorRows::every().
 	 * @param array{shopee:string,woo:string} $goals DecorConfig::goals().
@@ -79,7 +72,7 @@ final class StyleWatch {
 			[
 				'style' => $style,
 				'to'    => $side,
-				'wish'  => self::WISH,
+				'wish'  => $decor->usual( $style ), // Giống lựa chọn có sẵn ở trang Đổi ảnh sản phẩm.
 			]
 		);
 		$follows           = $style === $row['using'][ $side ];

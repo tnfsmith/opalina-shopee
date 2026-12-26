@@ -27,7 +27,7 @@ final class SyncWriter {
 		'/in_promotion|promotion_\w*lock|item_lock/i' => 'sản phẩm đang chạy khuyến mãi nên Shopee khóa phần này. Chờ hết chương trình hoặc gỡ sản phẩm khỏi chương trình rồi bấm Thử lại',
 		'/item_uneditable/i'                          => 'Shopee đang không cho sửa sản phẩm này (đang bị khóa hoặc chờ duyệt)',
 		'/image_unavailable/i'                        => 'Shopee báo một ảnh không dùng được nữa. Bấm So lại từ đầu',
-		'/(image|picture|description|desc)\w*[ _](num|count|length|len|limit|exceed|over|too)|too many (image|picture)|exceed\w* .*(image|description)/i' => 'Shopee báo quá nhiều ảnh hoặc mô tả quá dài. Hạ mức tối đa ở Shopee Sync → Cài đặt → Giới hạn đăng bài, rồi soạn lại',
+		'/(image|picture|description|desc)\w*[ _](num|count|length|len|limit|exceed|over|too)|too many (image|picture)|exceed\w* .*(image|description)/i' => 'Shopee báo quá nhiều ảnh hoặc mô tả quá dài. Hạ mức tối đa ở Shopee Sync → Cài đặt → tab Đồng bộ và giới hạn, rồi soạn lại',
 	];
 
 	/** Shopee có lúc trả bộ ảnh cũ ngay sau khi nhận bộ mới: chờ chừng này giây rồi đọc lại, tối đa ngần này lần. */

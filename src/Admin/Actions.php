@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Accounting\Exports;
 use Opalina\ShopeeSync\Accounting\Ledger;
 use Opalina\ShopeeSync\Accounting\Workbooks;
 use Opalina\ShopeeSync\Admin\Pages\ReportsPage;
+use Opalina\ShopeeSync\Admin\Pages\SettingsPage;
 use Opalina\ShopeeSync\Api\Environment;
 use Opalina\ShopeeSync\Auth\BotToken;
 use Opalina\ShopeeSync\Auth\CredentialStore;
@@ -125,7 +126,7 @@ final class Actions extends FormHandler {
 		$this->plugin->settings()->update( $values );
 		delete_transient( Scheduler::CHECK_TRANSIENT );
 		$this->plugin->scheduler()->ensure_schedules();
-		$this->back( 'success', 'Đã lưu cài đặt.', 'settings' );
+		$this->back_to( 'success', 'Đã lưu cài đặt.', SettingsPage::tab_url( SettingsPage::SYNC ) );
 	}
 
 	public function run_job(): void {
@@ -262,7 +263,7 @@ final class Actions extends FormHandler {
 		$this->guard( 'opl_shopee_purge' );
 		$confirm = isset( $_POST['confirm'] ) ? sanitize_text_field( wp_unslash( $_POST['confirm'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		if ( 'XOA' !== strtoupper( $confirm ) ) {
-			$this->back( 'error', 'Gõ XOA để xác nhận xóa dữ liệu.', 'settings' );
+			$this->back_to( 'error', 'Gõ XOA để xác nhận xóa dữ liệu.', SettingsPage::tab_url( SettingsPage::SYSTEM ) );
 		}
 		Schema::truncate_data();
 		StateStore::delete_all();
@@ -274,7 +275,7 @@ final class Actions extends FormHandler {
 		if ( $this->plugin->connected_shop() ) {
 			$this->plugin->scheduler()->on_connected();
 		}
-		$this->back( 'success', 'Đã xóa dữ liệu đã đồng bộ. Nếu shop còn kết nối, dữ liệu sẽ được đồng bộ lại từ đầu.', 'settings' );
+		$this->back_to( 'success', 'Đã xóa dữ liệu đã đồng bộ. Nếu shop còn kết nối, dữ liệu sẽ được đồng bộ lại từ đầu.', SettingsPage::tab_url( SettingsPage::SYSTEM ) );
 	}
 
 	public function clear_log(): void {
@@ -407,7 +408,7 @@ final class Actions extends FormHandler {
 			wp_die( esc_html( $e->getMessage() ) );
 		}
 		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải Excel ' . $filename . ( $with_buyer ? ' (kèm thông tin người mua)' : '' ) . '.' );
-		self::send_xlsx( $filename, $xlsx->build() );
+		Download::send( $xlsx->build(), $filename, Xlsx::MIME, 'attachment' );
 	}
 
 	/** Bảng giá sản phẩm Shopee (Excel): mức cơ bản, hoặc nâng cao khi đánh dấu ô tùy chọn. */
@@ -429,7 +430,7 @@ final class Actions extends FormHandler {
 		}
 		$filename = PriceList::filename( $full, $at );
 		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải ' . $filename . '.' );
-		self::send_xlsx( $filename, $xlsx->build() );
+		Download::send( $xlsx->build(), $filename, Xlsx::MIME, 'attachment' );
 	}
 
 	/**
@@ -444,20 +445,6 @@ final class Actions extends FormHandler {
 			$this->plugin->logger()->warning( 'export', 'Bảng giá không có tên ngành hàng: ' . $e->getMessage() );
 			return [];
 		}
-	}
-
-	/**
-	 * @return never
-	 */
-	private static function send_xlsx( string $filename, string $content ): void {
-		Download::clean_buffers();
-		nocache_headers();
-		header( 'Content-Type: ' . Xlsx::MIME );
-		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $filename ) . '"' );
-		header( 'Content-Length: ' . strlen( $content ) );
-		header( 'X-Content-Type-Options: nosniff' );
-		echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- nội dung file nhị phân.
-		exit;
 	}
 
 	/**
@@ -554,7 +541,7 @@ final class Actions extends FormHandler {
 			$this->back_to( 'error', $e->getMessage(), $back );
 		}
 		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' xuất cho kế toán lần #' . $export['no'] . ' (' . $export['from_date'] . ' → ' . $export['to_date'] . ')' . ( $with_buyer ? ', kèm thông tin người mua' : '' ) . '.' );
-		self::send_xlsx( Exports::filename( $export ), $content );
+		Download::send( $content, Exports::filename( $export ), Xlsx::MIME, 'attachment' );
 	}
 
 	/** Download an export again (same content, marked as a copy). */
@@ -578,7 +565,7 @@ final class Actions extends FormHandler {
 			wp_die( esc_html( $e->getMessage() ) );
 		}
 		$this->plugin->logger()->info( 'export', 'Người dùng #' . get_current_user_id() . ' tải lại file xuất cho kế toán lần #' . $export['no'] . ( $with_buyer ? ' (kèm thông tin người mua)' : '' ) . '.' );
-		self::send_xlsx( Exports::filename( $export ), $xlsx->build() );
+		Download::send( $xlsx->build(), Exports::filename( $export ), Xlsx::MIME, 'attachment' );
 	}
 
 	public static function export_file_url( int $id, bool $buyer = false ): string {
@@ -642,11 +629,11 @@ final class Actions extends FormHandler {
 		if ( 'revoke' === $op ) {
 			BotToken::revoke();
 			$this->plugin->logger()->warning( 'settings', 'Người dùng #' . get_current_user_id() . ' đã thu hồi khóa API của bot.' );
-			$this->back( 'success', 'Đã thu hồi khóa API. Bot dùng khóa cũ sẽ không truy cập được nữa.', 'settings' );
+			$this->back_to( 'success', 'Đã thu hồi khóa API. Bot dùng khóa cũ sẽ không truy cập được nữa.', SettingsPage::tab_url( SettingsPage::BOT ) );
 		}
 		$token = BotToken::create();
 		$this->plugin->logger()->warning( 'settings', 'Người dùng #' . get_current_user_id() . ' đã tạo khóa API mới cho bot.' );
-		$this->back( 'warning', 'Khóa API mới (chỉ hiện một lần, hãy lưu vào Secret của Cloudflare Worker ngay): ' . $token, 'settings' );
+		$this->back_to( 'warning', 'Khóa API mới (chỉ hiện một lần, hãy lưu vào Secret của Cloudflare Worker ngay): ' . $token, SettingsPage::tab_url( SettingsPage::BOT ) );
 	}
 
 	public function bot_settings(): void {
@@ -661,7 +648,7 @@ final class Actions extends FormHandler {
 		if ( $is_webhook ) {
 			$url = CloseWebhook::sanitize_url( $raw );
 			if ( '' !== $raw && '' === $url ) {
-				$this->back( 'error', 'Địa chỉ Webhook phải bắt đầu bằng https:// và không kèm tên đăng nhập, mật khẩu.', 'settings' );
+				$this->back_to( 'error', 'Địa chỉ Webhook phải bắt đầu bằng https:// và không kèm tên đăng nhập, mật khẩu.', SettingsPage::tab_url( SettingsPage::BOT ) );
 			}
 			$this->plugin->settings()->update(
 				[
@@ -671,18 +658,18 @@ final class Actions extends FormHandler {
 			);
 			if ( ! $test ) {
 				if ( '' === $url ) {
-					$this->back( $on_close ? 'warning' : 'success', $on_close ? 'Đã lưu, nhưng chưa có địa chỉ Webhook nên website không báo n8n khi chốt sổ.' : 'Đã lưu: không có địa chỉ Webhook, website không báo n8n.', 'settings' );
+					$this->back_to( $on_close ? 'warning' : 'success', $on_close ? 'Đã lưu, nhưng chưa có địa chỉ Webhook nên website không báo n8n khi chốt sổ.' : 'Đã lưu: không có địa chỉ Webhook, website không báo n8n.', SettingsPage::tab_url( SettingsPage::BOT ) );
 				}
-				$this->back( 'success', $on_close ? 'Đã lưu: báo n8n ngay khi chốt sổ.' : 'Đã lưu: không báo n8n khi chốt sổ. n8n gửi báo cáo theo lịch của nó.', 'settings' );
+				$this->back_to( 'success', $on_close ? 'Đã lưu: báo n8n ngay khi chốt sổ.' : 'Đã lưu: không báo n8n khi chốt sổ. n8n gửi báo cáo theo lịch của nó.', SettingsPage::tab_url( SettingsPage::BOT ) );
 			}
 			$result = ( new CloseWebhook( $this->plugin->settings(), $this->plugin->logger() ) )->test( $this->plugin->report_shop_id() );
 			if ( $result['ok'] ) {
-				$this->back( 'success', 'Đã lưu và gửi thử: n8n trả HTTP ' . $result['code'] . '.', 'settings' );
+				$this->back_to( 'success', 'Đã lưu và gửi thử: n8n trả HTTP ' . $result['code'] . '.', SettingsPage::tab_url( SettingsPage::BOT ) );
 			}
-			$this->back( 'error', 'Đã lưu, nhưng gửi thử không được: ' . $result['message'], 'settings' );
+			$this->back_to( 'error', 'Đã lưu, nhưng gửi thử không được: ' . $result['message'], SettingsPage::tab_url( SettingsPage::BOT ) );
 		}
 		$this->plugin->settings()->update( [ 'bot_include_buyer' => $buyer ] );
-		$this->back( 'success', 'Đã lưu cài đặt bot.', 'settings' );
+		$this->back_to( 'success', 'Đã lưu cài đặt bot.', SettingsPage::tab_url( SettingsPage::BOT ) );
 	}
 
 	/** Ask GitHub for a new version now, and let WordPress show it right away. */
@@ -693,14 +680,14 @@ final class Actions extends FormHandler {
 		$release = $updater->release();
 		if ( ! $release ) {
 			$status = GitHubUpdater::status();
-			$this->back( 'error', 'Không kiểm tra được bản mới. ' . ( $status ? $status['error'] : '' ), 'settings' );
+			$this->back_to( 'error', 'Không kiểm tra được bản mới. ' . ( $status ? $status['error'] : '' ), SettingsPage::tab_url( SettingsPage::SYSTEM ) );
 		}
 		wp_clean_plugins_cache( true );
 		wp_update_plugins();
 		if ( version_compare( $release['version'], OPL_SHOPEE_VERSION, '>' ) ) {
-			$this->back( 'success', 'Có bản mới ' . $release['version'] . '. Bấm "Cập nhật lên ' . $release['version'] . '" ở mục Cập nhật plugin để cài.', 'settings' );
+			$this->back_to( 'success', 'Có bản mới ' . $release['version'] . '. Bấm "Cập nhật lên ' . $release['version'] . '" ở mục Cập nhật plugin để cài.', SettingsPage::tab_url( SettingsPage::SYSTEM ) );
 		}
-		$this->back( 'success', 'Khóa GitHub dùng được. Website đang chạy bản mới nhất (' . OPL_SHOPEE_VERSION . ').', 'settings' );
+		$this->back_to( 'success', 'Khóa GitHub dùng được. Website đang chạy bản mới nhất (' . OPL_SHOPEE_VERSION . ').', SettingsPage::tab_url( SettingsPage::SYSTEM ) );
 	}
 
 	/** Switch the stock sync on or off, and the units kept back. */

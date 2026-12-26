@@ -30,7 +30,7 @@ use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
-use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Support\Download;
 use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -43,7 +43,7 @@ final class DecorActions extends FormHandler {
 	const CANVA_WAIT = 20;
 
 	public function register(): void {
-		foreach ( [ 'apply', 'goals', 'item', 'lines', 'frame', 'banner', 'picture', 'bucket', 'sets', 'cuts', 'canva', 'canva_back' ] as $action ) {
+		foreach ( [ 'apply', 'goals', 'item', 'lines', 'frame', 'banner', 'picture', 'sets', 'cuts', 'canva', 'canva_back' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_decor_' . $action, [ $this, $action ] );
 		}
 		foreach ( [ 'cut', 'read', 'canva_cut' ] as $action ) {
@@ -169,7 +169,7 @@ final class DecorActions extends FormHandler {
 	 * Queue one product.
 	 *
 	 * @param array<string,mixed>                                             $row    DecorRows row.
-	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool},to:string} $choice Style and how it is used.
+	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice Style and how it is used.
 	 * @param bool                                                            $alone  The owner looked at this very product.
 	 * @return string Why it was left out, '' = queued.
 	 */
@@ -342,7 +342,7 @@ final class DecorActions extends FormHandler {
 				$this->plugin->logger()->warning( 'catalog', 'Đã tải ảnh bìa nhưng chưa cất được vào kho R2: ' . $e->getMessage() );
 			}
 		}
-		$this->send( $bytes, 'opalina-' . $style . '-' . ( Frames::SHOP === $go ? 'bia-shop' : 'banner' ) . '.jpg', 'attachment' );
+		Download::send( $bytes, 'opalina-' . $style . '-' . ( Frames::SHOP === $go ? 'bia-shop' : 'banner' ) . '.jpg', 'image/jpeg', 'attachment' );
 	}
 
 	/**
@@ -366,7 +366,7 @@ final class DecorActions extends FormHandler {
 		} catch ( SyncException $e ) {
 			$this->back_to( 'error', 'Chưa làm được ảnh: ' . $e->getMessage(), DecorCovers::url( $id ) );
 		}
-		$this->send( $bytes, 'opalina-' . $id . '-' . $place['kind'] . '-' . $place['w'] . 'x' . $place['h'] . '.jpg', 'attachment' );
+		Download::send( $bytes, 'opalina-' . $id . '-' . $place['kind'] . '-' . $place['w'] . 'x' . $place['h'] . '.jpg', 'image/jpeg', 'attachment' );
 	}
 
 	/** One picture of a plan as it will really be sent. */
@@ -385,7 +385,7 @@ final class DecorActions extends FormHandler {
 		if ( '' === $bytes ) {
 			wp_die( 'Không còn ảnh này trong bản xem trước. Tải lại trang rồi thử lại.', 'Opalina Shopee Sync', [ 'response' => 404 ] );
 		}
-		$this->send( $bytes, 'opalina-' . $choice['style'] . '.jpg', 'inline' );
+		Download::send( $bytes, 'opalina-' . $choice['style'] . '.jpg', 'image/jpeg', 'inline' );
 	}
 
 	/** What was just changed makes other pictures: the bucket gets them a little later. */
@@ -393,30 +393,6 @@ final class DecorActions extends FormHandler {
 		if ( SetJob::restart() ) {
 			$this->plugin->scheduler()->enqueue( Scheduler::H_SETS, 5 * MINUTE_IN_SECONDS );
 		}
-	}
-
-	/** The connection to Cloudflare R2: save and try it, try it again, forget it. */
-	public function bucket(): void {
-		$post   = $this->request( 'bucket' );
-		$go     = self::text( $post, 'go' );
-		$back   = CatalogDecor::url( [ 'part' => 'sets' ] );
-		$config = new R2Config();
-		if ( 'forget' === $go ) {
-			R2Config::forget();
-			SetJob::restart( [] );
-			$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' xóa khóa Cloudflare R2.' );
-			$this->back_to( 'success', 'Đã xóa khóa khỏi website. Ảnh trong kho vẫn còn nguyên trên Cloudflare.', $back );
-		}
-		try {
-			if ( 'save' === $go && $config->save( self::text( $post, 'url' ), self::text( $post, 'key_id' ), self::text( $post, 'secret' ) ) ) {
-				SetStore::forget();
-			}
-			$config->check();
-		} catch ( SyncException $e ) {
-			$this->back_to( 'error', $e->getMessage(), $back );
-		}
-		$this->plugin->logger()->info( 'catalog', 'Đã nối với kho Cloudflare R2 "' . $config->bucket() . '".' );
-		$this->back_to( 'success', 'Đã nối với kho ' . $config->bucket() . ': ghi và đọc đều được.', $back );
 	}
 
 	/** Which styles wait ready-made in the bucket. */
@@ -635,20 +611,5 @@ final class DecorActions extends FormHandler {
 		}
 		$left = count( $photos ) - count( $done );
 		$this->back_to( 'success', 'Đã có trong Thư viện: ' . implode( ', ', $done ) . '.' . ( $left ? ' Còn ' . $left . ' ảnh, mỗi lần chép tối đa ' . CutStore::COPY_AT_ONCE . ' ảnh.' : '' ), $back );
-	}
-
-	/**
-	 * @return never
-	 */
-	private function send( string $bytes, string $name, string $how ): void {
-		/** Only for the tests, which cannot take a file. */
-		do_action( 'opl_shopee_decor_file', $bytes, $name );
-		nocache_headers();
-		header( 'Content-Type: image/jpeg' );
-		header( 'Content-Length: ' . strlen( $bytes ) );
-		header( 'X-Content-Type-Options: nosniff' );
-		header( 'Content-Disposition: ' . $how . '; filename="' . $name . '"' );
-		echo $bytes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ảnh JPG.
-		exit;
 	}
 }

@@ -166,7 +166,11 @@ final class Picture {
 	 * @return string '' = the file cannot be read.
 	 */
 	public static function fingerprint( int $attachment_id ): string {
-		$path = self::uploaded( $attachment_id );
+		return self::print_of( self::uploaded( $attachment_id ) );
+	}
+
+	/** The same of a file that is not in the media library yet. */
+	public static function print_of( string $path ): string {
 		$size = '' !== $path && is_readable( $path ) ? (int) filesize( $path ) : 0;
 		$out  = '';
 		foreach ( $size ? [ 0, intdiv( $size, 2 ), max( 0, $size - self::PIECE ) ] : [] as $at ) { // Đầu, giữa, cuối tệp: khỏi đọc cả trăm MB mỗi lần mở trang.

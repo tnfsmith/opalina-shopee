@@ -9,9 +9,10 @@
 namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
+use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
 use Opalina\ShopeeSync\Storage\AwsV4;
 use Opalina\ShopeeSync\Storage\R2;
-use Opalina\ShopeeSync\Storage\R2Config;
+use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Support\SyncException;
 use PHPUnit\Framework\TestCase;
 
@@ -47,11 +48,11 @@ final class R2Test extends TestCase {
 	}
 
 	public function test_only_a_bucket_at_cloudflare(): void {
-		$this->assertSame( self::URL, R2Config::address( ' ' . self::URL . '/ ' ) );
-		$this->assertSame( self::URL, R2Config::address( substr( self::URL, 8 ) ) );
-		$this->assertSame( str_replace( '.r2.', '.eu.r2.', self::URL ), R2Config::address( str_replace( '.r2.', '.eu.r2.', self::URL ) ) );
+		$this->assertSame( self::URL, R2Stores::address( ' ' . self::URL . '/ ' ) );
+		$this->assertSame( self::URL, R2Stores::address( substr( self::URL, 8 ) ) );
+		$this->assertSame( str_replace( '.r2.', '.eu.r2.', self::URL ), R2Stores::address( str_replace( '.r2.', '.eu.r2.', self::URL ) ) );
 		foreach ( [ '', 'opalina-trang-tri', dirname( self::URL ), str_replace( 'https', 'http', self::URL ), self::URL . '/anh', self::URL . '?a=1', str_replace( '.com', '.com.example.net', self::URL ), 'https://pub-0123456789abcdef0123456789abcdef.r2.dev/anh', "https://a@evil.example/\n" . self::URL ] as $bad ) {
-			$this->assertSame( '', R2Config::address( $bad ), $bad );
+			$this->assertSame( '', R2Stores::address( $bad ), $bad );
 		}
 	}
 
@@ -65,27 +66,166 @@ final class R2Test extends TestCase {
 		};
 		$id     = str_repeat( 'a1', 16 );
 		$secret = str_repeat( 'c3', 32 );
-		$config = new R2Config();
-		$this->assertTrue( $config->save( self::URL, $id, $secret ) );
-		$this->assertNull( ( new R2Config() )->client(), 'Chưa thử nối thì chưa dùng.' );
-		$config->check();
+		$stores = new R2Stores();
+		$kho    = $stores->save( '', self::URL, $id, $secret );
+		$this->assertNull( ( new R2Stores() )->client( $kho ), 'Chưa thử nối thì chưa dùng.' );
+		$stores->check( $kho );
 		$this->assertStringNotContainsString( $secret, (string) wp_json_encode( $GLOBALS['opl_test_options'] ) );
 		$this->assertStringNotContainsString( $id, (string) wp_json_encode( $GLOBALS['opl_test_options'] ) );
-		$saved = new R2Config();
-		$this->assertSame( [ 'opalina-trang-tri', 'a1a1' ], [ $saved->bucket(), $saved->tail() ] );
-		$r2 = $saved->client();
+		$saved = new R2Stores();
+		$one   = $saved->all()[ $kho ];
+		$this->assertSame( [ 'opalina-trang-tri', 'a1a1', true, false ], [ $one['name'], $one['tail'], $one['ok'], isset( $one['keys'] ) ] );
+		$r2 = $saved->client( $kho );
 		$this->assertInstanceOf( R2::class, $r2 );
 		$this->assertStringNotContainsString( $secret, $r2->link( 'a/b.jpg' ) );
-		$this->assertFalse( $saved->save( self::URL, '', '' ), 'Để trống thì giữ khóa cũ.' );
-		$this->assertTrue( $saved->save( self::URL . '-2', '', '' ), 'Kho khác.' );
-		foreach ( [ [ $id, '' ], [ '', $secret ], [ 'x', $secret ] ] as [ $one, $two ] ) {
+		$this->assertSame( $kho, $saved->save( $kho, self::URL . '-2', '', '', 'Kho chính' ), 'Kho đã có ảnh thì giữ địa chỉ; để trống thì giữ khóa cũ.' );
+		$this->assertSame( 'Kho chính', $saved->name( $kho ) );
+		foreach ( [ [ $id, '' ], [ '', $secret ], [ 'x', $secret ], [ '', '' ] ] as [ $key, $code ] ) {
 			try {
-				( new R2Config() )->save( self::URL, $one, $two );
+				( new R2Stores() )->save( '', self::URL . '-2', $key, $code );
 				$this->fail( 'Phải có đủ hai khóa.' );
 			} catch ( SyncException $e ) {
 				$this->assertStringContainsString( 'Secret Access Key', $e->getMessage() );
 			}
 		}
+		$GLOBALS['opl_test_request'] = static function (): array {
+			return [ 500, '' ];
+		};
+		try {
+			$saved->check( $kho );
+			$this->fail( 'Kho hỏng.' );
+		} catch ( SyncException $e ) {
+			$this->assertFalse( $saved->all()[ $kho ]['ok'] );
+			$this->assertNotNull( $saved->client( $kho ), 'Lỡ một lần thì ảnh cũ vẫn mở được.' );
+		}
+	}
+
+	public function test_the_one_bucket_of_before_becomes_the_first_of_the_list(): void {
+		$GLOBALS['opl_test_options'][ R2Stores::OPTION ] = [
+			'url'  => self::URL,
+			'keys' => 'x',
+			'ok'   => true,
+			'at'   => 1766000000,
+		];
+		$stores = new R2Stores();
+		$this->assertSame( [ md5( self::URL ) ], array_keys( $stores->all() ) );
+		$this->assertTrue( $stores->ready() );
+		$this->assertSame( md5( self::URL ), $stores->pick( [] ) );
+	}
+
+	/**
+	 * Three buckets a, b and c.
+	 *
+	 * @param array<string,array<string,mixed>> $more What is different.
+	 */
+	private static function three( string $mode, array $more = [] ): R2Stores {
+		$stores = [];
+		foreach ( [ 'a', 'b', 'c' ] as $id ) {
+			$stores[ $id ] = ( $more[ $id ] ?? [] ) + [
+				'url'   => self::URL . '-' . $id,
+				'ok'    => true,
+				'since' => 1,
+				'full'  => 1,
+			];
+		}
+		$GLOBALS['opl_test_options'][ R2Stores::OPTION ] = [
+			'mode'   => $mode,
+			'stores' => $stores,
+		];
+		return new R2Stores();
+	}
+
+	public function test_where_a_new_file_goes(): void {
+		$full = R2Stores::GB;
+		$one  = self::three( R2Stores::ONE );
+		$this->assertSame( 'a', $one->pick( [ 'a' => $full - 1 ] ) );
+		$this->assertSame( 'b', $one->pick( [ 'a' => $full ] ), 'Kho chính đầy thì sang kho kế tiếp.' );
+		$this->assertSame( 'c', self::three( R2Stores::ONE, [ 'a' => [ 'off' => true ], 'b' => [ 'ok' => false ] ] )->pick( [] ), 'Bỏ qua kho tạm dừng và kho không nối được.' );
+
+		$turn = self::three( R2Stores::TURN );
+		$this->assertSame( 'b', $turn->pick( [ 'a' => 50, 'b' => 10, 'c' => 10 ] ), 'Kho đang chứa ít nhất.' );
+		$this->assertSame( 'a', $turn->pick( [ 'a' => 50, 'b' => 10, 'c' => 10 ], 'a' ), 'Ảnh của một sản phẩm nằm chung một kho.' );
+		$this->assertSame( 'b', $turn->pick( [ 'a' => $full, 'b' => 10, 'c' => 20 ], 'a' ) );
+
+		$time = self::three( R2Stores::TIME, [ 'b' => [ 'from' => '2027-01-01' ], 'c' => [ 'from' => '2027-07-01' ] ] );
+		$this->assertSame( [ 'a', 'b', 'b', 'c' ], [ $time->pick( [], '', '2026-12-31' ), $time->pick( [], '', '2027-01-01' ), $time->pick( [], '', '2027-06-30' ), $time->pick( [], '', '2028-01-01' ) ] );
+		$this->assertSame( 'b', $time->pick( [ 'c' => $full ], '', '2028-01-01' ), 'Đợt mới đầy thì về đợt trước.' );
+		$this->assertSame( 'c', $time->pick( [ 'a' => $full, 'b' => $full ], '', '2026-12-31' ), 'Thà dùng sớm còn hơn không cất được.' );
+
+		$this->expectException( SyncException::class );
+		$one->pick( [ 'a' => $full, 'b' => $full, 'c' => $full ] );
+	}
+
+	public function test_the_rules_have_to_make_sense(): void {
+		$rule = static function ( string $from = '', bool $off = false ): array {
+			return [
+				'from' => $from,
+				'full' => 9,
+				'off'  => $off,
+			];
+		};
+		foreach ( [
+			'ít nhất một kho'   => [ R2Stores::ONE, [ 'a' => $rule( '', true ), 'b' => $rule( '', true ), 'c' => $rule( '', true ) ] ],
+			'ghi ngày bắt đầu'  => [ R2Stores::TIME, [ 'a' => $rule( '31/12/2026' ) ] ],
+			'cùng ngày bắt đầu' => [ R2Stores::TIME, [ 'a' => $rule( '2027-01-01' ), 'b' => $rule( '2027-01-01' ) ] ],
+		] as $why => [ $mode, $rules ] ) {
+			try {
+				self::three( R2Stores::ONE )->rule( $mode, $rules, false );
+				$this->fail( $why );
+			} catch ( SyncException $e ) {
+				$this->assertStringContainsString( $why, $e->getMessage() );
+				$this->assertSame( R2Stores::ONE, ( new R2Stores() )->mode(), 'Sai thì không lưu gì.' );
+			}
+		}
+		self::three( R2Stores::ONE )->rule( R2Stores::TIME, [ 'b' => $rule( '2027-01-01' ) ], true );
+		$saved = new R2Stores();
+		$this->assertSame( [ R2Stores::TIME, true, '2027-01-01', 9 ], [ $saved->mode(), $saved->originals(), $saved->all()['b']['from'], $saved->all()['b']['full'] ] );
+		$saved->lead( 'c' );
+		$this->assertSame( [ 'c', 'a', 'b' ], array_keys( ( new R2Stores() )->all() ) );
+	}
+
+	public function test_what_a_bucket_says_it_has(): void {
+		$asked                       = [];
+		$hash                        = md5( 'x' );
+		$GLOBALS['opl_test_request'] = static function ( string $url ) use ( &$asked, $hash ): array {
+			$asked[] = $url;
+			return [ 200, '<R><IsTruncated>' . ( 1 === count( $asked ) ? 'true' : 'false' ) . '</IsTruncated><Contents><Key>a &amp; b/' . count( $asked ) . '.jpg</Key><Size>7</Size><ETag>&quot;' . $hash . '&quot;</ETag></Contents></R>' ];
+		};
+		$r2  = new R2( self::URL, 'id', 'secret' );
+		$one = $r2->files();
+		$this->assertSame( [ 'a & b/1.jpg' => [ 'bytes' => 7, 'hash' => $hash ] ], $one['files'] );
+		$this->assertSame( '', $r2->files( $one['next'] )['next'] );
+		$this->assertSame( self::URL . '?list-type=2&max-keys=1000&start-after=a%20%26%20b%2F1.jpg', $asked[1] );
+	}
+
+	public function test_an_audit_finds_what_is_lost_and_what_is_old(): void {
+		$file    = static function ( int $bytes, string $hash ): array {
+			return [
+				'bytes' => $bytes,
+				'hash'  => $hash,
+			];
+		};
+		$records = [
+			[ 'id' => 1, 'files' => [ 'a.jpg' => $file( 7, 'x' ) ] ],
+			[ 'id' => 2, 'files' => [ 'b.jpg' => $file( 7, 'x' ), 'nho/b.jpg' => $file( 0, '' ) ] ],
+			[ 'id' => 3, 'files' => [ 'c.jpg' => $file( 7, 'x' ) ] ],
+			[ 'id' => 4, 'files' => [ 'd.jpg' => $file( 7, 'x' ) ] ],
+			[ 'id' => 5, 'files' => [ 'e.jpg' => $file( 0, '' ) ] ],
+		];
+		$found   = StoreFiles::compare(
+			$records,
+			[
+				'a.jpg'     => $file( 7, 'x' ),
+				'b.jpg'     => $file( 7, 'x' ),
+				'c.jpg'     => $file( 8, 'x' ),
+				'd.jpg'     => $file( 7, 'y' ),
+				'e.jpg'     => $file( 9, 'z' ),
+				'cu.jpg'    => $file( 1, 'q' ),
+				R2::PROBE   => $file( 1, 'q' ),
+			]
+		);
+		$this->assertSame( [ 2, 3, 4 ], array_column( $found['lost'], 'id' ), 'Thiếu bản nhỏ, khác cỡ, khác nội dung.' );
+		$this->assertSame( [ 'cu.jpg' ], $found['extra'] );
 	}
 
 	public function test_errors_say_what_to_do_and_never_repeat_the_answer(): void {

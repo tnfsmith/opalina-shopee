@@ -196,6 +196,28 @@ final class DecorConfig {
 	}
 
 	/**
+	 * A photo was added to a product: use it, also when the owner chose the photos one by one before.
+	 *
+	 * @param bool $close It is the picture from nearby, as it was taken.
+	 */
+	public static function join( int $product_id, int $photo, bool $close ): void {
+		$saved = self::product( $product_id );
+		if ( $saved['photos'] ) {
+			$saved['photos'] = array_values( array_unique( array_merge( $saved['photos'], [ $photo ] ) ) );
+		}
+		if ( $close ) {
+			$saved['close'] = [
+				'photo' => $photo,
+				'at'    => DecorPlan::FOCUS,
+			];
+		}
+		if ( ! $saved['close']['photo'] ) {
+			unset( $saved['close'] );
+		}
+		update_post_meta( $product_id, self::META, $saved );
+	}
+
+	/**
 	 * @param int[] $photos  Ticked photos in order.
 	 * @param mixed $focus   Form: photo => three numbers.
 	 * @param int[] $allowed Photos this product can use.
