@@ -150,7 +150,7 @@ final class Redrawn {
 		usort(
 			$out,
 			static function ( array $a, array $b ): int {
-				return $b['at'] <=> $a['at'];
+				return [ $b['at'], $a['kind'] ] <=> [ $a['at'], $b['kind'] ];
 			}
 		);
 		return $out;

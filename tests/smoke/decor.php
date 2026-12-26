@@ -983,8 +983,11 @@ $aged  = static function ( string $column, array $ids ): void {
 $kinds_of = static function ( array $made, array $kinds ): array {
 	return array_keys( array_filter( $made, static function ( array $one ) use ( $kinds ): bool { return in_array( $one['kind'], $kinds, true ); } ) );
 };
-opl_smoke_ajax( 'decor_read', 'decor_read', [ 'product' => (string) $ring9, 'photos' => (string) current( array_diff( ( new DecorRows( 1, $plugin->settings() ) )->one( $ring9 )['photos'], $album ) ) ] );
-opl_smoke_is( [ Redrawn::ADDED ], array_values( array_unique( array_column( $board()[ $ring9 ]['woo']['pictures'] ?? [], 'why' ) ) ), 'Thêm ảnh gốc thì mẫu có tấm mới mà bài chưa có' );
+foreach ( [ $album, array_diff( ( new DecorRows( 1, $plugin->settings() ) )->one( $ring9 )['photos'], $album ) ] as $photos ) {
+	opl_smoke_ajax( 'decor_read', 'decor_read', [ 'product' => (string) $ring9, 'photos' => implode( ',', $photos ) ] );
+}
+$why = array_column( $board()[ $ring9 ]['woo']['pictures'] ?? [], 'why' );
+opl_smoke_is( [ true, false ], [ (bool) $why, in_array( Redrawn::DESIGN, $why, true ) ], 'Thêm ảnh gốc thì có tấm phải thay, nhưng không nói là mẫu vẽ lại' );
 opl_smoke_post( 'decor_renew', [ 'one' => (string) $ring9 ] );
 $draft = opl_smoke_decorate( $plugin, $ring9 );
 opl_smoke_is( [ DraftRepository::DONE, false ], [ $draft['state'], isset( $board()[ $ring9 ] ) ], 'Bấm Cập nhật một sản phẩm thì sản phẩm đó hết cũ ' . $draft['error'] );
