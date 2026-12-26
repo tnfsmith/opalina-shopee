@@ -416,7 +416,7 @@ as_unschedule_all_actions( Scheduler::H_SETS );
 do_action( Scheduler::H_SETS );
 opl_smoke_is( [ $kept, [] ], [ $fake->bucket, $fake->writes ], 'Đổi cách chia thì ảnh cũ nằm yên, không ghi gì lên Shopee' );
 $state = Originals::state();
-opl_smoke_is( [ true, true ], [ $state['done'] && $state['kept'] > 0, count( preg_grep( '~^ban-goc/\d+-[a-z0-9-]+/\d+-[a-z0-9-]+\.(?:jpg|png)$~', array_keys( $fake->second ) ) ) === $state['kept'] ], 'Bản gốc vào kho đang tới đợt: ' . wp_json_encode( $state ) );
+opl_smoke_is( [ true, true ], [ $state['done'] && $state['kept'] > 0, count( preg_grep( '~^ban-goc/\d+-[a-z0-9-]+/\d+-[a-z0-9-]+\.(?:jpg|png|mp4)$~', array_keys( $fake->second ) ) ) === $state['kept'] ], 'Bản gốc vào kho đang tới đợt: ' . wp_json_encode( $state ) );
 opl_smoke_has( 'Kho năm sau', opl_smoke_page( $setup, $tab ), 'Trang liệt kê các kho' );
 opl_smoke_post( 'store_do', [ 'go' => 'move', 'store' => $kho, 'to' => $hai ] );
 opl_smoke_has( 'Đang chép ảnh sang Kho năm sau', opl_smoke_notice(), 'Bắt đầu chuyển kho' );
@@ -691,7 +691,7 @@ foreach ( $ours as $photo ) {
 opl_smoke_is( 5, count( preg_grep( '~^website/' . $solo_id . '-[a-z0-9-]+/dem/~', $folder ) ), 'Sản phẩm chưa có bài Shopee cũng có đủ bộ: đại diện, ghép ba góc, ba khung mỏng' );
 $html = opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'sets' ] );
 opl_smoke_has( 'dùng riêng cho website', $html, 'Bảng kho ghi rõ bộ nào của website' );
-opl_smoke_is( 0, preg_match( '~opl-badge--(?:warn|muted)">\d+/\d+ ảnh~', $html ), 'Mọi ô trong bảng đều đủ' );
+opl_smoke_is( 0, preg_match( '~style=(?:dem|tach)[^>]*><span class="opl-badge opl-badge--(?:warn|muted)">\d+/\d+ ảnh~', $html ), 'Mọi ô của hai mẫu đã chọn đều đủ' );
 opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'sets', 'item' => (string) $solo_id, 'style' => 'tach' ] );
 
 /* Ảnh đã là một tấm thiết kế có chữ, giá: không lồng khung, không làm ảnh đại diện. */
