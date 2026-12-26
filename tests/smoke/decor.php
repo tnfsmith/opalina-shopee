@@ -1258,12 +1258,60 @@ opl_smoke_is( [ [ DraftRepository::DONE, '', [ 'shopee_images', 'woo_images' ] ]
 opl_smoke_is( [ 'vong cover', 'vong cover' ], [ opl_smoke_styles( $fake, 2041 )[0], opl_smoke_styles( $fake, 2042 )[0] ], 'Hai bài đều có ảnh đại diện mới' );
 wp_delete_post( $one, true );
 
+/* Bài Shopee chỉ bán mặt dây, website bán kèm dây: tấm độ dài dây chỉ có trên website. Bỏ dấu một ảnh thì hai bên thôi dùng. */
+
+$pendant = opl_smoke_pair( $fake, 2051, 'Mặt Dây 3 Cánh Hoa Garnet 4 Li – Bạc S925', 'Mặt dây bạc S925 đính đá Garnet thiên nhiên.', [ 'mat1.png', 'mat2.png', 'mat3.png' ], [ 'mat1.png' ] );
+$simple  = wc_get_product( $pendant );
+$simple->set_sku( '' );
+$simple->save();
+$sizes = new WC_Product_Attribute();
+$sizes->set_name( 'Phân loại' );
+$sizes->set_options( [ 'Mặt dây', 'Combo (Mặt + Dây 42cm)', 'Combo (Mặt + Dây 45cm)' ] );
+$sizes->set_variation( true );
+$parent = new WC_Product_Variable( $pendant );
+$parent->set_attributes( [ $sizes ] );
+$parent->save();
+$only = new WC_Product_Variation();
+$only->set_props( [ 'parent_id' => $pendant, 'sku' => 'DECO-2051', 'regular_price' => '500000', 'attributes' => [ 'phan-loai' => 'Mặt dây' ] ] );
+$only->save();
+( new ProductSync( $plugin->context() ) )->process( [ 2051 ] );
+do_action( Scheduler::H_CATALOG );
+$both = static function ( string $style = 'chin' ) use ( $plugin ): array {
+	$rows = new DecorRows( 1, $plugin->settings() );
+	$row  = $rows->one( 2051 );
+	$plan = $rows->plan( $row, $style, $rows->usual( $style ) );
+	$out  = [ 'same' => $plan['same']['woo'] ];
+	foreach ( [ 'shopee', 'woo' ] as $side ) {
+		$specs        = array_column( $plan[ $side ], 'deco' );
+		$out[ $side ] = [ array_column( $specs, 'kind' ), array_values( array_unique( array_merge( [], array_column( $plan[ $side ], 'id' ), ...array_column( $specs, 'sources' ) ) ) ) ];
+	}
+	return $out + [ 'all' => array_unique( array_column( $rows->set( $row, $style ), 'kind' ) ) ];
+};
+$pictures = opl_smoke_gallery( $pendant );
+$now      = $both();
+opl_smoke_is( [ false, true, true ], [ in_array( 'chain', $now['shopee'][0], true ), in_array( 'chain', $now['woo'][0], true ), in_array( 'chain', $now['all'], true ) ], 'Bài chỉ bán mặt dây không có tấm độ dài dây, website vẫn có' );
+opl_smoke_is( [ [], [] ], [ array_diff( $pictures, $now['shopee'][1] ), array_diff( $pictures, $now['woo'][1] ) ], 'Chưa bỏ ảnh nào thì cả hai bên dùng đủ ảnh gốc' );
+$form = [ 'item' => '2051', 'to' => 'both', 'line' => '', 'name' => '', 'go' => 'save' ] + $chin;
+opl_smoke_post( 'decor_item', [ 'on' => array_map( 'strval', array_slice( $pictures, 0, 2 ) ) ] + $form );
+$now = $both();
+opl_smoke_is( [ false, false ], [ in_array( $pictures[2], $now['shopee'][1], true ), in_array( $pictures[2], $now['woo'][1], true ) ], 'Bỏ dấu một ảnh thì cả Shopee và website thôi dùng' );
+opl_smoke_has( 'Không dùng</span><span class="opl-pic__role is-id">#' . $pictures[2] . '<', opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2051' ] + [ 'to' => 'both' ] + $chin ), 'Ảnh đã bỏ vẫn hiện ở trang Chỉnh ảnh để đánh dấu lại' );
+opl_smoke_is( [ true, $pictures ], [ $both( Frames::PLAIN )['same'], opl_smoke_gallery( $pendant ) ], 'Mẫu ảnh gốc không đòi gỡ ảnh khỏi website' );
+opl_smoke_post( 'decor_apply', [ 'to' => 'woo', 'go' => 'rows', 'rows' => [ '2051' ] ] + $chin );
+$draft = opl_smoke_decorate( $plugin, 2051 );
+$used  = array_merge( [], ...array_column( DecorStore::made( [], opl_smoke_gallery( $pendant ) )[1], 'sources' ) );
+opl_smoke_is( [ DraftRepository::DONE, false, true ], [ $draft['state'], in_array( $pictures[2], $used, true ), $both()['same'] ], 'Đổi ảnh xong website không có ảnh đã bỏ, không báo phải đổi lại ' . $draft['error'] );
+opl_smoke_is( $pictures, $both( Frames::PLAIN )['woo'][1], 'Quay về ảnh gốc thì đủ ảnh ban đầu, kể cả ảnh đã bỏ' );
+opl_smoke_post( 'decor_item', [ 'on' => array_map( 'strval', $pictures ) ] + $form );
+opl_smoke_is( true, in_array( $pictures[2], $both()['woo'][1], true ), 'Đánh dấu lại thì dùng lại được' );
+wp_delete_post( $pendant, true );
+
 /* Cài đặt: khai báo mức của hai loại shop. */
 
 $saved = $plugin->settings()->all();
 opl_smoke_is( [ 'mall', 9, 5000, 9, 3000 ], [ $saved['shop_kind'], $saved['mall_images'], $saved['mall_description'], $saved['normal_images'], $saved['normal_description'] ], 'Mức tối đa khai báo sẵn' );
 
-foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042 ] as $id ) {
+foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042, 2051 ] as $id ) {
 	unset( $fake->items[ $id ] );
 }
 

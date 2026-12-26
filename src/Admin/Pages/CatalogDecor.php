@@ -858,7 +858,7 @@ final class CatalogDecor {
 	 */
 	private function photos( array $row, bool $nine ): void {
 		$list = array_merge( $row['use'], array_diff( $row['photos'], $row['use'] ) );
-		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>' . ( $nine ? 'Ảnh tách nền đầu tiên là ảnh đại diện. Mỗi ảnh cho thấy gì thì chọn đúng ở ô bên dưới ảnh: bộ ảnh xếp theo đó.' : 'Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép.' ) . ' Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay. Mã <strong>#</strong> trên mỗi ảnh là mã trong Thư viện, trùng với mã ở mục Cận cảnh.' . ( $row['twins'] ? ' Website có ' . count( $row['twins'] ) . ' tệp trùng với ảnh khác của sản phẩm nên không bày lại ở đây.' : '' ) . '</p>';
+		echo '<div class="opl-card"><h2>Ảnh gốc: chọn, xếp thứ tự, canh giữa</h2><p>' . ( $nine ? 'Ảnh tách nền đầu tiên là ảnh đại diện. Mỗi ảnh cho thấy gì thì chọn đúng ở ô bên dưới ảnh: bộ ảnh xếp theo đó.' : 'Tấm đầu tiên là ảnh đại diện, ba tấm đầu vào ảnh ghép.' ) . ' Kéo thanh trượt để món trang sức nằm giữa khung; hình xem trước đổi theo ngay. Mã <strong>#</strong> trên mỗi ảnh là mã trong Thư viện, trùng với mã ở mục Cận cảnh.' . ( count( $row['products'] ) < 2 ? ' Bỏ dấu <strong>Dùng ảnh này</strong> thì cả Shopee và website thôi dùng ảnh đó; tệp vẫn ở trong Thư viện, đánh dấu lại lúc nào cũng được.' : '' ) . ( $row['twins'] ? ' Website có ' . count( $row['twins'] ) . ' tệp trùng với ảnh khác của sản phẩm nên không bày lại ở đây.' : '' ) . '</p>';
 		echo '<ol class="opl-pics" data-opl-pics="' . (int) max( $row['max'], count( $list ) ) . '">';
 		foreach ( $list as $i => $id ) {
 			$on    = in_array( $id, $row['use'], true );

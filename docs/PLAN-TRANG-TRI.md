@@ -1,6 +1,6 @@
 # Kế hoạch: trang trí ảnh sản phẩm và gian hàng
 
-Cập nhật: 2026-12-26 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (PR #65, ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đã phát hành, website đã chạy · 0.39.1 (PR #67, mỗi sản phẩm website một dòng, mục 19) đã phát hành, website đã chạy · 0.40.0 (PR #69, nhiều kho R2, Bổ sung ảnh, ảnh bìa kiểu phẳng, ảnh gói quà xếp lại, mục 20) đã phát hành, website đã chạy · 0.40.1 (PR #70, ảnh gói quà có GRA, mã `#ID`, nhãn màu bộ Sương Sớm, mục 20) đã phát hành, website đã chạy · 0.41.0 (PR #71, Cập nhật mẫu, giấy kiểm định theo dòng hàng, mục 21) đã phát hành, website đã chạy · 0.41.1 (PR #72, phí phiếu DOJILAB, danh sách đúng ngay sau khi đổi ảnh, mục 21) chủ shop đã duyệt phát hành · đã đổi thử một sản phẩm thật (T10)
+Cập nhật: 2026-12-26 · Bản: 0.31.0 (PR #52) đã phát hành · 0.32.0 (PR #53, kho ảnh R2, mục 12) đã phát hành, website đang chạy, kho thật đã nối · 0.33.0 (PR #54, ảnh nét nhất dưới 2 MB, mục 13) đã phát hành · 0.34.0 (PR #55, mẫu Nền Trắng, mục 14) đã phát hành, website đã chạy · 0.35.0 (PR #56, ảnh tách nền trên R2, mẫu Nền Trắng Tách Nền, mục 15) đã phát hành, website đã chạy · 0.35.1 (PR #57), 0.35.2 (PR #58, ảnh trùng, mục 15) đã phát hành, website đã chạy · 0.35.3 (PR #59, tìm lại tệp gốc, mục 13) đã phát hành, website đã chạy · 0.35.4 (PR #60, ảnh có chữ hoặc khung sẵn, mục 15) đã phát hành, website đã chạy, kho đủ sáu mẫu · 0.35.5 (PR #61, mỗi ảnh tách nền hiện một lần, mục 15) đã phát hành, website đã chạy · 0.36.0 (PR #62, Bộ 9 Ảnh, AI xem ảnh, Canva Pro, mục 16) đã phát hành, website đã chạy · 0.37.0 (PR #63, ảnh gói quà mới, mức dùng Canva, mục 17) đã phát hành, website đã chạy · 0.38.0 (cận cảnh trọn món, GRA theo dòng hàng, Theo dõi mẫu, ảnh bìa 3D, PR #64, mục 18) đã phát hành, website đã chạy · 0.39.0 (PR #65, ảnh bìa đúng khung Shopee, AI tự xem ảnh sau khi lên bản mới, mục 19) đã phát hành, website đã chạy · 0.39.1 (PR #67, mỗi sản phẩm website một dòng, mục 19) đã phát hành, website đã chạy · 0.40.0 (PR #69, nhiều kho R2, Bổ sung ảnh, ảnh bìa kiểu phẳng, ảnh gói quà xếp lại, mục 20) đã phát hành, website đã chạy · 0.40.1 (PR #70, ảnh gói quà có GRA, mã `#ID`, nhãn màu bộ Sương Sớm, mục 20) đã phát hành, website đã chạy · 0.41.0 (PR #71, Cập nhật mẫu, giấy kiểm định theo dòng hàng, mục 21) đã phát hành, website đã chạy · 0.41.1 (PR #72, phí phiếu DOJILAB, danh sách đúng ngay sau khi đổi ảnh, mục 21) đã phát hành, website đã chạy · 0.41.2 (bài Shopee chỉ bán mặt dây không có tấm độ dài dây, mục 21) chờ phát hành · đã đổi thử một sản phẩm thật (T10)
 
 Luật chung cho mọi agent: [`../AGENTS.md`](../AGENTS.md). Cách dùng: [`SETUP.md`](SETUP.md) mục 17.6. Nguồn thiết kế: [`trang-tri/`](trang-tri/README.md).
 
@@ -209,8 +209,11 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T50 | Cập nhật ảnh các bài đã dùng Bộ 9 Ảnh sang bản vẽ mới | Claude Code, chủ shop duyệt | ✅ 2026-12-26 16:15 | Sáu sản phẩm, đủ và đúng tấm trên hai sàn, giá không đổi |
 | T51 | Đổi bài Shopee mặt dây Garnet 47813341874 sang Bộ 9 Ảnh, gỡ áp phích ghi nhầm Moissanite | Claude Code, chủ shop duyệt | ✅ 2026-12-26 16:38 | Xem chín tấm trên Kênh Người Bán |
 | T52 | Ghi phí phiếu DOJILAB vào ảnh; cất đúng bản vừa đọc sau khi ghi (0.41.1, nhánh `feat/0.41.1-phi-doji`) | Claude Code | ✅ PR #72 | `NineSetTest`, `ComposerTest`, `tests/smoke/decor.php` có ca Shopee trả bộ cũ rồi bộ mới; xem mắt hai khung đã xuất |
-| T53 | Cập nhật ảnh bốn món đá quý đã dùng Bộ 9 Ảnh sang bản có ghi phí: mặt dây Garnet, nhẫn Amethyst, Garnet, Citrine | Claude Code, chủ shop duyệt | ⬜ | Bấm ở trang Cập nhật mẫu sau khi website chạy 0.41.1 |
-| T54 | Sửa tên 12 bài Shopee đá quý đang ghi "Kèm Kiểm Định" | Chủ shop | ⬜ | Trái với phiếu theo yêu cầu, khách trả phí. Danh sách ở mục 21 |
+| T53 | Cập nhật ảnh bốn món đá quý đã dùng Bộ 9 Ảnh sang bản có ghi phí: mặt dây Garnet, nhẫn Amethyst, Garnet, Citrine | Claude Code, chủ shop duyệt | ✅ 2026-12-26 17:23 | Xem ảnh cỡ thật từng món, Cập nhật mẫu còn 0 bài cũ |
+| T54 | Sửa tên 12 bài Shopee đá quý đang ghi "Kèm Kiểm Định" | Chủ shop | ⬜ | Chủ shop để xem xét sau, **chưa duyệt thì không ghi tên nào lên Shopee**. 12 tên đề xuất ở mục 21 |
+| T55 | Trang Chỉnh ảnh: bỏ dấu "Dùng ảnh này" thì website cũng thôi dùng ảnh đó (0.41.2, nhánh `feat/0.41.2-do-dai-day`) | Claude Code | 🔶 Chờ phát hành | Thấy ở #1539: ảnh nhầm vẫn lọt vào bộ của website. `tests/smoke/decor.php` có ca bỏ dấu, đổi ảnh, quay về ảnh gốc, đánh dấu lại |
+| T56 | Bài Shopee chỉ bán mặt dây không có tấm "Độ dài dây" (0.41.2, cùng nhánh) | Claude Code | 🔶 Chờ phát hành | `NineSetTest`, `tests/smoke/decor.php` |
+| T57 | Thay ảnh sáu bài mặt dây trên Shopee để bỏ tấm "Độ dài dây": 47813341874, 40682354426, 55213528319, 51663537608, 57513540992, 45716406951 | Chủ shop duyệt | ⬜ | Bấm ở trang Cập nhật mẫu sau khi website chạy 0.41.2 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh cho 38 sản phẩm website và 18 bài Shopee | Chủ shop | ⬜ | Chủ shop dặn hỏi lại ở phiên sau, nói rõ sẽ làm gì |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -255,6 +258,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-26 | Phí làm phiếu kiểm định DOJILAB do khách trả | Chủ shop |
 | 2026-12-26 | Đồng ý gộp PR #72, phát hành 0.41.1, cập nhật website và thay ảnh cho bốn món đá quý đang dùng Bộ 9 Ảnh | Chủ shop |
 | 2026-12-26 | Cập nhật ảnh mới cho sáu sản phẩm đang dùng bản vẽ cũ; đổi bài mặt dây Garnet sang Bộ 9 Ảnh | Chủ shop |
+| 2026-12-26 | Đồng ý bỏ tấm ảnh nhầm khỏi bộ của #1539, rồi đổi 14 bài Shopee và 33 sản phẩm website sang Bộ 9 Ảnh. Thay cho dòng "chưa quyết" ở trên. 10 bài "Phải xem riêng" để riêng | Chủ shop |
+| 2026-12-26 | 12 tên đề xuất: ghi chú lại, chủ shop đọc kỹ rồi quyết sau, chưa đổi tên nào | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -596,6 +601,33 @@ Hai ảnh gần như giống hệt nhau thì chỉ dùng một. Vẫn thiếu th
 - Phiếu mẫu là của một viên đá thật. Số phiếu, ngày, loại đá và phần ghi riêng đã che, chỉ giữ tên đơn vị và cách trình bày. Không sửa nội dung phiếu thành món khác.
 - Từ 0.41.1, bản `the` ghi "Làm theo yêu cầu, khách trả phí" ở cả hai tấm. Ảnh của Moissanite không nhắc phí, để các bài đó không phải đổi ảnh lại.
 - 12 bài Shopee đá quý có tên ghi "Kèm Kiểm Định" trong khi mô tả ghi "theo yêu cầu riêng" (đọc ngày 2026-12-26): Garnet 55263313534, 47813341874, 51663537608, 53363312635; Citrine 50263321906, 44613329718, 55213528319, 45716406951; Amethyst 53113314088, 57513540992, 40682354426, 41232265724. Chờ chủ shop quyết, vì đổi tên ảnh hưởng tìm kiếm.
+
+**12 tên đề xuất, chưa duyệt**
+
+| Mã bài | Tên đề xuất |
+|---|---|
+| 53363312635 | Nhẫn Nữ Bạc S925 Đính Đá Garnet Thiên Nhiên 7 li - Nhẫn Bạc Xi Bạch Kim Tặng Hộp Quà |
+| 41232265724 | Nhẫn Nữ Bạc S925 Đính Đá Amethyst Thiên Nhiên 7 li - Nhẫn Bạc Xi Bạch Kim Tặng Hộp Quà |
+| 50263321906 | Nhẫn Nữ Bạc S925 Đính Đá Citrine Thiên Nhiên 7 li - Nhẫn Bạc Xi Bạch Kim Tặng Hộp Quà |
+| 55263313534 | Bông Tai Nữ Bạc S925 Nụ 4 Cánh Hoa Đính Đá Garnet Thiên Nhiên 4 li - Khuyên Tai Xi Bạch Kim |
+| 53113314088 | Bông Tai Nữ Bạc S925 Nụ 4 Cánh Hoa Đính Đá Amethyst Thiên Nhiên 4 li - Khuyên Tai Xi Bạch Kim |
+| 44613329718 | Bông Tai Nữ Bạc S925 Nụ Đính Đá Citrine Thiên Nhiên 4 li - Khuyên Tai Xi Bạch Kim |
+| 47813341874 | Mặt Dây Chuyền Bạc S925 3 Cánh Hoa Đính Đá Garnet Thiên Nhiên 4 li Xi Bạch Kim (Không Kèm Dây) |
+| 40682354426 | Mặt Dây Chuyền Bạc S925 3 Cánh Hoa Đính Đá Amethyst Thiên Nhiên 4 li Xi Bạch Kim (Không Kèm Dây) |
+| 55213528319 | Mặt Dây Chuyền Bạc S925 3 Cánh Hoa Đính Đá Citrine Thiên Nhiên 4 li Xi Bạch Kim (Không Kèm Dây) |
+| 51663537608 | Mặt Dây Chuyền Bạc S925 4 Cánh Hoa Đính Đá Garnet Thiên Nhiên 6 li Xi Bạch Kim (Không Kèm Dây) |
+| 57513540992 | Mặt Dây Chuyền Bạc S925 4 Cánh Hoa Đính Đá Amethyst Thiên Nhiên 6 li Xi Bạch Kim (Không Kèm Dây) |
+| 45716406951 | Mặt Dây Chuyền Bạc S925 Cỏ Bốn Lá Đính Đá Citrine Thiên Nhiên 6 li Xi Bạch Kim (Không Kèm Dây) |
+
+- "Kèm Kiểm Định" thay bằng "Thiên Nhiên", giống tên trên website. Tên dài nhất 96 trên 120 ký tự.
+- "(Không Kèm Dây)": sáu bài mặt dây chỉ bán riêng mặt.
+- Bỏ "Không Đen" ở 55263313534 và 45716406951, vì bạc vẫn có thể xỉn theo thời gian.
+
+**Ảnh theo đúng thứ mỗi sàn bán (0.41.2)**
+
+- Bộ 9 Ảnh lấy phân loại của sản phẩm trên website để biết có làm tấm "Độ dài dây" không. Sáu bài mặt dây trên Shopee chỉ bán riêng mặt dây (một SKU), nên tấm này làm khách tưởng có kèm dây. Nay `NineSet::measures()` nhận thêm tên các phân loại của bài Shopee: bài không bán kèm cả hai cỡ dây thì bỏ tấm này, chỗ trống dùng thêm một góc nhìn.
+- Bảng đo size nhẫn không đổi theo cách này, vì nhẫn nào cũng cần đo size và shop ghi size trên Shopee nhiều kiểu.
+- `DecorConfig` nhớ thêm danh sách ảnh đã bỏ dấu (`off`). Mẫu có khung thì cả hai bên không dùng các ảnh này; mẫu Ảnh gốc vẫn trả lại đủ ảnh ban đầu. Bài Shopee bán nhiều sản phẩm website thì dấu chỉ tính cho Shopee như trước.
 
 **Đọc lại sau khi ghi (0.41.1)**
 

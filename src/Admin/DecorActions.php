@@ -311,7 +311,7 @@ final class DecorActions extends FormHandler {
 				PhotoRole::set( (int) $photo, sanitize_key( $role ) );
 			}
 		}
-		DecorConfig::save_product( $row['products'][0]['id'], $on, $post['focus'] ?? [], self::text( $post, 'line' ), self::text( $post, 'name' ), $row['photos'], $post['close'] ?? null );
+		DecorConfig::save_product( $row['products'][0]['id'], $on, $post['focus'] ?? [], self::text( $post, 'line' ), self::text( $post, 'name' ), $row['photos'], $post['close'] ?? null, count( $row['products'] ) < 2 );
 		if ( 'apply' !== self::text( $post, 'go' ) ) {
 			$this->back_to( 'success', 'Đã lưu. Chưa ghi gì lên hai sàn.', $back );
 		}
