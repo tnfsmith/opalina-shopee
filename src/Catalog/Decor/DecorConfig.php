@@ -188,8 +188,9 @@ final class DecorConfig {
 	/**
 	 * What was chosen for one product.
 	 *
-	 * @return array{photos:int[],focus:array<int,array{0:float,1:float,2:float}>,line:string,name:string,close:array{photo:int,at:array{0:float,1:float,2:float}}}
-	 *         photos [] = all in the order of the website; line '' = chosen by the name; close photo 0 = chosen by what is
+	 * @return array{photos:int[],off:int[],known:int[],focus:array<int,array{0:float,1:float,2:float}>,line:string,name:string,close:array{photo:int,at:array{0:float,1:float,2:float}}}
+	 *         photos [] = all in the order of the website; off = photos no picture may be made of, on either side; known =
+	 *         photos that were off at some time: the website may show no picture of them, so nothing else tells they belong here; line '' = chosen by the name; close photo 0 = chosen by what is
 	 *         known of the photos, NO_CLOSE = no such picture.
 	 */
 	public static function product( int $product_id ): array {
@@ -200,8 +201,11 @@ final class DecorConfig {
 			$focus[ (int) $id ] = DecorPlan::focus( $value );
 		}
 		$line = (string) ( $saved['line'] ?? '' );
+		$mine = ( $saved['of'] ?? 0 ) === $product_id ? $saved : []; // Nhân bản sản phẩm thì WooCommerce chép cả dòng này.
 		return [
 			'photos' => array_map( 'intval', (array) ( $saved['photos'] ?? [] ) ),
+			'off'    => array_map( 'intval', (array) ( $mine['off'] ?? [] ) ),
+			'known'  => array_map( 'intval', (array) ( $mine['known'] ?? [] ) ),
 			'focus'  => $focus,
 			'line'   => isset( self::LINES[ $line ] ) || DecorPlan::NO_LINE === $line ? $line : '',
 			'name'   => (string) ( $saved['name'] ?? '' ),
@@ -231,6 +235,8 @@ final class DecorConfig {
 		if ( $saved['photos'] ) {
 			$saved['photos'] = array_values( array_unique( array_merge( $saved['photos'], [ $photo ] ) ) );
 		}
+		$saved['off'] = array_values( array_diff( $saved['off'], [ $photo ] ) );
+		$saved['of']  = $product_id;
 		if ( $close ) {
 			$saved['close'] = [
 				'photo' => $photo,
@@ -248,8 +254,10 @@ final class DecorConfig {
 	 * @param mixed $focus   Form: photo => three numbers.
 	 * @param int[] $allowed Photos this product can use.
 	 * @param mixed $close   Form: photo and at (three numbers), null = the form did not ask.
+	 * @param bool  $both    The photos that are not ticked are not for the website either. Not so when the listing sells other
+	 *                       products too: there the ticks say what goes on Shopee.
 	 */
-	public static function save_product( int $product_id, array $photos, $focus, string $line, string $name, array $allowed, $close = null ): void {
+	public static function save_product( int $product_id, array $photos, $focus, string $line, string $name, array $allowed, $close = null, bool $both = true ): void {
 		$keep = [];
 		foreach ( is_array( $focus ) ? $focus : [] as $id => $value ) {
 			$value = DecorPlan::focus( $value );
@@ -258,13 +266,18 @@ final class DecorConfig {
 			}
 		}
 		$photos = array_values( array_intersect( array_map( 'intval', $photos ), $allowed ) );
-		$close  = null === $close ? self::product( $product_id )['close'] : self::close( $close );
+		$before = self::product( $product_id );
+		$close  = null === $close ? $before['close'] : self::close( $close );
+		$off    = array_values( array_diff( $both ? $allowed : $before['off'], $photos ) );
 		$close  = $close['photo'] <= 0 || in_array( $close['photo'], $allowed, true ) ? $close : self::close( [] );
 		update_post_meta(
 			$product_id,
 			self::META,
 			[
 				'photos' => $photos === $allowed ? [] : $photos, // Đúng thứ tự website thì ảnh mới thêm sau này được dùng luôn.
+				'off'    => $off,
+				'known'  => array_values( array_unique( array_merge( $before['known'], $off ) ) ),
+				'of'     => $product_id,
 				'focus'  => $keep,
 				'line'   => isset( self::LINES[ $line ] ) || DecorPlan::NO_LINE === $line ? $line : '',
 				'name'   => self::clean( $name, self::MAX_NAME ),

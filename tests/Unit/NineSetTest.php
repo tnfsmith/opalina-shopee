@@ -179,6 +179,12 @@ final class NineSetTest extends TestCase {
 		$this->assertSame( [ 'chain' ], NineSet::measures( 'Mặt Dây Garnet', [ 'Combo (Mặt + Dây 42cm)', 'Combo (Mặt + Dây 45cm)' ] ) );
 		$this->assertSame( [], NineSet::measures( 'Mặt Dây Garnet', [ 'Dây 42cm' ] ) );
 		$this->assertSame( [], NineSet::measures( 'Lắc Tay', [ 'Dây 42cm', 'Dây 45cm' ] ) );
+
+		$combos = [ 'Mặt dây', 'Combo (Mặt + Dây 42cm)', 'Combo (Mặt + Dây 45cm)' ];
+		$this->assertSame( [], NineSet::measures( 'Mặt Dây Garnet', $combos, [ 'Mặt dây' ] ), 'Bài Shopee chỉ bán mặt dây thì không nói tới dây.' );
+		$this->assertSame( [], NineSet::measures( 'Mặt Dây Garnet', $combos, [ '' ] ), 'Bài không có phân loại cũng vậy.' );
+		$this->assertSame( [ 'chain' ], NineSet::measures( 'Mặt Dây Garnet', $combos, $combos ), 'Bài bán kèm cả hai cỡ dây thì có.' );
+		$this->assertSame( [ 'size' ], NineSet::measures( self::RING, [ 'Size 8', 'Size 9', 'Size 10' ], [ '8', '9' ] ), 'Bảng đo size nhẫn không tùy cách ghi phân loại trên Shopee.' );
 	}
 
 	public function test_the_fourth_promise_is_not_said_twice(): void {

@@ -2,6 +2,18 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.41.2] – beta
+
+### Fixed
+
+- **Bài Shopee chỉ bán riêng mặt dây không còn tấm "Độ dài dây 42 cm, 45 cm" trong Bộ 9 Ảnh.** Tấm này làm khách tưởng có kèm dây. Chỗ trống dùng thêm một góc nhìn của món hàng. Website bán kèm dây nên vẫn giữ tấm này, và bài Shopee nào bán kèm cả hai cỡ dây cũng vậy.
+- **Đổi ảnh riêng website xong thì bài Shopee nghi ghép nhầm vẫn phải xem riêng.** Trước đây plugin coi việc đổi ảnh một bên là đã duyệt cả hai bên, nên bài ghép nhầm SKU, hoặc bài bán nhiều màu hơn website, bị tính vào nút đổi tất cả của Shopee. Chưa bài nào bị đổi nhầm vì lỗi này.
+- **Bỏ dấu "Dùng ảnh này" ở trang Chỉnh ảnh thì website cũng thôi dùng ảnh đó.** Trước đây dấu này chỉ có tác dụng với Shopee, nên một tấm chụp nhầm món vẫn lọt vào bộ ảnh của website. Tệp vẫn ở trong Thư viện, đánh dấu lại thì dùng lại được. Bài Shopee bán nhiều sản phẩm website thì dấu này vẫn chỉ tính cho Shopee.
+
+### Ghi chú
+
+- Ảnh đang đăng không tự đổi. Các bài mặt dây đã dùng Bộ 9 Ảnh nằm chờ ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Cập nhật mẫu**.
+
 ## [0.41.1] – beta
 
 ### Changed

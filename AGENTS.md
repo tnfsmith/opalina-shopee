@@ -36,9 +36,10 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.40.0: nhiều kho R2 trong Cài đặt, Bổ sung ảnh theo tên tệp, tám bộ ảnh bìa kiểu phẳng, ảnh gói quà xếp lại | Đã gộp, PR #69 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Sót hai ảnh gói quà có GRA, sửa ở 0.40.1 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 20 |
 | 0.40.1: ảnh gói quà có GRA xếp theo cách mới, mã `#ID` không mất khi đổi thứ tự, nhãn bộ Sương Sớm theo màu đá | Đã gộp, PR #70 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 20 |
 | 0.41.0: trang Cập nhật mẫu, GRA chỉ cho Moissanite, phiếu DOJILAB theo yêu cầu cho đá quý và ngọc trai | Đã gộp, PR #71 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Sáu sản phẩm đang dùng ảnh cũ đã cập nhật; mặt dây Garnet 47813341874 đã sang Bộ 9 Ảnh trên Shopee | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
-| 0.41.1: ảnh ghi phí phiếu DOJILAB do khách trả, danh sách trong plugin đúng ngay sau khi đổi ảnh | `feat/0.41.1-phi-doji`, PR #72 | Chủ shop đã duyệt phát hành ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
+| 0.41.1: ảnh ghi phí phiếu DOJILAB do khách trả, danh sách trong plugin đúng ngay sau khi đổi ảnh | Đã gộp, PR #72 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
+| 0.41.2: bài Shopee chỉ bán mặt dây không có tấm độ dài dây, bỏ dấu một ảnh thì website cũng thôi dùng | Đã gộp, PR #73 | Chủ shop đã duyệt phát hành ngày 2026-12-26 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 21 |
 
-Bản mới nhất đã phát hành: 0.41.1.
+Bản mới nhất đã phát hành: 0.41.2.
 
 ## 3. Luật không được phá
 

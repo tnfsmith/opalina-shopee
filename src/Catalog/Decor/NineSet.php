@@ -360,17 +360,22 @@ final class NineSet {
 	 * Which tables of sizes help here: only for what this product can really be ordered in.
 	 *
 	 * @param string   $name    Name of the product.
-	 * @param string[] $options What a customer can choose.
+	 * @param string[] $options What a customer can choose on the website.
+	 * @param string[]|null $sold What the listing on Shopee sells, null = the picture is for the website. A listing of the
+	 *                            pendant alone must not talk about chains: a customer would expect one in the box.
 	 * @return string[] Frames::SIZE, Frames::CHAIN.
 	 */
-	public static function measures( string $name, array $options ): array {
+	public static function measures( string $name, array $options, ?array $sold = null ): array {
 		$all  = mb_strtolower( implode( ' | ', $options ) );
+		$both = static function ( string $words ): bool {
+			return preg_match( '/\b42\s*cm/u', $words ) && preg_match( '/\b45\s*cm/u', $words );
+		};
 		$type = self::type( $name );
 		$out  = [];
 		if ( self::RING === $type && preg_match_all( '/\bsize\s*\d{1,2}\b/u', $all ) >= 3 ) {
 			$out[] = Frames::SIZE;
 		}
-		if ( self::NECKLACE === $type && preg_match( '/\b42\s*cm/u', $all ) && preg_match( '/\b45\s*cm/u', $all ) ) {
+		if ( self::NECKLACE === $type && $both( $all ) && ( null === $sold || $both( mb_strtolower( implode( ' | ', $sold ) ) ) ) ) {
 			$out[] = Frames::CHAIN;
 		}
 		return $out;
