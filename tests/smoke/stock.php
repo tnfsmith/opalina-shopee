@@ -195,7 +195,7 @@ do_action( 'admin_menu' );
 
 /* ---------- Nâng cấp CSDL ---------- */
 
-opl_smoke_is( '13', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 13' );
+opl_smoke_is( '14', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 14' );
 $prefix = $wpdb->prefix . 'opl_shopee_';
 foreach ( [ 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts', 'waybills', 'decor' ] as $table ) {
 	opl_smoke_is( $prefix . $table, $wpdb->get_var( "SHOW TABLES LIKE '{$prefix}{$table}'" ), 'Có bảng ' . $table );
@@ -335,14 +335,14 @@ $settings->update( [ 'waybills' => true ] );
 $html = opl_smoke_page( new OrdersPage( $plugin ) );
 opl_smoke_is( true, false !== strpos( $html, '>Phiếu in<' ) && false !== strpos( $html, 'Tải PDF' ) && false !== strpos( $html, 'opl_shopee_waybill' ), 'Bật rồi thì có nút Tải PDF' );
 opl_smoke_is( "%PDF-1.4\nsmoke", ( new WaybillRepository() )->file( Plugin::instance()->report_shop_id(), $order_sn, time() ), 'Đọc lại được phiếu đã mã hóa' );
-$html = opl_smoke_page( new SettingsPage( $plugin ) );
+$html = opl_smoke_page( new SettingsPage( $plugin ), [ 'tab' => 'sync' ] );
 opl_smoke_is( true, false !== strpos( $html, 'settings[waybills]' ), 'Trang Cài đặt có công tắc phiếu in' );
 $settings->update( [ 'waybills' => false ] );
 
 /* ---------- Thẻ Cập nhật plugin (không có mạng) ---------- */
 
 opl_smoke_post( 'check_update', [] );
-$html = opl_smoke_page( new SettingsPage( $plugin ) );
+$html = opl_smoke_page( new SettingsPage( $plugin ), [ 'tab' => 'system' ] );
 opl_smoke_is( true, false !== strpos( $html, 'Cập nhật plugin' ) && false !== strpos( $html, 'Không kết nối được GitHub' ), 'Trang Cài đặt báo lý do không kiểm tra được bản mới' );
 
 opl_smoke_is( [], $shop->unknown, 'Không gọi API Shopee nào khác' );
