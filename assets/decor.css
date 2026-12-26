@@ -93,9 +93,16 @@
 .opl-covers { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
 .opl-covers + h3 { margin-top: 22px; }
 .opl-banner--words { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); max-width: 960px; }
-.opl-covers__sizes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px 32px; align-items: start; }
-.opl-covers__sizes .is-card { max-width: 320px; }
-.opl-covers__sizes .is-square { max-width: 480px; }
+#opl-cover { scroll-margin-top: 48px; }
+.opl-covers__all { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.opl-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 10px 0 26px; }
+.opl-shots.is-card { max-width: 900px; }
+.opl-shots__one strong { display: block; margin-bottom: 6px; }
+.opl-shots .opl-seen { grid-template-columns: 1fr; margin-top: 0; }
+.opl-words { margin: 0 0 10px; border: 1px solid var(--opl-grid); border-radius: 6px; }
+.opl-words summary { padding: 10px 14px; cursor: pointer; font-weight: 600; }
+.opl-words__in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; padding: 4px 14px 14px; }
+.opl-words .opl-banner--words { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 4px 16px; }
 .opl-covers__get { margin: 10px 0 0; padding: 0; list-style: none; }
 .opl-covers__get li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 6px; }
 
@@ -146,7 +153,8 @@
 	.opl-choices label { grid-template-columns: 20px 1fr; }
 	.opl-choices span { grid-column: 2; }
 	.opl-styles { grid-template-columns: repeat(2, 1fr); }
-	.opl-covers, .opl-covers__sizes { grid-template-columns: 1fr; }
+	.opl-shots, .opl-words__in { grid-template-columns: 1fr; }
+	.opl-covers { grid-template-columns: 1fr 1fr; gap: 10px; }
 	.opl-decor thead { display: none; }
 	.opl-decor tr { display: grid; grid-template-columns: 36px 1fr; }
 	.opl-shopee .opl-decor td { grid-column: 2; width: auto; min-width: 0; max-width: none; }

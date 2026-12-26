@@ -46,31 +46,37 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
 3. Bản cuối: `python dung.py "dung.html?w=2000&spp=640&giay=170&sang=.48&ten=qua" 260`, kết quả ở `ra/qua.png`.
 4. Lưu đủ hai bản `../img/qua.webp`, `qua-moi.webp` (chất lượng 94), rồi xuất lại mẫu `chin` như trên và xem đủ ba khung `gift`, `gift-the`, `gift-moi`.
 
-**Dựng lại ảnh bìa gian hàng** (trong thư mục `bia3d/`, cần card đồ họa, mỗi cảnh khoảng một phút rưỡi)
+**Dựng lại ảnh bìa gian hàng** (trong thư mục `bia3d/`, cần card đồ họa, mỗi ảnh khoảng một phút rưỡi, dựng hết 120 ảnh cảnh mất khoảng một tiếng rưỡi)
+
+Mỗi bộ có ba ảnh: `lua`, `lua-2`, `lua-3`. Mỗi ảnh có bốn kiểu: ngang, vuông, ảnh bìa, đứng.
 
 | Tệp | Là gì |
 |---|---|
-| `canh.json` | Năm cảnh `lua`, `ngoc`, `tet`, `hong`, `dem`: màu, đèn, bệ, hoa, ngọc, món nào đứng ở đâu. Cảnh ghi `goc` thì lấy phần còn thiếu của cảnh đó. Khóa `vuong`, `bia`, `the` bên trong một cảnh chỉ dùng cho kiểu ảnh đó |
+| `canh.json` | Mười cảnh: năm cảnh gốc `lua`, `ngoc`, `tet`, `hong`, `dem` và năm cảnh đổi màu `bien`, `da`, `mai`, `oai`, `khuya`. Mỗi cảnh ghi màu, đèn, bệ, hoa, ngọc, món nào đứng ở đâu. Cảnh ghi `goc` thì lấy phần còn thiếu của cảnh đó. Khóa `b2`, `b3` là cách bày của ảnh thứ hai, thứ ba. Khóa `vuong`, `bia`, `the` bên trong chỉ dùng cho kiểu ảnh đó |
 | `canh.glsl`, `dung.html` | Phần dựng hình: lụa, đá, vàng, ngọc trai, hoa. Món hàng là ảnh tách nền thật, có bóng đổ |
-| `mon.py` | Cắt sát ảnh tách nền của món hàng vào `mon/`. Thư mục này không vào git |
-| `bia.js` | Tên, dịp dùng, lời đặt sẵn, chỗ đặt logo và chữ |
-| `bia.py` | `xem`: ghép thử có chữ. `xuat`: xuất vào `assets/frames/bia/` |
+| `mon.py` | Cắt sát ảnh tách nền của món hàng vào `mon/`, ghi rộng cao vào `mon/mon.json`. Thư mục này không vào git |
+| `hong.py` | Nắn màu dây chuyền ngọc trai xuyên tâm bạc hồng (ảnh 2124–2126) theo ảnh chụp nền trắng 2127. Ảnh chụp trên website bị ngả vàng vì đèn. `mon.py` tự gọi |
+| `lo.py` | Dựng nhiều ảnh nối nhau. Ảnh đã có thì bỏ qua, nên dừng giữa chừng chạy lại vẫn tiếp được |
+| `bia.js` | Tên, dịp dùng, lời đặt sẵn, chỗ đặt logo và chữ. `THU` là thứ tự các bộ trên trang quản trị |
+| `bia.py` | `xem`: ghép thử có chữ. `xuat`: xuất vào `assets/frames/bia/`. `to`: ghép mọi ảnh của một bộ phẳng lên một tờ để xem nhanh |
 
 1. `python mon.py <thư mục ảnh tách nền trong suốt>`.
-2. Xem nhanh: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=900&spp=40&giay=20&ten=thu" 60`. Thêm `&kieu=vuong` cho banner vuông, `&kieu=bia` cho ảnh bìa, `&kieu=the` cho banner tab Sản phẩm; không ghi là banner ngang.
-3. Bản cuối: `python ../qua3d/dung.py "../bia3d/dung.html?canh=tet&w=2200&spp=260&giay=100" 170`. Ba kiểu còn lại thêm `&kieu=vuong&w=2000`, `&kieu=bia&w=1800`, `&kieu=the&w=1080`. Kết quả ở `qua3d/ra/bia-<cảnh>.png`, có thêm `-vuong`, `-bia`, `-the`.
+2. Xem nhanh: `python lo.py xem tet-2 tet-3`, kết quả ở `qua3d/ra/thu-….png`. Chỉ làm vài kiểu thì đặt `KIEU="vuong bia"` (`ngang`, `vuong`, `bia`, `the`).
+3. Bản cuối: `python lo.py ban tet-2 tet-3`. Dựng lại ảnh đã có thì đặt `LAI=1`. Kết quả ở `qua3d/ra/bia-<ảnh>.png`, có thêm `-vuong`, `-bia`, `-the`. Chạy hai lượt cùng lúc là vừa sức máy.
 4. `python bia.py xem`, xem lại, rồi `python bia.py xuat`, rồi `pack.py` như trên.
 
-**Bộ ảnh bìa kiểu phẳng** (không cần card đồ họa, cả tám bộ khoảng một phút)
+**Bộ ảnh bìa kiểu phẳng** (không cần card đồ họa, cả 12 bộ khoảng năm phút)
 
 | Tệp | Là gì |
 |---|---|
-| `phang.js` | Tám bộ `suong`, `than`, `su`, `phan`, `reu`, `vang`, `luoi`, `giay`: màu nền, món hàng, nhãn, chữ, logo của từng kiểu ảnh. Cách ghi nằm ở đầu tệp. Nhãn muốn có màu riêng từng món thì thêm `mau`, xem bộ `suong` |
+| `phang.js` | Ảnh thứ nhất của tám bộ `suong`, `than`, `su`, `phan`, `reu`, `vang`, `luoi`, `giay`: màu nền, món hàng, nhãn, chữ, logo của từng kiểu ảnh. Cách ghi nằm ở đầu tệp. Nhãn muốn có màu riêng từng món thì thêm `mau`, xem bộ `suong` |
+| `bo.js` | Ảnh thứ hai, thứ ba của tám bộ đó, và bốn bộ đổi màu `cham`, `lam`, `kem`, `tim`. Bộ đổi màu ghi `goc` (bộ gốc), màu mới và `doi` (đổi món nào sang món nào). Nhãn tự đi theo món |
 | `soi.py` | Tìm chỗ chữ, nhãn, logo, món hàng đè nhau hoặc sát mép; ở ảnh bìa shop thì xem món có nằm dưới nút của Shopee không, nền có đủ đậm cho chữ trắng không, chữ trong nhãn màu có dễ đọc không |
 
-1. Sửa `phang.js`. Thêm món mới thì chạy lại `python mon.py <thư mục ảnh tách nền trong suốt>`.
+1. Sửa `phang.js` hoặc `bo.js`. Thêm món mới thì chạy lại `python mon.py <thư mục ảnh tách nền trong suốt>`.
 2. `python soi.py <bộ>` tới khi in ra **Đạt**.
 3. `python bia.py xem <bộ>`, xem ảnh trong `../exp/`, rồi `python bia.py xuat <bộ>`, rồi `pack.py` như trên. Chỉ làm một kiểu ảnh thì đặt biến `KIEU=shop`.
-4. Thêm bộ mới thì thêm tên vào danh sách `PH` trong `bia.py`.
+4. Thêm bộ mới thì thêm tên vào `THU` trong `bia.js`. Quên thì lệnh báo ngay.
+5. Mọi tên bộ, số ảnh, cỡ tệp có bài kiểm tra trong `tests/Unit/StyleWatchTest.php`.
 
 Phông chữ: Work Sans và Lora trong `assets/fonts/`, giấy phép OFL, có đủ dấu tiếng Việt.

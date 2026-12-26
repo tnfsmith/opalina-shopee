@@ -2,8 +2,8 @@
 import json,os,subprocess,sys
 from PIL import Image,ImageChops,ImageDraw,ImageFilter,ImageFont
 here=os.path.dirname(os.path.abspath(__file__)).replace('\\','/'); F=here+'/../../../assets/fonts/'
-J=json.loads(subprocess.run(['node','-e',"const {PHANG,COP,chuPhang}=require('./phang.js'),o={};for(const i in PHANG)for(const k in COP)o[i+' '+k]={...PHANG[i][k],co:COP[k],chu:chuPhang(i,k),banner:PHANG[i].banner,nen:PHANG[i][k].nen||PHANG[i].nen};console.log(JSON.stringify(o))"],capture_output=True,check=True,cwd=here).stdout.decode('utf8'))
-A={}; bad=0
+J=json.loads(subprocess.run(['node','-e',"(b=>{const o={};for(const i in b.PHANG)for(const k in b.COP)o[i+' '+k]={mau:b.PHANG[i].mau,...b.PHANG[i][k],co:b.COP[k],chu:b.chuPhang(i,k),banner:b.PHANG[i].banner,nen:b.PHANG[i][k].nen||b.PHANG[i].nen};console.log(JSON.stringify(o))})(require('./bo.js'))"],capture_output=True,check=True,cwd=here).stdout.decode('utf8'))
+A={}; bad=0; TREO=set(json.loads(open(here+'/bo.js',encoding='utf8').read().split('const TREO=')[1].split(';')[0]))
 def alpha(i):
     if i not in A: A[i]=Image.open(f'{here}/mon/{i}.webp').getchannel('A')
     return A[i]
@@ -12,7 +12,7 @@ def sang(mau):
 def ro(a,b): x,y=sorted((sang(a),sang(b))); return y/x # độ tương phản, chữ nhỏ cần từ 4,5
 font=lambda t:ImageFont.truetype(F+{'sans':'WorkSans-Regular','sans-bold':'WorkSans-Bold','serif':'Lora-Regular','serif-bold':'Lora-Bold'}[t['f']]+'.ttf',t['s'])
 for name,o in J.items():
-    if sys.argv[1:] and name.split()[0] not in sys.argv[1:]: continue
+    if sys.argv[1:] and name.split()[0].split('-')[0] not in sys.argv[1:]: continue
     w,h,_=o['co']; mon=[]; ra=[]
     for i,(m,x,y,z,*g) in enumerate(o['m']):
         a=alpha(m); a=a.resize((max(1,round(z*a.width/a.height)),z)).rotate(-(g[0] if g else 0),expand=True)
@@ -20,7 +20,7 @@ for name,o in J.items():
         if o.get('o'): b=o['o'][i]; k=Image.new('L',(w,h)); k.paste(c.crop((b[0],b[1],b[0]+b[2],b[1]+b[3])),(b[0],b[1])); c=k
         c=c.point(lambda v:255 if v>60 else 0); mon.append((f'món {m}',c)); b=c.getbbox()
         if not o.get('o') and (b[0]<8 or b[2]>w-8 or b[3]>h-8): ra.append(f'món {m} sát mép {b}')
-        if b[1]>0 and not o.get('o') and a.height/a.width>.95 and y-z/2>0 and m in (1495,1496,1502,1504,1506,1515,2122,2124,2142,3220) and 'vang' not in name: ra.append(f'dây {m} lơ lửng, đỉnh ở {round(y-z/2)}')
+        if b[1]>0 and not o.get('o') and a.height/a.width>.95 and y-z/2>0 and m in TREO and name.split()[0].split('-')[0] not in ('vang','tim'): ra.append(f'dây {m} lơ lửng, đỉnh ở {round(y-z/2)}')
     hop=[]
     if name.endswith(' shop'): # chữ trắng của Shopee phải đọc được
         for mau in {o['nen'],*(b[4] for b in o.get('o',[]))}:
@@ -36,7 +36,7 @@ for name,o in J.items():
         if not v: continue
         f=font(t); d=f.getlength(v); x=t['x']-{'start':0,'middle':d/2,'end':d}[t['a']]; b=f.getbbox(v,anchor='ls'); hop.append((t['k']+' '+v,(x,t['y']+b[1],x+d,t['y']+b[3])))
         if d>t['w']: ra.append(f"{t['k']} dài {round(d)} > {t['w']}")
-    for n,x,y,a,b,d in o.get('p',[]):
+    for n,x,y,a,b,d,*_ in o.get('p',[]):
         if d in ('o','b'): hop.append((f'khung {n}',(x-a/2,y-b/2,x+a/2,y+b/2)))
     if o.get('l'): x,y,a=o['l']; hop.append(('logo',(x-a/2,y,x+a/2,y+a*.13)))
     for i,(n,b) in enumerate(hop):

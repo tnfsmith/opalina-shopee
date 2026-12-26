@@ -1,8 +1,8 @@
 <?php
 /**
  * Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh bìa gian hàng: the ready-made covers for each time of the year, in the
- * sizes the shop decoration page of Shopee takes. The owner changes the words and downloads them; Shopee has no API for
- * this part.
+ * sizes the shop decoration page of Shopee takes, three pictures for each place. The owner changes the words and downloads
+ * them one by one or all in one file; Shopee has no API for this part.
  *
  * @package OpalinaShopeeSync
  */
@@ -81,7 +81,7 @@ final class DecorCovers {
 	/** Shopee đòi gì ở từng chỗ, đọc trong trang Trang trí shop: chỗ, cỡ ảnh, nặng nhất, số ảnh, tệp hợp với chỗ đó. */
 	const RULES = [
 		[ 'Ảnh bìa', '1200×518', '2 MB', '1 ảnh, máy tính và điện thoại dùng cùng cỡ', 'Ảnh bìa' ],
-		[ 'Banner quay vòng', 'Tỷ lệ 2:1, 16:9, 1:1 hoặc tùy chỉnh. Mỗi cạnh tối đa 2000', '2 MB', '1 đến 6 ảnh cùng tỷ lệ, mỗi ảnh gắn một đường dẫn', 'Banner ngang hoặc Banner vuông' ],
+		[ 'Banner quay vòng', 'Tỷ lệ 2:1, 16:9, 1:1 hoặc tùy chỉnh. Mỗi cạnh tối đa 2000', '2 MB', '1 đến 6 ảnh cùng tỷ lệ, mỗi ảnh gắn một đường dẫn', 'Banner ngang 2000×1000 hoặc Banner vuông 2000×2000' ],
 		[ 'Banner 1 hình ảnh', 'Ngang 1200, cao 100 đến 4800', '2 MB', '1 ảnh, 1 đường dẫn', 'Banner ngang 1200×600' ],
 		[ 'Banner tổng hợp', 'Ngang 1200, cao 100 đến 4800', '2 MB', '1 ảnh, tới 10 đường dẫn', 'Banner ngang 1200×600' ],
 		[ 'Banner nhiều hình ảnh', 'Nên dùng 600×600', '2 MB', '2 đến 4 ảnh cao bằng nhau', 'Banner vuông 600×600' ],
@@ -113,6 +113,11 @@ final class DecorCovers {
 		);
 	}
 
+	/** Which set the page shows: the one asked for, or the one that goes with this month. */
+	public static function opened( string $asked ): string {
+		return isset( Frames::covers()[ $asked ] ) ? $asked : self::season( (int) Time::format( time(), 'n' ) );
+	}
+
 	/** The cover that goes with this month, the one for the whole year when no occasion is near. */
 	public static function season( int $month ): string {
 		foreach ( Frames::covers() as $id => $cover ) {
@@ -129,10 +134,14 @@ final class DecorCovers {
 	public function render( string $asked, array $pages ): void {
 		$covers = Frames::covers();
 		$now    = self::season( (int) Time::format( time(), 'n' ) );
-		$id     = isset( $covers[ $asked ] ) ? $asked : $now;
+		$id     = self::opened( $asked );
 		$cover  = $covers[ $id ];
-		$words  = $this->config->banner( Frames::COVERS . $id, $cover );
-		echo '<div class="opl-card"><h2>1. Chọn bộ ảnh</h2><p>' . count( $covers ) . ' bộ, mỗi bộ có bốn ảnh cùng kiểu, bày món thật của Opalina, đúng cỡ từng chỗ trong Trang trí shop của Shopee.</p>';
+		$shots  = Frames::shots( $cover );
+		$words  = [];
+		foreach ( $shots as $n => $shot ) {
+			$words[ $n ] = $this->config->banner( Frames::cover_key( $id, $n ), $shot );
+		}
+		echo '<div class="opl-card"><h2>1. Chọn bộ ảnh</h2><p>' . count( $covers ) . ' bộ. Mỗi bộ có ba ảnh khác nhau cho từng chỗ: banner ngang, banner vuông, ảnh bìa và banner tab Sản phẩm. Ảnh bày món thật của Opalina, đúng cỡ Trang trí shop của Shopee.</p>';
 		foreach ( self::GROUPS as $flat => [ $group, $hint ] ) {
 			echo '<h3>' . esc_html( $group ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
 			$this->choices( $covers, $flat, $id, $now );
@@ -140,28 +149,42 @@ final class DecorCovers {
 		echo '</div>';
 
 		Html::form_start( 'opl_shopee_decor_banner' );
-		echo '<input type="hidden" name="cover" value="' . esc_attr( $id ) . '"><div class="opl-card"><h2>2. Sửa lời, tải về: ' . esc_html( $cover['name'] ) . '</h2><p>' . esc_html( $cover['about'] ) . '</p><div class="opl-banner opl-banner--words">';
-		foreach ( $cover['banner'] as $i => $ready ) {
-			self::field( (int) $i, $ready, $words[ $i ] ?? '' );
-		}
-		echo '</div><p><button type="submit" class="button" name="go" value="save">Lưu lời của bộ này</button> <span class="description">Xóa trống ba ô đầu rồi lưu để lấy lại lời có sẵn.</span></p><div class="opl-covers__sizes">';
+		$off = disabled( '' !== Composer::problem(), true, false );
+		echo '<button type="submit" name="go" value="save" hidden></button>'; // Bấm Enter trong ô lời là lưu, không phải tải tệp.
+		echo '<input type="hidden" name="cover" value="' . esc_attr( $id ) . '"><div class="opl-card" id="opl-cover"><h2>2. Xem và tải về: ' . esc_html( $cover['name'] ) . '</h2><p>' . esc_html( $cover['about'] ) . '</p>';
+		echo '<p class="opl-covers__all"><button type="submit" class="button button-primary" name="go" value="zip"' . $off . '>Tải cả bộ (.zip)</button> <span class="description">' . count( $shots ) * count( self::PLACES ) . ' tệp JPG xếp sẵn theo từng chỗ, đủ mọi cỡ. Bấm xong chờ một lúc để máy chủ ghép.</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $off là thuộc tính disabled, phần còn lại là số.
 		foreach ( self::KINDS as $kind => [ $label, $hint ] ) {
-			echo '<div class="opl-banner__one is-' . esc_attr( $kind ) . '"><h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p>';
-			$picture = self::picture( $id, $kind, $label . ' ' . $cover['name'], $cover['kinds'][ $kind ], $words );
-			if ( Frames::SHOP === $kind ) {
-				self::as_seen( $picture );
-			} else {
-				echo $picture; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
-			}
-			echo '<ul class="opl-covers__get">';
-			foreach ( self::PLACES as $go => $place ) {
-				if ( $kind === $place['kind'] ) {
-					echo '<li><button type="submit" class="button button-primary" name="go" value="' . esc_attr( $go ) . '"' . disabled( '' !== Composer::problem(), true, false ) . '>Tải ' . (int) $place['w'] . '×' . (int) $place['h'] . '</button> <span>' . esc_html( $place['for'] ) . '</span></li>';
+			echo '<h3>' . esc_html( $label ) . '</h3><p class="description">' . esc_html( $hint ) . '</p><div class="opl-shots is-' . esc_attr( $kind ) . '">';
+			foreach ( $shots as $n => $shot ) {
+				$picture = self::picture( Frames::cover_key( $id, $n ), $kind, $label . ' ' . $cover['name'] . ', ảnh ' . $n, $shot['kinds'][ $kind ], $words[ $n ] );
+				echo '<div class="opl-shots__one"><strong>Ảnh ' . (int) $n . '</strong>';
+				if ( Frames::SHOP === $kind ) {
+					self::as_seen( $picture );
+				} else {
+					echo $picture; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
 				}
+				echo '<ul class="opl-covers__get">';
+				foreach ( self::PLACES as $go => $place ) {
+					if ( $kind === $place['kind'] ) {
+						echo '<li><button type="submit" class="button" name="go" value="' . esc_attr( $go . '.' . $n ) . '"' . $off . '>Tải ' . (int) $place['w'] . '×' . (int) $place['h'] . '</button> <span>' . esc_html( $place['for'] ) . '</span></li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $off là thuộc tính disabled.
+					}
+				}
+				echo '</ul></div>';
 			}
-			echo '</ul></div>';
+			echo '</div>';
 		}
-		echo '</div></div></form>';
+		echo '</div><div class="opl-card"><h2>3. Sửa lời trên ảnh</h2><p>Lời đã có sẵn, sửa hay không đều được. Gõ tới đâu, ảnh đổi tới đó; tải về lúc này là có lời mới.</p>';
+		foreach ( $shots as $n => $shot ) {
+			$key = Frames::cover_key( $id, $n );
+			echo '<details class="opl-words" data-opl-words="' . esc_attr( $key ) . '"' . ( 1 === $n ? ' open' : '' ) . '><summary>Ảnh ' . (int) $n . ': ' . esc_html( trim( $words[ $n ][0] . ' ' . $words[ $n ][1] ) ) . '</summary><div class="opl-words__in">';
+			echo self::picture( $key, Frames::WIDE, 'Lời đang sửa của ảnh ' . $n, $shot['kinds'][ Frames::WIDE ], $words[ $n ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
+			echo '<div class="opl-banner opl-banner--words">';
+			foreach ( $shot['banner'] as $i => $ready ) {
+				self::field( $n, (int) $i, $ready, $words[ $n ][ $i ] ?? '' );
+			}
+			echo '</div></div></details>';
+		}
+		echo '<p><button type="submit" class="button button-primary" name="go" value="save">Lưu lời của bộ này</button> <span class="description">Muốn lấy lại lời có sẵn của một ảnh thì xóa trống ba ô đầu của ảnh đó rồi lưu.</span></p></div></form>';
 		$this->how_to( $pages );
 	}
 
@@ -179,8 +202,8 @@ final class DecorCovers {
 			if ( ( $about['flat'] ?? 0 ) !== $flat ) {
 				continue;
 			}
-			echo '<li><a class="opl-style' . ( $one === $id ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( self::url( (string) $one ) ) . '">';
-			echo self::picture( (string) $one, Frames::WIDE, 'Mẫu ' . $about['name'], $about['kinds'][ Frames::WIDE ], $this->config->banner( Frames::COVERS . $one, $about ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
+			echo '<li><a class="opl-style' . ( $one === $id ? ' is-on" aria-current="true' : '' ) . '" href="' . esc_url( self::url( (string) $one ) . '#opl-cover' ) . '">';
+			echo self::picture( Frames::cover_key( (string) $one, 1 ), Frames::WIDE, 'Mẫu ' . $about['name'], $about['kinds'][ Frames::WIDE ], $this->config->banner( Frames::COVERS . $one, $about ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong picture().
 			echo '<strong>' . esc_html( $about['name'] ) . '</strong><small>' . esc_html( $about['when'] ) . '</small>';
 			echo $one === $now ? wp_kses_post( Html::badge( 'Hợp lúc này', 'ok' ) ) : '';
 			echo '</a></li>';
@@ -189,24 +212,26 @@ final class DecorCovers {
 	}
 
 	/** One text of the cover; a place this cover does not have is only passed on, so that the others keep their number. */
-	private static function field( int $i, string $ready, string $text ): void {
+	private static function field( int $shot, int $i, string $ready, string $text ): void {
 		$line = $i < DecorConfig::TITLES;
+		$name = 'words[' . $shot . '][]';
 		if ( $line && $i > 2 && '' === $ready ) {
-			echo '<input type="hidden" name="words[]" value="">';
+			echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="">';
 			return;
 		}
-		echo '<label>' . esc_html( $line ? self::WORDS[ $i ] : 'Nhãn món ' . ( $i - DecorConfig::TITLES + 1 ) ) . ' <input type="text" name="words[]" data-opl-word="' . esc_attr( DecorPlan::BANNER[ $i ] ) . '" maxlength="' . (int) DecorConfig::MAX_BANNER . '" value="' . esc_attr( $text ) . '"' . ( $line ? '' : ' placeholder="' . esc_attr( $ready ) . '"' ) . '></label>';
+		echo '<label>' . esc_html( $line ? self::WORDS[ $i ] : 'Nhãn món ' . ( $i - DecorConfig::TITLES + 1 ) ) . ' <input type="text" name="' . esc_attr( $name ) . '" data-opl-word="' . esc_attr( DecorPlan::BANNER[ $i ] ) . '" maxlength="' . (int) DecorConfig::MAX_BANNER . '" value="' . esc_attr( $text ) . '"' . ( $line ? '' : ' placeholder="' . esc_attr( $ready ) . '"' ) . '></label>';
 	}
 
 	/**
 	 * One of the pictures, drawn by the browser with the words as they are typed.
 	 *
+	 * @param string              $key   Frames::cover_key().
 	 * @param array<string,mixed> $frame Frames::covers() kind.
 	 * @param string[]            $words Words.
 	 */
-	private static function picture( string $id, string $kind, string $name, array $frame, array $words ): string {
+	private static function picture( string $key, string $kind, string $name, array $frame, array $words ): string {
 		$data = [
-			's' => Frames::COVERS . $id,
+			's' => $key,
 			'k' => $kind,
 			'p' => [],
 			't' => (object) DecorPlan::words( $frame, [], '', $words )[0],
@@ -245,12 +270,13 @@ final class DecorCovers {
 		foreach ( $pages as $url => $label ) {
 			$links[] = '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . ' ↗</a>';
 		}
-		echo '<div class="opl-card"><h2>3. Đưa lên Shopee</h2><p>Shopee chưa cho plugin ghi phần này, nên đưa lên bằng tay: ' . wp_kses_post( implode( ', ', $links ) ) . '.</p><ol class="opl-list">';
+		echo '<div class="opl-card"><h2>4. Đưa lên Shopee</h2><p>Shopee chưa cho plugin ghi phần này, nên đưa lên bằng tay: ' . wp_kses_post( implode( ', ', $links ) ) . '.</p><ol class="opl-list">';
 		foreach ( [
 			'Thẻ Trang chủ có hai bản riêng: Phiên bản di động và Phiên bản máy tính. Sửa cả hai thì khách nào cũng thấy ảnh mới.',
-			'Ảnh bìa: bấm vào ảnh ở đầu bản đang sửa, tải tệp 1200×518 lên.',
-			'Banner quay vòng: chọn tỷ lệ trước, 2:1 cho banner ngang hoặc 1:1 cho banner vuông, rồi mới tải ảnh. Gắn cho mỗi ảnh một đường dẫn tới danh mục hoặc sản phẩm.',
-			'Tab Sản phẩm: mở thẻ Sản phẩm trong Trang trí shop, tải hai ảnh 720×1108. Hai ảnh có thể lấy ở hai bộ khác nhau.',
+			'Ảnh bìa: bấm vào ảnh ở đầu bản đang sửa, tải tệp 1200×518 lên. Mỗi lúc chỉ hiện một ảnh; ba ảnh của một bộ để thay phiên.',
+			'Banner quay vòng: chọn tỷ lệ trước, 2:1 cho banner ngang hoặc 1:1 cho banner vuông, rồi mới tải ảnh. Một khối chứa tới sáu ảnh: đưa đủ ba ảnh của một bộ, hoặc ghép hai bộ. Gắn cho mỗi ảnh một đường dẫn tới danh mục hoặc sản phẩm.',
+			'Mỗi loại banner đặt được tới mười khối trên một trang. Muốn trang dài mà không lặp ảnh thì mỗi khối dùng một bộ.',
+			'Tab Sản phẩm: mở thẻ Sản phẩm trong Trang trí shop, tải hai ảnh 720×1108, chọn hai trong ba ảnh của một bộ.',
 			'Bấm Lưu mới chỉ là bản nháp. Xem trước xong thì bấm Áp dụng, lúc đó khách mới thấy.',
 		] as $step ) {
 			echo '<li>' . esc_html( $step ) . '</li>';
@@ -259,6 +285,6 @@ final class DecorCovers {
 		foreach ( self::RULES as [ $place, $size, $most, $count, $file ] ) {
 			echo '<tr><td><strong>' . esc_html( $place ) . '</strong></td><td data-label="Cỡ ảnh">' . esc_html( $size ) . '</td><td data-label="Nặng nhất">' . esc_html( $most ) . '</td><td data-label="Số ảnh">' . esc_html( $count ) . '</td><td data-label="Dùng tệp">' . esc_html( $file ) . '</td></tr>';
 		}
-		echo '</tbody></table><p class="description">Xem trong trang Trang trí shop ngày 25/12/2026. Mọi chỗ đều nhận JPG và PNG; tệp tải từ đây là JPG.</p></div>';
+		echo '</tbody></table><p class="description">Xem trong trang Trang trí shop ngày 26/12/2026. Mọi chỗ đều nhận JPG và PNG; tệp tải từ đây là JPG.</p></div>';
 	}
 }

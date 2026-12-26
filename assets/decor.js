@@ -75,7 +75,13 @@
 		if ( ! spot.w || long <= spot.w ) {
 			return;
 		}
-		node.setAttribute( 'font-size', Math.max( SMALLEST * spot.s, spot.s * spot.w / long * 0.995 ) );
+		var least = SMALLEST * spot.s;
+		var size = Math.max( least, spot.s * spot.w / long * 0.995 );
+		node.setAttribute( 'font-size', size );
+		while ( size > least && node.getComputedTextLength() > spot.w ) {
+			size = Math.max( least, size * 0.99 );
+			node.setAttribute( 'font-size', size );
+		}
 		while ( node.getComputedTextLength() > spot.w && words.lastIndexOf( ' ' ) > 0 ) {
 			words = words.slice( 0, words.lastIndexOf( ' ' ) ).replace( /[ ,;–-]+$/, '' );
 			node.textContent = words;
@@ -250,9 +256,13 @@
 	document.querySelectorAll( '[data-opl-word]' ).forEach( function ( field ) {
 		field.addEventListener( 'input', function () {
 			var form = field.closest( 'form' );
+			var only = field.closest( '[data-opl-words]' ); // Bộ ảnh bìa có ba ảnh, mỗi ảnh một lời.
 			boxes.forEach( function ( box ) {
 				if ( form.contains( box ) ) {
 					change( box, function ( spec ) {
+						if ( only && spec.s !== only.getAttribute( 'data-opl-words' ) ) {
+							return false;
+						}
 						spec.t[ field.getAttribute( 'data-opl-word' ) ] = field.value || field.placeholder;
 					} );
 				}

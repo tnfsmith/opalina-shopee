@@ -11,7 +11,7 @@
 /docs/trang-tri/prof/
 /docs/trang-tri/_*.html
 /docs/trang-tri/img/*.jpg
-/docs/trang-tri/bia3d/mon/
+/docs/trang-tri/bia3d/mon/*.webp
 /docs/trang-tri/qua3d/ra/
 /docs/trang-tri/qua3d/prof-*/
 *.log
@@ -19,3 +19,4 @@
 Thumbs.db
 .idea/
 .vscode/
+__pycache__/

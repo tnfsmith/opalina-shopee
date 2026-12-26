@@ -10,6 +10,8 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
 use Opalina\ShopeeSync\Admin\Pages\DecorRenew;
+use Opalina\ShopeeSync\Catalog\Decor\Composer;
+use Opalina\ShopeeSync\Catalog\Decor\CoverPack;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
@@ -227,29 +229,107 @@ final class StyleWatchTest extends TestCase {
 
 	public function test_every_cover_is_complete(): void {
 		$covers = Frames::covers();
-		$this->assertSame( [ 'lua', 'ngoc', 'tet', 'hong', 'dem', 'suong', 'than', 'su', 'phan', 'reu', 'vang', 'luoi', 'giay' ], array_keys( $covers ) );
+		$this->assertSame( [ 'lua', 'bien', 'ngoc', 'da', 'tet', 'mai', 'hong', 'oai', 'dem', 'khuya', 'suong', 'than', 'cham', 'su', 'lam', 'phan', 'kem', 'reu', 'vang', 'tim', 'luoi', 'giay' ], array_keys( $covers ) );
+		$this->assertCount( 22, array_unique( array_column( $covers, 'name' ) ) );
+		$files = [];
 		foreach ( $covers as $id => $cover ) {
-			$this->assertSame( array_keys( DecorCovers::KINDS ), array_keys( $cover['kinds'] ), $id );
 			$flat = ! empty( $cover['flat'] );
-			$this->assertGreaterThanOrEqual( 3, count( $cover['banner'] ) );
-			$this->assertLessThanOrEqual( $flat ? count( DecorPlan::BANNER ) : 3, count( $cover['banner'] ) );
-			$this->assertSame( '', implode( '', array_keys( array_slice( $cover['banner'], DecorConfig::TITLES ), '', true ) ), 'Nhãn của món nào cũng có chữ sẵn' );
-			foreach ( $cover['banner'] as $words ) {
-				$this->assertLessThanOrEqual( DecorConfig::MAX_BANNER, mb_strlen( $words ) );
-			}
-			foreach ( DecorCovers::PLACES as $place ) {
-				$kind = $place['kind'];
-				$file = Frames::folder() . '/' . $cover['kinds'][ $kind ]['file'];
-				$real = (array) getimagesize( $file . '.webp' );
-				$this->assertGreaterThanOrEqual( $place['w'], $real[0], 'Không phóng to hình có sẵn: ' . $file );
-				$this->assertSame( $place['h'], (int) round( $place['w'] * $real[1] / $real[0] ), $file );
-				$this->assertFileExists( $file . '-s.webp' );
-				$keys = array_column( $cover['kinds'][ $kind ]['texts'], 'k' );
-				$this->assertSame( [], array_diff( $keys, array_slice( DecorPlan::BANNER, 0, count( $cover['banner'] ) ) ), 'Chỗ nào cũng có lời: ' . $file );
-				$this->assertSame( $keys, array_unique( $keys ) );
-				$this->assertSame( Frames::SHOP === $kind ? [] : [ 'h1', 'h2', 'sub' ], array_slice( $keys, 0, 3 ), 'Ảnh bìa shop không có chữ: Shopee đè tên shop lên đó.' );
+			$this->assertSame( [ 1, 2, 3 ], array_keys( Frames::shots( $cover ) ), $id . ': mỗi chỗ có ba ảnh' );
+			foreach ( Frames::shots( $cover ) as $n => $shot ) {
+				$this->assertSame( array_keys( DecorCovers::KINDS ), array_keys( $shot['kinds'] ), $id . $n );
+				$this->assertGreaterThanOrEqual( 3, count( $shot['banner'] ) );
+				$this->assertLessThanOrEqual( $flat ? count( DecorPlan::BANNER ) : 3, count( $shot['banner'] ) );
+				$this->assertSame( '', implode( '', array_keys( array_slice( $shot['banner'], DecorConfig::TITLES ), '', true ) ), 'Nhãn của món nào cũng có chữ sẵn' );
+				foreach ( $shot['banner'] as $words ) {
+					$this->assertLessThanOrEqual( DecorConfig::MAX_BANNER, mb_strlen( $words ) );
+				}
+				foreach ( DecorCovers::PLACES as $place ) {
+					$kind = $place['kind'];
+					$file = Frames::folder() . '/' . $shot['kinds'][ $kind ]['file'];
+					$real = (array) getimagesize( $file . '.webp' );
+					$this->assertGreaterThanOrEqual( $place['w'], $real[0], 'Không phóng to hình có sẵn: ' . $file );
+					$this->assertSame( $place['h'], (int) round( $place['w'] * $real[1] / $real[0] ), $file );
+					$this->assertFileExists( $file . '-s.webp' );
+					$keys = array_column( $shot['kinds'][ $kind ]['texts'], 'k' );
+					$this->assertSame( [], array_diff( $keys, array_slice( DecorPlan::BANNER, 0, count( $shot['banner'] ) ) ), 'Chỗ nào cũng có lời: ' . $file );
+					$this->assertSame( $keys, array_unique( $keys ) );
+					$this->assertSame( Frames::SHOP === $kind ? [] : [ 'h1', 'h2', 'sub' ], array_slice( $keys, 0, 3 ), 'Ảnh bìa shop không có chữ: Shopee đè tên shop lên đó.' );
+					$files[ $file ] = md5_file( $file . '.webp' );
+				}
 			}
 		}
+		$this->assertCount( 22 * 3 * 4, array_unique( $files ), 'Không ảnh nào lặp lại ảnh khác' );
+	}
+
+	public function test_no_ready_word_is_left_out_of_a_picture(): void {
+		foreach ( Frames::covers() as $id => $cover ) {
+			foreach ( Frames::shots( $cover ) as $i => $shot ) {
+				$words = array_combine( array_slice( DecorPlan::BANNER, 0, count( $shot['banner'] ) ), $shot['banner'] );
+				foreach ( DecorCovers::PLACES as $place ) {
+					$kind  = $shot['kinds'][ $place['kind'] ];
+					$scale = $place['w'] / $kind['w'];
+					foreach ( $kind['texts'] as $spot ) {
+						$line = $words[ $spot['k'] ] ?? '';
+						$said = Composer::fit( $line, Frames::font( $spot['f'] ), $spot['s'] * $scale, $spot['w'] * $scale );
+						$this->assertSame( $line, $said[1], "$id, ảnh " . ( $i + 1 ) . ", {$place['w']} px: chữ dài hơn chỗ dành sẵn" );
+						$this->assertGreaterThan( 0.85, $said[0] / ( $spot['s'] * $scale ), "$id, ảnh " . ( $i + 1 ) . ': chữ bị thu nhỏ quá' );
+					}
+				}
+			}
+		}
+	}
+
+	public function test_long_words_get_smaller_before_they_are_cut(): void {
+		$font = Frames::font( 'serif-bold' );
+		foreach ( [ 'thêm món này', 'thêm chút xanh', 'đêm cuối năm' ] as $line ) {
+			foreach ( [ 34, 68, 113.33 ] as $size ) {
+				[ $small, $said ] = Composer::fit( $line, $font, $size, $size * 5.2 );
+				$this->assertSame( $line, $said );
+				$this->assertLessThanOrEqual( $size, $small );
+			}
+		}
+		$this->assertNotSame( 'Một câu dài hơn hẳn chỗ dành sẵn', Composer::fit( 'Một câu dài hơn hẳn chỗ dành sẵn', $font, 68, 200 )[1] );
+	}
+
+	public function test_the_first_picture_keeps_the_words_saved_before(): void {
+		$this->assertSame( [ 'bia-lua', 'bia-lua-2', 'bia-lua-3' ], [ Frames::cover_key( 'lua', 1 ), Frames::cover_key( 'lua', 2 ), Frames::cover_key( 'lua', 3 ) ] );
+		$this->assertSame( [ 'tet', DecorCovers::season( (int) gmdate( 'n', time() + 7 * 3600 ) ) ], [ DecorCovers::opened( 'tet' ), DecorCovers::opened( 'khong-co' ) ] );
+	}
+
+	public function test_the_whole_set_comes_in_one_file(): void {
+		$cover = Frames::covers()['phan'];
+		$this->assertSame( 'opalina-phan-ngoc.zip', CoverPack::zip_name( $cover['name'] ) );
+		$zip   = CoverPack::build( $cover, [ 2 => [ 'MỘT', 'VIÊN', 'Lời mới' ] + $cover['more'][0]['banner'] ], [ 'shop' => DecorCovers::PLACES['shop'], 'card' => DecorCovers::PLACES['card'] ] );
+		$path  = tempnam( sys_get_temp_dir(), 'opl' );
+		file_put_contents( $path, $zip );
+		$open = new \ZipArchive();
+		$this->assertTrue( $open->open( $path ) );
+		$names = [];
+		for ( $i = 0; $i < $open->numFiles; $i++ ) {
+			$names[] = (string) $open->getNameIndex( $i );
+		}
+		$this->assertSame(
+			[
+				'anh-bia/opalina-phan-ngoc-anh-bia-1-1200x518.jpg',
+				'tab-san-pham/opalina-phan-ngoc-tab-san-pham-1-720x1108.jpg',
+				'anh-bia/opalina-phan-ngoc-anh-bia-2-1200x518.jpg',
+				'tab-san-pham/opalina-phan-ngoc-tab-san-pham-2-720x1108.jpg',
+				'anh-bia/opalina-phan-ngoc-anh-bia-3-1200x518.jpg',
+				'tab-san-pham/opalina-phan-ngoc-tab-san-pham-3-720x1108.jpg',
+				'doc-truoc.txt',
+			],
+			$names
+		);
+		foreach ( array_slice( $names, 0, 6 ) as $name ) {
+			$bytes = (string) $open->getFromName( $name );
+			$place = DecorCovers::PLACES[ 0 === strpos( $name, 'anh-bia' ) ? 'shop' : 'card' ];
+			$about = (array) getimagesizefromstring( $bytes );
+			$this->assertSame( [ $place['w'], $place['h'], 'image/jpeg' ], [ $about[0], $about[1], $about['mime'] ], $name );
+			$this->assertLessThanOrEqual( $place['most'], strlen( $bytes ), $name );
+		}
+		$this->assertStringContainsString( 'tab-san-pham, cỡ 720x1108', (string) $open->getFromName( 'doc-truoc.txt' ) );
+		$open->close();
+		unlink( $path );
 	}
 
 	public function test_the_names_of_the_pieces_are_never_empty(): void {
@@ -268,23 +348,29 @@ final class StyleWatchTest extends TestCase {
 	}
 
 	public function test_every_label_wears_the_colour_of_its_stone(): void {
-		$cover = Frames::covers()['suong'];
-		$seen  = [];
-		foreach ( [ Frames::WIDE, Frames::SQUARE, Frames::CARD ] as $kind ) {
-			$ink = array_column( $cover['kinds'][ $kind ]['texts'], 'c', 'k' );
-			$own = array_intersect_key( $ink, array_flip( [ 'm1', 'm2', 'm3', 'm4', 'm5', 'm6' ] ) );
-			ksort( $own );
-			$this->assertCount( 6, array_unique( $own ), $kind );
-			$this->assertNotContains( $ink['h1'], $own, 'Nhãn không còn dùng chung màu với tiêu đề: ' . $kind );
-			$seen[] = $own;
+		$colour = [];
+		foreach ( Frames::shots( Frames::covers()['suong'] ) as $shot ) {
+			$labels = array_slice( $shot['banner'], DecorConfig::TITLES );
+			foreach ( [ Frames::WIDE, Frames::SQUARE, Frames::CARD ] as $kind ) {
+				$ink = array_column( $shot['kinds'][ $kind ]['texts'], 'c', 'k' );
+				foreach ( $labels as $i => $name ) {
+					if ( isset( $ink[ 'm' . ( $i + 1 ) ] ) ) { // Kiểu ảnh hẹp không bày đủ mọi món.
+						$this->assertNotSame( $ink['h1'], $ink[ 'm' . ( $i + 1 ) ], 'Nhãn không còn dùng chung màu với tiêu đề: ' . $kind );
+						$colour[ $name ][] = $ink[ 'm' . ( $i + 1 ) ];
+					}
+				}
+			}
 		}
-		$this->assertSame( $seen[0], $seen[1], 'Một loại đá một màu, ở kiểu ảnh nào cũng vậy' );
-		$this->assertSame( $seen[0], $seen[2] );
+		$this->assertCount( 6, $colour );
+		$this->assertCount( 6, array_unique( array_column( $colour, 0 ) ), 'Sáu loại đá, sáu màu' );
+		foreach ( $colour as $name => $seen ) {
+			$this->assertCount( 1, array_unique( $seen ), $name . ': một loại đá một màu, ở ảnh nào cũng vậy' );
+		}
 	}
 
 	public function test_there_is_a_cover_for_every_month(): void {
 		$picks = array_map( [ DecorCovers::class, 'season' ], range( 1, 12 ) );
-		$this->assertSame( [ 'tet', 'tet', 'hong', 'lua', 'lua', 'lua', 'lua', 'lua', 'dem', 'hong', 'dem', 'dem' ], $picks );
+		$this->assertSame( [ 'tet', 'tet', 'hong', 'lua', 'lua', 'bien', 'bien', 'lua', 'dem', 'hong', 'dem', 'dem' ], $picks );
 	}
 
 	public function test_a_cover_with_words_is_what_shopee_takes(): void {
