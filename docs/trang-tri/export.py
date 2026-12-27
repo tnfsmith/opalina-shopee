@@ -5,7 +5,7 @@ K=os.path.dirname(os.path.abspath(__file__)).replace('\\','/'); O=K+'/exp'; os.m
 E='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 HEAD=open(K+'/render.py',encoding='utf8').read().split("HEAD='")[1].split("'\n")[0]
 SIZE={'cover':(1200,1200),'photo':(1200,1200),'trio':(1200,1200),'shop':(1200,518),'wide':(1200,600)}
-NINE=['cover','view','pair','angles','spec','size','chain','gift','care','gift-moi','gift-the','care-moi','care-the','mix','gift-pha','care-pha','chain-50'] # các ảnh của Bộ 9 Ảnh, gift và care có bản riêng theo dòng hàng, chain có bản thêm dây 50 cm
+NINE=['cover','view','pair','angles','spec','size','chain','gift','care','gift-moi','gift-the','care-moi','care-the','mix','gift-pha','care-pha'] # các ảnh của Bộ 9 Ảnh, gift và care có bản riêng theo dòng hàng
 SIZE.update({k:(1200,1200) for k in NINE})
 WAIT="""Promise.all(['400','600'].flatMap(w=>[document.fonts.load(w+' 20px "Work Sans"','ếa'),document.fonts.load(w+' 20px Lora','ếa')])).then(()=>"""
 def edge(args,out=None):

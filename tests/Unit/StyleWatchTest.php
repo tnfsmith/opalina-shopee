@@ -211,15 +211,7 @@ final class StyleWatchTest extends TestCase {
 
 	public function test_the_news_say_what_was_drawn_again(): void {
 		$news = Redrawn::news( new Frames() );
-		$this->assertSame(
-			[ 'chin chain', 'chin care', 'chin gift', 'vong cover' ],
-			array_map(
-				static function ( array $one ): string {
-					return $one['style'] . ' ' . $one['kind'];
-				},
-				array_slice( $news, 0, 4 )
-			)
-		);
+		$this->assertSame( [ 'chin care', 'chin gift', 'vong cover' ], [ $news[0]['style'] . ' ' . $news[0]['kind'], $news[1]['style'] . ' ' . $news[1]['kind'], $news[2]['style'] . ' ' . $news[2]['kind'] ] );
 		$days = array_column( $news, 'at' );
 		rsort( $days );
 		$this->assertSame( $days, array_column( $news, 'at' ) );

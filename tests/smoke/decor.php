@@ -1293,7 +1293,7 @@ $simple->set_sku( '' );
 $simple->save();
 $sizes = new WC_Product_Attribute();
 $sizes->set_name( 'Phân loại' );
-$sizes->set_options( [ 'Mặt dây', 'Combo (Mặt + Dây 42cm)', 'Combo (Mặt + Dây 45cm)', 'Combo (Mặt + Dây 50cm)' ] );
+$sizes->set_options( [ 'Mặt dây', 'Combo (Mặt + Dây 42cm)', 'Combo (Mặt + Dây 45cm)' ] );
 $sizes->set_variation( true );
 $parent = new WC_Product_Variable( $pendant );
 $parent->set_attributes( [ $sizes ] );
@@ -1317,8 +1317,6 @@ $both = static function ( string $style = 'chin' ) use ( $plugin ): array {
 $pictures = opl_smoke_gallery( $pendant );
 $now      = $both();
 opl_smoke_is( [ false, true, true ], [ in_array( 'chain', $now['shopee'][0], true ), in_array( 'chain', $now['woo'][0], true ), in_array( 'chain', $now['all'], true ) ], 'Bài chỉ bán mặt dây không có tấm độ dài dây, website vẫn có' );
-$rows = new DecorRows( 1, $plugin->settings() );
-opl_smoke_is( '50', array_column( array_filter( $rows->set( $rows->one( 2051 ), 'chin' ) ), 'for', 'kind' )['chain'] ?? '', 'Website bán thêm dây 50 cm thì tấm độ dài dây có đủ ba cỡ' );
 opl_smoke_is( [ [], [] ], [ array_diff( $pictures, $now['shopee'][1] ), array_diff( $pictures, $now['woo'][1] ) ], 'Chưa bỏ ảnh nào thì cả hai bên dùng đủ ảnh gốc' );
 $form = [ 'item' => '2051', 'to' => 'both', 'line' => '', 'name' => '', 'go' => 'save' ] + $chin;
 opl_smoke_post( 'decor_item', [ 'on' => array_map( 'strval', array_slice( $pictures, 0, 2 ) ) ] + $form );
