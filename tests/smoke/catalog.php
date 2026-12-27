@@ -471,10 +471,6 @@ final class Opl_Smoke_Catalog {
 	}
 }
 
-function opl_smoke_has( string $needle, string $html, string $what ): void {
-	opl_smoke_is( true, false !== strpos( $html, $needle ), $what );
-}
-
 /** The ids of a product, linked to what customers see and to where it is edited, in a new tab. */
 function opl_smoke_ids( string $html, int $item, int $product, string $where ): void {
 	$found = [];
