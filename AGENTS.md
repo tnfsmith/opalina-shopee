@@ -42,8 +42,8 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.42.0: gõ SKU cho phân loại chỉ có trên Shopee và SKU sản phẩm, trang Cập nhật mẫu hiện tấm sẽ bỏ | Đã gộp, PR #74 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Đủ 192 trên 192 SKU phân loại và 32 SKU sản phẩm trên Shopee đúng chuẩn | [`docs/SKU.md`](docs/SKU.md) mục 3 |
 | 0.43.0: ba ảnh cho mỗi chỗ, 22 bộ ảnh bìa, tải cả bộ một tệp zip, dây xuyên tâm đúng màu bạc hồng | Đã gộp, PR #75 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Banner chưa đưa lên Shopee, chủ shop tự tải lên | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 22 |
 | 0.43.1: rà soát cả plugin, sửa tồn Woo của phân loại ở trang Sản phẩm, lý do chưa chạy được quảng cáo, cách viết số | Đã gộp, PR #77 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27 | [`docs/PLAN.md`](docs/PLAN.md) mục 8 |
-| 0.44.0: Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm, nhãn nói rõ đã ghi sàn nào, san bằng tồn hai sàn | Đã gộp, PR #79 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Tồn hai sàn đã san bằng; tám trên chín bài Shopee bán nhiều sản phẩm đã đổi sang Bộ 9 Ảnh, bài 45163612220 chờ 0.44.1 | [`docs/PLAN.md`](docs/PLAN.md) mục 9 |
-| 0.44.1: tấm Độ dài dây có 50 cm, tên ngắn trên ảnh của bài bán nhiều loại đá, tab Trang trí ghi đúng sàn đã ghi | PR #80 | Chờ chủ shop duyệt phát hành | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 23 |
+| 0.44.0: Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm, nhãn nói rõ đã ghi sàn nào, san bằng tồn hai sàn | Đã gộp, PR #79 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Tồn hai sàn đã san bằng; tám trên chín bài Shopee bán nhiều sản phẩm đã đổi sang Bộ 9 Ảnh, bài 45163612220 chờ 0.45.0 | [`docs/PLAN.md`](docs/PLAN.md) mục 9 |
+| 0.45.0: giá hai sàn theo danh mục, thêm bớt phân loại của bài Shopee đang bán, bỏ dây 50 cm, các sửa đổi định làm ở 0.44.1 | PR #80 | Chờ chủ shop duyệt phát hành | [`docs/PLAN.md`](docs/PLAN.md) mục 10 |
 
 Bản mới nhất đã phát hành: 0.44.0.
 
@@ -51,8 +51,8 @@ Bản mới nhất đã phát hành: 0.44.0.
 
 **Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
 
-- Được ghi: tồn kho của SKU đã chọn, hoặc của SKU chủ shop bấm san bằng sau khi xem bảng (0.44.0); sản phẩm mới từ bản nháp đã duyệt; SKU; ảnh, mô tả, tên, video của sản phẩm đang bán sau khi người quản trị xem trước rồi bấm (ảnh trang trí: một lần bấm cho nhiều sản phẩm đã xem trước); quảng cáo theo từng đề xuất đã duyệt, trong hạn mức.
-- Cấm: sửa giá sản phẩm đang bán, sửa đơn hàng, vận chuyển, xóa sản phẩm, dừng hay xóa chiến dịch, tự ghi đè nội dung theo lịch, để AI tự ghi. Theo dõi mẫu (0.38.0) quét theo lịch nhưng chỉ đếm và báo.
+- Được ghi: tồn kho của SKU đã chọn, hoặc của SKU chủ shop bấm san bằng sau khi xem bảng (0.44.0); sản phẩm mới từ bản nháp đã duyệt; SKU; ảnh, mô tả, tên, video của sản phẩm đang bán sau khi người quản trị xem trước rồi bấm (ảnh trang trí: một lần bấm cho nhiều sản phẩm đã xem trước); thêm hoặc gỡ phân loại của một bài sau khi người quản trị xem trước rồi bấm (0.45.0), phân loại được giữ không đổi gì; quảng cáo theo từng đề xuất đã duyệt, trong hạn mức.
+- Cấm: sửa giá sản phẩm hay phân loại đang bán, sửa đơn hàng, vận chuyển, xóa sản phẩm, dừng hay xóa chiến dịch, tự ghi đè nội dung theo lịch, để AI tự ghi. Theo dõi mẫu (0.38.0) quét theo lịch nhưng chỉ đếm và báo.
 
 **Bí mật và người mua.**
 

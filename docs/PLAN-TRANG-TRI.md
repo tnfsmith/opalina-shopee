@@ -221,7 +221,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T61 | Ba ảnh cho mỗi chỗ ở mọi bộ, bốn bộ phẳng và năm bộ cảnh đổi màu (0.43.0) | Claude Code | ✅ PR #75 | `bia3d/soi.py` đạt cả 144 ảnh phẳng, xem mắt đủ 264 ảnh, `StyleWatchTest` |
 | T62 | Tải cả bộ một tệp zip, lời riêng cho từng ảnh (0.43.0) | Claude Code | ✅ PR #75 | Ghép thử zip của cả 22 bộ: đúng cỡ, dưới mức nặng của Shopee; `StyleWatchTest`, `tests/smoke/decor.php` |
 | T63 | Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm và bài ảnh khung 3:4: tấm `mix`, bản `pha` của gói quà và bảo hành (0.44.0) | Claude Code | ✅ PR #79 | `GroupSetTest`, `DecorPlanTest`, `tests/smoke/decor.php` |
-| T64 | Tấm Độ dài dây có bản ba cỡ 42, 45, 50 cm; tên chung ngắn cho bài bán nhiều loại đá ; tab Trang trí ghi đúng sàn đã ghi; xem trước ảnh dọc hiện trọn (0.44.1, nhánh `feat/0.44.1-ten-chung-day-50`) | Claude Code | 🔄 PR #80, chờ duyệt | `NineSetTest`, `GroupSetTest`, `tests/smoke/decor.php` |
+| T64 | Tên chung ngắn cho bài bán nhiều loại đá; tab Trang trí ghi đúng sàn đã ghi; xem trước ảnh dọc hiện trọn (0.45.0, nhánh `feat/0.44.1-ten-chung-day-50`) | Claude Code | 🔄 PR #80, chờ duyệt | `NineSetTest`, `GroupSetTest`, `tests/smoke/decor.php` |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -703,5 +703,5 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 - Chỉ mẫu có tấm cho mọi việc (`nine`) dùng được. Bốn mẫu còn lại vẫn báo phải xem riêng.
 - Bài có phân loại website chưa bán (`ContentSync::WIDE`) vẫn phải xem riêng, vì plugin không có ảnh của món đó.
 - Ảnh khung 3:4: ảnh ghép luôn vuông nên lần ghi gửi kèm `image_ratio` `1:1`. `before.ratio` nhớ khung cũ để đưa về đúng.
-- Tên chung ngắn hơn ba từ thì lấy các từ chung của tên đầy đủ (`GroupSet::shared()`, từ 0.44.1): "Mặt Dây Bạc S925 Xi Bạch Kim". Vẫn quá ít thì mới dùng tên bài Shopee.
-- Tấm `chain` có bản `50` (`NineSet::lengths()`, từ 0.44.1) cho bài bán thêm dây 50 cm. Ảnh trên Shopee theo phân loại của bài Shopee, ảnh website theo phân loại của website. Bản hai cỡ không vẽ lại nên bài khác không phải đổi ảnh.
+- Tên chung ngắn hơn ba từ thì lấy các từ chung của tên đầy đủ (`GroupSet::shared()`, từ 0.45.0): "Mặt Dây Bạc S925 Xi Bạch Kim". Vẫn quá ít thì mới dùng tên bài Shopee.
+- Tấm `chain` chỉ vẽ dây 42 và 45 cm. Bản có dây 50 cm từng làm thử nhưng bỏ trước khi phát hành: shop không bán dây 50 cm (chủ shop, 2026-12-27).

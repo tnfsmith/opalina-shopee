@@ -215,7 +215,7 @@ final class Matcher {
 	}
 
 	/**
-	 * Which of the linked products a new unit belongs to: the one whose SKUs begin the same, OPL-PC-MSG-6-C50 with
+	 * Which of the linked products a new unit belongs to: the one whose SKUs begin the same, OPL-PC-MSG-6-C42 with
 	 * OPL-PC-MSG-6, unless the names speak of different stones.
 	 *
 	 * @param array<string,mixed>            $unit   Shopee unit.
@@ -397,7 +397,7 @@ final class Matcher {
 			if ( $count < 2 ) {
 				continue;
 			}
-			// Nhiều phân loại Shopee cùng là một phân loại Woo (vd. mặt dây bán kèm 42/45/50cm) thì dùng chung SKU là đúng.
+			// Nhiều phân loại Shopee cùng là một phân loại Woo (vd. mặt dây bán kèm 42cm, 45cm) thì dùng chung SKU là đúng.
 			$out[] = 1 === count( $woo[ WooStock::key( (string) $sku ) ] ?? [] )
 				? self::issue( self::WARN, $count . ' phân loại Shopee dùng chung SKU ' . $sku . ': mỗi phân loại đều hiện đủ tồn Woo.' )
 				: self::issue( self::BAD, $count . ' phân loại Shopee dùng chung SKU ' . $sku . '.', self::DUPLICATE );

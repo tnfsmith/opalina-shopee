@@ -254,7 +254,7 @@ Người làm: Claude Code, nhánh `feat/0.44.0-bai-nhieu-mau`.
 
 **Đã làm trên website và Shopee thật ngày 2026-12-27, trước khi phát hành 0.44.0**
 
-- Website: bốn dây trơn tồn 50 mỗi mẫu; thêm bốn combo dây 50 cm; ba bông tai Amethyst, Garnet, Topaz có thêm bán lẻ một chiếc; năm bản nháp cho món chỉ có trên Shopee. Chi tiết: [`SKU.md`](SKU.md) mục 4.
+- Website: bốn dây trơn tồn 50 mỗi mẫu; thêm bốn combo dây 50 cm (đã bỏ cùng ngày, xem mục 10); ba bông tai Amethyst, Garnet, Topaz có thêm bán lẻ một chiếc; năm bản nháp cho món chỉ có trên Shopee. Chi tiết: [`SKU.md`](SKU.md) mục 4.
 - Shopee: tám SKU "1 đôi" đổi sang `-DOI4` cho khớp website.
 
 **Đã làm ngày 2026-12-27, sau khi phát hành 0.44.0** (chủ shop đồng ý gộp, phát hành, san bằng tồn và đổi ảnh chín bài)
@@ -262,12 +262,55 @@ Người làm: Claude Code, nhánh `feat/0.44.0-bai-nhieu-mau`.
 - 13:43 san bằng tồn 100 SKU: ghi 87 SKU trên website, 64 phân loại trên Shopee, không bỏ SKU nào. Bài 45763616738 Shopee đang xét duyệt nên 17 phân loại của nó chưa ghi được; mở lại thì vào **Shopee Sync → Tồn kho** san bằng thêm một lần.
 - Đổi ảnh sang Bộ 9 Ảnh: tám trên chín bài xong từ 13:53 đến 14:02, đã xem từng ảnh đang đăng: 51713596207, 54863586985, 42687255000, 51313538626, 45613575647, 52613543244, 57913555765, 52016440909. Ảnh cũ đưa về được bằng nút "Đưa … về ảnh trước khi trang trí".
 - Bài 52016440909 và website #2740 bỏ tấm ghép cũ có chữ đỏ (#2751), ảnh vẫn còn trong Thư viện. Hai ảnh #2747, #2748 cũng có chữ đỏ nhưng giữ lại vì nói rõ dây nào là mắc xích, dây nào là bi.
-- Năm bản nháp trên website cũng đã có Bộ 9 Ảnh, vẫn chưa đăng.
-- Bốn bài và bốn sản phẩm có dây 50 cm (51313538626, 45613575647, 52613543244, 57913555765, #1535–#1538) cần Cập nhật mẫu một lần sau khi 0.44.1 chạy trên website, để tấm Độ dài dây có 50 cm.
-- Bài 45163612220 chưa đổi: tên trên ảnh quá dài, chờ 0.44.1. Bốn ảnh mặt dây đá quý lấy từ Shopee bị ngả vàng vì đèn, đã cân lại cho kim loại đúng màu bạc (#3675–#3678), màu đá giữ nguyên. Ảnh cũ #3652, #3656, #3660, #3664 còn trong Thư viện, không sản phẩm nào dùng.
+- Năm bản nháp trên website cũng đã có Bộ 9 Ảnh. Đã đăng cùng ngày, xem mục 10.
+- Bài 45163612220 chưa đổi: tên trên ảnh quá dài, chờ 0.45.0. Bốn ảnh mặt dây đá quý lấy từ Shopee bị ngả vàng vì đèn, đã cân lại cho kim loại đúng màu bạc (#3675–#3678), màu đá giữ nguyên. Ảnh cũ #3652, #3656, #3660, #3664 còn trong Thư viện, không sản phẩm nào dùng.
 
 **Câu hỏi còn mở**
 
-- Đăng năm bản nháp trên website hay chưa (bốn mặt dây chỉ có một ảnh).
 - Topaz trong ảnh thật màu xanh biển (bài 45163612220 và bông tai `OPL-E3-TPZ-4`), còn bài viết của bông tai Topaz #1541, #1553 tả là trong suốt: sửa bài viết hay thay ảnh.
-- Giá Shopee của phân loại combo cho sáu mặt dây đá quý (#1530–#1534, #1555), và có bán riêng "Dây" trong các bài mặt dây không. API thêm phân loại vào bài đang bán chưa có trong danh sách cho phép.
+- Có bán riêng "Dây" trong các bài mặt dây đá quý trên Shopee không.
+
+## 10. Giá theo danh mục, thêm bớt phân loại, 2026-12-27 (0.45.0)
+
+Người làm: Claude Code, nhánh `feat/0.44.1-ten-chung-day-50`, PR #80. Bản này gồm cả phần sửa đổi trước đó định phát hành là 0.44.1.
+
+**Quyết định của chủ shop, 2026-12-27**
+
+| Việc | Quyết định |
+|---|---|
+| Năm bản nháp trên website (#3653, #3657, #3661, #3665, #3671) | Đăng |
+| Giá combo trên Shopee | Giá mặt dây cộng giá bán lẻ dây 399.000 đ, dây 42 và 45 cm |
+| Dây 50 cm | Shop không bán ở bất cứ sản phẩm nào. Bỏ trên website, rồi bỏ trên Shopee |
+| Giá khi đồng bộ phân loại | Giữ nguyên giá của cả hai sàn |
+| Giá đưa lên Shopee | Mỗi danh mục một mức cộng riêng, không có thì theo mức chung. Kéo về thì trừ lại đúng mức đó |
+
+**Cách làm**
+
+- `PriceRule` (hàm thuần): mức của một sản phẩm, giá lên Shopee, giá về website, combo. Mức riêng tìm theo danh mục rồi danh mục cha; nhiều danh mục thì lấy mức cao nhất, vì đặt thấp là lỗ.
+- `PriceCheck`: so giá đang bán với tiêu chuẩn, chỉ để xem.
+- `VariationPlan` (hàm thuần): đọc phân loại đang có, tính bộ lựa chọn mới, việc gỡ và thêm, đối chiếu sau khi ghi.
+- `VariationWriter`: đọc lại Shopee ngay trước khi ghi, khác lúc xem trước thì dừng. Ghi xong đọc lại tối đa ba lần.
+- `VariationChoice`: lựa chọn của người quản trị, giữ một giờ. Dấu "Không bán trên Shopee" là post meta `_opl_shopee_skip` của biến thể website.
+- Chưa đặt sẵn mức nào cho danh mục: mức là số của chủ shop, plugin không đoán.
+
+**Rà soát lại trang Ghép 2 sàn**
+
+| Chỗ chưa hợp lý | Đã xử lý |
+|---|---|
+| Bài bán nhiều sản phẩm chỉ kiểm phân loại của sản phẩm chính | Kiểm mọi sản phẩm trong bài, ghi rõ SKU thuộc sản phẩm nào |
+| Phân loại cố ý không bán trên Shopee bị báo thiếu mãi | Có dấu "Không bán trên Shopee"; bản nháp đưa lên Shopee cũng bỏ qua |
+| Thiếu phân loại trên Shopee thì phải tự làm trong Kênh Người Bán | Có trang Thêm, bớt phân loại |
+| Ghi chú giá hiện ở gần như mọi dòng | Chỉ hiện khi lệch khỏi tiêu chuẩn |
+| Kéo về Woo lấy nguyên giá Shopee dù giá đó đã cộng phí sàn | Trừ lại theo mức của danh mục |
+
+**Đã làm trên website thật ngày 2026-12-27**
+
+- Đăng năm bản nháp, đã xem trang của từng món.
+- #1535–#1538: bỏ biến thể và lựa chọn 50 cm, đã xem lại. Bảng hướng dẫn chọn cỡ dây trên trang sản phẩm vẫn có dòng "50 cm"; bảng này nằm trong giao diện website, không thuộc plugin.
+
+**Còn phải làm sau khi 0.45.0 chạy trên website**
+
+- Gỡ lựa chọn 50 cm ở bốn bài Shopee (mười sáu phân loại, [`SKU.md`](SKU.md) mục 5). Phải có xác nhận riêng của chủ shop.
+- Thêm combo 42 và 45 cm vào sáu bài mặt dây đá quý: 55213528319, 45716406951, 40682354426, 57513540992, 47813341874, 51663537608.
+- Đổi bài 45163612220 sang Bộ 9 Ảnh.
+- Chủ shop nhập mức cộng cho từng danh mục.

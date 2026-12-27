@@ -11,13 +11,13 @@ Cập nhật: 2026-12-27. SKU là mã duy nhất nối một món trên Shopee v
 | Loại | `RG` nhẫn · `E3` bông tai nụ trơn · `E4` bông tai nụ 4 cánh hoa · `PP` mặt dây một viên đá · `PF` mặt dây 3 cánh hoa · `PC` mặt dây 4 cánh hoa · `NK` dây chuyền gắn sẵn ngọc, đá · `CH` dây chuyền trơn |
 | Đá, ngọc | `GAR` Garnet · `AME` Amethyst · `CIT` Citrine · `TPZ` Topaz · `PER` Peridot · `MSW` Moissanite trắng · `MSG` Moissanite xanh lá · `PRL` ngọc trai |
 | Cỡ | Số li của viên chủ; dây chuyền ngọc trai đánh số thứ tự mẫu |
-| Mặt dây | `M` mặt dây · `D` dây · `C42`, `C`, `C50` combo dây 42, 45, 50 cm · `M4`, `C4` viên 4 li trong sản phẩm 5 li |
+| Mặt dây | `M` mặt dây · `D` dây · `C42`, `C` combo dây 42, 45 cm · `M4`, `C4` viên 4 li trong sản phẩm 5 li |
 | Nhẫn | `S8` size 8 |
 | Bông tai | `DOI4` một đôi 4 li · `CHIEC4` một chiếc 4 li. Sản phẩm chỉ bán theo đôi thì không thêm mã; phân loại bán lẻ một chiếc của nó thêm `CHIEC4` |
 
-- Phân loại chỉ bán mặt dây ghi 42, 45, 50 cm vẫn là một mặt dây: dùng chung SKU `-M`.
+- Phân loại chỉ bán mặt dây ghi 42, 45 cm vẫn là một mặt dây: dùng chung SKU `-M`.
 - **SKU sản phẩm** (mã chung của cả bài Shopee) là SKU không có mã phân loại. Bài bán nhiều loại đá thì lấy của loại chính.
-- Mã mới do chủ shop quyết định. `PER` và `C50` thêm ngày 2026-12-26 cho phân loại khi đó chỉ có trên Shopee; website có từ ngày 2026-12-27.
+- Mã mới do chủ shop quyết định. `PER` thêm ngày 2026-12-26. Mã `C50` bỏ ngày 2026-12-27 vì shop không bán dây 50 cm (mục 5), không dùng lại.
 
 ## 2. Sửa ở đâu
 
@@ -91,6 +91,17 @@ Chủ shop yêu cầu website có đủ phân loại như Shopee. Ghi bằng Woo
 | Bản nháp #3653, #3657, #3661, #3665 | Mặt dây một viên Garnet, Citrine, Amethyst, Topaz 4 li: `OPL-PP-…-4-M`, `-C` | Giá gốc bằng giá Shopee; giá bán mặt dây bằng nửa giá gốc, combo thêm 266.000 |
 | Bản nháp #3671 | Bông tai Peridot `OPL-E4-PER-4` | 1.698.000 / 1.358.000 |
 
-- Combo 50 cm bán bằng combo 45 cm vì Shopee cũng cùng giá.
+- Bốn combo dây 50 cm trong bảng đã bỏ cùng ngày, xem mục 5.
 - Ba bông tai trên thành sản phẩm có phân loại, nên phân loại "1 đôi" của chúng trên Shopee đổi SKU sang `-DOI4` (tám phân loại trong các bài 51713596207, 54863586985, 50663600835, 44863611130). Giá và tồn Shopee không đổi.
-- Năm bản nháp chờ chủ shop xem rồi mới đăng. Ảnh lấy từ bài Shopee: bốn mặt dây chỉ có một ảnh (đã cân lại màu cho kim loại đúng màu bạc), cần thêm ảnh chụp thật; Topaz trong ảnh màu xanh biển, còn hai bông tai Topaz trên website tả là trong suốt.
+- Năm bản nháp đã đăng ngày 2026-12-27 theo lời chủ shop. Ảnh lấy từ bài Shopee: bốn mặt dây chỉ có một ảnh (đã cân lại màu cho kim loại đúng màu bạc), cần thêm ảnh chụp thật; Topaz trong ảnh màu xanh biển, còn hai bông tai Topaz trên website tả là trong suốt.
+
+## 5. Bỏ dây 50 cm, 2026-12-27
+
+Chủ shop: shop chỉ bán dây 42 và 45 cm. Phân loại 50 cm trên Shopee là lỗi đăng bài, không phải hàng thật.
+
+| Nơi | Việc | Trạng thái |
+|---|---|---|
+| Website #1535, #1536, #1537, #1538 | Bốn biến thể `-C50` (#3642–#3645) vào thùng rác, bỏ lựa chọn "Combo (Mặt + Dây 50cm)" | ✅ 2026-12-27, đã xem lại từng trang. Giá các biến thể còn lại không đổi |
+| Shopee 51313538626, 45613575647, 52613543244, 57913555765 | Gỡ lựa chọn "50cm", mỗi bài bốn phân loại: hai combo `-C50` và hai mặt dây dùng chung SKU `-M` | ⬜ Chờ 0.45.0 chạy trên website và chủ shop xác nhận, vì gỡ rồi không lấy lại được |
+
+Giá bán hai sàn giữ nguyên.

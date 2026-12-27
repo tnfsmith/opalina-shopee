@@ -452,7 +452,7 @@ Trang **Shopee Sync → Ghép 2 sàn** (chỉ Administrator) đặt sản phẩm
 |---|---|---|
 | Chỉ có trên Shopee | Woo chưa có SKU nào của sản phẩm này | **Kéo về Woo** |
 | Chỉ có trên Woo | Shopee chưa có SKU nào của sản phẩm này | **Đưa lên Shopee** |
-| Thiếu phân loại | Khớp một phần, hoặc SKU phân loại bị lệch | **Xem và sửa SKU**, hoặc **Thêm phân loại vào Woo** |
+| Thiếu phân loại | Khớp một phần, hoặc SKU phân loại bị lệch | **Xem và sửa SKU**, **Thêm phân loại vào Woo**, hoặc **Thêm, bớt phân loại** trên Shopee |
 | Đã khớp | Mọi SKU có ở cả hai sàn | Không cần làm gì; có thể nhờ **AI rà soát** |
 
 Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép với sản phẩm có sẵn**, đừng tạo mới.
@@ -460,7 +460,7 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 **Ghép SKU** (từ 0.15.2): với mỗi phân loại Shopee, chọn đúng món hàng đó trên Woo.
 
 - Một bài Shopee bán nhiều sản phẩm Woo (Garnet, Amethyst, Citrine…) thì chọn phân loại ở các sản phẩm Woo khác nhau.
-- Nhiều phân loại Shopee là cùng một món trên Woo (mặt dây 42/45/50cm) thì chọn cùng một phân loại Woo. Chúng dùng chung SKU và mỗi phân loại đều hiện đủ tồn Woo, nên đặt số **Giữ lại** để tránh bán trùng.
+- Nhiều phân loại Shopee là cùng một món trên Woo (mặt dây 42cm và 45cm) thì chọn cùng một phân loại Woo. Chúng dùng chung SKU và mỗi phân loại đều hiện đủ tồn Woo, nên đặt số **Giữ lại** để tránh bán trùng.
 - Phân loại chưa rõ để **Bỏ qua**; làm tiếp lúc khác được.
 
 **Gõ SKU trên Shopee** (từ 0.42.0, cùng trang, bảng phía dưới): dùng cho phân loại website không bán và cho **SKU sản phẩm** (mã chung của cả bài). Cột Ghi chú nói SKU nào còn trống, dùng chung, khác kiểu của website hoặc website không có. Sửa ô cần sửa rồi bấm **Ghi SKU đã sửa lên Shopee**; ô không sửa hoặc để trống thì giữ nguyên. Giá, tồn, tên, ảnh không đổi. Cách đặt mã: [`SKU.md`](SKU.md).
@@ -473,12 +473,12 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 - **Đưa lên Shopee**: lấy nội dung từ Woo, bỏ HTML, liên kết, số điện thoại, câu nói về website và phí vận chuyển. Ngành hàng, thương hiệu, cân nặng, kích thước gói, đơn vị vận chuyển, thuộc tính học từ sản phẩm giống nhất đang có trên shop. Sản phẩm tạo ở trạng thái **ẩn**: xem lại trong Kênh Người Bán rồi bấm **Cho hiện trên Shopee**.
 - Trước khi tạo, bản nháp được kiểm theo quy định của từng sàn. Mục **Phải sửa** chặn việc tạo; mục **Kiểm tra** chỉ nhắc.
 - Tạo xong, SKU hai bên giống nhau và được chọn vào đồng bộ tồn kho (bỏ được ở ô đánh dấu). Đồng bộ tồn kho vẫn chỉ chạy khi đã bật ở trang Tồn kho.
-- Với sản phẩm **đang bán** trên Shopee, plugin chỉ sửa SKU (khi ghép), tồn kho (khi bật) và ảnh, mô tả, tên, video (khi bấm đồng bộ từng sản phẩm, mục 17.5). Giá không bao giờ bị sửa.
+- Với sản phẩm **đang bán** trên Shopee, plugin chỉ sửa SKU (khi ghép), tồn kho (khi bật) và ảnh, mô tả, tên, video (khi bấm đồng bộ từng sản phẩm, mục 17.5), và thêm hoặc gỡ phân loại (khi bấm, mục 17.8). Giá đang bán không bao giờ bị sửa.
 
 ### 17.2. Chạy thử
 
 1. Kiểm tra app có quyền Product, Media Space, Logistics.
-2. Tab **Tiêu chuẩn và kiểm tra**: sửa các mục **Phải sửa**. Chọn **Sản phẩm mẫu trên website** là bài viết đẹp nhất. Đặt giá đưa lên Shopee (giá đang bán hay giá gốc, cộng thêm bao nhiêu %) và gói hàng mặc định.
+2. Tab **Tiêu chuẩn và kiểm tra**: sửa các mục **Phải sửa**. Chọn **Sản phẩm mẫu trên website** là bài viết đẹp nhất. Đặt giá đưa lên Shopee (giá đang bán hay giá gốc, cộng thêm bao nhiêu %, từng danh mục nếu cần, xem mục 17.7) và gói hàng mặc định.
 3. Tab **So sánh 2 sàn**: bấm **Cập nhật danh sách từ Shopee**.
 4. Chọn **một** sản phẩm chỉ có trên Shopee, bấm **Kéo về Woo**. Ở tab **Bản nháp**, mở ra, sửa, bấm **Tạo sản phẩm Woo (nháp)**. Đọc lại trong WooCommerce.
 5. Chọn **một** sản phẩm chỉ có trên Woo, bấm **Đưa lên Shopee**, sửa, bấm **Tạo sản phẩm Shopee (ẩn)**. Mở Kênh Người Bán, kiểm tra ngành hàng, thuộc tính, phân loại, giá, vận chuyển rồi mới cho hiện.
@@ -486,7 +486,7 @@ Nếu sản phẩm đã có ở cả hai sàn mà chỉ khác SKU, dùng **Ghép
 
 ### 17.3. Giới hạn cần biết
 
-- **Thêm phân loại vào sản phẩm đang bán trên Shopee** phải làm trong Kênh Người Bán, đặt đúng SKU của Woo. Plugin không sửa phân loại của sản phẩm đang có đơn.
+- **Thêm phân loại vào sản phẩm đang bán trên Shopee** làm ở nút **Thêm, bớt phân loại** (từ 0.45.0, mục 17.8). Bài có hai nhóm phân loại hoặc chưa có nhóm nào thì vẫn phải thêm trong Kênh Người Bán, đặt đúng SKU của Woo.
 - Thêm phân loại vào Woo chỉ làm được khi sản phẩm Woo có biến thể và hai bên có đúng một nhóm phân loại.
 - Shopee cần đủ mọi tổ hợp phân loại, tối đa 2 nhóm và 50 phân loại. Tên phân loại bị giới hạn độ dài (thường 20 ký tự) nên plugin rút gọn và báo lại.
 - Ngành hàng bắt buộc mã vạch GTIN chưa hỗ trợ.
@@ -768,6 +768,43 @@ Chi phí: Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài k
 Trong kho, ảnh nằm theo thư mục đọc được: `san-pham/<ID Shopee>-<tên>/<mẫu>/dai-dien-….jpg`, `website/<ID website>-<tên>/<mẫu>/…` cho sản phẩm chưa có bài Shopee riêng, `tach-nen/<mã ảnh>-<tên>-….jpg` cho ảnh đã tách nền. Plugin không xóa gì trong kho.
 
 Thiết kế mẫu, dữ liệu và tiến độ: `docs/PLAN-TRANG-TRI.md`.
+
+### 17.7. Giá hai sàn theo danh mục (từ 0.45.0)
+
+**Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**, mục **Giá đưa lên Shopee**.
+
+1. **Mức chung**: cộng thêm bao nhiêu % so với giá website. Dùng cho mọi danh mục chưa có mức riêng.
+2. **Mức cộng theo danh mục**: gõ số vào ô của danh mục, viết `33,5` hay `33.5` đều được, tối đa 100. Để trống thì theo danh mục cha, rồi tới mức chung. Gõ `0` nghĩa là danh mục đó bán bằng giá website.
+3. **Giá dây trong combo**: combo bằng giá mặt dây cộng giá dây của từng sàn. Để `0` thì combo tính theo phần trăm như món khác.
+
+Cách tính:
+
+| Chiều | Công thức | Ví dụ, mức 25 % |
+|---|---|---|
+| Website lên Shopee | giá website × (1 + mức), làm tròn lên nghìn đồng | 463.000 → 579.000 |
+| Shopee về website | ngược lại đúng phép tính đó | 579.000 → 463.000 |
+
+- Mức mới dùng cho bản nháp soạn từ lúc lưu. Bản nháp cũ và bài đang bán giữ giá của nó.
+- **Plugin không sửa giá bài đang bán.** Bảng **Giá đang bán so với tiêu chuẩn** ở cuối tab chỉ ra SKU nào đang thấp hoặc cao hơn; sửa giá trong Kênh Người Bán.
+- Giá Shopee trong bảng là giá khách đang trả, đã trừ chương trình giảm giá của Shopee.
+
+### 17.8. Thêm, bớt phân loại của bài đang bán (từ 0.45.0)
+
+**Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn**, bấm **Thêm, bớt phân loại** ở dòng của bài.
+
+1. **Đang có trên Shopee**: đánh dấu lựa chọn cần gỡ. SKU màu đỏ là SKU website không bán.
+2. **Website có, bài này chưa có**: chọn **Thêm lên Shopee** rồi xem lại tên (tối đa 20 ký tự) và giá; hoặc **Không bán trên Shopee** để không bị báo thiếu nữa.
+3. Bấm **Lưu và xem trước**. Trang hiện bảng việc sẽ làm, số phân loại giữ nguyên, đơn chưa giao, và nhắc khi phân loại đang trong chương trình khuyến mãi.
+4. Bấm **Ghi lên Shopee**. Ghi xong, plugin đọc lại và báo nếu có gì khác dự tính.
+
+Cần biết:
+
+- **Gỡ rồi thì không lấy lại được.** Muốn bán lại phải thêm mới, và phân loại mới bắt đầu lại từ số 0.
+- Phân loại được giữ không đổi giá, tồn, SKU, ảnh, số đã bán.
+- Shopee không cho gỡ phân loại đang trong chương trình khuyến mãi. Vào Kênh Người Bán → Kênh Marketing, gỡ phân loại khỏi chương trình rồi làm lại.
+- Phân loại mới chưa nằm trong chương trình giảm giá đang chạy, nên khách thấy giá chưa giảm cho tới khi thêm nó vào chương trình.
+- Combo mới có giá bằng giá mặt dây **đang có trên Shopee** cộng giá dây, để hai phân loại cạnh nhau không lệch.
+- Bài có hai nhóm phân loại (ví dụ Loại × Độ dài) gỡ được, còn thêm thì làm trong Kênh Người Bán.
 
 ## 18. Cấu hình AI (từ 0.15.0)
 
