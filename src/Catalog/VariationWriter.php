@@ -14,6 +14,7 @@ namespace Opalina\ShopeeSync\Catalog;
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Db\Db;
 use Opalina\ShopeeSync\Db\Tables;
+use Opalina\ShopeeSync\Stock\StockRepository;
 use Opalina\ShopeeSync\Stock\WooStock;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Context;
@@ -26,6 +27,12 @@ final class VariationWriter {
 	/** Đơn chưa giao cho đơn vị vận chuyển. */
 	const OPEN = [ 'UNPAID', 'PENDING', 'READY_TO_SHIP', 'PROCESSED', 'RETRY_SHIP', 'IN_CANCEL' ];
 
+	/** Shopee có lúc trả danh sách cũ ngay sau khi nhận: đọc lại tối đa ngần này lần, cách nhau chừng này giây. */
+	const LOOKS = 3;
+	const PAUSE = 3;
+
+	const UNCLEAR = 'Mất kết nối giữa chừng nên chưa rõ Shopee đã nhận chưa. Xem lại danh sách bên dưới rồi làm tiếp phần còn thiếu. ';
+
 	/** @var Context */
 	private $ctx;
 
@@ -35,14 +42,18 @@ final class VariationWriter {
 	/** @var callable fn( int attachment_id ): array{0:string,1:string,2:string} */
 	private $picture;
 
+	/** @var int */
+	private $pause;
+
 	/**
 	 * @param int           $buffer  Units kept back from the stock of the website.
 	 * @param callable|null $picture Replaces the media library in tests.
 	 */
-	public function __construct( Context $ctx, int $buffer = 0, ?callable $picture = null ) {
+	public function __construct( Context $ctx, int $buffer = 0, ?callable $picture = null, int $pause = self::PAUSE ) {
 		$this->ctx     = $ctx;
 		$this->buffer  = $buffer;
 		$this->picture = $picture ?? [ Picture::class, 'for_shopee' ];
+		$this->pause   = $pause;
 	}
 
 	/**
@@ -80,11 +91,17 @@ final class VariationWriter {
 			try {
 				$this->ctx->api->change_options( $item_id, $plan['tiers'], $plan['keep'] );
 			} catch ( ApiException $e ) {
-				throw new SyncException( 'Shopee không nhận, chưa có gì đổi. ' . self::why( $e ), false, $e );
+				if ( self::unclear( $e ) ) {
+					$this->reread( $item_id );
+				}
+				throw new SyncException( ( self::unclear( $e ) ? self::UNCLEAR : 'Shopee không nhận, chưa có gì đổi. ' ) . self::why( $e ), false, $e );
 			}
+			$pairs = [];
 			foreach ( $plan['drop'] as $id ) {
+				$pairs[] = [ $item_id, $id ];
 				$this->ctx->log->warning( 'catalog', 'Gỡ phân loại trên Shopee: sản phẩm ' . $item_id . ', "' . $live['models'][ $id ]['name'] . '", SKU ' . $live['models'][ $id ]['sku'] . ', mã phân loại ' . $id . ', giá ' . $live['models'][ $id ]['price'] . ', tồn ' . $live['models'][ $id ]['stock'] . '.' );
 			}
+			( new StockRepository() )->disable( $this->ctx->shop_id, $pairs );
 		}
 		if ( $plan['add'] ) {
 			$place = (string) ( array_values( array_intersect_key( $live['models'], $plan['keep'] ) )[0]['location'] ?? '' );
@@ -102,21 +119,21 @@ final class VariationWriter {
 				$this->ctx->api->add_models( $item_id, $list );
 			} catch ( ApiException $e ) {
 				$this->reread( $item_id );
-				throw new SyncException( ( $plan['drop'] ? 'Đã gỡ ' . count( $plan['drop'] ) . ' phân loại, nhưng chưa' : 'Chưa' ) . ' thêm được phân loại mới. ' . self::why( $e ) . ' Mở lại trang này và bấm thêm lần nữa, plugin làm tiếp chỗ còn dở.', false, $e );
+				$done = $plan['drop'] ? 'Đã gỡ ' . count( $plan['drop'] ) . ' phân loại. ' : '';
+				throw new SyncException( $done . ( self::unclear( $e ) ? self::UNCLEAR . self::why( $e ) : 'Chưa thêm được phân loại mới. ' . self::why( $e ) . ' Chọn thêm lại ở trang này, plugin làm tiếp chỗ còn dở.' ), false, $e );
 			}
 			foreach ( $plan['add'] as $unit ) {
 				$this->ctx->log->warning( 'catalog', 'Thêm phân loại lên Shopee: sản phẩm ' . $item_id . ', "' . $unit['name'] . '", SKU ' . $unit['sku'] . ', giá ' . $unit['price'] . ', tồn ' . $unit['stock'] . '.' );
 			}
 		}
-		$this->reread( $item_id );
 		$out = [
 			'removed' => count( $plan['drop'] ),
 			'added'   => count( $plan['add'] ),
 			'wrong'   => [],
 		];
 		try {
-			$now          = $this->live( $item_id );
-			$out['wrong'] = VariationPlan::differences( $live, $plan, $now );
+			[ $now, $out['wrong'] ] = $this->result( $live, $plan );
+			$this->reread( $item_id );
 			if ( $link && $plan['add'] ) {
 				$keys = array_map( [ WooStock::class, 'key' ], array_column( $plan['add'], 'sku' ) );
 				$ids  = [];
@@ -131,6 +148,25 @@ final class VariationWriter {
 			$out['wrong'][] = 'chưa đọc lại được bài để đối chiếu (' . $e->getMessage() . ')';
 		}
 		return $out;
+	}
+
+	/**
+	 * What Shopee shows after writing. It may need a moment before it shows the new list.
+	 *
+	 * @param array<string,mixed> $live VariationPlan::read() before.
+	 * @param array<string,mixed> $plan VariationPlan::after().
+	 * @return array{0:array<string,mixed>,1:string[]} VariationPlan::read() now, and what is other than planned.
+	 * @throws SyncException When Shopee does not return the product.
+	 */
+	private function result( array $live, array $plan ): array {
+		for ( $i = 1; ; $i++ ) {
+			$now   = $this->live( (int) $live['item'] );
+			$wrong = VariationPlan::differences( $live, $plan, $now );
+			if ( ! $wrong || $i >= self::LOOKS ) {
+				return [ $now, $wrong ];
+			}
+			sleep( $this->pause );
+		}
 	}
 
 	/**
@@ -176,6 +212,11 @@ final class VariationWriter {
 			$tiers[0]['options'][ $at ]['image'] = $this->ctx->api->upload_image( $bytes, $mime, $name );
 		}
 		return $tiers;
+	}
+
+	/** The answer got lost on the way: Shopee may have done it. */
+	private static function unclear( ApiException $e ): bool {
+		return $e->is_retryable() && ! $e->is_rate_limited();
 	}
 
 	/** What to do about an answer of Shopee, in words of the owner. */

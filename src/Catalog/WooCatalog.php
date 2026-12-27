@@ -279,6 +279,7 @@ final class WooCatalog {
 			'regular' => (float) $product->get_regular_price(),
 			'stock'   => $product->managing_stock() ? max( 0, (int) $product->get_stock_quantity() ) : null,
 			'image'   => (int) ( $product instanceof \WC_Product_Variation ? $product->get_image_id( 'edit' ) : 0 ),
+			'skip'    => (bool) $product->get_meta( self::SKIP_META ),
 		];
 	}
 }

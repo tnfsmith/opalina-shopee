@@ -276,6 +276,16 @@ final class Drafter {
 		if ( ! $product['units'] ) {
 			throw new SyncException( 'Sản phẩm Woo #' . $draft['source_id'] . ' chưa có biến thể nào đang bật.' );
 		}
+		// Phân loại chủ shop đã đánh dấu không bán trên Shopee thì không đưa lên.
+		$sold             = array_values(
+			array_filter(
+				$product['units'],
+				static function ( array $unit ): bool {
+					return empty( $unit['skip'] );
+				}
+			)
+		);
+		$product['units'] = $sold ? $sold : $product['units'];
 		return $product;
 	}
 
