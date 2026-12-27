@@ -102,6 +102,6 @@ Chủ shop: shop chỉ bán dây 42 và 45 cm. Phân loại 50 cm trên Shopee l
 | Nơi | Việc | Trạng thái |
 |---|---|---|
 | Website #1535, #1536, #1537, #1538 | Bốn biến thể `-C50` (#3642–#3645) vào thùng rác, bỏ lựa chọn "Combo (Mặt + Dây 50cm)" | ✅ 2026-12-27, đã xem lại từng trang. Giá các biến thể còn lại không đổi |
-| Shopee 51313538626, 45613575647, 52613543244, 57913555765 | Gỡ lựa chọn "50cm", mỗi bài bốn phân loại: hai combo `-C50` và hai mặt dây dùng chung SKU `-M` | ⬜ Chờ 0.45.0 chạy trên website và chủ shop xác nhận, vì gỡ rồi không lấy lại được |
+| Shopee 51313538626, 45613575647, 52613543244, 57913555765 | Gỡ lựa chọn "50cm", mỗi bài bốn phân loại: hai combo `-C50` và hai mặt dây dùng chung SKU `-M` | ⬜ Đã xem trước cả bốn bài ngày 2026-12-27: mỗi bài gỡ bốn, giữ tám, không có đơn chưa giao. Shopee đang khóa tới hết chương trình Giảm giá sâu ngày 2027-01-10. Cần chủ shop xác nhận, vì gỡ rồi không lấy lại được |
 
 Giá bán hai sàn giữ nguyên.

@@ -68,6 +68,20 @@ opl_smoke_post( 'catalog_variations', [ 'go' => 'write', 'stamp' => 'x' ] + $all
 opl_smoke_has( 'Chưa ghi gì', opl_smoke_notice(), 'Chưa xem trước thì không ghi' );
 opl_smoke_is( [], $fake->writes, 'Chưa có lệnh ghi nào' );
 
+// Bài đang trong combo khuyến mãi: báo trước. Shopee nhận lựa chọn mới nhưng không nhận phân loại, thì trả bài về như cũ.
+opl_smoke_is( false, strpos( opl_smoke_page( $page, $view ), 'chương trình khuyến mãi:' ), 'Không có khuyến mãi thì không nhắc' );
+$fake->promos[930] = [ [ 'promotion_type' => 'Bundle Deal', 'promotion_id' => 5, 'model_id' => 1, 'start_time' => time() - 86400, 'end_time' => time() + 4 * 86400 ], [ 'promotion_type' => 'Deep Discount', 'promotion_id' => 6, 'model_id' => 1, 'start_time' => time() + 9 * 86400, 'end_time' => time() + 10 * 86400 ] ];
+opl_smoke_post( 'catalog_variations', [ 'go' => 'preview', 'gone' => [] ] + $all );
+$html = opl_smoke_page( $page, $view );
+opl_smoke_has( '<strong>Combo khuyến mãi</strong>: đang chạy, tới ', $html, 'Báo chương trình đang chạy và ngày hết' );
+opl_smoke_has( '<strong>Giảm giá sâu (Deep Discount)</strong>: sắp chạy, từ ', $html, 'Báo chương trình sắp chạy' );
+preg_match( '~name="stamp" value="([a-f0-9]{32})"~', $html, $stamp );
+$fake->refuse_add = [ 'The product cannot create new variation because the product has promotion' ];
+opl_smoke_post( 'catalog_variations', [ 'item' => '930', 'go' => 'write', 'stamp' => $stamp[1] ?? '' ] );
+opl_smoke_has( 'bài trở lại như trước khi thêm', opl_smoke_notice(), 'Không để lại lựa chọn trống' );
+opl_smoke_is( [ [ 'Combo 50cm', 'Mặt dây' ], [ 1, 2 ] ], [ array_column( $fake->items[930]['tiers'][0]['option_list'], 'option' ), array_keys( $fake->items[930]['models'] ) ], 'Lựa chọn và phân loại như cũ' );
+$fake->promos = [];
+
 // Xem trước, rồi Shopee từ chối vì khuyến mãi.
 opl_smoke_post( 'catalog_variations', [ 'go' => 'preview' ] + $all );
 $html = opl_smoke_page( $page, $view );
@@ -80,13 +94,14 @@ opl_smoke_post( 'catalog_variations', $write );
 opl_smoke_has( 'Kênh Marketing', opl_smoke_notice(), 'Bị khóa vì khuyến mãi thì chỉ chỗ gỡ' );
 opl_smoke_is( [ 1, 2 ], array_keys( $fake->items[930]['models'] ), 'Bị từ chối thì không có gì đổi' );
 
-// Ghi thật.
+// Ghi thật. Shopee chưa kịp thấy lựa chọn mới ở lần đầu.
+$fake->refuse_add   = [ 'Model tier_index error. : model in position [1]' ];
 $fake->refuse_tiers = '';
 $fake->writes       = [];
 $kept               = $fake->items[930]['models'][2];
 opl_smoke_post( 'catalog_variations', $write );
 opl_smoke_has( 'gỡ 1, thêm 2 phân loại. Đã đọc lại và đối chiếu', opl_smoke_notice(), 'Ghi xong thì đối chiếu' );
-opl_smoke_is( [ '/api/v2/media_space/upload_image' => 2, '/api/v2/product/update_tier_variation' => 1, '/api/v2/product/add_model' => 1 ], array_map( 'count', $fake->writes ), 'Chỉ đúng ba loại lệnh' );
+opl_smoke_is( [ '/api/v2/media_space/upload_image' => 2, '/api/v2/product/update_tier_variation' => 1, '/api/v2/product/add_model' => 2 ], array_map( 'count', $fake->writes ), 'Chỉ đúng ba loại lệnh' );
 $sent = $fake->writes['/api/v2/product/update_tier_variation'][0];
 opl_smoke_is( [ [ 'model_id' => 2, 'tier_index' => [ 0 ] ] ], $sent['model_list'], 'Mặt dây được giữ, dời về vị trí đầu' );
 opl_smoke_is( [ [ 72, 'Mặt dây' ], [ 0, 'Combo 42cm' ], [ 0, 'Combo 45cm' ] ], array_map( static function ( $row ) { return [ $row['variation_option_id'], $row['variation_option_name'] ]; }, $sent['standardise_tier_variation'][0]['variation_option_list'] ), 'Lựa chọn cũ giữ mã, lựa chọn mới ở sau' );
@@ -102,7 +117,17 @@ opl_smoke_is( [ '101', '102' ], $wpdb->get_col( "SELECT model_id FROM {$wpdb->pr
 opl_smoke_has( 'Mọi SKU có ở cả hai sàn', opl_smoke_page( $page, $find ), 'Bảng so sánh thấy đủ ngay' );
 opl_smoke_is( false, strpos( opl_smoke_page( $page, $view ), 'value="write"' ), 'Ghi xong thì hết lựa chọn cũ' );
 opl_smoke_post( 'catalog_variations', $write );
-opl_smoke_is( 1, count( $fake->writes['/api/v2/product/add_model'] ), 'Bấm lại lần nữa không ghi thêm' );
+opl_smoke_is( 2, count( $fake->writes['/api/v2/product/add_model'] ), 'Bấm lại lần nữa không ghi thêm' );
+
+// Một lựa chọn trống còn sót: bỏ được, và nói rõ.
+$fake->items[930]['standard'][0]['variation_option_list'][] = $option( 75, 'Trống' );
+opl_smoke_post( 'catalog_variations', [ 'item' => '930', 'go' => 'preview', 'gone' => [ '0:3' ] ] );
+$html = opl_smoke_page( $page, $view );
+opl_smoke_has( 'lựa chọn trống, không có phân loại nào bên trong', $html, 'Bảng xem trước có dòng lựa chọn trống' );
+preg_match( '~name="stamp" value="([a-f0-9]{32})"~', $html, $stamp );
+opl_smoke_post( 'catalog_variations', [ 'item' => '930', 'go' => 'write', 'stamp' => $stamp[1] ?? '' ] );
+opl_smoke_has( 'bỏ 1 lựa chọn trống', opl_smoke_notice(), 'Nói đúng việc đã làm' );
+opl_smoke_is( 3, count( $fake->items[930]['models'] ), 'Bỏ lựa chọn trống không mất phân loại nào' );
 
 // Dọn để các bài thử sau thấy đúng số sản phẩm như cũ.
 wp_delete_post( $stone, true );

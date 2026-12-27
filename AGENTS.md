@@ -43,7 +43,8 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.43.0: ba ảnh cho mỗi chỗ, 22 bộ ảnh bìa, tải cả bộ một tệp zip, dây xuyên tâm đúng màu bạc hồng | Đã gộp, PR #75 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Banner chưa đưa lên Shopee, chủ shop tự tải lên | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 22 |
 | 0.43.1: rà soát cả plugin, sửa tồn Woo của phân loại ở trang Sản phẩm, lý do chưa chạy được quảng cáo, cách viết số | Đã gộp, PR #77 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27 | [`docs/PLAN.md`](docs/PLAN.md) mục 8 |
 | 0.44.0: Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm, nhãn nói rõ đã ghi sàn nào, san bằng tồn hai sàn | Đã gộp, PR #79 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Tồn hai sàn đã san bằng; tám trên chín bài Shopee bán nhiều sản phẩm đã đổi sang Bộ 9 Ảnh, bài 45163612220 chờ 0.45.0 | [`docs/PLAN.md`](docs/PLAN.md) mục 9 |
-| 0.45.0: giá hai sàn theo danh mục, thêm bớt phân loại của bài Shopee đang bán, bỏ dây 50 cm, các sửa đổi định làm ở 0.44.1 | Đã gộp, PR #80 | Đã phát hành ngày 2026-12-27, chờ kiểm tra trên website | [`docs/PLAN.md`](docs/PLAN.md) mục 10 |
+| 0.45.0: giá hai sàn theo danh mục, thêm bớt phân loại của bài Shopee đang bán, bỏ dây 50 cm, các sửa đổi định làm ở 0.44.1 | Đã gộp, PR #80 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Trên Shopee đã thêm combo cho ba trên sáu bài mặt dây đá quý; ba bài còn lại và việc gỡ dây 50 cm chờ hết khuyến mãi | [`docs/PLAN.md`](docs/PLAN.md) mục 10 |
+| 0.45.1: trang Thêm, bớt phân loại báo trước khuyến mãi, chờ Shopee cập nhật, bị từ chối thì trả bài về như cũ | `fix/0.45.1-them-phan-loai` | Chờ chủ shop duyệt | [`docs/PLAN.md`](docs/PLAN.md) mục 10 |
 
 Bản mới nhất đã phát hành: 0.45.0.
 

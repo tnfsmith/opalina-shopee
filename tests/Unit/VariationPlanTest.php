@@ -223,6 +223,7 @@ final class VariationPlanTest extends TestCase {
 		$this->assertSame( [ false, true, false ], array_column( $offers, 'skip' ) );
 		$this->assertSame( [ 'Combo Mặt+Dây 42cm', 'Combo Mặt+Dây 45cm', 'Mặt Dây' ], array_column( $offers, 'name' ) );
 		$this->assertSame( 709000, $offers[0]['web'] );
+		$this->assertSame( 709000, $offers[0]['list'] );
 		$this->assertSame( 1540, $offers[0]['owner'] );
 	}
 
@@ -238,8 +239,10 @@ final class VariationPlanTest extends TestCase {
 			],
 		];
 		$rule    = new PriceRule( 0.0, [], [], PriceRule::SALE );
-		$price   = static function ( int $list ) use ( $product, $rule ): int {
-			return VariationPlan::offers( self::live( [ [ '6' ] ], [ '0' => 'R-6' ], [ '0' => $list ] ), [ $product ], [ WooStock::key( 'R-6' ) => 1 ], $rule )[0]['price'];
+		$price   = function ( int $list ) use ( $product, $rule ): int {
+			$offer = VariationPlan::offers( self::live( [ [ '6' ] ], [ '0' => 'R-6' ], [ '0' => $list ] ), [ $product ], [ WooStock::key( 'R-6' ) => 1 ], $rule )[0];
+			$this->assertSame( [ 650000, $offer['price'] ], [ $offer['web'], $offer['list'] ], 'Giá bắt đầu từ giá gốc thì trang nói rõ.' );
+			return $offer['price'];
 		};
 		$this->assertSame( 950000, $price( 900000 ) );
 		$this->assertSame( 650000, $price( 600000 ) );

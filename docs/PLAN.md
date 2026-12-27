@@ -308,9 +308,31 @@ Người làm: Claude Code, nhánh `feat/0.44.1-ten-chung-day-50`, PR #80. Bản
 - Đăng năm bản nháp, đã xem trang của từng món.
 - #1535–#1538: bỏ biến thể và lựa chọn 50 cm, đã xem lại. Bảng hướng dẫn chọn cỡ dây trên trang sản phẩm vẫn có dòng "50 cm"; bảng này nằm trong giao diện website, không thuộc plugin.
 
-**Còn phải làm sau khi 0.45.0 chạy trên website**
+**Đã làm trên Shopee thật ngày 2026-12-27, bằng 0.45.0**
 
-- Gỡ lựa chọn 50 cm ở bốn bài Shopee (mười sáu phân loại, [`SKU.md`](SKU.md) mục 5). Phải có xác nhận riêng của chủ shop.
-- Thêm combo 42 và 45 cm vào sáu bài mặt dây đá quý: 55213528319, 45716406951, 40682354426, 57513540992, 47813341874, 51663537608.
-- Đổi bài 45163612220 sang Bộ 9 Ảnh.
-- Chủ shop nhập mức cộng cho từng danh mục.
+- Bài 45163612220 đã sang Bộ 9 Ảnh, đã xem lại trong Kênh Người Bán.
+- Thêm combo 42 và 45 cm cho ba bài mặt dây đá quý, giá bằng giá mặt dây cộng 399.000 đ, giá mặt dây không đổi:
+
+| Bài | Mặt dây | Giá mỗi combo |
+|---|---|---|
+| 55213528319 | Citrine 4 li | 2.548.000 |
+| 40682354426 | Amethyst 4 li | 2.600.000 |
+| 47813341874 | Garnet 4 li | 2.588.000 |
+
+**Còn chờ**
+
+| Việc | Vì sao chờ | Làm được từ |
+|---|---|---|
+| Combo cho 45716406951 (Citrine 6 li, 3.884.000), 57513540992 (Amethyst 6 li, 3.910.000), 51663537608 (Garnet 6 li, 4.034.000) | Bài đang trong "Combo khuyến mãi" của shop, Shopee không nhận phân loại mới | 2027-01-01, hoặc khi đưa bài ra khỏi chương trình |
+| Gỡ mười sáu phân loại "50cm" ở bốn bài ([`SKU.md`](SKU.md) mục 5) | Bài đã đăng ký "Giảm giá sâu" ngày 2027-01-10, Shopee khóa việc gỡ. Cũng cần chủ shop xác nhận riêng | Sau 2027-01-10, hoặc khi rút khỏi chương trình |
+| Mức cộng của từng danh mục | Chủ shop nhập ở **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra** | Lúc nào cũng được |
+
+**0.45.1: sửa những chỗ lộ ra khi chạy thật**
+
+| Chỗ hỏng | Đã sửa |
+|---|---|
+| `add_model` gọi ngay sau `update_tier_variation` bị báo sai vị trí, vì Shopee chưa kịp thấy lựa chọn mới | Chờ tới khi Shopee trả đúng danh sách lựa chọn, gặp đúng lỗi này thì thử lại, tối đa ba lần |
+| Shopee nhận lựa chọn mới rồi từ chối phân loại, bài còn lựa chọn trống | Tự bỏ các lựa chọn vừa tạo, báo bài đã trở lại như cũ |
+| Không báo trước khuyến mãi | Hỏi `get_item_promotion` khi mở trang, ghi tên chương trình, ngày, việc bị khóa. Chỉ nhắc, không chặn |
+| Gỡ lựa chọn trống thì bảng xem trước rỗng | Có dòng riêng, thông báo đếm riêng |
+| Ghi "bằng giá website" khi giá lấy từ giá gốc | Ghi rõ giá gốc và số tiền |

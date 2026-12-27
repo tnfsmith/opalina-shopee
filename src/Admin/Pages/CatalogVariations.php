@@ -69,10 +69,32 @@ final class CatalogVariations {
 			$choice = null;
 			echo '<div class="notice notice-info inline"><p>Phân loại trên Shopee đã khác lúc chọn lần trước, nên hãy chọn lại bên dưới.</p></div>';
 		}
+		self::promotions( ( new VariationWriter( $this->plugin->context() ) )->promotions( $item_id, time() ), $item_id );
 		if ( $choice ) {
 			$this->plan( $shop_id, $page, $choice );
 		}
 		$this->form( $page, $choice );
+	}
+
+	/**
+	 * Shopee refuses some changes while a promotion runs or is about to.
+	 *
+	 * @param array<int,array{name:string,from:int,to:int,runs:bool}>|null $promos VariationWriter::promotions().
+	 */
+	private static function promotions( ?array $promos, int $item_id ): void {
+		if ( null === $promos ) {
+			echo '<div class="notice notice-info inline"><p>Shopee chưa trả lời bài này có đang trong chương trình khuyến mãi không. Vẫn làm được: bị từ chối thì trang này sẽ báo lý do.</p></div>';
+			return;
+		}
+		if ( ! $promos ) {
+			return;
+		}
+		echo '<div class="notice notice-warning inline"><p>Bài này có trong chương trình khuyến mãi:</p><ul class="ul-disc">';
+		foreach ( $promos as $promo ) {
+			$to = $promo['to'] ? 'tới ' . Html::date( $promo['to'] ) : 'chưa rõ ngày hết';
+			echo '<li><strong>' . esc_html( $promo['name'] ) . '</strong>: ' . esc_html( $promo['runs'] ? 'đang chạy, ' . $to . '. Shopee thường không nhận phân loại mới và không cho gỡ phân loại trong lúc này.' : 'sắp chạy, từ ' . Html::date( $promo['from'] ) . ' ' . $to . '. Vẫn thêm được phân loại, nhưng Shopee thường không cho gỡ.' ) . '</li>';
+		}
+		echo '</ul><p>Muốn làm ngay thì đưa bài ra khỏi chương trình trước, trong <a href="' . esc_url( ProductLinks::seller_url( $item_id ) ) . '" target="_blank" rel="noopener">Kênh Người Bán</a> → Kênh Marketing. Không thì chờ hết chương trình.</p></div>';
 	}
 
 	/**
@@ -108,6 +130,10 @@ final class CatalogVariations {
 			);
 			self::plan_row( Html::badge( 'Gỡ', 'bad' ), $model['name'], $model['sku'], $model['price'], $model['stock'], implode( '; ', $notes ) );
 		}
+		$hollow = VariationPlan::hollow( $live, $choice['gone'] );
+		foreach ( $hollow as $name ) {
+			self::plan_row( Html::badge( 'Gỡ', 'bad' ), $name, '', null, null, 'lựa chọn trống, không có phân loại nào bên trong' );
+		}
 		foreach ( $plan['add'] as $unit ) {
 			self::plan_row( Html::badge( 'Thêm', 'ok' ), $unit['name'], $unit['sku'], $unit['price'], max( 0, $unit['stock'] - (int) $this->plugin->settings()->get( 'stock_buffer' ) ), 'tồn lấy lại từ website lúc ghi' );
 		}
@@ -118,10 +144,10 @@ final class CatalogVariations {
 		if ( $open ) {
 			echo '<div class="notice notice-warning inline"><p>Còn đơn chưa giao của phân loại sắp gỡ. Đơn đã đặt vẫn phải giao như thường.</p></div>';
 		}
-		$what = array_filter( [ $plan['drop'] ? 'Gỡ ' . count( $plan['drop'] ) . ' phân loại (không lấy lại được)' : '', $plan['add'] ? 'Thêm ' . count( $plan['add'] ) . ' phân loại' : '' ] );
+		$what = array_filter( [ $plan['drop'] ? 'Gỡ ' . count( $plan['drop'] ) . ' phân loại (không lấy lại được)' : '', $hollow ? 'Gỡ ' . count( $hollow ) . ' lựa chọn trống' : '', $plan['add'] ? 'Thêm ' . count( $plan['add'] ) . ' phân loại' : '' ] );
 		Html::form_start( self::ACTION );
 		echo '<input type="hidden" name="item" value="' . (int) $live['item'] . '"><input type="hidden" name="stamp" value="' . esc_attr( $live['stamp'] ) . '"><div class="opl-actions">';
-		echo '<button type="submit" class="button button-primary" name="go" value="write" onclick="' . esc_attr( 'return confirm(' . wp_json_encode( implode( '. ', $what ? $what : [ 'Gỡ lựa chọn trống' ] ) . ' trên Shopee?' ) . ');' ) . '">Ghi lên Shopee</button> ';
+		echo '<button type="submit" class="button button-primary" name="go" value="write" onclick="' . esc_attr( 'return confirm(' . wp_json_encode( implode( '. ', $what ) . ' trên Shopee?' ) . ');' ) . '">Ghi lên Shopee</button> ';
 		echo '<button type="submit" class="button" name="go" value="clear">Bỏ lựa chọn này</button></div></form></div>';
 	}
 
@@ -187,7 +213,8 @@ final class CatalogVariations {
 				'price' => $offer['price'],
 			];
 			$field = 'units[' . (int) $offer['id'] . ']';
-			$note  = $offer['combo'] ? 'giá mặt dây trên Shopee + ' . number_format_i18n( $chain ) : ( $offer['percent'] > 0 ? 'giá website + ' . PriceRule::text( $offer['percent'] ) . ' %' : 'bằng giá website' );
+			$from  = $offer['list'] === $offer['web'] ? 'giá website' : 'giá gốc trên website (' . number_format_i18n( $offer['list'] ) . ', chưa giảm)';
+			$note  = $offer['combo'] ? 'giá mặt dây trên Shopee + ' . number_format_i18n( $chain ) : ( $offer['percent'] > 0 ? $from . ' + ' . PriceRule::text( $offer['percent'] ) . ' %' : 'bằng ' . $from );
 			echo '<tr><td>' . esc_html( '' !== $offer['option'] ? $offer['option'] : $page['products'][ $offer['owner'] ]['name'] ) . ' <small class="opl-muted">#' . (int) $offer['owner'] . '</small></td><td><code>' . esc_html( '' !== $offer['sku'] ? $offer['sku'] : 'chưa có SKU' ) . '</code></td><td class="num">' . Html::number( $offer['web'] ) . '</td><td><select name="' . esc_attr( $field ) . '[do]">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Html::number() is escaped.
 			foreach ( VariationChoice::LABELS as $value => $label ) {
 				if ( VariationChoice::ADD !== $value || $single ) {

@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.45.1] – chờ phát hành
+
+Sửa trang **Thêm, bớt phân loại** (nút ở **Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn**) sau lần chạy đầu trên gian hàng thật.
+
+### Added
+
+- **Báo trước chương trình khuyến mãi.** Trang ghi bài đang hoặc sắp nằm trong chương trình nào, tới ngày nào, và lúc đó Shopee thường không cho làm gì. Trước đây bấm ghi rồi mới biết.
+
+### Fixed
+
+- **Thêm phân loại không còn hỏng vì Shopee cập nhật chậm.** Shopee nhận lựa chọn mới nhưng cần vài giây mới cho thêm phân loại vào đó. Nay plugin chờ rồi thử lại, tối đa ba lần.
+- **Bị từ chối thì bài trở lại như cũ.** Trước đây bài còn lại các lựa chọn trống vừa tạo, phải tự gỡ.
+- **Gỡ lựa chọn trống thì nói rõ.** Bảng xem trước có dòng cho lựa chọn trống, thông báo ghi bỏ mấy lựa chọn trống, thay vì bảng rỗng và "gỡ 0, thêm 0".
+- **Ghi chú giá nói đúng giá gốc hay giá đang bán.** Bài Shopee theo giá gốc của website thì ô giá ghi "giá gốc trên website", không còn ghi "bằng giá website" cạnh một số khác.
+
 ## [0.45.0] – beta
 
 ### Added

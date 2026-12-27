@@ -93,6 +93,12 @@ final class Opl_Smoke_Catalog {
 	/** @var string Error Shopee answers to update_tier_variation. */
 	public $refuse_tiers = '';
 
+	/** @var string[] What Shopee says to the next calls of add_model instead of doing it. */
+	public $refuse_add = [];
+
+	/** @var array<int,array<int,array<string,mixed>>> item_id => rows of get_item_promotion. */
+	public $promos = [];
+
 	/** @var array<string,string> Files in the bucket of Cloudflare R2, path => bytes. */
 	public $bucket = [];
 
@@ -194,6 +200,9 @@ final class Opl_Smoke_Catalog {
 		}
 		if ( $this->refuse_tiers && '/api/v2/product/update_tier_variation' === $path ) {
 			return self::answer( (string) wp_json_encode( [ 'error' => $this->refuse_tiers, 'message' => 'Item is in promotion.' ] ), 200 );
+		}
+		if ( $this->refuse_add && '/api/v2/product/add_model' === $path ) {
+			return self::answer( (string) wp_json_encode( [ 'error' => 'product.error_param', 'message' => array_shift( $this->refuse_add ) ] ), 200 );
 		}
 		return self::answer( (string) wp_json_encode( [ 'error' => '', 'response' => $this->shopee( $path, $data ) ] ), 200 );
 	}
@@ -299,6 +308,12 @@ final class Opl_Smoke_Catalog {
 				}
 				$this->items[ $item ]['models'] = $left; // Phân loại không được gửi thì mất, như Shopee thật.
 				return [];
+			case '/api/v2/product/get_item_promotion':
+				$rows = [];
+				foreach ( array_intersect_key( $this->promos, array_flip( explode( ',', $data['item_id_list'] ) ) ) as $id => $promos ) {
+					$rows[] = [ 'item_id' => $id, 'promotion' => $promos ];
+				}
+				return [ 'success_list' => $rows ];
 			case '/api/v2/product/add_model':
 				foreach ( $data['model_list'] as $i => $row ) {
 					$this->items[ $item ]['models'][ 101 + $i ] = self::model( 101 + $i, $row['tier_index'][0], $row['model_sku'], $row['original_price'], $row['seller_stock'][0]['stock'] );
