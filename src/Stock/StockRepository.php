@@ -31,6 +31,7 @@ final class StockRepository {
 	const LOG_RESTORE = 'restore';
 	const LOG_SKIP    = 'skip';
 	const LOG_FAIL    = 'fail';
+	const LOG_LEVEL   = 'level';
 
 	/** Giữ lịch sử tồn kho (ngày). */
 	const KEEP_LOG_DAYS = 180;

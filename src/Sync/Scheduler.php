@@ -25,6 +25,7 @@ use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Db\ReturnRepository;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Stock\StockLevel;
 use Opalina\ShopeeSync\Stock\StockSync;
 use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -437,6 +438,9 @@ final class Scheduler {
 			case self::H_PUSH:
 				return ( new PushQueue( $ctx ) )->process( $deadline );
 			case self::H_STOCK:
+				if ( ! ( new StockLevel() )->run( $ctx, $deadline, (int) $this->plugin->settings()->get( 'stock_buffer' ) ) ) {
+					return false;
+				}
 				return ( new StockSync( $ctx, $this->plugin->settings() ) )->run(
 					$deadline,
 					function () use ( $deadline ): bool {

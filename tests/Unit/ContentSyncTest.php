@@ -506,6 +506,17 @@ final class ContentSyncTest extends TestCase {
 		$this->assertSame( [ 'woo_name' => 'cũ' ], $last['want'] );
 	}
 
+	/** Bản chỉ ghi website mà báo "Đã xong" làm người xem tưởng Shopee cũng đã đổi. */
+	public function test_a_finished_draft_says_which_platform_was_written(): void {
+		$only = [ 'history' => [ [ 'done' => [ 'woo_images' ] ] ], 'before' => [ 'woo_images' => [ 1 ] ] ];
+		$this->assertSame( [ 'undone' => false, 'wrote' => [ 'woo_images' ], 'shopee' => false ], ContentSync::told( $only ) );
+		$this->assertTrue( ContentSync::told( [ 'before' => [ 'shopee_images' => [ 'a' ] ] ] + $only )['shopee'], 'Shopee đã đổi ở một lần trước.' );
+		$this->assertTrue( ContentSync::told( [ 'history' => [ [ 'done' => [ 'woo_images' ] ], [ 'done' => [ 'shopee_images' ] ] ] ] )['shopee'] );
+		$this->assertSame( [ 'undone' => false, 'wrote' => [], 'shopee' => false ], ContentSync::told( [] ) );
+		$this->assertSame( 'Shopee: ảnh, mô tả; website: ảnh', ContentSync::sides_of( [ 'woo_images', 'shopee_text', 'shopee_images' ] ) );
+		$this->assertSame( '', ContentSync::sides_of( [] ) );
+	}
+
 	/**
 	 * Bấm khôi phục lần hai là đảo ngược lần một: nút phải biết mình đang ở bên nào, kể cả với bản ghi từ trước 0.30.1.
 	 *

@@ -84,7 +84,7 @@ final class StyleWatch {
 		}
 		return [
 			'state' => 'skip' === $kind ? self::LOOK : ( $follows ? self::OLD : self::NEW ),
-			'why'   => 'skip' === $kind ? DecorRows::why_not( $row, $side ) : '',
+			'why'   => 'skip' === $kind ? DecorRows::why_not( $row, $side, $decor->frames->nine( $style ) ) : '',
 		];
 	}
 

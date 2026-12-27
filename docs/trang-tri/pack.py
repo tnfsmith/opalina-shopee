@@ -37,11 +37,15 @@ kinds['gift'].update(v=5,at=at(2026,12,26,14,0),note='Hộp, giỏ, thẻ và gi
 kinds['care'].update(v=4,at=at(2026,12,26,17,0),note='Moissanite có giấy và thẻ GRA trong ảnh, đá quý và ngọc trai có phiếu kiểm định DOJILAB theo yêu cầu. Ảnh ghi rõ hai loại khác nhau ở đâu. Từ 0.41.1, ảnh của đá quý và ngọc trai ghi thêm phí làm phiếu do khách trả.')
 # Gói quà và bảo hành có bản riêng theo dòng hàng: Moissanite có giấy và thẻ GRA (moi), đá quý và ngọc trai có phiếu kiểm định DOJILAB theo yêu cầu (the).
 for k in ('gift','care'):
-    b={m:{'file':f'chin/{k}-{m}',**({'photos':kinds[f'{k}-{m}']['photos']} if kinds[f'{k}-{m}']['photos']!=kinds[k]['photos'] else {})} for m in ('moi','the')}
+    b={m:{'file':f'chin/{k}-{m}',**({'photos':kinds[f'{k}-{m}']['photos']} if kinds[f'{k}-{m}']['photos']!=kinds[k]['photos'] else {})} for m in ('moi','the','pha')}
     for m in b:
         assert all(kinds[f'{k}-{m}'][x]==kinds[k][x] for x in ('texts','icons')); del kinds[f'{k}-{m}']
     b['the'].update(v={'gift':7,'care':5}[k],at=at(2026,12,26,17,10)) # chỉ bản này vẽ lại, bản Moissanite và bạc trơn không phải làm lại
-    kinds[k]['for']={'moi':b['moi'],'da':b['the'],'ngoc':b['the']}
+    kinds[k]['for']={'moi':b['moi'],'da':b['the'],'ngoc':b['the'],'pha':b['pha']}
+# Các mẫu để chọn: một bản vẽ, chỗ đặt ảnh và tên theo số món trong tấm.
+kinds['mix'].update(file='chin/mix')
+kinds['mix']['for']={n:{'photos':(kinds.pop(f'mix-{n}') if n!='2' else kinds['mix'])['photos'],'texts':[]} for n in '23456'}
+for n in '23456': kinds['mix']['for'][n]['texts']=[{a:r(b) for a,b in t.items()} for t in j['chin']['mix'+('' if n=='2' else '-'+n)]['texts']]
 for k in ('shop','wide'): kinds[k]={**out['styles']['trang']['kinds'][k],'file':'trang/'+k}
 out['styles']['chin']={'name':'Bộ 9 Ảnh','when':'Quanh năm, khi muốn một bộ ảnh trả lời đủ câu khách hay hỏi','about':'Mỗi ảnh một việc: ảnh bìa, đeo thật, cận viên đá, nhiều góc, phối bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành. Thiếu ảnh nào thì bỏ ô đó.','banner':['Trang sức Opalina','chọn kỹ từng món','Ngọc trai biển, đá quý, bạc S925'],'kinds':kinds,'nine':1,'cut':1}
 # Ảnh bìa gian hàng theo dịp: cảnh dựng sẵn, plugin chỉ viết chữ. Lời và chỗ đặt chữ nằm trong bia3d/bia.js.

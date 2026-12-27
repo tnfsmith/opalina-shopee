@@ -39,6 +39,9 @@ final class Frames {
 	const GIFT   = 'gift';
 	const CARE   = 'care';
 
+	/** Bài bán nhiều sản phẩm: mỗi món một ô, có tên màu hoặc loại đá (GroupSet). Bản vẽ theo số món trong tấm. */
+	const MIX = 'mix';
+
 	/** Ảnh gốc nằm giữa các ảnh có khung. */
 	const CLEAN = 'clean';
 
@@ -50,6 +53,7 @@ final class Frames {
 		self::CLOSE  => 'Cận cảnh',
 		self::PAIR   => 'Hai góc nhìn',
 		self::ANGLES => 'Nhiều góc nhìn',
+		self::MIX    => 'Các mẫu để chọn',
 		self::SPEC   => 'Thông số',
 		self::SIZE   => 'Bảng size nhẫn',
 		self::CHAIN  => 'Độ dài dây',
@@ -64,7 +68,7 @@ final class Frames {
 	const ALONE = [ self::COVER, self::PHOTO, self::VIEW, self::CLOSE ];
 
 	/** Trong mẫu Bộ 9 Ảnh, các loại này dùng ảnh tách nền. Loại còn lại cho thấy ảnh thật. */
-	const ON_WHITE = [ self::COVER, self::PAIR, self::ANGLES, self::SPEC, self::SIZE, self::CHAIN, self::CARE ];
+	const ON_WHITE = [ self::COVER, self::MIX, self::PAIR, self::ANGLES, self::SPEC, self::SIZE, self::CHAIN, self::CARE ];
 
 	/** Biểu tượng theo đúng thứ tự trong tệp icons.webp của từng mẫu. */
 	const ICONS = [
@@ -189,12 +193,23 @@ final class Frames {
 
 	/**
 	 * @param string $line One of DecorConfig::LINES: some pictures are drawn differently for each, such as with a certificate.
+	 *                     For MIX the number of products in it, see drawing().
 	 * @return array{w:int,h:int,photos:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,icons:array<int,array<string,mixed>>,at?:int,note?:string}|null
 	 *         at = when it was drawn again, note = what is different since, for the owner.
 	 */
 	public function kind( string $style, string $kind, string $line = '' ): ?array {
 		$frame = $this->styles[ $style ]['kinds'][ $kind ] ?? null;
 		return $frame ? ( $frame['for'][ $line ] ?? [] ) + $frame : null;
+	}
+
+	/**
+	 * Which drawing of a kind is used, for kind() and version().
+	 *
+	 * @param string $line  One of DecorConfig::LINES.
+	 * @param int    $count Photos in the picture.
+	 */
+	public static function drawing( string $kind, string $line, int $count ): string {
+		return self::MIX === $kind ? (string) $count : $line;
 	}
 
 	/**

@@ -1018,11 +1018,12 @@ final class ShopApi {
 
 	/**
 	 * @param string[] $image_ids In order; the first one is the cover.
+	 * @param bool     $changes   The listing shows pictures of another shape now, so Shopee has to be told.
 	 * @throws ApiException On API errors.
 	 */
-	public function set_pictures( int $item_id, array $image_ids, string $ratio = Picture::SQUARE ): void {
+	public function set_pictures( int $item_id, array $image_ids, string $ratio = Picture::SQUARE, bool $changes = false ): void {
 		$image = [ 'image_id_list' => array_values( $image_ids ) ];
-		if ( Picture::SQUARE !== $ratio ) {
+		if ( $changes || Picture::SQUARE !== $ratio ) {
 			$image['image_ratio'] = $ratio;
 		}
 		$this->content( $item_id, [ 'image' => $image ] );

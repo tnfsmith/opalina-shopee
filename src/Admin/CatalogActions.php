@@ -98,7 +98,7 @@ final class CatalogActions extends FormHandler {
 		try {
 			foreach ( $list as $ask ) {
 				$row = $rows[ ( $ask[1] ?? '' ) . ':' . ( $ask[2] ?? '' ) ] ?? null;
-				$why = $row ? $this->queue( $shop_id, (string) $ask[0], $row, $ai ) : 'không còn trong danh sách';
+				$why = $row ? $this->queue( $shop_id, (string) $ask[0], $row, $ai, absint( $ask[3] ?? 0 ) ) : 'không còn trong danh sách';
 				if ( '' === $why ) {
 					++$queued;
 				} else {
@@ -124,11 +124,12 @@ final class CatalogActions extends FormHandler {
 	}
 
 	/**
-	 * @param array<string,mixed> $row Matcher row.
+	 * @param array<string,mixed> $row  Matcher row.
+	 * @param int                 $into Woo product that gets the new variations, 0 = the main one.
 	 * @return string Why it was not queued ('' = queued).
 	 * @throws SyncException On database errors.
 	 */
-	private function queue( int $shop_id, string $op, array $row, bool $ai ): string {
+	private function queue( int $shop_id, string $op, array $row, bool $ai, int $into = 0 ): string {
 		$item    = $row['item'];
 		$product = $row['product'];
 		$target  = 0;
@@ -141,14 +142,17 @@ final class CatalogActions extends FormHandler {
 				$direction = DraftRepository::TO_WOO;
 				break;
 			case 'add':
-				if ( ! $row['addable'] ) {
+				$into = $into ? $into : (int) ( $product['id'] ?? 0 );
+				$new  = array_keys( array_column( $row['addable'], 'product', 'id' ), $into, true );
+				if ( ! $new ) {
 					return 'không có phân loại nào đủ SKU riêng để thêm vào Woo, hãy sửa SKU trước';
 				}
 				$direction = DraftRepository::TO_WOO;
+				$target    = $into;
 				$data      = [
 					'mode'       => WooDraft::ADD_VARIATIONS,
-					'product_id' => $product['id'],
-					'models'     => array_column( $row['addable'], 'id' ),
+					'product_id' => $into,
+					'models'     => $new,
 				];
 				break;
 			case 'to_shopee':

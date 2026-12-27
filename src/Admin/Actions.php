@@ -27,7 +27,9 @@ use Opalina\ShopeeSync\Export\PriceList;
 use Opalina\ShopeeSync\Export\Xlsx;
 use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Reports\Queries;
+use Opalina\ShopeeSync\Stock\StockLevel;
 use Opalina\ShopeeSync\Stock\StockList;
+use Opalina\ShopeeSync\Stock\StockPlan;
 use Opalina\ShopeeSync\Stock\StockRepository;
 use Opalina\ShopeeSync\Stock\StockRule;
 use Opalina\ShopeeSync\Stock\StockSync;
@@ -52,7 +54,7 @@ final class Actions extends FormHandler {
 	];
 
 	public function register(): void {
-		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'refresh', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'check_update', 'waybill', 'price_list' ] as $action ) {
+		foreach ( [ 'save_credentials', 'save_settings', 'run_job', 'sync_all', 'refresh', 'restart_backfill', 'requeue_escrow', 'purge', 'clear_log', 'dismiss_alert', 'export', 'xlsx', 'close_day', 'accounting_start', 'export_create', 'export_file', 'export_void', 'export_mark', 'bot_token', 'bot_settings', 'stock_settings', 'stock_select', 'stock_level', 'check_update', 'waybill', 'price_list' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 	}
@@ -745,6 +747,50 @@ final class Actions extends FormHandler {
 			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
 		}
 		$this->back( 'success', 'Đã lưu số giữ lại.', 'stock' );
+	}
+
+	/** One number for both platforms, from the preview of the stock page. */
+	public function stock_level(): void {
+		$this->guard( 'opl_shopee_stock_level' );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$all  = isset( $_POST['go'] ) && 'all' === $_POST['go'];
+		$rows = isset( $_POST['rows'] ) && is_array( $_POST['rows'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['rows'] ) ) : [];
+		$want = isset( $_POST['want'] ) && is_array( $_POST['want'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['want'] ) ) : [];
+		$seen = isset( $_POST['seen'] ) && is_array( $_POST['seen'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['seen'] ) ) : [];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		$shop    = $this->plugin->connected_shop();
+		$blocker = $this->plugin->sync_blocker();
+		if ( ! $shop || '' !== $blocker ) {
+			$this->back( 'error', $shop ? $blocker : 'Chưa kết nối shop.', 'stock' );
+		}
+		if ( StockLevel::state()['left'] ) {
+			$this->back( 'error', 'Lần san bằng trước chưa xong, hãy chờ.', 'stock' );
+		}
+		$buffer = (int) $this->plugin->settings()->get( 'stock_buffer' );
+		$write  = [];
+		$moved  = 0;
+		foreach ( StockLevel::groups( ( new StockList() )->rows( (int) $shop['shop_id'], $buffer ), $buffer ) as $id => $group ) {
+			if ( ! isset( $want[ $id ] ) || ! ( $all || in_array( $id, $rows, true ) ) ) {
+				continue;
+			}
+			if ( ! ctype_digit( $want[ $id ] ) || (int) $want[ $id ] > StockPlan::MAX_STOCK ) {
+				$this->back( 'error', 'Số tồn của ' . $group['sku'] . ' phải là số nguyên từ 0 trở lên. Chưa ghi gì.', 'stock' );
+			}
+			if ( StockLevel::seen( $group ) !== ( $seen[ $id ] ?? '' ) ) {
+				++$moved;
+				continue;
+			}
+			$group['want'] = (int) $want[ $id ];
+			$write[ $id ]  = $group;
+		}
+		$note = $moved ? ' ' . $moved . ' SKU vừa đổi số nên chưa ghi, xem lại ở bảng.' : '';
+		if ( ! $write ) {
+			$this->back( 'error', $moved ? trim( $note ) : 'Chưa đánh dấu SKU nào.', 'stock' );
+		}
+		StockLevel::start( (int) $shop['shop_id'], $write, get_current_user_id() );
+		$this->plugin->logger()->warning( 'stock', 'Người dùng #' . get_current_user_id() . ' san bằng tồn hai sàn cho ' . count( $write ) . ' SKU.' );
+		$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
+		$this->back( 'success', 'Đang ghi tồn của ' . count( $write ) . ' SKU lên hai sàn, thường mất một hai phút.' . $note, 'stock' );
 	}
 
 	/** Choose the SKUs the stock sync works on. */

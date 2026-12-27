@@ -22,7 +22,11 @@ final class DecorConfig {
 		'da'    => [ 'Đá quý thiên nhiên', [ [ 'gem', 'Đá quý', 'thiên nhiên' ], [ 'cert', 'Kiểm định', 'theo yêu cầu' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
 		'ngoc'  => [ 'Ngọc trai nước mặn', [ [ 'pearl', 'Ngọc trai', 'nước mặn' ], [ 'gem', 'Bạc S925', 'cao cấp' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
 		'chung' => [ 'Trang sức bạc khác', [ [ 'gem', 'Bạc S925', 'cao cấp' ], [ 'shine', 'Làm sạch', 'trọn đời' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
+		'pha'   => [ 'Bài bán cả Moissanite và đá quý', [ [ 'gem', 'Bạc S925', 'cao cấp' ], [ 'cert', 'Kiểm định', 'theo từng loại đá' ], [ 'shield', 'Bảo hành', '12 tháng' ] ] ],
 	];
+
+	/** Bài Shopee bán cả Moissanite lẫn đá quý. Chỉ plugin tự chọn dòng này, không chọn được cho một sản phẩm. */
+	const MIXED = 'pha';
 
 	/** Lời đặt sẵn cũ của đá quý. Từ 0.41.0 GRA chỉ dành cho Moissanite; ai từng bấm Lưu mà không sửa lời này thì cũng đổi theo. */
 	const OLD_CERT = [ 'cert', 'Kiểm định GRA', 'theo yêu cầu' ];
@@ -207,10 +211,15 @@ final class DecorConfig {
 			'off'    => array_map( 'intval', (array) ( $mine['off'] ?? [] ) ),
 			'known'  => array_map( 'intval', (array) ( $mine['known'] ?? [] ) ),
 			'focus'  => $focus,
-			'line'   => isset( self::LINES[ $line ] ) || DecorPlan::NO_LINE === $line ? $line : '',
+			'line'   => self::usable( $line ),
 			'name'   => (string) ( $saved['name'] ?? '' ),
 			'close'  => self::close( $saved['close'] ?? [] ),
 		];
+	}
+
+	/** Promises one product can have; '' = by its name. */
+	private static function usable( string $line ): string {
+		return ( isset( self::LINES[ $line ] ) && self::MIXED !== $line ) || DecorPlan::NO_LINE === $line ? $line : '';
 	}
 
 	/**
@@ -279,7 +288,7 @@ final class DecorConfig {
 				'known'  => array_values( array_unique( array_merge( $before['known'], $off ) ) ),
 				'of'     => $product_id,
 				'focus'  => $keep,
-				'line'   => isset( self::LINES[ $line ] ) || DecorPlan::NO_LINE === $line ? $line : '',
+				'line'   => self::usable( $line ),
 				'name'   => self::clean( $name, self::MAX_NAME ),
 			] + ( $close['photo'] ? [ 'close' => $close ] : [] )
 		);

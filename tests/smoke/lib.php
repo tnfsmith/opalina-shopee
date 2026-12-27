@@ -30,6 +30,11 @@ function opl_smoke_is( $expected, $actual, string $what ): void {
 	}
 }
 
+/** The page says this. */
+function opl_smoke_has( string $needle, string $html, string $what ): void {
+	opl_smoke_is( true, false !== strpos( $html, $needle ), $what );
+}
+
 /** The last line of every smoke test. */
 function opl_smoke_done( string $message ): void {
 	$wrong = (array) ( $GLOBALS['opl_smoke_wrong'] ?? [] );

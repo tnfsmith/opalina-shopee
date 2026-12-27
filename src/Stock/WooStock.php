@@ -137,6 +137,22 @@ final class WooStock {
 	}
 
 	/**
+	 * Give one product or variation this quantity of its own; managing it is switched on when it was not.
+	 *
+	 * @return bool false when the product is gone or its quantity is that of its variations.
+	 */
+	public function set( int $woo_id, int $qty ): bool {
+		$product = wc_get_product( $woo_id );
+		if ( ! $product instanceof \WC_Product || $product->is_type( 'variable' ) ) {
+			return false;
+		}
+		$product->set_manage_stock( true );
+		$product->set_stock_quantity( $qty );
+		$product->save(); // WooCommerce tự tính lại còn hàng hay hết hàng, cả ở sản phẩm cha.
+		return true;
+	}
+
+	/**
 	 * @return array{woo_id:int,stock_id:int,qty:int,problem:string}
 	 */
 	private static function match( string $problem, int $woo_id = 0, int $stock_id = 0, int $qty = 0 ): array {

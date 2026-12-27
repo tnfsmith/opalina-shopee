@@ -325,7 +325,7 @@ final class CatalogPage extends BasePage {
 			}
 			$shown[ DraftRepository::DECOR . ':' . ( $row['product']['id'] ?? 0 ) ] = true;
 		}
-		$state = ( new DraftRepository() )->with_undone( array_intersect_key( $state, $shown ) ) + $state;
+		$state = ( new DraftRepository() )->with_told( array_intersect_key( $state, $shown ) ) + $state;
 		$ai    = $this->plugin->ai()->ready();
 		Html::form_start( 'opl_shopee_catalog_queue' );
 		self::ai_bar( $ai );
@@ -535,15 +535,13 @@ final class CatalogPage extends BasePage {
 				return;
 			case Matcher::PARTIAL:
 				self::link_to( $item['id'], $product['id'], 'Xem và sửa SKU' );
-				if ( $row['addable'] ) {
-					self::button( 'one', 'add:item:' . $item['id'], 'Thêm ' . count( $row['addable'] ) . ' phân loại vào Woo' );
+				foreach ( $this->extendable( $row ) as $id => $count ) {
+					self::button( 'one', 'add:item:' . $item['id'] . ':' . $id, 'Thêm ' . $count . ' phân loại vào website #' . $id );
 				}
 				if ( $ai ) {
 					self::button( 'one', 'audit:item:' . $item['id'], 'AI rà soát', 'button opl-ai' );
 				}
-				if ( count( $row['missing_woo'] ) > count( $row['addable'] ) ) {
-					echo '<p class="description">' . (int) ( count( $row['missing_woo'] ) - count( $row['addable'] ) ) . ' phân loại Shopee đang trống hoặc trùng SKU. Bấm "Xem và sửa SKU" để chỉ rõ mỗi phân loại là hàng nào trên Woo.</p>';
-				}
+				$this->missing( $row );
 				if ( $row['missing_shopee'] ) {
 					echo '<p class="description">' . count( $row['missing_shopee'] ) . ' phân loại Woo (màu đỏ) chưa có trên Shopee. Nếu chỉ khác SKU thì sửa SKU; nếu thiếu thật thì thêm trong Kênh Người Bán với đúng SKU đó.</p>';
 				}
@@ -555,6 +553,42 @@ final class CatalogPage extends BasePage {
 		}
 		if ( $ai ) {
 			self::button( 'one', 'audit:item:' . $item['id'], 'AI rà soát', 'button opl-ai' );
+		}
+	}
+
+	/**
+	 * @param array<string,mixed> $row Matcher row.
+	 * @return array<int,int> Woo product with variations => how many units of the listing it still lacks.
+	 */
+	private function extendable( array $row ): array {
+		return array_filter(
+			array_count_values( array_column( $row['addable'], 'product' ) ),
+			function ( int $id ): bool {
+				return ! empty( $this->product( $id )['variable'] );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+	}
+
+	/**
+	 * What to do about the units no button adds: each reason needs another cure.
+	 *
+	 * @param array<string,mixed> $row Matcher row.
+	 */
+	private function missing( array $row ): void {
+		$ready = array_column( $row['addable'], 'product', 'id' );
+		$lines = [];
+		foreach ( $row['missing_woo'] as $unit ) {
+			$home = $ready[ $unit['id'] ] ?? 0;
+			$sku  = '' !== $unit['own_sku'] ? $unit['own_sku'] : $unit['name'];
+			if ( ! $home ) {
+				$lines[ '' === $unit['own_sku'] ? 'đang trống SKU. Bấm "Xem và sửa SKU" để chỉ rõ đó là hàng nào trên website' : 'chưa rõ thuộc sản phẩm website nào. Nếu website đã có thì bấm "Xem và sửa SKU"; nếu chưa bán thì tạo sản phẩm đó với đúng SKU này' ][] = $sku;
+			} elseif ( empty( $this->product( $home )['variable'] ) ) {
+				$lines[ 'là phân loại của #' . $home . ', mà sản phẩm này trên website chưa có biến thể. Đổi nó sang loại có biến thể rồi thêm đúng SKU này' ][] = $sku;
+			}
+		}
+		foreach ( $lines as $why => $skus ) {
+			echo '<p class="description">' . esc_html( implode( ', ', $skus ) . ' ' . $why . '.' ) . '</p>';
 		}
 	}
 
@@ -605,10 +639,11 @@ final class CatalogPage extends BasePage {
 	}
 
 	/**
-	 * @param array<string,mixed> $draft Draft with its data, or a row of DraftRepository::with_undone().
+	 * @param array<string,mixed> $draft Draft with its data, or a row of DraftRepository::with_told().
 	 */
 	public static function state( array $draft ): string {
 		[ $label, $tone ] = DraftRepository::STATES[ $draft['state'] ] ?? [ (string) $draft['state'], '' ];
+		$more             = '';
 		if ( DraftRepository::WAIT === $draft['state'] ) {
 			$label = [
 				DraftRepository::PREPARE => 'Đang đọc dữ liệu',
@@ -619,15 +654,24 @@ final class CatalogPage extends BasePage {
 				][ $draft['direction'] ] ?? 'Đang tạo sản phẩm',
 			][ $draft['task'] ] ?? $label;
 		} elseif ( in_array( $draft['direction'], DraftRepository::WRITES, true ) && DraftRepository::DONE === $draft['state'] ) {
-			$back  = $draft['undone'] ?? ContentSync::undone( (array) ( $draft['data'] ?? [] ) );
-			$label = $draft['issues'] ? ( $back ? 'Đã khôi phục' : 'Đã ghi' ) . ', cần xem lại' : ( $back ? 'Đã khôi phục' : 'Đã xong' );
-			$tone  = $draft['issues'] ? 'warn' : ( $back ? 'info' : 'ok' );
+			$told  = $draft['told'] ?? ContentSync::told( (array) ( $draft['data'] ?? [] ) );
+			$label = $told['undone'] ? 'Đã khôi phục' : 'Đã ghi';
+			$tone  = $told['undone'] ? 'info' : 'ok';
+			$more  = ContentSync::sides_of( $told['wrote'] );
+			if ( $draft['issues'] ) {
+				$label .= ', cần xem lại';
+				$tone   = 'warn';
+			} elseif ( DraftRepository::DECOR === $draft['direction'] && ! DraftRepository::web_only( $draft ) && ! $told['shopee'] ) {
+				$label = 'Shopee chưa đổi ảnh';
+				$tone  = 'warn';
+				$more  = 'Mới ghi ' . ( '' !== $more ? $more : 'website' );
+			}
 		} elseif ( DraftRepository::AUDIT === $draft['direction'] && DraftRepository::DONE === $draft['state'] ) {
 			$bad   = count( $draft['issues'] );
 			$label = $bad ? $bad . ' điểm lệch' : 'Không lệch';
 			$tone  = $bad ? 'warn' : 'ok';
 		}
-		return Html::badge( $label, $tone );
+		return Html::badge( $label, $tone ) . ( '' !== $more ? ' <small class="opl-muted">' . esc_html( $more ) . '</small>' : '' );
 	}
 
 	/* ---------- Bản nháp ---------- */
@@ -658,7 +702,7 @@ final class CatalogPage extends BasePage {
 			}
 		}
 		$list         = self::slice( $rows );
-		$list['rows'] = ( new DraftRepository() )->with_undone( $list['rows'] );
+		$list['rows'] = ( new DraftRepository() )->with_told( $list['rows'] );
 		$busy         = isset( $counts[ DraftRepository::WAIT ] );
 		echo '<div class="opl-card"' . ( $busy ? ' data-opl-refresh="10"' : '' ) . '><h2>Bản nháp và kết quả</h2>';
 		echo '<p class="opl-muted">Bấm tên sản phẩm hoặc nút Mở để xem, duyệt hoặc khôi phục. Mỗi bản soạn mất khoảng nửa phút, có AI thì vài phút. Các bản chạy lần lượt ở nền; có thể đóng trang này.</p>';

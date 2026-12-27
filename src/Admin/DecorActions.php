@@ -239,8 +239,8 @@ final class DecorActions extends FormHandler {
 	 * @return string Why it was left out, '' = queued.
 	 */
 	private function change( DecorRows $decor, int $item_id, array $row, array $choice, bool $alone ): string {
-		$why = DecorRows::why_not( $row, $choice['to'] );
-		if ( '' !== $why && ( ! $alone || ! $row['photos'] || ( 'woo' !== $choice['to'] && Picture::SQUARE !== $row['shopee']['ratio'] ) ) ) {
+		$why = DecorRows::why_not( $row, $choice['to'], $decor->frames->nine( $choice['style'] ) );
+		if ( '' !== $why && ( ! $alone || ! $row['photos'] || ( 'woo' !== $choice['to'] && DecorRows::tall( $row ) && ! $decor->frames->nine( $choice['style'] ) ) ) ) {
 			return $why;
 		}
 		[ , $want ] = $decor->outlook( $row, $choice );
@@ -257,13 +257,17 @@ final class DecorActions extends FormHandler {
 	private function before( int $item_id, array $row ): string {
 		$draft = ( new DraftRepository() )->find( (int) $this->plugin->connected_shop()['shop_id'], DraftRepository::DECOR, $item_id );
 		$want  = [];
-		foreach ( (array) ( $draft['data']['before'] ?? [] ) as $part => $list ) {
+		foreach ( array_intersect_key( (array) ( $draft['data']['before'] ?? [] ), ContentSync::PARTS ) as $part => $list ) {
 			$now = 'woo_images' === $part ? $row['products'][0]['images'] : array_column( $row['shopee']['images'], 'image' );
 			if ( array_column( $list, 'woo_images' === $part ? 'id' : 'image' ) !== $now ) {
 				$want[ $part ] = $list;
 			}
 		}
-		return $want ? $this->queue( $item_id, $row, $want, [ 'back' => true ] ) : 'chưa từng trang trí hoặc đang như trước khi trang trí';
+		$more = [
+			'back'  => true,
+			'ratio' => (string) ( $draft['data']['before']['ratio'] ?? $row['shopee']['ratio'] ),
+		];
+		return $want ? $this->queue( $item_id, $row, $want, $more ) : 'chưa từng trang trí hoặc đang như trước khi trang trí';
 	}
 
 	/**
@@ -273,13 +277,13 @@ final class DecorActions extends FormHandler {
 	 */
 	private function queue( int $item_id, array $row, array $want, array $more ): string {
 		$main = $row['products'][0];
-		$data = [
+		$data = $more + [
 			'products' => array_column( $row['products'], 'id' ),
-			'ratio'    => $row['shopee']['ratio'],
+			'ratio'    => Picture::SQUARE, // Ảnh có khung luôn là ảnh vuông.
 			'now'      => ContentSync::prints( $row['shopee'], $main ),
 			'want'     => $want,
 			'by'       => get_current_user_id(),
-		] + $more;
+		];
 		$shop = (int) $this->plugin->connected_shop()['shop_id'];
 		return ( new DraftRepository() )->queue( $shop, DraftRepository::DECOR, $item_id, $main['name'], $data, get_current_user_id(), $main['id'] ) ? '' : 'đang được đổi ở nền';
 	}

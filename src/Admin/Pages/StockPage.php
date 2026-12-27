@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\SyncBar;
 use Opalina\ShopeeSync\Caps;
+use Opalina\ShopeeSync\Stock\StockLevel;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
 use Opalina\ShopeeSync\Stock\StockRule;
@@ -25,6 +26,7 @@ final class StockPage extends BasePage {
 		StockRepository::LOG_PUSH    => [ 'Ghi lên Shopee', 'info' ],
 		StockRepository::LOG_ORDER   => [ 'Đơn Shopee trừ tồn Woo', 'ok' ],
 		StockRepository::LOG_RESTORE => [ 'Đơn hủy hoặc giảm, cộng lại Woo', 'ok' ],
+		StockRepository::LOG_LEVEL   => [ 'San bằng, ghi lên website', 'info' ],
 		StockRepository::LOG_SKIP    => [ 'Bỏ qua', 'warn' ],
 		StockRepository::LOG_FAIL    => [ 'Lỗi', 'bad' ],
 	];
@@ -47,6 +49,7 @@ final class StockPage extends BasePage {
 			echo '<div class="notice notice-warning inline"><p><strong>Tồn kho chưa được đồng bộ:</strong> ' . esc_html( $blocker ) . '</p></div>';
 		}
 		SyncBar::render( $this->plugin, 'stock' );
+		$this->level_card( StockLevel::groups( $rows, $buffer ), $buffer, '' !== $blocker );
 		$this->switch_card( $shop_id, $on, $buffer, $rows );
 		$this->list_card( $on, $rows );
 		$this->log_card( $shop_id );
@@ -95,6 +98,50 @@ final class StockPage extends BasePage {
 			echo '<p class="description">' . esc_html( $stats['enabled'] ? 'Bật xong, plugin sửa ' . $changes . ' SKU đang lệch trên Shopee theo cột "Shopee sẽ thành". Đơn đặt trước lúc bật không được trừ.' : 'Hãy chọn SKU ở bảng dưới trước. Nên bật thử với 1–2 SKU.' ) . '</p>';
 		}
 		echo '</form></div>';
+	}
+
+	/**
+	 * One number for both platforms, once. The continuous sync below is another matter and may stay off.
+	 *
+	 * @param array<string,array<string,mixed>> $groups StockLevel::groups().
+	 */
+	private function level_card( array $groups, int $buffer, bool $blocked ): void {
+		$state = StockLevel::state();
+		$busy  = count( $state['left'] );
+		echo '<div class="opl-card" id="san-bang"' . ( $busy ? ' data-opl-refresh="8"' : '' ) . '><h2>San bằng tồn hai sàn</h2>';
+		echo '<p>Mỗi SKU được ghi <strong>cùng một số</strong> lên website và mọi bài Shopee có SKU đó. Số gợi ý là số lớn hơn của hai sàn, sửa được. Chỉ ghi một lần khi bấm nút, không cần bật đồng bộ ở thẻ bên dưới.</p>';
+		if ( $busy ) {
+			echo '<p>' . wp_kses_post( Html::badge( 'Đang ghi', 'info' ) ) . ' Còn ' . (int) $busy . ' SKU, chạy ở nền. Trang tự tải lại.</p></div>';
+			return;
+		}
+		if ( $state['done_at'] ) {
+			echo '<p class="opl-muted">Lần gần nhất: ' . Html::date( $state['done_at'] ) . ', đã ghi ' . (int) $state['woo'] . ' SKU trên website và ' . (int) $state['shopee'] . ' phân loại trên Shopee.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			if ( $state['skipped'] ) {
+				echo '<details><summary>Bỏ qua ' . count( $state['skipped'] ) . ' chỗ</summary><ul class="ul-disc"><li>' . implode( '</li><li>', array_map( 'esc_html', $state['skipped'] ) ) . '</li></ul></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
+		}
+		if ( ! $groups ) {
+			echo '<p>' . wp_kses_post( Html::badge( 'Mọi SKU khớp đang bằng nhau', 'ok' ) ) . '</p></div>';
+			return;
+		}
+		if ( 'yes' !== get_option( 'woocommerce_manage_stock' ) ) {
+			echo '<p class="opl-bad">WooCommerce đang tắt quản lý kho. Bật ở WooCommerce → Cài đặt → Sản phẩm → Kho hàng trước.</p></div>';
+			return;
+		}
+		Html::form_start( 'opl_shopee_stock_level' );
+		echo '<details' . ( count( $groups ) > 30 ? '' : ' open' ) . '><summary>' . count( $groups ) . ' SKU đang lệch, bấm để xem và sửa số</summary><table class="widefat striped"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng"></td><th>SKU</th><th>Sản phẩm</th><th class="num">Website</th><th class="num">Shopee</th><th class="num">Sẽ ghi</th></tr></thead><tbody>';
+		foreach ( $groups as $id => $group ) {
+			echo '<tr><th scope="row" class="check-column"><input type="checkbox" name="rows[]" value="' . esc_attr( $id ) . '" aria-label="' . esc_attr( 'Đánh dấu ' . $group['sku'] ) . '"></th><td><code>' . esc_html( $group['sku'] ) . '</code></td>';
+			echo '<td>' . esc_html( $group['name'] ) . ( '' !== $group['model'] ? '<br><small class="opl-muted">' . esc_html( $group['model'] ) . '</small>' : '' ) . '</td>';
+			echo '<td class="num">' . ( null === $group['woo'] ? '<span class="opl-muted">chưa quản lý</span>' : (int) $group['woo'] ) . '</td>';
+			echo '<td class="num">' . esc_html( implode( ' và ', array_unique( $group['shopee'] ) ) ) . ( count( $group['shopee'] ) > 1 ? '<br><small class="opl-muted">' . count( $group['shopee'] ) . ' bài</small>' : '' ) . '</td>';
+			echo '<td class="num"><input type="number" class="small-text" min="0" max="99999" name="want[' . esc_attr( $id ) . ']" value="' . (int) $group['want'] . '" aria-label="' . esc_attr( 'Số tồn mới của ' . $group['sku'] ) . '"><input type="hidden" name="seen[' . esc_attr( $id ) . ']" value="' . esc_attr( StockLevel::seen( $group ) ) . '"></td></tr>';
+		}
+		echo '</tbody></table></details><p class="opl-actions">';
+		$off = disabled( $blocked, true, false );
+		echo '<button type="submit" class="button button-primary" name="go" value="all"' . $off . ' onclick="return confirm(\'' . esc_js( 'Ghi tồn mới của ' . count( $groups ) . ' SKU lên website và Shopee?' ) . '\');">Ghi cả ' . count( $groups ) . ' SKU lên hai sàn</button> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- disabled() là chữ cố định.
+		echo '<button type="submit" class="button" name="go" value="rows"' . $off . '>Chỉ ghi các SKU đã đánh dấu</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- như trên.
+		echo '<p class="description">' . ( $buffer ? 'Shopee hiện ít hơn ' . (int) $buffer . ' so với số này vì đang đặt "Giữ lại" ở thẻ bên dưới. ' : '' ) . 'Số nào vừa thay đổi vì có người mua thì plugin giữ nguyên và ghi lại lý do. SKU có quy tắc tồn riêng không nằm trong bảng này.</p></form></div>';
 	}
 
 	private static function pager( int $page, int $pages, int $total ): void {
@@ -237,7 +284,7 @@ final class StockPage extends BasePage {
 		if ( ! $rows ) {
 			echo '<tr><td colspan="7">Chưa có thay đổi nào.</td></tr>';
 		}
-		echo '</tbody></table><p class="opl-muted">100 dòng mới nhất, giữ ' . (int) StockRepository::KEEP_LOG_DAYS . ' ngày. Dòng "Ghi lên Shopee" là tồn Shopee, các dòng đơn hàng là tồn Woo.</p></div>';
+		echo '</tbody></table><p class="opl-muted">100 dòng mới nhất, giữ ' . (int) StockRepository::KEEP_LOG_DAYS . ' ngày. Dòng "Ghi lên Shopee" là tồn Shopee, các dòng khác là tồn trên website.</p></div>';
 	}
 
 	private static function button( string $op, string $label, string $confirm ): void {

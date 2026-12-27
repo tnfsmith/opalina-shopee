@@ -118,9 +118,10 @@ final class DecorRows {
 
 	/**
 	 * @return array<int,array<string,mixed>> ContentCompare::states() with photos (files that may be used, in order, each photo
-	 *         once), twins (file with the same photo as an earlier one => that one), use (photos that are used), focus, line,
+	 *         once), twins (file with the same photo as an earlier one => that one), use (photos that are used), members (the
+	 *         products a customer can choose from when the listing sells several, main one first: name, short, line, photos), focus, line,
 	 *         auto (line by its name), name, using (style now on shopee and woo, '' = none), others (pictures only Shopee has), max, skip ('' = can be
-	 *         changed together with the others), held (the same for the website alone) and odd (it is not even clear what belongs to what).
+	 *         changed together with the others), only (why no style but a set with a job for every picture fits), held (the same for the website alone) and odd (it is not even clear what belongs to what).
 	 */
 	public function all(): array {
 		$out = [];
@@ -465,9 +466,11 @@ final class DecorRows {
 		$known  = [];
 		$tiny   = 0;
 		$off    = [];
+		$of     = [];
 		foreach ( $row['products'] as $product ) {
 			$off = array_merge( $off, DecorConfig::product( $product['id'] )['off'] );
-			foreach ( self::originals( $product ) as $photo ) {
+			$own = self::originals( $product );
+			foreach ( $own as $photo ) {
 				$meta  = wp_get_attachment_metadata( $photo );
 				$small = Picture::TINY === Picture::grade( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ) );
 				$tiny += $small ? 1 : 0;
@@ -485,6 +488,7 @@ final class DecorRows {
 				$known[ $print ] = $photo;
 				$photos[]        = $photo;
 			}
+			$of[ $product['id'] ] = array_values( array_intersect( self::once( $own, $twins ), $photos ) );
 		}
 		foreach ( $twins as $photo => $first ) {
 			if ( isset( $chosen['focus'][ $photo ] ) ) {
@@ -498,7 +502,7 @@ final class DecorRows {
 		$row['photos'] = $photos;
 		$row['twins']  = $twins;
 		$row['off']    = self::once( $off, $twins );
-		$row['use']    = $picked ? $picked : array_values( array_diff( $photos, $row['off'] ) );
+		$row['use']    = $picked ? $picked : array_values( array_diff( $photos, $row['off'], self::besides( $row['products'], $of ) ) );
 		$row['use']    = $row['use'] ? $row['use'] : $photos;
 		$row['tiny']   = $tiny;
 		$row['focus']  = $chosen['focus'];
@@ -506,6 +510,16 @@ final class DecorRows {
 		$row['auto']   = $auto;
 		$row['chosen'] = $chosen;
 		$row['name']   = '' !== $chosen['name'] ? $chosen['name'] : DecorPlan::short_name( $main['name'] );
+
+		$row['members'] = self::members( $row['products'], $of );
+		if ( $row['members'] ) {
+			$row['line'] = GroupSet::line( array_column( $row['members'], 'line' ) );
+			$row['name'] = GroupSet::names( array_column( $row['members'], 'short', 'id' ), DecorPlan::short_name( $row['item']['name'] ) )[0];
+			foreach ( $row['members'] as $member ) {
+				$row['focus'] += $member['focus'];
+			}
+		}
+
 		$row['using']  = [
 			'shopee' => (string) ( array_values( $shopee['decor'] )[0]['style'] ?? '' ),
 			'woo'    => (string) ( array_values( $main['decor'] )[0]['style'] ?? '' ),
@@ -514,6 +528,7 @@ final class DecorRows {
 		$row['max']    = ShopLimits::images( $this->settings, $shopee['category_id'] );
 		$row['odd']    = ContentSync::ODD === $row['state']['images'];
 		$row['skip']   = self::skip( $row, (bool) $picked );
+		$row['only']   = self::only( $row, (bool) $picked );
 		$row['held']   = self::held( $row, (bool) $picked );
 		return $row;
 	}
@@ -538,9 +553,6 @@ final class DecorRows {
 	 * @param bool                $picked The owner chose the photos of this product.
 	 */
 	private static function skip( array $row, bool $picked ): string {
-		if ( $row['photos'] && Picture::SQUARE !== $row['shopee']['ratio'] ) {
-			return 'bài Shopee dùng ảnh dọc 3:4, mẫu trang trí là ảnh vuông';
-		}
 		$held = self::held( $row, $picked );
 		if ( $picked || '' !== $held ) {
 			return $held;
@@ -551,7 +563,90 @@ final class DecorRows {
 		if ( ContentSync::WIDE === $row['state']['images'] ) {
 			return 'bài Shopee bán cả ' . implode( ', ', $row['state']['wide'] ) . ' mà website chưa ghép';
 		}
-		return count( $row['products'] ) > 1 ? 'một bài Shopee bán ' . count( $row['products'] ) . ' sản phẩm website, cần chọn ảnh' : '';
+		foreach ( $row['members'] as $member ) {
+			if ( ! $member['photos'] ) {
+				return 'website chưa có ảnh của ' . $member['short'];
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Why a style that puts frames around the photos it finds does not fit this listing. The set with a job for every picture
+	 * does: it is made new as a whole, square, and shows every product the listing sells.
+	 *
+	 * @param array<string,mixed> $row    row() so far.
+	 * @param bool                $picked The owner chose the photos of this product.
+	 */
+	private static function only( array $row, bool $picked ): string {
+		if ( $row['photos'] && self::tall( $row ) ) {
+			return 'bài Shopee dùng ảnh dọc 3:4, chỉ Bộ 9 Ảnh đổi được cả bộ sang ảnh vuông';
+		}
+		return ! $picked && count( $row['members'] ) > 1 ? 'một bài Shopee bán ' . count( $row['members'] ) . ' sản phẩm website, cần chọn ảnh hoặc dùng Bộ 9 Ảnh' : '';
+	}
+
+	/**
+	 * Does the listing show pictures that are not square?
+	 *
+	 * @param array<string,mixed> $row One of all().
+	 */
+	public static function tall( array $row ): bool {
+		return Picture::SQUARE !== $row['shopee']['ratio'];
+	}
+
+	/**
+	 * Is this product something sold along with the stones, such as a plain chain? Then it is not one of those to choose from.
+	 *
+	 * @param array<string,mixed> $main    The product the listing is about.
+	 * @param array<string,mixed> $product Another one of the listing.
+	 */
+	private static function along( array $main, array $product ): bool {
+		return DecorPlan::has_stone( $main['name'] ) && ! DecorPlan::has_stone( $product['name'] ) && false === mb_stripos( $product['name'], 'ngọc trai' );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $products Products of a listing, the main one first.
+	 * @param array<int,int[]>               $of       Product => its photos.
+	 * @return array<int,array<string,mixed>> Product => id, name, short (its short name), line, photos and focus; [] = there is only one to choose.
+	 */
+	private static function members( array $products, array $of ): array {
+		$out = [];
+		foreach ( count( $products ) > 1 ? $products : [] as $product ) {
+			if ( self::along( $products[0], $product ) ) {
+				continue;
+			}
+			$chosen = DecorConfig::product( $product['id'] );
+
+			$out[ $product['id'] ] = [
+				'id'     => $product['id'],
+				'name'   => $product['name'],
+				'short'  => '' !== $chosen['name'] ? $chosen['name'] : DecorPlan::short_name( $product['name'] ),
+				'line'   => '' !== $chosen['line'] ? $chosen['line'] : DecorPlan::line( $product['name'], Text::to_plain( $product['short'] . ' ' . $product['description'] ) ),
+				'photos' => $of[ $product['id'] ],
+				'focus'  => $chosen['focus'],
+			];
+		}
+		return count( $out ) > 1 ? $out : [];
+	}
+
+	/**
+	 * Photos that only show what is sold along with the product.
+	 *
+	 * @param array<int,array<string,mixed>> $products Products of a listing, the main one first.
+	 * @param array<int,int[]>               $of       Product => its photos.
+	 * @return int[]
+	 */
+	private static function besides( array $products, array $of ): array {
+		$out  = [];
+		$real = [];
+		foreach ( $products as $product ) {
+			if ( self::along( $products[0], $product ) ) {
+				$out = array_merge( $out, $of[ $product['id'] ] );
+			} else {
+				$real = array_merge( $real, $of[ $product['id'] ] );
+			}
+		}
+		return array_values( array_diff( $out, $real ) );
 	}
 
 	/**
@@ -572,9 +667,13 @@ final class DecorRows {
 	 *
 	 * @param array<string,mixed> $row    One of every().
 	 * @param string              $target One of TARGETS.
+	 * @param bool                $nine   It would get a set with a job for every picture, Frames::nine().
 	 */
-	public static function why_not( array $row, string $target ): string {
-		return $row[ 'woo' === $target ? 'held' : 'skip' ];
+	public static function why_not( array $row, string $target, bool $nine ): string {
+		if ( 'woo' === $target ) {
+			return $row['held'];
+		}
+		return '' === $row['skip'] && ! $nine ? $row['only'] : $row['skip'];
 	}
 
 	/**
@@ -644,7 +743,8 @@ final class DecorRows {
 	 *         whole, cut = hash of the cut-out that is used instead of the photo.
 	 */
 	public function spec( string $style, string $kind, array $sources, array $focus, string $line, string $name, array $banner = [], array $more = [] ): array {
-		$frame             = (array) $this->frames->kind( $style, $kind, $line );
+		$drawing           = Frames::drawing( $kind, $line, count( $sources ) );
+		$frame             = (array) $this->frames->kind( $style, $kind, $drawing );
 		$lines             = $this->config->lines()[ $line ] ?? [];
 		[ $texts, $icons ] = DecorPlan::words( $frame, Frames::CARE === $kind ? NineSet::promises( $lines ) : $lines, $name, $banner, $more );
 		$sources           = array_values( $sources );
@@ -661,7 +761,7 @@ final class DecorRows {
 			'texts'   => $texts,
 			'icons'   => $icons,
 		];
-		$spec += isset( $frame['for'][ $line ] ) ? [ 'for' => $line ] : [];
+		$spec += isset( $frame['for'][ $drawing ] ) ? [ 'for' => $drawing ] : [];
 		$spec += $white;
 		$files = [];
 		foreach ( $spec['sources'] as $i => $id ) {
@@ -669,7 +769,7 @@ final class DecorRows {
 			// Trước 0.35.3 ảnh này ghép từ bản đã nén: đổi khóa để kho ghép lại từ tệp gốc. Ảnh đã tách nền không dùng tới tệp gốc.
 			$files[] = PictureLooks::stamp( $id ) . ( $this->found[ $id ] && ! isset( $spec['cut'][ $i ] ) ? ':' . $this->found[ $id ] : '' );
 		}
-		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style, $kind, $line ), $files ] ) ) ] + $spec;
+		return [ 'key' => md5( (string) wp_json_encode( [ $spec, Composer::MADE, $this->frames->version( $style, $kind, $drawing ), $files ] ) ) ] + $spec;
 	}
 
 	/**
@@ -716,6 +816,14 @@ final class DecorRows {
 		$lead  = $this->lead( $style, $photos );
 		$kinds = $this->kinds( $style, $row['line'] );
 		$nine  = $this->frames->nine( $style );
+		if ( $nine && 'shopee' === $side && $row['members'] ) {
+			return array_map(
+				static function ( array $spec ): array {
+					return [ 'deco' => $spec ];
+				},
+				$this->group( $row, $style, $kinds, $max, ! empty( $wish['more'] ) )
+			);
+		}
 		foreach ( $nine ? $this->nine( $row, $style, $lead, $kinds, $side, $max, ! empty( $wish['more'] ) ) : [] as $spec ) {
 			$out[] = [ 'deco' => $spec ];
 		}
@@ -745,12 +853,11 @@ final class DecorRows {
 	 * @return array<int,array<string,mixed>> spec() of every picture, in order.
 	 */
 	private function nine( array $row, string $style, array $photos, array $kinds, string $side, int $max, bool $more ): array {
-		$main                       = $row['products'][0];
-		$again                      = array_diff( $this->alike( $photos ), array_slice( $photos, 0, 1 ) );
-		$photos                     = array_values( array_merge( array_diff( $photos, $again ), $again ) ); // Hai ảnh gần như một thì ảnh sau đứng cuối.
-		$roles                      = $this->roles( $photos );
-		$this->facts[ $main['id'] ] = $this->facts[ $main['id'] ] ?? WooCatalog::facts( $main['id'] );
-		[ $facts, $options ]        = $this->facts[ $main['id'] ];
+		$main                = $row['products'][0];
+		$again               = array_diff( $this->alike( $photos ), array_slice( $photos, 0, 1 ) );
+		$photos              = array_values( array_merge( array_diff( $photos, $again ), $again ) ); // Hai ảnh gần như một thì ảnh sau đứng cuối.
+		$roles               = $this->roles( $photos );
+		[ $facts, $options ] = $this->facts( $main['id'] );
 
 		$sold  = 'shopee' === $side ? array_column( $row['item']['units'], 'name' ) : null;
 		$table = NineSet::table( $facts, $this->config->lines()[ $row['line'] ] ?? [] );
@@ -781,6 +888,71 @@ final class DecorRows {
 			$photo = $step['sources'][0];
 			$words = Frames::SPEC === $kind ? $table : ( in_array( $kind, [ Frames::VIEW, Frames::CLOSE ], true ) ? NineSet::caption( $kind, $roles[ $photo ] ?? '', $main['name'], $row['name'], $photo !== ( $close['photo'] ?? 0 ) ) : [] );
 			$out[] = $this->spec( $style, $kind, $step['sources'], Frames::CLOSE === $kind ? [ $photo => $near[ $photo ] ] : $row['focus'], $row['line'], $row['name'], [], $words );
+		}
+		return $out;
+	}
+
+	/**
+	 * @return array{0:array<int,array{name:string,values:string[]}>,1:string[]} WooCatalog::facts().
+	 */
+	private function facts( int $product_id ): array {
+		$this->facts[ $product_id ] = $this->facts[ $product_id ] ?? WooCatalog::facts( $product_id );
+		return $this->facts[ $product_id ];
+	}
+
+	/**
+	 * The same for a listing that sells several products: GroupSet.
+	 *
+	 * @param array<string,mixed>               $row   One of all(), with members.
+	 * @param array<string,array<string,mixed>> $kinds kinds().
+	 * @param bool                              $more  Fill it up with other views of the products.
+	 * @return array<int,array<string,mixed>> spec() of every picture, in order.
+	 */
+	private function group( array $row, string $style, array $kinds, int $max, bool $more ): array {
+		$photos  = [];
+		$owner   = [];
+		$again   = [];
+		$facts   = [];
+		$options = [];
+		$leads   = [];
+		foreach ( $row['members'] as $id => $member ) {
+			$mine = $this->lead( $style, array_values( array_intersect( $row['use'], $member['photos'] ) ) );
+			$free = array_values( array_diff( $mine, $leads ) ); // Ảnh chụp chung hai món đã đứng tên món trước thì món này dùng ảnh kế tiếp.
+			$mine = $free ? $free : $mine;
+			if ( ! $mine ) {
+				continue; // Người quản trị đã bỏ dấu mọi ảnh của món này.
+			}
+			$leads[]       = $mine[0];
+			$photos[ $id ] = $mine;
+			$owner        += array_fill_keys( $mine, $id );
+			$again         = array_merge( $again, array_diff( $this->alike( $mine ), [ $mine[0] ] ) );
+			$known         = $this->facts( $id );
+			$facts[ $id ]  = $known[0];
+			$options       = array_merge( $options, $known[1] );
+		}
+		$all    = array_merge( [], ...$photos );
+		$roles  = $this->roles( $all );
+		$shown  = array_intersect_key( $row['members'], $photos );
+		$labels = GroupSet::names( array_column( $shown, 'short', 'id' ), '' )[1];
+		$table  = NineSet::table( GroupSet::facts( $facts ), $this->config->lines()[ $row['line'] ] ?? [] );
+		$drop   = array_merge( $table ? [] : [ Frames::SPEC ], array_diff( [ Frames::SIZE, Frames::CHAIN ], NineSet::measures( $row['products'][0]['name'], $options, array_column( $row['item']['units'], 'name' ) ) ) );
+		$close  = $this->close( $row, $style, $all );
+		$out    = [];
+		foreach ( GroupSet::arrange( $photos, $roles, array_diff_key( $kinds, array_flip( $drop ) ), $close ? [ $close['photo'] ] : [], $again, $more, $max ) as $step ) {
+			$kind   = $step['kind'];
+			$photo  = $step['sources'][0];
+			$member = $row['members'][ $owner[ $photo ] ];
+			$words  = [];
+			if ( Frames::SPEC === $kind ) {
+				$words = $table;
+			} elseif ( Frames::MIX === $kind ) {
+				foreach ( $step['sources'] as $i => $id ) {
+					$words[ 'm' . $i ] = $labels[ $owner[ $id ] ];
+				}
+			} elseif ( in_array( $kind, [ Frames::VIEW, Frames::CLOSE ], true ) ) {
+				$words = NineSet::caption( $kind, $roles[ $photo ] ?? '', $member['name'], $member['short'] );
+			}
+			$out[] = $this->spec( $style, $kind, $step['sources'], Frames::CLOSE === $kind && $close ? [ $photo => $close['at'] ] : $row['focus'], $row['line'], $row['name'], [], $words );
 		}
 		return $out;
 	}
@@ -859,7 +1031,7 @@ final class DecorRows {
 			'shopee' => $row['use'],
 			'woo'    => self::for_woo( $row, $style ),
 		];
-		foreach ( $both as $side => $photos ) {
+		foreach ( $row['members'] ? array_slice( $both, 0, 1, true ) : $both as $side => $photos ) { // Bài bán nhiều món: mỗi món có bộ ảnh website riêng, xem website().
 			foreach ( array_column( $this->entries( $row, $style, $wish, $photos, $side, 0 ), 'deco' ) as $spec ) {
 				$out += [ SetStore::slot( $spec ) => $spec ];
 			}
@@ -887,7 +1059,8 @@ final class DecorRows {
 			$there[ $made['key'] ] = (string) $image;
 		}
 		// Ảnh gốc plugin đã gửi thì dùng lại. Ảnh shop tự đăng mà trông giống thì chỉ dùng lại khi bỏ khung: giữa các ảnh có khung phải biết chắc nó là ảnh nào, và bản trên website thường nét hơn.
-		foreach ( Frames::PLAIN === $style ? [ $row['pairs'], $row['shopee']['copies'] ] : [ $row['shopee']['copies'] ] as $same ) {
+		$copies = self::tall( $row ) && Frames::PLAIN !== $style ? [] : $row['shopee']['copies']; // Ảnh dọc không đứng chung bộ với ảnh vuông.
+		foreach ( Frames::PLAIN === $style ? [ $row['pairs'], $copies ] : [ $copies ] as $same ) {
 			foreach ( $same as $image => $file ) {
 				$file = $row['twins'][ $file ] ?? $file;
 				if ( ! isset( $row['shopee']['decor'][ $image ] ) && ! in_array( (string) $image, $row['framed'], true ) ) {
@@ -911,7 +1084,7 @@ final class DecorRows {
 			] : $entry;
 		}
 		$room = max( 0, $row['max'] - count( $shopee ) );
-		$old  = $wish['old'] ? $row['others'] : [];
+		$old  = $wish['old'] && ( ! self::tall( $row ) || Frames::PLAIN === $style ) ? $row['others'] : [];
 		foreach ( array_slice( $old, 0, $room ) as $image ) {
 			$shopee[] = [
 				'image' => $image,
@@ -966,7 +1139,7 @@ final class DecorRows {
 		}
 		$plan = $this->plan( $row, $choice['style'], $choice['wish'] );
 		$want = self::want( $row, $plan, $choice['to'] );
-		return [ $plan, $want, '' !== self::why_not( $row, $choice['to'] ) || ( ! $want && self::shopee_only( $row, $choice['to'] ) ) ? 'skip' : ( $want ? 'todo' : 'done' ) ];
+		return [ $plan, $want, '' !== self::why_not( $row, $choice['to'], $this->frames->nine( $choice['style'] ) ) || ( ! $want && self::shopee_only( $row, $choice['to'] ) ) ? 'skip' : ( $want ? 'todo' : 'done' ) ];
 	}
 
 	/**

@@ -155,6 +155,8 @@ WooCommerce giữ số tồn chuẩn cho các SKU đã chọn. Shopee tự trừ
 4. **Lỗi.** Shopee từ chối thì thử lại sau 5 phút, 15 phút, 45 phút, 2 giờ 15 phút, rồi mỗi 6 giờ; từ 3 lần thì cảnh báo. Cùng một lỗi 3 sản phẩm liên tiếp thì dừng lượt. `error_auth` của API này thường là lỗi nghiệp vụ nên không làm mới token.
 5. **Không ghi** khi SKU không khớp đúng một sản phẩm Woo, sản phẩm Woo không quản lý số lượng, phân loại có nhiều kho trên Shopee, hoặc sản phẩm Shopee không ở trạng thái `NORMAL`/`UNLIST`.
 
+**San bằng một lần (0.44.0, `StockLevel`)** không thuộc phần trên và chạy được khi đồng bộ đang tắt: ghi một số cho cả hai sàn từ bảng xem trước, do chủ shop bấm. Việc còn dở nằm trong option `opl_shopee_stock_level`, tác vụ tồn kho làm tiếp. Số thật khác số đã xem thì bỏ qua, không ghi đè.
+
 Giới hạn và cách bật: `docs/SETUP.md` mục 16.
 
 ### 4.7 Ghép 2 sàn (giai đoạn 3)
@@ -230,3 +232,32 @@ Chủ shop yêu cầu kiểm tra toàn diện, còn lỗi thì sửa và phát h
 - Bài Shopee bán chung nhiều sản phẩm website thì tên hiện theo sản phẩm có nhiều phân loại khớp nhất, bằng nhau thì theo sản phẩm đứng trước. Bài 57913555765 vì vậy mang tên #1536. Đổi cách chọn sẽ làm bộ ảnh trang trí của các bài bán chung phải ghép lại, nên không đổi.
 - Kho R2 giữ ảnh của cách ghép trước. Plugin không có lệnh xóa tệp trong kho, đó là quy tắc.
 - Issue #10 trên GitHub (báo cáo kế toán) đã làm từ 0.11.0, chủ shop đóng khi tiện.
+
+## 9. Hai sàn khớp nhau, 2026-12-27 (0.44.0)
+
+Người làm: Claude Code, nhánh `feat/0.44.0-bai-nhieu-mau`.
+
+**Vì sao plugin báo "Đã xong" mà ảnh Shopee chưa đổi**
+
+- Bản đổi ảnh #58 của bài 57913555765 chạy lúc 18:49 ngày 2026-12-26 và chỉ ghi website. Lúc đó bài mới ghép với một sản phẩm website vì SKU chưa sửa, nên việc của website được ghi dưới mã bài Shopee. Nhãn "Đã xong" không nói đã ghi sàn nào.
+- 20:52 cùng ngày sửa xong SKU, bài này thành bài bán hai sản phẩm (#1536 trắng và #1538 xanh lá). Bộ ảnh khi đó chưa làm được cho bài nhiều sản phẩm nên bị bỏ qua, dòng "Đã xong" cũ vẫn còn.
+- Tổng cộng chín bài Shopee ở tình trạng này: 51713596207, 54863586985, 42687255000, 51313538626, 45613575647, 52613543244, 57913555765, 52016440909 (ảnh khung 3:4), 45163612220.
+
+**Quyết định của chủ shop, 2026-12-27**
+
+| Việc | Quyết định |
+|---|---|
+| Bốn mẫu dây trơn `OPL-CH-MX-42`, `-45`, `OPL-CH-CB-42`, `-45` | Tồn 50 mỗi mẫu |
+| Tồn các SKU khác | Hai sàn dùng số lớn hơn |
+| Chiến dịch Dây Chuyền Bướm Ngọc Trai đang lỗ | Người quản lý sàn Shopee của shop xử lý, plugin và agent không nhắc nữa |
+| Phân loại | Bổ sung lên website cho đủ, rồi đồng bộ lên Shopee |
+
+**Đã làm trên website và Shopee thật ngày 2026-12-27, trước khi phát hành 0.44.0**
+
+- Website: bốn dây trơn tồn 50 mỗi mẫu; thêm bốn combo dây 50 cm; ba bông tai Amethyst, Garnet, Topaz có thêm bán lẻ một chiếc; năm bản nháp cho món chỉ có trên Shopee. Chi tiết: [`SKU.md`](SKU.md) mục 4.
+- Shopee: tám SKU "1 đôi" đổi sang `-DOI4` cho khớp website. Chưa ghi tồn, chưa đổi ảnh: chờ 0.44.0 chạy trên website.
+
+**Câu hỏi còn mở**
+
+- Đăng năm bản nháp trên website hay chưa (bốn mặt dây chỉ có một ảnh).
+- Giá Shopee của phân loại combo cho sáu mặt dây đá quý (#1530–#1534, #1555), và có bán riêng "Dây" trong các bài mặt dây không. API thêm phân loại vào bài đang bán chưa có trong danh sách cho phép.

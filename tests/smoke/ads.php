@@ -276,10 +276,6 @@ final class Opl_Smoke_Ads {
 	}
 }
 
-function opl_smoke_has( string $needle, string $html, string $what ): void {
-	opl_smoke_is( true, false !== strpos( $html, $needle ), $what );
-}
-
 /**
  * What the AI was told, as plain text.
  *

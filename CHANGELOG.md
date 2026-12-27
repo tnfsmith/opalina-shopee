@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.44.0] – beta
+
+### Fixed
+
+- **Không còn báo "Đã xong" khi mới ghi một sàn.** Tab Bản nháp và So sánh 2 sàn trước đây ghi "Đã xong" cả khi lần đổi ảnh chỉ ghi website, nên bài Shopee trông như đã đổi. Nay ghi rõ "Shopee chưa đổi ảnh", hoặc "Đã ghi" kèm từng phần: Shopee: ảnh, mô tả; website: ảnh.
+- **Bài Shopee mang đúng tên sản phẩm của nó.** Bài bán chung nhiều sản phẩm website nay lấy sản phẩm có SKU trùng SKU của bài làm chính. Trước đây bài mặt dây xanh lá 57913555765 bị coi là mặt dây trắng.
+- **Thêm phân loại vào đúng sản phẩm.** Bài bán nhiều sản phẩm thì mỗi phân loại còn thiếu được xếp về sản phẩm website của nó, mỗi sản phẩm một nút. Phân loại nào không thêm bằng nút được thì trang nói rõ vì sao.
+
+### Added
+
+- **Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm.** Thêm tấm "Chọn mẫu bạn thích" bày 2 đến 6 món kèm tên, ảnh đeo thật và ảnh góc nhìn chia đều cho các món. Bài bán cả Moissanite lẫn đá quý có ảnh gói quà và ảnh kiểm định riêng, ghi rõ GRA cho Moissanite, phiếu DOJILAB theo yêu cầu cho đá quý. Trước đây các bài này bị bỏ qua với lý do "Phải xem riêng".
+- **Bộ 9 Ảnh cho bài đang dùng ảnh khung 3:4.** Bài được chuyển sang ảnh vuông. Đưa về ảnh cũ thì khung 3:4 cũng trở lại.
+- **Tồn kho → San bằng tồn hai sàn.** Bảng liệt kê SKU có số tồn khác nhau, gợi ý số lớn hơn của hai sàn, sửa được từng số. Bấm một lần thì ghi cùng số đó lên website và mọi bài Shopee có SKU ấy, không cần bật đồng bộ liên tục. Số nào vừa đổi vì có người mua thì giữ nguyên và ghi lại lý do.
+
+### Changed
+
+- Phân loại website đang ăn theo tồn của sản phẩm cha sẽ có số tồn riêng khi được san bằng.
+
 ## [0.43.1] – beta
 
 Bản này là kết quả một lượt rà soát cả plugin: 104 trang quản trị trên website đang chạy và mã nguồn.
