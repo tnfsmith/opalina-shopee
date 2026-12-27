@@ -221,7 +221,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T61 | Ba ảnh cho mỗi chỗ ở mọi bộ, bốn bộ phẳng và năm bộ cảnh đổi màu (0.43.0) | Claude Code | ✅ PR #75 | `bia3d/soi.py` đạt cả 144 ảnh phẳng, xem mắt đủ 264 ảnh, `StyleWatchTest` |
 | T62 | Tải cả bộ một tệp zip, lời riêng cho từng ảnh (0.43.0) | Claude Code | ✅ PR #75 | Ghép thử zip của cả 22 bộ: đúng cỡ, dưới mức nặng của Shopee; `StyleWatchTest`, `tests/smoke/decor.php` |
 | T63 | Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm và bài ảnh khung 3:4: tấm `mix`, bản `pha` của gói quà và bảo hành (0.44.0) | Claude Code | ✅ PR #79 | `GroupSetTest`, `DecorPlanTest`, `tests/smoke/decor.php` |
-| T64 | Tấm Độ dài dây có bản ba cỡ 42, 45, 50 cm; tên chung ngắn cho bài bán nhiều loại đá (0.44.1, nhánh `feat/0.44.1-ten-chung-day-50`) | Claude Code | 🔄 | `NineSetTest`, `GroupSetTest`, `tests/smoke/decor.php` |
+| T64 | Tấm Độ dài dây có bản ba cỡ 42, 45, 50 cm; tên chung ngắn cho bài bán nhiều loại đá ; tab Trang trí ghi đúng sàn đã ghi; xem trước ảnh dọc hiện trọn (0.44.1, nhánh `feat/0.44.1-ten-chung-day-50`) | Claude Code | 🔄 PR #80, chờ duyệt | `NineSetTest`, `GroupSetTest`, `tests/smoke/decor.php` |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -310,6 +310,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-26, Claude Code:** xong T60, T61, T62 (0.43.0). Kiểm lại ảnh JPG thật của cả 22 bộ, thấy vài dòng chữ mất từ cuối: máy chủ thu nhỏ chữ rồi vẫn dài hơn chỗ dành sẵn vài phần nghìn nên bỏ luôn từ cuối. Đã sửa `Composer::fit()` và `assets/decor.js` để thu thêm từng chút trước khi bỏ từ, thêm kiểm thử đo đủ 1.606 dòng chữ. Chủ shop đã cho phép gộp và phát hành từ khi giao việc.
 - **2026-12-26, Claude Code:** trước khi gộp, xem ảnh bìa dưới lớp nút của Shopee trên điện thoại thì năm ảnh có mặt dây lấn vào nút Theo dõi 1–3%, một ảnh sát nút; đã dịch và dựng lại cả sáu. Gộp PR #75, phát hành 0.43.0, website đã chạy. Kiểm tra trên website thật: đủ 22 bộ, ba ảnh mỗi chỗ, nhãn "Bạc hồng"; tải thử đủ sáu cỡ đúng kích thước; tệp zip 19 mục, 3–7,5 MB, máy chủ ghép khoảng 7 giây; nhật ký không có lỗi mới. Chưa đưa ảnh nào lên Trang Trí Shop, việc này chủ shop tự làm.
 - **2026-12-27, Claude Code:** làm T63 (0.44.0). Nguyên nhân bài 57913555765 báo xong mà Shopee chưa đổi: xem [`PLAN.md`](PLAN.md) mục 9.
+- **2026-12-27, Claude Code:** 0.44.0 đã phát hành, đổi xong tám trên chín bài. Lúc xem lại thấy tab Trang trí báo nhầm "Shopee chưa đổi ảnh" cho cả bài đã đổi: bảng này không nạp `told` (`DraftRepository::with_told()`). Sửa trong T64, `CatalogPage::state()` từ nay không nói gì về sàn khi thiếu dữ liệu.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 

@@ -260,8 +260,10 @@ Người làm: Claude Code, nhánh `feat/0.44.0-bai-nhieu-mau`.
 **Đã làm ngày 2026-12-27, sau khi phát hành 0.44.0** (chủ shop đồng ý gộp, phát hành, san bằng tồn và đổi ảnh chín bài)
 
 - 13:43 san bằng tồn 100 SKU: ghi 87 SKU trên website, 64 phân loại trên Shopee, không bỏ SKU nào. Bài 45763616738 Shopee đang xét duyệt nên 17 phân loại của nó chưa ghi được; mở lại thì vào **Shopee Sync → Tồn kho** san bằng thêm một lần.
-- Đổi ảnh sang Bộ 9 Ảnh: @@XONG@@
-- Bài 52016440909 bỏ tấm ghép cũ có chữ đỏ (#2751), ảnh vẫn còn trong Thư viện.
+- Đổi ảnh sang Bộ 9 Ảnh: tám trên chín bài xong từ 13:53 đến 14:02, đã xem từng ảnh đang đăng: 51713596207, 54863586985, 42687255000, 51313538626, 45613575647, 52613543244, 57913555765, 52016440909. Ảnh cũ đưa về được bằng nút "Đưa … về ảnh trước khi trang trí".
+- Bài 52016440909 và website #2740 bỏ tấm ghép cũ có chữ đỏ (#2751), ảnh vẫn còn trong Thư viện. Hai ảnh #2747, #2748 cũng có chữ đỏ nhưng giữ lại vì nói rõ dây nào là mắc xích, dây nào là bi.
+- Năm bản nháp trên website cũng đã có Bộ 9 Ảnh, vẫn chưa đăng.
+- Bốn bài và bốn sản phẩm có dây 50 cm (51313538626, 45613575647, 52613543244, 57913555765, #1535–#1538) cần Cập nhật mẫu một lần sau khi 0.44.1 chạy trên website, để tấm Độ dài dây có 50 cm.
 - Bài 45163612220 chưa đổi: tên trên ảnh quá dài, chờ 0.44.1. Bốn ảnh mặt dây đá quý lấy từ Shopee bị ngả vàng vì đèn, đã cân lại cho kim loại đúng màu bạc (#3675–#3678), màu đá giữ nguyên. Ảnh cũ #3652, #3656, #3660, #3664 còn trong Thư viện, không sản phẩm nào dùng.
 
 **Câu hỏi còn mở**
