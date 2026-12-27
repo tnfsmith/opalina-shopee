@@ -93,4 +93,4 @@ Chủ shop yêu cầu website có đủ phân loại như Shopee. Ghi bằng Woo
 
 - Combo 50 cm bán bằng combo 45 cm vì Shopee cũng cùng giá.
 - Ba bông tai trên thành sản phẩm có phân loại, nên phân loại "1 đôi" của chúng trên Shopee đổi SKU sang `-DOI4` (tám phân loại trong các bài 51713596207, 54863586985, 50663600835, 44863611130). Giá và tồn Shopee không đổi.
-- Năm bản nháp chờ chủ shop xem rồi mới đăng. Ảnh lấy từ bài Shopee: bốn mặt dây chỉ có một ảnh, cần ảnh chụp thật; Topaz trong ảnh màu xanh biển, còn hai bông tai Topaz trên website tả là trong suốt.
+- Năm bản nháp chờ chủ shop xem rồi mới đăng. Ảnh lấy từ bài Shopee: bốn mặt dây chỉ có một ảnh (đã cân lại màu cho kim loại đúng màu bạc), cần thêm ảnh chụp thật; Topaz trong ảnh màu xanh biển, còn hai bông tai Topaz trên website tả là trong suốt.

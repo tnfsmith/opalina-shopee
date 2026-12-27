@@ -167,6 +167,7 @@ final class DecorRenew {
 		CatalogPage::top_pager( $slice );
 		echo '<table class="widefat striped opl-catalog opl-decor opl-renew"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Sản phẩm</th><th>Ảnh đang đăng và ảnh mới</th><th>Cập nhật</th></tr></thead><tbody>';
 		ProductLinks::prime( array_merge( [], ...array_map( [ self::class, 'product_ids' ], $slice['rows'] ) ) );
+		$state = ( new DraftRepository() )->with_told( array_intersect_key( $state, $slice['rows'] ) );
 		foreach ( $slice['rows'] as $id => $row ) {
 			$this->row( (int) $id, $row, $board[ $id ], $state[ $id ] ?? null, $unseen[ $id ], $blocked, $shop_id );
 		}

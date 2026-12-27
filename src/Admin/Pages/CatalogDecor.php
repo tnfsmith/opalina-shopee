@@ -198,7 +198,7 @@ final class CatalogDecor {
 		} elseif ( 'sets' === $part ) {
 			( new DecorSets( $this->plugin, $this->decor ) )->render( $rows + $more, $item, $choice['style'] );
 		} elseif ( $item ) {
-			$this->item( $item, ( $rows + $more )[ $item ] ?? null, $choice, $state[ $item ] ?? null );
+			$this->item( $item, ( $rows + $more )[ $item ] ?? null, $choice, ( new DraftRepository() )->with_told( array_intersect_key( $state, [ $item => 1 ] ) )[ $item ] ?? null );
 		} else {
 			$this->products( 'woo' === $choice['to'] ? DecorRows::alone( $rows ) + $more : $rows, $choice, $state, count( $more ) );
 		}
@@ -569,6 +569,7 @@ final class CatalogDecor {
 		CatalogPage::top_pager( $list );
 		echo '<table class="widefat striped opl-catalog opl-decor"><thead><tr><td class="check-column"><input type="checkbox" aria-label="Đánh dấu mọi dòng đang hiện"></td><th>Sản phẩm</th><th>Ảnh đang có và sau khi đổi</th><th>Tình trạng</th></tr></thead><tbody>';
 		ProductLinks::prime( array_merge( [], ...array_map( [ self::class, 'product_ids' ], $list['rows'] ) ) );
+		$state = ( new DraftRepository() )->with_told( array_intersect_key( $state, $list['rows'] ) );
 		foreach ( $list['rows'] as $id => $row ) {
 			$this->row( (int) $id, $row, $choice, $state[ (int) $id ] ?? null );
 		}

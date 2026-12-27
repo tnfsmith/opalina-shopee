@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- **Tab Trang trí không còn báo nhầm "Shopee chưa đổi ảnh".** Bảng Đổi ảnh sản phẩm, trang Chỉnh ảnh và Cập nhật mẫu ghi câu này cho cả bài đã đổi xong ở 0.44.0. Nay ghi đúng sàn nào đã ghi, giống tab Bản nháp và So sánh 2 sàn.
+- **Xem trước ảnh không khung hiện trọn tấm.** Ảnh dọc trước đây bị cắt hai đầu trong hình xem trước, nên chữ cũ ở mép ảnh không thấy được trước khi đổi.
 - **Tấm "Độ dài dây" có đủ 50 cm.** Bài bán thêm dây 50 cm trước đây chỉ có hình dây 42 và 45 cm. Nay hình vẽ đủ ba độ dài, kèm lời gợi ý cho từng cỡ. Bài chỉ bán 42 và 45 cm giữ nguyên ảnh cũ, không phải đổi lại.
 - **Tên ngắn gọn trên ảnh của bài bán nhiều loại đá.** Khi các món chỉ giống nhau chữ "Mặt Dây", ảnh dùng loại hàng và chất liệu chung ("Mặt Dây Bạc S925 Xi Bạch Kim"), không còn chép cả tên dài của bài Shopee.
 

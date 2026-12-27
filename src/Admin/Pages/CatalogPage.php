@@ -639,7 +639,8 @@ final class CatalogPage extends BasePage {
 	}
 
 	/**
-	 * @param array<string,mixed> $draft Draft with its data, or a row of DraftRepository::with_told().
+	 * @param array<string,mixed> $draft Draft with its data, or a row of DraftRepository::with_told(). Without either nothing
+	 *                                    is said about what was written where.
 	 */
 	public static function state( array $draft ): string {
 		[ $label, $tone ] = DraftRepository::STATES[ $draft['state'] ] ?? [ (string) $draft['state'], '' ];
@@ -653,7 +654,7 @@ final class CatalogPage extends BasePage {
 					DraftRepository::DECOR => 'Đang đổi ảnh',
 				][ $draft['direction'] ] ?? 'Đang tạo sản phẩm',
 			][ $draft['task'] ] ?? $label;
-		} elseif ( in_array( $draft['direction'], DraftRepository::WRITES, true ) && DraftRepository::DONE === $draft['state'] ) {
+		} elseif ( in_array( $draft['direction'], DraftRepository::WRITES, true ) && DraftRepository::DONE === $draft['state'] && ( isset( $draft['told'] ) || isset( $draft['data'] ) ) ) {
 			$told  = $draft['told'] ?? ContentSync::told( (array) ( $draft['data'] ?? [] ) );
 			$label = $told['undone'] ? 'Đã khôi phục' : 'Đã ghi';
 			$tone  = $told['undone'] ? 'info' : 'ok';

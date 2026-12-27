@@ -23,6 +23,7 @@
 
 /* Bảng nhiều sản phẩm: hàng dưới là ảnh sau khi đổi. */
 .opl-decor .opl-strip .opl-deco, .opl-decor .opl-strip li > img { width: 84px; height: 84px; }
+.opl-decor .opl-strip li > img, .opl-deco-grid > li > img { background: #fff; object-fit: contain; } /* Ảnh không khung không vuông: hiện trọn như khi đăng, chữ ở mép không bị giấu. */
 .opl-decor .opl-strip__side { flex-basis: 96px; }
 .opl-decor__go { margin-bottom: 12px; }
 .opl-decor__warn { padding: 8px 12px; }

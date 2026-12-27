@@ -255,9 +255,17 @@ Người làm: Claude Code, nhánh `feat/0.44.0-bai-nhieu-mau`.
 **Đã làm trên website và Shopee thật ngày 2026-12-27, trước khi phát hành 0.44.0**
 
 - Website: bốn dây trơn tồn 50 mỗi mẫu; thêm bốn combo dây 50 cm; ba bông tai Amethyst, Garnet, Topaz có thêm bán lẻ một chiếc; năm bản nháp cho món chỉ có trên Shopee. Chi tiết: [`SKU.md`](SKU.md) mục 4.
-- Shopee: tám SKU "1 đôi" đổi sang `-DOI4` cho khớp website. Chưa ghi tồn, chưa đổi ảnh: chờ 0.44.0 chạy trên website.
+- Shopee: tám SKU "1 đôi" đổi sang `-DOI4` cho khớp website.
+
+**Đã làm ngày 2026-12-27, sau khi phát hành 0.44.0** (chủ shop đồng ý gộp, phát hành, san bằng tồn và đổi ảnh chín bài)
+
+- 13:43 san bằng tồn 100 SKU: ghi 87 SKU trên website, 64 phân loại trên Shopee, không bỏ SKU nào. Bài 45763616738 Shopee đang xét duyệt nên 17 phân loại của nó chưa ghi được; mở lại thì vào **Shopee Sync → Tồn kho** san bằng thêm một lần.
+- Đổi ảnh sang Bộ 9 Ảnh: @@XONG@@
+- Bài 52016440909 bỏ tấm ghép cũ có chữ đỏ (#2751), ảnh vẫn còn trong Thư viện.
+- Bài 45163612220 chưa đổi: tên trên ảnh quá dài, chờ 0.44.1. Bốn ảnh mặt dây đá quý lấy từ Shopee bị ngả vàng vì đèn, đã cân lại cho kim loại đúng màu bạc (#3675–#3678), màu đá giữ nguyên. Ảnh cũ #3652, #3656, #3660, #3664 còn trong Thư viện, không sản phẩm nào dùng.
 
 **Câu hỏi còn mở**
 
 - Đăng năm bản nháp trên website hay chưa (bốn mặt dây chỉ có một ảnh).
+- Topaz trong ảnh thật màu xanh biển (bài 45163612220 và bông tai `OPL-E3-TPZ-4`), còn bài viết của bông tai Topaz #1541, #1553 tả là trong suốt: sửa bài viết hay thay ảnh.
 - Giá Shopee của phân loại combo cho sáu mặt dây đá quý (#1530–#1534, #1555), và có bán riêng "Dây" trong các bài mặt dây không. API thêm phân loại vào bài đang bán chưa có trong danh sách cho phép.
