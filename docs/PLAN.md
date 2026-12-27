@@ -252,6 +252,12 @@ Người làm: Claude Code, nhánh `feat/0.44.0-bai-nhieu-mau`.
 | Chiến dịch Dây Chuyền Bướm Ngọc Trai đang lỗ | Người quản lý sàn Shopee của shop xử lý, plugin và agent không nhắc nữa |
 | Phân loại | Bổ sung lên website cho đủ, rồi đồng bộ lên Shopee |
 
+**Đã làm trên website và Shopee thật ngày 2026-12-27, trước khi phát hành 0.44.0**
+
+- Website: bốn dây trơn tồn 50 mỗi mẫu; thêm bốn combo dây 50 cm; ba bông tai Amethyst, Garnet, Topaz có thêm bán lẻ một chiếc; năm bản nháp cho món chỉ có trên Shopee. Chi tiết: [`SKU.md`](SKU.md) mục 4.
+- Shopee: tám SKU "1 đôi" đổi sang `-DOI4` cho khớp website. Chưa ghi tồn, chưa đổi ảnh: chờ 0.44.0 chạy trên website.
+
 **Câu hỏi còn mở**
 
+- Đăng năm bản nháp trên website hay chưa (bốn mặt dây chỉ có một ảnh).
 - Giá Shopee của phân loại combo cho sáu mặt dây đá quý (#1530–#1534, #1555), và có bán riêng "Dây" trong các bài mặt dây không. API thêm phân loại vào bài đang bán chưa có trong danh sách cho phép.

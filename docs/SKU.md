@@ -1,6 +1,6 @@
 # SKU của Opalina trên website và Shopee
 
-Cập nhật: 2026-12-26. SKU là mã duy nhất nối một món trên Shopee với đúng món đó trên website: tồn kho, báo cáo, giá vốn, ảnh trang trí đều dựa vào nó. SKU của website là gốc, Shopee theo website.
+Cập nhật: 2026-12-27. SKU là mã duy nhất nối một món trên Shopee với đúng món đó trên website: tồn kho, báo cáo, giá vốn, ảnh trang trí đều dựa vào nó. SKU của website là gốc, Shopee theo website.
 
 ## 1. Cách đặt
 
@@ -17,7 +17,7 @@ Cập nhật: 2026-12-26. SKU là mã duy nhất nối một món trên Shopee v
 
 - Phân loại chỉ bán mặt dây ghi 42, 45, 50 cm vẫn là một mặt dây: dùng chung SKU `-M`.
 - **SKU sản phẩm** (mã chung của cả bài Shopee) là SKU không có mã phân loại. Bài bán nhiều loại đá thì lấy của loại chính.
-- Mã mới do chủ shop quyết định. `PER` và `C50` thêm ngày 2026-12-26 cho phân loại chỉ có trên Shopee.
+- Mã mới do chủ shop quyết định. `PER` và `C50` thêm ngày 2026-12-26 cho phân loại khi đó chỉ có trên Shopee; website có từ ngày 2026-12-27.
 
 ## 2. Sửa ở đâu
 
@@ -77,4 +77,20 @@ Chủ shop yêu cầu sửa và bổ sung mọi SKU sai, thiếu trên hai sàn.
 | 57313320395 | trống | `OPL-RG-MSW-7` |
 | 50213280233 | trống | `OPL-RG-MSG-7` |
 
-**Shopee có bán mà website không có:** combo dây 50 cm; mặt dây một viên Garnet, Citrine, Amethyst, Topaz 4 li (bài 45163612220, SKU `OPL-PP-…-4` đã đúng); bông tai bán lẻ một chiếc Amethyst, Garnet, Topaz; bông tai Peridot. Tồn của các phân loại này không theo website.
+**Shopee có bán mà website không có (tính đến ngày 2026-12-26):** combo dây 50 cm; mặt dây một viên Garnet, Citrine, Amethyst, Topaz 4 li (bài 45163612220, SKU `OPL-PP-…-4` đã đúng); bông tai bán lẻ một chiếc Amethyst, Garnet, Topaz; bông tai Peridot. Đã bổ sung ngày 2026-12-27, xem mục 4.
+
+## 4. Bổ sung phân loại lên website, 2026-12-27
+
+Chủ shop yêu cầu website có đủ phân loại như Shopee. Ghi bằng WooCommerce, không đổi giá món đang bán.
+
+| Sản phẩm website | Thêm | Giá gốc / giá bán |
+|---|---|---|
+| #1535, #1537 | `OPL-PF-MSW-4-C50`, `OPL-PF-MSG-4-C50` | 1.863.000 / 1.050.000; 2.025.000 / 1.131.000 |
+| #1536, #1538 | `OPL-PC-MSW-6-C50`, `OPL-PC-MSG-6-C50` | 2.490.000 / 1.323.000; 2.644.000 / 1.441.000 |
+| #1543, #1542, #1541 | `-DOI4` và `-CHIEC4` cho `OPL-E3-AME-4`, `OPL-E3-GAR-4`, `OPL-E3-TPZ-4` | Giá một đôi giữ nguyên; một chiếc bằng 70% giá một đôi, như các bông tai khác |
+| Bản nháp #3653, #3657, #3661, #3665 | Mặt dây một viên Garnet, Citrine, Amethyst, Topaz 4 li: `OPL-PP-…-4-M`, `-C` | Giá gốc bằng giá Shopee; giá bán mặt dây bằng nửa giá gốc, combo thêm 266.000 |
+| Bản nháp #3671 | Bông tai Peridot `OPL-E4-PER-4` | 1.698.000 / 1.358.000 |
+
+- Combo 50 cm bán bằng combo 45 cm vì Shopee cũng cùng giá.
+- Ba bông tai trên thành sản phẩm có phân loại, nên phân loại "1 đôi" của chúng trên Shopee đổi SKU sang `-DOI4` (tám phân loại trong các bài 51713596207, 54863586985, 50663600835, 44863611130). Giá và tồn Shopee không đổi.
+- Năm bản nháp chờ chủ shop xem rồi mới đăng. Ảnh lấy từ bài Shopee: bốn mặt dây chỉ có một ảnh, cần ảnh chụp thật; Topaz trong ảnh màu xanh biển, còn hai bông tai Topaz trên website tả là trong suốt.
