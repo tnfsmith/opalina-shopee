@@ -124,6 +124,15 @@ final class DraftRepository {
 	}
 
 	/**
+	 * What to call it on the pages: the same product may have one draft for Shopee and one for the website alone.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 */
+	public static function label( array $draft ): string {
+		return ( self::DIRECTIONS[ $draft['direction'] ] ?? '' ) . ( self::web_only( $draft ) ? ', riêng website' : '' );
+	}
+
+	/**
 	 * Which product a draft is about, on both platforms.
 	 *
 	 * @param array<string,mixed> $draft Draft.

@@ -204,3 +204,22 @@ Không làm: sửa giá sản phẩm đang bán, tự ghi đè ảnh hay bài th
 
 - Tự động: unit test (ký, mã hóa, tiền tệ, cửa sổ thời gian, mapper, xác thực push, phân loại lỗi API), lint, PHPCS, PHPStan, và smoke test kích hoạt plugin trên WordPress Playground có WooCommerce.
 - Thủ công (cần tài khoản Shopee thật): làm theo checklist trong `docs/SETUP.md`. Thứ tự: Sandbox trên staging, rồi Live trên staging, rồi production.
+
+## 8. Rà soát cả plugin, 2026-12-27 (0.43.1)
+
+Chủ shop yêu cầu kiểm tra toàn diện, còn lỗi thì sửa và phát hành ngay. Người làm: Claude Code.
+
+**Đã kiểm tra**
+
+- Mở 104 trang quản trị trên website đang chạy: tất cả tải được, không có cảnh báo hay lỗi PHP, trung bình 3 giây mỗi trang. Riêng Trang trí 4–6 giây vì tính bộ ảnh cho mọi sản phẩm.
+- Trang Đồng bộ: mọi tác vụ nền đều xong, không có lỗi trong 24 giờ.
+- Mọi nút ghi đều kiểm tra quyền và mã chống giả mạo; API cho bot và agent đều đòi khóa; webhook đòi chữ ký.
+- Đọc lại mã: báo cáo, quảng cáo, trang trí, kho R2, Canva, ghi lên Shopee, tự cập nhật.
+
+**Đã sửa:** xem `CHANGELOG.md`, mục 0.43.1.
+
+**Thấy nhưng để nguyên**
+
+- Bài Shopee bán chung nhiều sản phẩm website thì tên hiện theo sản phẩm có nhiều phân loại khớp nhất, bằng nhau thì theo sản phẩm đứng trước. Bài 57913555765 vì vậy mang tên #1536. Đổi cách chọn sẽ làm bộ ảnh trang trí của các bài bán chung phải ghép lại, nên không đổi.
+- Kho R2 giữ ảnh của cách ghép trước. Plugin không có lệnh xóa tệp trong kho, đó là quy tắc.
+- Issue #10 trên GitHub (báo cáo kế toán) đã làm từ 0.11.0, chủ shop đóng khi tiện.

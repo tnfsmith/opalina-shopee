@@ -83,10 +83,14 @@ final class DecorSets {
 		$wanted = SetJob::wanted( $this->decor, $rows, $shown );
 		$counts = [];
 		$total  = [ 0, 0 ];
+		$files  = [ 0, 0, 0 ]; // Đang dùng, ảnh bìa, tất cả.
 		$bytes  = 0;
 		$most   = 0;
 		foreach ( $have as $items ) {
+			$files[1] += count( $items[0] ?? [] );
 			foreach ( $items as $slots ) {
+				$files[2] += count( $slots );
+
 				$sizes  = array_column( $slots, 'bytes' );
 				$bytes += array_sum( $sizes );
 				$most   = max( $most, 0, ...$sizes );
@@ -95,6 +99,8 @@ final class DecorSets {
 		foreach ( $wanted as $item => $sets ) {
 			foreach ( $sets as $style => $set ) {
 				$counts[ $item ][ $style ] = [ self::ready( $set, $have[ $style ][ $item ] ?? [] ), count( $set ) ];
+
+				$files[0] += $counts[ $item ][ $style ][0];
 				if ( in_array( $style, $chosen, true ) ) {
 					$total[0] += $counts[ $item ][ $style ][0];
 					$total[1] += $counts[ $item ][ $style ][1];
@@ -114,6 +120,7 @@ final class DecorSets {
 			[
 				'Kho'        => $this->where( $have ) . ' <a href="' . esc_url( StoresSettings::url() ) . '">Thêm kho, đổi khóa, kiểm kê</a>',
 				'Đã cất'     => '<strong>' . number_format_i18n( $total[0] ) . ' trên ' . number_format_i18n( $total[1] ) . ' ảnh</strong>' . ( $bytes ? ', ' . esc_html( (string) size_format( $bytes, 1 ) ) : '' ) . '. <span class="opl-muted">Cloudflare cho 10 GB miễn phí mỗi tháng, tính chung cả tài khoản.</span>',
+				'Trong kho'  => $this->inside( $files ),
 				'Nặng nhất'  => $most ? '<strong>' . esc_html( (string) size_format( $most, 1 ) ) . '</strong> một ảnh. <span class="opl-muted">Plugin giữ mọi ảnh dưới 2 MB.</span>' : '—',
 				'Tình trạng' => $now,
 			]
@@ -139,6 +146,23 @@ final class DecorSets {
 			$this->table( $rows, $shown, $counts );
 		}
 		$this->banners( $have );
+	}
+
+	/**
+	 * What the pictures in the buckets are: old ones stay, the plugin deletes no file.
+	 *
+	 * @param int[] $files In use, banners, all of them.
+	 */
+	private function inside( array $files ): string {
+		$old = max( 0, $files[2] - $files[1] - $files[0] );
+		$out = [ number_format_i18n( $files[0] ) . ' ảnh đang dùng' ];
+		if ( $files[1] ) {
+			$out[] = number_format_i18n( $files[1] ) . ' ảnh bìa và banner';
+		}
+		if ( $old ) {
+			$out[] = number_format_i18n( $old ) . ' ảnh của cách ghép trước, không còn dùng';
+		}
+		return esc_html( implode( ', ', $out ) ) . '.' . ( $old ? ' <span class="opl-muted">Ảnh cũ vẫn nằm trong kho vì plugin không xóa tệp nào.</span>' : '' );
 	}
 
 	/**

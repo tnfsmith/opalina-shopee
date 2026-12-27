@@ -48,7 +48,7 @@ final class CatalogDraftForm {
 		}
 		$wait = DraftRepository::WAIT === $draft['state'];
 		echo '<div class="opl-card"' . ( $wait ? ' data-opl-refresh="8"' : '' ) . '><h2>' . esc_html( (string) $draft['title'] ) . ' ' . wp_kses_post( CatalogPage::state( $draft ) ) . '</h2>';
-		echo '<p class="opl-muted">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . ' · cập nhật ' . Html::date( $draft['updated_at'], 'd/m/Y H:i' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<p class="opl-muted">' . esc_html( DraftRepository::label( $draft ) ) . ' · cập nhật ' . Html::date( $draft['updated_at'], 'd/m/Y H:i' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		[ $item, $products, $status ] = CatalogPage::pair( $draft, $index );
 		echo '<p>' . wp_kses_post( ProductLinks::both( $shop_id, $item, $products, $status ) ) . '</p>';
 		if ( ! empty( $draft['data']['ai_model'] ) ) {

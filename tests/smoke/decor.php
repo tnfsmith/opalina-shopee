@@ -355,6 +355,7 @@ opl_smoke_is( true, count( $mine_there ) >= 4 && isset( $fake->bucket[ 'san-pham
 opl_smoke_is( [], array_filter( $fake->bucket, static function ( string $file ): bool { return 'image/jpeg' !== ( getimagesizefromstring( $file )['mime'] ?? '' ); } ), 'Trong kho toàn ảnh JPG' );
 $html = opl_smoke_page( $page, $there );
 opl_smoke_has( count( $fake->bucket ) . ' trên ' . count( $fake->bucket ) . ' ảnh', $html, 'Trang ghi đủ số ảnh đã cất' );
+opl_smoke_has( '<td>' . count( $fake->bucket ) . ' ảnh đang dùng.', $html, 'Trang nói trong kho có những gì' );
 opl_smoke_is( false, strpos( $html . opl_smoke_page( $setup, $tab ), $secret ), 'Khóa không hiện lại' );
 $html = opl_smoke_page( $page, $there + [ 'item' => '2001', 'style' => 'vong' ] );
 opl_smoke_has( 'X-Amz-Signature=', $html, 'Xem được bộ ảnh bằng liên kết có hạn' );
@@ -715,7 +716,7 @@ $kinds = array_column( DecorStore::made( [], opl_smoke_gallery( $solo_id ) )[1],
 opl_smoke_is( [ DraftRepository::DONE, [ 'cover', 'trio', 'photo' ], 4 ], [ $draft['state'], $kinds, count( opl_smoke_gallery( $solo_id ) ) ], 'Đổi ảnh sản phẩm chỉ có trên website, ảnh trùng chỉ hiện một lần ' . $draft['error'] );
 opl_smoke_has( 'Khôi phục như trước lần ghi này', opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 'Lần đổi trên website cũng khôi phục được' );
 opl_smoke_page( $page, [ 's' => 'hoa mai' ] );
-opl_smoke_page( $page, [ 'view' => 'drafts', 's' => 'hoa mai' ] );
+opl_smoke_has( 'Trang trí ảnh, riêng website', opl_smoke_page( $page, [ 'view' => 'drafts', 's' => 'hoa mai' ] ), 'Danh sách ghi rõ lần đổi chỉ trên website' );
 opl_smoke_post( 'catalog_sync', [ 'id' => $draft['id'], 'go' => 'restore' ] );
 $draft = opl_smoke_decorate( $plugin, $solo_id );
 opl_smoke_is( [ DraftRepository::DONE, $plain ], [ $draft['state'], opl_smoke_gallery( $solo_id ) ], 'Khôi phục về ảnh cũ ' . $draft['error'] );

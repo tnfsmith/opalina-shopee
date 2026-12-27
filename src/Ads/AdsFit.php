@@ -33,11 +33,27 @@ final class AdsFit {
 	const MID  = 'mid';
 	const LOW  = 'low';
 
+	/** Tình trạng bài trên Shopee (chữ thường, theo Queries::ITEM_STATUSES) => vì sao chưa chạy quảng cáo được. */
+	const OFF_SALE = [
+		'đang duyệt' => 'Shopee đang duyệt bài, chờ duyệt xong',
+		'đã ẩn'      => 'Bài đang ẩn trên Shopee',
+		'bị khóa'    => 'Bài đang bị Shopee khóa',
+	];
+
 	const CONFIDENCE = [
 		self::HIGH => [ 'Cao', 'ok' ],
 		self::MID  => [ 'Vừa', 'warn' ],
 		self::LOW  => [ 'Thấp', 'bad' ],
 	];
+
+	/**
+	 * Why a listing that is not on sale cannot be advertised: "Shopee đang duyệt lại bài" passes by itself, a deleted one does not.
+	 *
+	 * @param array<string,mixed> $product One product of AdsDossier with on_sale false.
+	 */
+	public static function off_sale( array $product ): string {
+		return self::OFF_SALE[ (string) ( $product['listing_state'] ?? '' ) ] ?? 'Không còn đăng bán';
+	}
 
 	/**
 	 * @param array<string,mixed> $product One product of AdsDossier.
@@ -49,7 +65,7 @@ final class AdsFit {
 			return [
 				'score'      => 0,
 				'confidence' => self::HIGH,
-				'points'     => [ [ -50, false === ( $product['on_sale'] ?? true ) ? 'Không còn đăng bán' : 'Hết hàng' ] ],
+				'points'     => [ [ -50, false === ( $product['on_sale'] ?? true ) ? self::off_sale( $product ) : 'Hết hàng' ] ],
 			];
 		}
 		$points = [];

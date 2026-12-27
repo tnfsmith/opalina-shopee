@@ -37,7 +37,7 @@ final class AdsMonthsView {
 			echo '<tr><td><strong>' . esc_html( substr( $month, 5 ) . '/' . substr( $month, 0, 4 ) ) . '</strong>' . ( empty( $row['from_file'] ) ? '' : ' <span class="opl-muted">từ tệp</span>' ) . ( empty( $row['ads_only_from'] ) ? '' : ' <span class="opl-muted">quảng cáo từ ngày ' . esc_html( substr( $row['ads_only_from'], 8 ) ) . '</span>' ) . '</td>';
 			foreach ( [ [ 'spent', '₫' ], [ 'sales', '₫' ], [ 'roas', '' ], [ 'profit', '₫' ], [ 'orders', '' ], [ 'shop_orders', '' ], [ 'shop_revenue', '₫' ], [ 'ads_percent_of_revenue', '%' ] ] as [ $key, $unit ] ) {
 				if ( 'profit' !== $key || $full ) {
-					echo '<td class="num' . ( 'profit' === $key && ( $row[ $key ] ?? 0 ) < 0 ? ' opl-bad' : '' ) . '">' . esc_html( AdsEvidence::show( $row[ $key ] ?? null, $unit ) ) . '</td>';
+					echo '<td class="num' . ( 'profit' === $key && ( $row[ $key ] ?? 0 ) < 0 ? ' opl-bad' : '' ) . '">' . esc_html( 'roas' === $key && isset( $row[ $key ] ) ? Money::number( $row[ $key ], 2 ) : AdsEvidence::show( $row[ $key ] ?? null, $unit ) ) . '</td>';
 				}
 			}
 			echo '</tr>';

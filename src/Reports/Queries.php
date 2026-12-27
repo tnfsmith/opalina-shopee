@@ -13,6 +13,7 @@ namespace Opalina\ShopeeSync\Reports;
 use Opalina\ShopeeSync\Db\Db;
 use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
+use Opalina\ShopeeSync\Stock\WooStock;
 use Opalina\ShopeeSync\Support\Time;
 
 defined( 'ABSPATH' ) || exit;
@@ -100,6 +101,9 @@ final class Queries {
 
 	/** Trạng thái đơn Woo được tính là "đã bán" khi đối chiếu. */
 	const WOO_SOLD_STATUSES = [ 'wc-processing', 'wc-completed', 'wc-on-hold' ];
+
+	/** Sản phẩm website còn dùng: bảng tra cứu của WooCommerce giữ cả sản phẩm trong thùng rác. */
+	const LIVE = "p.post_type IN ('product','product_variation') AND p.post_status NOT IN ('trash','auto-draft')";
 
 	/** @var int */
 	private $shop_id;
@@ -820,7 +824,7 @@ final class Queries {
 		if ( 'nosku' === $match ) {
 			$where[] = "m.sku = ''";
 		} elseif ( '' !== $lookup && in_array( $match, [ 'matched', 'unmatched' ], true ) ) {
-			$where[] = "m.sku <> '' AND " . ( 'matched' === $match ? '' : 'NOT ' ) . "EXISTS (SELECT 1 FROM {$lookup} l WHERE l.sku = m.sku)";
+			$where[] = "m.sku <> '' AND " . ( 'matched' === $match ? '' : 'NOT ' ) . "EXISTS (SELECT 1 FROM {$lookup} l JOIN {$wpdb->posts} p ON p.ID = l.product_id WHERE l.sku = m.sku AND " . self::LIVE . ')';
 		}
 		$sorts              = [
 			'name'  => 'i.item_name',
@@ -887,7 +891,7 @@ final class Queries {
 		$woo_sold = $from && $to ? $this->woo_units( array_column( $woo, 'product_id' ), $from, $to ) : [];
 
 		foreach ( $rows as &$row ) {
-			$match               = $woo[ (string) $row['sku'] ] ?? null;
+			$match               = $woo[ WooStock::key( (string) $row['sku'] ) ] ?? null;
 			$row['woo_id']       = $match ? (int) $match['product_id'] : 0;
 			$row['woo_stock']    = $match && null !== $match['stock_quantity'] ? (int) $match['stock_quantity'] : null;
 			$row['woo_price']    = $match && null !== $match['max_price'] ? (string) $match['max_price'] : null;
@@ -900,8 +904,10 @@ final class Queries {
 	}
 
 	/**
+	 * Website products with these SKUs. A variation without a quantity of its own shows its parent's, as the stock sync does.
+	 *
 	 * @param string[] $skus SKUs.
-	 * @return array<string,array{product_id:int,stock_quantity:mixed,max_price:mixed,matches:int}>
+	 * @return array<string,array{product_id:int,stock_quantity:mixed,max_price:mixed,matches:int}> keyed by WooStock::key().
 	 */
 	public function woo_by_sku( array $skus ): array {
 		global $wpdb;
@@ -909,19 +915,24 @@ final class Queries {
 		if ( ! $skus || '' === $lookup ) {
 			return [];
 		}
+		$live = self::LIVE;
 		$rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT sku, MIN(product_id) AS product_id, MAX(stock_quantity) AS stock_quantity, MAX(max_price) AS max_price, COUNT(*) AS matches
-				FROM {$lookup} WHERE sku IN (" . implode( ',', array_fill( 0, count( $skus ), '%s' ) ) . ') GROUP BY sku', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+				"SELECT l.sku, MIN(l.product_id) AS product_id, MAX(COALESCE(l.stock_quantity, h.stock_quantity)) AS stock_quantity, MAX(l.max_price) AS max_price, COUNT(*) AS matches
+				FROM {$lookup} l JOIN {$wpdb->posts} p ON p.ID = l.product_id
+				LEFT JOIN {$lookup} h ON h.product_id = p.post_parent AND p.post_type = 'product_variation'
+				WHERE l.sku IN (" . implode( ',', array_fill( 0, count( $skus ), '%s' ) ) . ") AND {$live} GROUP BY l.sku", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 				$skus
 			),
 			ARRAY_A
 		);
-		$out  = [];
+		// Tắt quản lý kho chung của WooCommerce thì bảng tra cứu vẫn còn số cũ.
+		$managed = 'yes' === get_option( 'woocommerce_manage_stock' );
+		$out     = [];
 		foreach ( $rows as $row ) {
-			$out[ (string) $row['sku'] ] = [
+			$out[ WooStock::key( (string) $row['sku'] ) ] = [
 				'product_id'     => (int) $row['product_id'],
-				'stock_quantity' => $row['stock_quantity'],
+				'stock_quantity' => $managed ? $row['stock_quantity'] : null,
 				'max_price'      => $row['max_price'],
 				'matches'        => (int) $row['matches'],
 			];

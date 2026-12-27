@@ -20,6 +20,7 @@ use Opalina\ShopeeSync\Catalog\PictureLooks;
 use Opalina\ShopeeSync\Catalog\ShopeeMedia;
 use Opalina\ShopeeSync\Export\Xlsx;
 use Opalina\ShopeeSync\Support\Download;
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -124,7 +125,7 @@ final class NeedActions extends FormHandler {
 		$error = (int) ( $file['error'] ?? UPLOAD_ERR_NO_FILE );
 		$path  = is_string( $file['tmp_name'] ?? null ) ? $file['tmp_name'] : '';
 		if ( in_array( $error, [ UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ], true ) || (int) @filesize( $path ) > PhotoNeeds::MAX_UPLOAD ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- không có tệp thì coi như 0.
-			throw new SyncException( 'Tệp nặng hơn mức máy chủ nhận (' . size_format( min( PhotoNeeds::MAX_UPLOAD, wp_max_upload_size() ) ) . ').' );
+			throw new SyncException( 'Tệp nặng hơn mức máy chủ nhận (' . Money::bytes( (int) min( PhotoNeeds::MAX_UPLOAD, wp_max_upload_size() ) ) . ').' );
 		}
 		if ( UPLOAD_ERR_OK !== $error || '' === $path || ! is_readable( $path ) ) {
 			throw new SyncException( 'Máy chủ không nhận được tệp. Thử lại.' );

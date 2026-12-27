@@ -105,7 +105,7 @@ final class CostForm {
 	}
 
 	/**
-	 * @param array{percent:string,rows:array<string,string>,stones:array<string,string>,cells:array<string,array<string,array{key:string,value:string,price:int}>>} $frame CostBook::frames().
+	 * @param array{percent:string,rows:array<string,string>,stones:array<string,string>,cells:array<string,array<string,array{key:string,value:string,price:int,like:string}>>} $frame CostBook::frames().
 	 */
 	private function frame( string $group, array $frame ): void {
 		$by_stone = in_array( $group, CostParts::BY_STONE, true );
@@ -123,7 +123,7 @@ final class CostForm {
 				echo '<td>';
 				if ( $cell ) {
 					echo '<input type="text" class="opl-cost" inputmode="decimal" name="cost[' . esc_attr( $cell['key'] ) . ']" value="' . esc_attr( self::shown( $cell['value'] ) ) . '" data-opl-cost="' . esc_attr( (string) Money::major( $cell['price'] ) ) . '" aria-label="' . esc_attr( 'Giá vốn ' . $label . ' ' . $name ) . '">';
-					echo '<span class="opl-muted">' . ( $cell['price'] ? 'bán ' . Html::money( $cell['price'] ) : 'website không bán riêng' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo '<span class="opl-muted">' . ( $cell['price'] ? 'bán ' . Html::money( $cell['price'] ) : 'website không bán riêng' ) . ( '' !== $cell['like'] ? '<br>đang tính theo ' . esc_html( $cell['like'] ) : '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				echo '</td>';
 			}

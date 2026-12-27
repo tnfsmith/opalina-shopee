@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
 use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 require __DIR__ . '/lib.php';
@@ -239,6 +240,19 @@ $plugin->credentials()->save(
 );
 $plugin->context()->products->save_item( $shop->item( 500 ), null, null, 1 );
 $plugin->context()->products->save_item( $shop->item( 600 ), null, $shop->models(), 1 );
+
+/* Trang Sản phẩm: phân loại dùng chung tồn của sản phẩm cha, SKU khác chữ hoa thường, sản phẩm trong thùng rác. */
+$queries = new Queries( 1 );
+$rows    = array_column( $queries->products( [ 'match' => 'matched' ] )['rows'], null, 'sku' );
+opl_smoke_is( [ [ $red, 6 ], [ $serum, 10 ] ], [ [ $rows['SON-DO']['woo_id'], $rows['SON-DO']['woo_stock'] ], [ $rows['SERUM']['woo_id'], $rows['SERUM']['woo_stock'] ] ], 'Tồn Woo của phân loại lấy theo sản phẩm cha' );
+opl_smoke_is( $red, $queries->woo_by_sku( [ 'son-do' ] )['son-do']['product_id'] ?? 0, 'SKU viết hoa hay thường đều khớp' );
+$gone = new WC_Product_Simple();
+$gone->set_props( [ 'name' => 'Bỏ', 'sku' => 'BO-DI', 'regular_price' => '1000', 'manage_stock' => true, 'stock_quantity' => 3 ] );
+$gone = $gone->save();
+opl_smoke_is( 3, (int) ( $queries->woo_by_sku( [ 'BO-DI' ] )['bo-di']['stock_quantity'] ?? 0 ), 'Sản phẩm đang bán thì thấy' );
+wp_trash_post( $gone );
+opl_smoke_is( [], $queries->woo_by_sku( [ 'BO-DI' ] ), 'Sản phẩm trong thùng rác không tính' );
+wp_delete_post( $gone, true );
 
 /* ---------- Đang tắt ---------- */
 

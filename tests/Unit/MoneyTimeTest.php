@@ -34,6 +34,12 @@ final class MoneyTimeTest extends TestCase {
 		$this->assertNull( Money::major( null ) );
 	}
 
+	/** Chữ được cất lại hoặc ghi vào nhật ký không đi qua bộ lọc của trang quản trị: phải tự viết đúng kiểu Việt Nam. */
+	public function test_file_sizes_read_the_vietnamese_way(): void {
+		$sizes = [ 0, 900, 9216, 1363149, 2097152, 1181116006, 1073741824 * 3 ];
+		$this->assertSame( [ '0 B', '900 B', '9 KB', '1,3 MB', '2 MB', '1,1 GB', '3 GB' ], array_map( [ Money::class, 'bytes' ], $sizes ) );
+	}
+
 	public function test_day_range_uses_site_timezone(): void {
 		[ $from, $to ] = Time::day_range( '2026-01-01', '2026-01-31' );
 		$this->assertSame( strtotime( '2025-12-31T17:00:00Z' ), $from );

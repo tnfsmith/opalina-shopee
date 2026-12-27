@@ -19,6 +19,7 @@ use Opalina\ShopeeSync\Ads\AdsEvidence;
 use Opalina\ShopeeSync\Ads\AdsExtras;
 use Opalina\ShopeeSync\Ads\AdsFocus;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Ads\AdsProbe;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ads\AdsSync;
 use Opalina\ShopeeSync\Ads\AdviceRepository;
@@ -1085,6 +1086,14 @@ opl_smoke_is( [], AdsFocus::ids( $shop_id ), 'Bỏ chọn hết sản phẩm ch�
 foreach ( [ [], [ 'view' => 'campaigns' ], [ 'view' => 'campaign', 'id' => '21' ], [ 'view' => 'products' ], [ 'view' => 'months' ], [ 'view' => 'cancels' ], [ 'view' => 'setup' ] ] as $get ) {
 	opl_smoke_has( '</table>', opl_smoke_page( $page, $get ) . '</table>', 'Trang ' . ( $get['view'] ?? 'tổng quan' ) );
 }
+
+/* Lần kiểm tra quyền đã cũ: vẫn nói đọc được, không hiện số tiền của hôm đó. */
+foreach ( [ time() => true, time() - 3 * DAY_IN_SECONDS => false ] as $at => $shown ) {
+	update_option( AdsProbe::OPTION, [ 'at' => $at, 'rows' => [ [ 'label' => 'Số dư quảng cáo', 'text' => '1.234.567 ₫', 'tone' => 'ok' ] ] ] );
+	$html = opl_smoke_page( $page, [ 'view' => 'setup' ] );
+	opl_smoke_is( [ $shown, ! $shown ], [ false !== strpos( $html, '1.234.567 ₫' ), false !== strpos( $html, 'App đọc được phần này.' ) ], 'Thẻ Quyền của app chỉ hiện số của lần kiểm tra còn mới' );
+}
+delete_option( AdsProbe::OPTION );
 /* ---------- Đơn hủy, Push Partner Key ---------- */
 
 opl_smoke_has( 'tiền đơn đặt bị hủy', opl_smoke_page( $page, [ 'from' => $from, 'to' => $to ] ), 'Tổng quan nói rõ Shopee tính cả đơn hủy' );

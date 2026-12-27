@@ -108,6 +108,18 @@ final class Money {
 		return '-0' === $text ? '0' : $text;
 	}
 
+	/** Size of a file the Vietnamese way: "1,3 MB", "9 KB". Reads the same in the log and on the pages. */
+	public static function bytes( int $bytes ): string {
+		$units = [ 'B', 'KB', 'MB', 'GB', 'TB' ];
+		$value = (float) max( 0, $bytes );
+		$last  = count( $units ) - 1;
+		for ( $i = 0; $value >= 1024 && $i < $last; $i++ ) {
+			$value /= 1024;
+		}
+		$value = round( $value, 1 );
+		return self::number( $value, floor( $value ) === $value ? 0 : 1 ) . ' ' . $units[ $i ];
+	}
+
 	/**
 	 * Major-unit number for exports / REST (float with at most 2 decimals).
 	 */

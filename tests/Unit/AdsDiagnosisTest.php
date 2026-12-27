@@ -6,6 +6,7 @@ use Opalina\ShopeeSync\Ads\AdsAgenda;
 use Opalina\ShopeeSync\Ads\AdsAnswer;
 use Opalina\ShopeeSync\Ads\AdsDiagnosis;
 use Opalina\ShopeeSync\Ads\AdsEvidence;
+use Opalina\ShopeeSync\Ads\AdsFit;
 use Opalina\ShopeeSync\Ads\AdsFocus;
 use Opalina\ShopeeSync\Ads\AdsKeywords;
 use Opalina\ShopeeSync\Ads\AdsLifecycle;
@@ -14,6 +15,7 @@ use Opalina\ShopeeSync\Ads\AdsPolicy;
 use Opalina\ShopeeSync\Ads\AdsMetrics;
 use Opalina\ShopeeSync\Ads\AdsPrompt;
 use Opalina\ShopeeSync\Ads\AdsReport;
+use Opalina\ShopeeSync\Ads\AdviceGuard;
 use PHPUnit\Framework\TestCase;
 
 /** Plugin tự tính, rồi đối chiếu câu trả lời của AI với chính những con số đó. */
@@ -559,6 +561,12 @@ final class AdsDiagnosisTest extends TestCase {
 		};
 		$this->assertSame( 'skip', $can( [ 'stock' => 0 ] ) );
 		$this->assertSame( 'skip', $can( [ 'on_sale' => false ] ) );
+		foreach ( [ 'đang duyệt' => 'Shopee đang duyệt bài, chờ duyệt xong.', 'đã ẩn' => 'Bài đang ẩn trên Shopee.', 'bị khóa' => 'Bài đang bị Shopee khóa.', 'shopee đã xóa' => 'Không còn đăng bán.' ] as $state => $why ) {
+			$off = self::product( [ 'on_sale' => false, 'listing_state' => $state ] );
+			$this->assertSame( [ $why ], AdsDiagnosis::plan( $off, [], self::shop(), [] )['reasons'] );
+			$this->assertSame( $why, AdviceGuard::unfit( $off ) );
+			$this->assertSame( rtrim( $why, '.' ), AdsFit::score( $off )['points'][0][1] );
+		}
 		$this->assertSame( 'skip', $can( [ 'loses_without_ads' => true ] ) );
 		$this->assertSame( 'skip', $can( [ 'break_even_roas' => 13.0 ] ), 'Hòa vốn cao hơn 125% mức Shopee làm được.' );
 		$this->assertSame( 'wait', $can( [ 'break_even_roas' => 11.0 ] ), 'Mức an toàn 13,8 cao quá, quảng cáo không hiện.' );

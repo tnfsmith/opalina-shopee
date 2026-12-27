@@ -87,7 +87,7 @@ final class StoresSettings {
 			echo '<td data-label="Đã dùng"><span class="opl-meter" title="' . esc_attr( round( $part, 1 ) . '%' ) . '"><span style="width:' . esc_attr( (string) round( $part, 1 ) ) . '%"></span></span><small>' . esc_html( (string) size_format( $bytes, 1 ) . ' trên ' . $store['full'] . ' GB' ) . '</small></td>';
 			echo '<td data-label="Kiểm kê gần nhất">' . ( $audit ? wp_kses_post( Html::date( $audit['at'] ) ) . '<br><small>' . esc_html( StoreFiles::said( $audit ) ) . '</small>' : '<span class="opl-muted">chưa lần nào</span>' ) . '</td></tr>';
 		}
-		echo '</tbody></table><p class="opl-muted">Cloudflare cho mỗi tài khoản 10 GB miễn phí mỗi tháng. Kho đạt mức đầy đã đặt thì plugin tự ghi sang kho kế tiếp. Mỗi tuần plugin tự kiểm kê một lần.</p>';
+		echo '</tbody></table><p class="opl-muted">Cloudflare cho mỗi tài khoản 10 GB miễn phí mỗi tháng. Kho đạt mức đầy đã đặt thì plugin tự ghi sang kho kế tiếp. Mỗi tuần plugin tự kiểm kê một lần. Số ảnh ghép sẵn gồm cả ảnh của cách ghép trước, vì plugin không xóa tệp nào; bao nhiêu ảnh đang dùng xem ở Ghép 2 sàn → Trang trí → Kho ảnh R2.</p>';
 	}
 
 	/**
