@@ -794,14 +794,16 @@ Cách tính:
 
 1. **Đang có trên Shopee**: đánh dấu lựa chọn cần gỡ. SKU màu đỏ là SKU website không bán.
 2. **Website có, bài này chưa có**: chọn **Thêm lên Shopee** rồi xem lại tên (tối đa 20 ký tự) và giá; hoặc **Không bán trên Shopee** để không bị báo thiếu nữa.
-3. Bấm **Lưu và xem trước**. Trang hiện bảng việc sẽ làm, số phân loại giữ nguyên, đơn chưa giao, và nhắc khi phân loại đang trong chương trình khuyến mãi.
+3. Bấm **Lưu và xem trước**. Trang hiện bảng việc sẽ làm, số phân loại giữ nguyên, đơn chưa giao.
 4. Bấm **Ghi lên Shopee**. Ghi xong, plugin đọc lại và báo nếu có gì khác dự tính.
 
 Cần biết:
 
 - **Gỡ rồi thì không lấy lại được.** Muốn bán lại phải thêm mới, và phân loại mới bắt đầu lại từ số 0.
 - Phân loại được giữ không đổi giá, tồn, SKU, ảnh, số đã bán.
-- Shopee không cho gỡ phân loại đang trong chương trình khuyến mãi. Vào Kênh Người Bán → Kênh Marketing, gỡ phân loại khỏi chương trình rồi làm lại.
+- **Khuyến mãi khóa phân loại.** Bài trong chương trình đang chạy thì Shopee thường không nhận phân loại mới và không cho gỡ. Chương trình sắp chạy thì vẫn thêm được, không gỡ được. Từ 0.45.1 trang ghi sẵn tên chương trình và ngày hết. Muốn làm ngay thì vào Kênh Người Bán → Kênh Marketing đưa bài ra khỏi chương trình, không thì chờ.
+- Shopee từ chối phân loại mới thì plugin bỏ luôn các lựa chọn vừa tạo, bài trở lại như trước (từ 0.45.1).
+- Ghi có thể mất tới nửa phút, vì plugin chờ Shopee cập nhật rồi mới thêm và đối chiếu. Đừng đóng trang.
 - Phân loại mới chưa nằm trong chương trình giảm giá đang chạy, nên khách thấy giá chưa giảm cho tới khi thêm nó vào chương trình.
 - Combo mới có giá bằng giá mặt dây **đang có trên Shopee** cộng giá dây, để hai phân loại cạnh nhau không lệch.
 - Bài có hai nhóm phân loại (ví dụ Loại × Độ dài) gỡ được, còn thêm thì làm trong Kênh Người Bán.

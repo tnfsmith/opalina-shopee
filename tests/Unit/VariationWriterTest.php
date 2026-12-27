@@ -39,6 +39,12 @@ final class VariationWriterTest extends TestCase {
 	/** @var array<string,array<string,mixed>|string> path => answer instead of doing it. */
 	private $answers = [];
 
+	/** @var int Shopee chưa thấy lựa chọn mới chừng này lần thêm phân loại. */
+	private $slow = 0;
+
+	/** @var array<int,array<string,mixed>> Rows of get_item_promotion. */
+	private $promos = [];
+
 	protected function setUp(): void {
 		if ( ! extension_loaded( 'pdo_sqlite' ) ) {
 			$this->markTestSkipped( 'Cần pdo_sqlite.' );
@@ -111,7 +117,12 @@ final class VariationWriterTest extends TestCase {
 				}
 				$this->models = $left;
 				return [ 'response' => [] ];
+			case '/api/v2/product/get_item_promotion':
+				return [ 'response' => [ 'success_list' => [ [ 'item_id' => 5, 'promotion' => $this->promos ] ] ] ];
 			case self::ADD:
+				if ( $this->slow-- > 0 ) {
+					return [ 'error' => 'product.error_param', 'message' => 'Model tier_index error. : model in position [1]' ];
+				}
 				foreach ( $data['model_list'] as $i => $row ) {
 					$this->models[ 21 + $i ] = self::model( 21 + $i, $row['tier_index'][0], $row['model_sku'], $row['original_price'], $row['seller_stock'][0]['stock'] );
 				}
@@ -139,7 +150,7 @@ final class VariationWriterTest extends TestCase {
 		$live       = $writer->live( 5 );
 		$this->late = [ [ $this->options, $this->models ], [ $this->options, $this->models ] ]; // Đọc trước khi ghi, rồi một lần Shopee còn trả danh sách cũ.
 		$done       = $writer->apply( 5, $live['stamp'], [ '0:1' ], [ self::unit( 'P-C42', 'Combo 42cm' ), self::unit( 'P-C', 'Combo 45cm' ) ], true );
-		$this->assertSame( [ 'removed' => 1, 'added' => 2, 'wrong' => [] ], $done );
+		$this->assertSame( [ 'removed' => 1, 'emptied' => 0, 'added' => 2, 'wrong' => [] ], $done );
 		$this->assertCount( 2, $this->shopee->calls_to( self::TIERS ), 'Kiểu mới bị từ chối thì gửi kiểu cũ.' );
 		$this->assertSame( [ [ 'model_id' => 11, 'tier_index' => [ 0 ] ] ], $this->shopee->calls_to( self::TIERS )[1]['model_list'] );
 		$this->assertSame(
@@ -188,14 +199,62 @@ final class VariationWriterTest extends TestCase {
 		$said          = $this->said( $writer, $stamp );
 		$this->assertStringContainsString( 'Đã gỡ 1 phân loại. Chưa thêm được phân loại mới. ', $said );
 		$this->assertStringContainsString( 'Giá chênh quá nhiều', $said );
-		$this->assertSame( [ 'Mặt dây', 'Combo 42cm' ], $this->options );
+		$this->assertStringContainsString( 'đã được bỏ', $said );
+		$this->assertSame( [ 'Mặt dây' ], $this->options, 'Không để lại lựa chọn trống.' );
+		$this->assertSame( [ 11 ], array_keys( $this->models ) );
+		$this->assertCount( 1, $this->shopee->calls_to( self::ADD ), 'Lý do khác thì không thử lại.' );
+	}
 
-		// Làm tiếp: lựa chọn đã có sẵn, chỉ còn thêm phân loại.
-		$this->answers = [];
-		$before        = count( $this->shopee->calls_to( self::TIERS ) );
-		$done          = $writer->apply( 5, $writer->live( 5 )['stamp'], [], [ self::unit( 'P-C42', 'Combo 42cm' ) ] );
-		$this->assertSame( [ 0, 1, [] ], array_values( $done ) );
-		$this->assertCount( $before, $this->shopee->calls_to( self::TIERS ) );
+	public function test_an_empty_option_left_behind_is_used_or_taken_away(): void {
+		$this->options = [ 'Mặt dây', '50cm', 'Combo 42cm', 'Combo 45cm' ];
+		$writer        = $this->writer();
+		$done          = $writer->apply( 5, $writer->live( 5 )['stamp'], [ '0:3' ], [] );
+		$this->assertSame( [ 'removed' => 0, 'emptied' => 1, 'added' => 0, 'wrong' => [] ], $done );
+		$this->assertSame( [ 'Mặt dây', '50cm', 'Combo 42cm' ], $this->options );
+		$this->assertCount( 2, $this->chosen() );
+
+		$before = count( $this->shopee->calls_to( self::TIERS ) );
+		$done   = $writer->apply( 5, $writer->live( 5 )['stamp'], [], [ self::unit( 'P-C42', 'Combo 42cm' ) ] );
+		$this->assertSame( [ 0, 0, 1, [] ], array_values( $done ) );
+		$this->assertCount( $before, $this->shopee->calls_to( self::TIERS ), 'Lựa chọn đã có sẵn, chỉ còn thêm phân loại.' );
+	}
+
+	public function test_shopee_gets_time_to_see_the_new_options(): void {
+		$writer     = $this->writer();
+		$stamp      = $writer->live( 5 )['stamp'];
+		$this->slow = 2;
+		$done       = $writer->apply( 5, $stamp, [], [ self::unit( 'P-C42', 'Combo 42cm' ) ] );
+		$this->assertSame( [ 0, 0, 1, [] ], array_values( $done ) );
+		$this->assertCount( 3, $this->shopee->calls_to( self::ADD ) );
+		$this->assertSame( [ 11, 12, 21 ], array_keys( $this->models ) );
+	}
+
+	public function test_it_does_not_try_for_ever(): void {
+		$writer     = $this->writer();
+		$stamp      = $writer->live( 5 )['stamp'];
+		$this->slow = 9;
+		$said       = $this->said( $writer, $stamp );
+		$this->assertStringContainsString( 'Các lựa chọn vừa tạo đã được bỏ', $said );
+		$this->assertCount( VariationWriter::LOOKS, $this->shopee->calls_to( self::ADD ) );
+		$this->assertSame( [ 'Mặt dây' ], $this->options );
+	}
+
+	public function test_promotions_that_run_or_will_run_are_told(): void {
+		$row          = static function ( string $type, int $id, int $from, int $to, int $model ): array {
+			return [ 'promotion_type' => $type, 'promotion_id' => $id, 'model_id' => $model, 'start_time' => $from, 'end_time' => $to ];
+		};
+		$this->promos = [ $row( 'Deep Discount', 3, 2000, 3000, 11 ), $row( 'Bundle Deal', 2, 500, 1500, 11 ), $row( 'Bundle Deal', 2, 500, 1500, 12 ), $row( 'Discount Promotions', 1, 100, 900, 11 ), $row( 'Voucher', 4, 500, 1500, 11 ) ];
+		$this->assertSame(
+			[
+				[ 'name' => 'Combo khuyến mãi', 'from' => 500, 'to' => 1500, 'runs' => true ],
+				[ 'name' => 'Giảm giá sâu (Deep Discount)', 'from' => 2000, 'to' => 3000, 'runs' => false ],
+			],
+			$this->writer()->promotions( 5, 1000 )
+		);
+		$this->promos = [];
+		$this->assertSame( [], $this->writer()->promotions( 5, 1000 ) );
+		$this->answers['/api/v2/product/get_item_promotion'] = [ 'error' => 'error_server', 'message' => 'x' ];
+		$this->assertNull( $this->writer()->promotions( 5, 1000 ) );
 	}
 
 	public function test_a_lost_answer_is_not_called_a_refusal(): void {

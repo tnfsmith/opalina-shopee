@@ -429,7 +429,7 @@ final class CatalogActions extends FormHandler {
 		$writer = new VariationWriter( $ctx, (int) $this->plugin->settings()->get( 'stock_buffer' ) );
 		$done   = $writer->apply( $item, $stamp, $choice['gone'], VariationChoice::wanted( $choice, $page ), $choice['link'] );
 		VariationChoice::clear( $item );
-		$message = 'Đã ghi lên Shopee: gỡ ' . $done['removed'] . ', thêm ' . $done['added'] . ' phân loại.';
+		$message = 'Đã ghi lên Shopee: gỡ ' . $done['removed'] . ', thêm ' . $done['added'] . ' phân loại' . ( $done['emptied'] ? ', bỏ ' . $done['emptied'] . ' lựa chọn trống' : '' ) . '.';
 		$this->plugin->logger()->warning( 'catalog', self::user() . ' thêm, bớt phân loại bài Shopee ' . $item . '. ' . $message );
 		if ( $done['added'] && $choice['link'] && $this->plugin->settings()->get( 'stock_sync' ) ) {
 			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );

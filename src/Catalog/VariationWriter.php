@@ -11,6 +11,7 @@
 
 namespace Opalina\ShopeeSync\Catalog;
 
+use Opalina\ShopeeSync\Ads\AdsPromos;
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Db\Db;
 use Opalina\ShopeeSync\Db\Tables;
@@ -69,11 +70,42 @@ final class VariationWriter {
 	}
 
 	/**
+	 * Promotions the listing is in now or soon: Shopee refuses some changes meanwhile.
+	 *
+	 * @return array<int,array{name:string,from:int,to:int,runs:bool}>|null null = Shopee did not say.
+	 */
+	public function promotions( int $item_id, int $now ): ?array {
+		try {
+			$rows = $this->ctx->api->item_promotions( [ $item_id ] )[ $item_id ] ?? [];
+		} catch ( ApiException $e ) {
+			return null;
+		}
+		$out = [];
+		foreach ( AdsPromos::merge( $rows ) as $promo ) {
+			if ( AdsPromos::VOUCHER !== $promo['kind'] && ( ! $promo['end_at'] || $promo['end_at'] > $now ) ) {
+				$out[] = [
+					'name' => AdsPromos::label( $promo['kind'], (bool) $promo['by_shopee'] ),
+					'from' => $promo['start_at'],
+					'to'   => $promo['end_at'],
+					'runs' => $promo['start_at'] <= $now,
+				];
+			}
+		}
+		usort(
+			$out,
+			static function ( array $a, array $b ): int {
+				return $a['from'] <=> $b['from'];
+			}
+		);
+		return $out;
+	}
+
+	/**
 	 * @param string                                                       $stamp Of what the owner saw.
 	 * @param string[]                                                     $gone  Options to take away, "tier:option".
 	 * @param array<int,array{name:string,sku:string,price:int,photo:int}> $new   Variations to add.
 	 * @param bool                                                         $link  Choose the new ones for the stock sync.
-	 * @return array{removed:int,added:int,wrong:string[]} wrong = what Shopee shows other than planned.
+	 * @return array{removed:int,emptied:int,added:int,wrong:string[]} emptied = options taken away that had no variation in them; wrong = what Shopee shows other than planned.
 	 * @throws SyncException When nothing was written, or only a part (the message says which).
 	 */
 	public function apply( int $item_id, string $stamp, array $gone, array $new, bool $link = false ): array {
@@ -116,11 +148,12 @@ final class VariationWriter {
 				];
 			}
 			try {
-				$this->ctx->api->add_models( $item_id, $list );
+				$this->add( $item_id, $plan, $list );
 			} catch ( ApiException $e ) {
-				$this->reread( $item_id );
 				$done = $plan['drop'] ? 'Đã gỡ ' . count( $plan['drop'] ) . ' phân loại. ' : '';
-				throw new SyncException( $done . ( self::unclear( $e ) ? self::UNCLEAR . self::why( $e ) : 'Chưa thêm được phân loại mới. ' . self::why( $e ) . ' Chọn thêm lại ở trang này, plugin làm tiếp chỗ còn dở.' ), false, $e );
+				$said = self::unclear( $e ) ? self::UNCLEAR . self::why( $e ) : 'Chưa thêm được phân loại mới. ' . self::why( $e ) . $this->undo( $item_id, VariationPlan::after( $live, $gone, [] ), $plan );
+				$this->reread( $item_id );
+				throw new SyncException( $done . $said, false, $e );
 			}
 			foreach ( $plan['add'] as $unit ) {
 				$this->ctx->log->warning( 'catalog', 'Thêm phân loại lên Shopee: sản phẩm ' . $item_id . ', "' . $unit['name'] . '", SKU ' . $unit['sku'] . ', giá ' . $unit['price'] . ', tồn ' . $unit['stock'] . '.' );
@@ -128,6 +161,7 @@ final class VariationWriter {
 		}
 		$out = [
 			'removed' => count( $plan['drop'] ),
+			'emptied' => count( VariationPlan::hollow( $live, $gone ) ),
 			'added'   => count( $plan['add'] ),
 			'wrong'   => [],
 		];
@@ -148,6 +182,69 @@ final class VariationWriter {
 			$out['wrong'][] = 'chưa đọc lại được bài để đối chiếu (' . $e->getMessage() . ')';
 		}
 		return $out;
+	}
+
+	/**
+	 * Shopee takes the new options, but may need a moment before it takes variations for them: it then says the place is
+	 * wrong, and nothing was added.
+	 *
+	 * @param array<string,mixed>            $plan VariationPlan::after().
+	 * @param array<int,array<string,mixed>> $list For ShopApi::add_models().
+	 * @throws ApiException When Shopee refuses.
+	 */
+	private function add( int $item_id, array $plan, array $list ): void {
+		if ( $plan['changed'] ) {
+			$looks = 1;
+			while ( $looks < self::LOOKS && ! $this->shows( $item_id, $plan ) ) {
+				sleep( $this->pause );
+				++$looks;
+			}
+		}
+		for ( $i = 1; ; $i++ ) {
+			try {
+				$this->ctx->api->add_models( $item_id, $list );
+				return;
+			} catch ( ApiException $e ) {
+				if ( $i >= self::LOOKS || self::unclear( $e ) || ! preg_match( '/tier.?index/i', $e->getMessage() ) ) {
+					throw $e;
+				}
+				sleep( $this->pause );
+			}
+		}
+	}
+
+	/**
+	 * Does Shopee show the options that were just sent?
+	 *
+	 * @param array<string,mixed> $plan VariationPlan::after().
+	 */
+	private function shows( int $item_id, array $plan ): bool {
+		try {
+			$tiers = $this->live( $item_id )['tiers'];
+		} catch ( SyncException $e ) {
+			return false;
+		}
+		return array_column( $tiers[0]['options'] ?? [], 'name' ) === array_column( $plan['tiers'][0]['options'], 'name' );
+	}
+
+	/**
+	 * The new options have nothing in them when Shopee refuses the variations: take them away again.
+	 *
+	 * @param array<string,mixed> $back VariationPlan::after() without the new ones.
+	 * @param array<string,mixed> $plan VariationPlan::after() that was sent.
+	 * @return string What the owner reads about it.
+	 */
+	private function undo( int $item_id, array $back, array $plan ): string {
+		if ( count( $back['tiers'][0]['options'] ) === count( $plan['tiers'][0]['options'] ) ) {
+			return '';
+		}
+		try {
+			$this->ctx->api->change_options( $item_id, $back['tiers'], $back['keep'] );
+		} catch ( ApiException $e ) {
+			$this->ctx->log->warning( 'catalog', 'Chưa bỏ được lựa chọn trống vừa tạo ở sản phẩm Shopee ' . $item_id . ': ' . $e->getMessage() );
+			return ' Trên Shopee còn lựa chọn trống vừa tạo: chọn thêm lại ở trang này để làm tiếp, hoặc đánh dấu gỡ.';
+		}
+		return ' Các lựa chọn vừa tạo đã được bỏ, bài trở lại như trước khi thêm.';
 	}
 
 	/**

@@ -144,6 +144,24 @@ final class VariationPlan {
 	}
 
 	/**
+	 * Options without any variation in them: taking them away loses nothing.
+	 *
+	 * @param array<string,mixed> $live read().
+	 * @param string[]            $gone "tier:option".
+	 * @return array<string,string> "tier:option" => name.
+	 */
+	public static function hollow( array $live, array $gone ): array {
+		$out = [];
+		foreach ( $gone as $one ) {
+			[ $tier, $option ] = array_map( 'intval', explode( ':', $one . ':' ) );
+			if ( isset( $live['tiers'][ $tier ]['options'][ $option ] ) && ! self::inside( $live, $tier, $option ) ) {
+				$out[ $one ] = $live['tiers'][ $tier ]['options'][ $option ]['name'];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * What the listing looks like after a choice.
 	 *
 	 * @param array<string,mixed>                                                      $live read().
@@ -298,6 +316,14 @@ final class VariationPlan {
 		foreach ( array_intersect( $plan['drop'], array_keys( $now['models'] ) ) as $id ) {
 			$out[] = 'phân loại "' . $before['models'][ $id ]['name'] . '" vẫn còn';
 		}
+		foreach ( $before['tiers'] as $t => $tier ) {
+			$left = array_diff( array_column( $now['tiers'][ $t ]['options'] ?? [], 'name' ), array_column( $plan['tiers'][ $t ]['options'] ?? [], 'name' ) );
+			foreach ( $tier['options'] as $o => $option ) {
+				if ( in_array( $option['name'], $left, true ) && ! self::inside( $before, $t, $o ) ) {
+					$out[] = 'lựa chọn trống "' . $option['name'] . '" vẫn còn';
+				}
+			}
+		}
 		$there = array_map( [ WooStock::class, 'key' ], array_column( $now['models'], 'sku' ) );
 		foreach ( $plan['add'] as $unit ) {
 			if ( ! in_array( WooStock::key( $unit['sku'] ), $there, true ) ) {
@@ -313,7 +339,8 @@ final class VariationPlan {
 	 * @param array<string,mixed>            $live     read().
 	 * @param array<int,array<string,mixed>> $products Linked products, WooCatalog::products().
 	 * @param array<string,mixed>            $sold     SKU key => anything: what is on Shopee in any listing.
-	 * @return array<int,array{id:int,owner:int,sku:string,option:string,name:string,web:int,price:int,percent:float,combo:bool,stock:?int,skip:bool}>
+	 *         list: the website price the Shopee price starts from, the regular one when this listing follows that.
+	 * @return array<int,array{id:int,owner:int,sku:string,option:string,name:string,web:int,list:int,price:int,percent:float,combo:bool,stock:?int,skip:bool}>
 	 */
 	public static function offers( array $live, array $products, array $sold, PriceRule $rule ): array {
 		$known    = [];
@@ -358,6 +385,7 @@ final class VariationPlan {
 					'option'  => (string) $unit['name'],
 					'name'    => ShopeeDraft::short_option( '' !== $unit['name'] ? $unit['name'] : $product['name'], self::MAX_NAME ),
 					'web'     => intdiv( (int) $unit['price'], 100 ),
+					'list'    => (int) $from[ $i ]['price'],
 					'price'   => $prices[ $i ],
 					'percent' => $known[ $product['id'] ],
 					'combo'   => $rule->chain() > 0 && isset( $pendants[ WooStock::key( PriceRule::pendant( $unit['sku'] ) ) ] ) && '' !== PriceRule::pendant( $unit['sku'] ),
