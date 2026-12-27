@@ -1346,17 +1346,58 @@ opl_smoke_has( 'có thể SKU ghép nhầm', $held(), 'Hai bên không chung ả
 opl_smoke_post( 'decor_apply', [ 'to' => 'woo', 'go' => 'rows', 'rows' => [ '2052' ] ] + $two );
 $draft = opl_smoke_decorate( $plugin, 2052 );
 opl_smoke_is( [ DraftRepository::DONE, true ], [ $draft['state'], '' !== $held() ], 'Website đổi xong, ảnh mới chưa xem thì vẫn chưa đổi bên Shopee được ' . $draft['error'] );
+foreach ( [ [ 'view' => 'drafts' ], [] ] as $tab ) {
+	opl_smoke_has( 'Shopee chưa đổi ảnh', opl_smoke_page( $page, $tab + [ 's' => 'DECO-2052' ] ), 'Chỉ ghi website thì không báo là đã xong ' . wp_json_encode( $tab ) );
+}
 do_action( Scheduler::H_CATALOG );
 opl_smoke_has( 'có thể SKU ghép nhầm', $held(), 'Xem ảnh mới xong vẫn phải xem riêng' );
 opl_smoke_is( false, strpos( opl_smoke_page( $page, [ 'view' => 'decor', 'to' => 'shopee' ] + $two ), '>Đổi cả 1 sản phẩm sang' ), 'Nút đổi tất cả ở phía Shopee không tính bài này' );
 wp_delete_post( $wrong, true );
+
+/* Một bài Shopee bán hai sản phẩm website, ảnh đang là khung 3:4: Bộ 9 Ảnh vẫn đổi được, các mẫu khác thì không. */
+
+$white  = opl_smoke_pair( $fake, 2061, 'Bông Tai 3 Cánh Hoa Moissanite Trắng 4 Li', 'Bông tai bạc S925.', [ 'bong1.png', 'bong2.png' ], [ 'bong1.png', 'bong3.png' ] );
+$garnet = opl_smoke_pair( $fake, 2062, 'Bông Tai 3 Cánh Hoa Garnet 4 Li', 'Bông tai bạc S925.', [ 'bong3.png', 'bong4.png' ], [ 'bong3.png' ] );
+unset( $fake->items[2062], $fake->items[2061]['base']['stock_info_v2'] );
+$fake->items[2061]['base']['has_model']            = true;
+$fake->items[2061]['base']['item_name']            = 'Bông Tai 3 Cánh Hoa Bạc S925';
+$fake->items[2061]['base']['image']['image_ratio'] = '3:4';
+$fake->items[2061]['tiers']                        = [ [ 'name' => 'Đá', 'option_list' => [ [ 'option' => 'Moissanite' ], [ 'option' => 'Garnet' ] ] ] ];
+$fake->items[2061]['models']                       = [
+	71 => Opl_Smoke_Catalog::model( 71, 0, 'DECO-2061', 900000, 5 ),
+	72 => Opl_Smoke_Catalog::model( 72, 1, 'DECO-2062', 800000, 5 ),
+];
+( new ProductSync( $plugin->context() ) )->process( [ 2061 ] );
+do_action( Scheduler::H_CATALOG );
+$row = ( new DecorRows( 1, $plugin->settings() ) )->one( 2061 );
+opl_smoke_is( [ [ $white, $garnet ], DecorConfig::MIXED ], [ array_column( $row['members'], 'id' ), $row['line'] ], 'Hai sản phẩm để chọn, lời hứa nói rõ từng loại đá' );
+opl_smoke_is( [ '', true ], [ DecorRows::why_not( $row, 'shopee', true ), '' !== DecorRows::why_not( $row, 'shopee', false ) ], 'Chỉ Bộ 9 Ảnh có tấm để khách chọn mẫu' );
+$group = [ 'to' => 'shopee', 's' => 'DECO-2061' ] + $chin;
+opl_smoke_has( 'Bán 2 sản phẩm website', opl_smoke_page( $page, [ 'view' => 'decor' ] + $group ), 'Bảng nói bài này bán hai sản phẩm' );
+$here = [ opl_smoke_gallery( $white ), opl_smoke_gallery( $garnet ) ];
+opl_smoke_post( 'decor_apply', $group + [ 'go' => 'rows', 'rows' => [ '2061' ] ] );
+$draft = opl_smoke_decorate( $plugin, 2061 );
+$looks = opl_smoke_styles( $fake, 2061 );
+opl_smoke_is( [ DraftRepository::DONE, 'chin cover', 'chin mix' ], [ $draft['state'], $looks[0], $looks[1] ], 'Đổi xong, tấm thứ hai bày cả hai món ' . $draft['error'] );
+$made = array_values( DecorStore::made( opl_smoke_shows( $fake, 2061 ), [] )[0] );
+opl_smoke_is( [ $here[0][0], $here[1][0] ], $made[1]['sources'], 'Mỗi món một ảnh của chính nó' );
+opl_smoke_is( '1:1', $fake->items[2061]['base']['image']['image_ratio'], 'Bài khung 3:4 chuyển sang ảnh vuông' );
+opl_smoke_is( $here, [ opl_smoke_gallery( $white ), opl_smoke_gallery( $garnet ) ], 'Hai sản phẩm website giữ nguyên ảnh' );
+opl_smoke_has( 'Shopee: ảnh', opl_smoke_page( $page, [ 'view' => 'drafts', 's' => 'DECO-2061' ] ), 'Tab Bản nháp ghi rõ đã ghi sàn nào' );
+do_action( Scheduler::H_CATALOG );
+opl_smoke_has( 'Đã đúng mẫu này', opl_smoke_page( $page, [ 'view' => 'decor' ] + $group ), 'Đổi xong thì không báo phải đổi lại' );
+opl_smoke_post( 'decor_apply', $group + [ 'go' => 'before', 'rows' => [ '2061' ] ] );
+$draft = opl_smoke_decorate( $plugin, 2061 );
+opl_smoke_is( [ DraftRepository::DONE, [ 's-bong1.png', 's-bong3.png' ], '3:4' ], [ $draft['state'], opl_smoke_shows( $fake, 2061 ), $fake->items[2061]['base']['image']['image_ratio'] ], 'Về được đúng ảnh và khung trước khi trang trí ' . $draft['error'] );
+wp_delete_post( $white, true );
+wp_delete_post( $garnet, true );
 
 /* Cài đặt: khai báo mức của hai loại shop. */
 
 $saved = $plugin->settings()->all();
 opl_smoke_is( [ 'mall', 9, 5000, 9, 3000 ], [ $saved['shop_kind'], $saved['mall_images'], $saved['mall_description'], $saved['normal_images'], $saved['normal_description'] ], 'Mức tối đa khai báo sẵn' );
 
-foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042, 2051, 2052 ] as $id ) {
+foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042, 2051, 2052, 2061 ] as $id ) {
 	unset( $fake->items[ $id ] );
 }
 

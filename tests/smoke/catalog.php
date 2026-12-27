@@ -360,7 +360,7 @@ final class Opl_Smoke_Catalog {
 				}
 				if ( isset( $data['image'] ) ) {
 					$this->before  = $this->stale > 0 ? [ $item => $base['image'] ] : [];
-					$base['image'] = self::images( $data['image']['image_id_list'] );
+					$base['image'] = array_merge( self::images( $data['image']['image_id_list'] ), [ 'image_ratio' => $data['image']['image_ratio'] ?? $base['image']['image_ratio'] ?? '1:1' ] );
 				}
 				if ( isset( $data['video_upload_id'] ) ) {
 					$base['video_info'] = '' === $data['video_upload_id'][0] ? [] : [ [ 'video_url' => 'https://cvf.shopee.vn/file/' . $data['video_upload_id'][0] . '.mp4', 'duration' => 20 ] ];
@@ -780,7 +780,10 @@ opl_smoke_has( 'Mọi SKU có ở cả hai sàn', opl_smoke_page( $page, [ 'grou
 $fake->items[900]['tiers'][0]['option_list'][] = [ 'option' => 'Dây' ];
 $fake->items[900]['models'][3]                 = Opl_Smoke_Catalog::model( 3, 2, 'OPL-PT-GAR-6-DAY', 250000, 7 );
 ( new ProductSync( $plugin->context() ) )->process( [ 900 ] );
-opl_smoke_post( 'catalog_queue', [ 'one' => 'add:item:900' ] );
+opl_smoke_has( 'value="add:item:900:' . $new->get_id() . '"', opl_smoke_page( $page, [ 's' => 'garnet' ] ), 'Nút thêm phân loại ghi rõ vào sản phẩm website nào' );
+opl_smoke_post( 'catalog_queue', [ 'one' => 'add:item:900:' . $model ] );
+opl_smoke_has( 'không có phân loại nào đủ SKU riêng', opl_smoke_notice(), 'Không thêm phân loại vào sản phẩm khác' );
+opl_smoke_post( 'catalog_queue', [ 'one' => 'add:item:900:' . $new->get_id() ] );
 $draft = opl_smoke_draft( $plugin, DraftRepository::TO_WOO, 900 );
 opl_smoke_is( [ DraftRepository::DRAFT, 1 ], [ $draft['state'], count( $draft['data']['units'] ?? [] ) ], 'Bản nháp chỉ có phân loại còn thiếu ' . $draft['error'] );
 opl_smoke_has( 'Thêm các phân loại vào Woo', opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 'Trang thêm phân loại' );

@@ -18,6 +18,8 @@ use Opalina\ShopeeSync\Admin\Pages\SyncPage;
 use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
+use Opalina\ShopeeSync\Stock\StockLevel;
+use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 require __DIR__ . '/lib.php';
@@ -336,6 +338,54 @@ opl_smoke_post( 'stock_select', [ 'op' => 'remove', 'models' => [ '600:11' ] ] )
 opl_smoke_is( '1', $wpdb->get_var( "SELECT COUNT(*) FROM {$prefix}stock_sync" ), 'Bỏ chọn 1 SKU' );
 opl_smoke_post( 'stock_settings', [ 'turn_off' => '1' ] );
 opl_smoke_is( false, $settings->get( 'stock_sync' ), 'Đã tắt' );
+
+/* ---------- San bằng tồn một lần, đồng bộ vẫn tắt ---------- */
+
+$settings->update( [ 'stock_buffer' => 0 ] );
+$resync = static function () use ( $plugin, $shop ): void {
+	$plugin->context()->products->save_item( $shop->item( 500 ), null, null, 1 );
+	$plugin->context()->products->save_item( $shop->item( 600 ), null, $shop->models(), 1 );
+};
+$form   = static function ( array $want = [] ): array {
+	$groups = StockLevel::groups( ( new StockList() )->rows( 1, 0 ), 0 );
+	return [
+		'want' => array_map( 'strval', $want + array_column( array_map( null, array_keys( $groups ), array_column( $groups, 'want' ) ), 1, 0 ) ),
+		'seen' => array_map( [ StockLevel::class, 'seen' ], $groups ),
+	];
+};
+$shop->stock = [ '500:0' => 14, '600:11' => 4 ];
+$resync();
+opl_smoke_is( [ '500:0' => 14, '600:11' => 5 ], array_map( static function ( $g ) { return $g['want']; }, StockLevel::groups( ( new StockList() )->rows( 1, 0 ), 0 ) ), 'Lấy số lớn hơn của hai sàn' );
+opl_smoke_has( '>Ghi cả 2 SKU lên hai sàn</button>', opl_smoke_page( $page ), 'Thẻ San bằng tồn' );
+opl_smoke_post( 'stock_level', [ 'go' => 'all' ] + $form( [ '600:11' => '-1' ] ) );
+opl_smoke_has( 'phải là số nguyên', opl_smoke_notice(), 'Số sai thì không ghi gì' );
+opl_smoke_post( 'stock_level', [ 'go' => 'rows' ] + $form() );
+opl_smoke_has( 'Chưa đánh dấu SKU nào', opl_smoke_notice(), 'Chưa đánh dấu thì không ghi gì' );
+opl_smoke_is( [], StockLevel::state()['left'], 'Không có việc nào được xếp' );
+opl_smoke_post( 'stock_level', [ 'go' => 'all' ] + $form( [ '600:11' => '50' ] ) );
+opl_smoke_has( 'Còn 2 SKU', opl_smoke_page( $page ), 'Trang báo đang ghi' );
+opl_smoke_run( $plugin );
+$own = wc_get_product( $red );
+opl_smoke_is( [ 14, 50, true, 5 ], [ opl_smoke_stock( $serum ), (int) $own->get_stock_quantity(), $own->get_manage_stock(), opl_smoke_stock( $son ) ], 'Website có số mới, phân loại có tồn riêng, sản phẩm cha giữ nguyên' );
+opl_smoke_is( [ '500:0' => 14, '600:11' => 50 ], $shop->stock, 'Shopee có cùng số' );
+$state = StockLevel::state();
+opl_smoke_is( [ [], 2, 1, [] ], [ $state['left'], $state['woo'], $state['shopee'], $state['skipped'] ], 'Đếm đúng việc đã làm, số đã đúng thì không gửi lại' );
+opl_smoke_has( 'Mọi SKU khớp đang bằng nhau', opl_smoke_page( $page ), 'Xong thì không còn SKU lệch' );
+opl_smoke_is( false, $settings->get( 'stock_sync' ), 'Đồng bộ liên tục vẫn tắt' );
+
+$plain = wc_get_product( $serum );
+$plain->set_manage_stock( false );
+$plain->save();
+$html = opl_smoke_page( $page );
+opl_smoke_has( 'chưa quản lý', $html, 'Website chưa quản lý tồn thì nói rõ' );
+opl_smoke_post( 'stock_level', [ 'go' => 'rows', 'rows' => [ '500:0' ] ] + $form( [ '500:0' => '20' ] ) );
+$shop->stock['500:0'] = 13; // Có người vừa mua, plugin chưa đọc lại.
+opl_smoke_run( $plugin );
+opl_smoke_is( [ 20, 13 ], [ opl_smoke_stock( $serum ), $shop->stock['500:0'] ], 'Tồn Shopee vừa đổi thì không ghi đè' );
+opl_smoke_has( 'vừa đổi từ 14 thành 13', opl_smoke_page( $page ), 'Trang nói rõ chỗ bỏ qua' );
+opl_smoke_post( 'stock_level', [ 'go' => 'all' ] + $form() );
+opl_smoke_run( $plugin );
+opl_smoke_is( [ 20, 20 ], [ opl_smoke_stock( $serum ), $shop->stock['500:0'] ], 'Bấm lại sau khi xem thì ghi' );
 
 /* ---------- Phiếu in đơn hàng: cột tải PDF, chỉ khi bật ---------- */
 

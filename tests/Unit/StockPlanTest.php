@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Mapper\ItemMapper;
+use Opalina\ShopeeSync\Stock\StockLevel;
 use Opalina\ShopeeSync\Stock\StockPlan;
 use Opalina\ShopeeSync\Stock\StockRule;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +52,44 @@ final class StockPlanTest extends TestCase {
 		foreach ( array_keys( StockRule::LABELS ) as $mode ) {
 			$this->assertSame( '' === $mode, '' === StockRule::describe( StockRule::sanitize( $mode, 3 ) ) );
 		}
+	}
+
+	private static function row( string $key, string $sku, ?int $woo, ?int $shopee, array $more = [] ): array {
+		return $more + [
+			'key'         => $key,
+			'sku'         => $sku,
+			'item_name'   => 'Dây',
+			'model_name'  => '',
+			'item_status' => 'NORMAL',
+			'woo_id'      => 7,
+			'woo_qty'     => $woo,
+			'shopee'      => $shopee,
+			'rule'        => StockRule::sanitize( '', 0 ),
+		];
+	}
+
+	public function test_levelling_takes_the_largest_number(): void {
+		$rows   = [
+			self::row( '1:1', 'OPL-A', 3, 5 ),
+			self::row( '2:1', 'opl-a', 3, 9 ),
+			self::row( '1:2', 'OPL-B', 8, 2 ),
+			self::row( '1:3', 'OPL-C', 4, 4 ),
+			self::row( '1:4', 'OPL-D', null, 200 ),
+			self::row( '1:5', 'OPL-D2', null, 0 ),
+			self::row( '1:6', 'OPL-E', 1, 5, [ 'rule' => StockRule::sanitize( 'keep', 3 ) ] ),
+			self::row( '1:7', 'OPL-F', null, 5, [ 'woo_id' => 0 ] ),
+			self::row( '1:8', '', 1, 5 ),
+			self::row( '3:1', 'OPL-B', 8, 50, [ 'item_status' => 'BANNED' ] ),
+			self::row( '1:9', 'OPL-G', 2, null ),
+		];
+		$groups = StockLevel::groups( $rows, 0 );
+		$this->assertSame( [ '1:1' => 9, '1:2' => 8, '1:4' => 200, '1:5' => 0 ], array_map( static function ( array $group ): int { return $group['want']; }, $groups ) );
+		$this->assertSame( [ '1:1' => 5, '2:1' => 9 ], $groups['1:1']['shopee'] );
+		$this->assertNull( $groups['1:4']['woo'], 'Website chưa quản lý tồn thì luôn phải ghi, kể cả khi số là 0.' );
+		$groups = StockLevel::groups( [ self::row( '1:1', 'OPL-A', 6, 5 ), self::row( '1:2', 'OPL-B', 5, 5 ) ], 1 );
+		$this->assertSame( [ '1:2' ], array_keys( $groups ), 'Giữ lại 1 thì website 6, Shopee 5 là đã bằng.' );
+		$this->assertSame( 6, $groups['1:2']['want'] );
+		$this->assertNotSame( StockLevel::seen( $groups['1:2'] ), StockLevel::seen( [ 'woo' => 4 ] + $groups['1:2'] ) );
 	}
 
 	public function test_never_goes_below_what_a_promotion_holds(): void {
