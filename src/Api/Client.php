@@ -4,10 +4,11 @@
  * called: read APIs, the stock (shop_write()), what is needed to list a new
  * product that the owner asked for (shop_write(), upload_image()), and the ad
  * settings the owner approved (ads_write()), the pictures, video and texts of a
- * listing the owner approved (content_write(), upload_video_part()...), and
- * printing the shipping label of an order the shop has already arranged
- * (waybill()). Never changes orders, shipping, or the prices of a product that
- * is already on Shopee.
+ * listing the owner approved (content_write(), upload_video_part()...), the
+ * options of a listing the owner approved (variation_write()), and printing the
+ * shipping label of an order the shop has already arranged (waybill()). Never
+ * changes orders, shipping, or the prices of a product or a variation that is
+ * already on Shopee.
  *
  * @package OpalinaShopeeSync
  */
@@ -103,6 +104,22 @@ final class Client {
 		'description'     => [ 'description', 'description_type', 'description_info' ],
 		'item_name'       => [ 'item_name' ],
 		'video_upload_id' => [ 'video_upload_id' ],
+	];
+
+	/**
+	 * Thêm, bớt phân loại của sản phẩm đang bán (Catalog\VariationWriter, chỉ khi người quản trị đã xem trước và bấm ghi).
+	 * update_tier_variation nhận danh sách phân loại được giữ: phân loại không có trong đó sẽ mất, nên không bao giờ gửi
+	 * danh sách rỗng. Phân loại được giữ chỉ gửi mã và vị trí, không gửi giá, tồn, SKU; giá chỉ có ở phân loại mới.
+	 */
+	const VARIATION_PATHS = [
+		'/api/v2/product/update_tier_variation' => [ 'item_id', 'model_list', 'standardise_tier_variation', 'tier_variation' ],
+		'/api/v2/product/add_model'             => [ 'item_id', 'model_list' ],
+	];
+
+	/** Các trường bắt buộc, và cũng là các trường duy nhất, của mỗi phân loại. */
+	const VARIATION_FIELDS = [
+		'/api/v2/product/update_tier_variation' => [ 'model_id', 'tier_index' ],
+		'/api/v2/product/add_model'             => [ 'tier_index', 'original_price', 'model_sku', 'seller_stock' ],
 	];
 
 	/**
@@ -251,6 +268,35 @@ final class Client {
 			return $this->shop_call( 'POST', self::CONTENT_PATH, $body, $shop_id, $access_token, 0 );
 		}
 		throw new SyncException( 'Không được phép ghi các trường này lên sản phẩm đang bán: ' . implode( ', ', $sent ) . '.' );
+	}
+
+	/**
+	 * Take options away from a listing, or add variations to it. Sent once.
+	 *
+	 * @param array<string,mixed> $body JSON body.
+	 * @return array<string,mixed>
+	 * @throws SyncException When the path or a field is not allowed, or when no variation would be left.
+	 */
+	public function variation_write( string $path, array $body, int $shop_id, string $access_token ): array {
+		$fields = self::VARIATION_PATHS[ $path ] ?? null;
+		if ( null === $fields ) {
+			throw new SyncException( 'API không nằm trong danh sách ghi phân loại được phép.' );
+		}
+		$extra = array_diff( array_keys( $body ), $fields );
+		$list  = is_array( $body['model_list'] ?? null ) ? $body['model_list'] : [];
+		$short = (int) ( $body['item_id'] ?? 0 ) < 1 || ! $list;
+		foreach ( $list as $model ) {
+			$has   = array_keys( (array) $model );
+			$extra = array_merge( $extra, array_diff( $has, self::VARIATION_FIELDS[ $path ] ) );
+			$short = $short || array_diff( self::VARIATION_FIELDS[ $path ], $has ) || ( isset( $model['model_id'] ) && (int) $model['model_id'] < 1 );
+		}
+		if ( $extra ) {
+			throw new SyncException( 'Không được phép ghi trường này lên phân loại: ' . implode( ', ', array_unique( $extra ) ) . '.' );
+		}
+		if ( $short ) {
+			throw new SyncException( 'Danh sách phân loại gửi lên Shopee bị thiếu nên không gửi.' );
+		}
+		return $this->shop_call( 'POST', $path, $body, $shop_id, $access_token, 0 );
 	}
 
 	/**

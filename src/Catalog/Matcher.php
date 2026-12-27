@@ -47,13 +47,16 @@ final class Matcher {
 	/**
 	 * @param array<int,array<string,mixed>> $items    ShopeeCatalog::items().
 	 * @param array<int,array<string,mixed>> $products WooCatalog::products().
+	 * @param PriceRule|null                 $rule     How the prices of the two platforms belong together.
 	 * @return array<int,array<string,mixed>> Rows: group (self::GROUPS), item (?Shopee item), product (?Woo product),
 	 *         products (ids of every Woo product sharing this item, the one above first), others (how many more of them), missing_woo (Shopee units Woo does not have),
 	 *         addable (those of them that could become Woo variations as they are, each with product = the one it belongs to),
-	 *         missing_shopee (Woo units Shopee does not have), guess (?array{id:int,name:string,score:float}: the product
+	 *         missing_shopee (units of any of these products Shopee does not have, each with owner = its product; not those the
+	 *         owner keeps off Shopee), prices (PriceCheck::pairs()), guess (?array{id:int,name:string,score:float}: the product
 	 *         on the other side that looks the same), issues (array of array{level:string,text:string}).
 	 */
-	public static function rows( array $items, array $products ): array {
+	public static function rows( array $items, array $products, ?PriceRule $rule = null ): array {
+		$rule    = $rule ?? new PriceRule();
 		$woo     = self::index( $products );
 		$shopee  = self::index( $items );
 		$parents = [];
@@ -67,6 +70,7 @@ final class Matcher {
 		foreach ( $items as $item ) {
 			$counts  = [];
 			$missing = [];
+			$pairs   = [];
 			$general = []; // SKU của cả sản phẩm Woo => số phân loại Shopee đang mang nó.
 			$issues  = self::item_issues( $item, $shopee, $woo );
 			foreach ( $item['units'] as $unit ) {
@@ -88,7 +92,10 @@ final class Matcher {
 				$counts[ $product_id ]         = ( $counts[ $product_id ] ?? 0 ) + 1;
 				$linked[ $product_id ][ $key ] = true;
 				$issues                        = array_merge( $issues, self::unit_issues( $unit, $found[0][1] ) );
+				$pairs[]                       = [ $unit, $found[0][1], $products[ $product_id ] ];
 			}
+			$prices = PriceCheck::pairs( $pairs, $rule );
+			$issues = array_merge( $issues, self::price_issues( $prices ) );
 			foreach ( $general as $sku => $times ) {
 				$issues[] = self::issue( self::BAD, 'SKU ' . $sku . ' là SKU chung của sản phẩm Woo, chưa chỉ rõ phân loại nào (' . $times . ' phân loại Shopee).' );
 			}
@@ -104,6 +111,11 @@ final class Matcher {
 			if ( $product && Text::sizes_differ( $item['name'], $product['name'] ) ) {
 				$issues[] = self::issue( self::BAD, 'Kích thước trong tên khác nhau: Shopee ' . implode( ', ', Text::sizes( $item['name'] ) ) . ', Woo ' . implode( ', ', Text::sizes( $product['name'] ) ) . '.' );
 			}
+			foreach ( array_keys( $counts ) as $id ) {
+				if ( isset( self::NOT_PUBLIC[ $products[ $id ]['status'] ] ) ) {
+					$issues[] = self::issue( self::INFO, 'Sản phẩm website #' . $id . ' chưa đăng (' . self::NOT_PUBLIC[ $products[ $id ]['status'] ] . ').' );
+				}
+			}
 			$rows[] = [
 				'group'          => $product ? ( $missing ? self::PARTIAL : self::LINKED ) : self::SHOPEE,
 				'item'           => $item,
@@ -113,6 +125,7 @@ final class Matcher {
 				'missing_woo'    => $missing,
 				'addable'        => $product ? self::addable( $missing, $item, $parents, array_intersect_key( $products, $counts ) ) : [],
 				'missing_shopee' => [],
+				'prices'         => $prices,
 				'guess'          => null,
 				'issues'         => array_values( array_column( $issues, null, 'text' ) ),
 			];
@@ -122,11 +135,14 @@ final class Matcher {
 				$row['guess'] = self::guess( $row['item']['name'], $products, $linked );
 				continue;
 			}
-			foreach ( $row['product']['units'] as $unit ) {
-				$key = WooStock::key( $unit['sku'] );
-				if ( '' === $key || ! isset( $linked[ $row['product']['id'] ][ $key ] ) ) {
-					$row['missing_shopee'][] = $unit;
-					$row['group']            = self::PARTIAL;
+			// Bài bán nhiều sản phẩm thì thiếu phân loại của món nào cũng là thiếu, không riêng món chính.
+			foreach ( $row['products'] as $id ) {
+				foreach ( $products[ $id ]['units'] as $unit ) {
+					$key = WooStock::key( $unit['sku'] );
+					if ( empty( $unit['skip'] ) && ( '' === $key || ! isset( $linked[ $id ][ $key ] ) ) ) {
+						$row['missing_shopee'][] = $unit + [ 'owner' => $id ];
+						$row['group']            = self::PARTIAL;
+					}
 				}
 			}
 		}
@@ -150,6 +166,7 @@ final class Matcher {
 				'missing_woo'    => [],
 				'addable'        => [],
 				'missing_shopee' => $product['units'],
+				'prices'         => [],
 				'guess'          => self::guess( $product['name'], $items, $used ),
 				'issues'         => self::product_issues( $product, $woo ),
 			];
@@ -198,7 +215,7 @@ final class Matcher {
 	}
 
 	/**
-	 * Which of the linked products a new unit belongs to: the one whose SKUs begin the same, OPL-PC-MSG-6-C50 with
+	 * Which of the linked products a new unit belongs to: the one whose SKUs begin the same, OPL-PC-MSG-6-C42 with
 	 * OPL-PC-MSG-6, unless the names speak of different stones.
 	 *
 	 * @param array<string,mixed>            $unit   Shopee unit.
@@ -380,7 +397,7 @@ final class Matcher {
 			if ( $count < 2 ) {
 				continue;
 			}
-			// Nhiều phân loại Shopee cùng là một phân loại Woo (vd. mặt dây bán kèm 42/45/50cm) thì dùng chung SKU là đúng.
+			// Nhiều phân loại Shopee cùng là một phân loại Woo (vd. mặt dây bán kèm 42cm, 45cm) thì dùng chung SKU là đúng.
 			$out[] = 1 === count( $woo[ WooStock::key( (string) $sku ) ] ?? [] )
 				? self::issue( self::WARN, $count . ' phân loại Shopee dùng chung SKU ' . $sku . ': mỗi phân loại đều hiện đủ tồn Woo.' )
 				: self::issue( self::BAD, $count . ' phân loại Shopee dùng chung SKU ' . $sku . '.', self::DUPLICATE );
@@ -448,8 +465,22 @@ final class Matcher {
 		} elseif ( null !== $shopee['stock'] && $shopee['stock'] !== $woo['stock'] ) {
 			$out[] = self::issue( self::INFO, $shopee['sku'] . ': tồn Shopee ' . $shopee['stock'] . ', Woo ' . $woo['stock'] . '.' );
 		}
-		if ( null !== $shopee['price'] && null !== $woo['price'] && $shopee['price'] !== $woo['price'] ) {
-			$out[] = self::issue( self::INFO, $shopee['sku'] . ': giá gốc Shopee ' . Money::format( $shopee['price'] ) . ', giá bán Woo ' . Money::format( $woo['price'] ) . '.' );
+		return $out;
+	}
+
+	/**
+	 * Only prices that follow the rule neither before nor after a discount: a listing whose discount is running is no
+	 * mistake.
+	 *
+	 * @param array<int,array<string,mixed>> $prices PriceCheck::pairs().
+	 * @return array<int,array{level:string,text:string}>
+	 */
+	private static function price_issues( array $prices ): array {
+		$out = [];
+		foreach ( $prices as $price ) {
+			if ( ! $price['agreed'] ) {
+				$out[] = self::issue( self::INFO, $price['sku'] . ': Shopee đang bán ' . Money::format( 100 * $price['now'] ) . ', theo tiêu chuẩn là ' . Money::format( 100 * $price['want'] ) . ' (website ' . Money::format( 100 * $price['web'] ) . ( $price['percent'] > 0 ? ', cộng ' . PriceRule::text( $price['percent'] ) . ' %' : '' ) . ').' );
+			}
 		}
 		return $out;
 	}

@@ -69,7 +69,15 @@ Shopee dùng chung API `update_item` cho tất cả các phần này, nên lớp
 | Ảnh bìa, banner gian hàng | Không có API | Tạo ảnh để tải lên bằng tay (0.31.0) |
 | Video | MP4, 10–60 giây, tối đa 30 MB, tối đa 1280 px, một video mỗi bài ([Shopee](https://banhang.shopee.vn/edu/article/6333)) | Kiểm đủ các mức này trước khi gửi. Plugin không tự cắt hay nén video |
 
-**Thêm phân loại vào bài đang bán** (`update_tier_variation`, `add_model`): API cho phép, plugin chưa làm. Cần khi Woo có thêm size, loại đá mà bài Shopee chưa có. Đây là ghi vào bài đang có đơn, nên chỉ làm khi chủ shop đồng ý, từng sản phẩm, có xem trước.
+**Thêm, bớt phân loại của bài đang bán** (`update_tier_variation`, `add_model`, từ 0.45.0, theo [hướng dẫn của Shopee](https://open.shopee.com/developer-guide/219)):
+
+- Gỡ: gọi `update_tier_variation` với các lựa chọn còn lại và `model_list` là các phân loại **được giữ** kèm vị trí mới. Phân loại không có trong `model_list` sẽ mất hẳn, nên `Client::variation_write()` từ chối danh sách rỗng.
+- Thêm: gọi `update_tier_variation` với lựa chọn mới ở cuối, rồi `add_model` cho phân loại mới. Đứt giữa chừng thì lựa chọn còn trống được dùng lại ở lần sau.
+- Phân loại được giữ chỉ gửi mã và vị trí. Không gửi giá, tồn, SKU.
+- Đổi cấu trúc (một nhóm thành hai nhóm) phải dùng `init_tier_variation`, xóa hết mã phân loại cũ: plugin không làm.
+- `delete_model` không cần và không nằm trong danh sách được phép.
+- Lỗi khi đang khuyến mãi: `error_cannt_delete_option_in_promotion`, `error_in_item_promotion_remove_model`, `error_cannt_change_tier_variation_in_promotion`.
+- Lựa chọn nào của nhóm đầu có ảnh thì mọi lựa chọn đều phải có ảnh.
 
 **Vì sao an toàn**
 

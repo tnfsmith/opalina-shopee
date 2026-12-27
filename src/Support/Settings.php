@@ -16,6 +16,7 @@ use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ai\TavilyResearch;
 use Opalina\ShopeeSync\Api\Environment;
 use Opalina\ShopeeSync\Catalog\ContentSync;
+use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\ShopLimits;
 use Opalina\ShopeeSync\Costs\AdsTax;
 
@@ -50,7 +51,10 @@ final class Settings {
 		'normal_images'            => ShopLimits::DEFAULTS['normal']['images'],
 		'normal_description'       => ShopLimits::DEFAULTS['normal']['description'],
 		'shopee_price'             => 'sale',
-		'shopee_price_percent'     => 0,
+		'shopee_price_percent'     => 0.0,
+		'shopee_price_categories'  => [],
+		'shopee_chain_price'       => 399000,
+		'woo_chain_price'          => 266000,
 		'shopee_weight'            => 100,
 		'shopee_length'            => 12,
 		'shopee_width'             => 10,
@@ -145,9 +149,19 @@ final class Settings {
 				$out[ $kind . '_' . $what ] = ShopLimits::number( $v[ $kind . '_' . $what ] ?? 0, $kind, $what );
 			}
 		}
-		$out['shopee_price']         = 'regular' === ( $v['shopee_price'] ?? '' ) ? 'regular' : 'sale';
-		$out['shopee_price_percent'] = max( 0, min( 100, (int) ( $v['shopee_price_percent'] ?? 0 ) ) );
-		$out['shopee_weight']        = max( 1, min( 50000, (int) ( $v['shopee_weight'] ?? self::DEFAULTS['shopee_weight'] ) ) );
+		$out['shopee_price']            = 'regular' === ( $v['shopee_price'] ?? '' ) ? PriceRule::REGULAR : PriceRule::SALE;
+		$out['shopee_price_percent']    = PriceRule::clean( $v['shopee_price_percent'] ?? 0 ) ?? 0.0;
+		$out['shopee_price_categories'] = [];
+		foreach ( (array) ( $v['shopee_price_categories'] ?? [] ) as $category => $percent ) {
+			$percent = PriceRule::clean( $percent );
+			if ( (int) $category > 0 && null !== $percent ) {
+				$out['shopee_price_categories'][ (int) $category ] = $percent;
+			}
+		}
+		foreach ( [ 'shopee_chain_price', 'woo_chain_price' ] as $key ) {
+			$out[ $key ] = max( 0, min( PriceRule::MAX_CHAIN, (int) ( $v[ $key ] ?? self::DEFAULTS[ $key ] ) ) );
+		}
+		$out['shopee_weight'] = max( 1, min( 50000, (int) ( $v['shopee_weight'] ?? self::DEFAULTS['shopee_weight'] ) ) );
 		foreach ( [ 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
 			$out[ $key ] = max( 1, min( 200, (int) ( $v[ $key ] ?? self::DEFAULTS[ $key ] ) ) );
 		}

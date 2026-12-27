@@ -514,7 +514,7 @@ final class DecorRows {
 		$row['members'] = self::members( $row['products'], $of );
 		if ( $row['members'] ) {
 			$row['line'] = GroupSet::line( array_column( $row['members'], 'line' ) );
-			$row['name'] = GroupSet::names( array_column( $row['members'], 'short', 'id' ), DecorPlan::short_name( $row['item']['name'] ) )[0];
+			$row['name'] = GroupSet::names( array_column( $row['members'], 'short', 'id' ), GroupSet::shared( array_column( $row['members'], 'name' ), DecorPlan::short_name( $row['item']['name'] ) ) )[0];
 			foreach ( $row['members'] as $member ) {
 				$row['focus'] += $member['focus'];
 			}

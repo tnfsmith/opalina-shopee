@@ -49,6 +49,17 @@ final class GroupSetTest extends TestCase {
 		$this->assertSame( [ 'x', [] ], GroupSet::names( [], 'x' ) );
 	}
 
+	public function test_a_name_for_products_with_little_in_common(): void {
+		$names = [
+			'Mặt Dây Moissanite Xanh Lá 5 Li (Kèm GRA) – Bạc S925 Xi Bạch Kim',
+			'Mặt Dây Moissanite Trắng 5 Li – Bạc S925, Xi Bạch Kim',
+			'Mặt Dây Garnet Thiên Nhiên 4 Li – Bạc S925 Xi Bạch Kim',
+		];
+		$this->assertSame( 'Mặt Dây Bạc S925 Xi Bạch Kim', GroupSet::shared( $names, 'Tên dài của bài Shopee' ), 'Tên ngắn chỉ giống nhau chữ "Mặt Dây": mượn chất liệu chung.' );
+		$this->assertSame( 'x', GroupSet::shared( [ 'Mặt Dây Garnet', 'Mặt Dây Topaz – Bạc S925' ], 'x' ), 'Chất liệu không chung thì không nói thay món kia.' );
+		$this->assertSame( 'x', GroupSet::shared( [], 'x' ) );
+	}
+
 	public function test_promises_of_mixed_stones(): void {
 		$this->assertSame( 'moi', GroupSet::line( [ 'moi', 'moi' ] ) );
 		$this->assertSame( DecorConfig::MIXED, GroupSet::line( [ 'moi', 'da', 'da' ] ), 'GRA chỉ dành cho Moissanite: ảnh phải nói rõ loại nào có giấy gì.' );

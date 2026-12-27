@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Catalog\Health;
 use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\Text;
 use PHPUnit\Framework\TestCase;
 
@@ -181,6 +182,41 @@ final class CatalogTextTest extends TestCase {
 		$this->assertSame( Matcher::PARTIAL, $rows[1]['group'] );
 		$this->assertSame( 103, $rows[1]['product']['id'] );
 		$this->assertStringContainsString( 'SKU chung của sản phẩm Woo', implode( ' ', array_column( $rows[1]['issues'], 'text' ) ) );
+	}
+
+	/** Bài bán nhiều sản phẩm: thiếu phân loại của món phụ cũng phải báo; món cố ý không bán trên Shopee thì thôi. */
+	public function test_missing_units_of_every_product_of_a_listing(): void {
+		$kept     = self::unit( 302, 'OPL-PF-GAR-4-D', 'Dây' ) + [ 'skip' => true ];
+		$items    = [ 1 => self::item( 1, 'Mặt dây nhiều đá', [ self::unit( 11, 'OPL-PF-CIT-4-M', 'Citrine' ), self::unit( 12, 'OPL-PF-GAR-4-M', 'Garnet' ) ] ) ];
+		$products = [
+			5 => self::product( 5, 'Mặt Dây Citrine', [ self::unit( 201, 'OPL-PF-CIT-4-M' ), self::unit( 202, 'OPL-PF-CIT-4-C' ) ] ),
+			6 => [ 'status' => 'draft' ] + self::product( 6, 'Mặt Dây Garnet', [ self::unit( 301, 'OPL-PF-GAR-4-M' ), $kept, self::unit( 303, 'OPL-PF-GAR-4-C' ) ] ),
+		];
+		$row      = Matcher::rows( $items, $products )[0];
+		$this->assertSame( [ 202 => 5, 303 => 6 ], array_column( $row['missing_shopee'], 'owner', 'id' ) );
+		$this->assertSame( Matcher::PARTIAL, $row['group'] );
+		$this->assertContains( 'Sản phẩm website #6 chưa đăng (bản nháp).', array_column( $row['issues'], 'text' ) );
+		$products[5]['units'] = [ self::unit( 201, 'OPL-PF-CIT-4-M' ) ];
+		$products[6]['units'] = [ self::unit( 301, 'OPL-PF-GAR-4-M' ), $kept ];
+		$this->assertSame( Matcher::LINKED, Matcher::rows( $items, $products )[0]['group'], 'Đánh dấu không bán trên Shopee thì coi là khớp.' );
+	}
+
+	public function test_only_prices_off_the_rule_are_named(): void {
+		$unit              = self::unit( 11, 'A' );
+		$unit['price']     = 186300000;
+		$unit['now']       = 105000000;
+		$ours              = self::unit( 5, 'A' );
+		$ours['price']     = 105000000;
+		$ours['regular']   = 186300000;
+		$product           = [ 'categories' => [ 7 ] ] + self::product( 5, 'A', [ $ours ] );
+		$row               = static function ( ?PriceRule $rule ) use ( $unit, $product ): array {
+			return Matcher::rows( [ 1 => self::item( 1, 'A', [ $unit ] ) ], [ 5 => $product ], $rule )[0];
+		};
+		$this->assertSame( [], $row( null )['issues'], 'Giá gốc và giá giảm đều đúng như website thì không nhắc.' );
+		$found = $row( new PriceRule( 0.0, [ 7 => 25.0 ] ) );
+		$this->assertSame( [ 'A: Shopee đang bán 1.050.000 ₫, theo tiêu chuẩn là 1.313.000 ₫ (website 1.050.000 ₫, cộng 25 %).' ], array_map( static function ( string $text ): string { return str_replace( "\u{a0}", ' ', $text ); }, array_column( $found['issues'], 'text' ) ) );
+		$this->assertSame( [ Matcher::INFO ], array_column( $found['issues'], 'level' ) );
+		$this->assertCount( 1, $found['prices'] );
 	}
 
 	/** Như gian hàng thật: một bài Shopee 12 phân loại đều mang SKU của sản phẩm Woo cha. Báo một dòng, không phải 24 dòng. */

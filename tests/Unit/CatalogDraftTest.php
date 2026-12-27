@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Catalog\DraftInput;
 use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\ShopeeDraft;
 use Opalina\ShopeeSync\Catalog\ShopeeStandard;
 use Opalina\ShopeeSync\Catalog\Text;
@@ -325,6 +326,7 @@ final class CatalogDraftTest extends TestCase {
 				'options'    => [ 'Mặt dây' ],
 				'regular'    => 500000,
 				'sale'       => 450000,
+				'on_shopee'  => [ 500000, 450000 ],
 				'stock'      => 3,
 				'image'      => 'https://cf.shopee.vn/file/mat',
 			],
@@ -339,6 +341,23 @@ final class CatalogDraftTest extends TestCase {
 		$issues = WooDraft::check( $data );
 		$this->assertFalse( WooDraft::blocked( $issues ), self::texts( $issues ) );
 		$this->assertStringContainsString( 'Giác cắt', self::texts( $issues, Matcher::WARN ) );
+	}
+
+	public function test_prices_from_shopee_lose_the_percent_of_the_category(): void {
+		$rule = new PriceRule( 0.0, [ 7 => 25.0, 8 => 10.0 ] );
+		$data = WooDraft::price( WooDraft::build( self::base(), self::models(), self::standard() ), $rule, [ 7 ] );
+		$this->assertSame( [ 400000, 360000 ], [ $data['units'][0]['regular'], $data['units'][0]['sale'] ] );
+		$this->assertSame( [ 500000, 450000 ], $data['units'][0]['on_shopee'], 'Giá Shopee vẫn còn đó để tính lại.' );
+		$this->assertSame( 25.0, $data['percent'] );
+		$data['categories'] = [ 7 ];
+		$this->assertSame( $data, WooDraft::reprice( $data, $rule ), 'Không đổi danh mục thì không đổi giá.' );
+		$data['categories']          = [ 8 ];
+		$data['units'][1]['regular'] = 123000;
+		$new                         = WooDraft::reprice( $data, $rule );
+		$this->assertSame( [ 454000, 409000 ], [ $new['units'][0]['regular'], $new['units'][0]['sale'] ], 'Đổi danh mục thì tính lại theo mức mới.' );
+		$this->assertSame( 123000, $new['units'][1]['regular'], 'Giá đã gõ tay thì giữ.' );
+		unset( $data['percent'] );
+		$this->assertSame( $data, WooDraft::reprice( $data, $rule ), 'Bản nháp cũ không đổi giá.' );
 	}
 
 	public function test_missing_skus_are_made_from_the_parent(): void {
@@ -445,11 +464,12 @@ final class CatalogDraftTest extends TestCase {
 	}
 
 	public function test_prices_for_shopee(): void {
-		$this->assertSame( 450000, ShopeeDraft::price( 450000, 0 ) );
-		$this->assertSame( 495000, ShopeeDraft::price( 450000, 10 ) );
-		$this->assertSame( 717000, ShopeeDraft::price( 651000, 10 ) );
 		$data = ShopeeDraft::build( self::product(), ShopeeStandard::learn( null ), self::rules(), self::settings( [ 'price' => 'regular' ] ) );
 		$this->assertSame( [ 600000, 800000 ], array_column( $data['units'], 'price' ) );
+		$this->assertSame( [ 600000, 800000 ], array_column( $data['units'], 'woo_price' ) );
+		$more = ShopeeDraft::build( self::product(), ShopeeStandard::learn( null ), self::rules(), self::settings( [ 'price' => 'regular', 'percent' => 33.4 ] ) );
+		$this->assertSame( [ 801000, 1068000 ], array_column( $more['units'], 'price' ) );
+		$this->assertSame( [ 600000, 800000 ], array_column( $more['units'], 'woo_price' ), 'Bản nháp vẫn nhớ giá website.' );
 		$this->assertSame( 0.1, $data['weight'] );
 		$this->assertTrue( $data['guessed'] );
 		$this->assertSame( [ 5001, 5002 ], $data['channels'] );

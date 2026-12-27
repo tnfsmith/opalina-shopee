@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Admin\Pages\CatalogVariations;
 use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiCheck;
@@ -23,12 +24,18 @@ use Opalina\ShopeeSync\Catalog\DraftInput;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ListingCheck;
 use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\SkuMerge;
+use Opalina\ShopeeSync\Catalog\VariationChoice;
+use Opalina\ShopeeSync\Catalog\VariationPlan;
+use Opalina\ShopeeSync\Catalog\VariationWriter;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Catalog\WooDraft;
+use Opalina\ShopeeSync\Catalog\WooStandard;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Sync\Context;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
@@ -39,7 +46,7 @@ final class CatalogActions extends FormHandler {
 	const MAX_ROWS = 50;
 
 	public function register(): void {
-		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_sku', 'catalog_check', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
+		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_sku', 'catalog_variations', 'catalog_check', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 		add_action( 'wp_ajax_opl_shopee_ai_test', [ $this, 'ai_test' ] );
@@ -89,7 +96,7 @@ final class CatalogActions extends FormHandler {
 		}
 		$shop_id = $this->shop_id();
 		$rows    = [];
-		foreach ( Matcher::rows( ( new ShopeeCatalog() )->items( $shop_id ), ( new WooCatalog() )->products() ) as $row ) {
+		foreach ( Matcher::rows( ( new ShopeeCatalog() )->items( $shop_id ), ( new WooCatalog() )->products(), PriceRule::load( $this->plugin->settings() ) ) as $row ) {
 			$rows[ $row['item'] ? 'item:' . $row['item']['id'] : 'product:' . $row['product']['id'] ] = $row;
 		}
 		$ai     = ! empty( $post['ai'] ) && $this->plugin->ai()->ready();
@@ -261,7 +268,9 @@ final class CatalogActions extends FormHandler {
 		}
 		$drafter = new Drafter( $this->plugin->context(), $this->plugin->settings() );
 		$data    = $to_woo ? DraftInput::woo( $draft['data'], $post ) : DraftInput::shopee( $draft['data'], $post );
-		if ( ! $to_woo ) {
+		if ( $to_woo ) {
+			$data = WooDraft::reprice( $data, PriceRule::load( $this->plugin->settings() ) );
+		} else {
 			$category = absint( $post['category_id'] ?? 0 );
 			if ( $category && $category !== (int) $data['category_id'] ) {
 				$data = $drafter->change_category( $data, $category );
@@ -367,6 +376,67 @@ final class CatalogActions extends FormHandler {
 		$this->back_to( 'success', $changed ? 'Đã ghi ' . $changed . ' SKU lên Shopee. Giá, tồn, tên và ảnh không đổi.' : 'SKU trên Shopee đã đúng như vậy, không phải ghi gì.', $url );
 	}
 
+	/** Options of one listing to take away or to add: keep the choice and show the plan, or write the plan that was shown. */
+	public function catalog_variations(): void {
+		$this->guard( CatalogVariations::ACTION );
+		$post = self::post();
+		$item = absint( $post['item'] ?? 0 );
+		$url  = CatalogVariations::url( $item );
+		$go   = is_string( $post['go'] ?? null ) ? $post['go'] : '';
+		$this->shop_id();
+		if ( 'clear' === $go ) {
+			VariationChoice::clear( $item );
+			$this->back_to( 'success', 'Đã bỏ lựa chọn. Chưa ghi gì lên Shopee.', $url );
+		}
+		try {
+			$ctx  = $this->plugin->context();
+			$page = VariationChoice::page( $ctx, $this->plugin->settings(), $item );
+			if ( 'write' === $go ) {
+				$this->write_variations( $ctx, $page, is_string( $post['stamp'] ?? null ) ? $post['stamp'] : '' );
+			}
+			$choice = VariationChoice::read( $post, $page );
+			$marked = VariationChoice::mark( $choice, $page );
+			VariationChoice::save( $item, $choice );
+			$new  = VariationChoice::wanted( $choice, $page );
+			$said = $marked ? 'Đã lưu ' . $marked . ' lựa chọn "Không bán trên Shopee". ' : '';
+			if ( ! $choice['gone'] && ! $new ) {
+				VariationChoice::clear( $item );
+				$this->back_to( $marked ? 'success' : 'warning', $said . 'Chưa chọn gì để thêm hoặc gỡ trên Shopee.', $url );
+			}
+			VariationPlan::after( $page['live'], $choice['gone'], $new );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $url );
+		}
+		$this->back_to( 'success', $said . 'Xem lại bảng dưới đây rồi bấm "Ghi lên Shopee". Hiện chưa ghi gì.', $url );
+	}
+
+	/**
+	 * @param array<string,mixed> $page  VariationChoice::page().
+	 * @param string              $stamp Of the plan the owner saw.
+	 * @return never
+	 * @throws SyncException When it was not written, or only a part.
+	 */
+	private function write_variations( Context $ctx, array $page, string $stamp ): void {
+		$item   = (int) $page['live']['item'];
+		$choice = VariationChoice::get( $item );
+		if ( ! $choice || '' === $stamp || $stamp !== $choice['stamp'] ) {
+			throw new SyncException( 'Chưa ghi gì: lựa chọn đã quá lâu hoặc đã đổi. Chọn lại rồi xem trước.' );
+		}
+		$blocker = $this->plugin->sync_blocker();
+		if ( '' !== $blocker ) {
+			throw new SyncException( 'Chưa ghi gì: ' . $blocker );
+		}
+		$writer = new VariationWriter( $ctx, (int) $this->plugin->settings()->get( 'stock_buffer' ) );
+		$done   = $writer->apply( $item, $stamp, $choice['gone'], VariationChoice::wanted( $choice, $page ), $choice['link'] );
+		VariationChoice::clear( $item );
+		$message = 'Đã ghi lên Shopee: gỡ ' . $done['removed'] . ', thêm ' . $done['added'] . ' phân loại.';
+		$this->plugin->logger()->warning( 'catalog', self::user() . ' thêm, bớt phân loại bài Shopee ' . $item . '. ' . $message );
+		if ( $done['added'] && $choice['link'] && $this->plugin->settings()->get( 'stock_sync' ) ) {
+			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
+		}
+		$this->back_to( $done['wrong'] ? 'warning' : 'success', $message . ( $done['wrong'] ? ' Nhưng cần xem lại: ' . implode( '; ', $done['wrong'] ) . '.' : ' Đã đọc lại và đối chiếu: các phân loại được giữ không đổi giá, SKU, tên.' ), CatalogVariations::url( $item ) );
+	}
+
 	/**
 	 * @param array<string,mixed>            $item  Shopee item.
 	 * @param array<int,array<string,mixed>> $units Every Woo unit, by id.
@@ -447,15 +517,43 @@ final class CatalogActions extends FormHandler {
 	public function catalog_settings(): void {
 		$this->guard( 'opl_shopee_catalog_settings' );
 		$post   = self::post();
+		$url    = Html::url( CatalogPage::SLUG, [ 'view' => 'standard' ] );
 		$values = [
-			'shopee_price'     => sanitize_key( (string) ( $post['shopee_price'] ?? '' ) ),
-			'catalog_pictures' => sanitize_key( (string) ( $post['catalog_pictures'] ?? '' ) ),
+			'shopee_price'         => sanitize_key( (string) ( $post['shopee_price'] ?? '' ) ),
+			'shopee_price_percent' => $this->percent( $post['shopee_price_percent'] ?? '', 'chung', $url ) ?? 0.0,
+			'catalog_pictures'     => sanitize_key( (string) ( $post['catalog_pictures'] ?? '' ) ),
 		];
-		foreach ( [ 'catalog_template', 'shopee_price_percent', 'shopee_weight', 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
+		if ( isset( $post['percents'] ) ) {
+			$values['shopee_price_categories'] = [];
+			foreach ( WooStandard::terms( 'product_cat' ) as $id => $term ) {
+				$percent = $this->percent( $post['percents'][ $id ] ?? '', 'của danh mục ' . $term['name'], $url );
+				if ( null !== $percent ) {
+					$values['shopee_price_categories'][ $id ] = $percent;
+				}
+			}
+		}
+		foreach ( [ 'shopee_chain_price', 'woo_chain_price' ] as $key ) {
+			if ( isset( $post[ $key ] ) && is_scalar( $post[ $key ] ) ) {
+				$values[ $key ] = (int) preg_replace( '/\D+/', '', (string) $post[ $key ] );
+			}
+		}
+		foreach ( [ 'catalog_template', 'shopee_weight', 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
 			$values[ $key ] = absint( $post[ $key ] ?? 0 );
 		}
 		$this->plugin->settings()->update( $values );
-		$this->back_to( 'success', 'Đã lưu tiêu chuẩn. Áp dụng cho các bản nháp soạn từ bây giờ.', Html::url( CatalogPage::SLUG, [ 'view' => 'standard' ] ) );
+		$this->back_to( 'success', 'Đã lưu tiêu chuẩn. Áp dụng cho các bản nháp soạn từ bây giờ.', $url );
+	}
+
+	/**
+	 * @param mixed $typed Field.
+	 * @return float|null null = left empty.
+	 */
+	private function percent( $typed, string $what, string $url ): ?float {
+		$text = is_scalar( $typed ) ? trim( (string) $typed ) : '';
+		if ( '' !== $text && ! PriceRule::is_percent( $text ) ) {
+			$this->back_to( 'error', 'Chưa lưu: mức cộng ' . $what . ' phải là số từ 0 đến ' . PriceRule::MAX_PERCENT . '.', $url );
+		}
+		return PriceRule::clean( $text );
 	}
 
 	/** Save the owner's instructions for the AI, or go back to the plugin's own. */

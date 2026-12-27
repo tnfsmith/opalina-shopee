@@ -4,7 +4,8 @@
  * website writes its products, and the checks before it may be created.
  *
  * Draft data: mode (new|add), product_id (add: the Woo product that gets the missing variations), template, name, sku,
- * short, description, categories, tags, brands, attributes, tiers, units, images, seo, write_skus, link_stock.
+ * short, description, categories, tags, brands, attributes, tiers, units, percent (taken off the Shopee prices), images,
+ * seo, write_skus, link_stock.
  *
  * @package OpalinaShopeeSync
  */
@@ -114,7 +115,7 @@ final class WooDraft {
 	 * @param array<string,mixed>                                                                   $base   Base info.
 	 * @param array<string,mixed>|null                                                              $models Response of get_model_list.
 	 * @param array<int,array{name:string,options:array<int,string>,images:array<int,string>}> $tiers  Tiers.
-	 * @return array<int,array{id:int,sku:string,shopee_sku:string,options:string[],regular:?int,sale:?int,stock:?int,image:string}> Prices in whole units.
+	 * @return array<int,array{id:int,sku:string,shopee_sku:string,options:string[],regular:?int,sale:?int,on_shopee:array{0:?int,1:?int},stock:?int,image:string}> Prices in whole units; on_shopee stays what Shopee said.
 	 */
 	private static function units( array $base, ?array $models, array $tiers ): array {
 		$out = [];
@@ -133,23 +134,71 @@ final class WooDraft {
 	/**
 	 * @param string[]            $options Option names.
 	 * @param array<string,mixed> $source  Model or base info.
-	 * @return array{id:int,sku:string,shopee_sku:string,options:string[],regular:?int,sale:?int,stock:?int,image:string}
+	 * @return array{id:int,sku:string,shopee_sku:string,options:string[],regular:?int,sale:?int,on_shopee:array{0:?int,1:?int},stock:?int,image:string}
 	 */
 	private static function unit( int $id, string $sku, array $options, array $source, string $image ): array {
 		$price   = is_array( $source['price_info'] ?? null ) ? (array) reset( $source['price_info'] ) : [];
 		$regular = Money::minor_or_null( $price['original_price'] ?? null );
 		$sale    = Money::minor_or_null( $price['current_price'] ?? null );
 		$regular = $regular ? $regular : $sale;
+		$sale    = $sale && $sale < $regular ? intdiv( $sale, 100 ) : null;
+		$regular = $regular ? intdiv( $regular, 100 ) : null;
 		return [
 			'id'         => $id,
 			'sku'        => $sku,
 			'shopee_sku' => $sku,
 			'options'    => $options,
-			'regular'    => $regular ? intdiv( $regular, 100 ) : null,
-			'sale'       => $sale && $sale < $regular ? intdiv( $sale, 100 ) : null,
+			'regular'    => $regular,
+			'sale'       => $sale,
+			'on_shopee'  => [ $regular, $sale ],
 			'stock'      => ItemMapper::live_stock( $source )['seller'],
 			'image'      => $image,
 		];
+	}
+
+	/**
+	 * Website prices from the Shopee prices: the percent of the category is taken off again.
+	 *
+	 * @param array<string,mixed>                        $data       Draft data with every unit of the listing.
+	 * @param int[]                                      $categories Categories of the website product.
+	 * @param array<string,array{regular:int,sale:?int}> $own        Prices the website product has already, see PriceRule::to_woo().
+	 * @return array<string,mixed>
+	 */
+	public static function price( array $data, PriceRule $rule, array $categories, array $own = [] ): array {
+		$from = [];
+		foreach ( $data['units'] as $i => $unit ) {
+			$from[ $i ] = [
+				'sku'     => $unit['sku'],
+				'regular' => $unit['on_shopee'][0],
+				'sale'    => $unit['on_shopee'][1],
+			];
+		}
+		$data['percent'] = $rule->percent( $categories );
+		foreach ( $rule->to_woo( $from, $data['percent'], $own ) as $i => $price ) {
+			$data['units'][ $i ]         = array_merge( $data['units'][ $i ], $price );
+			$data['units'][ $i ]['auto'] = array_values( $price );
+		}
+		return $data;
+	}
+
+	/**
+	 * Another category may have another percent: prices nobody typed follow it.
+	 *
+	 * @param array<string,mixed> $data Draft data after the form was read.
+	 * @return array<string,mixed>
+	 */
+	public static function reprice( array $data, PriceRule $rule ): array {
+		if ( ! isset( $data['percent'] ) || self::NEW_PRODUCT !== $data['mode'] || $rule->percent( $data['categories'] ) === (float) $data['percent'] ) {
+			return $data;
+		}
+		$new = self::price( $data, $rule, $data['categories'] );
+		foreach ( $data['units'] as $i => $unit ) {
+			if ( [ $unit['regular'], $unit['sale'] ] !== $unit['auto'] ) {
+				$new['units'][ $i ]['regular'] = $unit['regular'];
+				$new['units'][ $i ]['sale']    = $unit['sale'];
+			}
+		}
+		return $new;
 	}
 
 	/**

@@ -135,6 +135,69 @@ final class ClientTest extends TestCase {
 		$client->shop_request( 'POST', '/api/v2/product/update_stock', [], 1, 'tok' );
 	}
 
+	/** Thêm, bớt phân loại đi đường riêng: phân loại được giữ chỉ gửi mã và vị trí, không bao giờ gửi danh sách rỗng. */
+	public function test_what_can_be_written_about_variations(): void {
+		$this->assertSame( [ '/api/v2/product/update_tier_variation', '/api/v2/product/add_model' ], array_keys( Client::VARIATION_PATHS ) );
+		$sent   = [];
+		$client = new Client(
+			'live',
+			1,
+			'key',
+			static function ( $method, $url, $body ) use ( &$sent ) {
+				$sent[] = [ $method, (string) parse_url( $url, PHP_URL_PATH ), $body ];
+				if ( 3 === count( $sent ) ) {
+					throw new ApiException( 'transport', 'timeout' );
+				}
+				return [ 200, '{"error":"","response":{}}' ];
+			},
+			2
+		);
+		$tiers = '/api/v2/product/update_tier_variation';
+		$add   = '/api/v2/product/add_model';
+		$keep  = [ 'model_id' => 9, 'tier_index' => [ 0 ] ];
+		$new   = [ 'tier_index' => [ 1 ], 'original_price' => 5000, 'model_sku' => 'A', 'seller_stock' => [ [ 'stock' => 1 ] ] ];
+		$client->variation_write( $tiers, [ 'item_id' => 5, 'model_list' => [ $keep ], 'tier_variation' => [] ], 1, 'tok' );
+		$client->variation_write( $add, [ 'item_id' => 5, 'model_list' => [ $new ] ], 1, 'tok' );
+		$this->assertSame( [ 'POST', $tiers, '{"item_id":5,"model_list":[{"model_id":9,"tier_index":[0]}],"tier_variation":[]}' ], $sent[0] );
+		foreach ( [
+			[ $tiers, [ 'item_id' => 5, 'model_list' => [] ], 'bị thiếu' ],
+			[ $tiers, [ 'item_id' => 5, 'tier_variation' => [] ], 'bị thiếu' ],
+			[ $tiers, [ 'model_list' => [ $keep ] ], 'bị thiếu' ],
+			[ $tiers, [ 'item_id' => 5, 'model_list' => [ [ 'model_id' => 0 ] + $keep ] ], 'bị thiếu' ],
+			[ $tiers, [ 'item_id' => 5, 'model_list' => [ [ 'model_id' => 9 ] ] ], 'bị thiếu' ],
+			[ $tiers, [ 'item_id' => 5, 'model_list' => [ $keep + [ 'original_price' => 1 ] ] ], 'original_price' ],
+			[ $tiers, [ 'item_id' => 5, 'model_list' => [ $keep ], 'item_name' => 'x' ], 'item_name' ],
+			[ $add, [ 'item_id' => 5, 'model_list' => [ $new + [ 'model_id' => 9 ] ] ], 'model_id' ],
+			[ $add, [ 'item_id' => 5, 'model_list' => [ [ 'tier_index' => [ 1 ] ] ] ], 'bị thiếu' ],
+			[ '/api/v2/product/delete_model', [ 'item_id' => 5, 'model_id' => 9 ], 'không nằm trong danh sách' ],
+			[ '/api/v2/product/init_tier_variation', [ 'item_id' => 5 ], 'không nằm trong danh sách' ],
+		] as [ $path, $body, $why ] ) {
+			try {
+				$client->variation_write( $path, $body, 1, 'tok' );
+				$this->fail( (string) json_encode( $body ) );
+			} catch ( SyncException $e ) {
+				$this->assertStringContainsString( $why, $e->getMessage() );
+			}
+		}
+		// Đường ghi chung không nhận hai việc này.
+		foreach ( [ $tiers, $add ] as $path ) {
+			try {
+				$client->shop_write( $path, [ 'item_id' => 5 ], 1, 'tok' );
+				$this->fail( $path );
+			} catch ( SyncException $e ) {
+				$this->assertStringContainsString( 'không nằm trong danh sách', $e->getMessage() );
+			}
+		}
+		$this->assertCount( 2, $sent );
+		try {
+			$client->variation_write( $add, [ 'item_id' => 5, 'model_list' => [ $new ] ], 1, 'tok' );
+			$this->fail( 'Expected exception' );
+		} catch ( ApiException $e ) {
+			$this->assertTrue( $e->is_retryable() );
+		}
+		$this->assertCount( 3, $sent, 'Mất mạng thì không tự gửi lại.' );
+	}
+
 	/** Ảnh, bài, tên, video của sản phẩm đang bán đi đường riêng: mỗi lần đúng một nhóm, không kèm gì khác, không tự gửi lại. */
 	public function test_what_can_be_written_to_a_live_listing(): void {
 		$this->assertSame( [ 'image', 'description', 'item_name', 'video_upload_id' ], array_keys( Client::CONTENT_FIELDS ) );

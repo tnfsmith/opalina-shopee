@@ -1346,7 +1346,7 @@ opl_smoke_has( 'có thể SKU ghép nhầm', $held(), 'Hai bên không chung ả
 opl_smoke_post( 'decor_apply', [ 'to' => 'woo', 'go' => 'rows', 'rows' => [ '2052' ] ] + $two );
 $draft = opl_smoke_decorate( $plugin, 2052 );
 opl_smoke_is( [ DraftRepository::DONE, true ], [ $draft['state'], '' !== $held() ], 'Website đổi xong, ảnh mới chưa xem thì vẫn chưa đổi bên Shopee được ' . $draft['error'] );
-foreach ( [ [ 'view' => 'drafts' ], [] ] as $tab ) {
+foreach ( [ [ 'view' => 'drafts' ], [], [ 'view' => 'decor', 'to' => 'shopee' ] + $two ] as $tab ) {
 	opl_smoke_has( 'Shopee chưa đổi ảnh', opl_smoke_page( $page, $tab + [ 's' => 'DECO-2052' ] ), 'Chỉ ghi website thì không báo là đã xong ' . wp_json_encode( $tab ) );
 }
 do_action( Scheduler::H_CATALOG );
@@ -1385,7 +1385,10 @@ opl_smoke_is( '1:1', $fake->items[2061]['base']['image']['image_ratio'], 'Bài k
 opl_smoke_is( $here, [ opl_smoke_gallery( $white ), opl_smoke_gallery( $garnet ) ], 'Hai sản phẩm website giữ nguyên ảnh' );
 opl_smoke_has( 'Shopee: ảnh', opl_smoke_page( $page, [ 'view' => 'drafts', 's' => 'DECO-2061' ] ), 'Tab Bản nháp ghi rõ đã ghi sàn nào' );
 do_action( Scheduler::H_CATALOG );
-opl_smoke_has( 'Đã đúng mẫu này', opl_smoke_page( $page, [ 'view' => 'decor' ] + $group ), 'Đổi xong thì không báo phải đổi lại' );
+$shown = opl_smoke_page( $page, [ 'view' => 'decor' ] + $group );
+opl_smoke_has( 'Đã đúng mẫu này', $shown, 'Đổi xong thì không báo phải đổi lại' );
+opl_smoke_has( 'Shopee: ảnh', $shown, 'Tab Trang trí ghi đúng sàn đã ghi' );
+opl_smoke_is( [ false, false ], [ strpos( $shown, 'Shopee chưa đổi ảnh' ), strpos( opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2061' ] + $group ), 'Shopee chưa đổi ảnh' ) ], 'Shopee đã đổi thì bảng và trang Chỉnh ảnh không báo là chưa' );
 opl_smoke_post( 'decor_apply', $group + [ 'go' => 'before', 'rows' => [ '2061' ] ] );
 $draft = opl_smoke_decorate( $plugin, 2061 );
 opl_smoke_is( [ DraftRepository::DONE, [ 's-bong1.png', 's-bong3.png' ], '3:4' ], [ $draft['state'], opl_smoke_shows( $fake, 2061 ), $fake->items[2061]['base']['image']['image_ratio'] ], 'Về được đúng ảnh và khung trước khi trang trí ' . $draft['error'] );

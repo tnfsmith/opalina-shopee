@@ -164,7 +164,7 @@ final class WooStandard {
 	}
 
 	/**
-	 * @return array<int,array{name:string,count:int}> term_id => term.
+	 * @return array<int,array{name:string,count:int,parent:int}> term_id => term.
 	 */
 	public static function terms( string $taxonomy ): array {
 		$terms = taxonomy_exists( $taxonomy ) ? get_terms(
@@ -177,8 +177,9 @@ final class WooStandard {
 		foreach ( is_array( $terms ) ? $terms : [] as $term ) {
 			if ( $term instanceof \WP_Term ) {
 				$out[ $term->term_id ] = [
-					'name'  => html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' ),
-					'count' => $term->count,
+					'name'   => html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' ),
+					'count'  => $term->count,
+					'parent' => $term->parent,
 				];
 			}
 		}

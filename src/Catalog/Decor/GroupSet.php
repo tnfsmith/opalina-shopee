@@ -96,6 +96,23 @@ final class GroupSet {
 	}
 
 	/**
+	 * What else to call them when their short names have too little in common: the words all their full names share, such as
+	 * the silver. The name of the listing itself speaks to the search on Shopee and is too long for a picture.
+	 *
+	 * @param string[] $names Full names.
+	 * @param string   $other Name for all of them when these have too little in common as well.
+	 * @return string "Mặt Dây Bạc S925 Xi Bạch Kim".
+	 */
+	public static function shared( array $names, string $other ): string {
+		$words = [];
+		foreach ( $names as $name ) {
+			$words[] = self::words( (string) preg_replace( [ '/\s*[(\[][^)\]]*[)\]]/u', '/\s+[–—|-]\s+|[,;]/u' ], [ '', ' ' ], $name ) );
+		}
+		$common = $words ? array_reduce( array_slice( $words, 1 ), [ self::class, 'common' ], reset( $words ) ) : [];
+		return count( $common ) >= self::LEAST_WORDS ? DecorPlan::short_name( implode( ' ', $common ) ) : $other;
+	}
+
+	/**
 	 * Whose promises stand on the pictures of all of them. Moissanite comes with a GRA card and gems do not, so a listing
 	 * with both says which is which.
 	 *

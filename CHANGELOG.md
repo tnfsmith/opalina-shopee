@@ -2,6 +2,28 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.45.0] – beta
+
+### Added
+
+- **Giá đưa lên Shopee theo từng danh mục.** **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra** có bảng danh mục của website, mỗi danh mục một mức cộng riêng. Danh mục để trống thì theo danh mục cha, không có nữa thì theo mức chung như trước. Sản phẩm nằm trong nhiều danh mục thì lấy mức cao nhất.
+- **Kéo sản phẩm từ Shopee về thì trừ lại đúng mức đó.** Giá website và giá Shopee của cùng một món luôn đi theo một quy tắc, đưa lên rồi kéo về không lệch.
+- **Giá dây trong combo.** Combo mặt dây và dây tính bằng giá mặt dây cộng giá dây: 399.000 đ trên Shopee, 266.000 đ trên website, sửa được ở cùng trang.
+- **Bảng Giá đang bán so với tiêu chuẩn.** Cùng tab, bảng liệt kê từng SKU đang bán: giá website, giá Shopee nên có, giá khách đang trả, chênh bao nhiêu. Bảng chỉ để xem, plugin không sửa giá sản phẩm đang bán.
+- **Thêm, bớt phân loại của bài đang bán trên Shopee.** Ở **Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn**, mỗi bài có nút **Thêm, bớt phân loại**. Trang này cho gỡ một lựa chọn, thêm phân loại website đã có, hoặc đánh dấu **Không bán trên Shopee** để không bị báo thiếu. Luôn có bảng xem trước, bấm **Ghi lên Shopee** mới ghi. Phân loại được giữ không đổi giá, tồn, SKU, số đã bán. Ghi xong plugin đọc lại và đối chiếu.
+
+### Fixed
+
+- **So sánh 2 sàn báo đủ phân loại còn thiếu.** Bài bán nhiều sản phẩm website trước đây chỉ kiểm sản phẩm chính, món thứ hai thiếu phân loại thì không ai biết.
+- **Ghi chú giá không còn báo thừa.** Trước đây món nào có giá hai sàn khác nhau cũng bị ghi chú, dù khác đúng theo mức đã đặt. Nay chỉ báo khi lệch khỏi tiêu chuẩn.
+- **Tab Trang trí không còn báo nhầm "Shopee chưa đổi ảnh".** Bảng Đổi ảnh sản phẩm, trang Chỉnh ảnh và Cập nhật mẫu ghi câu này cho cả bài đã đổi xong ở 0.44.0. Nay ghi đúng sàn nào đã ghi, giống tab Bản nháp và So sánh 2 sàn.
+- **Xem trước ảnh không khung hiện trọn tấm.** Ảnh dọc trước đây bị cắt hai đầu trong hình xem trước, nên chữ cũ ở mép ảnh không thấy được trước khi đổi.
+- **Tên ngắn gọn trên ảnh của bài bán nhiều loại đá.** Khi các món chỉ giống nhau chữ "Mặt Dây", ảnh dùng loại hàng và chất liệu chung ("Mặt Dây Bạc S925 Xi Bạch Kim"), không còn chép cả tên dài của bài Shopee.
+
+### Changed
+
+- AI đề xuất SKU không còn mã `C50`, vì shop chỉ bán dây 42 và 45 cm.
+
 ## [0.44.0] – beta
 
 ### Fixed

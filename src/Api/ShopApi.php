@@ -946,6 +946,89 @@ final class ShopApi {
 	 * @throws ApiException On API errors.
 	 */
 	public function init_tier_variation( int $item_id, array $tiers, array $models ): void {
+		$body                  = [
+			'item_id' => $item_id,
+			'model'   => self::new_models( $models ),
+		];
+		[ $standard, $simple ] = self::tier_formats( $tiers );
+		try {
+			$this->write( '/api/v2/product/init_tier_variation', $body + [ 'standardise_tier_variation' => $standard ] );
+		} catch ( ApiException $e ) {
+			if ( 'error_param' !== $e->short_code() ) {
+				throw $e;
+			}
+			$this->write( '/api/v2/product/init_tier_variation', $body + [ 'tier_variation' => $simple ] ); // Kiểu cũ, có shop chưa được chuyển sang kiểu mới.
+		}
+	}
+
+	/**
+	 * Change the options of a listing. Models that are not in $keep disappear from Shopee for good.
+	 *
+	 * @param array<int,array{id?:int,group?:int,name:string,options:array<int,array{id?:int,name:string,image:string}>}> $tiers All options it should have.
+	 * @param array<int,int[]>                                                                                          $keep  model_id => its place in these options.
+	 * @throws ApiException On API errors.
+	 */
+	public function change_options( int $item_id, array $tiers, array $keep ): void {
+		$list = [];
+		foreach ( $keep as $model_id => $index ) {
+			$list[] = [
+				'model_id'   => (int) $model_id,
+				'tier_index' => array_values( $index ),
+			];
+		}
+		$body                  = [
+			'item_id'    => $item_id,
+			'model_list' => $list,
+		];
+		[ $standard, $simple ] = self::tier_formats( $tiers );
+		try {
+			$this->variation( '/api/v2/product/update_tier_variation', $body + [ 'standardise_tier_variation' => $standard ] );
+		} catch ( ApiException $e ) {
+			if ( 'error_param' !== $e->short_code() ) {
+				throw $e;
+			}
+			$this->variation( '/api/v2/product/update_tier_variation', $body + [ 'tier_variation' => $simple ] );
+		}
+	}
+
+	/**
+	 * Add variations for options the listing has already.
+	 *
+	 * @param array<int,array{tier_index:int[],price:int|float,sku:string,stock:int,location:string}> $models Models.
+	 * @throws ApiException On API errors.
+	 */
+	public function add_models( int $item_id, array $models ): void {
+		$this->variation(
+			'/api/v2/product/add_model',
+			[
+				'item_id'    => $item_id,
+				'model_list' => self::new_models( $models ),
+			]
+		);
+	}
+
+	/**
+	 * @param array<string,mixed> $body See Client::VARIATION_PATHS.
+	 * @throws ApiException On API errors.
+	 */
+	private function variation( string $path, array $body ): void {
+		$creds = $this->tokens->valid_credentials( $this->env );
+		try {
+			$this->client->variation_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+		} catch ( ApiException $e ) {
+			if ( ! $e->is_token_error() ) {
+				throw $e;
+			}
+			$creds = $this->tokens->valid_credentials( $this->env, (string) $creds['access_token'] );
+			$this->client->variation_write( $path, $body, $this->shop_id, (string) $creds['access_token'] );
+		}
+	}
+
+	/**
+	 * @param array<int,array{tier_index:int[],price:int|float,sku:string,stock:int,location:string}> $models Models.
+	 * @return array<int,array<string,mixed>> As Shopee wants them.
+	 */
+	private static function new_models( array $models ): array {
 		$list = [];
 		foreach ( $models as $model ) {
 			$stock = [ 'stock' => $model['stock'] ];
@@ -959,6 +1042,14 @@ final class ShopApi {
 				'seller_stock'   => [ $stock ],
 			];
 		}
+		return $list;
+	}
+
+	/**
+	 * @param array<int,array{id?:int,group?:int,name:string,options:array<int,array{id?:int,name:string,image:string}>}> $tiers Tiers.
+	 * @return array{0:array<int,array<string,mixed>>,1:array<int,array<string,mixed>>} standardise_tier_variation, and the older tier_variation.
+	 */
+	private static function tier_formats( array $tiers ): array {
 		$standard = [];
 		$simple   = [];
 		foreach ( $tiers as $tier ) {
@@ -968,7 +1059,7 @@ final class ShopApi {
 				$image = '' !== $option['image'] ? $option['image'] : null;
 				$new[] = array_filter(
 					[
-						'variation_option_id'   => 0,
+						'variation_option_id'   => $option['id'] ?? 0,
 						'variation_option_name' => $option['name'],
 						'image_id'              => $image,
 					],
@@ -983,8 +1074,8 @@ final class ShopApi {
 				);
 			}
 			$standard[] = [
-				'variation_id'          => 0,
-				'variation_group_id'    => 0,
+				'variation_id'          => $tier['id'] ?? 0,
+				'variation_group_id'    => $tier['group'] ?? 0,
 				'variation_name'        => $tier['name'],
 				'variation_option_list' => $new,
 			];
@@ -993,18 +1084,7 @@ final class ShopApi {
 				'option_list' => $old,
 			];
 		}
-		$body = [
-			'item_id' => $item_id,
-			'model'   => $list,
-		];
-		try {
-			$this->write( '/api/v2/product/init_tier_variation', $body + [ 'standardise_tier_variation' => $standard ] );
-		} catch ( ApiException $e ) {
-			if ( 'error_param' !== $e->short_code() ) {
-				throw $e;
-			}
-			$this->write( '/api/v2/product/init_tier_variation', $body + [ 'tier_variation' => $simple ] ); // Kiểu cũ, có shop chưa được chuyển sang kiểu mới.
-		}
+		return [ $standard, $simple ];
 	}
 
 	/**

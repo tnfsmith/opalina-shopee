@@ -75,11 +75,14 @@ final class Drafter {
 		}
 		$models = ! empty( $base['has_model'] ) ? $this->ctx->api->model_list( $item_id ) : null;
 		$data   = WooDraft::build( $base, $models, $this->woo_standard( $base, (int) ( $asked['template'] ?? 0 ) ) );
+		$rule   = PriceRule::load( $this->settings );
 		if ( WooDraft::ADD_VARIATIONS !== ( $asked['mode'] ?? '' ) ) {
-			return $data;
+			return WooDraft::price( $data, $rule, $data['categories'] );
 		}
 		$data['mode']       = WooDraft::ADD_VARIATIONS;
 		$data['product_id'] = (int) ( $asked['product_id'] ?? 0 );
+		$sold               = $this->woo->products()[ $data['product_id'] ] ?? null;
+		$data               = WooDraft::price( $data, $rule, $sold['categories'] ?? [], self::own_prices( $sold['units'] ?? [] ) );
 		$wanted             = array_map( 'intval', (array) ( $asked['models'] ?? [] ) );
 		$data['units']      = array_values(
 			array_filter(
@@ -100,6 +103,23 @@ final class Drafter {
 		$data['name'] = $product->get_name();
 		$data['sku']  = $product->get_sku();
 		return $data;
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $units Units of a WooCatalog::products() row.
+	 * @return array<string,array{regular:int,sale:?int}> SKU key => prices in whole units.
+	 */
+	private static function own_prices( array $units ): array {
+		$out = [];
+		foreach ( $units as $unit ) {
+			if ( '' !== $unit['sku'] && $unit['price'] ) {
+				$out[ WooStock::key( $unit['sku'] ) ] = [
+					'regular' => intdiv( $unit['regular'], 100 ),
+					'sale'    => $unit['price'] < $unit['regular'] ? intdiv( $unit['price'], 100 ) : null,
+				];
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -238,7 +258,7 @@ final class Drafter {
 		if ( ! $category ) {
 			throw new SyncException( 'Shopee không gợi ý được ngành hàng cho sản phẩm này. Hãy đăng một sản phẩm cùng loại trong Kênh Người Bán trước, plugin sẽ học theo.' );
 		}
-		$data           = ShopeeDraft::build( $product, $standard, ShopeeStandard::rules( $this->ctx->api, $category, ShopLimits::declared( $this->settings ) ), $this->shopee_settings(), $this->suggested( $product['name'], $category ) );
+		$data           = ShopeeDraft::build( $product, $standard, ShopeeStandard::rules( $this->ctx->api, $category, ShopLimits::declared( $this->settings ) ), $this->shopee_settings( $product['categories'] ), $this->suggested( $product['name'], $category ) );
 		$data['buffer'] = (int) $this->settings->get( 'stock_buffer' );
 		return $data;
 	}
@@ -256,16 +276,29 @@ final class Drafter {
 		if ( ! $product['units'] ) {
 			throw new SyncException( 'Sản phẩm Woo #' . $draft['source_id'] . ' chưa có biến thể nào đang bật.' );
 		}
+		// Phân loại chủ shop đã đánh dấu không bán trên Shopee thì không đưa lên.
+		$sold             = array_values(
+			array_filter(
+				$product['units'],
+				static function ( array $unit ): bool {
+					return empty( $unit['skip'] );
+				}
+			)
+		);
+		$product['units'] = $sold ? $sold : $product['units'];
 		return $product;
 	}
 
 	/**
-	 * @return array{price:string,percent:int,weight:int,size:array<int,int>,buffer:int}
+	 * @param int[] $categories Categories of the website product.
+	 * @return array{price:string,percent:float,chain:int,weight:int,size:array<int,int>,buffer:int}
 	 */
-	private function shopee_settings(): array {
+	private function shopee_settings( array $categories ): array {
+		$rule = PriceRule::load( $this->settings );
 		return [
-			'price'   => (string) $this->settings->get( 'shopee_price' ),
-			'percent' => (int) $this->settings->get( 'shopee_price_percent' ),
+			'price'   => $rule->base(),
+			'percent' => $rule->percent( $categories ),
+			'chain'   => $rule->chain(),
 			'weight'  => (int) $this->settings->get( 'shopee_weight' ),
 			'size'    => [ (int) $this->settings->get( 'shopee_length' ), (int) $this->settings->get( 'shopee_width' ), (int) $this->settings->get( 'shopee_height' ) ],
 			'buffer'  => (int) $this->settings->get( 'stock_buffer' ),

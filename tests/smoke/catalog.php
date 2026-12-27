@@ -90,6 +90,9 @@ final class Opl_Smoke_Catalog {
 	/** @var array<string,string> Field of update_item => error Shopee answers. */
 	public $refuse = [];
 
+	/** @var string Error Shopee answers to update_tier_variation. */
+	public $refuse_tiers = '';
+
 	/** @var array<string,string> Files in the bucket of Cloudflare R2, path => bytes. */
 	public $bucket = [];
 
@@ -189,6 +192,9 @@ final class Opl_Smoke_Catalog {
 				return self::answer( (string) wp_json_encode( [ 'error' => $error, 'message' => 'Item is locked.' ] ), 200 );
 			}
 		}
+		if ( $this->refuse_tiers && '/api/v2/product/update_tier_variation' === $path ) {
+			return self::answer( (string) wp_json_encode( [ 'error' => $this->refuse_tiers, 'message' => 'Item is in promotion.' ] ), 200 );
+		}
 		return self::answer( (string) wp_json_encode( [ 'error' => '', 'response' => $this->shopee( $path, $data ) ] ), 200 );
 	}
 
@@ -277,7 +283,27 @@ final class Opl_Smoke_Catalog {
 			case '/api/v2/product/get_item_extra_info':
 				return [ 'item_list' => [] ];
 			case '/api/v2/product/get_model_list':
-				return [ 'tier_variation' => $this->items[ $item ]['tiers'], 'model' => array_values( $this->items[ $item ]['models'] ) ];
+				return [ 'tier_variation' => $this->items[ $item ]['tiers'], 'model' => array_values( $this->items[ $item ]['models'] ), 'standardise_tier_variation' => $this->items[ $item ]['standard'] ?? [] ];
+			case '/api/v2/product/update_tier_variation':
+				$this->items[ $item ]['standard'] = $data['standardise_tier_variation'];
+				$this->items[ $item ]['tiers']    = [];
+				foreach ( $data['standardise_tier_variation'] as $tier ) {
+					$this->items[ $item ]['tiers'][] = [
+						'name'        => $tier['variation_name'],
+						'option_list' => array_map( static function ( $option ) { return [ 'option' => $option['variation_option_name'] ]; }, $tier['variation_option_list'] ),
+					];
+				}
+				$left = [];
+				foreach ( $data['model_list'] as $row ) {
+					$left[ $row['model_id'] ] = [ 'tier_index' => $row['tier_index'] ] + $this->items[ $item ]['models'][ $row['model_id'] ];
+				}
+				$this->items[ $item ]['models'] = $left; // Phân loại không được gửi thì mất, như Shopee thật.
+				return [];
+			case '/api/v2/product/add_model':
+				foreach ( $data['model_list'] as $i => $row ) {
+					$this->items[ $item ]['models'][ 101 + $i ] = self::model( 101 + $i, $row['tier_index'][0], $row['model_sku'], $row['original_price'], $row['seller_stock'][0]['stock'] );
+				}
+				return [ 'model' => [] ];
 			case '/api/v2/product/get_category':
 				return [
 					'category_list' => [
@@ -913,6 +939,10 @@ opl_smoke_is(
 opl_smoke_is( $prices, array_column( $fake->items[920]['models'], 'price_info' ), 'Giá không đổi' );
 opl_smoke_has( 'value="OPL-SON-1"', opl_smoke_page( $page, [ 'view' => 'link', 'item' => '920', 'product' => $parent ] ), 'Trang hiện SKU vừa ghi' );
 
+/* ---------- Thêm, bớt phân loại của bài đang bán ---------- */
+
+require __DIR__ . '/variations.php';
+
 /* ---------- AI rà soát ---------- */
 
 opl_smoke_post( 'catalog_queue', [ 'one' => 'audit:item:900' ] );
@@ -931,7 +961,16 @@ opl_smoke_ids( opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] 
 /* ---------- Các trang còn lại ---------- */
 
 opl_smoke_post( 'catalog_settings', [ 'catalog_template' => (string) $model, 'shopee_price' => 'regular', 'shopee_price_percent' => '5', 'shopee_weight' => '80', 'shopee_length' => '10', 'shopee_width' => '10', 'shopee_height' => '4' ] );
-opl_smoke_is( [ $model, 'regular', 5, 80 ], [ $plugin->settings()->get( 'catalog_template' ), $plugin->settings()->get( 'shopee_price' ), $plugin->settings()->get( 'shopee_price_percent' ), $plugin->settings()->get( 'shopee_weight' ) ], 'Lưu tiêu chuẩn' );
+opl_smoke_is( [ $model, 'regular', 5.0, 80 ], [ $plugin->settings()->get( 'catalog_template' ), $plugin->settings()->get( 'shopee_price' ), $plugin->settings()->get( 'shopee_price_percent' ), $plugin->settings()->get( 'shopee_weight' ) ], 'Lưu tiêu chuẩn' );
+$rates = [ 'catalog_template' => (string) $model, 'shopee_price' => 'sale', 'shopee_price_percent' => '5', 'percents' => [ $necks => '33,5', $rings => '', 999999 => '50' ], 'shopee_chain_price' => '399.000', 'woo_chain_price' => '266000' ];
+opl_smoke_post( 'catalog_settings', [ 'percents' => [ $necks => 'ba mươi' ] ] + $rates );
+opl_smoke_is( [], $plugin->settings()->get( 'shopee_price_categories' ), 'Mức cộng gõ sai thì không lưu' );
+opl_smoke_post( 'catalog_settings', $rates );
+opl_smoke_is( [ [ $necks => 33.5 ], 399000 ], [ $plugin->settings()->get( 'shopee_price_categories' ), $plugin->settings()->get( 'shopee_chain_price' ) ], 'Lưu mức cộng riêng từng danh mục' );
+$html = opl_smoke_page( $page, [ 'view' => 'standard' ] );
+opl_smoke_has( 'name="percents[' . $necks . ']"', $html, 'Bảng mức cộng có đủ danh mục' );
+opl_smoke_has( 'id="opl-prices"', $html, 'Có bảng giá so với tiêu chuẩn' );
+opl_smoke_post( 'catalog_settings', [ 'percents' => [ $necks => '' ] ] + $rates );
 $html = opl_smoke_page( new SyncPage( $plugin ) );
 opl_smoke_has( 'Cập nhật tất cả ngay', $html, 'Trang Đồng bộ có nút cập nhật tất cả' );
 opl_smoke_has( 'Khớp cả hai sàn', $html, 'Trang Đồng bộ có số liệu hai sàn' );
