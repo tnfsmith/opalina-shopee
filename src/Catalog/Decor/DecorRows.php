@@ -514,7 +514,7 @@ final class DecorRows {
 		$row['members'] = self::members( $row['products'], $of );
 		if ( $row['members'] ) {
 			$row['line'] = GroupSet::line( array_column( $row['members'], 'line' ) );
-			$row['name'] = GroupSet::names( array_column( $row['members'], 'short', 'id' ), DecorPlan::short_name( $row['item']['name'] ) )[0];
+			$row['name'] = GroupSet::names( array_column( $row['members'], 'short', 'id' ), GroupSet::shared( array_column( $row['members'], 'name' ), DecorPlan::short_name( $row['item']['name'] ) ) )[0];
 			foreach ( $row['members'] as $member ) {
 				$row['focus'] += $member['focus'];
 			}
@@ -887,7 +887,8 @@ final class DecorRows {
 			$kind  = $step['kind'];
 			$photo = $step['sources'][0];
 			$words = Frames::SPEC === $kind ? $table : ( in_array( $kind, [ Frames::VIEW, Frames::CLOSE ], true ) ? NineSet::caption( $kind, $roles[ $photo ] ?? '', $main['name'], $row['name'], $photo !== ( $close['photo'] ?? 0 ) ) : [] );
-			$out[] = $this->spec( $style, $kind, $step['sources'], Frames::CLOSE === $kind ? [ $photo => $near[ $photo ] ] : $row['focus'], $row['line'], $row['name'], [], $words );
+			$line  = Frames::CHAIN === $kind ? NineSet::lengths( $options, $sold ) : $row['line'];
+			$out[] = $this->spec( $style, $kind, $step['sources'], Frames::CLOSE === $kind ? [ $photo => $near[ $photo ] ] : $row['focus'], $line, $row['name'], [], $words );
 		}
 		return $out;
 	}
@@ -935,7 +936,8 @@ final class DecorRows {
 		$shown  = array_intersect_key( $row['members'], $photos );
 		$labels = GroupSet::names( array_column( $shown, 'short', 'id' ), '' )[1];
 		$table  = NineSet::table( GroupSet::facts( $facts ), $this->config->lines()[ $row['line'] ] ?? [] );
-		$drop   = array_merge( $table ? [] : [ Frames::SPEC ], array_diff( [ Frames::SIZE, Frames::CHAIN ], NineSet::measures( $row['products'][0]['name'], $options, array_column( $row['item']['units'], 'name' ) ) ) );
+		$sold   = array_column( $row['item']['units'], 'name' );
+		$drop   = array_merge( $table ? [] : [ Frames::SPEC ], array_diff( [ Frames::SIZE, Frames::CHAIN ], NineSet::measures( $row['products'][0]['name'], $options, $sold ) ) );
 		$close  = $this->close( $row, $style, $all );
 		$out    = [];
 		foreach ( GroupSet::arrange( $photos, $roles, array_diff_key( $kinds, array_flip( $drop ) ), $close ? [ $close['photo'] ] : [], $again, $more, $max ) as $step ) {
@@ -952,7 +954,8 @@ final class DecorRows {
 			} elseif ( in_array( $kind, [ Frames::VIEW, Frames::CLOSE ], true ) ) {
 				$words = NineSet::caption( $kind, $roles[ $photo ] ?? '', $member['name'], $member['short'] );
 			}
-			$out[] = $this->spec( $style, $kind, $step['sources'], Frames::CLOSE === $kind && $close ? [ $photo => $close['at'] ] : $row['focus'], $row['line'], $row['name'], [], $words );
+			$line  = Frames::CHAIN === $kind ? NineSet::lengths( $options, $sold ) : $row['line'];
+			$out[] = $this->spec( $style, $kind, $step['sources'], Frames::CLOSE === $kind && $close ? [ $photo => $close['at'] ] : $row['focus'], $line, $row['name'], [], $words );
 		}
 		return $out;
 	}

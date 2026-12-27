@@ -382,6 +382,17 @@ final class NineSet {
 	}
 
 	/**
+	 * Which drawing of Frames::CHAIN tells the truth: a chain that can be ordered has to be in it.
+	 *
+	 * @param string[]      $options What a customer can choose on the website.
+	 * @param string[]|null $sold    What the listing on Shopee sells, null = the picture is for the website.
+	 * @return string One of the drawings of its own, '' = the usual one with 42 and 45 cm.
+	 */
+	public static function lengths( array $options, ?array $sold = null ): string {
+		return preg_match( '/\b50\s*cm/ui', implode( ' | ', $sold ?? $options ) ) ? '50' : '';
+	}
+
+	/**
 	 * The promises with a fourth one.
 	 *
 	 * @param array<int,array{0:string,1:string,2:string}> $line Promises.

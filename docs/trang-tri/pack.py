@@ -42,6 +42,10 @@ for k in ('gift','care'):
         assert all(kinds[f'{k}-{m}'][x]==kinds[k][x] for x in ('texts','icons')); del kinds[f'{k}-{m}']
     b['the'].update(v={'gift':7,'care':5}[k],at=at(2026,12,26,17,10)) # chỉ bản này vẽ lại, bản Moissanite và bạc trơn không phải làm lại
     kinds[k]['for']={'moi':b['moi'],'da':b['the'],'ngoc':b['the'],'pha':b['pha']}
+# Độ dài dây: bán thêm dây 50 cm thì có bản vẽ ba độ dài.
+assert kinds['chain-50']==kinds['chain']; del kinds['chain-50']
+kinds['chain'].update(note='Bài bán thêm dây 50 cm có hình đủ ba độ dài 42, 45 và 50 cm.')
+kinds['chain']['for']={'50':{'file':'chin/chain-50','v':2,'at':at(2026,12,27,14,30)}}
 # Các mẫu để chọn: một bản vẽ, chỗ đặt ảnh và tên theo số món trong tấm.
 kinds['mix'].update(file='chin/mix')
 kinds['mix']['for']={n:{'photos':(kinds.pop(f'mix-{n}') if n!='2' else kinds['mix'])['photos'],'texts':[]} for n in '23456'}

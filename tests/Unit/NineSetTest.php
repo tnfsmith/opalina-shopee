@@ -187,6 +187,19 @@ final class NineSetTest extends TestCase {
 		$this->assertSame( [ 'size' ], NineSet::measures( self::RING, [ 'Size 8', 'Size 9', 'Size 10' ], [ '8', '9' ] ), 'Bảng đo size nhẫn không tùy cách ghi phân loại trên Shopee.' );
 	}
 
+	public function test_a_longer_chain_has_a_drawing_with_three_lengths(): void {
+		$two   = [ 'Mặt dây', 'Combo (Mặt + Dây 42cm)', 'Combo (Mặt + Dây 45cm)' ];
+		$three = array_merge( $two, [ 'Combo (Mặt + Dây 50 cm)' ] );
+		$this->assertSame( [ '', '50', '', '50' ], [ NineSet::lengths( $two ), NineSet::lengths( $three ), NineSet::lengths( $three, $two ), NineSet::lengths( $two, $three ) ], 'Ảnh trên Shopee theo phân loại của bài Shopee.' );
+		$this->assertSame( '', NineSet::lengths( [ 'Size 8', 'Dây 150cm' ] ) );
+
+		$frames = new Frames();
+		$this->assertFileExists( $frames->overlay( 'chin', Frames::CHAIN, '50' ) );
+		$this->assertNotSame( $frames->overlay( 'chin', Frames::CHAIN ), $frames->overlay( 'chin', Frames::CHAIN, '50' ) );
+		$this->assertNotSame( $frames->version( 'chin', Frames::CHAIN ), $frames->version( 'chin', Frames::CHAIN, '50' ), 'Chỉ bài bán dây 50 cm phải đổi lại ảnh.' );
+		$this->assertSame( $frames->kind( 'chin', Frames::CHAIN )['photos'], $frames->kind( 'chin', Frames::CHAIN, '50' )['photos'] );
+	}
+
 	public function test_the_fourth_promise_is_not_said_twice(): void {
 		foreach ( ( new DecorConfig() )->lines() as $id => $line ) {
 			$four = NineSet::promises( $line );

@@ -178,13 +178,17 @@ const CHIN={
   +`<rect x="60" y="${y0}" width="${W}" height="${86+10*rh}" fill="none" stroke="${this.line}" stroke-width="2"/>`
   +photo(p[0],730,204,410,560,null,o)
   +T(740,828,32,'Cách đo tại nhà',{a:'start',f:'Lora',w:600,c:this.ink})+[['Quấn chỉ quanh gốc ngón tay,','đo chiều dài: đó là chu vi.'],['Đo vào cuối ngày, lúc ngón','tay to nhất.'],['Ở giữa hai size thì chọn','size lớn hơn.']].map((t,i)=>{const y=890+i*92;return `<circle cx="757" cy="${y+6}" r="17" fill="none" stroke="${this.gold}" stroke-width="2"/>`+T(757,y+14,21,i+1,{c:'#8a6630'})+t.map((q,n)=>T(792,y+n*33,24,q,{a:'start',w:400,c:this.soft})).join('')}).join(''))},
- /* Cổ và vai vẽ nét, hai độ dài dây */
- chain(p,line,o){const N='#cdb99a';return svg(1200,1200,this.page()+this.head('Độ dài dây','Chọn theo cổ áo và dáng cổ')
-  +`<g fill="none" stroke="${N}" stroke-width="4" stroke-linecap="round"><path d="M238,214C236,300 246,372 222,428C196,486 116,508 62,548"/><path d="M462,214C464,300 454,372 478,428C504,486 584,508 638,548"/><path d="M222,560C262,574 306,590 334,612M478,560C438,574 394,590 366,612" stroke-width="3" opacity=".8"/></g>`
-  +`<path d="M226,418C248,530 300,592 350,592C400,592 452,530 474,418" fill="none" stroke="url(#gold)" stroke-width="6"/><path d="M212,444C236,600 296,690 350,690C404,690 464,600 488,444" fill="none" stroke="url(#gold)" stroke-width="6"/>`
-  +[[592,'42'],[690,'45']].map(([y,n])=>`<circle cx="350" cy="${y+13}" r="11" fill="url(#pearlw)" stroke="#a67c3d"/>`).join('')
-  +`<g stroke="${this.gold}" stroke-width="2"><path d="M392,574L560,640M396,672L560,752" stroke-dasharray="3 7"/></g>`+T(576,652,40,'42 cm',{a:'start',f:'Lora',w:600,c:this.ink})+T(576,766,40,'45 cm',{a:'start',f:'Lora',w:600,c:this.ink})
-  +`<rect x="60" y="846" width="640" height="2" fill="${this.line}"/>`+[['42 cm','Sát cổ, trẻ trung, hợp áo cổ trễ.'],['45 cm','Chạm hõm cổ, dễ phối nhất.']].map(([a,b],i)=>T(60,914+i*118,38,a,{a:'start',f:'Lora',w:600,c:this.ink})+T(60,956+i*118,27,b,{a:'start',w:400,c:this.soft})).join('')
+ /* Cổ và vai vẽ nét. Bán hai độ dài dây thì vẽ hai, bán thêm dây 50 cm (chain-50) thì vẽ ba */
+ chain(p,line,o){const N='#cdb99a',ba=line==='50',D=(d,w=4,e='')=>`<path d="${d}" stroke-width="${w}"${e}/>`,
+   day=ba?[['M226,418C248,516 300,566 350,566C400,566 452,516 474,418',566,'M392,549L560,596',610],['M212,444C234,572 296,650 350,650C404,650 466,572 488,444',650,'M396,632L560,690',704],['M200,462C222,628 292,740 350,740C408,740 478,628 500,462',740,'M400,720L560,784',798]]
+    :[['M226,418C248,530 300,592 350,592C400,592 452,530 474,418',592,'M392,574L560,640',652],['M212,444C236,600 296,690 350,690C404,690 464,600 488,444',690,'M396,672L560,752',766]],
+   loi=[['42 cm','Sát cổ, trẻ trung, hợp áo cổ trễ.'],['45 cm','Chạm hõm cổ, dễ phối nhất.'],['50 cm','Buông dưới xương quai xanh, hợp áo kín cổ.']].slice(0,day.length),y0=ba?904:914,b=ba?102:118;
+  return svg(1200,1200,this.page()+this.head('Độ dài dây','Chọn theo cổ áo và dáng cổ')
+  +`<g fill="none" stroke="${N}" stroke-linecap="round">`+D('M238,214C236,300 246,372 222,428C196,486 116,508 62,548')+D('M462,214C464,300 454,372 478,428C504,486 584,508 638,548')+D('M222,560C262,574 306,590 334,612M478,560C438,574 394,590 366,612',3,' opacity=".8"')+'</g>'
+  +day.map(([d])=>`<path d="${d}" fill="none" stroke="url(#gold)" stroke-width="6"/>`).join('')
+  +day.map(([,y])=>`<circle cx="350" cy="${y+13}" r="11" fill="url(#pearlw)" stroke="#a67c3d"/>`).join('')
+  +`<g stroke="${this.gold}" stroke-width="2"><path d="${day.map(x=>x[2]).join('')}" stroke-dasharray="3 7"/></g>`+day.map((x,i)=>T(576,x[3],40,loi[i][0],{a:'start',f:'Lora',w:600,c:this.ink})).join('')
+  +`<rect x="60" y="846" width="640" height="2" fill="${this.line}"/>`+loi.map(([a,t],i)=>T(60,y0+i*b,ba?36:38,a,{a:'start',f:'Lora',w:600,c:this.ink})+T(60,y0+(ba?39:42)+i*b,ba?26:27,t,{a:'start',w:400,c:this.soft})).join('')
   +photo(p[0],740,204,400,936,null,o))},
  /* Hộp thật đang mở, bật ra khỏi khung vòm viền vàng: nắp nằm trong khung, thân hộp trùm qua mép dưới. Là một tấm trong suốt, cảnh 3D (qua3d/) dựng nó như một món đồ. */
  vom(){const A='M436,1006V560A370,370 0 0 1 1176,560V1006A24,24 0 0 1 1152,1030H460A24,24 0 0 1 436,1006Z';
@@ -216,5 +220,5 @@ CHIN.close=CHIN.view;
 CHIN.shop=TRANG.shop;CHIN.wide=TRANG.wide;
 const STYLES={vong:VONG,lua:LUA,dem:DEM,xuan:XUAN,trang:TRANG,chin:CHIN};
 
-/* Bản xuất cho plugin (gift-moi, gift-the, gift-pha, care-moi, care-the, care-pha là bản riêng theo dòng hàng; mix-3 là chỗ đặt ảnh khi có ba món): SVG của khung và chỗ đặt ảnh, chữ, biểu tượng */
-function frame(style,kind,fill){MODE=fill;SLOT={photos:[],texts:[],icons:[],keyed:1};const [k,b]=kind.split('-'),s=STYLES[style],svg=s[k](['RG-MSW-7','RG-MSW-7','RG-MSW-7'],kind in s&&k!=='mix'?(k==='gift'||k==='care'?'chung':'moi'):k==='mix'?+(b||2):{moi:'moi',the:'da',pha:'pha'}[b],{name:'x'});const out={svg,slot:SLOT};delete out.slot.keyed;MODE=null;SLOT=null;return out}
+/* Bản xuất cho plugin (gift-moi, gift-the, gift-pha, care-moi, care-the, care-pha là bản riêng theo dòng hàng; chain-50 là bản có thêm dây 50 cm; mix-3 là chỗ đặt ảnh khi có ba món): SVG của khung và chỗ đặt ảnh, chữ, biểu tượng */
+function frame(style,kind,fill){MODE=fill;SLOT={photos:[],texts:[],icons:[],keyed:1};const [k,b]=kind.split('-'),s=STYLES[style],svg=s[k](['RG-MSW-7','RG-MSW-7','RG-MSW-7'],kind in s&&k!=='mix'?(k==='gift'||k==='care'?'chung':'moi'):k==='mix'?+(b||2):{moi:'moi',the:'da',pha:'pha'}[b]||b,{name:'x'});const out={svg,slot:SLOT};delete out.slot.keyed;MODE=null;SLOT=null;return out}

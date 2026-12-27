@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.44.1] – chờ phát hành
+
+### Fixed
+
+- **Tấm "Độ dài dây" có đủ 50 cm.** Bài bán thêm dây 50 cm trước đây chỉ có hình dây 42 và 45 cm. Nay hình vẽ đủ ba độ dài, kèm lời gợi ý cho từng cỡ. Bài chỉ bán 42 và 45 cm giữ nguyên ảnh cũ, không phải đổi lại.
+- **Tên ngắn gọn trên ảnh của bài bán nhiều loại đá.** Khi các món chỉ giống nhau chữ "Mặt Dây", ảnh dùng loại hàng và chất liệu chung ("Mặt Dây Bạc S925 Xi Bạch Kim"), không còn chép cả tên dài của bài Shopee.
+
 ## [0.44.0] – beta
 
 ### Fixed

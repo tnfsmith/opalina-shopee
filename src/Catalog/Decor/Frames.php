@@ -193,7 +193,7 @@ final class Frames {
 
 	/**
 	 * @param string $line One of DecorConfig::LINES: some pictures are drawn differently for each, such as with a certificate.
-	 *                     For MIX the number of products in it, see drawing().
+	 *                     For MIX the number of products in it, see drawing(); for CHAIN NineSet::lengths().
 	 * @return array{w:int,h:int,photos:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,icons:array<int,array<string,mixed>>,at?:int,note?:string}|null
 	 *         at = when it was drawn again, note = what is different since, for the owner.
 	 */
