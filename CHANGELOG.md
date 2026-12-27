@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.45.1] – chờ phát hành
+## [0.45.1] – beta
 
 Sửa trang **Thêm, bớt phân loại** (nút ở **Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn**) sau lần chạy đầu trên gian hàng thật.
 
