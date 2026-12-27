@@ -21,6 +21,7 @@ Bản này là kết quả một lượt rà soát cả plugin: 104 trang quản
 - **Trang trí → Kho ảnh R2** ghi rõ trong kho có bao nhiêu ảnh đang dùng, bao nhiêu ảnh bìa, bao nhiêu ảnh của cách ghép trước.
 - **Quảng cáo → tab Thiết lập → Quyền của app:** lần kiểm tra cũ hơn một ngày chỉ còn kết quả quyền, không hiện lại số tiền và số đơn của hôm đó.
 - **Quảng cáo → tab Giá vốn:** ô dây để trống mà đang mượn giá của dây khác thì ghi rõ "đang tính theo" dây nào.
+- **Trang trí → Kho mẫu** đếm cả sản phẩm website đang dùng mẫu, trước đây chỉ đếm bài Shopee.
 - Bản đổi ảnh chỉ trên website ghi là "Trang trí ảnh, riêng website", để khỏi trông như hai dòng trùng nhau.
 
 ## [0.43.0] – beta

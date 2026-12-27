@@ -1044,7 +1044,9 @@ opl_smoke_is( [ true, $late ], [ $late > 1, StyleWatch::open() ], 'Mở trang l�
 foreach ( [ 'Cập nhật mẫu (' . $late . ')', 'Mẫu vừa đổi gì', 'phiếu kiểm định DOJILAB theo yêu cầu', 'Mẫu được vẽ lại', 'name="one" value="' . $ring9 . '"', 'name="one" value="2004"' ] as $text ) {
 	opl_smoke_has( $text, $html, 'Trang Cập nhật mẫu có: ' . $text );
 }
-opl_smoke_has( 'đăng ảnh theo bản vẽ cũ của mẫu này', opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'library' ] ), 'Kho mẫu nói còn bao nhiêu bài dùng bản vẽ cũ' );
+$html = opl_smoke_page( $page, [ 'view' => 'decor', 'part' => 'library' ] );
+opl_smoke_has( 'đăng ảnh theo bản vẽ cũ của mẫu này', $html, 'Kho mẫu nói còn bao nhiêu bài dùng bản vẽ cũ' );
+opl_smoke_is( true, preg_match( '~\d+ bài Shopee, [1-9]\d* sản phẩm website đang dùng~', $html ) > 0, 'Kho mẫu đếm cả sản phẩm website đang dùng mẫu' );
 opl_smoke_has( 'Bản vẽ của mẫu', opl_smoke_page( $page, [ 'view' => 'standard' ] ), 'Kiểm tra cấu hình có dòng bản vẽ của mẫu' );
 foreach ( [ 'shopee', 'woo', 'look' ] as $show ) {
 	opl_smoke_has( 'Xem trước rồi cập nhật', opl_smoke_page( $page, $renew + [ 'show' => $show, 's' => 'deco-' ] ), 'Lọc bài cũ theo ' . $show );
