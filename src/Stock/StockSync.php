@@ -14,6 +14,7 @@
 namespace Opalina\ShopeeSync\Stock;
 
 use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Api\ShopApi;
 use Opalina\ShopeeSync\Mapper\ItemMapper;
 use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -374,7 +375,7 @@ final class StockSync {
 			}
 			return;
 		}
-		$live   = $this->live_stock( $item_id, $base );
+		$live   = self::live_stock( $this->ctx->api, $item_id, $base );
 		$buffer = (int) $this->settings->get( 'stock_buffer' );
 		$writes = [];
 		foreach ( $rows as $row ) {
@@ -456,13 +457,14 @@ final class StockSync {
 	/**
 	 * @param array<string,mixed> $base Live base info.
 	 * @return array<int,array{seller:?int,shopee:int,reserved:int,available:?int,locations:array<int,string>}> model_id => stock
+	 * @throws ApiException On API errors.
 	 */
-	private function live_stock( int $item_id, array $base ): array {
+	public static function live_stock( ShopApi $api, int $item_id, array $base ): array {
 		if ( empty( $base['has_model'] ) ) {
 			return [ 0 => ItemMapper::live_stock( $base ) ];
 		}
 		$out    = [];
-		$models = $this->ctx->api->model_list( $item_id )['model'] ?? [];
+		$models = $api->model_list( $item_id )['model'] ?? [];
 		foreach ( is_array( $models ) ? $models : [] as $model ) {
 			if ( is_array( $model ) && (int) ( $model['model_id'] ?? 0 ) > 0 ) {
 				$out[ (int) $model['model_id'] ] = ItemMapper::live_stock( $model );

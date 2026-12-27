@@ -799,6 +799,43 @@ final class ContentSync {
 	}
 
 	/**
+	 * What a finished draft did, for the lists. "Xong" alone hides that a run wrote one platform and not the other.
+	 *
+	 * @param array<string,mixed> $data Draft data.
+	 * @return array{undone:bool,wrote:string[],shopee:bool} wrote: PARTS of the last write; shopee: its pictures there were
+	 *                                                      changed by this or an earlier write.
+	 */
+	public static function told( array $data ): array {
+		$wrote = self::last_write( $data )['done'] ?? [];
+		$there = isset( $data['before']['shopee_images'] ); // Giữ mãi, còn history chỉ giữ vài lần gần nhất.
+		foreach ( (array) ( $data['history'] ?? [] ) as $entry ) {
+			$there = $there || in_array( 'shopee_images', (array) ( $entry['done'] ?? [] ), true );
+		}
+		return [
+			'undone' => self::undone( $data ),
+			'wrote'  => array_values( (array) $wrote ),
+			'shopee' => $there,
+		];
+	}
+
+	/**
+	 * "Shopee: ảnh, mô tả; website: ảnh".
+	 *
+	 * @param string[] $parts Keys of PARTS.
+	 */
+	public static function sides_of( array $parts ): string {
+		$out = [];
+		foreach ( array_intersect_key( self::PARTS, array_flip( $parts ) ) as $label ) {
+			[ $what, $where ] = explode( ' trên ', $label );
+			$out[ $where ][]  = mb_strtolower( $what );
+		}
+		foreach ( $out as $where => $list ) {
+			$out[ $where ] = $where . ': ' . implode( ', ', $list );
+		}
+		return implode( '; ', $out );
+	}
+
+	/**
 	 * What each side has now and will not have any more.
 	 *
 	 * @param array<string,mixed> $data  Draft data.

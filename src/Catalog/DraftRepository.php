@@ -179,12 +179,12 @@ final class DraftRepository {
 	}
 
 	/**
-	 * all() leaves out the data, but a finished comparison that was put back should not look like one that was written.
+	 * all() leaves out the data, but the lists have to say what a finished write did: which platform, put back or not.
 	 *
 	 * @param array<int|string,array<string,mixed>> $drafts Rows of all(), only those that are shown.
-	 * @return array<int|string,array<string,mixed>> The same with undone.
+	 * @return array<int|string,array<string,mixed>> The same with told (ContentSync::told()).
 	 */
-	public function with_undone( array $drafts ): array {
+	public function with_told( array $drafts ): array {
 		global $wpdb;
 		$ids = [];
 		foreach ( $drafts as $draft ) {
@@ -195,14 +195,14 @@ final class DraftRepository {
 		if ( ! $ids ) {
 			return $drafts;
 		}
-		$undone = [];
-		$table  = Tables::name( 'catalog_drafts' );
-		$marks  = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$told  = [];
+		$table = Tables::name( 'catalog_drafts' );
+		$marks = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, data FROM {$table} WHERE id IN ({$marks})", $ids ), ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$undone[ (int) $row['id'] ] = ContentSync::undone( self::json( $row['data'] ) );
+			$told[ (int) $row['id'] ] = ContentSync::told( self::json( $row['data'] ) );
 		}
 		foreach ( $drafts as $key => $draft ) {
-			$drafts[ $key ]['undone'] = $undone[ (int) $draft['id'] ] ?? false;
+			$drafts[ $key ]['told'] = $told[ (int) $draft['id'] ] ?? ContentSync::told( [] );
 		}
 		return $drafts;
 	}
