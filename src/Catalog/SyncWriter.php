@@ -40,6 +40,9 @@ final class SyncWriter {
 	/** @var DraftRepository */
 	private $drafts;
 
+	/** @var string Shape of the pictures the listing shows now, one of Picture::RATIOS. */
+	private $shape = Picture::SQUARE;
+
 	/** @var callable fn( int attachment_id, string ratio ): array{0:string,1:string,2:string}. */
 	private $picture;
 
@@ -83,6 +86,7 @@ final class SyncWriter {
 		];
 
 		[ $base, $shopee, $woo ] = $this->live();
+		$this->shape             = $shopee['ratio'];
 		if ( ! $this->progress['kept'] ) {
 			$this->keep( $base, $shopee, $woo );
 		}
@@ -218,6 +222,9 @@ final class SyncWriter {
 			] as $part => $made ) {
 				if ( isset( $this->data['want'][ $part ] ) && ( ! $made || empty( $this->data['before'][ $part ] ) ) ) {
 					$this->data['before'][ $part ] = $old[ $part ];
+					if ( 'shopee_images' === $part ) {
+						$this->data['before']['ratio'] = $shopee['ratio'];
+					}
 				}
 			}
 		}
@@ -375,7 +382,7 @@ final class SyncWriter {
 		$ids                      = array_values( array_unique( $ids ) );
 		$this->progress['images'] = $ids;
 		$this->sending( 'shopee_images' );
-		$this->ctx->api->set_pictures( (int) $this->draft['source_id'], $ids, $ratio );
+		$this->ctx->api->set_pictures( (int) $this->draft['source_id'], $ids, $ratio, $ratio !== $this->shape );
 		return null;
 	}
 

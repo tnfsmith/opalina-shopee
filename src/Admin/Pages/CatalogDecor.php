@@ -19,6 +19,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Decor\GroupSet;
 use Opalina\ShopeeSync\Catalog\Decor\NineSet;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoNeeds;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
@@ -646,7 +647,7 @@ final class CatalogDecor {
 		$lines = [];
 		$now   = array_filter( array_unique( array_intersect_key( $row['using'], 'both' === $choice['to'] ? $row['using'] : [ $choice['to'] => 1 ] ) ) );
 		if ( 'skip' === $row['kind'] ) {
-			$why     = DecorRows::why_not( $row, $choice['to'] );
+			$why     = DecorRows::why_not( $row, $choice['to'], $this->decor->frames->nine( $choice['style'] ) );
 			$lines[] = [ 'Phải xem riêng', 'warn', '' !== $why ? $why : self::ONLY_SHOPEE ];
 		} elseif ( 'done' === $row['kind'] ) {
 			$lines[] = [ 'Đã đúng mẫu này', 'ok', '' ];
@@ -667,6 +668,9 @@ final class CatalogDecor {
 		if ( $row['tiny'] ) {
 			$lines[] = [ $row['tiny'] . ' ảnh quá nhỏ', 'muted', 'không dùng để trang trí' ];
 		}
+		if ( count( $row['members'] ) > 1 && 'woo' !== $choice['to'] ) {
+			$lines[] = [ 'Bán ' . count( $row['members'] ) . ' sản phẩm website', 'info', implode( ', ', GroupSet::names( array_column( $row['members'], 'short', 'id' ), '' )[1] ) ];
+		}
 		if ( $row['twins'] ) {
 			$lines[] = [ count( $row['twins'] ) . ' ảnh trùng', 'muted', 'một tấm tải lên nhiều lần, chỉ dùng một lần' ];
 		}
@@ -674,7 +678,7 @@ final class CatalogDecor {
 			$lines[] = [ $this->decor->frames->cuts( $choice['style'] ) ? 'Chưa có ảnh tách nền' : 'Chưa có ảnh nền trắng', 'muted', 'ảnh đại diện vẫn thấy cảnh chụp' ];
 		}
 		if ( DecorPlan::mixed_up( $row['chosen']['line'], $row['auto'] ) ) {
-			$lines[] = [ 'Xem lại cam kết', 'bad', 'tên là ' . DecorConfig::LINES[ $row['auto'] ][0] . ' mà đang chọn cam kết của ' . DecorConfig::LINES[ $row['line'] ][0] . ', nên giấy kiểm định trong ảnh sẽ sai' ];
+			$lines[] = [ 'Xem lại cam kết', 'bad', 'tên là ' . DecorConfig::LINES[ $row['auto'] ][0] . ' mà đang chọn cam kết của ' . DecorConfig::LINES[ $row['chosen']['line'] ][0] . ', nên giấy kiểm định trong ảnh sẽ sai' ];
 		}
 		if ( DecorPlan::NO_LINE === $row['line'] && Frames::PLAIN !== $choice['style'] ) {
 			$lines[] = [ 'Không viết cam kết', 'muted', 'tên và bài không nói rõ chất liệu' ];
@@ -750,7 +754,9 @@ final class CatalogDecor {
 			echo '<p class="description">Mẫu này lấy ảnh nền trắng đầu tiên làm ảnh đại diện, dù ảnh đó đứng sau trong danh sách.</p>';
 		}
 		$nine = $this->decor->frames->nine( $choice['style'] );
-		if ( $nine ) {
+		if ( $nine && $row['members'] ) {
+			echo '<p class="description">Bài này bán ' . count( $row['members'] ) . ' sản phẩm website. Bộ ảnh lấy ảnh của từng sản phẩm, có một tấm bày mọi mẫu kèm tên để khách chọn. Tên trên ảnh là phần chung của các tên, giấy kiểm định ghi theo từng loại đá.</p>';
+		} elseif ( $nine ) {
 			$this->nine( $row, $choice['style'] );
 		}
 		echo '</div>';
@@ -923,11 +929,11 @@ final class CatalogDecor {
 		};
 		echo '<div class="opl-card"><h2>Chữ trên ảnh</h2><table class="form-table"><tbody>';
 		echo '<tr><th scope="row"><label for="opl-line">Cam kết</label></th><td><select id="opl-line" name="line" class="opl-wide"><option value="">' . esc_html( 'Tự chọn theo tên (' . $said( $row['auto'] ) . ')' ) . '</option>';
-		foreach ( array_merge( array_keys( $lines ), [ DecorPlan::NO_LINE ] ) as $line ) {
+		foreach ( array_merge( array_diff( array_keys( $lines ), [ DecorConfig::MIXED ] ), [ DecorPlan::NO_LINE ] ) as $line ) {
 			echo '<option value="' . esc_attr( $line ) . '"' . selected( $row['chosen']['line'], $line, false ) . '>' . esc_html( $said( $line ) ) . '</option>';
 		}
 		echo '</select><p class="description">Sửa lời cam kết dùng chung ở <a href="' . esc_url( self::url( [ 'part' => 'library' ] ) ) . '#opl-lines">Kho mẫu</a>. Chỉ chọn cam kết đúng với món hàng này.</p></td></tr>';
-		echo '<tr><th scope="row"><label for="opl-short">Tên ngắn trên ảnh</label></th><td><input type="text" class="large-text" id="opl-short" name="name" maxlength="' . (int) DecorConfig::MAX_NAME . '" value="' . esc_attr( $row['chosen']['name'] ) . '" placeholder="' . esc_attr( DecorPlan::short_name( $main['name'] ) ) . '"><p class="description">Để trống thì lấy phần đầu của tên trên website.</p></td></tr></tbody></table></div>';
+		echo '<tr><th scope="row"><label for="opl-short">Tên ngắn trên ảnh</label></th><td><input type="text" class="large-text" id="opl-short" name="name" maxlength="' . (int) DecorConfig::MAX_NAME . '" value="' . esc_attr( $row['chosen']['name'] ) . '" placeholder="' . esc_attr( DecorPlan::short_name( $main['name'] ) ) . '"><p class="description">' . ( $row['members'] ? 'Hai ô này là của riêng sản phẩm chính. Ảnh của cả bài Shopee ghi "' . esc_html( $row['name'] ) . '".' : 'Để trống thì lấy phần đầu của tên trên website.' ) . '</p></td></tr></tbody></table></div>';
 	}
 
 	/**
@@ -948,7 +954,7 @@ final class CatalogDecor {
 		$there  = self::used( $site, 'woo' );
 		$sample = null;
 		foreach ( $rows as $row ) {
-			if ( count( $row['use'] ) >= 3 && '' === $row['skip'] && DecorPlan::NO_LINE !== $row['line'] ) {
+			if ( count( $row['use'] ) >= 3 && '' === $row['skip'] && ! $row['members'] && DecorPlan::NO_LINE !== $row['line'] ) {
 				$sample = $row;
 				break;
 			}

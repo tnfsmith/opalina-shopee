@@ -49,7 +49,7 @@ final class Matcher {
 	 * @param array<int,array<string,mixed>> $products WooCatalog::products().
 	 * @return array<int,array<string,mixed>> Rows: group (self::GROUPS), item (?Shopee item), product (?Woo product),
 	 *         products (ids of every Woo product sharing this item, the one above first), others (how many more of them), missing_woo (Shopee units Woo does not have),
-	 *         addable (those of them that could become Woo variations as they are),
+	 *         addable (those of them that could become Woo variations as they are, each with product = the one it belongs to),
 	 *         missing_shopee (Woo units Shopee does not have), guess (?array{id:int,name:string,score:float}: the product
 	 *         on the other side that looks the same), issues (array of array{level:string,text:string}).
 	 */
@@ -93,6 +93,12 @@ final class Matcher {
 				$issues[] = self::issue( self::BAD, 'SKU ' . $sku . ' là SKU chung của sản phẩm Woo, chưa chỉ rõ phân loại nào (' . $times . ' phân loại Shopee).' );
 			}
 			arsort( $counts );
+			// Bài mang SKU của sản phẩm nào thì sản phẩm đó là chính, dù các món khác có nhiều phân loại hơn.
+			$key  = WooStock::key( $item['sku'] );
+			$self = '' === $key ? 0 : ( $parents[ $key ] ?? $woo[ $key ][0][0] ?? 0 );
+			if ( isset( $counts[ $self ] ) ) {
+				$counts = [ $self => $counts[ $self ] ] + $counts;
+			}
 			$product_id = (int) key( $counts );
 			$product    = $products[ $product_id ] ?? null;
 			if ( $product && Text::sizes_differ( $item['name'], $product['name'] ) ) {
@@ -105,7 +111,7 @@ final class Matcher {
 				'products'       => array_map( 'intval', array_keys( $counts ) ),
 				'others'         => max( 0, count( $counts ) - 1 ),
 				'missing_woo'    => $missing,
-				'addable'        => $product ? self::addable( $missing, $item, $parents ) : [],
+				'addable'        => $product ? self::addable( $missing, $item, $parents, array_intersect_key( $products, $counts ) ) : [],
 				'missing_shopee' => [],
 				'guess'          => null,
 				'issues'         => array_values( array_column( $issues, null, 'text' ) ),
@@ -167,23 +173,58 @@ final class Matcher {
 	}
 
 	/**
-	 * Missing units with a SKU that is only theirs. The others first need their SKUs repaired.
+	 * Missing units with a SKU that is only theirs, and that are another way to buy one of the linked products. The others
+	 * first need their SKUs repaired, or are a product of their own: a Garnet pendant is no variation of the Moissanite one.
 	 *
 	 * @param array<int,array<string,mixed>> $missing Shopee units Woo does not have.
 	 * @param array<string,mixed>            $item    Their item.
 	 * @param array<string,int>              $parents SKU key of variable Woo products.
-	 * @return array<int,array<string,mixed>>
+	 * @param array<int,array<string,mixed>> $linked  Woo products of this item.
+	 * @return array<int,array<string,mixed>> With product.
 	 */
-	private static function addable( array $missing, array $item, array $parents ): array {
+	private static function addable( array $missing, array $item, array $parents, array $linked ): array {
 		$times = array_count_values( array_map( [ WooStock::class, 'key' ], array_column( $item['units'], 'sku' ) ) );
 		$out   = [];
 		foreach ( $missing as $unit ) {
 			$key = WooStock::key( $unit['own_sku'] );
 			if ( '' !== $key && 1 === $times[ $key ] && ! isset( $parents[ $key ] ) ) {
-				$out[] = $unit;
+				$home = self::home( $unit, $linked );
+				if ( $home ) {
+					$out[] = $unit + [ 'product' => $home ];
+				}
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Which of the linked products a new unit belongs to: the one whose SKUs begin the same, OPL-PC-MSG-6-C50 with
+	 * OPL-PC-MSG-6, unless the names speak of different stones.
+	 *
+	 * @param array<string,mixed>            $unit   Shopee unit.
+	 * @param array<int,array<string,mixed>> $linked Woo products.
+	 * @return int 0 = none of them for certain.
+	 */
+	private static function home( array $unit, array $linked ): int {
+		$best = 0;
+		$most = -1;
+		$own  = explode( '-', WooStock::key( $unit['own_sku'] ) );
+		foreach ( $linked as $id => $product ) {
+			if ( Kinds::apart( $unit['name'], $product['name'] ) ) {
+				continue;
+			}
+			$same = 0;
+			foreach ( array_merge( [ $product['sku'] ], array_column( $product['units'], 'sku' ) ) as $sku ) {
+				$same = max( $same, count( array_intersect_assoc( $own, explode( '-', WooStock::key( $sku ) ) ) ) );
+			}
+			if ( $same === $most ) {
+				$best = 0;
+			} elseif ( $same > $most ) {
+				$best = (int) $id;
+				$most = $same;
+			}
+		}
+		return $best;
 	}
 
 	/**

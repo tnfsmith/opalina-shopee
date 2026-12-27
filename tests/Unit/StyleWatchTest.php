@@ -82,11 +82,22 @@ final class StyleWatchTest extends TestCase {
 	public function test_a_doubt_about_the_listing_does_not_hold_back_the_website(): void {
 		$row = [
 			'skip' => 'hai bên không chung ảnh nào, có thể SKU ghép nhầm',
+			'only' => '',
 			'held' => '',
 		];
-		$this->assertSame( '', DecorRows::why_not( $row, 'woo' ) );
-		$this->assertSame( $row['skip'], DecorRows::why_not( $row, 'shopee' ) );
-		$this->assertSame( $row['skip'], DecorRows::why_not( $row, 'both' ) );
+		$this->assertSame( '', DecorRows::why_not( $row, 'woo', false ) );
+		$this->assertSame( $row['skip'], DecorRows::why_not( $row, 'shopee', true ) );
+		$this->assertSame( $row['skip'], DecorRows::why_not( $row, 'both', false ) );
+	}
+
+	/** Bài bán nhiều sản phẩm hoặc dùng ảnh dọc: khung bọc từng ảnh thì phải xem riêng, còn Bộ 9 Ảnh làm mới cả bộ nên đổi được. */
+	public function test_the_set_of_nine_fits_listings_other_styles_do_not(): void {
+		$row = [
+			'skip' => '',
+			'only' => 'một bài Shopee bán 2 sản phẩm website',
+			'held' => '',
+		];
+		$this->assertSame( [ '', $row['only'], '' ], [ DecorRows::why_not( $row, 'shopee', true ), DecorRows::why_not( $row, 'shopee', false ), DecorRows::why_not( $row, 'woo', false ) ] );
 	}
 
 	public function test_the_health_page_tells_about_the_style(): void {

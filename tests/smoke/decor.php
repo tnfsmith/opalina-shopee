@@ -1339,7 +1339,7 @@ $wrong = opl_smoke_pair( $fake, 2052, 'Nhẫn Bạc Nghi Ghép Nhầm', 'Nhẫn 
 ( new ProductSync( $plugin->context() ) )->process( [ 2052 ] );
 do_action( Scheduler::H_CATALOG );
 $held = static function () use ( $plugin ): string {
-	return DecorRows::why_not( ( new DecorRows( 1, $plugin->settings() ) )->one( 2052 ), 'shopee' );
+	return DecorRows::why_not( ( new DecorRows( 1, $plugin->settings() ) )->one( 2052 ), 'shopee', false );
 };
 $two = [ 'style' => 'vong', 'trio' => '1', 'frames' => '1', 'show' => '', 's' => 'DECO-2052' ];
 opl_smoke_has( 'có thể SKU ghép nhầm', $held(), 'Hai bên không chung ảnh nào thì phải xem riêng' );

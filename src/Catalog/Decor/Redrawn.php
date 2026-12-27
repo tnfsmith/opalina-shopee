@@ -66,7 +66,7 @@ final class Redrawn {
 			'style'    => $style,
 			'choice'   => $choice,
 			'want'     => $want,
-			'look'     => 'skip' === $kind ? DecorRows::why_not( $row, $side ) : '',
+			'look'     => 'skip' === $kind ? DecorRows::why_not( $row, $side, $decor->frames->nine( $style ) ) : '',
 			'pictures' => $pictures,
 		] : null;
 	}
@@ -87,7 +87,7 @@ final class Redrawn {
 			foreach ( $news as $i => $spec ) {
 				foreach ( isset( $out[ $i ] ) ? [] : $left as $id => $made ) {
 					if ( $made['kind'] === $spec['kind'] && $made['style'] === $spec['style'] && ( ! $exact || $made['sources'] === $spec['sources'] ) ) {
-						$frame     = (array) $frames->kind( $spec['style'], $spec['kind'], $line );
+						$frame     = (array) $frames->kind( $spec['style'], $spec['kind'], $spec['for'] ?? $line );
 						$drawn     = (int) ( $frame['at'] ?? 0 ) > (int) ( $made['at'] ?? 0 );
 						$out[ $i ] = [
 							'kind'   => $spec['kind'],

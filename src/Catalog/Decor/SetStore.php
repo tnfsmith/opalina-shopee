@@ -28,6 +28,7 @@ final class SetStore {
 		Frames::CLOSE  => 'can-canh',
 		Frames::PAIR   => 'hai-goc',
 		Frames::ANGLES => 'nhieu-goc',
+		Frames::MIX    => 'cac-mau',
 		Frames::SPEC   => 'thong-so',
 		Frames::SIZE   => 'bang-size',
 		Frames::CHAIN  => 'do-dai-day',
