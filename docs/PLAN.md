@@ -216,7 +216,14 @@ Chủ shop yêu cầu kiểm tra toàn diện, còn lỗi thì sửa và phát h
 - Mọi nút ghi đều kiểm tra quyền và mã chống giả mạo; API cho bot và agent đều đòi khóa; webhook đòi chữ ký.
 - Đọc lại mã: báo cáo, quảng cáo, trang trí, kho R2, Canva, ghi lên Shopee, tự cập nhật.
 
-**Đã sửa:** xem `CHANGELOG.md`, mục 0.43.1.
+**Đã sửa:** xem `CHANGELOG.md`, mục 0.43.1. Gộp PR #77, phát hành và cập nhật website ngày 2026-12-27.
+
+**Kiểm tra sau khi cập nhật website**
+
+- Tồn Woo ở trang Sản phẩm bằng trang Tồn kho ở cả 117 SKU. Còn bốn SKU dây trơn (`OPL-CH-MX-42`, `-45`, `OPL-CH-CB-42`, `-45`) ghi "Không quản lý" vì trên website chưa nhập số tồn.
+- Kho R2: 2.346 ảnh đang dùng, 493 ảnh của cách ghép trước. Kho mẫu: Bộ 9 Ảnh có 22 bài Shopee và 38 sản phẩm website.
+- Quảng cáo: bài 45763616738 ghi đúng là Shopee đang duyệt. Từng tháng, Quyền của app, Giá vốn hiện đúng như mô tả trong CHANGELOG.
+- Mở lại các trang của plugin trên bản mới, không trang nào có lỗi PHP.
 
 **Thấy nhưng để nguyên**
 
