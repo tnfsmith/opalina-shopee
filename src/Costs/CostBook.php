@@ -149,7 +149,7 @@ final class CostBook {
 	 * pieces that only Shopee sells.
 	 *
 	 * @param array<string,array{name:string}> $sold Part key => a product that needs it, ShopEconomics::empty_cells().
-	 * @return array<string,array{percent:string,rows:array<string,string>,stones:array<string,string>,cells:array<string,array<string,array{key:string,value:string,price:int}>>}>
+	 * @return array<string,array{percent:string,rows:array<string,string>,stones:array<string,string>,cells:array<string,array<string,array{key:string,value:string,price:int,like:string}>>}>
 	 *         Group => frame; cells by row and stone.
 	 */
 	public function frames( array $sold = [] ): array {
@@ -171,6 +171,7 @@ final class CostBook {
 				'key'   => $key,
 				'value' => $this->saved['parts'][ $key ] ?? '',
 				'price' => $this->prices[ $key ] ?? 0,
+				'like'  => $this->like( $key ),
 			];
 
 			$out[ $group ]['rows'][ $row ]            = $listed ? ( $names[ $key ] ?? $design ) : CostParts::row_name( $key );
@@ -279,6 +280,16 @@ final class CostBook {
 			arsort( $out );
 		}
 		return array_merge( [ $key ], array_map( 'strval', array_keys( $out ) ) );
+	}
+
+	/** The piece whose cost stands in for an empty cell: "Dây bán kèm mặt 45cm"; '' = none. */
+	private function like( string $key ): string {
+		foreach ( $this->alike( $key ) as $same ) {
+			if ( '' !== ( $this->saved['parts'][ $same ] ?? '' ) ) {
+				return $same === $key ? '' : $this->parts->name( $same );
+			}
+		}
+		return '';
 	}
 
 	/**

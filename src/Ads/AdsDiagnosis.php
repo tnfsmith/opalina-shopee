@@ -1051,7 +1051,7 @@ final class AdsDiagnosis {
 	 */
 	private static function never( array $product, float $bar, float $high ): array {
 		if ( false === ( $product['on_sale'] ?? true ) ) {
-			return [ 'Không còn đăng bán.' ];
+			return [ AdsFit::off_sale( $product ) . '.' ];
 		}
 		if ( isset( $product['stock'] ) && $product['stock'] < 1 ) {
 			return [ 'Hết hàng.' ];

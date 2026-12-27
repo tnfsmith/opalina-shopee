@@ -182,7 +182,7 @@ final class CatalogDecor {
 		$choice = self::choice( (array) wp_unslash( $_GET ), $this->decor->frames, '' !== $goal ? $goal : $usual ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ đọc.
 		$item   = (int) CatalogPage::param( 'item' );
 		if ( 'library' === $part ) {
-			$this->library( $rows );
+			$this->library( $rows, DecorRows::alone( $rows ) + $more );
 		} elseif ( 'cover' === $part ) {
 			$this->covers( $rows + $more, $choice );
 		} elseif ( 'watch' === $part ) {
@@ -252,11 +252,12 @@ final class CatalogDecor {
 	}
 
 	/**
-	 * @param array<int,array<string,mixed>> $rows DecorRows::all().
-	 * @return array<string,int> Style => number of products on Shopee, the most used first.
+	 * @param array<int,array<string,mixed>> $rows DecorRows::all(), or the products of the website when $side is "woo".
+	 * @param string                         $side shopee or woo.
+	 * @return array<string,int> Style => number of products that show it there, the most used first.
 	 */
-	private static function used( array $rows ): array {
-		$out = array_count_values( Text::filled( array_column( array_column( $rows, 'using' ), 'shopee' ) ) );
+	private static function used( array $rows, string $side = 'shopee' ): array {
+		$out = array_count_values( Text::filled( array_column( array_column( $rows, 'using' ), $side ) ) );
 		arsort( $out );
 		return $out;
 	}
@@ -514,7 +515,7 @@ final class CatalogDecor {
 		$this->styles(
 			$sample ? $sample : null,
 			$choice['style'],
-			self::used( $rows ),
+			self::used( $rows, 'woo' === $choice['to'] ? 'woo' : 'shopee' ),
 			static function ( string $style ) use ( $args, $show, $search ): string {
 				return CatalogPage::list_url(
 					[
@@ -940,9 +941,11 @@ final class CatalogDecor {
 
 	/**
 	 * @param array<int,array<string,mixed>> $rows DecorRows::all().
+	 * @param array<int,array<string,mixed>> $site Every product of the website once.
 	 */
-	private function library( array $rows ): void {
+	private function library( array $rows, array $site ): void {
 		$used   = self::used( $rows );
+		$there  = self::used( $site, 'woo' );
 		$sample = null;
 		foreach ( $rows as $row ) {
 			if ( count( $row['use'] ) >= 3 && '' === $row['skip'] && DecorPlan::NO_LINE !== $row['line'] ) {
@@ -955,7 +958,7 @@ final class CatalogDecor {
 		$late   = StyleWatch::saved()['old'];
 		echo '<p>Mỗi mẫu có đủ ảnh đại diện, ảnh chi tiết, ảnh ghép, ảnh bìa shop và banner, dùng chung cho Shopee và website. Đổi mẫu theo dịp, ảnh gốc luôn được giữ.</p><div class="opl-library">';
 		foreach ( $this->decor->frames->styles() as $id => $style ) {
-			echo '<div class="opl-card"><h2>' . esc_html( $style['name'] ) . ' ' . ( $season === $id ? wp_kses_post( Html::badge( 'Hợp dịp này', 'ok' ) ) . ' ' : '' ) . wp_kses_post( Html::badge( ( $used[ $id ] ?? 0 ) . ' sản phẩm đang dùng', isset( $used[ $id ] ) ? 'info' : 'muted' ) ) . '</h2>';
+			echo '<div class="opl-card"><h2>' . esc_html( $style['name'] ) . ' ' . ( $season === $id ? wp_kses_post( Html::badge( 'Hợp dịp này', 'ok' ) ) . ' ' : '' ) . wp_kses_post( Html::badge( isset( $used[ $id ] ) || isset( $there[ $id ] ) ? ( $used[ $id ] ?? 0 ) . ' bài Shopee, ' . ( $there[ $id ] ?? 0 ) . ' sản phẩm website đang dùng' : 'Chưa dùng', isset( $used[ $id ] ) || isset( $there[ $id ] ) ? 'info' : 'muted' ) ) . '</h2>';
 			echo '<p><strong>Dùng cho:</strong> ' . esc_html( '' !== $style['when'] ? $style['when'] : 'mọi dịp' ) . ( '' !== $style['about'] ? '. ' . esc_html( $style['about'] ) : '' ) . '</p>';
 			$old = array_filter( [ 'trên Shopee' => (int) ( $late['shopee'][ $id ] ?? 0 ), 'trên website' => (int) ( $late['woo'][ $id ] ?? 0 ) ] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- một dòng dễ đọc hơn.
 			if ( $old ) {

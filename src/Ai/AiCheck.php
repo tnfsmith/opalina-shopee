@@ -8,6 +8,7 @@
 
 namespace Opalina\ShopeeSync\Ai;
 
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -54,7 +55,7 @@ final class AiCheck {
 	 * @return array<int,array{label:string,text:string,tone:string}>
 	 */
 	public static function rows( array $report, AiBudget $budget, string $model, string $answer, ?array $limits ): array {
-		$out   = [ self::row( 'Kết nối', 'Được, trả lời sau ' . number_format_i18n( $report['seconds'], 1 ) . ' giây.', self::OK ) ];
+		$out   = [ self::row( 'Kết nối', 'Được, trả lời sau ' . Money::number( $report['seconds'], 1 ) . ' giây.', self::OK ) ];
 		$out[] = self::row( 'Model', $model . ( '' !== $report['model'] && $report['model'] !== $model ? ' → ' . $report['model'] : '' ) . ( $limits ? '' : ' (cổng không liệt kê tên này, nhưng vẫn trả lời)' ), $limits ? self::OK : self::WARN );
 
 		$known = $limits && $limits['context'] > 0 ? 'model nhận ' . AiBudget::short( $limits['context'] ) : 'cổng không cho biết giới hạn của model';
@@ -64,7 +65,7 @@ final class AiCheck {
 		if ( '' !== $report['refused'] ) {
 			$out[] = self::row( 'Suy luận', 'Cổng không nhận mức "' . self::LEVEL_NAMES[ $effort ] . '" hoặc độ dài này (' . $report['refused'] . '). Plugin tự hỏi lại không kèm hai thông số đó, nên vẫn viết được bài, nhưng nên chọn mức khác.', self::WARN );
 		} else {
-			$out[] = self::row( 'Suy luận', self::LEVEL_NAMES[ $effort ] . ( AiBudget::AUTO === $effort ? '.' : ': cổng đã nhận.' ) . ( $report['thought'] > 0 ? ' Câu này suy luận ' . number_format_i18n( $report['thought'] ) . ' token.' : '' ), self::OK );
+			$out[] = self::row( 'Suy luận', self::LEVEL_NAMES[ $effort ] . ( AiBudget::AUTO === $effort ? '.' : ': cổng đã nhận.' ) . ( $report['thought'] > 0 ? ' Câu này suy luận ' . Money::number( $report['thought'] ) . ' token.' : '' ), self::OK );
 		}
 
 		if ( '' !== $report['refused'] ) {
@@ -75,7 +76,7 @@ final class AiCheck {
 				: self::row( 'Bài sản phẩm', 'Dễ bị cắt giữa chừng: model chỉ được trả tối đa ' . AiBudget::short( $budget->post_tokens() ) . ' token, mà riêng suy luận ở mức này đã cần khoảng ' . AiBudget::short( $budget->thinking() ) . '. Hãy hạ mức suy luận, chọn context lớn hơn hoặc đổi model.', self::WARN );
 		}
 		if ( $report['sent'] + $report['received'] > 0 ) {
-			$out[] = self::row( 'Token câu thử', 'gửi ' . number_format_i18n( $report['sent'] ) . ', nhận ' . number_format_i18n( $report['received'] ) . '.', self::OK );
+			$out[] = self::row( 'Token câu thử', 'gửi ' . Money::number( $report['sent'] ) . ', nhận ' . Money::number( $report['received'] ) . '.', self::OK );
 		}
 		$out[] = self::row( 'Trả lời', '"' . mb_substr( $answer, 0, 300 ) . '"', self::OK );
 		return $out;

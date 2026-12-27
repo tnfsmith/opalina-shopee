@@ -12,6 +12,7 @@ use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Storage\R2;
 use Opalina\ShopeeSync\Storage\R2Stores;
 use Opalina\ShopeeSync\Support\Logger;
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -244,14 +245,14 @@ final class StoreFiles {
 	 * @param array<string,mixed> $audit check().
 	 */
 	public static function said( array $audit ): string {
-		$out = number_format_i18n( $audit['files'] ) . ' tệp, ' . size_format( $audit['bytes'], 1 ) . '.';
+		$out = Money::number( $audit['files'] ) . ' tệp, ' . Money::bytes( (int) $audit['bytes'] ) . '.';
 		if ( $audit['again'] ) {
-			$out .= ' Thiếu ' . number_format_i18n( $audit['again'] ) . ' tệp, plugin tự cất lại ở nền.';
+			$out .= ' Thiếu ' . Money::number( $audit['again'] ) . ' tệp, plugin tự cất lại ở nền.';
 		}
 		if ( $audit['photos'] ) {
 			$out .= ' Mất ảnh tách nền của ảnh #' . implode( ', #', $audit['photos'] ) . ', cần tải lên lại.';
 		}
-		return $out . ( $audit['again'] || $audit['photos'] ? '' : ' Đủ, không thiếu tệp nào.' ) . ( $audit['extra'] ? ' Có ' . number_format_i18n( $audit['extra'] ) . ' tệp cũ không còn dùng.' : '' );
+		return $out . ( $audit['again'] || $audit['photos'] ? '' : ' Đủ, không thiếu tệp nào.' ) . ( $audit['extra'] ? ' Có ' . Money::number( $audit['extra'] ) . ' tệp cũ không còn dùng.' : '' );
 	}
 
 	/* ---------- Chuyển sang kho khác ---------- */

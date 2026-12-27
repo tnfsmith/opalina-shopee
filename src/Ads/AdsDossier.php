@@ -600,6 +600,7 @@ final class AdsDossier {
 					'name'                     => (string) $row['item_name'],
 					'flagship'                 => isset( $focus[ $id ] ) ? true : null,
 					'on_sale'                  => 'NORMAL' === $row['item_status'] ? null : false,
+					'listing_state'            => 'NORMAL' === $row['item_status'] ? null : mb_strtolower( Queries::ITEM_STATUSES[ $row['item_status'] ] ?? 'không bán' ),
 					'line'                     => implode( ', ', $kinds['lines'] ),
 					'kind'                     => $kinds['group'],
 					'price_min'                => null === $row['price_min'] ? null : self::dong( $row['price_min'] ),

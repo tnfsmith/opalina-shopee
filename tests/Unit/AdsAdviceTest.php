@@ -497,6 +497,7 @@ final class AdsAdviceTest extends TestCase {
 				)
 			);
 		};
+		$this->assertSame( [ '27,4%', '67%', '108,4%', '3,28%', '3,28', '1.500 ₫' ], [ AdsEvidence::show( 27.4, '%' ), AdsEvidence::show( 67, '%' ), AdsEvidence::show( 108.4, '%' ), AdsEvidence::show( 3.28, '%' ), AdsEvidence::show( 3.28 ), AdsEvidence::show( 1500, '₫' ) ] );
 		$good  = AdsFit::score( [ 'stock' => 20, 'break_even_roas' => 2.5, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 14, 'reviews' => 25, 'rating' => 4.9, 'shopee_tags' => [ 'best selling' ], 'ads_90' => [ 'spent' => 900000, 'orders' => 5, 'roas' => 4.0 ] ] );
 		$poor  = AdsFit::score( [ 'stock' => 3, 'break_even_roas' => 12.0, 'shopee_roas' => [ 'mid' => 5.0, 'high' => 7.0 ], 'sold_90' => 0, 'reviews' => 0 ] );
 		$this->assertSame( [ 100, [], AdsFit::HIGH ], [ $good['score'], $minus( $good ), $good['confidence'] ] );

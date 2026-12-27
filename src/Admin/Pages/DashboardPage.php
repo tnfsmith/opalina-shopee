@@ -83,7 +83,7 @@ final class DashboardPage extends BasePage {
 		echo '</div>';
 
 		$this->export_links( $range, [ 'orders', 'order_items', 'finance' ] );
-		echo '<p class="opl-muted">Doanh số tính theo ngày đặt hàng, không gồm đơn chờ thanh toán và đơn đã hủy. Phí sàn = phí cố định + phí dịch vụ + phí thanh toán + phí chiến dịch + hoa hồng tiếp thị liên kết + thuế khấu trừ.</p>';
+		echo '<p class="opl-muted">Doanh số tính theo ngày đặt hàng, không gồm đơn chờ thanh toán và đơn đã hủy. Phí sàn = phí cố định + phí dịch vụ + phí thanh toán + phí chiến dịch + hoa hồng tiếp thị liên kết + thuế khấu trừ. Doanh số là số tiền người mua trả, đã trừ mã giảm giá và xu của Shopee; Shopee trả bù phần đó cho shop, nên <strong>Thực nhận</strong> cộng <strong>Phí sàn</strong> có thể lớn hơn <strong>Doanh số</strong>.</p>';
 		Html::page_end();
 	}
 

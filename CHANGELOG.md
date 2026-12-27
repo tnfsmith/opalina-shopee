@@ -2,6 +2,28 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.43.1] – beta
+
+Bản này là kết quả một lượt rà soát cả plugin: 104 trang quản trị trên website đang chạy và mã nguồn.
+
+### Fixed
+
+- **Trang Sản phẩm hiện đúng tồn Woo của phân loại.** Phân loại dùng chung số tồn của sản phẩm cha (mặt dây, nhẫn nhiều cỡ) trước đây hiện "Không quản lý", dù trang Tồn kho vẫn đúng. Sản phẩm website đã bỏ vào thùng rác không còn được coi là khớp SKU.
+- **Quảng cáo → tab Đề xuất nói đúng vì sao chưa chạy được.** Bài Shopee đang duyệt, đang ẩn hoặc bị khóa được gọi đúng tên, không còn ghi chung là "Không còn đăng bán".
+- **Số viết kiểu Việt Nam ở mọi chỗ.** Kết quả kiểm tra quyền quảng cáo, thử AI, kiểm kê kho R2 và vài câu báo lỗi khi tải tệp trước đây viết kiểu Mỹ ("10,439,922 ₫", "6.64").
+- **Quảng cáo → tab Từng tháng:** ROAS luôn hai số lẻ, phần trăm bỏ số 0 thừa ("27,4%").
+- Một đơn bị hủy thì ghi "1 đơn đã bị hủy", không phải "đều bị hủy".
+- Đổi ảnh Shopee mà hai chỗ dùng chung một ảnh thì không còn báo thiếu ảnh nhầm.
+
+### Changed
+
+- **Trang Tổng quan** giải thích vì sao Thực nhận cộng Phí sàn có thể lớn hơn Doanh số: Shopee trả bù cho shop phần mã giảm giá và xu của sàn.
+- **Trang trí → Kho ảnh R2** ghi rõ trong kho có bao nhiêu ảnh đang dùng, bao nhiêu ảnh bìa, bao nhiêu ảnh của cách ghép trước.
+- **Quảng cáo → tab Thiết lập → Quyền của app:** lần kiểm tra cũ hơn một ngày chỉ còn kết quả quyền, không hiện lại số tiền và số đơn của hôm đó.
+- **Quảng cáo → tab Giá vốn:** ô dây để trống mà đang mượn giá của dây khác thì ghi rõ "đang tính theo" dây nào.
+- **Trang trí → Kho mẫu** đếm cả sản phẩm website đang dùng mẫu, trước đây chỉ đếm bài Shopee.
+- Bản đổi ảnh chỉ trên website ghi là "Trang trí ảnh, riêng website", để khỏi trông như hai dòng trùng nhau.
+
 ## [0.43.0] – beta
 
 ### Added

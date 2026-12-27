@@ -141,6 +141,11 @@ final class CostTest extends TestCase {
 		};
 		$this->assertSame( [ 'cost' => 68000000, 'how' => 'Mặt 4 cánh hoa 6 li Garnet + Dây bán kèm mặt 42cm', 'exact' => true ], $cost( 'OPL-PC-GAR-6-C42' ) );
 		$this->assertSame( 9000000, $cost( 'OPL-PC-GAR-6-D' )['cost'], 'Dây không ghi độ dài tính theo loại đắt hơn.' );
+		$like = [];
+		foreach ( $book->frames()['chain']['cells'] as $row ) {
+			$like[ $row['']['key'] ] = $row['']['like'];
+		}
+		$this->assertSame( [ 'Dây bán kèm mặt 45cm', '' ], [ $like['chain|kem||'], $like['chain|kem|42|'] ], 'Ô trống mà đang mượn giá của dây khác thì nói rõ là dây nào.' );
 		$this->assertSame( [ 15000000, 7500000 ], [ $cost( 'OPL-E3-MSW-4-DOI4' )['cost'], $cost( 'OPL-E3-MSW-4-CHIEC4' )['cost'] ], 'Một chiếc bằng nửa đôi.' );
 		$this->assertSame( 98100000, $cost( 'OPL-RG-CIT-7-S9' )['cost'], '50% của 1.962.000 ₫.' );
 		$amethyst = $cost( 'OPL-RG-AME-7-S9' );

@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Ads;
 
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Api\ShopApi;
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\Time;
 
 defined( 'ABSPATH' ) || exit;
@@ -115,9 +116,9 @@ final class AdsProbe {
 		}
 		$out = [];
 		foreach ( $counts as $status => $count ) {
-			$out[] = number_format_i18n( $count ) . ' ' . ( self::STATUSES[ $status ] ?? $status );
+			$out[] = Money::number( $count ) . ' ' . ( self::STATUSES[ $status ] ?? $status );
 		}
-		return number_format_i18n( count( $ids ) ) . ' chiến dịch' . ( $out ? ': ' . implode( ', ', $out ) : '' ) . '.';
+		return Money::number( count( $ids ) ) . ' chiến dịch' . ( $out ? ': ' . implode( ', ', $out ) : '' ) . '.';
 	}
 
 	/**
@@ -130,10 +131,10 @@ final class AdsProbe {
 		if ( $spent <= 0 ) {
 			return 'Đọc được, chưa tiêu đồng nào.';
 		}
-		return 'Tiêu ' . self::money( $spent ) . ', ra ' . number_format_i18n( $orders ) . ' đơn, doanh số ' . self::money( $sales ) . ', ROAS ' . number_format_i18n( $sales / $spent, 2 ) . '.';
+		return 'Tiêu ' . self::money( $spent ) . ', ra ' . Money::number( $orders ) . ' đơn, doanh số ' . self::money( $sales ) . ', ROAS ' . Money::number( $sales / $spent, 2 ) . '.';
 	}
 
 	private static function money( float $amount ): string {
-		return number_format_i18n( $amount ) . ' ₫';
+		return Money::number( $amount, 0 ) . ' ₫';
 	}
 }

@@ -11,6 +11,7 @@ namespace Opalina\ShopeeSync\Catalog\Decor;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Catalog\ShopeeVideo;
 use Opalina\ShopeeSync\Storage\R2Stores;
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -113,7 +114,7 @@ final class Originals {
 				continue;
 			}
 			if ( filesize( $path ) > self::MAX_BYTES ) {
-				$failed[ $file ] = 'nặng ' . size_format( (int) filesize( $path ), 1 ) . ', mỗi tệp tối đa ' . size_format( self::MAX_BYTES ) . '.';
+				$failed[ $file ] = 'nặng ' . Money::bytes( (int) filesize( $path ) ) . ', mỗi tệp tối đa ' . Money::bytes( self::MAX_BYTES ) . '.';
 				continue;
 			}
 			if ( $made && time() >= $deadline ) {

@@ -404,7 +404,7 @@ final class AdviceGuard {
 	 */
 	public static function unfit( array $product ): string {
 		if ( false === ( $product['on_sale'] ?? true ) ) {
-			return 'Sản phẩm không còn đăng bán.';
+			return isset( $product['listing_state'] ) ? AdsFit::off_sale( $product ) . '.' : 'Sản phẩm không còn đăng bán.';
 		}
 		if ( isset( $product['stock'] ) && $product['stock'] < 1 ) {
 			return 'Sản phẩm đã hết hàng.';

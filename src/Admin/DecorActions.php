@@ -34,6 +34,7 @@ use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Support\Download;
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -511,7 +512,7 @@ final class DecorActions extends FormHandler {
 		$path  = is_string( $file['tmp_name'] ?? null ) ? $file['tmp_name'] : '';
 		try {
 			if ( in_array( $error, [ UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ], true ) || (int) @filesize( $path ) > CutStore::MAX_UPLOAD ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- không có tệp thì coi như 0.
-				throw new SyncException( 'Tệp nặng hơn mức máy chủ nhận (' . size_format( min( CutStore::MAX_UPLOAD, wp_max_upload_size() ) ) . ').' );
+				throw new SyncException( 'Tệp nặng hơn mức máy chủ nhận (' . Money::bytes( (int) min( CutStore::MAX_UPLOAD, wp_max_upload_size() ) ) . ').' );
 			}
 			if ( UPLOAD_ERR_OK !== $error || '' === $path || ! is_readable( $path ) ) {
 				throw new SyncException( 'Máy chủ không nhận được tệp. Thử lại.' );

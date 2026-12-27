@@ -497,6 +497,7 @@ final class SyncWriter {
 		if ( isset( $done['shopee_images'] ) ) {
 			$there = array_column( $shopee['images'], 'image' );
 			$sent  = $this->fitting( $done['shopee_images'] );
+			$count = count( $this->progress['images'] ?? $sent ); // Hai chỗ dùng chung một ảnh thì chỉ gửi một lần.
 			$old   = array_column( $this->data['history'][0]['want']['shopee_images'] ?? [], 'image' );
 			$stale = $there === $old && $there !== ( $this->progress['images'] ?? $there );
 			if ( $stale && ( $this->progress['looks'] ?? 0 ) < self::LOOKS ) {
@@ -506,9 +507,9 @@ final class SyncWriter {
 			}
 			if ( $stale ) {
 				$issues[] = Matcher::issue( Matcher::WARN, 'Đã gửi ảnh mới nhưng Shopee vẫn trả bộ ảnh cũ sau vài phút. Mở bài trên Shopee xem lại; nếu chưa đổi thì đổi ảnh lại lần nữa.' );
-			} elseif ( count( $there ) !== count( $sent ) ) {
-				$issues[] = Matcher::issue( Matcher::WARN, 'Đã gửi ' . count( $sent ) . ' ảnh nhưng Shopee đang trả ' . count( $there ) . ' ảnh. Có thể Shopee còn đang xử lý, hãy xem lại sau vài phút.' );
-			} else {
+			} elseif ( count( $there ) !== $count ) {
+				$issues[] = Matcher::issue( Matcher::WARN, 'Đã gửi ' . $count . ' ảnh nhưng Shopee đang trả ' . count( $there ) . ' ảnh. Có thể Shopee còn đang xử lý, hãy xem lại sau vài phút.' );
+			} elseif ( count( $sent ) === $count ) {
 				foreach ( $sent as $i => $entry ) {
 					if ( isset( $entry['deco'] ) ) {
 						DecorStore::add( $entry['deco'], (string) $there[ $i ] );

@@ -496,7 +496,7 @@ final class AdsPage extends BasePage {
 	 */
 	private static function lost( array $sum, array $kept ): string {
 		$lost = (int) ( $sum['orders'] ?? 0 ) - (int) ( $kept['orders'] ?? 0 );
-		return $lost > 0 ? '<br><span class="opl-bad opl-ads__lost" title="Shopee vẫn đếm đơn đã hủy trong đơn, doanh số và ROAS. Lãi sau quảng cáo đã bỏ các đơn này.">' . Html::number( $lost ) . ' đơn đều bị hủy</span>' : '';
+		return $lost > 0 ? '<br><span class="opl-bad opl-ads__lost" title="Shopee vẫn đếm đơn đã hủy trong đơn, doanh số và ROAS. Lãi sau quảng cáo đã bỏ các đơn này.">' . Html::number( $lost ) . ( 1 === $lost ? ' đơn đã bị hủy' : ' đơn đều bị hủy' ) . '</span>' : '';
 	}
 
 	/** Purple chip: the words next to it are the AI's. */
@@ -771,13 +771,14 @@ final class AdsPage extends BasePage {
 	private function permission(): void {
 		$last = get_option( AdsProbe::OPTION, [] );
 		$rows = is_array( $last ) && is_array( $last['rows'] ?? null ) ? $last['rows'] : [];
+		$old  = $rows && (int) ( $last['at'] ?? 0 ) < time() - DAY_IN_SECONDS;
 		echo '<div class="opl-card"><h2>Quyền của app</h2>';
 		if ( $rows ) {
 			echo '<table class="widefat striped"><tbody>';
 			foreach ( $rows as $row ) {
-				echo '<tr><td>' . wp_kses_post( Html::badge( self::PROBE_TONES[ $row['tone'] ] ?? '', (string) $row['tone'] ) ) . '</td><th scope="row">' . esc_html( $row['label'] ) . '</th><td>' . esc_html( $row['text'] ) . '</td></tr>';
+				echo '<tr><td>' . wp_kses_post( Html::badge( self::PROBE_TONES[ $row['tone'] ] ?? '', (string) $row['tone'] ) ) . '</td><th scope="row">' . esc_html( $row['label'] ) . '</th><td>' . esc_html( $old && 'ok' === $row['tone'] ? 'App đọc được phần này.' : $row['text'] ) . '</td></tr>';
 			}
-			echo '</tbody></table><p class="opl-muted">Kiểm tra lúc ' . Html::date( (int) $last['at'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '</tbody></table><p class="opl-muted">Kiểm tra lúc ' . Html::date( (int) $last['at'] ) . ( $old ? '. Số tiền và số đơn của lần đó đã cũ nên không hiện ở đây; số mới xem ở tab Tổng quan.' : '' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		if ( in_array( AdsProbe::NO_PERMISSION, array_column( $rows, 'tone' ), true ) ) {
 			echo '<ol><li>Mở Shopee Open Platform Console → App của shop, kiểm tra app có nhóm quyền <strong>Ads</strong>.</li><li>Vào <a href="' . esc_url( Html::url( SettingsPage::SLUG ) ) . '">Cài đặt</a>, bấm <strong>Kết nối lại</strong> để shop cấp quyền mới.</li><li>Bấm kiểm tra lại ở đây.</li></ol>';

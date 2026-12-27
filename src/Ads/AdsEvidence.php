@@ -302,6 +302,7 @@ final class AdsEvidence {
 		'new'                        => [ 'sau khi đổi', '' ],
 		'what'                       => [ 'đã đổi', '' ],
 		'on_sale'                    => [ 'còn đăng bán', '' ],
+		'listing_state'              => [ 'tình trạng bài đăng', '' ],
 		'placement'                  => [ 'vị trí hiện quảng cáo', '' ],
 		'shopee_tags'                => [ 'nhãn Shopee gắn', '' ],
 		'state'                      => [ 'tình trạng', '' ],
@@ -583,6 +584,9 @@ final class AdsEvidence {
 		}
 		if ( is_string( $value ) ) {
 			return self::WORDS[ $value ] ?? self::date( $value );
+		}
+		if ( '%' === $unit && round( $value, 2 ) === round( $value, 1 ) ) {
+			return Money::number( $value, floor( (float) $value ) === (float) $value ? 0 : 1 ) . '%'; // "27,4%", không phải "27,40%".
 		}
 		return Money::number( $value ) . ( '₫' === $unit ? ' ₫' : $unit );
 	}

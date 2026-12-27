@@ -521,7 +521,7 @@ final class CatalogPage extends BasePage {
 		$open = false;
 		foreach ( array_filter( $found ) as $draft ) {
 			$open = $open || ( ! in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC, DraftRepository::DECOR ], true ) && DraftRepository::DONE !== $draft['state'] );
-			echo '<p><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '">' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ) . '</a> ' . wp_kses_post( self::state( $draft ) ) . '</p>';
+			echo '<p><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '">' . esc_html( DraftRepository::label( $draft ) ) . '</a> ' . wp_kses_post( self::state( $draft ) ) . '</p>';
 		}
 		if ( $open ) {
 			return;
@@ -689,7 +689,7 @@ final class CatalogPage extends BasePage {
 		if ( '' !== (string) $draft['error'] ) {
 			echo '<small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>';
 		}
-		echo '</td><td>' . esc_html( DraftRepository::DIRECTIONS[ $draft['direction'] ] ?? '' ) . '</td><td>' . wp_kses_post( self::state( $draft ) ) . '</td><td>' . ( $bad ? '<span class="opl-bad">' . (int) $bad . '</span>' : '—' ) . '</td><td>' . Html::date( $draft['updated_at'], 'd/m H:i' ) . '</td><td class="opl-todo">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '</td><td>' . esc_html( DraftRepository::label( $draft ) ) . '</td><td>' . wp_kses_post( self::state( $draft ) ) . '</td><td>' . ( $bad ? '<span class="opl-bad">' . (int) $bad . '</span>' : '—' ) . '</td><td>' . Html::date( $draft['updated_at'], 'd/m H:i' ) . '</td><td class="opl-todo">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<a class="button button-small' . ( DraftRepository::DRAFT === $draft['state'] ? ' button-primary' : '' ) . '" href="' . esc_url( $open ) . '">Mở</a> ';
 		self::draft_buttons( $draft );
 		echo '</td></tr>';
