@@ -36,6 +36,9 @@ final class Matcher {
 
 	const DUPLICATE = 'duplicate';
 
+	/** Một dòng ghi chú kể tên nhiều nhất từng này SKU. */
+	const NAMED = 6;
+
 	/** Trạng thái của sản phẩm Woo mà khách chưa xem được. */
 	const NOT_PUBLIC = [
 		'draft'   => 'bản nháp',
@@ -95,7 +98,7 @@ final class Matcher {
 				$pairs[]                       = [ $unit, $found[0][1], $products[ $product_id ] ];
 			}
 			$prices = PriceCheck::pairs( $pairs, $rule );
-			$issues = array_merge( $issues, self::price_issues( $prices ) );
+			$issues = array_merge( $issues, self::price_issues( $prices, $rule->base() ) );
 			foreach ( $general as $sku => $times ) {
 				$issues[] = self::issue( self::BAD, 'SKU ' . $sku . ' là SKU chung của sản phẩm Woo, chưa chỉ rõ phân loại nào (' . $times . ' phân loại Shopee).' );
 			}
@@ -399,7 +402,7 @@ final class Matcher {
 			}
 			// Nhiều phân loại Shopee cùng là một phân loại Woo (vd. mặt dây bán kèm 42cm, 45cm) thì dùng chung SKU là đúng.
 			$out[] = 1 === count( $woo[ WooStock::key( (string) $sku ) ] ?? [] )
-				? self::issue( self::WARN, $count . ' phân loại Shopee dùng chung SKU ' . $sku . ': mỗi phân loại đều hiện đủ tồn Woo.' )
+				? self::issue( self::INFO, $count . ' phân loại Shopee dùng chung SKU ' . $sku . ': mỗi phân loại đều hiện đủ tồn Woo.' )
 				: self::issue( self::BAD, $count . ' phân loại Shopee dùng chung SKU ' . $sku . '.', self::DUPLICATE );
 		}
 		if ( $empty ) {
@@ -410,8 +413,11 @@ final class Matcher {
 		} elseif ( $borrowed ) {
 			$out[] = self::issue( self::INFO, 'Phân loại duy nhất chưa có SKU riêng nên dùng SKU của sản phẩm (' . $item['sku'] . '). Vẫn khớp đúng.' );
 		}
-		foreach ( array_unique( $elsewhere ) as $sku ) {
-			$out[] = self::issue( self::WARN, 'SKU ' . $sku . ' có ở nhiều sản phẩm Shopee: mỗi nơi đều hiện đủ tồn Woo.' );
+		$elsewhere = array_values( array_unique( $elsewhere ) );
+		if ( $elsewhere ) {
+			// Một món bán ở nhiều bài là chủ ý của shop, không phải lỗi SKU: nhắc một dòng, không đếm vào "Cần sửa".
+			$more  = count( $elsewhere ) - self::NAMED;
+			$out[] = self::issue( self::INFO, 'Cũng bán ở bài Shopee khác, nên bài nào cũng hiện đủ tồn Woo: ' . implode( ', ', array_slice( $elsewhere, 0, self::NAMED ) ) . ( $more > 0 ? ' và ' . $more . ' SKU khác' : '' ) . '.' );
 		}
 		if ( 'BANNED' === $item['status'] ) {
 			$out[] = self::issue( self::BAD, 'Shopee đang khóa sản phẩm này.' );
@@ -473,13 +479,15 @@ final class Matcher {
 	 * mistake.
 	 *
 	 * @param array<int,array<string,mixed>> $prices PriceCheck::pairs().
+	 * @param string                         $base   PriceRule::base().
 	 * @return array<int,array{level:string,text:string}>
 	 */
-	private static function price_issues( array $prices ): array {
-		$out = [];
+	private static function price_issues( array $prices, string $base ): array {
+		$out  = [];
+		$said = PriceRule::REGULAR === $base ? [ ': giá gốc trên Shopee là ', ' (giá gốc website ' ] : [ ': Shopee đang bán ', ' (website ' ];
 		foreach ( $prices as $price ) {
 			if ( ! $price['agreed'] ) {
-				$out[] = self::issue( self::INFO, $price['sku'] . ': Shopee đang bán ' . Money::format( 100 * $price['now'] ) . ', theo tiêu chuẩn là ' . Money::format( 100 * $price['want'] ) . ' (website ' . Money::format( 100 * $price['web'] ) . ( $price['percent'] > 0 ? ', cộng ' . PriceRule::text( $price['percent'] ) . ' %' : '' ) . ').' );
+				$out[] = self::issue( self::INFO, $price['sku'] . $said[0] . Money::format( 100 * $price['have'] ) . ', theo tiêu chuẩn là ' . Money::format( 100 * $price['want'] ) . $said[1] . Money::format( 100 * $price['web'] ) . ( $price['percent'] > 0 ? ', cộng ' . PriceRule::text( $price['percent'] ) . ' %' : '' ) . ').' );
 			}
 		}
 		return $out;

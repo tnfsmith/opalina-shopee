@@ -26,6 +26,7 @@ use Opalina\ShopeeSync\Ads\AdviceRepository;
 use Opalina\ShopeeSync\Auth\AgentToken;
 use Opalina\ShopeeSync\Auth\BotToken;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Support\Time;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -365,6 +366,20 @@ foreach ( [ [ 777, 4, 20 ], [ 778, 3, 20 ], [ 780, 2, 5 ], [ 1001, 3, 5 ] ] as [
 	}
 }
 update_option( 'opl_shopee_costs', [ 'parts' => [ 'ring|RG|7|garnet' => '490000', 'ring|RG|7|citrine' => '450000', 'earring|E3|4|moissanite trang' => '280000', 'earring|E3|7|ngoc trai bien' => '360000', 'pendant|PC|6|amethyst' => '250000', 'necklace|NK-PRL-1||' => '740000' ], 'groups' => [], 'packing' => 15000 ] );
+
+$got = ( new Queries( $shop_id ) )->received_by_item( time() - 90 * DAY_IN_SECONDS, time() );
+opl_smoke_is( [ true, 0.85 ], [ ( $got[2002]['sold'] ?? 0 ) >= 12, round( ( $got[2002]['received'] ?? 0 ) / max( 1, $got[2002]['revenue'] ?? 0 ), 3 ) ], 'Shop nhận về bao nhiêu trên giá bán của từng món' );
+$wpdb->insert( $prefix . 'orders', [ 'shop_id' => $shop_id, 'order_sn' => 'HAIMON', 'order_status' => 'COMPLETED', 'total_amount' => 400, 'create_time' => 1000, 'update_time' => 1000 ] );
+foreach ( [ [ 2002, 100, 1 ], [ 2003, 150, 2 ] ] as [ $id, $price, $quantity ] ) {
+	$wpdb->insert( $prefix . 'order_items', [ 'shop_id' => $shop_id, 'order_sn' => 'HAIMON', 'item_id' => $id, 'sku' => 'X' . $id, 'quantity' => $quantity, 'original_price' => $price, 'discounted_price' => $price ] );
+}
+$wpdb->insert( $prefix . 'order_income', [ 'shop_id' => $shop_id, 'order_sn' => 'HAIMON', 'escrow_amount' => 320 ] );
+$got = ( new Queries( $shop_id ) )->received_by_item( 1, 2000 );
+ksort( $got );
+opl_smoke_is( [ 2002 => [ 'sold' => 1, 'revenue' => 100, 'received' => 80 ], 2003 => [ 'sold' => 1, 'revenue' => 300, 'received' => 240 ] ], $got, 'Đơn hai món thì chia tiền nhận về theo giá' );
+foreach ( [ 'orders', 'order_items', 'order_income' ] as $table ) {
+	$wpdb->delete( $prefix . $table, [ 'order_sn' => 'HAIMON' ] );
+}
 
 /* ---------- Số liệu, sự kiện, gợi ý ---------- */
 

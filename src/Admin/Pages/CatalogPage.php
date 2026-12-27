@@ -20,6 +20,7 @@ use Opalina\ShopeeSync\Catalog\Kinds;
 use Opalina\ShopeeSync\Catalog\ListingCheck;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\PriceCheck;
+use Opalina\ShopeeSync\Catalog\PriceRates;
 use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\SkuGuide;
@@ -27,7 +28,9 @@ use Opalina\ShopeeSync\Catalog\SkuMerge;
 use Opalina\ShopeeSync\Catalog\Text;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Catalog\WooStandard;
+use Opalina\ShopeeSync\Costs\ShopEconomics;
 use Opalina\ShopeeSync\Db\ProductRepository;
+use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Stock\StockList;
 use Opalina\ShopeeSync\Stock\StockRepository;
 use Opalina\ShopeeSync\Stock\WooStock;
@@ -115,7 +118,7 @@ final class CatalogPage extends BasePage {
 			case 'standard':
 				$rows = $this->rows();
 				$this->health( $rows );
-				$this->standard();
+				$this->standard( $rows );
 				$this->prices( $rows );
 				break;
 			default:
@@ -163,22 +166,26 @@ final class CatalogPage extends BasePage {
 	/**
 	 * Which products of the two platforms belong together.
 	 *
-	 * @return array{sold:array<int,int[]>,listed:array<int,int>,status:array<int,string>} sold: item_id => Woo products, the
-	 *         main one first; listed: Woo product => item_id; status: item_id => status on Shopee.
+	 * @param array<int,array<string,mixed>>|null $rows rows(), null = read them.
+	 * @return array{sold:array<int,int[]>,listed:array<int,int>,status:array<int,string>,lacks:array<int,bool>} sold: item_id => Woo products, the
+	 *         main one first; listed: Woo product => item_id; status: item_id => status on Shopee; lacks: item_id => the
+	 *         website does not have every unit of it.
 	 */
-	private function index(): array {
+	private function index( ?array $rows = null ): array {
 		$out = [
 			'sold'   => [],
 			'listed' => [],
 			'status' => [],
+			'lacks'  => [],
 		];
-		foreach ( $this->rows() as $row ) {
+		foreach ( $rows ?? $this->rows() as $row ) {
 			if ( ! $row['item'] ) {
 				continue;
 			}
 			$id                   = $row['item']['id'];
 			$out['sold'][ $id ]   = $row['products'];
 			$out['status'][ $id ] = $row['item']['status'];
+			$out['lacks'][ $id ]  = (bool) $row['missing_woo'];
 			$out['listed']       += array_fill_keys( $row['products'], $id );
 		}
 		return $out;
@@ -196,6 +203,27 @@ final class CatalogPage extends BasePage {
 		$item            = $item ? $item : ( $index['listed'][ $main ] ?? 0 );
 		$products        = array_merge( $main ? [ $main ] : [], DraftRepository::web_only( $draft ) ? [] : ( $index['sold'][ $item ] ?? [] ) );
 		return [ $item, array_values( array_unique( $products ) ), $index['status'][ $item ] ?? '' ];
+	}
+
+	/**
+	 * A draft written before the SKUs of the two sides were linked: creating the product now would make a second one.
+	 *
+	 * @param array<string,mixed> $draft Draft.
+	 * @param array<string,mixed> $index index().
+	 * @return string What to tell, '' = the draft is still of use.
+	 */
+	public static function spare( array $draft, array $index ): string {
+		$id = (int) $draft['source_id'];
+		if ( (int) $draft['target_id'] || ! in_array( $draft['state'], [ DraftRepository::DRAFT, DraftRepository::ERROR ], true ) ) {
+			return '';
+		}
+		if ( DraftRepository::TO_WOO === $draft['direction'] && ! empty( $index['sold'][ $id ] ) && ! $index['lacks'][ $id ] ) {
+			return 'Không cần bản nháp này nữa: mọi phân loại của bài Shopee đã có trên website ở #' . implode( ', #', $index['sold'][ $id ] ) . '. Bấm tạo sẽ thành sản phẩm trùng, hãy xóa bản nháp.';
+		}
+		if ( DraftRepository::TO_SHOPEE === $draft['direction'] && ! empty( $index['listed'][ $id ] ) ) {
+			return 'Sản phẩm này đã bán ở bài Shopee ' . $index['listed'][ $id ] . '. Bấm tạo sẽ thành bài thứ hai; không định vậy thì hãy xóa bản nháp.';
+		}
+		return '';
 	}
 
 	/* ---------- Phần chung của các danh sách ---------- */
@@ -323,8 +351,9 @@ final class CatalogPage extends BasePage {
 		self::filter_bar( '', 'group', $options, $group, $search );
 
 		$state = [];
+		$index = $drafts ? $this->index( $all ) : [];
 		foreach ( $drafts as $draft ) {
-			$state[ $draft['direction'] . ':' . $draft['source_id'] ] = $draft;
+			$state[ $draft['direction'] . ':' . $draft['source_id'] ] = $draft + [ 'spare' => self::spare( $draft, $index ) ];
 		}
 		$shown = [];
 		foreach ( $list['rows'] as $row ) {
@@ -528,8 +557,8 @@ final class CatalogPage extends BasePage {
 		}
 		$open = false;
 		foreach ( array_filter( $found ) as $draft ) {
-			$open = $open || ( ! in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC, DraftRepository::DECOR ], true ) && DraftRepository::DONE !== $draft['state'] );
-			echo '<p><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '">' . esc_html( DraftRepository::label( $draft ) ) . '</a> ' . wp_kses_post( self::state( $draft ) ) . '</p>';
+			$open = $open || ( '' === $draft['spare'] && ! in_array( $draft['direction'], [ DraftRepository::AUDIT, DraftRepository::SYNC, DraftRepository::DECOR ], true ) && DraftRepository::DONE !== $draft['state'] );
+			echo '<p><a href="' . esc_url( self::draft_url( (int) $draft['id'] ) ) . '">' . esc_html( DraftRepository::label( $draft ) ) . '</a> ' . wp_kses_post( self::state( $draft ) ) . ( '' !== $draft['spare'] ? '<br><small>' . esc_html( $draft['spare'] ) . '</small>' : '' ) . '</p>';
 		}
 		if ( $open ) {
 			return;
@@ -730,8 +759,9 @@ final class CatalogPage extends BasePage {
 		$search = self::param( 's' );
 		$rows   = [];
 		foreach ( $all as $draft ) {
-			$draft['pair'] = self::pair( $draft, $index );
-			$sides         = [ $this->items[ $draft['pair'][0] ] ?? null ];
+			$draft['pair']  = self::pair( $draft, $index );
+			$draft['spare'] = self::spare( $draft, $index );
+			$sides          = [ $this->items[ $draft['pair'][0] ] ?? null ];
 			foreach ( $draft['pair'][1] as $id ) {
 				$sides[] = $this->product( $id );
 			}
@@ -771,6 +801,9 @@ final class CatalogPage extends BasePage {
 		echo wp_kses_post( ProductLinks::both( $this->shop_id, $item, $products, $status ) );
 		if ( '' !== (string) $draft['error'] ) {
 			echo '<small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>';
+		}
+		if ( '' !== $draft['spare'] ) {
+			echo '<p class="description">' . esc_html( $draft['spare'] ) . '</p>';
 		}
 		echo '</td><td>' . esc_html( DraftRepository::label( $draft ) ) . '</td><td>' . wp_kses_post( self::state( $draft ) ) . '</td><td>' . ( $bad ? '<span class="opl-bad">' . (int) $bad . '</span>' : '—' ) . '</td><td>' . Html::date( $draft['updated_at'], 'd/m H:i' ) . '</td><td class="opl-todo">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<a class="button button-small' . ( DraftRepository::DRAFT === $draft['state'] ? ' button-primary' : '' ) . '" href="' . esc_url( $open ) . '">Mở</a> ';
@@ -1161,7 +1194,10 @@ final class CatalogPage extends BasePage {
 		echo '</tbody></table></div>';
 	}
 
-	private function standard(): void {
+	/**
+	 * @param array<int,array<string,mixed>> $rows rows().
+	 */
+	private function standard( array $rows ): void {
 		$settings = $this->plugin->settings();
 		$products = array_filter(
 			( new WooCatalog() )->products(),
@@ -1181,7 +1217,7 @@ final class CatalogPage extends BasePage {
 			echo '<option value="' . esc_attr( $lead ) . '"' . selected( $settings->get( 'catalog_pictures' ), $lead, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		echo '</select><p class="description">Dùng khi bấm So và đồng bộ ở tab Ảnh và bài đăng: plugin chọn sẵn ảnh của bên này và đánh dấu ghi sang bên kia, vẫn phải duyệt từng sản phẩm. Google Mua sắm không nhận ảnh có khung, logo hoặc chữ chèn, nên website chạy Google Mua sắm thì giữ ảnh gốc.</p></td></tr>';
-		$this->price_rule();
+		$this->price_rule( $rows );
 		echo '<tr><th scope="row">Gói hàng mặc định</th><td><input type="number" min="1" max="50000" class="small-text" name="shopee_weight" value="' . esc_attr( (string) $settings->get( 'shopee_weight' ) ) . '"> gam, ';
 		foreach ( [ 'shopee_length', 'shopee_width', 'shopee_height' ] as $i => $key ) {
 			echo ( $i ? ' × ' : '' ) . '<input type="number" min="1" max="200" class="small-text" name="' . esc_attr( $key ) . '" value="' . esc_attr( (string) $settings->get( $key ) ) . '">';
@@ -1191,29 +1227,57 @@ final class CatalogPage extends BasePage {
 		echo '</form></div>';
 	}
 
-	/** The part of the form about prices: a general percent, one for each category, and the chain inside a combo. */
-	private function price_rule(): void {
+	/**
+	 * The part of the form about prices: a general percent, one for each category, and the chain inside a combo.
+	 *
+	 * @param array<int,array<string,mixed>> $rows rows().
+	 */
+	private function price_rule( array $rows ): void {
 		$settings = $this->plugin->settings();
 		$rule     = PriceRule::load( $settings );
 		$general  = PriceRule::text( (float) $settings->get( 'shopee_price_percent' ) );
 		$rates    = (array) $settings->get( 'shopee_price_categories' );
 		$terms    = WooStandard::terms( 'product_cat' );
+		$to       = time() - ShopEconomics::SKIP_DAYS * DAY_IN_SECONDS;
+		$facts    = PriceRates::facts( $rows, $this->products, $rule, ( new Queries( $this->shop_id ) )->received_by_item( $to - ShopEconomics::DAYS * DAY_IN_SECONDS, $to ) );
+		$web      = PriceRule::REGULAR === $rule->base() ? 'giá gốc trên web' : 'giá đang bán trên web';
 		echo '<tr><th scope="row">Giá đưa lên Shopee</th><td><select name="shopee_price" aria-label="Lấy giá nào trên website"><option value="sale"' . selected( $settings->get( 'shopee_price' ), PriceRule::SALE, false ) . '>Giá đang bán trên web</option><option value="regular"' . selected( $settings->get( 'shopee_price' ), PriceRule::REGULAR, false ) . '>Giá gốc trên web</option></select> cộng thêm <input type="text" inputmode="decimal" class="small-text" name="shopee_price_percent" value="' . esc_attr( $general ) . '" aria-label="Mức cộng chung"> %';
-		echo '<p class="description">Mức chung, dùng cho sản phẩm không thuộc danh mục nào có mức riêng bên dưới. Kết quả làm tròn lên nghìn đồng.</p></td></tr>';
+		echo '<p class="description">Mức chung, dùng cho sản phẩm không thuộc danh mục nào có mức riêng bên dưới. Kết quả làm tròn lên nghìn đồng.</p><p class="description"><strong>Giá gốc</strong> ổn định hơn: website tăng hay bớt giảm giá thì giá đưa lên Shopee không đổi theo. Đổi loại giá thì phải đặt lại các mức cộng, vì mức cũ tính trên loại giá kia.</p></td></tr>';
 
-		echo '<tr><th scope="row">Mức cộng theo danh mục</th><td><table class="widefat striped opl-rates"><thead><tr><th>Danh mục trên website</th><th class="num">Sản phẩm</th><th>Cộng thêm (%)</th><th>Đang áp dụng</th></tr></thead><tbody>';
+		echo '<tr><th scope="row">Mức cộng theo danh mục</th><td><table class="widefat striped opl-rates"><thead><tr><th>Danh mục trên website</th><th class="num">Sản phẩm</th><th>Cộng thêm (%)</th><th>Đang áp dụng</th><th>Shopee đang hơn web</th><th>Shopee giữ lại</th></tr></thead><tbody>';
 		foreach ( self::tree( $terms ) as [ $id, $depth ] ) {
 			$from = $rule->source( $id );
 			$now  = PriceRule::text( $rule->percent( [ $id ] ) ) . ' %';
 			$why  = $id === $from ? 'mức riêng' : ( $from ? 'theo ' . $terms[ $from ]['name'] : 'theo mức chung' );
-			echo '<tr><td>' . esc_html( str_repeat( '— ', $depth ) . $terms[ $id ]['name'] ) . '</td><td class="num">' . (int) $terms[ $id ]['count'] . '</td><td><input type="text" inputmode="decimal" class="small-text" name="percents[' . (int) $id . ']" value="' . esc_attr( isset( $rates[ $id ] ) ? PriceRule::text( (float) $rates[ $id ] ) : '' ) . '" aria-label="' . esc_attr( 'Mức cộng của ' . $terms[ $id ]['name'] ) . '"></td><td>' . esc_html( $now ) . ' <small class="opl-muted">' . esc_html( $why ) . '</small></td></tr>';
+			echo '<tr><td>' . esc_html( str_repeat( '— ', $depth ) . $terms[ $id ]['name'] ) . '</td><td class="num">' . (int) $terms[ $id ]['count'] . '</td><td><input type="text" inputmode="decimal" class="small-text" name="percents[' . (int) $id . ']" value="' . esc_attr( isset( $rates[ $id ] ) ? PriceRule::text( (float) $rates[ $id ] ) : '' ) . '" aria-label="' . esc_attr( 'Mức cộng của ' . $terms[ $id ]['name'] ) . '"></td><td>' . esc_html( $now ) . ' <small class="opl-muted">' . esc_html( $why ) . '</small></td>';
+			self::fact_cells( $facts[ $id ] ?? [] );
+			echo '</tr>';
 		}
-		echo '</tbody></table><p class="description">Để trống: theo danh mục cha, không có thì theo mức chung. Sản phẩm thuộc nhiều danh mục lấy mức cao nhất. Muốn thu về đúng bằng giá website sau khi trừ phí sàn thì mức cộng phải lớn hơn mức phí: phí 20 % cần cộng 25 %, phí 25 % cần cộng 33,4 %, phí 30 % cần cộng 42,9 %.</p></td></tr>';
+		echo '<tr><td><strong>Cả shop</strong></td><td class="num"></td><td></td><td></td>';
+		self::fact_cells( $facts[0] ?? [] );
+		echo '</tr></tbody></table><p class="description">Để trống: theo danh mục cha, không có thì theo mức chung. Sản phẩm thuộc cả danh mục cha lẫn danh mục con thì theo danh mục con; thuộc nhiều danh mục ngang nhau thì lấy mức cao nhất.</p>';
+		echo '<p class="description"><strong>Shopee đang hơn web</strong>: các món đang bán ở hai sàn chênh bao nhiêu so với ' . esc_html( $web ) . ', lấy mức ở giữa, không tính giá dây trong combo. Đặt mức cộng bằng số này thì món mới cùng mặt bằng giá với món cũ.</p>';
+		echo '<p class="description"><strong>Shopee giữ lại</strong>: phần giá bán shop không nhận về (phí sàn, thuế, mã giảm giá của shop), theo đơn đã hoàn thành trong ' . (int) ShopEconomics::DAYS . ' ngày, trừ ' . (int) ShopEconomics::SKIP_DAYS . ' ngày gần nhất. Cộng đúng mức ghi bên cạnh thì tiền thu về bằng ' . esc_html( $web ) . '.</p></td></tr>';
 
 		echo '<tr><th scope="row">Giá dây trong combo</th><td>Trên Shopee <input type="text" inputmode="numeric" class="small-text opl-price" name="shopee_chain_price" value="' . esc_attr( (string) $settings->get( 'shopee_chain_price' ) ) . '" aria-label="Giá dây trong combo trên Shopee"> ₫, trên website <input type="text" inputmode="numeric" class="small-text opl-price" name="woo_chain_price" value="' . esc_attr( (string) $settings->get( 'woo_chain_price' ) ) . '" aria-label="Giá dây trong combo trên website"> ₫';
 		echo '<p class="description">Combo mới trên Shopee bằng giá mặt dây trên Shopee cộng số này. Nhận ra combo theo SKU: <code>-C42</code>, <code>-C</code> đi với mặt dây <code>-M</code>. Để 0 thì combo tính theo phần trăm như món khác.</p></td></tr>';
 
 		echo '<tr><th scope="row">Giá lấy từ Shopee về</th><td>Trừ lại đúng mức đã cộng của danh mục đó, nên một món đưa lên rồi kéo về vẫn đúng giá cũ. Combo đang bán bằng mặt dây cộng giá dây thì đổi sang giá dây của website.<p class="description">Các mức trên chỉ dùng cho sản phẩm và phân loại mới. Giá của món đang bán ở hai sàn không bao giờ bị plugin sửa.</p></td></tr>';
+	}
+
+	/**
+	 * Two cells of the table of rates that help to choose one.
+	 *
+	 * @param array<string,mixed> $fact PriceRates::facts() of one category, [] = nothing known.
+	 */
+	private static function fact_cells( array $fact ): void {
+		echo '<td>' . ( isset( $fact['gap'] ) ? esc_html( PriceRule::text( $fact['gap'] ) . ' %' ) . ' <small class="opl-muted">' . (int) $fact['units'] . ' phân loại</small>' : '<span class="opl-muted">chưa có món để so</span>' ) . '</td><td>';
+		if ( isset( $fact['kept'] ) ) {
+			echo esc_html( PriceRule::text( 100 * $fact['kept'] ) . ' %, bù đủ cần cộng ' . PriceRule::text( $fact['cover'] ) . ' %' ) . ' <small class="opl-muted">' . (int) $fact['sold'] . ' lượt bán</small>';
+		} else {
+			echo '<span class="opl-muted">' . esc_html( empty( $fact['sold'] ) ? 'chưa có đơn' : 'mới ' . (int) $fact['sold'] . ' lượt bán, chưa đủ để tính' ) . '</span>';
+		}
+		echo '</td>';
 	}
 
 	/**
@@ -1248,7 +1312,7 @@ final class CatalogPage extends BasePage {
 		foreach ( PriceCheck::STATES as $key => $label ) {
 			$options[ $key ] = $label . ' (' . ( $counts[ $key ] ?? 0 ) . ')';
 		}
-		$list = self::slice(
+		$list    = self::slice(
 			array_values(
 				array_filter(
 					$all,
@@ -1258,12 +1322,13 @@ final class CatalogPage extends BasePage {
 				)
 			)
 		);
-		echo '<div class="opl-card" id="opl-prices"><h2>Giá đang bán so với tiêu chuẩn</h2><p>Giá theo tiêu chuẩn tính từ giá đang bán trên website và mức cộng của danh mục. Bảng này chỉ để xem: plugin không sửa giá món đang bán. Muốn đổi thì sửa trong Kênh Người Bán, hoặc sửa mức giảm trong chương trình giảm giá đang chạy.</p>';
+		$regular = PriceRule::REGULAR === $this->plugin->settings()->get( 'shopee_price' );
+		echo '<div class="opl-card" id="opl-prices"><h2>Giá đang bán so với tiêu chuẩn</h2><p>' . ( $regular ? 'Giá theo tiêu chuẩn tính từ giá gốc trên website và mức cộng của danh mục, rồi so với giá gốc trên Shopee. Phần giảm của chương trình khuyến mãi không tính vào chênh lệch, chỉ ghi ở dòng nhỏ.' : 'Giá theo tiêu chuẩn tính từ giá đang bán trên website và mức cộng của danh mục, rồi so với giá khách đang trả trên Shopee.' ) . ' Lệch tới 1.000 đ là do làm tròn, coi như đúng. Bảng này chỉ để xem: plugin không sửa giá món đang bán. Muốn đổi thì sửa trong Kênh Người Bán.</p>';
 		self::filter_bar( 'standard', 'price', $options, $state, $search );
-		echo '<table class="widefat striped opl-catalog"><thead><tr><th>Phân loại trên Shopee</th><th class="num">Website đang bán</th><th class="num">Cộng thêm</th><th class="num">Theo tiêu chuẩn</th><th class="num">Shopee đang bán</th><th class="num">Chênh lệch</th><th></th></tr></thead><tbody>';
+		echo '<table class="widefat striped opl-catalog"><thead><tr><th>Phân loại trên Shopee</th><th class="num">' . ( $regular ? 'Giá gốc website' : 'Website đang bán' ) . '</th><th class="num">Cộng thêm</th><th class="num">Theo tiêu chuẩn</th><th class="num">' . ( $regular ? 'Giá gốc Shopee' : 'Shopee đang bán' ) . '</th><th class="num">Chênh lệch</th><th></th></tr></thead><tbody>';
 		foreach ( $list['rows'] as $price ) {
 			$tone = PriceCheck::LOW === $price['state'] ? ' opl-bad' : '';
-			echo '<tr><td>' . esc_html( Text::clip( $price['item']['name'], 70 ) ) . '<br><code>' . esc_html( $price['sku'] ) . '</code> <small>' . esc_html( $price['name'] ) . '</small></td><td class="num">' . esc_html( Money::format( 100 * $price['web'] ) ) . '</td><td class="num">' . esc_html( PriceRule::text( $price['percent'] ) ) . ' %</td><td class="num">' . esc_html( Money::format( 100 * $price['want'] ) ) . '</td><td class="num">' . esc_html( Money::format( 100 * $price['now'] ) ) . ( $price['list'] !== $price['now'] ? '<br><small class="opl-muted">giá gốc ' . esc_html( Money::format( 100 * $price['list'] ) ) . '</small>' : '' ) . '</td>';
+			echo '<tr><td>' . esc_html( Text::clip( $price['item']['name'], 70 ) ) . '<br><code>' . esc_html( $price['sku'] ) . '</code> <small>' . esc_html( $price['name'] ) . '</small></td><td class="num">' . esc_html( Money::format( 100 * $price['web'] ) ) . '</td><td class="num">' . esc_html( PriceRule::text( $price['percent'] ) ) . ' %</td><td class="num">' . esc_html( Money::format( 100 * $price['want'] ) ) . '</td><td class="num">' . esc_html( Money::format( 100 * $price['have'] ) ) . ( $price['list'] !== $price['now'] ? '<br><small class="opl-muted">' . esc_html( $regular ? 'đang bán ' . Money::format( 100 * $price['now'] ) : 'giá gốc ' . Money::format( 100 * $price['list'] ) ) . '</small>' : '' ) . '</td>';
 			echo '<td class="num' . esc_attr( $tone ) . '">' . ( PriceCheck::OK === $price['state'] ? '—' : esc_html( ( $price['diff'] > 0 ? '+' : '' ) . Money::format( 100 * $price['diff'] ) ) ) . '</td><td><a href="' . esc_url( ProductLinks::seller_url( $price['item']['id'] ) ) . '" target="_blank" rel="noopener noreferrer">Sửa trên Shopee ↗</a></td></tr>';
 		}
 		if ( ! $list['rows'] ) {

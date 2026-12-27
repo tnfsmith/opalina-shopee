@@ -325,7 +325,7 @@ Người làm: Claude Code, nhánh `feat/0.44.1-ten-chung-day-50`, PR #80. Bản
 |---|---|---|
 | Combo cho 45716406951 (Citrine 6 li, 3.884.000), 57513540992 (Amethyst 6 li, 3.910.000), 51663537608 (Garnet 6 li, 4.034.000) | Bài đang trong "Combo khuyến mãi" của shop, Shopee không nhận phân loại mới | 2027-01-01, hoặc khi đưa bài ra khỏi chương trình |
 | Gỡ mười sáu phân loại "50cm" ở bốn bài ([`SKU.md`](SKU.md) mục 5) | Bài đã đăng ký "Giảm giá sâu" ngày 2027-01-10, Shopee khóa việc gỡ. Cũng cần chủ shop xác nhận riêng | Sau 2027-01-10, hoặc khi rút khỏi chương trình |
-| Mức cộng của từng danh mục | Chủ shop nhập ở **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra** | Lúc nào cũng được |
+| ~~Mức cộng của từng danh mục~~ | Đã điền ngày 2026-12-27 theo chênh lệch với giá đang bán: Bông Tai 25 %, Dây Chuyền & Mặt Dây 99,9 %, Ngọc Trai 53,9 %, Nhẫn 66,6 %. Đặt lại khi chuyển sang giá gốc, xem mục 11 | |
 
 **0.45.1: sửa những chỗ lộ ra khi chạy thật**
 
@@ -336,3 +336,37 @@ Người làm: Claude Code, nhánh `feat/0.44.1-ten-chung-day-50`, PR #80. Bản
 | Không báo trước khuyến mãi | Hỏi `get_item_promotion` khi mở trang, ghi tên chương trình, ngày, việc bị khóa. Chỉ nhắc, không chặn |
 | Gỡ lựa chọn trống thì bảng xem trước rỗng | Có dòng riêng, thông báo đếm riêng |
 | Ghi "bằng giá website" khi giá lấy từ giá gốc | Ghi rõ giá gốc và số tiền |
+
+## 11. Giá từ giá gốc website, 2026-12-27 (0.46.0)
+
+Người làm: Claude Code, nhánh `feat/0.46.0-gia-goc-website`.
+
+**Quyết định của chủ shop, 2026-12-27**
+
+| Việc | Quyết định |
+|---|---|
+| Giá đưa lên Shopee | Tính từ giá gốc của website, cộng phần trăm theo phí sàn từng danh mục |
+| Phân loại "Dây" bán riêng (`-D`) ở các bài mặt dây | Không bán trên Shopee |
+| Bản nháp số 2 (bông tai 4 cánh hoa, soạn thử ngày 2026-12-17) | Chủ shop đã xóa |
+
+**Vì sao đổi**
+
+Ngày 2026-12-27, 190 phân loại bán ở hai sàn. 173 phân loại trên Shopee bán đúng bằng giá gốc website, hoặc giá gốc mặt dây cộng 399.000 đ. Phần chênh so với giá đang bán là do website giảm giá, mỗi món giảm một kiểu, nên không có mức cộng nào đúng cho cả danh mục.
+
+**Cách làm**
+
+- `PriceRule::start()`: giá website mà quy tắc bắt đầu từ đó. `PriceCheck` theo đúng loại giá này: giá gốc so với giá gốc, giá đang bán so với giá khách trả.
+- `PriceRule::percent()`: bỏ danh mục cha khi danh mục con đã có mức. Danh mục ngang nhau vẫn lấy mức cao nhất.
+- `PriceRates` (hàm thuần): mức chênh ở giữa của từng danh mục, phần Shopee giữ lại, mức cộng đủ bù. Dưới 10 lượt bán thì không nói gì về phí.
+- `Queries::received_by_item()`: tiền nhận về của từng bài, đơn nhiều món thì chia theo giá. Chỉ tính đơn đã hoàn thành.
+- `CatalogPage::spare()`: bản nháp tạo mới mà hai sàn đã ghép đủ.
+- Không đổi mặc định và không đổi mức đã lưu: người quản trị tự chọn loại giá và mức cộng.
+
+**Đã làm trên website thật ngày 2026-12-27**
+
+Đánh dấu "Không bán trên Shopee" cho 12 phân loại `-D` của #1530–#1538, #1547, #1548, #1555. Thiếu phân loại từ 12 dòng còn 7, đều đang chờ khuyến mãi (mục 10).
+
+**Khi phát hành**
+
+1. Cập nhật website.
+2. **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**: chọn **Giá gốc trên web** và đặt lại bốn mức cộng trong cùng một lần lưu. Để nguyên mức cũ thì giá món mới tăng gần gấp đôi.

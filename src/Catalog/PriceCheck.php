@@ -24,15 +24,24 @@ final class PriceCheck {
 		self::OK   => 'Đúng tiêu chuẩn',
 	];
 
-	/** Lệch dưới mức này là do làm tròn nghìn đồng. */
+	/** Lệch tới mức này là do làm tròn nghìn đồng. */
 	const NEAR = 1000;
 
+	public static function near( int $diff ): bool {
+		return abs( $diff ) <= self::NEAR;
+	}
+
 	/**
+	 * A rule that starts from the regular price of the website is about the price Shopee crosses out: what a promotion
+	 * takes off is no part of it. One that starts from the price on the website now is about what buyers pay.
+	 *
 	 * @param array<int,array{0:array<string,mixed>,1:array<string,mixed>,2:array<string,mixed>}> $pairs Shopee unit, the
 	 *        Woo unit with the same SKU, its Woo product; all of one listing.
-	 * @return array<int,array{sku:string,name:string,product:int,percent:float,web:int,want:int,now:int,list:int,diff:int,state:string,agreed:bool}>
-	 *         In whole đồng: web = website price now, want = what Shopee should ask for it, now = what buyers pay on
-	 *         Shopee, list = its price before discounts. agreed = the list price follows the rule, discounts aside.
+	 * @return array<int,array{sku:string,name:string,product:int,percent:float,web:int,want:int,now:int,list:int,have:int,diff:int,gap:?float,state:string,agreed:bool}>
+	 *         In whole đồng: web = website price the rule starts from, want = what Shopee should ask for it, now = what
+	 *         buyers pay on Shopee, list = its price before discounts, have = the one of these two the rule is about.
+	 *         gap = percent have is above the website, a chain added to a pendant left out. agreed = the list price
+	 *         follows the rule, discounts aside.
 	 */
 	public static function pairs( array $pairs, PriceRule $rule ): array {
 		$pendants = [];
@@ -41,7 +50,8 @@ final class PriceCheck {
 				$pendants += [ WooStock::key( $unit['sku'] ) => [ self::whole( $unit['price'] ), $woo ] ];
 			}
 		}
-		$out = [];
+		$regular = PriceRule::REGULAR === $rule->base();
+		$out     = [];
 		foreach ( $pairs as [ $unit, $woo, $product ] ) {
 			if ( null === $unit['price'] || null === $woo['price'] ) {
 				continue;
@@ -56,21 +66,25 @@ final class PriceCheck {
 				[ , $from ] = $pendant; // Combo đang bán đúng bằng mặt dây cộng dây: so theo cách đó.
 				$extra      = $rule->chain();
 			}
-			$want  = PriceRule::up( self::whole( $from['price'] ), $percent ) + $extra;
+			$start = self::whole( $rule->start( $from ) );
+			$want  = PriceRule::up( $start, $percent ) + $extra;
 			$full  = PriceRule::up( self::whole( $from['regular'] ?? $from['price'] ), $percent ) + $extra;
-			$diff  = $now - $want;
+			$have  = $regular ? $list : $now;
+			$diff  = $have - $want;
 			$out[] = [
 				'sku'     => (string) $unit['sku'],
 				'name'    => (string) $unit['name'],
 				'product' => (int) $product['id'],
 				'percent' => $percent,
-				'web'     => self::whole( $woo['price'] ),
+				'web'     => self::whole( $rule->start( $woo ) ),
 				'want'    => $want,
 				'now'     => $now,
 				'list'    => $list,
+				'have'    => $have,
 				'diff'    => $diff,
-				'state'   => abs( $diff ) < self::NEAR ? self::OK : ( $diff < 0 ? self::LOW : self::HIGH ),
-				'agreed'  => min( abs( $diff ), abs( $list - $want ), abs( $list - $full ) ) < self::NEAR,
+				'gap'     => $start > 0 ? round( 100 * ( $have - $extra ) / $start - 100, 1 ) : null,
+				'state'   => self::near( $diff ) ? self::OK : ( $diff < 0 ? self::LOW : self::HIGH ),
+				'agreed'  => self::near( $diff ) || ( ! $regular && ( self::near( $list - $want ) || self::near( $list - $full ) ) ),
 			];
 		}
 		return $out;

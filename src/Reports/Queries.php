@@ -407,6 +407,44 @@ final class Queries {
 	}
 
 	/**
+	 * What the shop got for each product in settled orders. The payout of an order with several products is shared out
+	 * by their prices.
+	 *
+	 * @return array<int,array{sold:int,revenue:int,received:int}> item_id => orders it was in, its selling price and the
+	 *         payout for it in minor units.
+	 */
+	public function received_by_item( int $from, int $to ): array {
+		global $wpdb;
+		$o    = Tables::name( 'orders' );
+		$oi   = Tables::name( 'order_items' );
+		$i    = Tables::name( 'order_income' );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT oi.item_id, COUNT(DISTINCT oi.order_sn) AS sold, SUM(COALESCE(oi.discounted_price,0) * oi.quantity) AS revenue,
+					SUM(COALESCE(oi.discounted_price,0) * oi.quantity * i.escrow_amount / x.total) AS received
+				FROM {$oi} oi JOIN {$o} o ON o.shop_id = oi.shop_id AND o.order_sn = oi.order_sn
+				JOIN {$i} i ON i.shop_id = o.shop_id AND i.order_sn = o.order_sn
+				JOIN (SELECT order_sn, SUM(COALESCE(discounted_price,0) * quantity) AS total FROM {$oi} WHERE shop_id = %d GROUP BY order_sn) x ON x.order_sn = o.order_sn
+				WHERE o.shop_id = %d AND o.create_time BETWEEN %d AND %d AND o.order_status = 'COMPLETED' AND i.escrow_amount > 0 AND x.total > 0 GROUP BY oi.item_id",
+				$this->shop_id,
+				$this->shop_id,
+				$from,
+				$to
+			),
+			ARRAY_A
+		);
+		$out  = [];
+		foreach ( (array) $rows as $row ) {
+			$out[ (int) $row['item_id'] ] = [
+				'sold'     => (int) $row['sold'],
+				'revenue'  => (int) $row['revenue'],
+				'received' => (int) round( (float) $row['received'] ),
+			];
+		}
+		return $out;
+	}
+
+	/**
 	 * Buyers who cancelled at least REPEAT_CANCELS orders in a period and have no order that was not cancelled: not demand that
 	 * ads or prices can win. Their orders would make the shop look as if most of what it sells gets cancelled.
 	 *
