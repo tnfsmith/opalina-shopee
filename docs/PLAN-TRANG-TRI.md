@@ -220,6 +220,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T60 | Dây chuyền ngọc trai xuyên tâm trong ảnh bìa: đúng màu bạc hồng, đúng tên (0.43.0, nhánh `feat/0.43.0-anh-bia`) | Claude Code | ✅ PR #75 | So màu với ảnh chụp nền trắng 2127; xem trên năm màu nền |
 | T61 | Ba ảnh cho mỗi chỗ ở mọi bộ, bốn bộ phẳng và năm bộ cảnh đổi màu (0.43.0) | Claude Code | ✅ PR #75 | `bia3d/soi.py` đạt cả 144 ảnh phẳng, xem mắt đủ 264 ảnh, `StyleWatchTest` |
 | T62 | Tải cả bộ một tệp zip, lời riêng cho từng ảnh (0.43.0) | Claude Code | ✅ PR #75 | Ghép thử zip của cả 22 bộ: đúng cỡ, dưới mức nặng của Shopee; `StyleWatchTest`, `tests/smoke/decor.php` |
+| T63 | Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm và bài ảnh khung 3:4: tấm `mix`, bản `pha` của gói quà và bảo hành (0.44.0, nhánh `feat/0.44.0-bai-nhieu-mau`) | Claude Code | 🔄 | `GroupSetTest`, `DecorPlanTest`, `tests/smoke/decor.php` |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -307,6 +308,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-26, Claude Code:** gộp PR #74, phát hành 0.42.0, website đã chạy. Ghi nốt 15 SKU phân loại và 16 SKU sản phẩm, đủ 192 trên 192 ([`SKU.md`](SKU.md)). Trang trí giữ nguyên: 22 bài Shopee đúng mẫu, 9 bài phải xem riêng, Cập nhật mẫu còn 0.
 - **2026-12-26, Claude Code:** xong T60, T61, T62 (0.43.0). Kiểm lại ảnh JPG thật của cả 22 bộ, thấy vài dòng chữ mất từ cuối: máy chủ thu nhỏ chữ rồi vẫn dài hơn chỗ dành sẵn vài phần nghìn nên bỏ luôn từ cuối. Đã sửa `Composer::fit()` và `assets/decor.js` để thu thêm từng chút trước khi bỏ từ, thêm kiểm thử đo đủ 1.606 dòng chữ. Chủ shop đã cho phép gộp và phát hành từ khi giao việc.
 - **2026-12-26, Claude Code:** trước khi gộp, xem ảnh bìa dưới lớp nút của Shopee trên điện thoại thì năm ảnh có mặt dây lấn vào nút Theo dõi 1–3%, một ảnh sát nút; đã dịch và dựng lại cả sáu. Gộp PR #75, phát hành 0.43.0, website đã chạy. Kiểm tra trên website thật: đủ 22 bộ, ba ảnh mỗi chỗ, nhãn "Bạc hồng"; tải thử đủ sáu cỡ đúng kích thước; tệp zip 19 mục, 3–7,5 MB, máy chủ ghép khoảng 7 giây; nhật ký không có lỗi mới. Chưa đưa ảnh nào lên Trang Trí Shop, việc này chủ shop tự làm.
+- **2026-12-27, Claude Code:** làm T63 (0.44.0). Nguyên nhân bài 57913555765 báo xong mà Shopee chưa đổi: xem [`PLAN.md`](PLAN.md) mục 9.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -689,3 +691,13 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 
 - Ảnh bìa: mép phải của món không quá 75% bề ngang, vì trên điện thoại hai nút của Shopee bắt đầu ở 75,5%. Kiểu phẳng có `bia3d/soi.py` đo. Kiểu cảnh phải xem ở trang quản trị, hình "Trên điện thoại".
 - Lời có sẵn phải vừa chỗ ở mọi cỡ tải về, không bị bỏ từ và không nhỏ hơn 85% cỡ gốc. `StyleWatchTest` đo tất cả.
+
+## 23. Bài Shopee bán nhiều sản phẩm (0.44.0)
+
+- `DecorRows::row()` gom `members`: các sản phẩm website mà bài đang bán và có ảnh, sản phẩm chính đứng đầu. Sản phẩm bán kèm (dây trơn trong bài mặt dây) không tính là một món để chọn.
+- `GroupSet` gồm các hàm thuần: tên chung và nhãn từng món từ các tên website, dòng hàng chung, thông số đúng với mọi món, thứ tự ảnh.
+- Thứ tự: ảnh bìa của món chính, tấm chọn mẫu (mỗi tấm 2–6 món, nhiều hơn thì chia hai tấm), ảnh đeo thật, cận cảnh, ảnh góc nhìn lần lượt của các món khác, thông số, độ dài dây, gói quà, kiểm định. Shop bị giới hạn ít ảnh thì tấm chọn mẫu vẫn được giữ.
+- Dòng `pha` (`DecorConfig::MIXED`) dành cho bài có cả Moissanite và đá quý hoặc ngọc trai. Chỉ plugin tự chọn, không có trong ô chọn tay của một sản phẩm.
+- Chỉ mẫu có tấm cho mọi việc (`nine`) dùng được. Bốn mẫu còn lại vẫn báo phải xem riêng.
+- Bài có phân loại website chưa bán (`ContentSync::WIDE`) vẫn phải xem riêng, vì plugin không có ảnh của món đó.
+- Ảnh khung 3:4: ảnh ghép luôn vuông nên lần ghi gửi kèm `image_ratio` `1:1`. `before.ratio` nhớ khung cũ để đưa về đúng.

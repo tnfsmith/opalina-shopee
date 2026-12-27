@@ -42,6 +42,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.42.0: gõ SKU cho phân loại chỉ có trên Shopee và SKU sản phẩm, trang Cập nhật mẫu hiện tấm sẽ bỏ | Đã gộp, PR #74 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Đủ 192 trên 192 SKU phân loại và 32 SKU sản phẩm trên Shopee đúng chuẩn | [`docs/SKU.md`](docs/SKU.md) mục 3 |
 | 0.43.0: ba ảnh cho mỗi chỗ, 22 bộ ảnh bìa, tải cả bộ một tệp zip, dây xuyên tâm đúng màu bạc hồng | Đã gộp, PR #75 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Banner chưa đưa lên Shopee, chủ shop tự tải lên | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 22 |
 | 0.43.1: rà soát cả plugin, sửa tồn Woo của phân loại ở trang Sản phẩm, lý do chưa chạy được quảng cáo, cách viết số | Đã gộp, PR #77 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27 | [`docs/PLAN.md`](docs/PLAN.md) mục 8 |
+| 0.44.0: Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm, nhãn nói rõ đã ghi sàn nào, san bằng tồn hai sàn | `feat/0.44.0-bai-nhieu-mau` | Chờ chủ shop duyệt gộp | [`docs/PLAN.md`](docs/PLAN.md) mục 9 |
 
 Bản mới nhất đã phát hành: 0.43.1.
 
@@ -49,7 +50,7 @@ Bản mới nhất đã phát hành: 0.43.1.
 
 **Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
 
-- Được ghi: tồn kho của SKU đã chọn; sản phẩm mới từ bản nháp đã duyệt; SKU; ảnh, mô tả, tên, video của sản phẩm đang bán sau khi người quản trị xem trước rồi bấm (ảnh trang trí: một lần bấm cho nhiều sản phẩm đã xem trước); quảng cáo theo từng đề xuất đã duyệt, trong hạn mức.
+- Được ghi: tồn kho của SKU đã chọn, hoặc của SKU chủ shop bấm san bằng sau khi xem bảng (0.44.0); sản phẩm mới từ bản nháp đã duyệt; SKU; ảnh, mô tả, tên, video của sản phẩm đang bán sau khi người quản trị xem trước rồi bấm (ảnh trang trí: một lần bấm cho nhiều sản phẩm đã xem trước); quảng cáo theo từng đề xuất đã duyệt, trong hạn mức.
 - Cấm: sửa giá sản phẩm đang bán, sửa đơn hàng, vận chuyển, xóa sản phẩm, dừng hay xóa chiến dịch, tự ghi đè nội dung theo lịch, để AI tự ghi. Theo dõi mẫu (0.38.0) quét theo lịch nhưng chỉ đếm và báo.
 
 **Bí mật và người mua.**

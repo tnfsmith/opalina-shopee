@@ -419,7 +419,21 @@ Muốn dừng thì bấm **Tắt đồng bộ tồn kho**. Shopee giữ số hi�
 
 Với **Cho lệch**, plugin không ghi tồn lên Shopee và không báo lệch, nhưng đơn Shopee vẫn trừ tồn Woo nếu SKU đang chọn đồng bộ. Lọc **Có quy tắc riêng** để xem các SKU này. Chọn lại **Theo số giữ lại chung** để bỏ quy tắc.
 
-### 16.4. Giới hạn cần biết
+### 16.4. San bằng tồn một lần (từ 0.44.0)
+
+Thẻ đầu trang **Shopee Sync → Tồn kho**. Dùng khi hai sàn đang lệch và muốn đưa về cùng một số, không cần bật đồng bộ liên tục.
+
+1. Bấm **Cập nhật ngay** ở đầu trang để có số Shopee mới nhất.
+2. Mở bảng SKU đang lệch. Cột **Sẽ ghi** là số lớn hơn của hai sàn; một SKU nằm ở nhiều bài Shopee thì lấy số lớn nhất của mọi bài. Sửa số nào cũng được.
+3. Bấm **Ghi cả … SKU lên hai sàn**, hoặc đánh dấu vài dòng rồi bấm **Chỉ ghi các SKU đã đánh dấu**.
+4. Trang tự tải lại tới khi xong, rồi ghi số SKU đã sửa ở mỗi sàn và chỗ nào bỏ qua. Từng thay đổi có trong **Lịch sử tồn kho**.
+
+- Sản phẩm website chưa quản lý số lượng thì được bật quản lý và nhận số mới. Phân loại đang ăn theo tồn của sản phẩm cha cũng có số riêng, sản phẩm cha giữ nguyên.
+- Từ lúc xem bảng tới lúc ghi mà có người mua thì SKU đó được giữ nguyên. Xem lại rồi bấm lần nữa.
+- SKU có quy tắc tồn riêng, bài đang khóa hoặc đang duyệt không nằm trong bảng.
+- Đồng bộ liên tục tắt thì sau đó hai sàn lại lệch dần theo đơn hàng.
+
+### 16.5. Giới hạn cần biết
 
 - **Vẫn có thể bán trùng sản phẩm cuối** khi khách web và khách Shopee mua cách nhau vài phút, vì hai bên cập nhật theo lượt. Số **Giữ lại** là để tránh việc này. Đơn Shopee đặt đúng vài giây plugin đang ghi có thể làm tồn Shopee cao hơn 1 cho tới lượt sau.
 - **Một SKU nằm ở nhiều sản phẩm Shopee**: mỗi chỗ đều hiện đủ tồn Woo. Hãy chọn đồng bộ tất cả các dòng cùng SKU, vì dòng không chọn thì đơn của nó không trừ tồn Woo.
@@ -615,6 +629,8 @@ Sản phẩm chưa có ảnh như vậy thì bảng ghi **Chưa có ảnh nền 
 | Thay một ảnh tách nền | Tải lên lại đúng mã đó. Bản cũ vẫn nằm trong kho |
 | Ảnh đã có chữ, giá hoặc khung sẵn, không muốn lồng thêm khung | Đánh dấu ảnh, **Ảnh có chữ hoặc khung sẵn**. Ảnh đó để nguyên và đứng cuối; có bản tách nền thì mọi mẫu dùng bản tách nền |
 | Thôi dùng ảnh tách nền của một ảnh | Đánh dấu ảnh, **Không dùng, giữ nguyên nền**. Bỏ dấu thì dùng lại được |
+
+**Bài Shopee bán nhiều sản phẩm website (từ 0.44.0):** chỉ Bộ 9 Ảnh đổi được, vì có tấm để khách chọn mẫu. Bảng ghi "Bán … sản phẩm website" kèm tên từng món. Mỗi món cần ít nhất một ảnh trên website; bài có món website chưa bán thì vẫn phải xem riêng.
 
 **Mẫu Bộ 9 Ảnh (từ 0.36.0):** mỗi ảnh nói một việc: ảnh bìa nền trắng, đeo thật, cận cảnh viên đá, nhiều góc, phối cùng bộ, thông số, bảng size hoặc độ dài dây, gói quà, bảo hành.
 

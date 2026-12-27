@@ -35,7 +35,7 @@ Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, m
    Chỉ vẽ lại một tấm của mẫu `chin` thì tăng `v` riêng của tấm đó (xem các dòng `kinds['gift'].update`): chỉ tấm đó phải ghép lại. Chỉ bản của một dòng hàng đổi thì tăng `v` trong `for` của dòng đó.
    Tăng `v` ở đâu thì ghi luôn `at` (ngày giờ vẽ lại) và `note` (một câu nói đã đổi gì) ở đó. Trang **Shopee Sync → Ghép 2 sàn → tab Trang trí → Cập nhật mẫu** dùng chúng để chỉ ra bài còn đăng bản cũ.
 4. Bộ ảnh cất trên R2 tự được ghép lại theo số `v` mới ở lần cất sau.
-5. Riêng mẫu `chin`: `python -X utf8 export.py chin`, `php overlay.php ../../assets/frames chin0 chin1 chin2 chin3 chin4 icons`, `git checkout ../../assets/frames/dem/icons.webp ../../assets/frames/xuan/icons.webp`, rồi `pack.py` như trên. Chỉ sửa ảnh gói quà và bảo hành thì `chin2 chin3 chin4`: mỗi ảnh có ba bản theo dòng hàng, nằm ở cả ba tấm. `composer test` báo lỗi nếu còn bản gói quà nào chưa xuất lại.
+5. Riêng mẫu `chin`: `python -X utf8 export.py chin`, `php overlay.php ../../assets/frames chin0 chin1 chin2 chin3 chin4 chin5 icons`, `git checkout ../../assets/frames/dem/icons.webp ../../assets/frames/xuan/icons.webp`, rồi `pack.py` như trên. Chỉ sửa ảnh gói quà và bảo hành thì `chin2 chin3 chin4`: mỗi ảnh có ba bản theo dòng hàng, nằm ở cả ba tấm. `composer test` báo lỗi nếu còn bản gói quà nào chưa xuất lại. Tấm "Chọn mẫu bạn thích" (`mix`, 2 đến 6 ô) và bản `pha` của gói quà, bảo hành (bài bán cả Moissanite và đá quý) nằm ở `chin4 chin5`: `export.py chin4 chin5`. `overlay.php` cần `-d memory_limit=900M` khi chạy nhiều tấm.
 6. Chạy `composer test`, mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho mẫu** xem lại.
 
 **Dựng lại ảnh gói quà** (trong thư mục `qua3d/`, cần card đồ họa, khoảng 3 phút)
