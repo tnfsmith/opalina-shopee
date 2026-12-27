@@ -339,7 +339,7 @@ Người làm: Claude Code, nhánh `feat/0.44.1-ten-chung-day-50`, PR #80. Bản
 
 ## 11. Giá từ giá gốc website, 2026-12-27 (0.46.0)
 
-Người làm: Claude Code, nhánh `feat/0.46.0-gia-goc-website`.
+Người làm: Claude Code, nhánh `feat/0.46.0-gia-goc-website`, PR #82. Chủ shop duyệt phát hành ngày 2026-12-27, bốn mức cộng đặt về 0 %.
 
 **Quyết định của chủ shop, 2026-12-27**
 

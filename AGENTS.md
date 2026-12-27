@@ -45,9 +45,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.44.0: Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm, nhãn nói rõ đã ghi sàn nào, san bằng tồn hai sàn | Đã gộp, PR #79 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Tồn hai sàn đã san bằng; tám trên chín bài Shopee bán nhiều sản phẩm đã đổi sang Bộ 9 Ảnh, bài 45163612220 chờ 0.45.0 | [`docs/PLAN.md`](docs/PLAN.md) mục 9 |
 | 0.45.0: giá hai sàn theo danh mục, thêm bớt phân loại của bài Shopee đang bán, bỏ dây 50 cm, các sửa đổi định làm ở 0.44.1 | Đã gộp, PR #80 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Trên Shopee đã thêm combo cho ba trên sáu bài mặt dây đá quý; ba bài còn lại và việc gỡ dây 50 cm chờ hết khuyến mãi | [`docs/PLAN.md`](docs/PLAN.md) mục 10 |
 | 0.45.1: trang Thêm, bớt phân loại báo trước khuyến mãi, chờ Shopee cập nhật, bị từ chối thì trả bài về như cũ | Đã gộp, PR #81 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27 | [`docs/PLAN.md`](docs/PLAN.md) mục 10 |
-| 0.46.0: giá đưa lên Shopee tính từ giá gốc website, số liệu để chọn mức cộng, bớt nhắc thừa ở tab So sánh | `feat/0.46.0-gia-goc-website` | Đã viết xong, chờ chủ shop duyệt phát hành | [`docs/PLAN.md`](docs/PLAN.md) mục 11 |
+| 0.46.0: giá đưa lên Shopee tính từ giá gốc website, số liệu để chọn mức cộng, bớt nhắc thừa ở tab So sánh | Đã gộp, PR #82 | Đã phát hành ngày 2026-12-27, chờ kiểm tra trên website | [`docs/PLAN.md`](docs/PLAN.md) mục 11 |
 
-Bản mới nhất đã phát hành: 0.45.1.
+Bản mới nhất đã phát hành: 0.46.0.
 
 ## 3. Luật không được phá
 
