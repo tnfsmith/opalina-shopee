@@ -42,9 +42,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.42.0: gõ SKU cho phân loại chỉ có trên Shopee và SKU sản phẩm, trang Cập nhật mẫu hiện tấm sẽ bỏ | Đã gộp, PR #74 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Đủ 192 trên 192 SKU phân loại và 32 SKU sản phẩm trên Shopee đúng chuẩn | [`docs/SKU.md`](docs/SKU.md) mục 3 |
 | 0.43.0: ba ảnh cho mỗi chỗ, 22 bộ ảnh bìa, tải cả bộ một tệp zip, dây xuyên tâm đúng màu bạc hồng | Đã gộp, PR #75 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-26. Banner chưa đưa lên Shopee, chủ shop tự tải lên | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 22 |
 | 0.43.1: rà soát cả plugin, sửa tồn Woo của phân loại ở trang Sản phẩm, lý do chưa chạy được quảng cáo, cách viết số | Đã gộp, PR #77 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27 | [`docs/PLAN.md`](docs/PLAN.md) mục 8 |
-| 0.44.0: Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm, nhãn nói rõ đã ghi sàn nào, san bằng tồn hai sàn | `feat/0.44.0-bai-nhieu-mau`, PR #79 | Chờ chủ shop duyệt gộp. Website đã bổ sung phân loại ngày 2026-12-27 | [`docs/PLAN.md`](docs/PLAN.md) mục 9 |
+| 0.44.0: Bộ 9 Ảnh cho bài Shopee bán nhiều sản phẩm, nhãn nói rõ đã ghi sàn nào, san bằng tồn hai sàn | Đã gộp, PR #79 | Đã phát hành. Website đã bổ sung phân loại ngày 2026-12-27 | [`docs/PLAN.md`](docs/PLAN.md) mục 9 |
 
-Bản mới nhất đã phát hành: 0.43.1.
+Bản mới nhất đã phát hành: 0.44.0.
 
 ## 3. Luật không được phá
 
