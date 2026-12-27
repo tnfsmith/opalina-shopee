@@ -884,8 +884,9 @@ opl_smoke_post( 'catalog_queue', [ 'one' => 'to_woo:item:910' ] );
 $draft = opl_smoke_draft( $plugin, DraftRepository::TO_WOO, 910 );
 opl_smoke_has( 'tên gần giống: "Nhẫn Ngọc Trai 7 Li"', implode( ' ', array_column( $draft['issues'], 'text' ) ), 'Nhắc khi website đã có sản phẩm tên gần giống' );
 opl_smoke_is( [ $asked, false ], [ count( $fake->asked ), isset( $draft['data']['ai_model'] ) ], 'Bỏ dấu ô AI thì không gọi AI' );
-opl_smoke_has( 'Bài ghép theo mẫu cố định, chưa dùng AI', opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] ), 'Bản nháp nói rõ chưa dùng AI' );
-opl_smoke_post( 'catalog_draft', [ 'id' => $draft['id'], 'go' => 'delete' ] );
+$html = opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] ] );
+opl_smoke_has( 'Bài ghép theo mẫu cố định, chưa dùng AI', $html, 'Bản nháp nói rõ chưa dùng AI' );
+opl_smoke_is( false, strpos( $html, 'Không cần bản nháp này nữa' ), 'Chưa ghép thì bản nháp còn cần' );
 
 $html = opl_smoke_page( $page, [ 'view' => 'link', 'item' => '910', 'product' => $ring ] );
 opl_smoke_has( 'Ghép các phân loại đã chọn', $html, 'Trang ghép SKU' );
@@ -894,6 +895,11 @@ opl_smoke_is( '', $fake->items[910]['base']['item_sku'], 'Sản phẩm lạ thì
 opl_smoke_post( 'catalog_link', [ 'item' => '910', 'product' => $ring, 'pairs' => [ 0 => (string) $ring ], 'keep' => 'woo', 'manage_stock' => '1', 'link_stock' => '1' ] );
 opl_smoke_is( 'OPL-RG-PRL-7', $fake->items[910]['base']['item_sku'], 'SKU Woo được ghi lên Shopee' );
 opl_smoke_is( [ true, 8 ], [ wc_get_product( $ring )->get_manage_stock(), wc_get_product( $ring )->get_stock_quantity() ], 'Woo bắt đầu quản lý tồn theo số Shopee' );
+foreach ( [ 'trang bản nháp' => [ 'view' => 'draft', 'id' => $draft['id'] ], 'tab Bản nháp' => [ 'view' => 'drafts' ], 'tab So sánh' => [ 's' => '910' ] ] as $where => $args ) {
+	opl_smoke_has( 'đã có trên website ở #' . $ring, opl_smoke_page( $page, $args ), 'Ghép xong thì bản nháp cũ báo không cần nữa: ' . $where );
+}
+opl_smoke_has( '>Xem SKU</a>', opl_smoke_page( $page, [ 's' => '910' ] ), 'Bản nháp thừa không che các nút của dòng đó' );
+opl_smoke_post( 'catalog_draft', [ 'id' => $draft['id'], 'go' => 'delete' ] );
 
 /* ---------- Một bài Shopee gồm nhiều sản phẩm Woo, SKU đang trùng nhau ---------- */
 
@@ -985,6 +991,15 @@ opl_smoke_is( [ [ $necks => 33.5 ], 399000 ], [ $plugin->settings()->get( 'shope
 $html = opl_smoke_page( $page, [ 'view' => 'standard' ] );
 opl_smoke_has( 'name="percents[' . $necks . ']"', $html, 'Bảng mức cộng có đủ danh mục' );
 opl_smoke_has( 'id="opl-prices"', $html, 'Có bảng giá so với tiêu chuẩn' );
+opl_smoke_has( 'Website đang bán', $html, 'Tính từ giá đang bán thì bảng ghi giá đang bán' );
+opl_smoke_has( 'Shopee đang hơn web', $html, 'Bảng mức cộng có cột so hai sàn' );
+opl_smoke_has( 'Cả shop', $html, 'Bảng mức cộng có dòng cả shop' );
+opl_smoke_post( 'catalog_settings', [ 'shopee_price' => 'regular' ] + $rates );
+opl_smoke_has( 'cần xem lại mức cộng', opl_smoke_notice(), 'Đổi loại giá mà giữ mức cũ thì được nhắc' );
+$html = opl_smoke_page( $page, [ 'view' => 'standard' ] );
+opl_smoke_has( 'Giá gốc website', $html, 'Tính từ giá gốc thì bảng ghi giá gốc' );
+opl_smoke_post( 'catalog_settings', [ 'shopee_price' => 'sale', 'percents' => [ $necks => '20' ] ] + $rates );
+opl_smoke_has( 'Đã lưu tiêu chuẩn', opl_smoke_notice(), 'Đổi cả mức cộng thì không nhắc' );
 opl_smoke_post( 'catalog_settings', [ 'percents' => [ $necks => '' ] ] + $rates );
 $html = opl_smoke_page( new SyncPage( $plugin ) );
 opl_smoke_has( 'Cập nhật tất cả ngay', $html, 'Trang Đồng bộ có nút cập nhật tất cả' );

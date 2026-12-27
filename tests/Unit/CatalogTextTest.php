@@ -7,6 +7,8 @@
 
 namespace Opalina\ShopeeSync\Tests\Unit;
 
+use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Health;
 use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\PriceRule;
@@ -217,6 +219,9 @@ final class CatalogTextTest extends TestCase {
 		$this->assertSame( [ 'A: Shopee đang bán 1.050.000 ₫, theo tiêu chuẩn là 1.313.000 ₫ (website 1.050.000 ₫, cộng 25 %).' ], array_map( static function ( string $text ): string { return str_replace( "\u{a0}", ' ', $text ); }, array_column( $found['issues'], 'text' ) ) );
 		$this->assertSame( [ Matcher::INFO ], array_column( $found['issues'], 'level' ) );
 		$this->assertCount( 1, $found['prices'] );
+		$this->assertSame( [], $row( new PriceRule( 0.0, [], [], PriceRule::REGULAR ) )['issues'], 'Tính từ giá gốc: giá gốc hai bên bằng nhau, phần giảm của chương trình không phải lỗi.' );
+		$found = $row( new PriceRule( 0.0, [ 7 => 25.0 ], [], PriceRule::REGULAR ) );
+		$this->assertSame( [ 'A: giá gốc trên Shopee là 1.863.000 ₫, theo tiêu chuẩn là 2.329.000 ₫ (giá gốc website 1.863.000 ₫, cộng 25 %).' ], array_map( static function ( string $text ): string { return str_replace( "\u{a0}", ' ', $text ); }, array_column( $found['issues'], 'text' ) ) );
 	}
 
 	/** Như gian hàng thật: một bài Shopee 12 phân loại đều mang SKU của sản phẩm Woo cha. Báo một dòng, không phải 24 dòng. */
@@ -246,8 +251,56 @@ final class CatalogTextTest extends TestCase {
 			[ 1 => self::item( 1, 'A', [ self::unit( 11, 'M', '42cm' ), self::unit( 12, 'M', '45cm' ) ] ) ],
 			[ 5 => self::product( 5, 'A', [ self::unit( 5, 'M' ) ] ) ]
 		)[0];
-		$this->assertSame( [ Matcher::LINKED, [ Matcher::WARN ] ], [ $row['group'], array_column( $row['issues'], 'level' ) ] );
+		$this->assertSame( [ Matcher::LINKED, [ Matcher::INFO ] ], [ $row['group'], array_column( $row['issues'], 'level' ) ] );
 		$this->assertStringContainsString( 'mỗi phân loại đều hiện đủ tồn Woo', $row['issues'][0]['text'] );
+	}
+
+	/** Một món bán ở hai bài Shopee là chủ ý của shop: một dòng ghi chú, không phải mỗi SKU một dòng "Kiểm tra". */
+	public function test_goods_in_several_listings_are_one_note(): void {
+		$units = [];
+		$woo   = [];
+		foreach ( range( 1, 8 ) as $i ) {
+			$units[] = self::unit( $i, 'S' . $i );
+			$woo[]   = self::unit( 100 + $i, 'S' . $i );
+		}
+		$rows = Matcher::rows( [ 1 => self::item( 1, 'A', $units ), 2 => self::item( 2, 'B', [ self::unit( 21, 'S1' ) ] + $units ) ], [ 5 => self::product( 5, 'A', $woo ) ] );
+		$this->assertSame( [ [ 'level' => Matcher::INFO, 'text' => 'Cũng bán ở bài Shopee khác, nên bài nào cũng hiện đủ tồn Woo: S1, S2, S3, S4, S5, S6 và 2 SKU khác.' ] ], $rows[0]['issues'] );
+		$rows = Matcher::rows( [ 1 => self::item( 1, 'A', $units ), 2 => self::item( 2, 'B', [ self::unit( 21, 'S3' ) ] ) ], [ 5 => self::product( 5, 'A', $woo ) ] );
+		$this->assertStringEndsWith( ': S3.', $rows[0]['issues'][0]['text'] );
+	}
+
+	public function test_a_draft_for_goods_both_sides_have_is_no_longer_needed(): void {
+		$draft = static function ( array $change ): array {
+			return $change + [
+				'direction' => DraftRepository::TO_WOO,
+				'source_id' => '9',
+				'target_id' => '0',
+				'state'     => DraftRepository::DRAFT,
+			];
+		};
+		$index = [
+			'sold'   => [
+				9 => [ 1525, 1526 ],
+				8 => [ 1530 ],
+			],
+			'lacks'  => [
+				9 => false,
+				8 => true,
+			],
+			'listed' => [ 1525 => 9 ],
+		];
+		$this->assertStringContainsString( '#1525, #1526', CatalogPage::spare( $draft( [] ), $index ) );
+		$this->assertSame( '', CatalogPage::spare( $draft( [ 'source_id' => '8' ] ), $index ), 'Website còn thiếu phân loại.' );
+		$this->assertSame( '', CatalogPage::spare( $draft( [ 'source_id' => '7' ] ), $index ) );
+		$this->assertSame( '', CatalogPage::spare( $draft( [ 'target_id' => '1525' ] ), $index ), 'Đang tạo dở hoặc thêm phân loại.' );
+		$this->assertSame( '', CatalogPage::spare( $draft( [ 'state' => DraftRepository::DONE ] ), $index ) );
+		$this->assertSame( '', CatalogPage::spare( $draft( [ 'direction' => DraftRepository::SYNC ] ), $index ) );
+		$up = [
+			'direction' => DraftRepository::TO_SHOPEE,
+			'source_id' => '1525',
+		];
+		$this->assertStringContainsString( 'bài Shopee 9', CatalogPage::spare( $draft( $up ), $index ) );
+		$this->assertSame( '', CatalogPage::spare( $draft( [ 'source_id' => '1599' ] + $up ), $index ) );
 	}
 
 	public function test_the_only_model_may_use_the_sku_of_the_item(): void {

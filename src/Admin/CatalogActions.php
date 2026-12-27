@@ -34,6 +34,7 @@ use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Catalog\WooDraft;
 use Opalina\ShopeeSync\Catalog\WooStandard;
 use Opalina\ShopeeSync\Support\Money;
+use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Context;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -540,8 +541,21 @@ final class CatalogActions extends FormHandler {
 		foreach ( [ 'catalog_template', 'shopee_weight', 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
 			$values[ $key ] = absint( $post[ $key ] ?? 0 );
 		}
-		$this->plugin->settings()->update( $values );
+		$settings = $this->plugin->settings();
+		$was      = [ $settings->get( 'shopee_price' ), self::rates( $settings ) ];
+		$settings->update( $values );
+		$now = self::rates( $settings );
+		if ( $was[0] !== $settings->get( 'shopee_price' ) && $was[1] === $now && array_filter( $now ) ) {
+			$this->back_to( 'warning', 'Đã lưu, nhưng cần xem lại mức cộng: vừa đổi loại giá trên web mà các mức cộng vẫn như cũ. Mức cũ đặt cho loại giá kia, để nguyên thì giá đưa lên Shopee sẽ lệch. So với cột "Shopee đang hơn web" rồi sửa.', $url );
+		}
 		$this->back_to( 'success', 'Đã lưu tiêu chuẩn. Áp dụng cho các bản nháp soạn từ bây giờ.', $url );
+	}
+
+	/**
+	 * @return array<int,float> Every rate that is added to a price now, 0 = the general one.
+	 */
+	private static function rates( Settings $settings ): array {
+		return [ 0 => (float) $settings->get( 'shopee_price_percent' ) ] + array_map( 'floatval', (array) $settings->get( 'shopee_price_categories' ) );
 	}
 
 	/**

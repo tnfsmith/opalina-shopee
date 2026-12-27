@@ -67,7 +67,7 @@ final class Health {
 		$prices = array_count_values( array_column( PriceCheck::table( $rows ), 'state' ) );
 		$low    = $prices[ PriceCheck::LOW ] ?? 0;
 		if ( $prices ) {
-			$add( $low ? self::WARN : self::OK, 'Giá bán trên Shopee', $low ? $low . ' phân loại đang bán thấp hơn giá theo tiêu chuẩn.' : 'Không có phân loại nào bán thấp hơn giá theo tiêu chuẩn.', $low ? 'prices' : '' );
+			$add( $low ? self::WARN : self::OK, 'Giá bán trên Shopee', $low ? $low . ' phân loại trên Shopee có giá thấp hơn tiêu chuẩn.' : 'Không có phân loại nào thấp hơn giá theo tiêu chuẩn.', $low ? 'prices' : '' );
 		}
 
 		$content = $state['content'] ?? null;

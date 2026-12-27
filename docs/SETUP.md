@@ -436,7 +436,7 @@ Thẻ đầu trang **Shopee Sync → Tồn kho**. Dùng khi hai sàn đang lệc
 ### 16.5. Giới hạn cần biết
 
 - **Vẫn có thể bán trùng sản phẩm cuối** khi khách web và khách Shopee mua cách nhau vài phút, vì hai bên cập nhật theo lượt. Số **Giữ lại** là để tránh việc này. Đơn Shopee đặt đúng vài giây plugin đang ghi có thể làm tồn Shopee cao hơn 1 cho tới lượt sau.
-- **Một SKU nằm ở nhiều sản phẩm Shopee**: mỗi chỗ đều hiện đủ tồn Woo. Hãy chọn đồng bộ tất cả các dòng cùng SKU, vì dòng không chọn thì đơn của nó không trừ tồn Woo.
+- **Một SKU nằm ở nhiều sản phẩm Shopee**: mỗi chỗ đều hiện đủ tồn Woo. Tab So sánh 2 sàn chỉ ghi chú, không tính là lỗi. Hãy chọn đồng bộ tất cả các dòng cùng SKU, vì dòng không chọn thì đơn của nó không trừ tồn Woo.
 - **Đang khuyến mãi**: Shopee không cho đặt tồn thấp hơn phần đã giữ cho chương trình. Plugin ghi mức thấp nhất được phép và xem lại sau 6 giờ.
 - **Không đồng bộ được**: SKU trống, SKU không có hoặc trùng ở Woo, sản phẩm Woo chưa bật quản lý số lượng, phân loại có nhiều kho trên Shopee, sản phẩm bị khóa. Lý do ghi ở cột Trạng thái.
 - Bỏ chọn một SKU thì plugin thôi cả trừ lẫn cộng lại cho SKU đó, kể cả đơn đã trừ trước đó.
@@ -773,9 +773,15 @@ Thiết kế mẫu, dữ liệu và tiến độ: `docs/PLAN-TRANG-TRI.md`.
 
 **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**, mục **Giá đưa lên Shopee**.
 
-1. **Mức chung**: cộng thêm bao nhiêu % so với giá website. Dùng cho mọi danh mục chưa có mức riêng.
-2. **Mức cộng theo danh mục**: gõ số vào ô của danh mục, viết `33,5` hay `33.5` đều được, tối đa 100. Để trống thì theo danh mục cha, rồi tới mức chung. Gõ `0` nghĩa là danh mục đó bán bằng giá website.
-3. **Giá dây trong combo**: combo bằng giá mặt dây cộng giá dây của từng sàn. Để `0` thì combo tính theo phần trăm như món khác.
+1. **Loại giá**: **Giá gốc trên web** hay **Giá đang bán trên web**. Nên chọn giá gốc: website tăng hay bớt giảm giá thì giá đưa lên Shopee không đổi theo. Đổi loại giá thì đặt lại các mức cộng trong cùng một lần lưu.
+2. **Mức chung**: cộng thêm bao nhiêu % so với giá website. Dùng cho mọi danh mục chưa có mức riêng.
+3. **Mức cộng theo danh mục**: gõ số vào ô của danh mục, viết `33,5` hay `33.5` đều được, tối đa 100. Để trống thì theo danh mục cha, rồi tới mức chung. Gõ `0` nghĩa là danh mục đó bán bằng giá website. Sản phẩm thuộc cả danh mục cha lẫn con thì theo danh mục con; thuộc nhiều danh mục ngang nhau thì lấy mức cao nhất.
+4. **Giá dây trong combo**: combo bằng giá mặt dây cộng giá dây của từng sàn. Để `0` thì combo tính theo phần trăm như món khác.
+
+Chọn mức bằng hai cột bên phải của bảng (từ 0.46.0):
+
+- **Shopee đang hơn web**: món đang bán ở hai sàn chênh bao nhiêu. Đặt bằng số này thì món mới cùng mặt bằng giá với món cũ.
+- **Shopee giữ lại**: phần giá bán shop không nhận về, gồm phí sàn, thuế, mã giảm giá của shop. Đặt bằng mức "bù đủ cần cộng" thì tiền thu về bằng giá website đã chọn. Cần ít nhất 10 lượt bán đã hoàn thành.
 
 Cách tính:
 
@@ -786,7 +792,7 @@ Cách tính:
 
 - Mức mới dùng cho bản nháp soạn từ lúc lưu. Bản nháp cũ và bài đang bán giữ giá của nó.
 - **Plugin không sửa giá bài đang bán.** Bảng **Giá đang bán so với tiêu chuẩn** ở cuối tab chỉ ra SKU nào đang thấp hoặc cao hơn; sửa giá trong Kênh Người Bán.
-- Giá Shopee trong bảng là giá khách đang trả, đã trừ chương trình giảm giá của Shopee.
+- Chọn giá gốc thì bảng so giá gốc hai bên, phần giảm của chương trình khuyến mãi chỉ ghi ở dòng nhỏ. Chọn giá đang bán thì bảng so với giá khách đang trả trên Shopee. Lệch tới 1.000 đ là do làm tròn, coi như đúng.
 
 ### 17.8. Thêm, bớt phân loại của bài đang bán (từ 0.45.0)
 

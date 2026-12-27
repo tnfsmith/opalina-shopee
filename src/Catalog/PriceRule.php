@@ -77,14 +77,31 @@ final class PriceRule {
 	}
 
 	/**
-	 * Percent of a product. A category without a rate follows the category above it; a product in several categories
-	 * takes the highest rate, so that no fee is left uncovered.
+	 * Percent of a product. A category without a rate follows the category above it. The rate of a category stands in
+	 * for the one above it, also when the product is filed under both; categories next to each other give the highest
+	 * rate, so that no fee is left uncovered.
 	 *
 	 * @param int[] $categories Categories of the product.
 	 */
 	public function percent( array $categories ): float {
 		$found = array_filter( array_map( [ $this, 'source' ], $categories ) );
+		foreach ( $found as $id ) {
+			$found = array_diff( $found, $this->above( $id ) );
+		}
 		return $found ? max( array_intersect_key( $this->rates, array_flip( $found ) ) ) : $this->general;
+	}
+
+	/**
+	 * @return int[] The categories above this one, the nearest first.
+	 */
+	public function above( int $category ): array {
+		$out = [];
+		$id  = $this->parents[ $category ] ?? 0;
+		while ( $id > 0 && $id !== $category && ! in_array( $id, $out, true ) ) {
+			$out[] = $id;
+			$id    = $this->parents[ $id ] ?? 0;
+		}
+		return $out;
 	}
 
 	/** The category a rate comes from: this one or the nearest above it. 0 = the general rate. */
@@ -104,6 +121,26 @@ final class PriceRule {
 
 	public function chain(): int {
 		return $this->chain;
+	}
+
+	/**
+	 * The website price this rule starts from.
+	 *
+	 * @param array{price:?int,regular?:?int} $unit Unit of WooCatalog::products().
+	 * @return int In the unit it came in.
+	 */
+	public function start( array $unit ): int {
+		return (int) ( self::REGULAR === $this->base && ! empty( $unit['regular'] ) ? $unit['regular'] : $unit['price'] );
+	}
+
+	/**
+	 * What has to be added so that the start price is left after Shopee kept its share: 20 % kept needs 25 %.
+	 *
+	 * @param float $share 0–1 of the selling price.
+	 * @return float Percent, one decimal, rounded up.
+	 */
+	public static function cover( float $share ): float {
+		return $share <= 0 ? 0.0 : ( $share >= 0.5 ? (float) self::MAX_PERCENT : ceil( round( 1000 * $share / ( 1 - $share ), 4 ) ) / 10 );
 	}
 
 	/** Website price → Shopee price: percent added, rounded up to the next thousand. 0 % changes nothing. */

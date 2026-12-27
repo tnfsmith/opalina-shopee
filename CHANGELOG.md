@@ -2,6 +2,26 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.46.0] – beta
+
+Giá đưa lên Shopee tính được từ giá gốc của website, tab So sánh 2 sàn bớt nhắc thừa.
+
+### Added
+
+- **Số liệu để chọn mức cộng.** Ở **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**, bảng **Mức cộng theo danh mục** có thêm hai cột. **Shopee đang hơn web**: món đang bán ở hai sàn chênh nhau bao nhiêu phần trăm. **Shopee giữ lại**: phần giá bán shop không nhận về, tính từ đơn đã hoàn thành trong 90 ngày, kèm mức cộng đủ để bù. Plugin chỉ cho xem số, không tự điền mức nào.
+- **Báo bản nháp không còn cần.** Bài Shopee đã ghép đủ với website thì bản nháp cũ của nó ghi rõ là nên xóa, vì bấm tạo sẽ ra sản phẩm trùng. Bản nháp đó cũng không che các nút của dòng ấy ở tab So sánh 2 sàn nữa.
+- **Nhắc khi đổi loại giá mà quên mức cộng.** Đổi giữa giá gốc và giá đang bán mà các mức cộng vẫn như cũ thì trang báo phải xem lại.
+
+### Changed
+
+- **Chọn "Giá gốc trên web" thì bảng kiểm tra cũng so theo giá gốc.** Bảng **Giá đang bán so với tiêu chuẩn** so giá gốc hai bên với nhau; phần giảm của chương trình khuyến mãi không còn bị tính là bán thấp hơn tiêu chuẩn. Trước đây chọn loại nào bảng cũng so theo giá đang bán.
+- **Mức của danh mục con thay cho mức của danh mục cha**, kể cả khi sản phẩm được đánh dấu cả hai. Trước đây lấy mức cao hơn trong hai mức. Các danh mục ngang nhau thì vẫn lấy mức cao nhất.
+- **Một món bán ở nhiều bài Shopee chỉ còn là ghi chú**, gom vào một dòng và không đếm vào **Cần sửa**. Bộ lọc đó nay chỉ còn việc phải làm thật.
+
+### Fixed
+
+- **Lệch đúng 1.000 đ được coi là do làm tròn.** Trước đây bị báo là sai tiêu chuẩn.
+
 ## [0.45.1] – beta
 
 Sửa trang **Thêm, bớt phân loại** (nút ở **Shopee Sync → Ghép 2 sàn → tab So sánh 2 sàn**) sau lần chạy đầu trên gian hàng thật.

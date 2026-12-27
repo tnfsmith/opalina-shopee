@@ -61,6 +61,10 @@ final class CatalogDraftForm {
 		if ( '' !== (string) $draft['error'] ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( (string) $draft['error'] ) . '</p></div>';
 		}
+		$spare = CatalogPage::spare( $draft, $index );
+		if ( '' !== $spare ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( $spare ) . '</p></div>';
+		}
 		$this->result( $draft );
 		if ( ! $wait ) {
 			if ( in_array( $draft['direction'], DraftRepository::WRITES, true ) ) {

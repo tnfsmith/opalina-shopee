@@ -8,6 +8,7 @@
 namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Catalog\PriceCheck;
+use Opalina\ShopeeSync\Catalog\PriceRates;
 use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Support\Settings;
 use PHPUnit\Framework\TestCase;
@@ -45,6 +46,26 @@ final class PriceRuleTest extends TestCase {
 		$this->assertSame( [ 1, 3, 0 ], [ $rule->source( 2 ), $rule->source( 3 ), $rule->source( 5 ) ] );
 	}
 
+	/** WooCommerce thường đánh dấu cả danh mục cha lẫn danh mục con. */
+	public function test_a_category_stands_in_for_those_above_it(): void {
+		$rule = self::rule(
+			[
+				1 => 50.0,
+				3 => 10.0,
+				4 => 20.0,
+			]
+		);
+		$this->assertSame( [ 2, 1 ], $rule->above( 3 ) );
+		$this->assertSame( 10.0, $rule->percent( [ 1, 3 ] ), 'Mức của danh mục con thay cho mức của danh mục cha, dù thấp hơn.' );
+		$this->assertSame( 10.0, $rule->percent( [ 3, 2, 1 ] ) );
+		$this->assertSame( 20.0, $rule->percent( [ 1, 3, 4 ] ), 'Các danh mục ngang nhau thì lấy mức cao nhất.' );
+		$this->assertSame( 50.0, $rule->percent( [ 1, 4 ] ) );
+	}
+
+	public function test_what_makes_up_for_the_fee(): void {
+		$this->assertSame( [ 0.0, 0.0, 25.0, 33.4, 42.9, 100.0, 100.0 ], array_map( [ PriceRule::class, 'cover' ], [ -0.1, 0.0, 0.2, 0.25, 0.3, 0.5, 0.9 ] ) );
+	}
+
 	public function test_a_circle_of_categories_ends(): void {
 		$rule = new PriceRule(
 			7.0,
@@ -55,6 +76,7 @@ final class PriceRuleTest extends TestCase {
 			]
 		);
 		$this->assertSame( 7.0, $rule->percent( [ 1 ] ) );
+		$this->assertSame( [ 2 ], $rule->above( 1 ) );
 	}
 
 	public function test_a_price_that_goes_to_shopee_and_back_is_the_same(): void {
@@ -250,6 +272,79 @@ final class PriceRuleTest extends TestCase {
 		$this->assertSame( [ 1313000, -263000, PriceCheck::LOW, false ], $check( self::pair( 'A', 1863000, 1050000, 1863000, 1050000 ), 25.0 ) );
 		$this->assertSame( [ 1050000, 813000, PriceCheck::HIGH, true ], $check( self::pair( 'A', 1863000, 1863000, 1863000, 1050000 ), 0.0 ), 'Hết chương trình giảm giá thì giá gốc vẫn đúng tiêu chuẩn, không phải lỗi.' );
 		$this->assertSame( [ 1050000, 500, PriceCheck::OK, true ], $check( self::pair( 'A', 1050500, 1050500, 1863000, 1050000 ), 0.0 ) );
+		$this->assertSame( [ 1050000, -1000, PriceCheck::OK, true ], $check( self::pair( 'A', 1049000, 1049000, 1863000, 1050000 ), 0.0 ), 'Lệch đúng 1.000 đ cũng là do làm tròn.' );
+		$this->assertSame( [ 1050000, -1001, PriceCheck::LOW, false ], $check( self::pair( 'A', 1048999, 1048999, 1863000, 1050000 ), 0.0 ) );
+	}
+
+	public function test_a_rule_from_the_regular_price_looks_at_the_regular_price(): void {
+		$check = static function ( array $pair, float $percent ): array {
+			$rule = new PriceRule( $percent, [], [], PriceRule::REGULAR, 399000 );
+			$row  = PriceCheck::pairs( [ $pair ], $rule )[0];
+			return [ $row['web'], $row['want'], $row['have'], $row['now'], $row['diff'], $row['gap'], $row['state'] ];
+		};
+		$this->assertSame( [ 1863000, 1863000, 1863000, 1050000, 0, 0.0, PriceCheck::OK ], $check( self::pair( 'A', 1863000, 1050000, 1863000, 1050000 ), 0.0 ), 'Đang giảm giá không phải là bán thấp hơn tiêu chuẩn.' );
+		$this->assertSame( [ 1863000, 2050000, 1863000, 1863000, -187000, 0.0, PriceCheck::LOW ], $check( self::pair( 'A', 1863000, 1863000, 1863000, 1050000 ), 10.0 ) );
+		$this->assertSame( [ 1863000, 1863000, 1050000, 1050000, -813000, -43.6, PriceCheck::LOW ], $check( self::pair( 'A', 1050000, 1050000, 1863000, 1050000 ), 0.0 ) );
+		$rule = new PriceRule( 0.0, [], [], PriceRule::REGULAR, 399000 );
+		$this->assertSame( [ 5, 7, 5 ], [ $rule->start( [ 'price' => 5, 'regular' => null ] ), $rule->start( [ 'price' => 5, 'regular' => 7 ] ), ( new PriceRule() )->start( [ 'price' => 5, 'regular' => 7 ] ) ] );
+		$rows = PriceCheck::pairs( [ self::pair( 'OPL-PF-CIT-4-C', 2548000, 2548000, 2415000, 709000 ), self::pair( 'OPL-PF-CIT-4-M', 2149000, 2149000, 2149000, 443000 ) ], $rule );
+		$this->assertSame( [ [ 2548000, 2149000 ], [ 0.0, 0.0 ] ], [ array_column( $rows, 'want' ), array_column( $rows, 'gap' ) ], 'Tiền dây trong combo không tính vào mức Shopee hơn website.' );
+	}
+
+	public function test_facts_to_choose_a_rate_by(): void {
+		$rule     = new PriceRule( 0.0, [], [ 3 => 2 ], PriceRule::REGULAR );
+		$products = [
+			5 => [ 'categories' => [ 3 ] ],
+			6 => [ 'categories' => [ 4 ] ],
+		];
+		$price    = static function ( int $product, ?float $gap ): array {
+			return [
+				'product' => $product,
+				'gap'     => $gap,
+			];
+		};
+		$rows     = [
+			[
+				'item'     => [ 'id' => 1 ],
+				'products' => [ 5 ],
+				'prices'   => [ $price( 5, 0.0 ), $price( 5, 66.7 ), $price( 5, 25.0 ), $price( 5, null ) ],
+			],
+			[
+				'item'     => [ 'id' => 2 ],
+				'products' => [ 5, 6 ],
+				'prices'   => [ $price( 6, 10.0 ) ],
+			],
+			[
+				'item'     => null,
+				'products' => [ 7 ],
+				'prices'   => [],
+			],
+		];
+		$facts    = PriceRates::facts(
+			$rows,
+			$products,
+			$rule,
+			[
+				1 => [
+					'sold'     => 8,
+					'revenue'  => 8000,
+					'received' => 6000,
+				],
+				2 => [
+					'sold'     => 2,
+					'revenue'  => 2000,
+					'received' => 2000,
+				],
+			]
+		);
+		ksort( $facts );
+		$this->assertSame( [ 0, 2, 3, 4 ], array_keys( $facts ), 'Cả shop, danh mục của món và danh mục cha.' );
+		$this->assertSame( [ 25.0, 3, 10, 25.0 ], [ $facts[3]['gap'], $facts[3]['units'], $facts[3]['sold'], $facts[3]['cover'] ] );
+		$this->assertEqualsWithDelta( 0.2, $facts[3]['kept'], 0.0001 );
+		$this->assertSame( $facts[3], $facts[2] );
+		$this->assertSame( [ 10.0, 4 ], [ $facts[0]['gap'], $facts[0]['units'] ], 'Lấy mức ở giữa.' );
+		$this->assertSame( [ 2, null, null ], [ $facts[4]['sold'], $facts[4]['kept'], $facts[4]['cover'] ], 'Ít lượt bán thì không nói gì về phí.' );
+		$this->assertSame( [], PriceRates::facts( [], [], $rule, [] ) );
 	}
 
 	public function test_a_combo_on_sale_is_measured_the_way_it_is_priced(): void {

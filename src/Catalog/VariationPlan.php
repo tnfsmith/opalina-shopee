@@ -357,7 +357,7 @@ final class VariationPlan {
 				$list = $pendants[ WooStock::key( $unit['sku'] ) ] ?? 0;
 				if ( $list && $unit['price'] !== $unit['regular'] ) {
 					// Bài đăng theo giá gốc rồi giảm bằng chương trình, hay đăng thẳng giá đang bán?
-					$full += abs( $list - PriceRule::up( intdiv( (int) $unit['regular'], 100 ), $percent ) ) < PriceCheck::NEAR ? 1 : -1;
+					$full += PriceCheck::near( $list - PriceRule::up( intdiv( (int) $unit['regular'], 100 ), $percent ) ) ? 1 : -1;
 				}
 			}
 			$known[ $product['id'] ] = $percent;
