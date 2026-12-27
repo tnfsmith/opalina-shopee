@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Admin\Pages\CatalogPage;
+use Opalina\ShopeeSync\Admin\Pages\CatalogVariations;
 use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiCheck;
@@ -26,11 +27,15 @@ use Opalina\ShopeeSync\Catalog\Matcher;
 use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\SkuMerge;
+use Opalina\ShopeeSync\Catalog\VariationChoice;
+use Opalina\ShopeeSync\Catalog\VariationPlan;
+use Opalina\ShopeeSync\Catalog\VariationWriter;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Catalog\WooDraft;
 use Opalina\ShopeeSync\Catalog\WooStandard;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Sync\Context;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
@@ -41,7 +46,7 @@ final class CatalogActions extends FormHandler {
 	const MAX_ROWS = 50;
 
 	public function register(): void {
-		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_sku', 'catalog_check', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
+		foreach ( [ 'catalog_queue', 'catalog_draft', 'catalog_link', 'catalog_sku', 'catalog_variations', 'catalog_check', 'catalog_settings', 'ai_settings', 'ai_prompt' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_' . $action, [ $this, $action ] );
 		}
 		add_action( 'wp_ajax_opl_shopee_ai_test', [ $this, 'ai_test' ] );
@@ -369,6 +374,67 @@ final class CatalogActions extends FormHandler {
 			$this->plugin->logger()->warning( 'catalog', self::user() . ' sửa tay ' . $changed . ' SKU của bài Shopee ' . $item['id'] . '.' );
 		}
 		$this->back_to( 'success', $changed ? 'Đã ghi ' . $changed . ' SKU lên Shopee. Giá, tồn, tên và ảnh không đổi.' : 'SKU trên Shopee đã đúng như vậy, không phải ghi gì.', $url );
+	}
+
+	/** Options of one listing to take away or to add: keep the choice and show the plan, or write the plan that was shown. */
+	public function catalog_variations(): void {
+		$this->guard( CatalogVariations::ACTION );
+		$post = self::post();
+		$item = absint( $post['item'] ?? 0 );
+		$url  = CatalogVariations::url( $item );
+		$go   = is_string( $post['go'] ?? null ) ? $post['go'] : '';
+		$this->shop_id();
+		if ( 'clear' === $go ) {
+			VariationChoice::clear( $item );
+			$this->back_to( 'success', 'Đã bỏ lựa chọn. Chưa ghi gì lên Shopee.', $url );
+		}
+		try {
+			$ctx  = $this->plugin->context();
+			$page = VariationChoice::page( $ctx, $this->plugin->settings(), $item );
+			if ( 'write' === $go ) {
+				$this->write_variations( $ctx, $page, is_string( $post['stamp'] ?? null ) ? $post['stamp'] : '' );
+			}
+			$choice = VariationChoice::read( $post, $page );
+			$marked = VariationChoice::mark( $choice, $page );
+			VariationChoice::save( $item, $choice );
+			$new  = VariationChoice::wanted( $choice, $page );
+			$said = $marked ? 'Đã lưu ' . $marked . ' lựa chọn "Không bán trên Shopee". ' : '';
+			if ( ! $choice['gone'] && ! $new ) {
+				VariationChoice::clear( $item );
+				$this->back_to( $marked ? 'success' : 'warning', $said . 'Chưa chọn gì để thêm hoặc gỡ trên Shopee.', $url );
+			}
+			VariationPlan::after( $page['live'], $choice['gone'], $new );
+		} catch ( SyncException $e ) {
+			$this->back_to( 'error', $e->getMessage(), $url );
+		}
+		$this->back_to( 'success', $said . 'Xem lại bảng dưới đây rồi bấm "Ghi lên Shopee". Hiện chưa ghi gì.', $url );
+	}
+
+	/**
+	 * @param array<string,mixed> $page  VariationChoice::page().
+	 * @param string              $stamp Of the plan the owner saw.
+	 * @return never
+	 * @throws SyncException When it was not written, or only a part.
+	 */
+	private function write_variations( Context $ctx, array $page, string $stamp ): void {
+		$item   = (int) $page['live']['item'];
+		$choice = VariationChoice::get( $item );
+		if ( ! $choice || '' === $stamp || $stamp !== $choice['stamp'] ) {
+			throw new SyncException( 'Chưa ghi gì: lựa chọn đã quá lâu hoặc đã đổi. Chọn lại rồi xem trước.' );
+		}
+		$blocker = $this->plugin->sync_blocker();
+		if ( '' !== $blocker ) {
+			throw new SyncException( 'Chưa ghi gì: ' . $blocker );
+		}
+		$writer = new VariationWriter( $ctx, (int) $this->plugin->settings()->get( 'stock_buffer' ) );
+		$done   = $writer->apply( $item, $stamp, $choice['gone'], VariationChoice::wanted( $choice, $page ), $choice['link'] );
+		VariationChoice::clear( $item );
+		$message = 'Đã ghi lên Shopee: gỡ ' . $done['removed'] . ', thêm ' . $done['added'] . ' phân loại.';
+		$this->plugin->logger()->warning( 'catalog', self::user() . ' thêm, bớt phân loại bài Shopee ' . $item . '. ' . $message );
+		if ( $done['added'] && $choice['link'] && $this->plugin->settings()->get( 'stock_sync' ) ) {
+			$this->plugin->scheduler()->run_soon( Scheduler::H_STOCK );
+		}
+		$this->back_to( $done['wrong'] ? 'warning' : 'success', $message . ( $done['wrong'] ? ' Nhưng cần xem lại: ' . implode( '; ', $done['wrong'] ) . '.' : ' Đã đọc lại và đối chiếu: các phân loại được giữ không đổi giá, SKU, tên.' ), CatalogVariations::url( $item ) );
 	}
 
 	/**

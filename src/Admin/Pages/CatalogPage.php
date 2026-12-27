@@ -106,6 +106,9 @@ final class CatalogPage extends BasePage {
 			case 'link':
 				$this->link();
 				break;
+			case CatalogVariations::VIEW:
+				( new CatalogVariations( $this->plugin ) )->render( $this->shop_id, (int) self::param( 'item' ) );
+				break;
 			case 'quality':
 				$this->quality();
 				break;
@@ -546,13 +549,13 @@ final class CatalogPage extends BasePage {
 				if ( $ai ) {
 					self::button( 'one', 'audit:item:' . $item['id'], 'AI rà soát', 'button opl-ai' );
 				}
+				self::variations( $item );
 				$this->missing( $row );
-				if ( $row['missing_shopee'] ) {
-					echo '<p class="description">' . count( $row['missing_shopee'] ) . ' phân loại Woo (màu đỏ) chưa có trên Shopee. Nếu chỉ khác SKU thì sửa SKU; nếu thiếu thật thì thêm trong Kênh Người Bán với đúng SKU đó.</p>';
-				}
+				self::missing_shopee( $row );
 				return;
 		}
 		self::link_to( $item['id'], $product['id'], 'Xem SKU' );
+		self::variations( $item );
 		if ( ! isset( $drafts[ DraftRepository::SYNC . ':' . $item['id'] ] ) ) {
 			self::button( 'one', 'sync:item:' . $item['id'], 'So ảnh và bài' );
 		}
@@ -573,6 +576,36 @@ final class CatalogPage extends BasePage {
 			},
 			ARRAY_FILTER_USE_KEY
 		);
+	}
+
+	/**
+	 * @param array<string,mixed> $item Shopee item.
+	 */
+	private static function variations( array $item ): void {
+		if ( $item['units'][0]['id'] ) {
+			echo '<a class="button" href="' . esc_url( CatalogVariations::url( $item['id'] ) ) . '">Thêm, bớt phân loại</a> ';
+		}
+	}
+
+	/**
+	 * What the website sells and the listing does not. Those of the main product are red in its own column, the others
+	 * are only named here.
+	 *
+	 * @param array<string,mixed> $row Matcher row.
+	 */
+	private static function missing_shopee( array $row ): void {
+		if ( ! $row['missing_shopee'] ) {
+			return;
+		}
+		$others = [];
+		foreach ( $row['missing_shopee'] as $unit ) {
+			if ( $unit['owner'] !== $row['product']['id'] ) {
+				$others[] = ( '' !== $unit['sku'] ? $unit['sku'] : $unit['name'] ) . ' (#' . $unit['owner'] . ')';
+			}
+		}
+		$count = count( $row['missing_shopee'] ) - count( $others );
+		$parts = array_filter( [ $count ? $count . ' phân loại Woo (màu đỏ)' : '', $others ? implode( ', ', $others ) : '' ] );
+		echo '<p class="description">' . esc_html( implode( ' và ', $parts ) . ' chưa có trên Shopee. Nếu chỉ khác SKU thì bấm "Xem và sửa SKU". ' . ( $row['item']['units'][0]['id'] ? 'Nếu thiếu thật thì bấm "Thêm, bớt phân loại" để thêm lên Shopee, hoặc đánh dấu không bán trên Shopee.' : 'Nếu thiếu thật thì tạo nhóm phân loại trong Kênh Người Bán với đúng SKU đó.' ) ) . '</p>';
 	}
 
 	/**
@@ -777,7 +810,7 @@ final class CatalogPage extends BasePage {
 		echo '<div class="opl-card"><h2>Ghép SKU của một sản phẩm Shopee với Woo</h2>';
 		echo '<p>Dùng khi hàng đã có ở cả hai sàn nhưng SKU khác nhau, trùng hoặc còn trống. Với mỗi phân loại Shopee, chọn đúng món hàng đó trên Woo:</p><ul class="ul-disc">';
 		echo '<li>Một sản phẩm Shopee được ghép với <strong>nhiều sản phẩm Woo</strong>, ví dụ một bài Shopee bán cả Garnet, Amethyst, Citrine.</li>';
-		echo '<li>Nhiều phân loại Shopee được chọn <strong>cùng một</strong> phân loại Woo, ví dụ mặt dây 42/45/50cm đều là một mặt dây. Khi đó chúng dùng chung SKU và mỗi phân loại đều hiện đủ tồn Woo.</li>';
+		echo '<li>Nhiều phân loại Shopee được chọn <strong>cùng một</strong> phân loại Woo, ví dụ mặt dây 42cm và 45cm đều là một mặt dây. Khi đó chúng dùng chung SKU và mỗi phân loại đều hiện đủ tồn Woo.</li>';
 		echo '<li>Phân loại nào chưa rõ thì để "Bỏ qua", làm sau cũng được.</li></ul>';
 		echo '<form method="get" class="opl-filter"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '"><input type="hidden" name="view" value="link">';
 		self::chooser( 'item', 'Shopee', $items, $item['id'] ?? 0 );
