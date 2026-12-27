@@ -18,13 +18,17 @@ final class WooCatalog {
 	/** Mã sản phẩm Shopee mà sản phẩm Woo này được ghép với (ghi khi tạo từ bản nháp). */
 	const LINK_META = '_opl_shopee_item_id';
 
+	/** Đánh dấu ở biến thể: món này cố ý không bán trên Shopee, đừng báo thiếu. */
+	const SKIP_META = '_opl_shopee_skip';
+
 	const TYPES = [ 'simple', 'variable' ];
 
 	/**
 	 * Straight from the database: the page compares everything at once.
 	 *
-	 * @return array<int,array{id:int,name:string,status:string,sku:string,variable:bool,units:array<int,array{id:int,sku:string,name:string,price:?int,stock:?int}>}>
-	 *         product_id => product. A product without variations is its own only unit. stock null = not managed.
+	 * @return array<int,array{id:int,name:string,status:string,sku:string,variable:bool,categories:int[],units:array<int,array{id:int,sku:string,name:string,price:?int,regular:?int,stock:?int,skip:bool}>}>
+	 *         product_id => product. A product without variations is its own only unit. price is what customers pay now;
+	 *         stock null = not managed; skip = the owner does not sell it on Shopee.
 	 */
 	public function products(): array {
 		global $wpdb;
@@ -40,6 +44,8 @@ final class WooCatalog {
 			ORDER BY p.post_title, p.ID", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- no values.
 			ARRAY_A
 		);
+		$meta  = self::meta();
+		$in    = self::categories();
 		$out   = [];
 		$stock = [];
 		foreach ( (array) $rows as $row ) {
@@ -48,12 +54,13 @@ final class WooCatalog {
 			}
 			$id           = (int) $row['ID'];
 			$out[ $id ]   = [
-				'id'       => $id,
-				'name'     => (string) $row['post_title'],
-				'status'   => (string) $row['post_status'],
-				'sku'      => trim( (string) $row['sku'] ),
-				'variable' => false,
-				'units'    => [ self::unit( $row, '', null ) ],
+				'id'         => $id,
+				'name'       => (string) $row['post_title'],
+				'status'     => (string) $row['post_status'],
+				'sku'        => trim( (string) $row['sku'] ),
+				'variable'   => false,
+				'categories' => $in[ $id ] ?? [],
+				'units'      => [ self::unit( $row, '', null, $meta[ $id ] ?? [] ) ],
 			];
 			$stock[ $id ] = null === $row['stock_quantity'] ? null : (int) floor( (float) $row['stock_quantity'] );
 		}
@@ -66,7 +73,33 @@ final class WooCatalog {
 				$out[ $parent ]['variable'] = true;
 				$out[ $parent ]['units']    = [];
 			}
-			$out[ $parent ]['units'][] = self::unit( $row, self::option_names( (string) $row['summary'] ), $stock[ $parent ] );
+			$out[ $parent ]['units'][] = self::unit( $row, self::option_names( (string) $row['summary'] ), $stock[ $parent ], $meta[ (int) $row['ID'] ] ?? [] );
+		}
+		return $out;
+	}
+
+	/**
+	 * @return array<int,array<string,string>> Product or variation id => its price before a sale, and whether it is skipped.
+	 */
+	private static function meta(): array {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE meta_key IN (%s, %s) AND meta_value <> ''", '_regular_price', self::SKIP_META ), ARRAY_A );
+		$out  = [];
+		foreach ( (array) $rows as $row ) {
+			$out[ (int) $row['post_id'] ][ (string) $row['meta_key'] ] = (string) $row['meta_value'];
+		}
+		return $out;
+	}
+
+	/**
+	 * @return array<int,int[]> Product => its categories.
+	 */
+	private static function categories(): array {
+		global $wpdb;
+		$rows = $wpdb->get_results( "SELECT r.object_id, t.term_id FROM {$wpdb->term_relationships} r JOIN {$wpdb->term_taxonomy} t ON t.term_taxonomy_id = r.term_taxonomy_id WHERE t.taxonomy = 'product_cat' ORDER BY t.term_id", ARRAY_A );
+		$out  = [];
+		foreach ( (array) $rows as $row ) {
+			$out[ (int) $row['object_id'] ][] = (int) $row['term_id'];
 		}
 		return $out;
 	}
@@ -77,24 +110,28 @@ final class WooCatalog {
 	}
 
 	/**
-	 * @param array<string,mixed> $row    Row.
-	 * @param int|null            $parent Stock of the parent, used when the variation has none of its own.
-	 * @return array{id:int,sku:string,name:string,price:?int,stock:?int}
+	 * @param array<string,mixed>  $row    Row.
+	 * @param int|null             $parent Stock of the parent, used when the variation has none of its own.
+	 * @param array<string,string> $meta   meta() of this one.
+	 * @return array{id:int,sku:string,name:string,price:?int,regular:?int,stock:?int,skip:bool}
 	 */
-	private static function unit( array $row, string $name, ?int $parent ): array {
+	private static function unit( array $row, string $name, ?int $parent, array $meta ): array {
+		$price = null === $row['min_price'] ? null : Money::minor_or_null( (string) $row['min_price'] );
 		return [
-			'id'    => (int) $row['ID'],
-			'sku'   => trim( (string) $row['sku'] ),
-			'name'  => $name,
-			'price' => null === $row['min_price'] ? null : Money::minor_or_null( (string) $row['min_price'] ),
-			'stock' => null === $row['stock_quantity'] ? $parent : (int) floor( (float) $row['stock_quantity'] ),
+			'id'      => (int) $row['ID'],
+			'sku'     => trim( (string) $row['sku'] ),
+			'name'    => $name,
+			'price'   => $price,
+			'regular' => Money::minor_or_null( $meta['_regular_price'] ?? '' ) ?? $price,
+			'stock'   => null === $row['stock_quantity'] ? $parent : (int) floor( (float) $row['stock_quantity'] ),
+			'skip'    => ! empty( $meta[ self::SKIP_META ] ),
 		];
 	}
 
 	/**
 	 * Everything a Shopee listing needs from one product.
 	 *
-	 * @return array{id:int,name:string,sku:string,status:string,short:string,description:string,images:int[],tags:string[],attributes:array<int,array{name:string,values:string[]}>,weight:?float,size:array<int,float>,tiers:array<int,array{name:string,options:string[]}>,units:array<int,array{id:int,sku:string,options:string[],price:float,regular:float,stock:?int,image:int}>}|null
+	 * @return array{id:int,name:string,sku:string,status:string,short:string,description:string,images:int[],tags:string[],categories:int[],attributes:array<int,array{name:string,values:string[]}>,weight:?float,size:array<int,float>,tiers:array<int,array{name:string,options:string[]}>,units:array<int,array{id:int,sku:string,options:string[],price:float,regular:float,stock:?int,image:int}>}|null
 	 *         null when it does not exist or is not a simple or variable product. images are attachment ids, weight in kg, size in cm.
 	 */
 	public function detail( int $product_id ): ?array {
@@ -125,6 +162,7 @@ final class WooCatalog {
 			'description' => $product->get_description(),
 			'images'      => self::images( $product ),
 			'tags'        => is_array( $tags ) ? array_map( 'strval', wp_list_pluck( $tags, 'name' ) ) : [],
+			'categories'  => array_map( 'intval', $product->get_category_ids() ),
 			'attributes'  => $facts,
 			'weight'      => is_numeric( $product->get_weight() ) ? (float) wc_get_weight( (float) $product->get_weight(), 'kg' ) : null,
 			'size'        => array_map(

@@ -4,7 +4,7 @@
  * category, brand, parcel and shipping, and the checks before it may be created.
  *
  * Draft data: template, name, sku, description, category_id, brand, attributes, learned, images, weight, size, guessed,
- * channels, days, location, tiers, units, rules, tags, facts, link_stock, suggested, size_chart.
+ * channels, days, location, tiers, units, percent, chain, rules, tags, facts, link_stock, suggested, size_chart.
  *
  * @package OpalinaShopeeSync
  */
@@ -31,7 +31,7 @@ final class ShopeeDraft {
 	 * @param array<string,mixed>                                                       $product  WooCatalog::detail().
 	 * @param array<string,mixed>                                                       $standard ShopeeStandard::learn().
 	 * @param array<string,mixed>                                                       $rules    ShopeeStandard::shape().
-	 * @param array{price:string,percent:int,weight:int,size:array<int,int>,buffer:int} $settings Price source (sale|regular), percent added, grams, cm, units kept back.
+	 * @param array{price:string,percent:int|float,chain?:int,weight:int,size:array<int,int>,buffer:int} $settings Price source (sale|regular), percent added, price of a chain inside a combo, grams, cm, units kept back.
 	 * @param array<int,int[]>                                                          $suggested Attribute values Shopee suggests, attribute_id => value ids.
 	 * @return array<string,mixed>
 	 */
@@ -66,6 +66,8 @@ final class ShopeeDraft {
 			'location'    => $standard['location'],
 			'tiers'       => $tiers,
 			'units'       => self::units( $product, $tiers, $settings ),
+			'percent'     => (float) $settings['percent'],
+			'chain'       => $settings['chain'] ?? 0,
 			'facts'       => $product['attributes'],
 			'tags'        => $product['tags'],
 			'link_stock'  => true,
@@ -239,12 +241,21 @@ final class ShopeeDraft {
 	/**
 	 * @param array<string,mixed>                                                       $product  WooCatalog::detail().
 	 * @param array<int,array{name:string,options:string[],labels:string[]}>            $tiers    tiers().
-	 * @param array{price:string,percent:int,weight:int,size:array<int,int>,buffer:int} $settings Settings.
-	 * @return array<int,array{id:int,sku:string,tier_index:int[],label:string,price:int,stock:int,managed:bool,image:int}>
+	 * @param array{price:string,percent:int|float,chain?:int,weight:int,size:array<int,int>,buffer:int} $settings Settings.
+	 * @return array<int,array{id:int,sku:string,tier_index:int[],label:string,price:int,woo_price:int,stock:int,managed:bool,image:int}>
 	 */
 	private static function units( array $product, array $tiers, array $settings ): array {
-		$out = [];
-		foreach ( $product['units'] as $unit ) {
+		$rule = new PriceRule( 0.0, [], [], $settings['price'], $settings['chain'] ?? 0 );
+		$from = [];
+		foreach ( $product['units'] as $i => $unit ) {
+			$from[ $i ] = [
+				'sku'   => $unit['sku'],
+				'price' => (float) ( PriceRule::REGULAR === $settings['price'] && $unit['regular'] > 0 ? $unit['regular'] : $unit['price'] ),
+			];
+		}
+		$prices = $rule->to_shopee( $from, (float) $settings['percent'] );
+		$out    = [];
+		foreach ( $product['units'] as $at_unit => $unit ) {
 			$index  = [];
 			$labels = [];
 			foreach ( $tiers as $i => $tier ) {
@@ -252,24 +263,19 @@ final class ShopeeDraft {
 				$index[]  = $at;
 				$labels[] = $tier['labels'][ $at ] ?? '';
 			}
-			$price = 'regular' === $settings['price'] && $unit['regular'] > 0 ? $unit['regular'] : $unit['price'];
 			$out[] = [
 				'id'         => $unit['id'],
 				'sku'        => $unit['sku'],
 				'tier_index' => $index,
 				'label'      => implode( ', ', $labels ),
-				'price'      => self::price( (float) $price, $settings['percent'] ),
+				'price'      => $prices[ $at_unit ],
+				'woo_price'  => (int) round( $from[ $at_unit ]['price'] ),
 				'stock'      => max( 0, (int) $unit['stock'] - $settings['buffer'] ),
 				'managed'    => null !== $unit['stock'],
 				'image'      => $unit['image'],
 			];
 		}
 		return $out;
-	}
-
-	/** Percent added for Shopee's fees, rounded up to the next thousand. */
-	public static function price( float $price, int $percent ): int {
-		return 0 === $percent ? (int) round( $price ) : (int) ( ceil( round( $price * ( 100 + $percent ) / 100, 2 ) / 1000 ) * 1000 );
 	}
 
 	/**

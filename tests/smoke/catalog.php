@@ -931,7 +931,7 @@ opl_smoke_ids( opl_smoke_page( $page, [ 'view' => 'draft', 'id' => $draft['id'] 
 /* ---------- Các trang còn lại ---------- */
 
 opl_smoke_post( 'catalog_settings', [ 'catalog_template' => (string) $model, 'shopee_price' => 'regular', 'shopee_price_percent' => '5', 'shopee_weight' => '80', 'shopee_length' => '10', 'shopee_width' => '10', 'shopee_height' => '4' ] );
-opl_smoke_is( [ $model, 'regular', 5, 80 ], [ $plugin->settings()->get( 'catalog_template' ), $plugin->settings()->get( 'shopee_price' ), $plugin->settings()->get( 'shopee_price_percent' ), $plugin->settings()->get( 'shopee_weight' ) ], 'Lưu tiêu chuẩn' );
+opl_smoke_is( [ $model, 'regular', 5.0, 80 ], [ $plugin->settings()->get( 'catalog_template' ), $plugin->settings()->get( 'shopee_price' ), $plugin->settings()->get( 'shopee_price_percent' ), $plugin->settings()->get( 'shopee_weight' ) ], 'Lưu tiêu chuẩn' );
 $html = opl_smoke_page( new SyncPage( $plugin ) );
 opl_smoke_has( 'Cập nhật tất cả ngay', $html, 'Trang Đồng bộ có nút cập nhật tất cả' );
 opl_smoke_has( 'Khớp cả hai sàn', $html, 'Trang Đồng bộ có số liệu hai sàn' );

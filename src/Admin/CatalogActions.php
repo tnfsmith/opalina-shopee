@@ -23,10 +23,12 @@ use Opalina\ShopeeSync\Catalog\DraftInput;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ListingCheck;
 use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\SkuMerge;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Catalog\WooDraft;
+use Opalina\ShopeeSync\Catalog\WooStandard;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\Scheduler;
@@ -89,7 +91,7 @@ final class CatalogActions extends FormHandler {
 		}
 		$shop_id = $this->shop_id();
 		$rows    = [];
-		foreach ( Matcher::rows( ( new ShopeeCatalog() )->items( $shop_id ), ( new WooCatalog() )->products() ) as $row ) {
+		foreach ( Matcher::rows( ( new ShopeeCatalog() )->items( $shop_id ), ( new WooCatalog() )->products(), PriceRule::load( $this->plugin->settings() ) ) as $row ) {
 			$rows[ $row['item'] ? 'item:' . $row['item']['id'] : 'product:' . $row['product']['id'] ] = $row;
 		}
 		$ai     = ! empty( $post['ai'] ) && $this->plugin->ai()->ready();
@@ -261,7 +263,9 @@ final class CatalogActions extends FormHandler {
 		}
 		$drafter = new Drafter( $this->plugin->context(), $this->plugin->settings() );
 		$data    = $to_woo ? DraftInput::woo( $draft['data'], $post ) : DraftInput::shopee( $draft['data'], $post );
-		if ( ! $to_woo ) {
+		if ( $to_woo ) {
+			$data = WooDraft::reprice( $data, PriceRule::load( $this->plugin->settings() ) );
+		} else {
 			$category = absint( $post['category_id'] ?? 0 );
 			if ( $category && $category !== (int) $data['category_id'] ) {
 				$data = $drafter->change_category( $data, $category );
@@ -447,15 +451,43 @@ final class CatalogActions extends FormHandler {
 	public function catalog_settings(): void {
 		$this->guard( 'opl_shopee_catalog_settings' );
 		$post   = self::post();
+		$url    = Html::url( CatalogPage::SLUG, [ 'view' => 'standard' ] );
 		$values = [
-			'shopee_price'     => sanitize_key( (string) ( $post['shopee_price'] ?? '' ) ),
-			'catalog_pictures' => sanitize_key( (string) ( $post['catalog_pictures'] ?? '' ) ),
+			'shopee_price'         => sanitize_key( (string) ( $post['shopee_price'] ?? '' ) ),
+			'shopee_price_percent' => $this->percent( $post['shopee_price_percent'] ?? '', 'chung', $url ) ?? 0.0,
+			'catalog_pictures'     => sanitize_key( (string) ( $post['catalog_pictures'] ?? '' ) ),
 		];
-		foreach ( [ 'catalog_template', 'shopee_price_percent', 'shopee_weight', 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
+		if ( isset( $post['percents'] ) ) {
+			$values['shopee_price_categories'] = [];
+			foreach ( WooStandard::terms( 'product_cat' ) as $id => $term ) {
+				$percent = $this->percent( $post['percents'][ $id ] ?? '', 'của danh mục ' . $term['name'], $url );
+				if ( null !== $percent ) {
+					$values['shopee_price_categories'][ $id ] = $percent;
+				}
+			}
+		}
+		foreach ( [ 'shopee_chain_price', 'woo_chain_price' ] as $key ) {
+			if ( isset( $post[ $key ] ) && is_scalar( $post[ $key ] ) ) {
+				$values[ $key ] = (int) preg_replace( '/\D+/', '', (string) $post[ $key ] );
+			}
+		}
+		foreach ( [ 'catalog_template', 'shopee_weight', 'shopee_length', 'shopee_width', 'shopee_height' ] as $key ) {
 			$values[ $key ] = absint( $post[ $key ] ?? 0 );
 		}
 		$this->plugin->settings()->update( $values );
-		$this->back_to( 'success', 'Đã lưu tiêu chuẩn. Áp dụng cho các bản nháp soạn từ bây giờ.', Html::url( CatalogPage::SLUG, [ 'view' => 'standard' ] ) );
+		$this->back_to( 'success', 'Đã lưu tiêu chuẩn. Áp dụng cho các bản nháp soạn từ bây giờ.', $url );
+	}
+
+	/**
+	 * @param mixed $typed Field.
+	 * @return float|null null = left empty.
+	 */
+	private function percent( $typed, string $what, string $url ): ?float {
+		$text = is_scalar( $typed ) ? trim( (string) $typed ) : '';
+		if ( '' !== $text && ! PriceRule::is_percent( $text ) ) {
+			$this->back_to( 'error', 'Chưa lưu: mức cộng ' . $what . ' phải là số từ 0 đến ' . PriceRule::MAX_PERCENT . '.', $url );
+		}
+		return PriceRule::clean( $text );
 	}
 
 	/** Save the owner's instructions for the AI, or go back to the plugin's own. */

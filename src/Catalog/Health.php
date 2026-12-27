@@ -20,7 +20,7 @@ final class Health {
 	 * @param array{blocker:string,manage_stock:bool,currency:string,synced_at:int,stock_sync:bool,chosen:int,ruled:int,template:int,ai_ready:bool,content?:array{images:int,odd:int,wide:int,text:int,poor:int,wait:int,total:int},style?:array<string,int>|null,late?:array<string,int>} $state How the website is
 	 *        set up; content = ContentCompare::totals(); style = StyleWatch::todo(), null = no style is looked after; late = StyleWatch::late().
 	 * @return array<int,array{level:string,label:string,text:string,fix:string}> fix names what to open: settings, wc,
-	 *         products, stock, ai, standard, content, watch, a group of Matcher::GROUPS, or ''.
+	 *         products, stock, ai, standard, prices, content, watch, a group of Matcher::GROUPS, or ''.
 	 */
 	public static function check( array $rows, array $state, int $now ): array {
 		$n      = self::count( $rows );
@@ -62,6 +62,12 @@ final class Health {
 		}
 		if ( $n['linked'] && $groups[ Matcher::LINKED ] === count( $rows ) ) {
 			$add( self::OK, 'Danh mục hai sàn', 'Cả ' . count( $rows ) . ' sản phẩm đều khớp.' );
+		}
+
+		$prices = array_count_values( array_column( PriceCheck::table( $rows ), 'state' ) );
+		$low    = $prices[ PriceCheck::LOW ] ?? 0;
+		if ( $prices ) {
+			$add( $low ? self::WARN : self::OK, 'Giá bán trên Shopee', $low ? $low . ' phân loại đang bán thấp hơn giá theo tiêu chuẩn.' : 'Không có phân loại nào bán thấp hơn giá theo tiêu chuẩn.', $low ? 'prices' : '' );
 		}
 
 		$content = $state['content'] ?? null;

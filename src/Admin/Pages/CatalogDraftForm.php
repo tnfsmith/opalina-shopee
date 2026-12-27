@@ -11,6 +11,7 @@ use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\ProductLinks;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\ShopeeDraft;
 use Opalina\ShopeeSync\Catalog\ShopeeStandard;
@@ -18,6 +19,7 @@ use Opalina\ShopeeSync\Catalog\Text;
 use Opalina\ShopeeSync\Catalog\WooDraft;
 use Opalina\ShopeeSync\Catalog\WooStandard;
 use Opalina\ShopeeSync\Plugin;
+use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
@@ -201,16 +203,28 @@ final class CatalogDraftForm {
 	private function woo_units( array $data ): void {
 		echo '<div class="opl-card"><h2>' . ( $data['tiers'] ? 'Phân loại, giá và SKU' : 'Giá và SKU' ) . '</h2>';
 		$this->options( $data['tiers'], 'options', 0 );
-		echo '<table class="widefat striped"><thead><tr><th>Phân loại</th><th>SKU</th><th>Giá gốc (₫)</th><th>Giá khuyến mãi (₫)</th><th class="num">Tồn Shopee</th></tr></thead><tbody>';
+		if ( ! empty( $data['percent'] ) ) {
+			echo '<p class="opl-muted">Giá Shopee đã trừ lại ' . esc_html( PriceRule::text( (float) $data['percent'] ) ) . ' % theo danh mục. Đổi danh mục rồi bấm Lưu thì giá chưa sửa tay được tính lại.</p>';
+		}
+		echo '<table class="widefat striped"><thead><tr><th>Phân loại</th><th>SKU</th><th class="num">Giá trên Shopee</th><th>Giá gốc (₫)</th><th>Giá khuyến mãi (₫)</th><th class="num">Tồn Shopee</th></tr></thead><tbody>';
 		foreach ( $data['units'] as $unit ) {
 			$name = 'units[' . (int) $unit['id'] . ']';
 			echo '<tr><td>' . esc_html( $unit['options'] ? implode( ' / ', $unit['options'] ) : '—' ) . '</td>';
 			echo '<td><input type="text" name="' . esc_attr( $name ) . '[sku]" value="' . esc_attr( $unit['sku'] ) . '">' . wp_kses_post( self::proposed( $unit['sku'], (string) ( $unit['ai_sku'] ?? '' ) ) ) . '</td>';
+			echo '<td class="num">' . esc_html( self::on_shopee( $unit['on_shopee'] ?? [] ) ) . '</td>';
 			echo '<td><input type="text" inputmode="numeric" class="small-text opl-price" name="' . esc_attr( $name ) . '[regular]" value="' . esc_attr( (string) $unit['regular'] ) . '"></td>';
 			echo '<td><input type="text" inputmode="numeric" class="small-text opl-price" name="' . esc_attr( $name ) . '[sale]" value="' . esc_attr( (string) $unit['sale'] ) . '"></td>';
 			echo '<td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</tbody></table></div>';
+	}
+
+	/**
+	 * @param array<int,int|null> $prices Price before discounts and price now, in whole units.
+	 */
+	private static function on_shopee( array $prices ): string {
+		$prices = array_filter( $prices );
+		return $prices ? implode( ' / ', array_map( 'number_format_i18n', $prices ) ) : '—';
 	}
 
 	/** Beside a SKU: where it comes from, when the AI had a say. */
@@ -305,9 +319,12 @@ final class CatalogDraftForm {
 
 		echo '<div class="opl-card"><h2>Phân loại và giá</h2>';
 		$this->options( $data['tiers'], 'labels', (int) $rules['option'] );
-		echo '<table class="widefat striped"><thead><tr><th>Phân loại</th><th>SKU (theo Woo)</th><th>Giá Shopee (₫)</th><th class="num">Tồn sẽ đăng</th></tr></thead><tbody>';
+		if ( isset( $data['percent'] ) ) {
+			echo '<p class="opl-muted">Giá Shopee bằng giá website cộng ' . esc_html( PriceRule::text( (float) $data['percent'] ) ) . ' % theo danh mục' . ( $data['chain'] ? '; combo bằng mặt dây cộng ' . esc_html( Money::format( 100 * (int) $data['chain'] ) ) : '' ) . '. Mức này đặt ở Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra.</p>';
+		}
+		echo '<table class="widefat striped"><thead><tr><th>Phân loại</th><th>SKU (theo Woo)</th><th class="num">Giá website</th><th>Giá Shopee (₫)</th><th class="num">Tồn sẽ đăng</th></tr></thead><tbody>';
 		foreach ( $data['units'] as $unit ) {
-			echo '<tr><td>' . esc_html( '' !== $unit['label'] ? $unit['label'] : '—' ) . '</td><td><code>' . esc_html( '' !== $unit['sku'] ? $unit['sku'] : 'chưa có' ) . '</code></td><td><input type="text" inputmode="numeric" class="small-text opl-price" name="units[' . (int) $unit['id'] . '][price]" value="' . esc_attr( (string) $unit['price'] ) . '"></td><td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '<tr><td>' . esc_html( '' !== $unit['label'] ? $unit['label'] : '—' ) . '</td><td><code>' . esc_html( '' !== $unit['sku'] ? $unit['sku'] : 'chưa có' ) . '</code></td><td class="num">' . ( isset( $unit['woo_price'] ) ? esc_html( number_format_i18n( $unit['woo_price'] ) ) : '—' ) . '</td><td><input type="text" inputmode="numeric" class="small-text opl-price" name="units[' . (int) $unit['id'] . '][price]" value="' . esc_attr( (string) $unit['price'] ) . '"></td><td class="num">' . Html::number( $unit['stock'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 		echo '</tbody></table></div>';
 
