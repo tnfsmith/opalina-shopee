@@ -17,6 +17,7 @@ Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN
 | `img/hop-ngoc-trai.webp` | Hộp nhung mở có nhẫn ngọc trai, tách nền từ ảnh chủ shop chụp 2026-12-25. Nằm trong ô vòm bên phải ảnh gói quà |
 | `img/the-cam-on.webp`, `img/the-bao-hanh.webp` | Thiệp cảm ơn (đã cắt bỏ dòng số điện thoại) và thẻ bảo hành thật |
 | `img/wordmark.png` | Chữ OPALINA của website (thư viện ảnh #1223) |
+| `mau-da/` | Đo và sửa màu viên đá của ảnh tách nền theo ảnh chuẩn, lời dặn cho Codex. Cách dùng: [mục 24 của kế hoạch](../PLAN-TRANG-TRI.md) |
 | `xem-mau/` | Trang chủ shop dùng để duyệt bốn mẫu đầu. Mở `index.html` bằng trình duyệt. Mẫu `trang` xem ở Kho mẫu của plugin |
 
 Cần: Windows có Microsoft Edge, Python, Node, PHP có GD. Edge chạy ẩn, mỗi lần một tiến trình.
