@@ -45,10 +45,26 @@ def khop(a, b):
     return [sum(o[max(0, min(255, i + k))] for k in range(-6, 7)) / 13 for i in range(256)]
 
 
+def ve(d, h, mau):
+    """Một hình: bốn số là khung bầu dục, danh sách điểm là đa giác."""
+    if len(h) == 4 and not isinstance(h[0], list):
+        d.ellipse(h, fill=mau)
+    else:
+        d.polygon([tuple(p) for p in h], fill=mau)
+
+
+def kin(q):
+    """Lấp các lỗ nằm trọn trong vùng đá, như mặt đá phản sáng trắng."""
+    n = Image.new('L', (q.width + 2, q.height + 2), 0)
+    n.paste(q.point(lambda v: 255 if v > 128 else 0), (1, 1))
+    ImageDraw.floodfill(n, (0, 0), 128)
+    return ImageChops.lighter(q, n.crop((1, 1, q.width + 1, q.height + 1)).point(lambda v: 255 if v == 0 else 0))
+
+
 def lech(t, n, da):
     """Codex đẩy lệch khung bao nhiêu điểm: dò trên phần bạc, ngoài vùng đá."""
     bac = Image.new('L', (K, K), 255)
-    ImageDraw.Draw(bac).polygon(da, fill=0)
+    ve(ImageDraw.Draw(bac), da, 0)
     bac = bac.filter(ImageFilter.MinFilter(31)).resize((256, 256)).resize((512, 512))
     t, n, tot = t.convert('L').resize((512, 512)), n.convert('L').resize((512, 512)), None
     for dx in range(-5, 6):
@@ -79,21 +95,21 @@ def main():
     lenh, tep, thu, lam = sys.argv[1:5]
     viec = json.load(open(tep, encoding='utf8'))
     goc = Image.open(os.path.join(thu, viec['anh'])).convert('RGBA')
-    cu, vien = trang(goc), {k: (tuple(v['khung']), [tuple(p) for p in v['da']]) for k, v in viec['vien'].items()}
+    cu, vien = trang(goc), {k: (tuple(v['khung']), v['da'], v) for k, v in viec['vien'].items()}
     chuan = mau(viec, thu)
 
     if lenh == 'cat':
         to = Image.new('RGB', (728 * len(chuan) - 8, 720), 'white')
         for i, (c, _) in enumerate(chuan):
             to.paste(c.resize((720, 720), Image.LANCZOS), (728 * i, 0))
-        for k, (khung, _) in vien.items():
+        for k, (khung, _, _) in vien.items():
             os.makedirs(os.path.join(lam, k), exist_ok=True)
             cu.crop(khung).resize((K, K), Image.LANCZOS).save(os.path.join(lam, k, 'target.png'))
             to.save(os.path.join(lam, k, 'colour.png'))
         return
 
     hc, moi, vung = dem(chuan), cu.copy(), Image.new('L', goc.size, 0)
-    for k, (khung, da) in vien.items():
+    for k, (khung, da, v) in vien.items():
         t = cu.crop(khung).resize((K, K), Image.LANCZOS)
         n = trang(Image.open(os.path.join(lam, k + '.png'))).resize((K, K), Image.LANCZOS)
         e, dx, dy = lech(t, n, da)
@@ -101,15 +117,20 @@ def main():
         n = ImageChops.offset(n, dx, dy)
         # Vùng đá: điểm có màu ở ảnh cũ hoặc ảnh mới, nằm trong đa giác, đã lấp lỗ.
         o = Image.new('L', (K, K), 0)
-        ImageDraw.Draw(o).polygon(da, fill=255)
+        ve(ImageDraw.Draw(o), da, 255)
         dam = [i.convert('HSV').getchannel('S') for i in (n, t)]
         q = ImageChops.multiply(ImageChops.lighter(*[s.point(lambda v: 255 if v > 38 else 0) for s in dam]), o)
         q = q.resize((512, 512)).filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.MinFilter(15)).filter(ImageFilter.MedianFilter(5))
-        q = ImageChops.multiply(q.resize((K, K), Image.BILINEAR), o)
+        q = q.resize((K, K), Image.BILINEAR)
+        for h in v.get('them', []):  # mặt đá trắng chạm chấu, phải chỉ tay
+            ve(ImageDraw.Draw(q), h, 255)
+        for h in v.get('bo', []):  # chấu bị ánh màu đá
+            ve(ImageDraw.Draw(q), h, 0)
+        q = ImageChops.multiply(kin(q) if v.get('kin') else q, o)
         hn, bang = dem([(n, q.point(lambda v: 255 if v > 128 else 0))]), []
         for i in range(3):
             d = khop(hn[i], hc[i])
-            bang += [round(j + (d[j] - j) * viec['do_khop']) for j in range(256)]
+            bang += [round(j + (d[j] - j) * v.get('do_khop', viec['do_khop'])) for j in range(256)]
         # Điểm gần như không màu (bạc, bóng chấu) giữ nguyên, nếu không mép chấu bị ám cam.
         s = n.convert('HSV').getchannel('S').point(lambda v: max(0, min(255, round((v - 40) * 255 / 70))))
         n = Image.composite(n.point(bang), n, s)

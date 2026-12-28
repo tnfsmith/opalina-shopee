@@ -16,3 +16,17 @@ deep, rich emerald to bluish teal green, dark green depths, bright green and cya
 target.png shows the front of a round faceted green moissanite held by four ball-tipped prongs in a square petal frame. The middle of the stone is covered by a grey-blue speckled patch: that is dust on the stone, not part of it. Replace it with clean, transparent green facets that continue the facet pattern around it.
 [VIÊN ĐÁ] c2, viên nhìn từ bên cạnh
 target.png shows the same kind of round green moissanite from the side: crown on the left, pointed pavilion on the right, between two prongs. The big pavilion facets are now a flat, milky mint green. Give them the deep, transparent colour of the example, with darker and lighter facets.
+
+--- Đã dùng cho ảnh 1491 (tím), thay "green stone" thành "purple stone" ---
+[MÀU]
+deep, cool violet to royal purple, dark violet depths, lighter lavender flashes, a few tiny blue-violet sparks. It must no longer look pink, magenta or brownish.
+[VIÊN ĐÁ]
+target.png shows the front of a round faceted amethyst held by four ball-tipped prongs in a square petal frame. The table facet in the middle now looks like a flat pinkish-brown window: make it clear, transparent violet with the facets of the lower half faintly visible through it.
+
+--- Đã dùng cho ảnh 2100, 1513, 2101 (xanh lá), [MÀU] như ảnh 1486 ---
+[VIÊN ĐÁ] 2100, nhìn ngang
+target.png shows a round faceted green moissanite from the side: the wide crown on top, the pointed lower half going down between the prongs. The bright, nearly white facet in the middle keeps its place and shape but may carry a light green tint.
+[VIÊN ĐÁ] 1513, nằm nghiêng
+target.png shows a round faceted green moissanite seen at an angle, partly covered by its prongs. It now looks a little greyish and washed out.
+[VIÊN ĐÁ] 2101, chính diện
+target.png shows the front of a round faceted green moissanite with four flat prongs. Its middle is now a flat, milky olive-brown: replace it with clean, deep, transparent green facets in the same star-like facet pattern around the same centre.

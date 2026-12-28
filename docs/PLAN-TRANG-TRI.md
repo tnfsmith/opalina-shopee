@@ -224,6 +224,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T64 | Tên chung ngắn cho bài bán nhiều loại đá; tab Trang trí ghi đúng sàn đã ghi; xem trước ảnh dọc hiện trọn (0.45.0, nhánh `feat/0.44.1-ten-chung-day-50`) | Claude Code | ✅ PR #80 | `NineSetTest`, `GroupSetTest`, `tests/smoke/decor.php` |
 | T65 | Làm lại 36 ảnh tách nền của 13 đôi bông tai bằng Codex, thay trên hai sàn | Claude Code, chủ shop duyệt | ✅ 2026-12-28 18:45 | Soi từng ảnh cạnh ảnh gốc, đếm chấu; xem ảnh đang đăng của 13 sản phẩm website và 11 bài Shopee; kho R2 đủ 2.415 trên 2.415 ảnh. Cách làm ở mục 24 |
 | T66 | Sửa màu đá của Bông Tai 4 Cánh Hoa Moissanite Xanh Lá (ảnh 1486) theo màu của Bông Tai Nụ Moissanite Xanh Lá (ảnh 2098) | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:02 | `mau-da/do.py`: từ lệch sáng 67 về khớp; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1525, 29295212966 và 42687255000 |
+| T67 | Sửa màu đá bốn ảnh bông tai còn lệch chuẩn: 1491, 2100, 1513, 2101 | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:30 | `mau-da/do.py`: cả bốn khớp chuẩn; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1529, #1545, 53113314088 và 42687255000 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -274,6 +275,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-26 | Dây chuyền ngọc trai xuyên tâm là "Bạc hồng", không phải "Vàng kim". Mỗi bộ ảnh bìa ít nhất ba ảnh cho từng chỗ, phối nhiều loại trang sức. Thêm bốn bộ kiểu phẳng và năm bộ cảnh theo dịp là bản đổi màu của bộ đã có. Có tệp zip tải hết một bộ. Kiểm tra cỡ theo Shopee, rồi gộp và phát hành 0.43.0 luôn | Chủ shop |
 | 2026-12-28 | Dùng bộ tạo ảnh trong tài khoản Codex của chủ shop để làm lại ảnh bông tai bị mất nét, cong, thiếu chi tiết; đưa lên website và Shopee theo Bộ 9 Ảnh, mọi ảnh phải nằm trong kho R2 | Chủ shop |
 | 2026-12-28 | Bông tai 4 cánh hoa và bông tai nụ Moissanite xanh lá dùng cùng một loại đá, nên ảnh phải cùng một màu xanh. Màu chuẩn là bông tai nụ (ảnh 2098). Chỉ sửa viên đá, phần còn lại giữ nguyên | Chủ shop |
+| 2026-12-28 | Màu chuẩn của đá lấy từ ảnh đã chỉnh sửa: trắng, xanh lá, vàng, tím, đỏ, xanh chuối (Peridot). Sản phẩm khác cứ áp màu chuẩn đó vào. Không so với ảnh chụp, vì ảnh chụp bị ám màu | Chủ shop |
+| 2026-12-28 | Đồng ý gộp PR #83; sửa màu bốn ảnh 1491, 2100, 1513, 2101 theo ảnh chuẩn rồi thay lên website và Shopee | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -316,7 +319,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-27, Claude Code:** làm T63 (0.44.0). Nguyên nhân bài 57913555765 báo xong mà Shopee chưa đổi: xem [`PLAN.md`](PLAN.md) mục 9.
 - **2026-12-27, Claude Code:** 0.44.0 đã phát hành, đổi xong tám trên chín bài. Lúc xem lại thấy tab Trang trí báo nhầm "Shopee chưa đổi ảnh" cho cả bài đã đổi: bảng này không nạp `told` (`DraftRepository::with_told()`). Sửa trong T64, `CatalogPage::state()` từ nay không nói gì về sàn khi thiếu dữ liệu.
 - **2026-12-28, Claude Code:** xong T65. Bảy ảnh ghi lúc 15:04, 29 ảnh ghi lúc 18:45. Ảnh gốc của Topaz 4 cánh hoa (#1553) và Peridot (#3671) quá nhỏ nên Codex phải đoán một số chi tiết; chủ shop cần so với hàng thật.
-- **2026-12-28, Claude Code:** xong T66. Bài 29295212966 và website #1525 thay bốn tấm, bài 42687255000 thay một tấm. Đo 21 ảnh đá màu còn lại so với ảnh chuẩn (trừ Peridot vì không có đôi nụ để so): bốn ảnh lệch: 1491, 2100, 2101, 1513, xem mục 24. Chưa sửa, chờ chủ shop.
+- **2026-12-28, Claude Code:** xong T66. Bài 29295212966 và website #1525 thay bốn tấm, bài 42687255000 thay một tấm. Đo 21 ảnh đá màu còn lại so với ảnh chuẩn (trừ Peridot vì không có đôi nụ để so): bốn ảnh lệch: 1491, 2100, 2101, 1513, xem mục 24. Đã sửa ở T67.
+- **2026-12-28, Claude Code:** xong T67. Bài 53113314088 và website #1529 thay bốn tấm, bài 42687255000 và website #1545 mỗi nơi một tấm. Chủ shop chốt màu chuẩn cho mọi loại sản phẩm. Đo ảnh tách nền cũ của nhẫn, mặt dây: đá xanh lá lệch hết 13 ảnh, Amethyst 8, Garnet 6, Citrine 1, xem mục 24. Chưa sửa, chờ chủ shop. Lưu ý khi tải nhiều ảnh lên trang Ảnh tách nền: mỗi ảnh mất 10 đến 20 giây, chờ trang tự tải lại rồi mới chuyển trang, nếu không ảnh cuối sẽ không lên.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -724,7 +728,7 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 
 **Luật**
 
-1. **Màu đá lấy theo ảnh chuẩn của loại đá đó, không lấy theo ảnh gốc của từng món.** Ảnh gốc chỉ cho biết hình dáng, số chấu, góc chụp.
+1. **Màu đá lấy theo ảnh chuẩn của loại đá đó, không lấy theo ảnh gốc của từng món** (chủ shop chốt ngày 2026-12-28). Ảnh gốc chỉ cho biết hình dáng, số chấu, góc chụp. Áp dụng cho mọi loại sản phẩm: bông tai, nhẫn, mặt dây.
 2. Khi nhờ Codex làm lại ảnh, gửi kèm ảnh chuẩn cùng loại đá và nói rõ: hình lấy từ ảnh gốc, màu lấy từ ảnh chuẩn. Bụi, xước, ánh đèn vàng không phải là màu đá.
 3. Sai mỗi màu đá thì **chỉ sửa viên đá**: cắt sát từng viên, tô lại, rồi ghép đúng vùng đá vào ảnh cũ. Đừng làm lại cả ảnh, vì chấu và dáng món hàng sẽ đổi theo.
 4. Đo bằng `do.py` trước khi tải lên. Báo **XEM LẠI** thì phải xem bằng mắt cạnh ảnh chuẩn.
@@ -732,31 +736,44 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 
 **Màu chuẩn từng loại đá** (đo bằng `do.py`, ảnh ở [`chuan.webp`](trang-tri/mau-da/chuan.webp))
 
-| Đá | Ảnh chuẩn | Góc màu | Độ đậm | Sáng giữa |
+| Đá | Ảnh chuẩn | Góc màu | Độ đậm | Sáng giữa | Chủ shop chốt |
+|---|---|---|---|---|---|
+| Moissanite trắng | 2080 | xem bằng mắt | | | ✅ 2026-12-28 |
+| Moissanite xanh lá | 2098 | 141° | 0,72 | 47 | ✅ 2026-12-28 |
+| Citrine (vàng) | 2091 | 39° | 0,76 | 140 | ✅ 2026-12-28 |
+| Amethyst (tím) | 2087 | 279° | 0,63 | 63 | ✅ 2026-12-28 |
+| Garnet (đỏ) | 2094 | 8° | 0,86 | 40 | ✅ 2026-12-28 |
+| Peridot (xanh chuối) | 3668 | 70° | 0,51 | 138 | ✅ 2026-12-28 |
+| Topaz xanh dương | 2107 | 196° | 0,68 | 127 | Chưa nhắc tới |
+
+**Bốn ảnh bông tai lệch chuẩn, đã sửa ngày 2026-12-28**
+
+![Bốn ảnh trước và sau](trang-tri/mau-da/truoc-sau-dot-2.webp)
+
+| Ảnh | Món | Trước | Sau | Đang hiện ở |
 |---|---|---|---|---|
-| Moissanite xanh lá | 2098 | 141° | 0,72 | 47 |
-| Amethyst | 2087 | 279° | 0,63 | 63 |
-| Citrine | 2091 | 39° | 0,76 | 140 |
-| Garnet | 2094 | 8° | 0,86 | 40 |
-| Topaz xanh dương | 2107 | 196° | 0,68 | 127 |
+| 1491 | 4 cánh hoa Amethyst | ngả hồng 18° | 270°, khớp | Bốn tấm của bài 53113314088 và website #1529, tấm "Chọn mẫu bạn thích" của bài 42687255000 |
+| 2100 | Nụ Moissanite xanh lá, nhìn ngang | ngả vàng 24° | 148°, khớp | Tấm "Nhiều góc nhìn" của website #1545 |
+| 1513 | Nụ Moissanite xanh lá, nằm nghiêng | sáng hơn 41 mức | 143°, khớp | Tấm "Nhiều góc nhìn" của website #1545 |
+| 2101 | Nụ Moissanite xanh lá, chính diện | ngả vàng 29°, sáng hơn 70 mức | 146°, khớp | Chỉ có trong kho R2, dùng cho các mẫu khác |
 
-Chủ shop mới chốt màu chuẩn cho Moissanite xanh lá. Bốn loại còn lại lấy từ loạt chụp nét nhất, chưa so với đá thật.
+**Ảnh tách nền cũ của nhẫn, mặt dây còn lệch chuẩn, chưa sửa** (đo ngày 2026-12-28)
 
-**Ảnh còn lệch chuẩn, chưa sửa**
+| Đá | Lệch | Mã ảnh |
+|---|---|---|
+| Moissanite xanh lá | 13 trên 13 | Nhẫn 1481, 2172, 2173, 2175, 2176; mặt dây 1505, 1506, 1515, 2134, 2135, 2144, 2147, 2149 |
+| Amethyst | 8 trên 10 | Đúng chuẩn: 1498, 1502 |
+| Garnet | 6 trên 11 | 2142, 2165, 2166, 2167, 2168, 2170 |
+| Citrine | 1 trên 7 | 2163 |
 
-| Ảnh | Món | Lệch | Đang hiện ở |
-|---|---|---|---|
-| 1491 | 4 cánh hoa Amethyst | ngả hồng 18° | Ảnh đại diện của món này, tấm "Chọn mẫu bạn thích" của bài 42687255000 |
-| 2100 | Nụ Moissanite xanh lá, nhìn ngang | ngả vàng 24° | Tấm "Nhiều góc nhìn" |
-| 1513 | Nụ Moissanite xanh lá, nằm nghiêng | sáng hơn 41 mức | Tấm "Nhiều góc nhìn" |
-| 2101 | Nụ Moissanite xanh lá, chính diện | ngả vàng 29°, sáng hơn 70 mức | Không có trong Bộ 9 Ảnh đang đăng |
+Một số ảnh báo lệch vì cả phần bạc cũng ngả vàng. Trước khi sửa phải xem bằng mắt.
 
 **Sửa màu một ảnh**
 
 1. Chép `viec-1486.json` thành `viec-<mã ảnh>.json`. Sửa `anh`, `chuan`, `ra`. `khung` là ô vuông quanh từng viên, tính theo điểm của ảnh; `da` là đường viền viên đá trong khung 1024, đi sát trong mép chấu. Đổi ảnh chuẩn thì sửa cả `mau`: `da` là khung bầu dục quanh viên, `chau` là các ô che chấu, trong khung 900.
 2. `python -X utf8 ghep.py cat viec-….json <thư mục ảnh> <thư mục làm việc>`.
 3. Đưa `target.png` và `colour.png` của từng viên cho Codex với lời dặn trong `loi-dan.txt`. Lưu kết quả thành `<viên>.png` trong thư mục làm việc.
-4. `python -X utf8 ghep.py ghep viec-….json <thư mục ảnh> <thư mục làm việc>`. Nó kéo màu về gần ảnh chuẩn theo `do_khop` (0,5 là vừa; 0,85 làm viên đá bị nâu) và không lưu nếu có điểm nào ngoài vùng đá bị đổi.
+4. `python -X utf8 ghep.py ghep viec-….json <thư mục ảnh> <thư mục làm việc>`. Nó kéo màu về gần ảnh chuẩn theo `do_khop` (0,5 là vừa; 0,85 làm viên đá bị nâu) và không lưu nếu có điểm nào ngoài vùng đá bị đổi. Từng viên có thể ghi thêm: `kin` lấp chỗ mặt đá phản sáng trắng, `them` và `bo` thêm hoặc bớt một vùng, `do_khop` riêng cho viên đó.
 5. `python -X utf8 do.py <ảnh chuẩn> <ảnh mới>`, rồi phóng to xem mép chấu.
 6. Tải lên ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh tách nền**, tên tệp bắt đầu bằng mã ảnh. Bản cũ vẫn nằm trong kho R2.
 7. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Cập nhật mẫu**, xem trước, chủ shop đồng ý thì bấm Cập nhật. Xem lại ảnh thật trên cả hai sàn.
