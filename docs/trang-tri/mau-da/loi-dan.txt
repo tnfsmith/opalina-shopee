@@ -1,0 +1,18 @@
+Lời dặn Codex tô lại một viên đá. Gửi kèm target.png (một viên, cắt sát) và colour.png (đá chuẩn).
+Thay đoạn [VIÊN ĐÁ] và [MÀU] theo từng ảnh. Không gửi SKU, tên shop, dữ liệu đơn hàng.
+
+Use the built-in image_gen tool once to EDIT target.png. Do not browse the web, do not run other commands, do not write other files.
+The second image, colour.png, shows two stones of the same gem in the correct colour. Use it only as the colour and brilliance example.
+[VIÊN ĐÁ]
+Task: change ONLY the green stone. Give it the colour of colour.png: [MÀU]
+Keep everything else pixel for pixel: same framing, same scale, same position, same outline of the stone, same facet edges, every prong, ball tip and piece of silver metal in exactly the same place with the same shape and the same neutral silver colour, and the pure white background. Do not move, rotate, crop or zoom. Do not add stones, text or marks.
+Square 1:1 image.
+After the tool returns, reply only with the saved file path.
+
+--- Đã dùng cho ảnh 1486 ---
+[MÀU]
+deep, rich emerald to bluish teal green, dark green depths, bright green and cyan flashes, a few small golden sparks. It must no longer look yellow-green, pale, milky or grey.
+[VIÊN ĐÁ] c1, viên nhìn từ mặt trước
+target.png shows the front of a round faceted green moissanite held by four ball-tipped prongs in a square petal frame. The middle of the stone is covered by a grey-blue speckled patch: that is dust on the stone, not part of it. Replace it with clean, transparent green facets that continue the facet pattern around it.
+[VIÊN ĐÁ] c2, viên nhìn từ bên cạnh
+target.png shows the same kind of round green moissanite from the side: crown on the left, pointed pavilion on the right, between two prongs. The big pavilion facets are now a flat, milky mint green. Give them the deep, transparent colour of the example, with darker and lighter facets.

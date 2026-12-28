@@ -366,7 +366,7 @@ Ngày 2026-12-27, 190 phân loại bán ở hai sàn. 173 phân loại trên Sho
 
 Đánh dấu "Không bán trên Shopee" cho 12 phân loại `-D` của #1530–#1538, #1547, #1548, #1555. Thiếu phân loại từ 12 dòng còn 7, đều đang chờ khuyến mãi (mục 10).
 
-**Khi phát hành**
+**Khi phát hành** (đã làm xong trên website ngày 2026-12-27: đang dùng giá gốc, bốn mức cộng 0 %)
 
 1. Cập nhật website.
 2. **Shopee Sync → Ghép 2 sàn → tab Tiêu chuẩn và kiểm tra**: chọn **Giá gốc trên web** và đặt lại bốn mức cộng trong cùng một lần lưu. Để nguyên mức cũ thì giá món mới tăng gần gấp đôi.
