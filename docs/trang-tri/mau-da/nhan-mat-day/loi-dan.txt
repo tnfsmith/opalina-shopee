@@ -1,0 +1,36 @@
+Lời dặn tô lại một viên đá của nhẫn, mặt dây. Mỗi lần một viên, gửi đúng hai ảnh: <viên>/target.png rồi <viên>/colour.png.
+Ghép: KHUNG CHUNG, thay [TÊN], [MÀU] theo loại đá và [VIÊN ĐÁ] theo nhóm. Không gửi SKU, tên shop, tên sản phẩm, dữ liệu đơn hàng.
+
+=== KHUNG CHUNG ===
+Use the built-in image_gen tool once to EDIT target.png. Do not browse the web, do not write other files.
+The second image, colour.png, shows two stones of the same gem in the correct colour. Use it only as the colour and brilliance example.
+[VIÊN ĐÁ]
+Task: change ONLY the [TÊN] stone in the centre. Give it the colour of colour.png: [MÀU]
+Keep everything else pixel for pixel: same framing, same scale, same position, same outline of the stone, same facet edges, every prong, ball tip and piece of silver metal in exactly the same place with the same shape and the same colour, and the same background. The small white stones around it stay colourless. Do not move, rotate, crop or zoom. Do not add stones, prongs, text or marks.
+Square 1:1 image.
+
+=== [TÊN] và [MÀU] theo loại đá ===
+MSG  green
+     deep, rich emerald to bluish teal green, dark green depths, bright green and cyan flashes, a few small golden sparks. It must no longer look yellow-green, olive, pale, milky or grey.
+AME  purple
+     deep, cool violet to royal purple, dark violet depths, lighter lavender flashes, a few tiny blue-violet sparks. It must no longer look pink, magenta, brownish or grey.
+GAR  red
+     deep, rich garnet red, dark wine-red depths, bright orange-red flashes and a few small fiery sparks. It must no longer look pale, flat orange or brownish.
+CIT  yellow
+     warm golden yellow to honey amber, darker amber depths, bright lemon-gold flashes. It must no longer look pale, washed out or beige.
+
+=== [VIÊN ĐÁ] theo nhóm ===
+Nhẫn nhìn nghiêng (1481a, 1483a, 2156a, 2159a, 2165a, 2173a, 2176a, 2128nhan, 2166nhan, 2172nhan, 2168cit, 2168msg, 2168ame):
+target.png shows a round faceted stone in a ring setting, seen at an angle, partly covered by its metal prongs. Flat grey, white or yellowish facets are reflections on the stone: keep their place and shape, but let them carry a light tint of the correct colour.
+
+Mặt dây 4 cánh, 3 cánh hoa (1506a, 1505a nếu cần, 2135a, 2134mat4, 2134mat3, 2144a, 2127a, 2139a, 2142a, 2128mat4, 2128mat3, 2166mat3, 2172mat4, 2172mat3):
+target.png shows the front of a round faceted stone held by small ball prongs and surrounded by small white stones. The middle or lower part looks like a flat grey, olive or brownish window: make it clear and transparent in the correct colour, with the lower facets faintly visible through it.
+
+Mặt dây 5 li (1515a, 2147a, 2149a):
+target.png shows the front of a round faceted stone held by four ball prongs. Keep the sharp star-like facet pattern around the same centre. The yellow-green, grey and black facets become clean green ones, darker where they were dark, lighter where they were light.
+
+Bông tai trong ảnh nhiều món (2128tai1, 2128tai2, 2166tai1, 2166tai2, 2172tai1, 2172tai2):
+target.png shows a small round faceted stone of an earring, partly covered by thick metal prongs. The picture is a little soft; do not sharpen the metal and do not invent new prongs.
+
+Nhẫn trong hộp nhung (2175a, 2157a, 2158a, 2167a, 2170a, 2163a):
+target.png shows a round faceted stone in a ring standing in a beige velvet box. The beige velvet and the warm reflections on the metal must stay exactly as they are. Only the stone changes.

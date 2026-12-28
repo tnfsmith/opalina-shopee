@@ -77,7 +77,7 @@ def lech(t, n, da):
 
 
 def mau(viec, thu):
-    """Các viên trong ảnh chuẩn, vùng đá trừ chấu."""
+    """Các viên trong ảnh chuẩn, vùng đá trừ chấu. `viec` là tệp việc, hoặc một loại đá trong mau-chuan.json."""
     r = trang(Image.open(os.path.join(thu, viec['chuan'])))
     o = []
     for v in viec['mau']:
@@ -96,20 +96,30 @@ def main():
     viec = json.load(open(tep, encoding='utf8'))
     goc = Image.open(os.path.join(thu, viec['anh'])).convert('RGBA')
     cu, vien = trang(goc), {k: (tuple(v['khung']), v['da'], v) for k, v in viec['vien'].items()}
-    chuan = mau(viec, thu)
+    kho = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mau-chuan.json'), encoding='utf8'))
+    loai = {v.get('loai') for _, _, v in vien.values()}  # viên ghi `loai` thì lấy màu ở mau-chuan.json
+    chuan = {x: mau(kho[x] if x else viec, thu) for x in loai}
 
     if lenh == 'cat':
-        to = Image.new('RGB', (728 * len(chuan) - 8, 720), 'white')
-        for i, (c, _) in enumerate(chuan):
-            to.paste(c.resize((720, 720), Image.LANCZOS), (728 * i, 0))
-        for k, (khung, _, _) in vien.items():
+        for k, (khung, _, v) in vien.items():
+            hai = chuan[v.get('loai')]
+            to = Image.new('RGB', (728 * len(hai) - 8, 720), 'white')
+            for i, (c, _) in enumerate(hai):
+                to.paste(c.resize((720, 720), Image.LANCZOS), (728 * i, 0))
             os.makedirs(os.path.join(lam, k), exist_ok=True)
             cu.crop(khung).resize((K, K), Image.LANCZOS).save(os.path.join(lam, k, 'target.png'))
             to.save(os.path.join(lam, k, 'colour.png'))
         return
 
-    hc, moi, vung = dem(chuan), cu.copy(), Image.new('L', goc.size, 0)
+    hc, moi, vung = {x: dem(c) for x, c in chuan.items()}, cu.copy(), Image.new('L', goc.size, 0)
+    chua = [k for k in vien if not os.path.exists(os.path.join(lam, k + '.png'))]
+    if len(chua) == len(vien):
+        sys.exit('Chưa có viên nào tô lại, không lưu.')
+    if chua:
+        print('Giữ nguyên, chưa có ảnh tô lại:', ', '.join(chua))
     for k, (khung, da, v) in vien.items():
+        if k in chua:
+            continue
         t = cu.crop(khung).resize((K, K), Image.LANCZOS)
         n = trang(Image.open(os.path.join(lam, k + '.png'))).resize((K, K), Image.LANCZOS)
         e, dx, dy = lech(t, n, da)
@@ -129,7 +139,7 @@ def main():
         q = ImageChops.multiply(kin(q) if v.get('kin') else q, o)
         hn, bang = dem([(n, q.point(lambda v: 255 if v > 128 else 0))]), []
         for i in range(3):
-            d = khop(hn[i], hc[i])
+            d = khop(hn[i], hc[v.get('loai')][i])
             bang += [round(j + (d[j] - j) * v.get('do_khop', viec['do_khop'])) for j in range(256)]
         # Điểm gần như không màu (bạc, bóng chấu) giữ nguyên, nếu không mép chấu bị ám cam.
         s = n.convert('HSV').getchannel('S').point(lambda v: max(0, min(255, round((v - 40) * 255 / 70))))
