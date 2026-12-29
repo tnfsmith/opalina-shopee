@@ -226,7 +226,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T66 | Sửa màu đá của Bông Tai 4 Cánh Hoa Moissanite Xanh Lá (ảnh 1486) theo màu của Bông Tai Nụ Moissanite Xanh Lá (ảnh 2098) | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:02 | `mau-da/do.py`: từ lệch sáng 67 về khớp; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1525, 29295212966 và 42687255000 |
 | T67 | Sửa màu đá bốn ảnh bông tai còn lệch chuẩn: 1491, 2100, 1513, 2101 | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:30 | `mau-da/do.py`: cả bốn khớp chuẩn; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1529, #1545, 53113314088 và 42687255000 |
 | T69 | Bộ 9 Ảnh: thử bóng, độ nét và chữ tiếng Việt. Tệp: `docs/trang-tri/t69/`, kế hoạch này và `AGENTS.md` | Codex, 2026-12-29 | Xong [bộ duyệt](trang-tri/t69/README.md) `4104af6`, chờ chủ shop | Đã xem 11 tấm, kiểm 36 khối chữ và 4 tên thử. Chưa áp dụng vào plugin, R2 hay hai sàn |
-| T70 | Phục dựng phần vòng nhẫn bị khuyết. Tệp: `docs/trang-tri/t70/`, kế hoạch này và `AGENTS.md` | Codex, 2026-12-29 | Đang đối chiếu các góc chụp | Bản duyệt riêng, giữ nguyên nguồn và ảnh đang bán |
+| T70 | Phục dựng phần vòng nhẫn bị khuyết. Tệp: `docs/trang-tri/t70/`, kế hoạch này và `AGENTS.md` | Codex, 2026-12-29 | Xong [16 ảnh duyệt](trang-tri/t70/README.md) `c8e5249` | Đã kiểm tra 20 vòng và màu đá. Giữ nguyên nguồn và ảnh đang bán |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -283,6 +283,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-28 | Gộp PR #84. Việc sửa màu đá 28 ảnh nhẫn, mặt dây giao cho Codex, kèm bàn giao trong repo | Chủ shop |
 | 2026-12-29 | Duyệt 1481 sau khi bỏ chấm đỏ, 1483 giữ nguyên và 2165 sau khi sửa chấu, giữ bề mặt bạc thật sát chân đá. Chỉ thay ảnh đã xem trước trong phạm vi T68. Không đổi mẫu, thứ tự hay ảnh đại diện | Chủ shop |
 | 2026-12-29 | T69 giữ logo Opalina hiện tại, thử tăng bóng, độ nét và sửa chữ cho Bộ 9 Ảnh. Gửi bộ mẫu để duyệt trước khi áp dụng hàng loạt | Chủ shop |
+| 2026-12-29 | T70 phục dựng các vòng nhẫn bị mất, bo tròn và thu theo góc nhìn, bạc sáng bóng, rõ nét, có bóng đổ, không che khuất hoặc đen | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -290,6 +291,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 2. ~~Ai trả phí làm phiếu kiểm định DOJILAB?~~ Khách trả, chủ shop chốt ngày 2026-12-26, ghi vào ảnh từ 0.41.1. Mức phí và thời gian làm phiếu chưa có, nên ảnh không ghi.
 3. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Website đã chạy 0.31.0, xem khi soạn bài lần tới.
 4. Chủ shop duyệt độ bóng, cách đặt chữ và bố cục của [T69](trang-tri/t69/README.md) cho những dòng sản phẩm nào?
+5. Chủ shop chọn những mã nào trong [bộ nhẫn T70](trang-tri/t70/README.md) sau khi đối chiếu với sản phẩm thật?
 
 ## 11. Nhật ký
 
@@ -333,6 +335,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-29, Codex:** đã đưa T68 lên R2 và ghi 14 dòng sau khi xem trước, theo ảnh đã chỉnh trong commit `2cacfdb`. Kiểm trực tiếp 11 bài trong Kênh Người Bán và 28 tệp ảnh mới của 9 sản phẩm trên website. Sau khi tải nhóm B và C, Cập nhật mẫu báo 0 trên cả hai sàn. Bảng kết quả có trong [bàn giao T68](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md).
 - **2026-12-29, Codex, kết phiên T68:** ảnh chụp của chủ shop xác nhận Kho ảnh R2 báo Đủ lúc 13:52, 2.415/2.415 tấm. Bốn tấm Nền Trắng Tách Nền đã xong. Đã đối chiếu lại 28 PNG với tệp việc và số đo. Không còn việc trên hai sàn. Chỉ chủ shop quyết định gộp PR #85.
 - **2026-12-29, Codex, T69** · Nhận việc ở `b273f39`, bàn giao [bộ duyệt](trang-tri/t69/README.md) ở `4104af6`. Đã so bìa với ảnh cũ và mẫu chủ shop gửi. Đổi ảnh thử nhẫn từ 1483 sang 2156 để thấy trọn vòng. Dựng hai lần cho cùng mã SHA-256 ở cả 13 JPEG. Đã xem bảng thu nhỏ 390 px mỗi tấm và hai bìa riêng. Đã kiểm tra tệp ZIP tại máy. PHPUnit đạt 590/590 với GD và PDO SQLite, PHPCS và PHPStan đều đạt.
+
+- **2026-12-29, Codex, T70** · Nhận việc ở `8d86df6`. Đã phục dựng 10 ảnh đơn, 5 ảnh phối bộ và 1 ảnh năm nhẫn ở `c8e5249`. Kiểm tra 20 vòng khép kín, đo 16 viên có màu và xem 4 viên trắng. PHPUnit đạt 590/590, PHPCS và PHPStan đều đạt. [Bảng trước và sau](trang-tri/t70/truoc-sau.jpg). Chưa đăng.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 

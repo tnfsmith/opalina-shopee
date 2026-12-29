@@ -49,6 +49,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | Ảnh bông tai làm lại bằng Codex, màu đá theo ảnh chuẩn (không đổi mã plugin) | Đã gộp, PR #83, #84 | 36 ảnh của 13 đôi đã đăng trên hai sàn ngày 2026-12-28, màu đá đã khớp ảnh chuẩn. **Nhờ AI làm lại ảnh thì đọc mục 24 trước:** màu đá của mọi sản phẩm lấy theo ảnh chuẩn, không theo ảnh chụp. | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 24 |
 | T68: sửa màu đá 28 ảnh nhẫn, mặt dây (không đổi mã plugin) | `docs/mau-da-nhan-mat-day`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Xong ngày 2026-12-29. Đủ 28 ảnh nguồn, kho R2 báo Đủ 2.415/2.415 lúc 13:52. Đã thay ảnh cho 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Không tải hoặc ghi lại | [`docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md`](docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) |
 | T69 · Bộ 9 Ảnh thử bóng, độ nét và chữ tiếng Việt | `design/t69-bo-9-anh` | Đã dựng mẫu ngày 2026-12-29, commit `4104af6`. **Chờ chủ shop duyệt** 9 tấm #1544 và 2 bìa thử. Chưa thay plugin, R2 hoặc ảnh trên hai sàn | [Bộ duyệt và hướng dẫn tiếp tục](docs/trang-tri/t69/README.md) |
+| T70 · Phục dựng vòng nhẫn | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) cùng T69 | Ngày 2026-12-29 đã dựng 16 ảnh, kiểm 20 vòng ở `c8e5249`. **Chờ chủ shop duyệt**, chưa thay ảnh T68 hoặc ghi lên hai sàn | [Ảnh trước và sau, mã ảnh và cách kiểm tra](docs/trang-tri/t70/README.md) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 
