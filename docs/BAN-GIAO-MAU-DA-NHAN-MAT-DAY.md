@@ -2,7 +2,61 @@
 
 Người giao: Claude Code, 2026-12-28. Người nhận: Codex. Đọc [`AGENTS.md`](../AGENTS.md) và [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 24 trước, rồi làm theo tệp này.
 
-**Trạng thái: chưa tô viên nào, chưa tải lên ảnh nào.** Đã có sẵn: tệp việc của 28 ảnh, khung của 44 viên đá, ảnh cắt sẵn từng viên, vùng màu chuẩn của bốn loại đá, lời dặn cho từng nhóm.
+**Tiến độ ngày 2026-12-29:** Đã kiểm tra và lưu đủ 28 ảnh, gồm 42 viên đã tô, vào `da-duyet/`. Chủ shop đã duyệt ba ảnh mẫu 1481, 1483 và 2165. Chưa tải ảnh lên R2 hoặc ghi website, Shopee. Công cụ chưa đọc được cửa sổ Chrome của shop sau khi mở lại.
+
+![28 ảnh so trước và sau với màu chuẩn, mỗi ảnh nhiều đá trích một viên](trang-tri/mau-da/nhan-mat-day/truoc-sau-nhan-mat-day.webp)
+
+| Ảnh | Góc màu sau sửa | Độ đậm | Sáng giữa |
+|---|---:|---:|---:|
+| 1481 | 149° | 0,69 | 42 |
+| 1483 | 274° | 0,58 | 74 |
+| 1505 | 138° | 0,72 | 44 |
+| 1506 | 150° | 0,67 | 43 |
+| 1515 | 143° | 0,71 | 51 |
+| 2127 | 275° | 0,61 | 75 |
+| 2135 | 148° | 0,69 | 43 |
+| 2139 | 273° | 0,60 | 71 |
+| 2142 | 6° | 0,83 | 37 |
+| 2144 | 146° | 0,68 | 45 |
+| 2147 | 141° | 0,67 | 47 |
+| 2149 | 147° | 0,66 | 46 |
+| 2156 | 271° | 0,59 | 58 |
+| 2159 | 270° | 0,64 | 71 |
+| 2165 | 7° | 0,84 | 41 |
+| 2173 | 149° | 0,71 | 60 |
+| 2176 | 150° | 0,68 | 44 |
+
+Cả 17 viên đo bằng `do.py --viec` đều báo khớp. Đã soi cạnh ảnh chuẩn và kiểm mép chấu sau khi ghép.
+
+| Ảnh | Viên đá | Góc màu sau sửa | Độ đậm | Sáng giữa |
+|---|---|---:|---:|---:|
+| 2134 | Mặt 4 cánh | 144° | 0,68 | 48 |
+| 2134 | Mặt 3 cánh | 148° | 0,60 | 47 |
+| 2172 | Nhẫn | 153° | 0,72 | 51 |
+| 2172 | Mặt 4 cánh | 149° | 0,66 | 45 |
+| 2172 | Mặt 3 cánh | 146° | 0,64 | 45 |
+| 2172 | Bông tai 1 | 149° | 0,68 | 50 |
+| 2172 | Bông tai 2 | 149° | 0,70 | 48 |
+| 2128 | Nhẫn | 273° | 0,67 | 57 |
+| 2128 | Mặt 4 cánh | 275° | 0,65 | 71 |
+| 2128 | Mặt 3 cánh | 272° | 0,65 | 63 |
+| 2128 | Bông tai 1 | 275° | 0,61 | 66 |
+| 2128 | Bông tai 2 | 277° | 0,62 | 67 |
+| 2166 | Nhẫn | 6° | 0,81 | 39 |
+| 2166 | Mặt 3 cánh | 5° | 0,84 | 34 |
+| 2166 | Bông tai 1 | 7° | 0,84 | 37 |
+| 2166 | Bông tai 2 | 7° | 0,83 | 42 |
+| 2168 | Citrine | 38° | 0,80 | 131 |
+| 2168 | Moissanite xanh lá | 153° | 0,70 | 49 |
+| 2168 | Amethyst | 275° | 0,61 | 70 |
+| 2175 | Nhẫn trong hộp | 145° | 0,67 | 52 |
+| 2157 | Nhẫn trong hộp | 273° | 0,59 | 90 |
+| 2158 | Nhẫn trong hộp | 279° | 0,61 | 79 |
+| 2167 | Nhẫn trong hộp | 7° | 0,84 | 34 |
+| 2170 | Nhẫn trong hộp | 6° | 0,84 | 33 |
+| 2163 | Nhẫn trong hộp | 38° | 0,73 | 156 |
+
+Nhẫn 2172 và Moissanite xanh lá 2168 lệch góc màu khoảng 12–13°. Đã xem lại cạnh ảnh chuẩn và thấy cùng màu. Giữ nguyên mặt 4 cánh trong 2166, Garnet và Moissanite trắng trong 2168.
 
 ## 1. Kết quả cần có
 
@@ -75,9 +129,9 @@ Số đo dưới đây chỉ tính viên đá. Bảng cũ đo cả ảnh nên t�
 - Viên đá chỉ rộng khoảng 130 đến 220 điểm, nên xem ở cỡ thật, đừng phóng quá to rồi chê mờ.
 - 2167 và 2170 đo thì khớp, nhưng nhìn tối và ngả nâu hơn ảnh chuẩn. Vẫn tô, và chấm bằng mắt.
 
-**Nhóm D: đã khớp. 1 ảnh: 1505** (mặt dây 3 cánh, xanh lá, #1535, #1537). Đo khớp, nhìn cũng gần đúng. Xem lại cạnh ảnh chuẩn sau khi làm xong 2144: hai ảnh cùng một món nên phải cùng màu. Lệch nhau rõ thì tô luôn 1505 với lời dặn của nhóm mặt dây.
+**Nhóm D: 1 ảnh 1505** (mặt dây 3 cánh, xanh lá, #1535, #1537). Bản gốc đo khớp nhưng nhìn nhạt và xám rõ khi đặt cạnh ảnh chuẩn và ảnh 2144 đã sửa. Đã tô cùng nhóm A, khoanh sát mép viên và giữ ba chấu. Các bài Shopee tương ứng nằm ở dòng 2144.
 
-Tổng cộng 41 viên cần tô, ba viên giữ nguyên: `1505a`, `2166mat4`, `2168gar`.
+Tổng cộng 42 viên cần tô. Hai viên giữ nguyên là `2166mat4` và `2168gar`.
 
 ## 4. Cách làm một ảnh
 

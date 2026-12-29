@@ -225,7 +225,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T65 | Làm lại 36 ảnh tách nền của 13 đôi bông tai bằng Codex, thay trên hai sàn | Claude Code, chủ shop duyệt | ✅ 2026-12-28 18:45 | Soi từng ảnh cạnh ảnh gốc, đếm chấu; xem ảnh đang đăng của 13 sản phẩm website và 11 bài Shopee; kho R2 đủ 2.415 trên 2.415 ảnh. Cách làm ở mục 24 |
 | T66 | Sửa màu đá của Bông Tai 4 Cánh Hoa Moissanite Xanh Lá (ảnh 1486) theo màu của Bông Tai Nụ Moissanite Xanh Lá (ảnh 2098) | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:02 | `mau-da/do.py`: từ lệch sáng 67 về khớp; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1525, 29295212966 và 42687255000 |
 | T67 | Sửa màu đá bốn ảnh bông tai còn lệch chuẩn: 1491, 2100, 1513, 2101 | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:30 | `mau-da/do.py`: cả bốn khớp chuẩn; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1529, #1545, 53113314088 và 42687255000 |
-| T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. Hướng dẫn: `docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md` | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Đang làm ba ảnh mẫu | Chờ chủ shop duyệt 1481, 1483, 2165 trước khi làm tiếp và tải ảnh lên |
+| T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. Hướng dẫn: `docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md` | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Đã kiểm tra 28/28 ảnh ngày 2026-12-29 | Chủ shop đã duyệt 1481, 1483 và 2165. Đã lưu 28 ảnh trong `da-duyet/`. Chờ mở lại Chrome để kiểm trước khi tải lên R2 và ghi hai sàn |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
 | T11 | Tải ảnh bìa và banner lên Trang Trí Shop | Chủ shop | ⬜ | Cỡ Shopee nhận đã ghi ở mục 19 |
@@ -324,6 +324,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-28, Claude Code:** xong T66. Bài 29295212966 và website #1525 thay bốn tấm, bài 42687255000 thay một tấm. Đo 21 ảnh đá màu còn lại so với ảnh chuẩn (trừ Peridot vì không có đôi nụ để so): bốn ảnh lệch: 1491, 2100, 2101, 1513, xem mục 24. Đã sửa ở T67.
 - **2026-12-28, Claude Code:** xong T67. Bài 53113314088 và website #1529 thay bốn tấm, bài 42687255000 và website #1545 mỗi nơi một tấm. Chủ shop chốt màu chuẩn cho mọi loại sản phẩm. Nhẫn, mặt dây xem T68. Lưu ý khi tải nhiều ảnh lên trang Ảnh tách nền: mỗi ảnh mất 10 đến 20 giây, chờ trang tự tải lại rồi mới chuyển trang, nếu không ảnh cuối sẽ không lên.
 - **2026-12-28, Claude Code:** chuẩn bị T68 cho Codex. `do.py` đo được từng viên (`--viec`), `ghep.py` nhận nhiều loại đá trong một ảnh (`mau-chuan.json`) và giữ nguyên viên chưa tô. Đã chạy thử: bốn ảnh cũ ghép lại giống hệt từng điểm; cắt đủ 44 viên; ghép thử sáu ảnh, có cả ảnh hộp nhung. Đã đối chiếu 28 ảnh trên máy với bản trong kho R2: khớp dung lượng.
+- **2026-12-29, Codex:** T68 đã ghép và đo 42 viên trên 28 ảnh, so từng viên với ảnh chuẩn và soi phần chấu. Ảnh 1505 cũng cần sửa vì màu xám hơn 2144. Ba ảnh mẫu đã được chủ shop duyệt, gồm bản 2165 giữ bề mặt bạc thật ở ổ nhẫn (`4a9fb6b`). Chưa kiểm tra được trang Cập nhật mẫu vì cửa sổ Chrome chưa đọc được.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -760,7 +761,7 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 | 1513 | Nụ Moissanite xanh lá, nằm nghiêng | sáng hơn 41 mức | 143°, khớp | Tấm "Nhiều góc nhìn" của website #1545 |
 | 2101 | Nụ Moissanite xanh lá, chính diện | ngả vàng 29°, sáng hơn 70 mức | 146°, khớp | Chỉ có trong kho R2, dùng cho các mẫu khác |
 
-**Nhẫn và mặt dây: 28 ảnh, giao cho Codex ngày 2026-12-28.** Danh sách từng ảnh, từng viên và cách làm: [`BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md`](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md). Lần đo đầu tính cả ảnh nên nhầm màu hộp nhung và bạc thành màu đá. Đo lại từng viên và xem bằng mắt: 27 ảnh cần sửa, ảnh 1505 đã khớp.
+**Nhẫn và mặt dây: 28 ảnh, giao cho Codex ngày 2026-12-28.** Danh sách từng ảnh, từng viên và cách làm nằm trong [bàn giao sửa màu đá](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md). Lần đo đầu tính cả ảnh nên nhầm màu hộp nhung và bạc thành màu đá. Đo lại từng viên và xem bằng mắt ngày 2026-12-29 cho thấy cả 28 ảnh cần sửa. Ảnh 1505 đo khớp nhưng màu đá nhạt và xám hơn ảnh 2144 của cùng món.
 
 **Sửa màu một ảnh**
 
