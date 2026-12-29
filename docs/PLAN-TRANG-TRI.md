@@ -225,7 +225,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T65 | Làm lại 36 ảnh tách nền của 13 đôi bông tai bằng Codex, thay trên hai sàn | Claude Code, chủ shop duyệt | ✅ 2026-12-28 18:45 | Soi từng ảnh cạnh ảnh gốc, đếm chấu; xem ảnh đang đăng của 13 sản phẩm website và 11 bài Shopee; kho R2 đủ 2.415 trên 2.415 ảnh. Cách làm ở mục 24 |
 | T66 | Sửa màu đá của Bông Tai 4 Cánh Hoa Moissanite Xanh Lá (ảnh 1486) theo màu của Bông Tai Nụ Moissanite Xanh Lá (ảnh 2098) | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:02 | `mau-da/do.py`: từ lệch sáng 67 về khớp; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1525, 29295212966 và 42687255000 |
 | T67 | Sửa màu đá bốn ảnh bông tai còn lệch chuẩn: 1491, 2100, 1513, 2101 | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:30 | `mau-da/do.py`: cả bốn khớp chuẩn; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1529, #1545, 53113314088 và 42687255000 |
-| T69 | Bộ 9 Ảnh: thử bóng, độ nét và chữ tiếng Việt. Tệp: `docs/trang-tri/t69/`, kế hoạch này và `AGENTS.md` | Codex, 2026-12-29 | Đang dựng bộ duyệt | Chưa áp dụng vào plugin, R2 hay hai sàn |
+| T69 | Bộ 9 Ảnh: thử bóng, độ nét và chữ tiếng Việt. Tệp: `docs/trang-tri/t69/`, kế hoạch này và `AGENTS.md` | Codex, 2026-12-29 | Xong [bộ duyệt](trang-tri/t69/README.md) `4104af6`, chờ chủ shop | Đã xem 11 tấm, kiểm 36 khối chữ và 4 tên thử. Chưa áp dụng vào plugin, R2 hay hai sàn |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -281,12 +281,14 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-28 | Đồng ý gộp PR #83; sửa màu bốn ảnh 1491, 2100, 1513, 2101 theo ảnh chuẩn rồi thay lên website và Shopee | Chủ shop |
 | 2026-12-28 | Gộp PR #84. Việc sửa màu đá 28 ảnh nhẫn, mặt dây giao cho Codex, kèm bàn giao trong repo | Chủ shop |
 | 2026-12-29 | Duyệt 1481 sau khi bỏ chấm đỏ, 1483 giữ nguyên và 2165 sau khi sửa chấu, giữ bề mặt bạc thật sát chân đá. Chỉ thay ảnh đã xem trước trong phạm vi T68. Không đổi mẫu, thứ tự hay ảnh đại diện | Chủ shop |
+| 2026-12-29 | T69 giữ logo Opalina hiện tại, thử tăng bóng, độ nét và sửa chữ cho Bộ 9 Ảnh. Gửi bộ mẫu để duyệt trước khi áp dụng hàng loạt | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
 1. ~~Banner quay vòng trên Trang Trí Shop nhận cỡ nào?~~ Đã rõ ngày 2026-12-25, bảng ở mục 19.
 2. ~~Ai trả phí làm phiếu kiểm định DOJILAB?~~ Khách trả, chủ shop chốt ngày 2026-12-26, ghi vào ảnh từ 0.41.1. Mức phí và thời gian làm phiếu chưa có, nên ảnh không ghi.
 3. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Website đã chạy 0.31.0, xem khi soạn bài lần tới.
+4. Chủ shop duyệt độ bóng, cách đặt chữ và bố cục của [T69](trang-tri/t69/README.md) cho những dòng sản phẩm nào?
 
 ## 11. Nhật ký
 
@@ -329,6 +331,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-29, Codex:** T68 đã ghép và đo 42 viên trên 28 ảnh, so từng viên với ảnh chuẩn và soi phần chấu. Ảnh 1505 cũng cần sửa vì màu xám hơn 2144. Ba ảnh mẫu đã được chủ shop duyệt, gồm bản 2165 giữ bề mặt bạc thật ở ổ nhẫn (`4a9fb6b`). Chưa kiểm tra được trang Cập nhật mẫu vì cửa sổ Chrome chưa đọc được.
 - **2026-12-29, Codex:** đã đưa T68 lên R2 và ghi 14 dòng sau khi xem trước, theo ảnh đã chỉnh trong commit `2cacfdb`. Kiểm trực tiếp 11 bài trong Kênh Người Bán và 28 tệp ảnh mới của 9 sản phẩm trên website. Sau khi tải nhóm B và C, Cập nhật mẫu báo 0 trên cả hai sàn. Bảng kết quả có trong [bàn giao T68](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md).
 - **2026-12-29, Codex, kết phiên T68:** ảnh chụp của chủ shop xác nhận Kho ảnh R2 báo Đủ lúc 13:52, 2.415/2.415 tấm. Bốn tấm Nền Trắng Tách Nền đã xong. Đã đối chiếu lại 28 PNG với tệp việc và số đo. Không còn việc trên hai sàn. Chỉ chủ shop quyết định gộp PR #85.
+- **2026-12-29, Codex, T69** · Nhận việc ở `b273f39`, bàn giao [bộ duyệt](trang-tri/t69/README.md) ở `4104af6`. Đã so bìa với ảnh cũ và mẫu chủ shop gửi. Đổi ảnh thử nhẫn từ 1483 sang 2156 để thấy trọn vòng. Dựng hai lần cho cùng mã SHA-256 ở cả 13 JPEG. Đã xem bảng thu nhỏ 390 px mỗi tấm và hai bìa riêng. Đã kiểm tra tệp ZIP tại máy. PHPUnit đạt 590/590 với GD và PDO SQLite, PHPCS và PHPStan đều đạt.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -787,3 +790,11 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 | Vết mờ quanh món hàng trong nền trong suốt | nhiều ảnh | Xóa điểm mờ nằm ngoài món hàng |
 
 **Thứ tự ảnh của bài bán nhiều sản phẩm.** Bài 51713596207, 54863586985, 42687255000 dùng chung cài đặt chọn ảnh với sản phẩm website đứng đầu bài (#1545, #1546, #1526). Lưu thứ tự ở trang riêng của sản phẩm đó thì bài nhiều sản phẩm chỉ còn ảnh của một món. Luôn lưu ở trang của bài nhiều sản phẩm, với đủ mọi ảnh. Đây là lỗi của plugin, cần sửa ở bản sau.
+
+## 25. Bộ 9 Ảnh thử bóng và chữ tiếng Việt (T69, 2026-12-29)
+
+**Chờ chủ shop duyệt.** [So bìa cũ và mới](trang-tri/t69/duyet/so-sanh.jpg) · [Xem chín tấm](trang-tri/t69/duyet/tong-quan.jpg) · [Ảnh đầy đủ, hai bìa thử và cách dựng lại](trang-tri/t69/README.md).
+
+- Bông Tai Nụ Citrine #1544 dùng bóng riêng dưới từng chiếc. Phản chiếu mờ dần trước vùng chữ. Chỉ tăng nhẹ độ nét ở cạnh bên trong bông tai tách nền. Giữ màu chuẩn theo mục 24 và giữ phần ảnh chụp thật.
+- Giữ logo trên khung gốc. Dùng Lora cho tiêu đề và Plus Jakarta Sans cho chú thích. Đo cả dấu và nét nghiêng. Khi tên dài, xuống hai dòng, giữ đủ từ và đơn vị. Mẫu nhỏ nhất dùng chữ 60 px trên ảnh cạnh 2.000 px.
+- 11 tấm duyệt đều dưới 2 MB. Hai bìa 10 và 11 dành cho nhẫn và mặt dây, để riêng ngoài bộ Citrine. Bộ dựng chạy tại máy. Chưa thay mã ghép chữ trên website hoặc đổi ảnh đang bán.

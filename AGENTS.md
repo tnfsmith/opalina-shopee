@@ -18,7 +18,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 
 ## 2. Đang làm gì
 
-| Việc | Nhánh | Trạng thái (2026-12-26) | Chi tiết |
+| Việc | Nhánh | Trạng thái (2026-12-29) | Chi tiết |
 |---|---|---|---|
 | 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành. Đã đổi thử một sản phẩm thật (Mặt Dây Garnet) ngày 2026-12-25, chờ chủ shop quyết định đổi tiếp | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
 | 0.32.0: kho ảnh trang trí trên Cloudflare R2, chọn giữ hay bỏ ảnh cũ | Đã gộp, PR #53 | Đã phát hành, website đang chạy, kho thật đã nối, đã kiểm tra bằng cách đọc trang | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 12 |
@@ -48,6 +48,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.46.0: giá đưa lên Shopee tính từ giá gốc website, số liệu để chọn mức cộng, bớt nhắc thừa ở tab So sánh | Đã gộp, PR #82 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Đã chuyển sang giá gốc, bốn mức cộng 0 % | [`docs/PLAN.md`](docs/PLAN.md) mục 11 |
 | Ảnh bông tai làm lại bằng Codex, màu đá theo ảnh chuẩn (không đổi mã plugin) | Đã gộp, PR #83, #84 | 36 ảnh của 13 đôi đã đăng trên hai sàn ngày 2026-12-28, màu đá đã khớp ảnh chuẩn. **Nhờ AI làm lại ảnh thì đọc mục 24 trước:** màu đá của mọi sản phẩm lấy theo ảnh chuẩn, không theo ảnh chụp. | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 24 |
 | T68: sửa màu đá 28 ảnh nhẫn, mặt dây (không đổi mã plugin) | `docs/mau-da-nhan-mat-day`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Xong ngày 2026-12-29. Đủ 28 ảnh nguồn, kho R2 báo Đủ 2.415/2.415 lúc 13:52. Đã thay ảnh cho 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Không tải hoặc ghi lại | [`docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md`](docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) |
+| T69 · Bộ 9 Ảnh thử bóng, độ nét và chữ tiếng Việt | `design/t69-bo-9-anh` | Đã dựng mẫu ngày 2026-12-29, commit `4104af6`. **Chờ chủ shop duyệt** 9 tấm #1544 và 2 bìa thử. Chưa thay plugin, R2 hoặc ảnh trên hai sàn | [Bộ duyệt và hướng dẫn tiếp tục](docs/trang-tri/t69/README.md) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 
