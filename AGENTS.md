@@ -47,7 +47,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.45.1: trang Thêm, bớt phân loại báo trước khuyến mãi, chờ Shopee cập nhật, bị từ chối thì trả bài về như cũ | Đã gộp, PR #81 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27 | [`docs/PLAN.md`](docs/PLAN.md) mục 10 |
 | 0.46.0: giá đưa lên Shopee tính từ giá gốc website, số liệu để chọn mức cộng, bớt nhắc thừa ở tab So sánh | Đã gộp, PR #82 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Đã chuyển sang giá gốc, bốn mức cộng 0 % | [`docs/PLAN.md`](docs/PLAN.md) mục 11 |
 | Ảnh bông tai làm lại bằng Codex, màu đá theo ảnh chuẩn (không đổi mã plugin) | Đã gộp, PR #83, #84 | 36 ảnh của 13 đôi đã đăng trên hai sàn ngày 2026-12-28, màu đá đã khớp ảnh chuẩn. **Nhờ AI làm lại ảnh thì đọc mục 24 trước:** màu đá của mọi sản phẩm lấy theo ảnh chuẩn, không theo ảnh chụp. | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 24 |
-| Sửa màu đá 28 ảnh nhẫn, mặt dây (không đổi mã plugin) | `docs/mau-da-nhan-mat-day` | Ngày 2026-12-29 đã kiểm tra và lưu đủ 28 ảnh. Chủ shop đã duyệt ba ảnh mẫu. Chưa tải lên R2 hoặc ghi hai sàn | [`docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md`](docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) |
+| T68: sửa màu đá 28 ảnh nhẫn, mặt dây (không đổi mã plugin) | `docs/mau-da-nhan-mat-day`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Xong ngày 2026-12-29. Đủ 28 ảnh nguồn, kho R2 báo Đủ 2.415/2.415 lúc 13:52. Đã thay ảnh cho 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Không tải hoặc ghi lại | [`docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md`](docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 

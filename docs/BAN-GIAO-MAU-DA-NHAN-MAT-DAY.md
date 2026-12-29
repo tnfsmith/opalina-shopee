@@ -2,7 +2,43 @@
 
 Người giao: Claude Code, 2026-12-28. Người nhận: Codex. Đọc [`AGENTS.md`](../AGENTS.md) và [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 24 trước, rồi làm theo tệp này.
 
-**Tiến độ ngày 2026-12-29:** Đã kiểm tra và lưu đủ 28 ảnh, gồm 42 viên đã tô, vào `da-duyet/`. Chủ shop đã duyệt ba ảnh mẫu 1481, 1483 và 2165. Chưa tải ảnh lên R2 hoặc ghi website, Shopee. Công cụ chưa đọc được cửa sổ Chrome của shop sau khi mở lại.
+**T68 đã xong ngày 2026-12-29.** Chủ shop đã duyệt 1481, 1483 và 2165. Đã sửa 42 viên trên 28 ảnh, lưu đủ 28 PNG trong `da-duyet/` và cập nhật 28 ảnh nguồn trong R2. Không bỏ qua ảnh nào. Ảnh 1505 được sửa thêm vì nhìn nhạt và xám hơn 2144 của cùng món.
+
+**Bàn giao cho phiên sau:** Không tải ảnh, dựng kho hay bấm Cập nhật lại. [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) ghi nhận kết quả, tệp việc và ảnh đối chiếu. Chủ shop quyết định gộp. Không đổi mã hay phiên bản plugin. Các mục 3–8 bên dưới là quy trình đã dùng, không phải danh sách chờ làm.
+
+| Nhóm | Ảnh nguồn trên R2 | Kết quả đang đăng |
+|---|---:|---|
+| A và 1505 | 17 | Đã ghi đủ 14 dòng xem trước, gồm 11 bài Shopee và 9 sản phẩm website. Không có dòng nào báo lỗi. |
+| B | 5 | Cập nhật mẫu báo 0 trên cả hai sàn. Ảnh mới đã có trong kho. |
+| C | 6 | Cập nhật mẫu báo 0 trên cả hai sàn. Ảnh mới đã có trong kho. |
+
+**Shopee Sync → Ghép 2 sàn → tab Bản nháp** báo “Đã ghi” đủ 14/14 dòng, không có lỗi khuyến mãi. Một dòng có thể ghi cho cả hai sàn. **Shopee Sync → Ghép 2 sàn → tab Trang trí → Cập nhật mẫu** báo 0 bài Shopee và 0 sản phẩm website cần cập nhật.
+
+Đã xem ảnh 11 bài trong Kênh Người Bán. Đã đối chiếu danh sách ảnh trước và sau qua WooCommerce Store API: 28 tấm mới đúng vị trí trên 9 sản phẩm, cả 28 tệp trả về HTTP 200. Cả 12 sản phẩm website giữ nguyên số ảnh. Bảng dưới ghi riêng kết quả từng sàn, không phải số ảnh nguồn.
+
+| Món | Website: mã sản phẩm (số tấm thay) | Shopee: mã bài đã thay ảnh |
+|---|---|---|
+| Nhẫn Moissanite xanh lá | #1520 (5) | 50213280233 |
+| Nhẫn Amethyst | #1522 (5) | 41232265724 |
+| Nhẫn Garnet | #1523 (1) | 53363312635 |
+| Mặt dây 3 cánh Amethyst | #1533 (1) | 40682354426 |
+| Mặt dây 4 cánh Amethyst | #1534 (1) | 57513540992 |
+| Mặt dây 3 cánh xanh lá | #1537 (5) | 51313538626, 45613575647 |
+| Mặt dây 4 cánh xanh lá | #1538 (5) | 52613543244, 57913555765 |
+| Mặt dây 5 li xanh lá | #1547 (4) | 45163612220 |
+| Mặt dây 3 cánh Garnet | #1555 (1) | 47813341874 |
+
+Không cần ghi lên website cho #1521, #1535, #1536 hoặc lên Shopee cho bài Citrine 50263321906: không có tấm cần thay trong bộ đang đăng. Nhóm B và C chỉ thay ảnh nguồn trong kho.
+
+Sáu ảnh hộp nhung được chuyển sang JPG bằng cách nén của plugin, giữ kích thước đã duyệt. Mỗi JPG dưới 0,9 MB. Bản PNG vẫn ở `da-duyet/`.
+
+**Shopee Sync → Ghép 2 sàn → tab Trang trí → Kho ảnh R2:** ảnh chụp chủ shop cung cấp xác nhận **Đủ 2.415/2.415 ảnh ghép lúc 13:52 ngày 29/12/2026**, đủ 7 mẫu, 3,3 GB, tấm lớn nhất 1,9 MB. Bốn tấm Nền Trắng Tách Nền còn thiếu ở lần đếm 2.411 đã xong. Kho có 3.273 ảnh, gồm 2.415 ảnh đang dùng và 858 ảnh của cách ghép cũ được giữ lại.
+
+**Kiểm thử khi kết phiên:** PHP 8.3.37, bật GD và PDO SQLite cho lần chạy này. `composer test` qua đủ 590 bài, 77.969 phép kiểm, không bỏ qua bài nào. `composer phpcs` và `composer phpstan` đều qua trên 242 tệp. Không cài thêm thư viện vào plugin.
+
+### Kiểm tra ảnh đã duyệt
+
+Đã kiểm lại 28 ảnh đúng tên, đúng kích thước và không đổi điểm ảnh ngoài khung ghép. Trong 42 viên đã sửa, 40 viên đo khớp, hai viên được kiểm thêm bằng mắt như ghi dưới bảng. Hai lần sửa riêng sau góp ý của chủ shop dùng [tệp việc lượt hai](trang-tri/mau-da/nhan-mat-day/sua-mau-lan-2/): bỏ chấm đỏ trên 1481 và sửa sáu chấu của 2165, giữ bề mặt bạc thật dưới chân đá. Không dùng bản hộc đá bóng của 2165.
 
 ![28 ảnh so trước và sau với màu chuẩn, mỗi ảnh nhiều đá trích một viên](trang-tri/mau-da/nhan-mat-day/truoc-sau-nhan-mat-day.webp)
 
@@ -94,7 +130,7 @@ Số đo dưới đây chỉ tính viên đá. Bảng cũ đo cả ảnh nên t�
 
 **Nhóm A: một viên, nền trắng. 16 ảnh, làm trước.**
 
-| Ảnh | Món | Viên đá hiện nay | Website | Shopee |
+| Ảnh | Món | Viên đá trước khi sửa | Website | Shopee |
 |---|---|---|---|---|
 | 1481 | Nhẫn Moissanite xanh lá | ngả vàng 26° | #1520 | 50213280233 |
 | 2173 | Nhẫn Moissanite xanh lá | ngả vàng 55°, sáng hơn 61 | #1520 | 50213280233 |
