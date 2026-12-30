@@ -1,5 +1,7 @@
 # T71 · Sáu bộ ảnh chờ duyệt ngày 30/12/2026
 
+**Riêng bông tai #1544:** dùng [T75](../t75/README.md) để duyệt. Bản #1544 bên dưới và trong trang xem T71 chỉ để đối chiếu.
+
 Mở [index.html](index.html) trên máy để đổi sản phẩm và xem từng tấm. Dùng phím mũi tên để chuyển ảnh. Trên GitHub, chọn một trong các bảng dưới đây. Bộ này thay cho bản xem thử T69 của #1544 và dùng lại các góc nhẫn T70. Ảnh đang bán, kho R2 và mã plugin vẫn giữ nguyên.
 
 | Sản phẩm | Bảng 9 tấm | Cận cảnh | Góc khác | Phối bộ hoặc mặt trên |

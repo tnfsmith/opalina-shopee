@@ -33,7 +33,7 @@ nav a{text-decoration:underline}
 </dialog>
 <script>
 const choose=document.querySelector('select'), grid=document.querySelector('main'), modal=document.querySelector('dialog');
-const names={1520:'Nhẫn Moissanite xanh lá',1521:'Nhẫn Citrine',1522:'Nhẫn Amethyst',1523:'Nhẫn Garnet',1524:'Nhẫn Moissanite trắng',1544:'Bông tai nụ Citrine'};
+const names={1520:'Nhẫn Moissanite xanh lá',1521:'Nhẫn Citrine',1522:'Nhẫn Amethyst',1523:'Nhẫn Garnet',1524:'Nhẫn Moissanite trắng',1544:'Bông tai nụ Citrine (bản cũ T71)'};
 for(const [id,name] of Object.entries(names))choose.add(new Option(name+' · #'+id,id));
 let current;
 function show(n){

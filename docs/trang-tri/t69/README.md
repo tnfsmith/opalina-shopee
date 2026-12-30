@@ -1,6 +1,6 @@
 # T69 · Bộ 9 Ảnh dùng để duyệt
 
-**Chờ chủ shop duyệt mẫu ngày 29/12/2026.** Mẫu chính là Bông Tai Nụ Citrine Thiên Nhiên 4 Li (#1544). Hai bìa cuối dùng để thử cách đặt bóng và xuống dòng trên sản phẩm khác. Chưa thay ảnh đang bán.
+**Bản thử ngày 29/12/2026.** Duyệt Bông Tai Nụ Citrine Thiên Nhiên 4 Li (#1544) theo [T75](../t75/README.md). Hai bìa cuối dùng để thử cách đặt bóng và xuống dòng trên sản phẩm khác. Chưa thay ảnh đang bán.
 
 ## So bìa cũ và mới
 
