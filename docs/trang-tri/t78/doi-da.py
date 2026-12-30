@@ -1,9 +1,11 @@
-"""python -B -X utf8 docs/trang-tri/t78/doi-da.py <ảnh khuôn> <loại đá> <ảnh ra> <thư mục opalina-anh-nen-trang> [--mau ảnh] [--mau-vung mặt nạ] [--vung mặt nạ] [--dam 1.15]
+"""python -B -X utf8 docs/trang-tri/t78/doi-da.py <ảnh khuôn> <loại đá> <ảnh ra> <thư mục opalina-anh-nen-trang> [--mau ảnh] [--mau-vung mặt nạ] [--vung mặt nạ] [--dam 1.15] [--kin] [--sach]
 
 Đổi viên đá trong một góc đã duyệt sang loại đá khác, làm ngay trên máy, không gọi AI.
 Mặt cắt, chấu, bạc, bóng giữ nguyên. Mỗi mức sáng của viên đá nhận màu có cùng thứ hạng sáng ở viên đá chuẩn.
 Viên chuẩn lấy từ mau-da/mau-chuan.json, hoặc từ một ảnh đã đạt (--mau).
 --vung chỉ rõ viên đá khi quanh đá là da người. --dam nhân độ đậm màu, dùng khi mặt đá bị nhạt.
+--kin đổi màu cả những mặt cắt gần trắng nằm trong lòng đá, để không còn mảng xám.
+--sach bỏ vệt màu đá hắt lên chấu. Chỉ dùng cho góc chính diện, vì góc khác sẽ mất màu ở đáy đá nhọn.
 """
 import argparse
 import json
@@ -60,6 +62,8 @@ def main():
     for k in ('--mau', '--mau-vung', '--vung'):
         a.add_argument(k)
     a.add_argument('--dam', type=float, default=1)
+    a.add_argument('--kin', action='store_true')
+    a.add_argument('--sach', action='store_true')
     t = a.parse_args()
     loai = t.loai
     im = Image.open(t.khuon).convert('RGB')
@@ -81,6 +85,15 @@ def main():
                 d.rectangle(b, fill=0)
             cap.append((c, m))
     vung = Image.open(t.vung).convert('L').resize(im.size) if t.vung else dac(im)
+    if t.sach:
+        mo = vung.filter(ImageFilter.MinFilter(41)).filter(ImageFilter.MaxFilter(41))
+        tron, giua = Image.new('L', im.size, 0), im.width // 2
+        for x in (0, giua):  # hai viên, mỗi nửa ảnh một viên
+            k = mo.crop((x, 0, x + giua, im.height)).getbbox()
+            ImageDraw.Draw(tron).ellipse((x + k[0] - 1, k[1] - 1, x + k[2], k[3]), fill=255)
+        than = ImageChops.darker(vung, tron)
+        im = Image.composite(im, im.convert('L').convert('RGB'), than.filter(ImageFilter.GaussianBlur(1)))
+        vung = than
     sang, dam = im.convert('L'), im.convert('HSV').getchannel('S')
     dem, mau = bang_mau(cap)
     for v in range(256):
@@ -107,6 +120,11 @@ def main():
     # Điểm gần đen có độ đậm màu thất thường, vẫn là mặt đá nên đổi hết.
     w = ImageChops.lighter(dam.point(lambda x: max(0, min(255, round((x - 30) * 255 / 60)))), val.point(lambda x: max(0, min(255, (95 - x) * 8))))
     w = ImageChops.multiply(w, vung.filter(ImageFilter.GaussianBlur(1.2)))
+    if t.kin:
+        trong = vung.filter(ImageFilter.MinFilter(21)).filter(ImageFilter.GaussianBlur(3))
+        chop = val.point(lambda x: max(0, min(200, (x - 232) * 12)))  # ánh chớp trắng thì giữ gần trắng
+        chop = ImageChops.multiply(chop, dam.point(lambda x: max(0, min(255, (70 - x) * 8))))
+        w = ImageChops.lighter(w, ImageChops.multiply(trong, ImageChops.invert(chop)))
     Image.composite(moi, nhat, w).save(t.ra, optimize=True)
 
 
