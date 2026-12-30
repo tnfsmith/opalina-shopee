@@ -1,5 +1,7 @@
 # T70 · Phục dựng vòng nhẫn Opalina
 
+**Cập nhật T72 ngày 30/12/2026.** Ảnh 1482 đã chuyển sang góc chính diện, vòng tròn đầy và ổ sáu chấu. Hai bảng xem bên dưới đã dùng ảnh mới. [So bìa cũ và mới của #1521](../t71/citrine-truoc-sau.jpg).
+
 **Bộ duyệt ngày 29/12/2026.** Có 16 ảnh nền trắng với 20 lượt nhẫn. Chưa đăng lên website, Shopee hoặc R2. Không dùng các bản dựng này làm ảnh chụp thật. Chủ shop cần kiểm tra hình dáng, chấu, dãy đá hai bên và tỷ lệ so với món thật trước khi chọn ảnh.
 
 [Xem từng cặp trước và sau](truoc-sau.jpg) · [Mở thư mục PNG](duyet/)

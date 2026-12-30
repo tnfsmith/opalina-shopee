@@ -11,6 +11,14 @@ Mở [index.html](index.html) trên máy để đổi sản phẩm và xem từn
 | Nhẫn Moissanite Trắng | [#1524](duyet/1524/tong-quan.jpg) | [02](duyet/1524/02.jpg) | [07](duyet/1524/07.jpg) | [08](duyet/1524/08.jpg) |
 | Bông tai nụ Citrine Thiên Nhiên | [#1544](duyet/1544/tong-quan.jpg) | [02](duyet/1544/02.jpg) | [07](duyet/1544/07.jpg) | [08](duyet/1544/08.jpg) |
 
+## T72 · Sửa bìa nhẫn Citrine #1521 ngày 30/12/2026
+
+[So bìa trước và sau](citrine-truoc-sau.jpg) · [Bìa mới](duyet/1521/01.jpg) · [Cận cảnh](duyet/1521/02.jpg)
+
+Tệp đính kèm trùng mã SHA-256 với bản thử đã loại khi dựng T71. Không tìm thấy tệp trùng trong lịch sử Git, thư mục dự án hoặc kho ảnh trên máy. Bộ duyệt lấy bìa từ [1482](../t70/duyet/1482.png). Góc nghiêng dùng 2161. Ảnh cũ 2160 có kiểu chấu khác.
+
+Ảnh 1482 mới dùng góc chính diện, sáu chấu nhìn rõ, hai vai cân nhau. Dựng bằng AI theo 1482 cũ, tham chiếu thân nhẫn Garnet 1484 và màu Citrine 2091. Đã căn lại khung phóng đại và xuất lại tấm 01–04. Cả bốn vùng đá từ 1482 đều đo được 38° so với chuẩn 39°. 50 tấm khác giữ nguyên. Chờ chủ shop đối chiếu với nhẫn thật trước khi đăng.
+
 ## Phạm vi và điểm cần duyệt
 
 - 54 JPEG, mỗi sản phẩm có 9 tấm từ `01.jpg` đến `09.jpg`. Ảnh tổng quan chỉ dùng để xem. Tấm 02 của nhẫn có cả vòng bên trái và ổ đá phóng đại bên phải. Tấm 08 ghi rõ dây chuyền và bông tai không đi kèm nhẫn.

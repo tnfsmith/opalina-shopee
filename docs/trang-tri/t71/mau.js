@@ -18,7 +18,7 @@ function single(headingText,draw,sub=name){
 // Khung phóng đại chỉ lấy phần ổ đá. Bên trái vẫn giữ nguyên cả vòng.
 function macro(){
 	const [x,y,r]={
-		1520:[.554,.205,.193],1521:[.50,.185,.196],
+		1520:[.554,.205,.193],1521:[.50,.165,.195],
 		1522:[.55,.196,.195],1523:[.566,.207,.196],1524:[.521,.188,.182]
 	}[id];
 	const a=img.main, size=a.width;
