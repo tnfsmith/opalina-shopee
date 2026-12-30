@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opalina · Bộ 9 Ảnh</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px 4vw 56px;max-width:1460px;background:#faf8f5;color:#33281e;font:16px/1.55 system-ui,sans-serif}
+h1,h2{font:normal clamp(24px,3vw,38px)/1.3 Georgia,serif;color:#66421f;margin:0}
+header,nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header{justify-content:space-between}
+p{margin:12px 0 20px}
+select,button,a{color:inherit;font:inherit}
+select,button{padding:10px;border:1px solid #c5ad93;border-radius:6px;background:white;cursor:pointer;max-width:100%}
+main{display:grid;gap:18px;grid-template-columns:repeat(3,1fr)}
+a{text-decoration:none}
+img{width:100%;display:block;aspect-ratio:1;object-fit:contain;background:white}
+span{display:block;padding-top:6px;font-size:14px}
+dialog{border:none;padding:12px;background:#faf8f5;color:inherit;max-width:96vw}
+dialog::backdrop{background:#21170ece}
+dialog img{width:min(89vw,78vh)}
+nav{margin-top:8px;justify-content:space-between}
+nav a{text-decoration:underline}
+@media(max-width:680px){main{grid-template-columns:1fr}body{padding:14px}nav{font-size:14px}}
+</style>
+<header><h1>Opalina · Bộ 9 Ảnh</h1><select aria-label="Sản phẩm"></select></header>
+<p>Bản duyệt ngày 30/12/2026 · Ảnh đã chỉnh bằng AI. Chọn tấm để xem lớn và đối chiếu với sản phẩm thật.</p>
+<main></main>
+<dialog aria-label="Xem từng ảnh">
+<img alt="">
+<nav><button id="prev">← Trước</button><a target="_blank" rel="noopener">Ảnh 2.000 px</a><button id="next">Sau →</button><button id="close">Đóng</button></nav>
+</dialog>
+<script>
+const choose=document.querySelector('select'), grid=document.querySelector('main'), modal=document.querySelector('dialog');
+const names={1520:'Nhẫn Moissanite xanh lá',1521:'Nhẫn Citrine',1522:'Nhẫn Amethyst',1523:'Nhẫn Garnet',1524:'Nhẫn Moissanite trắng',1544:'Bông tai nụ Citrine'};
+for(const [id,name] of Object.entries(names))choose.add(new Option(name+' · #'+id,id));
+let current;
+function show(n){
+	current=(n+9)%9;
+	const a=grid.children[current],pic=modal.querySelector('img');
+	pic.src=a.href;pic.alt=a.textContent;
+	modal.querySelector('a').href=a.href;
+	if(!modal.open)modal.showModal();
+}
+function refresh(){
+	const id=choose.value, pair=id==='1544';
+	const labels=['Bìa','Cận cảnh viên đá','Nhiều góc nhìn','Thông số','Gói quà','Góc nghiêng',pair?'Chốt và thân bông tai':'Ổ đá và thân nhẫn',pair?'Góc nhìn từ trên':'Gợi ý phối cùng','Bảo hành và kiểm định'];
+	grid.replaceChildren();
+	labels.forEach((title,i)=>{
+		const a=document.createElement('a'), img=new Image(), label=document.createElement('span');
+		img.src=a.href='duyet/'+id+'/0'+(i+1)+'.jpg';
+		label.textContent='0'+(i+1)+' · '+title;
+		img.alt=names[id];a.append(img,label);
+		a.onclick=e=>{if(!e.ctrlKey&&!e.metaKey){e.preventDefault();show(i)}};
+		grid.append(a);
+	});
+}
+choose.onchange=refresh;
+document.querySelector('#prev').onclick=()=>show(current-1);
+document.querySelector('#next').onclick=()=>show(current+1);
+document.querySelector('#close').onclick=()=>modal.close();
+modal.onkeydown=e=>{
+	if(e.key==='ArrowRight')show(current+1);
+	if(e.key==='ArrowLeft')show(current-1);
+};
+refresh();
+</script>
+</html>

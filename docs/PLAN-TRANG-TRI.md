@@ -296,6 +296,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 
 ## 11. Nhật ký
 
+- **2026-12-30, Codex, T71** · Tách phần vẽ chữ, logo, bóng và kiểm tra ảnh dùng chung ở `docs/trang-tri/t69/mau.js`, `mau-chung.js` và `dung.mjs` để T71 dùng lại. Kiểm tra bộ T69 không đổi sau khi tách.
+
 - **2026-12-24, Claude Code:** xong T0. Chưa sửa mã plugin.
 - **2026-12-24, Claude Code:** xong T2–T8. Chưa ghi gì lên Shopee hay website thật.
 - **2026-12-24, Claude Code:** chủ shop duyệt, gộp PR #52, phát hành 0.31.0.
