@@ -29,6 +29,7 @@ node docs/trang-tri/t71/dung.mjs ../opalina-anh-nen-trang
 
 - Lệnh dựng lại 6 thư mục trong `duyet/`, kiểm kích thước, dung lượng, dấu và vị trí chữ. Tệp `kiem-tra.json` ở từng thư mục chỉ lưu trên máy. Có tổng cộng 203 khối chữ. Dựng lại T69 bằng phần dùng chung cho kết quả trùng bản đã lưu.
 - Đã xem sáu bảng tổng quan và kiểm lại logo ở năm bìa nhẫn. 54 ảnh đều 2.000 × 2.000 px, lớn nhất 711.374 byte. Không trùng tệp trong từng bộ.
+- Đã dựng lần hai cho kết quả trùng cả 54 ảnh và 6 bảng tổng quan. Kiểm tra trên Edge ở chiều rộng 320, 390, 768 và 1.440 px. Cả 54 ảnh đều mở được, chuyển được bằng nút và phím mũi tên, cửa sổ ảnh không tràn ngang.
 - Đã kiểm khe hở bằng cách tô lan từ góc trên trái ở phần trong suốt của 10 PNG nhẫn. Màu tô không lọt vào lòng vòng nào. Kiểm này không xác nhận độ chính xác của dáng nhẫn.
 - Đã dùng [do.py](../mau-da/do.py) đối chiếu 10 ảnh có đá màu với 2098, 2091, 2087 và 2094. Ảnh phối chỉ đo vùng đá trên nhẫn. Chênh lệch góc màu tối đa 7°, độ sáng giữa tối đa 36 mức. Hai tệp Moissanite trắng được xem bằng mắt.
 

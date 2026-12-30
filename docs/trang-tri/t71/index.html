@@ -16,12 +16,13 @@ main{display:grid;gap:18px;grid-template-columns:repeat(3,1fr)}
 a{text-decoration:none}
 img{width:100%;display:block;aspect-ratio:1;object-fit:contain;background:white}
 span{display:block;padding-top:6px;font-size:14px}
-dialog{border:none;padding:12px;background:#faf8f5;color:inherit;max-width:96vw}
+dialog{border:none;padding:12px;background:#faf8f5;color:inherit;width:min(94%,calc(78vh + 24px));max-width:100%}
 dialog::backdrop{background:#21170ece}
-dialog img{width:min(89vw,78vh)}
+dialog img{max-width:100%}
 nav{margin-top:8px;justify-content:space-between}
 nav a{text-decoration:underline}
 @media(max-width:680px){main{grid-template-columns:1fr}body{padding:14px}nav{font-size:14px}}
+@media(max-width:420px){nav{display:grid;grid-template-columns:1fr 1fr;text-align:center}nav a{grid-row:2}nav button{padding:7px}}
 </style>
 <header><h1>Opalina · Bộ 9 Ảnh</h1><select aria-label="Sản phẩm"></select></header>
 <p>Bản duyệt ngày 30/12/2026 · Ảnh đã chỉnh bằng AI. Chọn tấm để xem lớn và đối chiếu với sản phẩm thật.</p>
