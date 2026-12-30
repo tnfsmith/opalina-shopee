@@ -26,6 +26,16 @@ def vien(im, cuoi=400):
     return [v * 4 for v in (cot[0], hang[0], cot[-1] + 1, hang[-1] + 1)]
 
 
+def mep(im, y, trang):
+    """Mép trái, mép phải viên đá trên một hàng. Đá trắng không có màu nên dò theo độ sáng so với nền."""
+    d = []
+    for x in range(500, 1500):
+        p = im.getpixel((x, y))
+        if (min(p) < 215) if trang else (max(p) - min(p) > 60):
+            d.append(x)
+    return d[0], d[-1]
+
+
 def main():
     ma, loi, da_co = sys.argv[1], [], {}
     mon = json.loads((GOC / 'mon.json').read_text('utf8'))[ma]
@@ -43,8 +53,8 @@ def main():
         if im.size != (2000, 2000) or im.format != 'JPEG' or len(du_lieu) >= 2_000_000:
             loi.append(f'{tep.name} sai khổ, sai loại hoặc quá nặng')
         if i in (1, 3, 4, 5, 6, 7):
-            mep = [im.getpixel(d) for k in range(0, 2000, 5) for d in ((k, 0), (k, 1999), (0, k), (1999, k))]
-            if min(min(p) for p in mep) < 250:
+            vien_anh = [im.getpixel(d) for k in range(0, 2000, 5) for d in ((k, 0), (k, 1999), (0, k), (1999, k))]
+            if min(min(p) for p in vien_anh) < 250:
                 loi.append(f'{tep.name} mép ảnh không trắng')
         if i not in (8, 9) and mon['loai'] in CHUAN:
             khung = mon['deo'] if i == 2 else vien(im, 320 if i == 4 else 400)
@@ -54,14 +64,21 @@ def main():
             ghi += f'  đá {khung}  {k["goc"]:.0f}° (chuẩn {goc}°), sáng {k["sang"]} (chuẩn {sang})'
             if abs(lech) > 10 or abs(k['sang'] - sang) > 40:
                 loi.append(f'{tep.name} màu đá phải xem lại')
-        if i == 4 and mon['loai'] in CHUAN:
+        if i in (2, 3, 4) and mon['loai'] == 'MSW':
+            khung = mon['deo'] if i == 2 else mon['da' + str(i)]
+            t = im.crop(khung).resize((60, 60), Image.BOX)
+            r, g, b = (sum(k.histogram()[v] * v for v in range(256)) / 3600 for k in t.split())
+            ghi += f'  đá trắng, lệch màu {max(r, g, b) - min(r, g, b):.1f} mức'
+            if i != 2 and max(r, g, b) - min(r, g, b) > 6:
+                loi.append(f'{tep.name} đá trắng bị ám màu')
+        if i == 4:
             s = min(mon['cho']['4'][2:]) / 1254
             trai = mon['cho']['4'][0] + (mon['cho']['4'][2] - 1254 * s) / 2
             y = round(mon['cho']['4'][1] + (mon['cho']['4'][3] - 1254 * s) / 2 + mon['vien'][2] * s)
-            d = [x for x in range(500, 1500) if im.getpixel((x, y))[0] - im.getpixel((x, y))[2] > 60]
+            d = mep(im, y, mon['loai'] == 'MSW')
             vach = [trai + mon['vien'][k] * s for k in (0, 1)]
-            ghi += f'  thước {vach[0]:.0f}–{vach[1]:.0f}, đá {d[0]}–{d[-1]}'
-            if abs(d[0] - vach[0]) > 8 or abs(d[-1] - vach[1]) > 8:
+            ghi += f'  thước {vach[0]:.0f}–{vach[1]:.0f}, đá {d[0]}–{d[1]}'
+            if abs(d[0] - vach[0]) > 8 or abs(d[1] - vach[1]) > 8:
                 loi.append('04.jpg thước lệch mép đá')
         print(ghi)
     if loi:
