@@ -54,7 +54,8 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | T72 · Bìa nhẫn Citrine #1521 | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | Ngày 2026-12-30 đã sửa 1482 và cập nhật tấm 01–04 của T71 ở `82d0b3a`. **Chờ chủ shop duyệt** góc chính diện sáu chấu | [So bìa cũ và mới](docs/trang-tri/t71/citrine-truoc-sau.jpg) |
 | T73–T76 · Bông tai nụ Citrine 4 li #1544 và chuẩn Bộ 9 Ảnh | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | **Chủ shop duyệt T75 làm chuẩn ngày 2026-12-30**, ảnh `cfc759e`. Dùng cho các bộ tiếp theo. Chưa đăng, chưa đổi plugin hoặc R2 | [Quy cách và kiểm tra](docs/trang-tri/CHUAN-BO-9-ANH.md) |
 | T77 · Bộ 9 Ảnh nhẫn theo chuẩn T75 | `design/t77-nhan-1521` | **Chủ shop duyệt cả năm bộ #1520–#1524 ngày 2026-12-30.** Claude Code dựng. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t77/README.md) |
-| T78 · Bộ 9 Ảnh cho 12 đôi bông tai còn lại | `design/t78-bong-tai` | Năm đôi nụ tròn **chờ chủ shop duyệt**. 4 cánh hoa: **chủ shop duyệt mẫu #1525 ngày 2026-12-30**; sáu đôi còn lại dựng xong theo mẫu, **chờ duyệt**. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t78/README.md) |
+| T78 · Bộ 9 Ảnh cho 12 đôi bông tai còn lại | `design/t78-bong-tai` | **Chủ shop duyệt đủ 12 đôi ngày 2026-12-30.** Claude Code dựng. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t78/README.md) |
+| T79 · Bộ 9 Ảnh cho 16 mặt dây đá | `design/t79-mat-day` | Claude Code dựng xong ngày 2026-12-30, **chờ chủ shop duyệt**. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t79/README.md) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 

@@ -1,4 +1,4 @@
-"""python -B -X utf8 docs/trang-tri/t78/doi-da.py <ảnh khuôn> <loại đá> <ảnh ra> <thư mục opalina-anh-nen-trang> [--mau ảnh] [--mau-vung mặt nạ] [--vung mặt nạ] [--dam 1.15] [--kin] [--sach]
+"""python -B -X utf8 docs/trang-tri/t78/doi-da.py <ảnh khuôn> <loại đá> <ảnh ra> <thư mục opalina-anh-nen-trang> [--mau ảnh] [--mau-vung mặt nạ] [--vung mặt nạ] [--dam 1.15] [--kin] [--sach] [--mot]
 
 Đổi viên đá trong một góc đã duyệt sang loại đá khác, làm ngay trên máy, không gọi AI.
 Mặt cắt, chấu, bạc, bóng giữ nguyên. Mỗi mức sáng của viên đá nhận màu có cùng thứ hạng sáng ở viên đá chuẩn.
@@ -6,6 +6,7 @@ Viên chuẩn lấy từ mau-da/mau-chuan.json, hoặc từ một ảnh đã đ�
 --vung chỉ rõ viên đá khi quanh đá là da người. --dam nhân độ đậm màu, dùng khi mặt đá bị nhạt.
 --kin đổi màu cả những mặt cắt gần trắng nằm trong lòng đá, để không còn mảng xám.
 --sach bỏ vệt màu đá hắt lên chấu. Chỉ dùng cho góc chính diện, vì góc khác sẽ mất màu ở đáy đá nhọn.
+--mot cho món chỉ có một viên màu ở giữa: ngoài viên đó mọi thứ về xám trung tính, đá viền không ăn màu.
 """
 import argparse
 import json
@@ -64,6 +65,7 @@ def main():
     a.add_argument('--dam', type=float, default=1)
     a.add_argument('--kin', action='store_true')
     a.add_argument('--sach', action='store_true')
+    a.add_argument('--mot', action='store_true')
     t = a.parse_args()
     loai = t.loai
     im = Image.open(t.khuon).convert('RGB')
@@ -85,10 +87,20 @@ def main():
                 d.rectangle(b, fill=0)
             cap.append((c, m))
     vung = Image.open(t.vung).convert('L').resize(im.size) if t.vung else dac(im)
+    if t.mot:
+        # Mở vùng để bỏ đốm lẻ ở đá viền, nới lại, chỉ giữ phần dính với viên giữa.
+        k = vung.filter(ImageFilter.MinFilter(15))
+        o = k.getbbox()
+        giua = min(((x - (o[0] + o[2]) / 2) ** 2 + (y - (o[1] + o[3]) / 2) ** 2, x, y)
+                   for x in range(o[0], o[2], 4) for y in range(o[1], o[3], 4) if k.getpixel((x, y)))
+        ImageDraw.floodfill(k, giua[1:], 128)
+        k = k.point(lambda v: 255 if v == 128 else 0).filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.MaxFilter(15))
+        vung = ImageChops.darker(vung, k)
+        im = Image.composite(im, im.convert('L').convert('RGB'), vung.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(2)))
     if t.sach:
         mo = vung.filter(ImageFilter.MinFilter(41)).filter(ImageFilter.MaxFilter(41))
-        tron, giua = Image.new('L', im.size, 0), im.width // 2
-        for x in (0, giua):  # hai viên, mỗi nửa ảnh một viên
+        tron, giua = Image.new('L', im.size, 0), im.width if t.mot else im.width // 2
+        for x in (0,) if t.mot else (0, giua):  # đôi bông tai: hai viên, mỗi nửa ảnh một viên
             k = mo.crop((x, 0, x + giua, im.height)).getbbox()
             ImageDraw.Draw(tron).ellipse((x + k[0] - 1, k[1] - 1, x + k[2], k[3]), fill=255)
         than = ImageChops.darker(vung, tron)

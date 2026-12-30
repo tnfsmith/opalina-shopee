@@ -234,7 +234,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T75 | Thu gọn chấu ở các ảnh sản phẩm còn lại của bộ Citrine #1544. Tệp: `docs/trang-tri/t75/` và kế hoạch này | Codex, 2026-12-30 | [Đã duyệt làm chuẩn ngày 2026-12-30](trang-tri/t75/README.md) `cfc759e` | 9 ảnh và ZIP khớp, 6 ảnh đã sửa, giữ 02, 08, 09. Chưa đăng |
 | T76 | Chốt chuẩn thiết kế T75 cho các Bộ 9 Ảnh tiếp theo. Tệp: `AGENTS.md`, kế hoạch này, `docs/trang-tri/CHUAN-BO-9-ANH.md`, `docs/trang-tri/README.md` và hướng dẫn T69, T71, T73–T75 | Codex, 2026-12-30 | Xong [quy cách chung](trang-tri/CHUAN-BO-9-ANH.md) `c283d5e` | Đã kiểm 9 JPEG, ZIP, liên kết, PHPUnit 590/590, PHPCS và PHPStan. Không đổi ảnh hoặc mã plugin |
 | T77 | Dựng lại Bộ 9 Ảnh nhẫn theo chuẩn T75, bắt đầu bằng một bộ #1521 Citrine để chủ shop duyệt. Tệp: `docs/trang-tri/t77/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-30 | Xong [bộ #1521](trang-tri/t77/README.md), chủ shop duyệt 2026-12-30. Bốn bộ #1520, #1522, #1523, #1524 dựng xong và được duyệt cùng ngày | Kiểm 9 JPEG, ZIP, màu đá bảy tấm, thước. Không ghi lên website, Shopee, R2 |
-| T78 | Dựng Bộ 9 Ảnh cho 12 đôi bông tai còn lại theo chuẩn T75: năm đôi nụ tròn #1541, #1542, #1543, #1545, #1546 và bảy đôi 4 cánh hoa #1525–#1529, #1553, #3671. Tệp: `docs/trang-tri/t78/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-30 | Năm đôi nụ tròn **chờ chủ shop duyệt**. 4 cánh hoa: mẫu #1525 đã duyệt 2026-12-30, sáu đôi còn lại dựng xong theo mẫu, **chờ duyệt** | [Bộ duyệt, nguồn ảnh, kết quả kiểm tra](trang-tri/t78/README.md). Mọi bộ qua `kiem.py`. Không ghi lên website, Shopee, R2 |
+| T78 | Dựng Bộ 9 Ảnh cho 12 đôi bông tai còn lại theo chuẩn T75: năm đôi nụ tròn #1541, #1542, #1543, #1545, #1546 và bảy đôi 4 cánh hoa #1525–#1529, #1553, #3671. Tệp: `docs/trang-tri/t78/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-30 | **Chủ shop duyệt đủ 12 đôi ngày 2026-12-30**, chưa duyệt đăng | [Bộ duyệt, nguồn ảnh, kết quả kiểm tra](trang-tri/t78/README.md). Mọi bộ qua `kiem.py`. Không ghi lên website, Shopee, R2 |
+| T79 | Dựng Bộ 9 Ảnh cho 16 mặt dây đá theo chuẩn T75: #1530–#1538, #1547, #1548, #1555, #3653, #3657, #3661, #3665. Tệp: `docs/trang-tri/t79/`, thêm `--mot` vào `docs/trang-tri/t78/doi-da.py`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-30 | Dựng xong, **chờ chủ shop duyệt** | [Bộ duyệt, nguồn ảnh, kết quả kiểm tra](trang-tri/t79/README.md). 16 bộ qua `kiem.py`. Không ghi lên website, Shopee, R2 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -304,6 +305,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-30 | 4 cánh hoa phải đúng ba ảnh chụp thật 1486, 1489, 2110: cánh dày, bốn chấu trụ, đá tròn đáy nhọn. Dựng một mẫu, duyệt rồi mới làm phần còn lại. Thay cho yêu cầu cánh mảnh ở dòng trên | Chủ shop |
 | 2026-12-30 | Mẫu #1525: cánh bớt dày một chút, bốn chấu nhỏ hơn một chút cho thanh | Chủ shop |
 | 2026-12-30 | Duyệt mẫu 4 cánh hoa #1525, dựng tiếp sáu đôi còn lại theo đúng mẫu này. Chưa phải duyệt đăng | Chủ shop |
+| 2026-12-30 | Duyệt cả 11 đôi bông tai còn lại của T78, dựng tiếp nhóm mặt dây. Chưa phải duyệt đăng | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -324,6 +326,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-30, Claude Code, T78** · Bỏ bản cánh mảnh. Dựng lại #1525 từ ảnh tách nền thật làm mẫu, qua `kiem.py`. Sáu đôi còn lại chờ duyệt mẫu.
 - **2026-12-30, Claude Code, T78** · #1525: thành cánh thấp đi khoảng 30%, chấu nhỏ đi khoảng 25–35%, qua `kiem.py`. Vẫn chờ duyệt mẫu.
 - **2026-12-30, Claude Code, T78** · Dựng xong #1526, #1527, #1528, #1529, #1553, #3671 theo mẫu #1525, qua `kiem.py`, xem từng bộ bằng mắt. Chờ duyệt.
+- **2026-12-30, Claude Code, T79** · Nhận 16 mặt dây đá: #1530–#1538, #1547, #1548, #1555, #3653, #3657, #3661, #3665. Khuôn lấy từ ảnh chụp thật.
+- **2026-12-30, Claude Code, T79** · Dựng xong 16 bộ. Ba khuôn, mỗi khuôn năm góc, do Codex dựng từ ảnh chụp thật; màu đá đổi trên máy. Phát hiện mặt dây 3 cánh hoa có hai chiều xoáy, nên #1531, #1537 dùng khuôn lật ngang. Chín món không có ảnh người đeo, tấm 02 dùng ảnh bối cảnh thật. Chờ duyệt.
 
 - **2026-12-30, Codex, T76** · Nhận ở `9e8ad73`. Ghi quyết định duyệt mẫu T75 và cách kiểm bóng vào [quy cách chung](trang-tri/CHUAN-BO-9-ANH.md). Các mốc chờ duyệt T75 trước đây là lịch sử. Không sửa ảnh hoặc plugin.
 
