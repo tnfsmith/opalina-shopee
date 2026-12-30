@@ -52,11 +52,13 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | T70 · Phục dựng vòng nhẫn | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) cùng T69 | Ngày 2026-12-29 đã dựng 16 ảnh, kiểm 20 vòng ở `c8e5249`. **Chờ chủ shop duyệt**, chưa thay ảnh T68 hoặc ghi lên hai sàn | [Ảnh trước và sau, mã ảnh và cách kiểm tra](docs/trang-tri/t70/README.md) |
 | T71 · Cận cảnh và các góc sản phẩm nền trắng | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | Ngày 2026-12-30 đã dựng 54 ảnh ở `cefccde`. Duyệt nhẫn #1520–#1524 tại đây, có sửa #1521 ở T72. Riêng bông tai #1544 xem T75 | [Sáu bộ và cách kiểm tra](docs/trang-tri/t71/README.md) |
 | T72 · Bìa nhẫn Citrine #1521 | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | Ngày 2026-12-30 đã sửa 1482 và cập nhật tấm 01–04 của T71 ở `82d0b3a`. **Chờ chủ shop duyệt** góc chính diện sáu chấu | [So bìa cũ và mới](docs/trang-tri/t71/citrine-truoc-sau.jpg) |
-| T73–T75 · Bông tai nụ Citrine 4 li #1544 | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | **Chờ chủ shop duyệt T75** ngày 2026-12-30, `cfc759e`. Chấu nhỏ trên 01, 03–07; giữ 02, 08, 09 của T74. Mẫu đeo thật, tổng quan và ZIP chỉ lưu trên máy. Chưa áp dụng hàng loạt, chưa đổi plugin, R2 hoặc hai sàn | [Bản mới nhất và cách kiểm](docs/trang-tri/t75/README.md) |
+| T73–T76 · Bông tai nụ Citrine 4 li #1544 và chuẩn Bộ 9 Ảnh | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | **Chủ shop duyệt T75 làm chuẩn ngày 2026-12-30**, ảnh `cfc759e`. Dùng cho các bộ tiếp theo. Chưa đăng, chưa đổi plugin hoặc R2 | [Quy cách và kiểm tra](docs/trang-tri/CHUAN-BO-9-ANH.md) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 
 ## 3. Luật không được phá
+
+**Thiết kế Bộ 9 Ảnh:** Trước khi dựng mẫu mới, Claude, Codex và mọi agent đọc [chuẩn T75](docs/trang-tri/CHUAN-BO-9-ANH.md) và [màu đá mục 24](docs/PLAN-TRANG-TRI.md#24-ảnh-tách-nền-làm-lại-bằng-codex-giữ-đúng-màu-đá-2026-12-28). Mỗi sản phẩm tách nền phải có bóng mềm đúng điểm chạm hoặc dáng treo. Không bóng kép, không lơ lửng, không làm bóng giả phần bạc. Giữ logo, màu đá và cấu tạo thật. So ở 390 px và 100% trước khi trình. Duyệt phong cách không phải duyệt đăng.
 
 **Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
 

@@ -2,7 +2,7 @@
 
 Ngày 30/12/2026, một bộ #1544 (OPL-E3-CIT-4). Chỉ xem trên máy của chủ shop. Chưa áp dụng hàng loạt.
 
-**Bản cũ.** Duyệt [T75](../t75/README.md). T74 chỉ lưu trên máy: `duyet/tong-quan.jpg`, `duyet/02.jpg`, `chi-tiet.jpg`, `duyet/08.jpg` và `Opalina-1544-T74.zip`.
+**Bản cũ.** Đã duyệt [T75 làm chuẩn](../CHUAN-BO-9-ANH.md). T74 chỉ lưu trên máy: `duyet/tong-quan.jpg`, `duyet/02.jpg`, `chi-tiet.jpg`, `duyet/08.jpg` và `Opalina-1544-T74.zip`.
 
 - Tấm 02 dùng ảnh người mẫu thật OPL-E4-CIT-4-2.jpg của chủ shop. Dùng công cụ tạo ảnh tích hợp để thay phần bông tai bốn cánh bằng minh họa nụ E3. Bốn chấu là bốn chấm bạc sát mép đá. Căn theo vị trí và đường kính viên đá trên ảnh chụp, khoảng 156 px trước khi thu ảnh. Đây là tỷ lệ ước lượng.
 - Tấm 08 dùng lại [ảnh gói quà gốc](../img/qua.webp) của Opalina. Nhẫn ngọc trai trong hộp chỉ minh họa cách đóng gói.

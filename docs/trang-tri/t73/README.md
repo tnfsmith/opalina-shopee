@@ -1,6 +1,6 @@
 # Bông tai nụ Citrine 4 li · Mẫu đề xuất T73
 
-**Bản cũ.** Duyệt [T75](../t75/README.md), không dùng lại ảnh đeo và hộp quà minh họa của T73.
+**Bản cũ.** Đã duyệt [T75 làm chuẩn](../CHUAN-BO-9-ANH.md), không dùng lại ảnh đeo và hộp quà minh họa của T73.
 
 Ngày 30/12/2026. Chỉ thử với #1544. Chưa áp dụng sang mã khác hoặc lên sàn.
 

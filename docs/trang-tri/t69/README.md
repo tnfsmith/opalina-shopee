@@ -1,6 +1,6 @@
 # T69 · Bộ 9 Ảnh dùng để duyệt
 
-**Bản thử ngày 29/12/2026.** Duyệt Bông Tai Nụ Citrine Thiên Nhiên 4 Li (#1544) theo [T75](../t75/README.md). Hai bìa cuối dùng để thử cách đặt bóng và xuống dòng trên sản phẩm khác. Chưa thay ảnh đang bán.
+**Bản thử ngày 29/12/2026.** Bộ mới theo [chuẩn T75 đã duyệt](../CHUAN-BO-9-ANH.md). Hai bìa cuối dùng để thử cách đặt bóng và xuống dòng trên sản phẩm khác. Chưa thay ảnh đang bán.
 
 ## So bìa cũ và mới
 
@@ -44,7 +44,7 @@ node docs/trang-tri/t69/dung.mjs ../opalina-anh-nen-trang
 
 Lệnh ghi lại 11 ảnh, bảng tổng quan và ảnh so sánh trong `duyet/`. Xem `kiem-tra.json` để kiểm tra vị trí chữ và `thu-ten-dai.json` để kiểm tra tên sau khi ngắt dòng. Hai tệp này chỉ dùng trên máy. So ảnh ở cỡ đầy đủ và khi thu nhỏ. Thử lại nếu thấy bóng chạm chữ, mất chấu, mất dấu hoặc mép ảnh bị cắt.
 
-## Khi chủ shop duyệt
+## Khi triển khai theo chuẩn T75
 
 - Ghi lại mẫu được chọn, ngày duyệt và phạm vi. Bản duyệt này chưa thay đổi plugin. Không tải cả thư mục lên sàn.
 - [mau.js](mau.js) đặt bóng theo từng góc chụp cụ thể. Khi mở rộng, kiểm tra điểm chạm riêng cho mỗi món. Không dùng chung tọa độ đôi Citrine cho mọi sản phẩm. Giữ màu đá theo [mục 24](../../PLAN-TRANG-TRI.md#24-ảnh-tách-nền-làm-lại-bằng-codex-giữ-đúng-màu-đá-2026-12-28).
