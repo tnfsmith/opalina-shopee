@@ -1,0 +1,5 @@
+/local/*
+!/local/nguon/
+!/local/lenh-minh-hoa.txt
+/duyet/kiem-tra.json
+*.zip

@@ -18,7 +18,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 
 ## 2. Đang làm gì
 
-| Việc | Nhánh | Trạng thái (2026-12-26) | Chi tiết |
+| Việc | Nhánh | Trạng thái (2026-12-30) | Chi tiết |
 |---|---|---|---|
 | 0.31.0: trang trí ảnh, kho mẫu, giới hạn shop thường và Mall | Đã gộp, PR #52 | Đã phát hành. Đã đổi thử một sản phẩm thật (Mặt Dây Garnet) ngày 2026-12-25, chờ chủ shop quyết định đổi tiếp | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 8 |
 | 0.32.0: kho ảnh trang trí trên Cloudflare R2, chọn giữ hay bỏ ảnh cũ | Đã gộp, PR #53 | Đã phát hành, website đang chạy, kho thật đã nối, đã kiểm tra bằng cách đọc trang | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 12 |
@@ -48,10 +48,17 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.46.0: giá đưa lên Shopee tính từ giá gốc website, số liệu để chọn mức cộng, bớt nhắc thừa ở tab So sánh | Đã gộp, PR #82 | Đã phát hành, website đã chạy, đã kiểm tra ngày 2026-12-27. Đã chuyển sang giá gốc, bốn mức cộng 0 % | [`docs/PLAN.md`](docs/PLAN.md) mục 11 |
 | Ảnh bông tai làm lại bằng Codex, màu đá theo ảnh chuẩn (không đổi mã plugin) | Đã gộp, PR #83, #84 | 36 ảnh của 13 đôi đã đăng trên hai sàn ngày 2026-12-28, màu đá đã khớp ảnh chuẩn. **Nhờ AI làm lại ảnh thì đọc mục 24 trước:** màu đá của mọi sản phẩm lấy theo ảnh chuẩn, không theo ảnh chụp. | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 24 |
 | T68: sửa màu đá 28 ảnh nhẫn, mặt dây (không đổi mã plugin) | `docs/mau-da-nhan-mat-day`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Xong ngày 2026-12-29. Đủ 28 ảnh nguồn, kho R2 báo Đủ 2.415/2.415 lúc 13:52. Đã thay ảnh cho 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Không tải hoặc ghi lại | [`docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md`](docs/BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) |
+| T69 · Bộ 9 Ảnh thử bóng, độ nét và chữ tiếng Việt | `design/t69-bo-9-anh` | Bản thử ban đầu ngày 2026-12-29, commit `4104af6`. Riêng #1544 xem T75 | [Bộ thử và hướng dẫn](docs/trang-tri/t69/README.md) |
+| T70 · Phục dựng vòng nhẫn | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) cùng T69 | Ngày 2026-12-29 đã dựng 16 ảnh, kiểm 20 vòng ở `c8e5249`. **Chờ chủ shop duyệt**, chưa thay ảnh T68 hoặc ghi lên hai sàn | [Ảnh trước và sau, mã ảnh và cách kiểm tra](docs/trang-tri/t70/README.md) |
+| T71 · Cận cảnh và các góc sản phẩm nền trắng | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | Ngày 2026-12-30 đã dựng 54 ảnh ở `cefccde`. Duyệt nhẫn #1520–#1524 tại đây, có sửa #1521 ở T72. Riêng bông tai #1544 xem T75 | [Sáu bộ và cách kiểm tra](docs/trang-tri/t71/README.md) |
+| T72 · Bìa nhẫn Citrine #1521 | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | Ngày 2026-12-30 đã sửa 1482 và cập nhật tấm 01–04 của T71 ở `82d0b3a`. **Chờ chủ shop duyệt** góc chính diện sáu chấu | [So bìa cũ và mới](docs/trang-tri/t71/citrine-truoc-sau.jpg) |
+| T73–T76 · Bông tai nụ Citrine 4 li #1544 và chuẩn Bộ 9 Ảnh | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | **Chủ shop duyệt T75 làm chuẩn ngày 2026-12-30**, ảnh `cfc759e`. Dùng cho các bộ tiếp theo. Chưa đăng, chưa đổi plugin hoặc R2 | [Quy cách và kiểm tra](docs/trang-tri/CHUAN-BO-9-ANH.md) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 
 ## 3. Luật không được phá
+
+**Thiết kế Bộ 9 Ảnh:** Trước khi dựng mẫu mới, Claude, Codex và mọi agent đọc [chuẩn T75](docs/trang-tri/CHUAN-BO-9-ANH.md) và [màu đá mục 24](docs/PLAN-TRANG-TRI.md#24-ảnh-tách-nền-làm-lại-bằng-codex-giữ-đúng-màu-đá-2026-12-28). Mỗi sản phẩm tách nền phải có bóng mềm đúng điểm chạm hoặc dáng treo. Không bóng kép, không lơ lửng, không làm bóng giả phần bạc. Giữ logo, màu đá và cấu tạo thật. So ở 390 px và 100% trước khi trình. Duyệt phong cách không phải duyệt đăng.
 
 **Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
 

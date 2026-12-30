@@ -1,0 +1,8 @@
+/local/*
+!/local/nu[13567].png
+!/local/lenh.txt
+/duyet/*
+!/duyet/0[13456789].jpg
+/*.jpg
+!/so-sanh.jpg
+/*.zip

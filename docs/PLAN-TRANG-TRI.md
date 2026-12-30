@@ -225,6 +225,14 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T65 | Làm lại 36 ảnh tách nền của 13 đôi bông tai bằng Codex, thay trên hai sàn | Claude Code, chủ shop duyệt | ✅ 2026-12-28 18:45 | Soi từng ảnh cạnh ảnh gốc, đếm chấu; xem ảnh đang đăng của 13 sản phẩm website và 11 bài Shopee; kho R2 đủ 2.415 trên 2.415 ảnh. Cách làm ở mục 24 |
 | T66 | Sửa màu đá của Bông Tai 4 Cánh Hoa Moissanite Xanh Lá (ảnh 1486) theo màu của Bông Tai Nụ Moissanite Xanh Lá (ảnh 2098) | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:02 | `mau-da/do.py`: từ lệch sáng 67 về khớp; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1525, 29295212966 và 42687255000 |
 | T67 | Sửa màu đá bốn ảnh bông tai còn lệch chuẩn: 1491, 2100, 1513, 2101 | Claude Code, chủ shop duyệt | ✅ 2026-12-28 20:30 | `mau-da/do.py`: cả bốn khớp chuẩn; ngoài vùng đá không đổi điểm ảnh nào; xem ảnh đang đăng của #1529, #1545, 53113314088 và 42687255000 |
+| T69 | Bộ 9 Ảnh: thử bóng, độ nét và chữ tiếng Việt. Tệp: `docs/trang-tri/t69/`, kế hoạch này và `AGENTS.md` | Codex, 2026-12-29 | Xong [bộ duyệt](trang-tri/t69/README.md) `4104af6`, nay đối chiếu theo T75 | Đã xem 11 tấm, kiểm 36 khối chữ và 4 tên thử. Chưa áp dụng vào plugin, R2 hay hai sàn |
+| T70 | Phục dựng phần vòng nhẫn bị khuyết. Tệp: `docs/trang-tri/t70/`, kế hoạch này và `AGENTS.md` | Codex, 2026-12-29 | Xong [16 ảnh duyệt](trang-tri/t70/README.md) `c8e5249` | Đã kiểm tra 20 vòng và màu đá. Giữ nguyên nguồn và ảnh đang bán |
+| T71 | Tách nền, làm sáng và đổ bóng cho ảnh cận cảnh và các góc còn lại của T69 và T70. Tệp: `docs/trang-tri/t71/`, phần vẽ chung T69, kế hoạch này và `AGENTS.md` | Codex, 2026-12-29 | Xong [6 bộ duyệt](trang-tri/t71/README.md) `cefccde` | 54 tấm dưới 2 MB, 12 PNG mới. Chờ duyệt trước khi đăng |
+| T72 | Kiểm tra ảnh đính kèm, sửa bìa Citrine #1521. Tệp: `docs/trang-tri/t70/`, `docs/trang-tri/t71/`, kế hoạch này và `AGENTS.md` | Codex, 2026-12-30 | Xong [bìa chính diện](trang-tri/t71/citrine-truoc-sau.jpg) `82d0b3a` | Đã kiểm vòng khép kín, sáu chấu và màu ở tấm 01–04 |
+| T73 | Đề xuất một bộ 9 ảnh bông tai Citrine #1544 theo góp ý lần hai. Tệp: `docs/trang-tri/t73/` và kế hoạch này | Codex, 2026-12-30 | [Bản cũ](trang-tri/t73/README.md) `8d30a56` | Bố cục thử, không dùng lại ảnh đeo và hộp quà AI |
+| T74 | Thay bông tai trên ảnh mẫu thật và dùng lại ảnh gói quà Opalina cho #1544. Tệp: `docs/trang-tri/t74/` và kế hoạch này | Codex, 2026-12-30 | Xong [bản duyệt lại](trang-tri/t74/README.md) `d5b1c37` | Chỉ sửa tấm 02 và 08 để duyệt |
+| T75 | Thu gọn chấu ở các ảnh sản phẩm còn lại của bộ Citrine #1544. Tệp: `docs/trang-tri/t75/` và kế hoạch này | Codex, 2026-12-30 | [Đã duyệt làm chuẩn ngày 2026-12-30](trang-tri/t75/README.md) `cfc759e` | 9 ảnh và ZIP khớp, 6 ảnh đã sửa, giữ 02, 08, 09. Chưa đăng |
+| T76 | Chốt chuẩn thiết kế T75 cho các Bộ 9 Ảnh tiếp theo. Tệp: `AGENTS.md`, kế hoạch này, `docs/trang-tri/CHUAN-BO-9-ANH.md`, `docs/trang-tri/README.md` và hướng dẫn T69, T71, T73–T75 | Codex, 2026-12-30 | Xong [quy cách chung](trang-tri/CHUAN-BO-9-ANH.md) `c283d5e` | Đã kiểm 9 JPEG, ZIP, liên kết, PHPUnit 590/590, PHPCS và PHPStan. Không đổi ảnh hoặc mã plugin |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -280,14 +288,39 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-28 | Đồng ý gộp PR #83; sửa màu bốn ảnh 1491, 2100, 1513, 2101 theo ảnh chuẩn rồi thay lên website và Shopee | Chủ shop |
 | 2026-12-28 | Gộp PR #84. Việc sửa màu đá 28 ảnh nhẫn, mặt dây giao cho Codex, kèm bàn giao trong repo | Chủ shop |
 | 2026-12-29 | Duyệt 1481 sau khi bỏ chấm đỏ, 1483 giữ nguyên và 2165 sau khi sửa chấu, giữ bề mặt bạc thật sát chân đá. Chỉ thay ảnh đã xem trước trong phạm vi T68. Không đổi mẫu, thứ tự hay ảnh đại diện | Chủ shop |
+| 2026-12-29 | T69 giữ logo Opalina hiện tại, thử tăng bóng, độ nét và sửa chữ cho Bộ 9 Ảnh. Gửi bộ mẫu để duyệt trước khi áp dụng hàng loạt | Chủ shop |
+| 2026-12-29 | T70 phục dựng các vòng nhẫn bị mất, bo tròn và thu theo góc nhìn, bạc sáng bóng, rõ nét, có bóng đổ, không che khuất hoặc đen | Chủ shop |
+| 2026-12-29 | T71 tách nền, làm bóng và thêm bóng đổ cho cả ảnh cận cảnh lẫn các góc sản phẩm còn lại theo mẫu mới | Chủ shop |
+| 2026-12-30 | T72 sửa thân nhẫn Citrine cho tròn đầy và cân như các màu khác, ổ nhẫn thẳng và đủ sáu chấu | Chủ shop |
+| 2026-12-30 | T73 chỉ đề xuất một mẫu cho chủ shop duyệt trước khi làm hàng loạt | Chủ shop |
+| 2026-12-30 | T74 dùng ảnh mẫu thật do chủ shop gửi, chấu khi đeo chỉ như chấm nhỏ, giữ hộp quà cũ và trình duyệt lại một bộ | Chủ shop |
+| 2026-12-30 | T75 thu nhỏ chấu giữ đá ở các tấm sản phẩm còn lại của mẫu Citrine | Chủ shop |
+| 2026-12-30 | Duyệt [T75](trang-tri/t75/README.md) làm mẫu thiết kế thống nhất cho các Bộ 9 Ảnh tiếp theo. Sản phẩm phải có bóng tự nhiên, cao cấp. Căn riêng từng món, giữ logo và chữ rõ. Chưa cho phép đăng hàng loạt | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
 1. ~~Banner quay vòng trên Trang Trí Shop nhận cỡ nào?~~ Đã rõ ngày 2026-12-25, bảng ở mục 19.
 2. ~~Ai trả phí làm phiếu kiểm định DOJILAB?~~ Khách trả, chủ shop chốt ngày 2026-12-26, ghi vào ảnh từ 0.41.1. Mức phí và thời gian làm phiếu chưa có, nên ảnh không ghi.
 3. `get_item_limit` trả bao nhiêu ký tự cho các ngành của shop? Website đã chạy 0.31.0, xem khi soạn bài lần tới.
+4. **Đã chốt 2026-12-30:** dùng [chuẩn T75](trang-tri/CHUAN-BO-9-ANH.md) thay phong cách thử T69 cho các bộ tiếp theo.
+5. Chủ shop chọn những mã nào trong [bộ nhẫn T70](trang-tri/t70/README.md) sau khi đối chiếu với sản phẩm thật?
+6. Những bộ nào ở [T71](trang-tri/t71/README.md) khớp món thật và được chọn? Riêng #1521 dùng [bản sáu chấu T72](trang-tri/t71/duyet/1521/tong-quan.jpg) để duyệt.
+7. **Đã chốt 2026-12-30:** T75 là mẫu chuẩn. Việc đăng lên từng sàn và duyệt các bộ nhẫn là quyết định riêng.
 
 ## 11. Nhật ký
+
+- **2026-12-30, Codex, T76** · Nhận ở `9e8ad73`. Ghi quyết định duyệt mẫu T75 và cách kiểm bóng vào [quy cách chung](trang-tri/CHUAN-BO-9-ANH.md). Các mốc chờ duyệt T75 trước đây là lịch sử. Không sửa ảnh hoặc plugin.
+
+- **2026-12-30, Codex, T75** · Hoàn thành bộ duyệt ở `cfc759e`. Đã đối chiếu 10 vùng đá, thước 4 mm, logo và chữ. Dựng lại trùng 9 JPEG và tổng quan; ZIP trùng cả 9 tấm. PHPUnit 590/590, PHPCS và PHPStan đạt. Bàn giao [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86), chưa ghi lên hai sàn hoặc R2.
+
+- **2026-12-30, Codex, tiếp nối T75** · Phiên trước đã lưu T73–T74 và nhận T75 trên cùng nhánh nhưng chưa đẩy. Cập nhật thêm `AGENTS.md` và chỉ dẫn ở T69, T71, T73, T74 để các phiên sau chọn đúng bản #1544. Giữ ảnh người mẫu thật, bảng có ảnh đeo và ZIP chứa ảnh đó trên máy chủ shop.
+
+- **2026-12-30, Codex, T75** · Nhận việc ở `02fb506`. Dùng lại trình dựng T69 và đọc các tấm T74. Mọi bản mới lưu riêng trong T75.
+
+- **2026-12-30, Codex, T74** · Nhận việc ở `1d091dd`. Đọc lại bảy tấm T73, dùng trình dựng T69 và ảnh `img/qua.webp` trong thư mục trang trí. Giữ nguyên các bản trước.
+- **2026-12-30, Codex, T74** · Trình dựng `d5b1c37`. Đã kiểm cú pháp, xem ảnh, đo màu đá, kiểm tra 9 JPEG và ZIP. Bảy tấm còn lại khớp T73 theo SHA-256. Chưa chạy Composer hoặc CI cho mẫu cục bộ. Chờ chủ shop duyệt.
+
+- **2026-12-30, Codex, T71** · Tách phần vẽ chữ, logo, bóng và kiểm tra ảnh dùng chung ở `docs/trang-tri/t69/mau.js`, `mau-chung.js` và `dung.mjs` để T71 dùng lại. Kiểm tra bộ T69 không đổi sau khi tách.
 
 - **2026-12-24, Claude Code:** xong T0. Chưa sửa mã plugin.
 - **2026-12-24, Claude Code:** xong T2–T8. Chưa ghi gì lên Shopee hay website thật.
@@ -328,6 +361,12 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-29, Codex:** T68 đã ghép và đo 42 viên trên 28 ảnh, so từng viên với ảnh chuẩn và soi phần chấu. Ảnh 1505 cũng cần sửa vì màu xám hơn 2144. Ba ảnh mẫu đã được chủ shop duyệt, gồm bản 2165 giữ bề mặt bạc thật ở ổ nhẫn (`4a9fb6b`). Chưa kiểm tra được trang Cập nhật mẫu vì cửa sổ Chrome chưa đọc được.
 - **2026-12-29, Codex:** đã đưa T68 lên R2 và ghi 14 dòng sau khi xem trước, theo ảnh đã chỉnh trong commit `2cacfdb`. Kiểm trực tiếp 11 bài trong Kênh Người Bán và 28 tệp ảnh mới của 9 sản phẩm trên website. Sau khi tải nhóm B và C, Cập nhật mẫu báo 0 trên cả hai sàn. Bảng kết quả có trong [bàn giao T68](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md).
 - **2026-12-29, Codex, kết phiên T68:** ảnh chụp của chủ shop xác nhận Kho ảnh R2 báo Đủ lúc 13:52, 2.415/2.415 tấm. Bốn tấm Nền Trắng Tách Nền đã xong. Đã đối chiếu lại 28 PNG với tệp việc và số đo. Không còn việc trên hai sàn. Chỉ chủ shop quyết định gộp PR #85.
+- **2026-12-29, Codex, T69** · Nhận việc ở `b273f39`, bàn giao [bộ duyệt](trang-tri/t69/README.md) ở `4104af6`. Đã so bìa với ảnh cũ và mẫu chủ shop gửi. Đổi ảnh thử nhẫn từ 1483 sang 2156 để thấy trọn vòng. Dựng hai lần cho cùng mã SHA-256 ở cả 13 JPEG. Đã xem bảng thu nhỏ 390 px mỗi tấm và hai bìa riêng. Đã kiểm tra tệp ZIP tại máy. PHPUnit đạt 590/590 với GD và PDO SQLite, PHPCS và PHPStan đều đạt.
+
+- **2026-12-29, Codex, T70** · Nhận việc ở `8d86df6`. Đã phục dựng 10 ảnh đơn, 5 ảnh phối bộ và 1 ảnh năm nhẫn ở `c8e5249`. Kiểm tra 20 vòng khép kín, đo 16 viên có màu và xem 4 viên trắng. PHPUnit đạt 590/590, PHPCS và PHPStan đều đạt. [Bảng trước và sau](trang-tri/t70/truoc-sau.jpg). Chưa đăng.
+- **2026-12-30, Codex, T71** · Nhận việc ở `650b3de`. Đã dựng [54 tấm](trang-tri/t71/README.md) ở `cefccde`. Kiểm 203 khối chữ, năm logo bìa nhẫn, 10 vòng khép kín và màu đá. Dựng lại T69 không đổi ảnh. PHPUnit đạt 590/590, PHPCS và PHPStan đều đạt. Chưa đăng.
+- **2026-12-30, Codex, T72** · Nhận việc ở `8926855`. Sửa ảnh 1482 và bốn tấm dùng chung ở `82d0b3a`. Ảnh đính kèm trùng bản thử đã loại. Kiểm tra màu 38° so với 39° chuẩn, kiểm tệp ZIP và trình xem ở bốn độ rộng. PHPUnit đạt 590/590, PHPCS và PHPStan đều đạt. Chưa đăng.
+- **2026-12-30, Codex, T73** · Nhận việc ở `f25eae7`, mẫu #1544 ở `8d30a56`. Kiểm 9 JPEG 2.000 px dưới 2 MB, tệp ZIP, màu minh họa và bảng so sánh. Chưa chạy Composer hoặc CI cho mẫu cục bộ. Chưa áp dụng hàng loạt.
 
 ## 12. Kho ảnh trên Cloudflare R2 (0.32.0)
 
@@ -786,3 +825,11 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 | Vết mờ quanh món hàng trong nền trong suốt | nhiều ảnh | Xóa điểm mờ nằm ngoài món hàng |
 
 **Thứ tự ảnh của bài bán nhiều sản phẩm.** Bài 51713596207, 54863586985, 42687255000 dùng chung cài đặt chọn ảnh với sản phẩm website đứng đầu bài (#1545, #1546, #1526). Lưu thứ tự ở trang riêng của sản phẩm đó thì bài nhiều sản phẩm chỉ còn ảnh của một món. Luôn lưu ở trang của bài nhiều sản phẩm, với đủ mọi ảnh. Đây là lỗi của plugin, cần sửa ở bản sau.
+
+## 25. Bộ 9 Ảnh thử bóng và chữ tiếng Việt (T69, 2026-12-29)
+
+**Mẫu ban đầu.** Các bộ mới theo [quy cách chung](trang-tri/CHUAN-BO-9-ANH.md), mẫu chuẩn là [T75](trang-tri/t75/README.md). Tài liệu đối chiếu T69: [So bìa cũ và mới](trang-tri/t69/duyet/so-sanh.jpg) · [Xem chín tấm](trang-tri/t69/duyet/tong-quan.jpg) · [Ảnh đầy đủ, hai bìa thử và cách dựng lại](trang-tri/t69/README.md).
+
+- Bông Tai Nụ Citrine #1544 dùng bóng riêng dưới từng chiếc. Phản chiếu mờ dần trước vùng chữ. Chỉ tăng nhẹ độ nét ở cạnh bên trong bông tai tách nền. Giữ màu chuẩn theo mục 24 và giữ phần ảnh chụp thật.
+- Giữ logo trên khung gốc. Dùng Lora cho tiêu đề và Plus Jakarta Sans cho chú thích. Đo cả dấu và nét nghiêng. Khi tên dài, xuống hai dòng, giữ đủ từ và đơn vị. Mẫu nhỏ nhất dùng chữ 60 px trên ảnh cạnh 2.000 px.
+- 11 tấm duyệt đều dưới 2 MB. Hai bìa 10 và 11 dành cho nhẫn và mặt dây, để riêng ngoài bộ Citrine. Bộ dựng chạy tại máy. Chưa thay mã ghép chữ trên website hoặc đổi ảnh đang bán.
