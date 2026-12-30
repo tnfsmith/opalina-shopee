@@ -110,4 +110,5 @@ def main():
     Image.composite(moi, nhat, w).save(t.ra, optimize=True)
 
 
-main()
+if __name__ != 'mo_dun':
+    main()

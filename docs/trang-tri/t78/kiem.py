@@ -75,7 +75,8 @@ def main():
         if i == 4:
             s = mon['rong'] / (mon['vien'][1] - mon['vien'][0])
             y = round(mon['tren'] + (mon['vien'][2] - mon['cat'][1]) * s)
-            d = mep(im, y, mon['loai'] == 'MSW')
+            # Đá trắng giữa cánh bạc, hoặc mặt cắt sáng nằm ngay mép, thì dò trên bộ khác cùng khuôn, cùng vị trí.
+            d = mep(Image.open(GOC / 'duyet' / mon['thuoc'] / tep.name).convert('RGB'), y, False) if 'thuoc' in mon else mep(im, y, mon['loai'] == 'MSW')
             vach = [1000 - mon['rong'] / 2, 1000 + mon['rong'] / 2]
             ghi += f'  thước {vach[0]:.0f}–{vach[1]:.0f}, đá {d[0]}–{d[1]}'
             # Đá trắng dò lẫn viền bạc sát đá vài điểm, nên nới mức sai. Mép thật đã đo tay trên ảnh nguồn.

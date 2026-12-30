@@ -23,7 +23,10 @@ function cover(){
 	start();
 	place(img.n1,cho[1]);
 	logo();rules(255,319);
-	title(name,1820);
+	// Tên có dấu | thì xuống dòng đúng chỗ đó, để cả nhóm cùng kiểu có bìa giống nhau.
+	const [tren,duoi]=name.split(' | ');
+	if(!duoi)title(name,1820);
+	else for(const [str,y] of [[tren,1720],[duoi,1835]])label(str,1000,y,1760,82,'italic 600 Lora',brown,'center',62);
 	end();
 }
 
