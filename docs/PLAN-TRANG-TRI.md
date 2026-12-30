@@ -328,6 +328,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-30, Claude Code, T78** · Dựng xong #1526, #1527, #1528, #1529, #1553, #3671 theo mẫu #1525, qua `kiem.py`, xem từng bộ bằng mắt. Chờ duyệt.
 - **2026-12-30, Claude Code, T79** · Nhận 16 mặt dây đá: #1530–#1538, #1547, #1548, #1555, #3653, #3657, #3661, #3665. Khuôn lấy từ ảnh chụp thật.
 - **2026-12-30, Claude Code, T79** · Dựng xong 16 bộ. Ba khuôn, mỗi khuôn năm góc, do Codex dựng từ ảnh chụp thật; màu đá đổi trên máy. Phát hiện mặt dây 3 cánh hoa có hai chiều xoáy, nên #1531, #1537 dùng khuôn lật ngang. Chín món không có ảnh người đeo, tấm 02 dùng ảnh bối cảnh thật. Chờ duyệt.
+- **2026-12-30, Claude Code, T79** · Chủ shop góp ý: khoen của mặt dây một viên nhìn hơi dài, rút ngắn khoảng 1/10; mặt dây 3 cánh và 4 cánh giữ nguyên. Đã sửa tấm 01, 03–07 của #1547, #1548, #3653, #3657, #3661, #3665 bằng `rut-khoen.py`. Sáu bộ qua `kiem.py`. Chờ duyệt.
 
 - **2026-12-30, Codex, T76** · Nhận ở `9e8ad73`. Ghi quyết định duyệt mẫu T75 và cách kiểm bóng vào [quy cách chung](trang-tri/CHUAN-BO-9-ANH.md). Các mốc chờ duyệt T75 trước đây là lịch sử. Không sửa ảnh hoặc plugin.
 

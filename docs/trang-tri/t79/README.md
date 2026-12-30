@@ -34,6 +34,10 @@
 
 ![Sáu mặt dây một viên](mot-vien.jpg)
 
+**Sửa theo góp ý ngày 30/12/2026:** khoen treo dây ngắn đi 1/10 ở các tấm 01, 03, 04, 05, 06, 07 của cả sáu mặt dây. Viên đá, chấu và bóng giữ nguyên cỡ cũ. Mặt dây 3 cánh và 4 cánh không đổi.
+
+![Khoen trước và sau khi rút ngắn](khoen-truoc-sau.jpg)
+
 | Mã | Mặt dây | Xem | Tấm 02 (ảnh gốc) |
 |---|---|---|---|
 | #1547 | Mặt Dây Moissanite Xanh Lá 5 Li | [01](duyet/1547/01.jpg) [03](duyet/1547/03.jpg) [04](duyet/1547/04.jpg) [05](duyet/1547/05.jpg) [06](duyet/1547/06.jpg) [07](duyet/1547/07.jpg) [09](duyet/1547/09.jpg) | Đeo thật 2148 |
@@ -47,7 +51,7 @@
 
 - **4 cánh hoa:** bốn cánh tròn như bát nông, vành bạc trơn, mỗi cánh đúng ba viên CZ. Bốn chấu nằm ở khe chéo giữa hai cánh. Khoen có rãnh dọc, treo trên một vòng tròn.
 - **3 cánh hoa:** ba dải cong đan nhau, mỗi dải một hàng CZ, ba khe hở nhìn xuyên qua. Ba chấu. **Hàng thật có hai chiều xoáy:** mọi ảnh của Citrine và Moissanite xanh lá xoáy ngược với Amethyst, Garnet, Moissanite trắng. Vì vậy #1531 và #1537 dùng khuôn lật ngang, kiểu `PFN` trong [mon.json](mon.json).
-- **Một viên:** thanh khoen dẹt, dài, gập ra sau. Bốn chấu đầu tròn ở trên, dưới, trái, phải. Ổ hở, nhìn thấy đáy đá.
+- **Một viên:** thanh khoen dẹt, gập ra sau. Trong ảnh, khoen ngắn hơn khuôn dựng theo ảnh chụp 1/10, theo góp ý của chủ shop. Bốn chấu đầu tròn ở trên, dưới, trái, phải. Ổ hở, nhìn thấy đáy đá.
 - Chấu trong ảnh nhỏ hơn hàng thật khoảng 30%, theo góp ý của chủ shop ở bông tai #1525.
 
 ## Cần chủ shop xem
@@ -65,7 +69,8 @@
 1. Khuôn ba dáng, năm góc, viên đá xanh lá: kho ảnh cạnh repo, `mat-day-bo-9-anh-t79/khuon-xanh-la/`. Codex dựng từ ảnh chụp thật; lời dặn ở `loi-dan/`, mọi bản thử ở `ban-codex/`, lệnh đã dùng ở `cong-cu/`.
 2. Đổi đá: `python -B -X utf8 docs/trang-tri/t78/doi-da.py <khuôn> <loại> <ảnh ra> <thư mục opalina-anh-nen-trang> --kin --mot`. `--mot` giữ đá viền CZ không ăn màu. Dáng một viên **không** dùng `--mot`, vì đáy đá nằm sau vành ổ. `--sach` chỉ dùng cho tấm 03 của dáng 4 cánh; ở hai dáng kia nó cắt hụt mép đá.
 3. Đá trắng: đổi bằng `doi-da.py`, rồi Codex vẽ lại lòng đá, chỉ ghép phần viên giữa vào khuôn (`cong-cu/trang.py`).
-4. `python -B -X utf8 docs/trang-tri/t77/nen.py <ảnh> docs/trang-tri/t79/nguon/<mã>/n<tấm>.png`, rồi `node docs/trang-tri/t79/dung.mjs <mã>` và `python -B -X utf8 docs/trang-tri/t79/kiem.py <mã> --dong-goi`.
+4. Riêng dáng một viên, rút khoen trước khi làm nền: `python -B -X utf8 docs/trang-tri/t79/rut-khoen.py <tấm> <ảnh vào> <ảnh ra>`. Chỉ chạy một lần trên ảnh khoen dài. Ảnh đã rút nằm ở kho, thư mục `khoen-ngan/`.
+5. `python -B -X utf8 docs/trang-tri/t77/nen.py <ảnh> docs/trang-tri/t79/nguon/<mã>/n<tấm>.png`, rồi `node docs/trang-tri/t79/dung.mjs <mã>` và `python -B -X utf8 docs/trang-tri/t79/kiem.py <mã> --dong-goi`.
 
 ## Đã kiểm tra
 
