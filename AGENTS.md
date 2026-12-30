@@ -51,6 +51,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | T69 · Bộ 9 Ảnh thử bóng, độ nét và chữ tiếng Việt | `design/t69-bo-9-anh` | Đã dựng mẫu ngày 2026-12-29, commit `4104af6`. **Chờ chủ shop duyệt** 9 tấm #1544 và 2 bìa thử. Chưa thay plugin, R2 hoặc ảnh trên hai sàn | [Bộ duyệt và hướng dẫn tiếp tục](docs/trang-tri/t69/README.md) |
 | T70 · Phục dựng vòng nhẫn | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) cùng T69 | Ngày 2026-12-29 đã dựng 16 ảnh, kiểm 20 vòng ở `c8e5249`. **Chờ chủ shop duyệt**, chưa thay ảnh T68 hoặc ghi lên hai sàn | [Ảnh trước và sau, mã ảnh và cách kiểm tra](docs/trang-tri/t70/README.md) |
 | T71 · Cận cảnh và các góc sản phẩm nền trắng | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | Ngày 2026-12-30 đã dựng 54 ảnh của #1520–#1524 và #1544 ở `cefccde`. Dùng bộ này để duyệt thay cho ảnh thử cũ của sáu sản phẩm. **Chờ chủ shop duyệt**, chưa đổi plugin hoặc đăng ảnh | [Sáu bộ và cách kiểm tra](docs/trang-tri/t71/README.md) |
+| T72 · Bìa nhẫn Citrine #1521 | [PR #86](https://github.com/tnfsmith/opalina-shopee/pull/86) | Ngày 2026-12-30 đã sửa 1482 và cập nhật tấm 01–04 của T71 ở `82d0b3a`. **Chờ chủ shop duyệt** góc chính diện sáu chấu | [So bìa cũ và mới](docs/trang-tri/t71/citrine-truoc-sau.jpg) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 
