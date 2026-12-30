@@ -1,0 +1,20 @@
+{
+	"kieu": {
+		"E3": {"cho": {"1": [100, 366, 1800, 1290], "3": [30, 330, 1940, 1370], "5": [120, 255, 1760, 1680], "6": [92, 274, 1816, 1490], "7": [40, 316, 1920, 1350]}, "rong": 580, "tren": 70},
+		"E4": {"cho": {"1": [100, 366, 1800, 1290], "3": [30, 330, 1940, 1370], "5": [120, 255, 1760, 1680], "6": [92, 274, 1816, 1490], "7": [40, 316, 1920, 1350]}, "vien": [819, 1239, 606], "cat": [740, 140, 752, 730], "rong": 480, "tren": 70}
+	},
+	"mon": {
+		"1541": {"kieu": "E3", "vien": [831, 1259, 603], "cat": [745, 130, 769, 740], "deo": [1068, 1465, 1180, 1577], "loai": "TPZ", "name": "Bông Tai Nụ Topaz Thiên Nhiên 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Topaz thiên nhiên"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]]},
+		"1542": {"kieu": "E3", "vien": [818, 1238, 604], "cat": [740, 140, 752, 730], "deo": [1068, 1465, 1180, 1577], "loai": "GAR", "name": "Bông Tai Nụ Garnet Thiên Nhiên 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Garnet thiên nhiên"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]]},
+		"1543": {"kieu": "E3", "vien": [831, 1257, 613], "cat": [745, 130, 769, 740], "deo": [1068, 1465, 1180, 1577], "loai": "AME", "name": "Bông Tai Nụ Amethyst Thiên Nhiên 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Amethyst thiên nhiên"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]]},
+		"1545": {"kieu": "E3", "vien": [831, 1259, 603], "cat": [745, 130, 769, 740], "deo": [1068, 1465, 1180, 1577], "loai": "MSG", "name": "Bông Tai Nụ Moissanite Xanh Lá 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Moissanite xanh lá"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]], "gra": true},
+		"1546": {"kieu": "E3", "da3": [1150, 890, 1590, 1340], "da4": [760, 500, 1240, 960], "vien": [830, 1256, 603], "cat": [745, 130, 769, 740], "deo": [1068, 1465, 1180, 1577], "loai": "MSW", "name": "Bông Tai Nụ Moissanite Trắng 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Moissanite trắng"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]], "gra": true},
+		"1525": {"kieu": "E4", "loai": "MSG", "name": "Bông Tai Nụ 4 Cánh Hoa Mini Moissanite Xanh Lá 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Moissanite xanh lá"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]], "gra": true},
+		"1526": {"kieu": "E4", "loai": "MSW", "name": "Bông Tai Nụ 4 Cánh Hoa Mini Moissanite Trắng 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Moissanite trắng"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]], "gra": true},
+		"1527": {"kieu": "E4", "loai": "GAR", "name": "Bông Tai Nụ 4 Cánh Hoa Mini Garnet Thiên Nhiên 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Garnet thiên nhiên"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]]},
+		"1528": {"kieu": "E4", "loai": "CIT", "name": "Bông Tai Nụ 4 Cánh Hoa Mini Citrine Thiên Nhiên 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Citrine thiên nhiên"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]]},
+		"1529": {"kieu": "E4", "loai": "AME", "name": "Bông Tai Nụ 4 Cánh Hoa Mini Amethyst Thiên Nhiên 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Amethyst thiên nhiên"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]]},
+		"1553": {"kieu": "E4", "loai": "TPZ", "name": "Bông Tai Nụ 4 Cánh Hoa Mini Topaz Thiên Nhiên 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Topaz thiên nhiên"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]]},
+		"3671": {"kieu": "E4", "loai": "PER", "name": "Bông Tai Nụ 4 Cánh Hoa Mini Peridot Thiên Nhiên 4 Li", "size": "4 mm", "rows": [["Đá chủ", "Peridot thiên nhiên"], ["Kiểu chốt", "Cánh bướm"], ["Chất liệu", "Bạc S925 xi bạch kim"], ["Giác cắt", "Tròn"]]}
+	}
+}
