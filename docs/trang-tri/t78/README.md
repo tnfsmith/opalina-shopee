@@ -27,7 +27,30 @@
 - Mô tả của Topaz #1541 và #1553 trên website ghi "màu trong suốt tinh khiết". Mọi ảnh chụp thật đều là Topaz xanh dương, nên bộ ảnh giữ màu xanh theo ảnh 2107. Câu mô tả cần sửa.
 - Mô tả ghi "do Opalina tự chụp trên mẫu thật", phần hỏi đáp của đá quý thiên nhiên ghi "không dùng ảnh dựng". Muốn đăng các bộ này thì phải sửa hai câu đó trước.
 
-## Bảy đôi 4 cánh hoa · đã sửa theo góp ý, chờ chủ shop duyệt
+## Mẫu 4 cánh hoa dựng lại theo ảnh thật · #1525, chờ chủ shop duyệt
+
+[Đặt cạnh ảnh chụp thật](doi-chieu-hang-that.jpg) · [01](duyet/1525/01.jpg) [03](duyet/1525/03.jpg) [04](duyet/1525/04.jpg) [05](duyet/1525/05.jpg) [06](duyet/1525/06.jpg) [07](duyet/1525/07.jpg) [09](duyet/1525/09.jpg)
+
+![Ảnh chụp thật và mẫu dựng](doi-chieu-hang-that.jpg)
+
+Chủ shop yêu cầu ngày 30/12/2026: dựng đúng ba ảnh chụp 1486, 1489, 2110, làm một mẫu duyệt trước rồi mới làm sáu đôi còn lại.
+
+**Cấu tạo thật, mọi góc phải giữ đủ**
+
+- Bốn cánh là khối tam giác **dày**, thành đứng cao, mặt trên là một mặt phẳng hơi dốc, không có sống giữa, đầu cánh bo nhẹ.
+- Đế vuông, lỗ tròn lớn ở giữa. Sát chân mỗi cánh có hai gờ thẳng và một rãnh, thấp hơn viên đá.
+- Bốn chấu là trụ tròn thẳng, mọc từ bốn góc đế ở khe giữa hai cánh, đầu bo tròn, nhô cao hơn mép đá.
+- Viên đá tròn, nằm cao trên cánh, đáy nhọn hình nón như nụ tròn, có khoảng hở nhìn thấy đáy đá.
+
+**Chỉnh theo góp ý cùng ngày:** chủ shop muốn cánh bớt dày một chút, bốn chấu nhỏ hơn một chút cho thanh. Thành cánh thấp đi khoảng 30%, chấu nhỏ đi khoảng 25–35% so với bản dựng đúng hàng thật. Cánh vẫn là khối, không thành lá mỏng. Dáng, góc và viên đá giữ nguyên. [So trước và sau](thanh-hon-1525.jpg).
+
+![Trước và sau khi làm thanh hơn](thanh-hon-1525.jpg)
+
+**Nguồn:** tấm 01, 06, 07 đánh bóng từ ảnh tách nền thật 2110, 1486, 1489, giữ nguyên góc chụp. Tấm 03, 05 không có ảnh thật cùng góc, dựng từ cấu tạo trên. Vị trí đặt ảnh là kiểu `E4D` trong [mon.json](mon.json). Ảnh gốc, lời dặn: `bong-tai-bo-9-anh-t78/ban-codex-canh-day/`, bản đang dùng là `k1`, `k3`, `k5`, `k6`, `k7` trong thư mục con `thanh-hon/`.
+
+## Bảy đôi 4 cánh hoa, bản cánh mảnh · đã bỏ, chờ thay
+
+**Không dùng để đăng.** Cánh mỏng và nhọn, sai hàng thật. #1525 đã thay bằng mẫu ở trên. Sáu đôi còn lại dựng lại sau khi chủ shop duyệt mẫu. Ba bảng dưới đây vẫn là bản cũ.
 
 [Bảng bảy đôi](bay-canh-hoa.jpg) · [Trước và sau khi sửa](truoc-sau-canh-hoa.jpg) · [So với ảnh đang dùng](so-sanh-canh-hoa.jpg)
 
