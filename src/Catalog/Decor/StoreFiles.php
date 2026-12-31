@@ -23,12 +23,20 @@ final class StoreFiles {
 	const CUT      = 'cut';
 	const ORIGINAL = 'original';
 	const READY    = 'ready';
+	const OPTION   = 'option';
 
 	const LABELS = [
 		self::SET      => 'ảnh ghép sẵn',
 		self::READY    => 'ảnh đã duyệt',
+		self::OPTION   => 'ảnh phân loại',
 		self::CUT      => 'ảnh tách nền',
 		self::ORIGINAL => 'bản gốc ảnh và video',
+	];
+
+	/** Tên "mẫu" trong sổ kho => loại tệp. Mẫu khác là ảnh plugin ghép. */
+	const STYLES = [
+		ReadySet::STYLE     => self::READY,
+		OptionPhotos::STYLE => self::OPTION,
 	];
 
 	/** Việc chuyển kho đang làm dở. */
@@ -54,7 +62,7 @@ final class StoreFiles {
 		foreach ( (array) $wpdb->get_results( "SELECT id, style, path, store, bytes, hash FROM {$table}", ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed name.
 			if ( '' === $store || $store === $row['store'] ) {
 				$out[] = [
-					'what'  => ReadySet::STYLE === $row['style'] ? self::READY : self::SET,
+					'what'  => self::STYLES[ $row['style'] ] ?? self::SET,
 					'id'    => (int) $row['id'],
 					'meta'  => '',
 					'store' => (string) $row['store'],
@@ -217,8 +225,8 @@ final class StoreFiles {
 				$audit['photos'][] = $record['id'];
 				continue;
 			}
-			if ( self::READY === $record['what'] ) {
-				$gone = ReadySet::heal( $record['id'] );
+			if ( in_array( $record['what'], self::STYLES, true ) ) {
+				$gone = self::OPTION === $record['what'] ? OptionPhotos::heal( $record['id'] ) : ReadySet::heal( $record['id'] );
 				if ( '' === $gone ) {
 					++$audit['healed'];
 				} else {
@@ -374,9 +382,10 @@ final class StoreFiles {
 	 */
 	private static function now_in( array $record, string $store ): void {
 		global $wpdb;
-		if ( in_array( $record['what'], [ self::SET, self::READY ], true ) ) {
+		if ( in_array( $record['what'], [ self::SET, self::READY, self::OPTION ], true ) ) {
 			$wpdb->update( Tables::name( 'decor_sets' ), [ 'store' => $store ], [ 'id' => $record['id'] ] );
 			ReadySet::forget();
+			OptionPhotos::forget();
 			return;
 		}
 		$saved = get_post_meta( $record['id'], $record['meta'], true );

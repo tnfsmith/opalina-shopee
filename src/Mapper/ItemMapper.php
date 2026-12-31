@@ -10,11 +10,15 @@
 
 namespace Opalina\ShopeeSync\Mapper;
 
+use Opalina\ShopeeSync\Catalog\VariationPlan;
 use Opalina\ShopeeSync\Support\SyncException;
 
 defined( 'ABSPATH' ) || exit;
 
 final class ItemMapper {
+
+	/** Thêm vào raw của phân loại: lựa chọn ở nhóm đầu, gồm tên và mã ảnh. Shopee trả phần này riêng với phân loại. */
+	const OPTION = 'opl_option';
 
 	/**
 	 * @param array<string,mixed>      $base   Item from get_item_base_info.
@@ -121,6 +125,7 @@ final class ItemMapper {
 		}
 
 		$tiers = is_array( $response['tier_variation'] ?? null ) ? array_values( $response['tier_variation'] ) : [];
+		$first = VariationPlan::tiers( $response )[0]['options'] ?? [];
 		$rows  = [];
 		foreach ( $models as $m ) {
 			if ( ! is_array( $m ) ) {
@@ -147,7 +152,7 @@ final class ItemMapper {
 				'stock_available' => $available,
 				'stock_reserved'  => $reserved,
 				'stock_seller'    => self::live_stock( $m )['seller'],
-				'raw'             => Field::json( $m ),
+				'raw'             => Field::json( [ self::OPTION => $first[ (int) ( $m['tier_index'][0] ?? 0 ) ] ?? null ] + $m ),
 				'synced_at'       => $now,
 			];
 		}

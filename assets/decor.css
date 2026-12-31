@@ -26,6 +26,13 @@
 .opl-decor .opl-strip li > img, .opl-deco-grid > li > img { background: #fff; object-fit: contain; } /* Ảnh không khung không vuông: hiện trọn như khi đăng, chữ ở mép không bị giấu. */
 .opl-decor .opl-strip__side { flex-basis: 96px; }
 .opl-decor__go { margin-bottom: 12px; }
+.opl-options { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; list-style: none; }
+.opl-options li { width: 92px; margin: 0; text-align: center; }
+.opl-options img { display: block; width: 92px; height: 92px; object-fit: cover; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px #dcdcde; }
+.opl-options small { display: block; margin-top: 4px; color: var(--opl-text-2); line-height: 1.3; }
+.opl-options__to { display: block; color: var(--opl-text-2); line-height: 1.5; }
+.opl-options__same { display: grid; place-items: center; width: 92px; height: 92px; border: 1px dashed #c3c4c7; border-radius: 4px; color: var(--opl-text-2); font-size: calc(var(--opl-fs) - 2px); }
+.opl-options .is-done .opl-options__same { height: 30px; border-color: #68b984; color: #1e7a3c; }
 .opl-decor__warn { padding: 8px 12px; }
 
 /* Cập nhật mẫu: tấm đang đăng bên trái, tấm mới bên phải. */

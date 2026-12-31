@@ -1581,6 +1581,10 @@ wp_delete_post( $alone, true );
 $wpdb->delete( Tables::name( 'decor_sets' ), [ 'style' => ReadySet::STYLE ] );
 ReadySet::forget();
 
+/* Ảnh nhỏ của từng phân loại. */
+
+require __DIR__ . '/options.php';
+
 /* Cài đặt: khai báo mức của hai loại shop. */
 
 $saved = $plugin->settings()->all();

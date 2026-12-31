@@ -98,8 +98,9 @@ final class CatalogJob {
 					$this->ready( $draft, $this->drafter->write( $draft ), false );
 					return;
 				case DraftRepository::CREATE:
-					if ( in_array( $draft['direction'], DraftRepository::WRITES, true ) ) {
-						$wait = $this->sync_writer->run( $draft, $deadline );
+					$sync = in_array( $draft['direction'], DraftRepository::WRITES, true );
+					if ( $sync || DraftRepository::OPTION === $draft['direction'] ) {
+						$wait = $sync ? $this->sync_writer->run( $draft, $deadline ) : ( new OptionWriter( $this->ctx, $this->drafts ) )->run( $draft, $deadline );
 						if ( null !== $wait ) {
 							$this->pause( $draft, $wait );
 						}

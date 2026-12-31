@@ -1,7 +1,8 @@
 <?php
 /**
  * Takes options away from a listing on Shopee, or adds variations the website has, after the owner looked at the plan
- * and pressed the button. Prices, stock, names and pictures of the variations that stay are never sent.
+ * and pressed the button. Prices, stock and SKUs of the variations that stay are never sent;
+ * their pictures are only changed by OptionWriter.
  *
  * What Shopee has is read again right before writing: when it is not what the owner saw, nothing is written. Afterwards
  * the listing is read once more and compared.
@@ -76,10 +77,17 @@ final class VariationWriter {
 	 */
 	public function promotions( int $item_id, int $now ): ?array {
 		try {
-			$rows = $this->ctx->api->item_promotions( [ $item_id ] )[ $item_id ] ?? [];
+			return self::soon( $this->ctx->api->item_promotions( [ $item_id ] )[ $item_id ] ?? [], $now );
 		} catch ( ApiException $e ) {
 			return null;
 		}
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows Of one listing, ShopApi::item_promotions().
+	 * @return array<int,array{name:string,from:int,to:int,runs:bool}> Those that run or will run, the first one first.
+	 */
+	public static function soon( array $rows, int $now ): array {
 		$out = [];
 		foreach ( AdsPromos::merge( $rows ) as $promo ) {
 			if ( AdsPromos::VOUCHER !== $promo['kind'] && ( ! $promo['end_at'] || $promo['end_at'] > $now ) ) {
@@ -312,12 +320,12 @@ final class VariationWriter {
 	}
 
 	/** The answer got lost on the way: Shopee may have done it. */
-	private static function unclear( ApiException $e ): bool {
+	public static function unclear( ApiException $e ): bool {
 		return $e->is_retryable() && ! $e->is_rate_limited();
 	}
 
 	/** What to do about an answer of Shopee, in words of the owner. */
-	private static function why( ApiException $e ): string {
+	public static function why( ApiException $e ): string {
 		if ( preg_match( '/promotion|campaign|discount/i', $e->error_code() . ' ' . $e->getMessage() ) ) {
 			return 'Bài hoặc phân loại đang nằm trong chương trình khuyến mãi. Vào Kênh Người Bán → Kênh Marketing, gỡ phân loại đó khỏi chương trình rồi làm lại. (' . $e->getMessage() . ')';
 		}

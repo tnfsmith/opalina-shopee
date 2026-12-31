@@ -372,10 +372,11 @@
 		} );
 	} );
 
-	/** Finished sets the owner approved: the name says whose picture it is and which one. */
+	/** Finished pictures the owner approved, whole sets or single variations: the name says where each belongs. */
 	document.querySelectorAll( '[data-opl-ready]' ).forEach( function ( box ) {
 		var most = Number( box.getAttribute( 'data-opl-most' ) );
 		var field = box.querySelector( '[data-opl-ready-pick]' );
+		var action = 'opl_shopee_decor_' + ( box.getAttribute( 'data-opl-kind' ) || 'ready' );
 
 		field.addEventListener( 'change', function () {
 			var files = Array.prototype.slice.call( field.files );
@@ -384,7 +385,7 @@
 				return file.name;
 			}, function ( file ) {
 				return file.size > most ? Promise.reject( new Error( 'Tệp quá nặng.' ) ) : post( {
-					action: 'opl_shopee_decor_ready',
+					action: action,
 					_wpnonce: box.getAttribute( 'data-opl-ready' ),
 					file: file,
 				} );

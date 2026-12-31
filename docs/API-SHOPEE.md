@@ -78,6 +78,7 @@ Shopee dùng chung API `update_item` cho tất cả các phần này, nên lớp
 - `delete_model` không cần và không nằm trong danh sách được phép.
 - Lỗi khi đang khuyến mãi: `error_cannt_delete_option_in_promotion`, `error_in_item_promotion_remove_model`, `error_cannt_change_tier_variation_in_promotion`.
 - Khuyến mãi khóa gì, thấy trên gian hàng thật ngày 2026-12-27: chương trình **đang chạy** thì `update_tier_variation` vẫn nhận lựa chọn mới nhưng `add_model` từ chối ("The product cannot create new variation because the product has promotion"); chương trình **sắp chạy** thì thêm được, không gỡ được. `has_promotion` và `promotion_id` trong `get_model_list` không cho biết các chương trình này, phải hỏi `get_item_promotion`.
+- Đổi ảnh phân loại (từ 0.48.0): gọi `update_tier_variation` với đủ mọi lựa chọn cùng tên và mã cũ, `model_list` đủ mọi phân loại, chỉ `image_id` khác. Shopee chỉ nhận ảnh ở nhóm phân loại đầu tiên, và các lựa chọn trong nhóm phải cùng có ảnh hoặc cùng không.
 - `add_model` gọi ngay sau `update_tier_variation` có thể bị từ chối với `product.error_param`, "Model tier_index error": Shopee chưa kịp cập nhật. Chờ vài giây rồi gọi lại là được, chưa có gì bị thêm.
 - Lựa chọn nào của nhóm đầu có ảnh thì mọi lựa chọn đều phải có ảnh.
 

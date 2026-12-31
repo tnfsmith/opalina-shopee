@@ -2,6 +2,23 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.48.0] – beta
+
+Đổi được ảnh nhỏ của từng phân loại trên cả hai sàn bằng một nút, ảnh gốc giữ trong kho R2.
+
+### Added
+
+- **Ảnh phân loại.** Trang mới ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh phân loại**. Tải các ảnh đã duyệt và bảng gán lên một lần. Plugin cất ảnh vào kho R2 rồi đọc lại để chắc chắn tệp còn nguyên. Tải lên chưa đổi gì trên hai sàn.
+- **Xem trước rồi mới đổi.** Mỗi phân loại hiện ảnh đang đăng và ảnh sau khi đổi. Bấm **Đổi cả N dòng trên hai sàn** hoặc chỉ các dòng đã đánh dấu. Chỉ ảnh được đổi. Tên phân loại, giá, tồn và SKU giữ nguyên, và plugin đọc lại Shopee sau khi ghi để đối chiếu.
+- **Khôi phục ảnh cũ.** Ảnh phân loại trước lần đổi đầu tiên được nhớ lại, mỗi dòng có nút đưa về.
+- **Báo khuyến mãi.** Bài đang trong chương trình thì trang ghi tên và ngày hết. Shopee từ chối thì bài đó còn nguyên, website vẫn đổi, hết chương trình bấm lại.
+- **Đọc lại từ Shopee.** Có người đổi ảnh tay trên Kênh Người Bán thì bấm nút này để trang hiện đúng.
+
+### Changed
+
+- **Kiểm kê kho R2** đếm riêng ảnh phân loại. Kho mất tệp thì cất lại từ Thư viện website, như với bộ ảnh đã duyệt.
+- **Biến thể đã có ảnh phân loại thì giữ ảnh đó** khi đổi ảnh bìa của sản phẩm.
+
 ## [0.47.0] – beta
 
 Bộ ảnh chủ shop đã duyệt nằm trong kho R2 và là một phần của **Bộ 9 Ảnh**: một nút đổi cả Shopee và website, mất ở đâu lấy lại được ở đó.

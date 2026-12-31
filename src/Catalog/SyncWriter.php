@@ -12,6 +12,7 @@ namespace Opalina\ShopeeSync\Catalog;
 
 use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
+use Opalina\ShopeeSync\Catalog\Decor\OptionPhotos;
 use Opalina\ShopeeSync\Mapper\Field;
 use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -325,7 +326,7 @@ final class SyncWriter {
 	 * Nobody is signed in while a background job runs, so WordPress would filter the whole post and drop what the owner
 	 * may use in it, such as embedded players. What is new here has been cleaned already.
 	 */
-	private static function save_post( \WC_Product $product ): void {
+	public static function save_post( \WC_Product $product ): void {
 		$product->set_date_modified( time() ); // Có ngày sửa mới thì WordPress mới báo cho plugin bộ nhớ đệm làm mới trang này.
 		$filtered = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
 		if ( $filtered ) {
@@ -474,7 +475,8 @@ final class SyncWriter {
 
 	/**
 	 * Every variation shows the same picture, and it is none of the new ones: a customer who chooses one would see the old
-	 * picture again. Variations with pictures of their own are left alone.
+	 * picture again. Variations with pictures of their own, or a
+	 * picture the owner approved for them, are left alone.
 	 *
 	 * @param int[] $images What the product shows now, the cover first.
 	 */
@@ -485,7 +487,7 @@ final class SyncWriter {
 			$seen[] = (int) $variation->get_image_id( 'edit' );
 		}
 		$seen = array_values( array_unique( $seen ) );
-		if ( 1 !== count( $seen ) || ! $seen[0] || in_array( $seen[0], $images, true ) ) {
+		if ( 1 !== count( $seen ) || ! $seen[0] || in_array( $seen[0], $images, true ) || OptionPhotos::shown( $seen[0] ) ) {
 			return;
 		}
 		foreach ( $all as $variation ) {
