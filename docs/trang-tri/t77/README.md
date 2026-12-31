@@ -1,6 +1,6 @@
 # T77 · Bộ 9 Ảnh nhẫn theo chuẩn T75
 
-**Ngày 30/12/2026. Chủ shop đã duyệt #1521. Bốn bộ #1520, #1522, #1523, #1524 đã dựng xong, đang chờ duyệt.** Duyệt ở đây là duyệt hình, chưa phải duyệt đăng. Chưa ghi gì lên website, Shopee hay R2.
+**Ngày 30/12/2026. Chủ shop đã duyệt cả năm bộ #1520–#1524.** Duyệt ở đây là duyệt hình, chưa phải duyệt đăng. Chưa ghi gì lên website, Shopee hay R2.
 
 [Bốn nhẫn mới](bon-nhan.jpg) · [So trước và sau](so-sanh-bon-nhan.jpg) · [So trước và sau #1521](so-sanh-1521.jpg) · [Chuẩn T75](../CHUAN-BO-9-ANH.md)
 
