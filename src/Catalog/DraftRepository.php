@@ -34,6 +34,12 @@ final class DraftRepository {
 	 */
 	const DECOR = 'decor';
 
+	/**
+	 * Đổi ảnh nhỏ của các phân loại: bài Shopee thì source = item_id, target = 0; sản phẩm website thì cả hai là mã sản phẩm
+	 * Woo. Có trang riêng (Trang trí → Ảnh phân loại), không hiện ở tab Bản nháp.
+	 */
+	const OPTION = 'option';
+
 	/** Ghi lên sản phẩm đang có ở cả hai sàn, khôi phục được. */
 	const WRITES = [ self::SYNC, self::DECOR ];
 
@@ -43,6 +49,7 @@ final class DraftRepository {
 		self::AUDIT     => 'AI rà soát',
 		self::SYNC      => 'Đồng bộ ảnh, bài',
 		self::DECOR     => 'Trang trí ảnh',
+		self::OPTION    => 'Ảnh phân loại',
 	];
 
 	const WAIT  = 'wait';
@@ -73,8 +80,8 @@ final class DraftRepository {
 		if ( $old && ( self::CREATE === $old['task'] || self::started( $old['data'] ) ) ) {
 			return 0;
 		}
-		if ( $old && in_array( $direction, self::WRITES, true ) ) {
-			$data += array_intersect_key( $old['data'], array_flip( [ 'history', 'before' ] ) ); // Còn khôi phục được các lần ghi trước.
+		if ( $old && ( self::OPTION === $direction || in_array( $direction, self::WRITES, true ) ) ) {
+			$data += array_intersect_key( $old['data'], array_flip( [ 'history', 'before', 'mine' ] ) ); // Còn khôi phục được các lần ghi trước.
 		}
 		$now = time();
 		Db::upsert(
@@ -86,8 +93,9 @@ final class DraftRepository {
 				'target_id'  => $target_id,
 				'state'      => self::WAIT,
 				'task'       => [
-					self::AUDIT => self::WRITE,
-					self::DECOR => self::CREATE, // Đã xem trước ở tab Trang trí.
+					self::AUDIT  => self::WRITE,
+					self::DECOR  => self::CREATE, // Đã xem trước ở tab Trang trí.
+					self::OPTION => self::CREATE,
 				][ $direction ] ?? self::PREPARE,
 				'next_at'    => 0,
 				'title'      => $title,
@@ -120,7 +128,7 @@ final class DraftRepository {
 	 * @param array<string,mixed> $draft Draft.
 	 */
 	public static function web_only( array $draft ): bool {
-		return self::DECOR === $draft['direction'] && (int) $draft['source_id'] === (int) $draft['target_id'];
+		return in_array( $draft['direction'], [ self::DECOR, self::OPTION ], true ) && (int) $draft['source_id'] === (int) $draft['target_id'];
 	}
 
 	/**
@@ -162,18 +170,36 @@ final class DraftRepository {
 	}
 
 	/**
-	 * Every draft without its data, newest first.
+	 * Every draft without its data, newest first. Pictures of variations have a list of their own, options().
 	 *
 	 * @return array<int,array<string,mixed>> issues decoded.
 	 */
 	public function all( int $shop_id ): array {
 		global $wpdb;
 		$table = Tables::name( 'catalog_drafts' );
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, direction, source_id, target_id, state, task, title, issues, error, updated_at FROM {$table} WHERE shop_id = %d ORDER BY updated_at DESC, id DESC LIMIT 1000", $shop_id ), ARRAY_A );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, direction, source_id, target_id, state, task, title, issues, error, updated_at FROM {$table} WHERE shop_id = %d AND direction <> %s ORDER BY updated_at DESC, id DESC LIMIT 1000", $shop_id, self::OPTION ), ARRAY_A );
 		$out   = [];
 		foreach ( (array) $rows as $row ) {
 			$row['issues'] = self::json( $row['issues'] );
 			$out[]         = $row;
+		}
+		return $out;
+	}
+
+	/**
+	 * The last change of the pictures of variations, with its data.
+	 *
+	 * @return array<int,array<string,mixed>> Listing or product => draft.
+	 */
+	public function options( int $shop_id ): array {
+		global $wpdb;
+		$table = Tables::name( 'catalog_drafts' );
+		$out   = [];
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE shop_id = %d AND direction = %s", $shop_id, self::OPTION ), ARRAY_A ) as $row ) {
+			$row = self::decode( $row );
+			if ( $row ) {
+				$out[ (int) $row['source_id'] ] = $row;
+			}
 		}
 		return $out;
 	}

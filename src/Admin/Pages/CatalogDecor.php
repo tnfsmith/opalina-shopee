@@ -43,6 +43,7 @@ final class CatalogDecor {
 		''        => 'Đổi ảnh sản phẩm',
 		'renew'   => 'Cập nhật mẫu',
 		'ready'   => 'Bộ ảnh đã duyệt',
+		'options' => 'Ảnh phân loại',
 		'need'    => 'Bổ sung ảnh',
 		'watch'   => 'Theo dõi mẫu',
 		'library' => 'Kho mẫu',
@@ -170,6 +171,10 @@ final class CatalogDecor {
 		echo '</p>';
 		if ( '' !== $problem ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( $problem ) . '</p></div>';
+		}
+		if ( 'options' === $part ) {
+			( new DecorOptions( $this->plugin, $shop_id ) )->render();
+			return;
 		}
 		$this->data();
 		$rows = $this->decor->all();

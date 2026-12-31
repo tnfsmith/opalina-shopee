@@ -256,37 +256,52 @@ final class ReadySet {
 		$hash = md5( $bytes );
 		$old  = self::all()[ $id ][ $slot ] ?? null;
 		if ( ! $old || $old['hash'] !== $hash || ! self::there( $old ) ) {
-			$stores = new R2Stores();
 			$others = array_column( self::all()[ $id ] ?? [], 'store' );
-			$store  = $stores->pick( StoreFiles::bytes(), (string) end( $others ) );
-			$path   = self::path( $id, $slot, $hash, $name );
-			$r2     = $stores->client( $store );
-			if ( ! $r2 ) {
-				throw new SyncException( 'Chưa nối với Cloudflare R2.' );
-			}
-			$r2->put( $path, $bytes, 'image/jpeg' );
-			if ( md5( $r2->get( $path ) ) !== $hash ) {
-				throw new SyncException( 'Kho R2 trả lại tệp khác với tệp vừa gửi. Thử lại.' );
-			}
-			StoreFiles::grown( $store, strlen( $bytes ) );
-			Db::upsert(
-				Tables::name( 'decor_sets' ),
+			self::keep(
 				[
-					'style'     => self::STYLE,
-					'item_id'   => $id,
-					'slot'      => self::number( $slot ),
-					'made_key'  => self::key( $hash, $id ),
-					'hash'      => $hash,
-					'bytes'     => strlen( $bytes ),
-					'path'      => $path,
-					'store'     => $store,
-					'stored_at' => time(),
+					'style'    => self::STYLE,
+					'item_id'  => $id,
+					'slot'     => self::number( $slot ),
+					'made_key' => self::key( $hash, $id ),
+					'path'     => self::path( $id, $slot, $hash, $name ),
 				],
-				[ 'style', 'item_id', 'slot' ]
+				$bytes,
+				(string) end( $others )
 			);
 			self::forget();
 		}
 		self::adopt( $id, $slot, $hash, strlen( $bytes ) );
+	}
+
+	/**
+	 * Put a finished file into a bucket, read it back to be sure, and only then write down where it is.
+	 *
+	 * @param array{style:string,item_id:int,slot:string,made_key:string,path:string} $row  What it is.
+	 * @param string                                                                  $near Bucket the files next to it are in, '' = any.
+	 * @throws SyncException When it cannot be stored.
+	 */
+	public static function keep( array $row, string $bytes, string $near = '' ): void {
+		$stores = new R2Stores();
+		$store  = $stores->pick( StoreFiles::bytes(), $near );
+		$r2     = $stores->client( $store );
+		if ( ! $r2 ) {
+			throw new SyncException( 'Chưa nối với Cloudflare R2.' );
+		}
+		$r2->put( $row['path'], $bytes, 'image/jpeg' );
+		if ( md5( $r2->get( $row['path'] ) ) !== md5( $bytes ) ) {
+			throw new SyncException( 'Kho R2 trả lại tệp khác với tệp vừa gửi. Thử lại.' );
+		}
+		StoreFiles::grown( $store, strlen( $bytes ) );
+		Db::upsert(
+			Tables::name( 'decor_sets' ),
+			$row + [
+				'hash'      => md5( $bytes ),
+				'bytes'     => strlen( $bytes ),
+				'store'     => $store,
+				'stored_at' => time(),
+			],
+			[ 'style', 'item_id', 'slot' ]
+		);
 	}
 
 	/** "bo-anh-duyet/1525-bong-tai-moissanite/01-0a1b2c3d.jpg". */
@@ -301,7 +316,7 @@ final class ReadySet {
 	 * @param array<string,mixed> $file One of all().
 	 * @throws SyncException When the bucket does not answer.
 	 */
-	private static function there( array $file ): bool {
+	public static function there( array $file ): bool {
 		$r2 = ( new R2Stores() )->client( $file['store'] );
 		if ( ! $r2 ) {
 			return false;
@@ -398,7 +413,7 @@ final class ReadySet {
 	 *
 	 * @param array<string,mixed> $file One of all().
 	 */
-	private static function back( array $file, string $bytes ): bool {
+	public static function back( array $file, string $bytes ): bool {
 		$r2 = ( new R2Stores() )->client( $file['store'] );
 		try {
 			if ( $r2 ) {

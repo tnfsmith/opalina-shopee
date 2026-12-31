@@ -88,7 +88,7 @@ final class VariationPlan {
 	 * @param array<string,mixed> $models Response of get_model_list.
 	 * @return array<int,array{id:int,group:int,name:string,options:array<int,array{id:int,name:string,image:string}>}>
 	 */
-	private static function tiers( array $models ): array {
+	public static function tiers( array $models ): array {
 		$out = [];
 		foreach ( is_array( $models['standardise_tier_variation'] ?? null ) ? $models['standardise_tier_variation'] : [] as $tier ) {
 			$options = [];

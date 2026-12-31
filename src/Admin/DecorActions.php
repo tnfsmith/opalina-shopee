@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Admin\Pages\DecorCovers;
+use Opalina\ShopeeSync\Admin\Pages\DecorOptions;
 use Opalina\ShopeeSync\Admin\Pages\DecorRenew;
 use Opalina\ShopeeSync\Ai\PhotoReader;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
@@ -26,6 +27,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
+use Opalina\ShopeeSync\Catalog\Decor\OptionPhotos;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Catalog\Decor\ReadyWords;
@@ -34,11 +36,13 @@ use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
+use Opalina\ShopeeSync\Catalog\OptionRows;
 use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Support\Download;
 use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Sync\ProductSync;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 defined( 'ABSPATH' ) || exit;
@@ -49,10 +53,10 @@ final class DecorActions extends FormHandler {
 	const CANVA_WAIT = 20;
 
 	public function register(): void {
-		foreach ( [ 'apply', 'renew', 'goals', 'item', 'lines', 'frame', 'banner', 'picture', 'sets', 'cuts', 'canva', 'canva_back' ] as $action ) {
+		foreach ( [ 'apply', 'renew', 'goals', 'item', 'lines', 'frame', 'banner', 'picture', 'sets', 'cuts', 'canva', 'canva_back', 'options' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_decor_' . $action, [ $this, $action ] );
 		}
-		foreach ( [ 'cut', 'ready', 'read', 'canva_cut' ] as $action ) {
+		foreach ( [ 'cut', 'ready', 'option', 'read', 'canva_cut' ] as $action ) {
 			add_action( 'wp_ajax_opl_shopee_decor_' . $action, [ $this, $action ] );
 		}
 	}
@@ -547,6 +551,68 @@ final class DecorActions extends FormHandler {
 		}
 		$this->plugin->logger()->info( 'catalog', 'Người dùng #' . get_current_user_id() . ' cất ảnh đã duyệt #' . $id . ' tấm ' . ReadySet::number( $slot ) . ' vào kho R2.' );
 		wp_send_json( [ 'ok' => true ] );
+	}
+
+	/** One picture of a variation, or the list that says which variation gets which, from the page script. */
+	public function option(): void {
+		$this->ajax_guard( 'opl_shopee_decor_option' );
+		$known = false;
+		try {
+			[ $name, $bytes ] = self::sent();
+			if ( preg_match( '/\.json$/i', $name ) ) {
+				[ $items, $products ] = OptionPhotos::assign( $bytes );
+				$said                 = 'thay bảng gán ảnh phân loại: ' . $items . ' bài Shopee, ' . $products . ' sản phẩm website';
+			} else {
+				OptionPhotos::parse( $name );
+				ReadySet::check( $bytes );
+				$known = true;
+				$said  = 'cất ảnh phân loại ' . OptionPhotos::put( $name, $bytes ) . ' vào kho R2';
+			}
+		} catch ( SyncException $e ) {
+			$this->refuse( $e, $known );
+		}
+		$this->plugin->logger()->info( 'catalog', 'Người dùng #' . get_current_user_id() . ' ' . $said . '.' );
+		wp_send_json( [ 'ok' => true ] );
+	}
+
+	/** Change the pictures of variations, bring the old ones back, or read what Shopee shows now. */
+	public function options(): void {
+		$post = $this->request( 'options' );
+		$go   = self::text( $post, 'go' );
+		$back = CatalogDecor::url( [ 'part' => 'options' ] );
+		$shop = (int) ( $this->plugin->connected_shop()['shop_id'] ?? 0 );
+		$this->able( $back, false );
+		if ( 'read' === $go ) {
+			if ( function_exists( 'set_time_limit' ) ) {
+				set_time_limit( 180 ); // Mỗi bài một lần hỏi Shopee.
+			}
+			try {
+				$n = ( new ProductSync( $this->plugin->context() ) )->process( array_keys( OptionPhotos::assigned()['shopee'] ) );
+			} catch ( SyncException $e ) {
+				$this->back_to( 'error', 'Chưa đọc lại được: ' . $e->getMessage(), $back );
+			}
+			delete_transient( DecorOptions::PROMOS );
+			$this->back_to( 'success', 'Đã đọc lại ảnh phân loại của ' . $n . ' bài Shopee.', $back );
+		}
+		$list = new OptionRows( $shop );
+		$rows = $list->all();
+		$undo = 0 === strpos( $go, 'back' );
+		if ( 'back:' === substr( $go, 0, 5 ) ) {
+			$rows = array_intersect_key( $rows, [ substr( $go, 5 ) => 1 ] );
+		} elseif ( 'all' !== $go ) {
+			$rows = array_intersect_key( $rows, array_flip( array_filter( (array) ( $post['rows'] ?? [] ), 'is_string' ) ) );
+		}
+		$n = 0;
+		foreach ( $rows as $row ) {
+			$n += $list->queue( $row, $undo, get_current_user_id() ) ? 1 : 0;
+		}
+		if ( ! $n ) {
+			$this->back_to( 'error', $rows ? 'Các dòng này không có gì để ' . ( $undo ? 'khôi phục' : 'đổi' ) . '.' : 'Chưa đánh dấu dòng nào.', $back );
+		}
+		$this->plugin->scheduler()->run_soon( Scheduler::H_CATALOG );
+		$what = $undo ? 'khôi phục ảnh phân loại cũ của ' : 'đổi ảnh phân loại của ';
+		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' ' . $what . $n . ' bài Shopee và sản phẩm website.' );
+		$this->back_to( 'success', 'Đang ' . $what . $n . ' dòng ở nền. Có thể đóng trang.', $back );
 	}
 
 	/** One cut-out from the page script. */
