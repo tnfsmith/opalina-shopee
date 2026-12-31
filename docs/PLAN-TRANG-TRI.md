@@ -242,6 +242,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T83 | Soạn bản xem trước đổi ảnh nhẫn #1521 trên hai sàn, thêm bảng size kiểu T75. Tệp: `docs/trang-tri/t83/`, một dòng ở `docs/trang-tri/t69/dung.mjs`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | ✅ **Đã đổi trên hai sàn 2026-12-31** | [Kết quả](trang-tri/t83/README.md). Đọc lại hai sàn: đủ ảnh, đúng thứ tự, chỉ ba câu đã duyệt đổi. Đã thay cả bảng size trên Shopee và ảnh 10 size trên website |
 | T84 | Soạn bản xem trước đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên hai sàn, thêm bốn bảng size. Tệp: `docs/trang-tri/t84/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | ✅ **Đã đổi trên hai sàn 2026-12-31** | [Kết quả](trang-tri/t84/README.md). Đọc lại hai sàn: đủ ảnh, đúng thứ tự, chỉ các câu đã duyệt đổi. Chưa ghi R2 |
 | T85 | Bản 0.47.0: đưa các bộ ảnh đã duyệt vào Bộ 9 Ảnh, cất trên R2, một lần bấm đổi cả hai sàn; rồi đổi 13 đôi bông tai #1525–#1529, #1541–#1546, #1553, #3671. Tệp: `src/Catalog/Decor/`, `src/Admin/`, `src/Catalog/SyncWriter.php`, `assets/decor.*`, `tests/`, `docs/trang-tri/t85/`, tài liệu | Claude Code, 2026-12-31 | Xong 2026-12-31. 194 ảnh đã lên R2, 13 đôi đã đổi trên hai sàn | Mục 26 |
+| T86 | Đưa các bộ T79–T82 lên R2 và đổi trên hai sàn; dựng năm bộ cho bài Shopee bán nhiều loại đá. Tệp: `docs/trang-tri/t86/`, tấm 04 của #2740 ở `docs/trang-tri/t80/`, tài liệu | Claude Code, 2026-12-31 | Xong 2026-12-31. 25 sản phẩm website, 15 bài Shopee | [Kết quả](trang-tri/t86/README.md) |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -318,6 +319,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-31 | Đồng ý đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên website và Shopee theo bản xem trước T84, kèm ba câu nói về ảnh, bảng size và ảnh 10 size. Chỉ cho bốn món này | Chủ shop |
 | 2026-12-31 | Đổi ảnh 13 đôi bông tai trên cả hai sàn theo bộ T75, T78. Đưa ảnh đã duyệt vào Bộ 9 Ảnh để đổi đồng loạt, giữ ảnh an toàn trên R2 và lấy từ R2 về lại hai sàn khi cần | Chủ shop |
 | 2026-12-31 | Đồng ý gộp PR #95 và phát hành 0.47.0, dùng câu mới về ảnh ở mục 26. Duyệt ba bộ cho bài Shopee bán sáu đôi (54863586985, 51713596207, 42687255000), bỏ dòng "Sáu Loại Đá 4 Li" trên ảnh bìa | Chủ shop |
+| 2026-12-31 | Đồng ý gộp PR #96 và đổi ảnh các bộ còn lại T79–T82 trên cả hai sàn | Chủ shop |
+| 2026-12-31 | Duyệt năm bộ T86 cho bài Shopee bán nhiều loại đá (51313538626, 45613575647, 52613543244, 57913555765, 45163612220) và đổi ảnh năm bài đó | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -361,6 +364,10 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-31, Claude Code, T84** · Chủ shop đồng ý đổi. Bốn câu và bốn bảng size trên Shopee xong trước 12:02, website xong 12:02, 9 ảnh Shopee của bốn bài xong 12:17. Đã đọc lại hai sàn. Ảnh nhỏ từng size trên Shopee của năm nhẫn vẫn là ảnh cũ.
 - **2026-12-31, chủ shop** · Đã cập nhật website lên 0.47.0, bảo đổi 13 đôi bông tai.
 - **2026-12-31, Claude Code, T85** · Tải 21 bộ, 194 ảnh lên R2. Đổi thử #1529, rồi đổi các dòng còn lại, không dòng nào lỗi. Đọc lại 13 sản phẩm website và 11 bài Shopee: đúng ảnh, đúng thứ tự, đúng câu mới. Bài 54863586985 đang chờ Shopee duyệt. Ảnh nhỏ từng phân loại trên Shopee vẫn là ảnh cũ.
+- **2026-12-31, chủ shop** · Đồng ý gộp PR #96 và đổi ảnh các bộ còn lại.
+- **2026-12-31, Claude Code, T86** · Tải 25 bộ, 225 ảnh lên R2. Đổi thử #1534 rồi đổi các dòng còn lại: 25 sản phẩm website, 10 bài Shopee. Dựng năm bộ cho năm bài Shopee bán nhiều loại đá, trình chủ shop.
+- **2026-12-31, chủ shop** · Duyệt năm bộ, đồng ý đổi năm bài đó.
+- **2026-12-31, Claude Code, T86** · Đổi xong năm bài. Đọc lại 15 bài Shopee: đúng 135 ảnh, đúng thứ tự, đúng câu mới. Hai bài có lúc vẫn báo cần đổi vì Shopee trả mô tả cũ ngay sau khi ghi; đọc lại dữ liệu là hết, không ghi thêm lần nào.
 
 - **2026-12-30, Codex, T76** · Nhận ở `9e8ad73`. Ghi quyết định duyệt mẫu T75 và cách kiểm bóng vào [quy cách chung](trang-tri/CHUAN-BO-9-ANH.md). Các mốc chờ duyệt T75 trước đây là lịch sử. Không sửa ảnh hoặc plugin.
 
