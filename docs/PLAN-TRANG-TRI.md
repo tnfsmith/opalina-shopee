@@ -244,7 +244,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T85 | Bản 0.47.0: đưa các bộ ảnh đã duyệt vào Bộ 9 Ảnh, cất trên R2, một lần bấm đổi cả hai sàn; rồi đổi 13 đôi bông tai #1525–#1529, #1541–#1546, #1553, #3671. Tệp: `src/Catalog/Decor/`, `src/Admin/`, `src/Catalog/SyncWriter.php`, `assets/decor.*`, `tests/`, `docs/trang-tri/t85/`, tài liệu | Claude Code, 2026-12-31 | Xong 2026-12-31. 194 ảnh đã lên R2, 13 đôi đã đổi trên hai sàn | Mục 26 |
 | T86 | Đưa các bộ T79–T82 lên R2 và đổi trên hai sàn; dựng năm bộ cho bài Shopee bán nhiều loại đá. Tệp: `docs/trang-tri/t86/`, tấm 04 của #2740 ở `docs/trang-tri/t80/`, tài liệu | Claude Code, 2026-12-31 | Xong 2026-12-31. 25 sản phẩm website, 15 bài Shopee | [Kết quả](trang-tri/t86/README.md) |
 | T87 | Rà soát ảnh hai sàn và kho R2; dựng ảnh nhỏ cho từng phân loại. Tệp: `docs/trang-tri/t87/`, tài liệu | Claude Code, 2026-12-31 | Đã rà soát, đã dựng 78 ảnh, chủ shop duyệt 2026-12-31 | [Kết quả](trang-tri/t87/README.md) |
-| T88 | Bản 0.48.0: cất ảnh phân loại trên R2, gán cho từng phân loại, một nút đổi cả hai sàn, khôi phục được; rồi đổi 32 bài Shopee và 23 sản phẩm website. Tệp: `src/Catalog/Option*.php`, `src/Catalog/Decor/OptionPhotos.php`, `src/Admin/Pages/DecorOptions.php`, `src/Admin/DecorActions.php`, `assets/decor.*`, `tests/`, tài liệu | Claude Code, 2026-12-31 | Đã phát hành, PR #99. Chưa đổi ảnh nào, chờ website lên 0.48.0 | Mục 27 |
+| T88 | Bản 0.48.0: cất ảnh phân loại trên R2, gán cho từng phân loại, một nút đổi cả hai sàn, khôi phục được; rồi đổi 32 bài Shopee và 23 sản phẩm website. Tệp: `src/Catalog/Option*.php`, `src/Catalog/Decor/OptionPhotos.php`, `src/Admin/Pages/DecorOptions.php`, `src/Admin/DecorActions.php`, `assets/decor.*`, `tests/`, tài liệu | Claude Code, 2026-12-31 | Đã phát hành, PR #99. Đã đổi 23 sản phẩm website và 31 bài Shopee trong đêm 2026-12-31, bài 45763616738 chờ Shopee duyệt | Mục 27 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -325,6 +325,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-31 | Duyệt năm bộ T86 cho bài Shopee bán nhiều loại đá (51313538626, 45613575647, 52613543244, 57913555765, 45163612220) và đổi ảnh năm bài đó | Chủ shop |
 | 2026-12-31 | Duyệt 78 ảnh phân loại T87 và đồng ý làm bản 0.48.0. Plugin được đổi ảnh của phân loại đang bán, sau khi xem trước và bấm nút. Phát hành thì hỏi lại | Chủ shop |
 | 2026-12-31 | Đồng ý gộp PR #99 và phát hành 0.48.0 | Chủ shop |
+| 2026-12-31 | Đổi ảnh phân loại trên website và Shopee bằng 78 ảnh đã duyệt | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -962,7 +963,7 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 **Giới hạn đã biết**
 
 - Shopee cần mọi phân loại trong một bài đều có ảnh hoặc đều không. Bài có phân loại chưa có ảnh và chưa gán thì plugin không ghi.
-- Bài đang khuyến mãi có thể bị từ chối. Chưa thử trên gian hàng thật với riêng ảnh.
+- Bài đang khuyến mãi có thể bị từ chối. Ngày 2026-12-31 bài 45716406951 đang có combo khuyến mãi vẫn đổi được ảnh; loại chương trình khác chưa gặp.
 - Bảng gán không tự cập nhật khi thêm phân loại mới. Phân loại mới lấy ảnh của biến thể website, như từ 0.45.0.
 
 **Thứ tự đưa lên**
@@ -972,3 +973,5 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 3. Tải 78 ảnh ở `docs/trang-tri/t87/duyet/` và `docs/trang-tri/t87/phan-cong.json` lên trang **Ảnh phân loại**, bấm **Đọc lại từ Shopee**.
 4. Đổi thử một bài Shopee và một sản phẩm website, xem bằng mắt, rồi đổi phần còn lại. Bài nào bị khóa vì khuyến mãi thì đổi trong khoảng 01–10/01/2027.
 5. Đọc lại hai sàn, ghi kết quả.
+
+Đã làm đủ năm bước ngày 2026-12-31, [kết quả ở đây](trang-tri/t87/README.md#5-kết-quả-đổi-trên-hai-sàn).
