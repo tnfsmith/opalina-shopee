@@ -1,6 +1,6 @@
 # T80 · Bộ 9 Ảnh cho bốn dây chuyền
 
-**Dựng ngày 31/12/2026. Chủ shop duyệt cả bốn bộ cùng ngày.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
+**Dựng ngày 31/12/2026. Chủ shop duyệt cả bốn bộ cùng ngày.** Chủ shop đồng ý đăng và đã đổi cùng ngày 31/12/2026, xem [T86](../t86/README.md).
 
 [Đặt cạnh ảnh chụp thật](doi-chieu-hang-that.jpg) · [Cả bốn dây chuyền](bon-day-chuyen.jpg) · [Chuẩn T75](../CHUAN-BO-9-ANH.md)
 

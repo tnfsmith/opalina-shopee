@@ -1,6 +1,6 @@
 # T82 · Bộ 9 Ảnh cho hai mặt dây ngọc trai
 
-**Dựng ngày 31/12/2026.** Cả hai bộ đủ chín tấm. **Chủ shop duyệt cả hai bộ cùng ngày.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
+**Dựng ngày 31/12/2026.** Cả hai bộ đủ chín tấm. **Chủ shop duyệt cả hai bộ cùng ngày.** Chủ shop đồng ý đăng và đã đổi cùng ngày 31/12/2026, xem [T86](../t86/README.md).
 
 [Đặt cạnh ảnh chụp thật](doi-chieu-hang-that.jpg) · [Cả hai mặt dây](hai-mat-day.jpg) · [Chuẩn T75](../CHUAN-BO-9-ANH.md)
 
