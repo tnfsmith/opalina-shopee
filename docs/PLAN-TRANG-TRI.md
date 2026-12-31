@@ -311,7 +311,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-30 | Duyệt mẫu 4 cánh hoa #1525, dựng tiếp sáu đôi còn lại theo đúng mẫu này. Chưa phải duyệt đăng | Chủ shop |
 | 2026-12-30 | Duyệt cả 11 đôi bông tai còn lại của T78, dựng tiếp nhóm mặt dây. Chưa phải duyệt đăng | Chủ shop |
 | 2026-12-31 | Lòng vỏ ốc #3223 là bạc, không mạ vàng. Màu ngọc của #3223, #3248, #1540 và ba lắc tay đã giống viên thật. Dây chuyền #2740 là Bạc S925, khóa dây dựng đúng | Chủ shop |
-| 2026-12-31 | Đồng ý đổi ảnh nhẫn #1521 trên website và Shopee theo bản xem trước T83, kèm ba câu nói về ảnh. Chỉ cho món này |
+| 2026-12-31 | Đồng ý đổi ảnh nhẫn #1521 trên website và Shopee theo bản xem trước T83, kèm ba câu nói về ảnh. Chỉ cho món này | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
