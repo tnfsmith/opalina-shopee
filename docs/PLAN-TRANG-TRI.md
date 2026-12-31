@@ -239,7 +239,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T80 | Dựng Bộ 9 Ảnh cho bốn dây chuyền theo chuẩn T75: #1539, #1540 (xuyên tâm ngọc trai), #2859 (đính bướm), #2740 (mắc xích, chấm bi). Tệp: `docs/trang-tri/t80/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | **Chủ shop duyệt cả bốn bộ ngày 2026-12-31** | [Bộ duyệt, nguồn ảnh, kết quả kiểm tra](trang-tri/t80/README.md). Bốn bộ qua `kiem.py`. Không ghi lên website, Shopee, R2 |
 | T81 | Dựng Bộ 9 Ảnh cho ba lắc tay ngọc trai theo chuẩn T75: #3180 (cỏ bốn lá xà cừ đen), #3239 (cỏ bốn lá xà cừ trắng), #3233 (đính bướm). Tệp: `docs/trang-tri/t81/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | **Chủ shop duyệt cả ba bộ ngày 2026-12-31** | [Bộ duyệt, nguồn ảnh, kết quả kiểm tra](trang-tri/t81/README.md). Ba bộ qua `kiem.py`. Không ghi lên website, Shopee, R2 |
 | T82 | Dựng Bộ 9 Ảnh cho hai mặt dây ngọc trai theo chuẩn T75: #3223, #3248. Tệp: `docs/trang-tri/t82/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | **Chủ shop duyệt cả hai bộ ngày 2026-12-31** | [Bộ duyệt, nguồn ảnh, kết quả kiểm tra](trang-tri/t82/README.md). Hai bộ qua `kiem.py`. Không ghi lên website, Shopee, R2 |
-| T83 | Soạn bản xem trước đổi ảnh nhẫn #1521 trên hai sàn, thêm bảng size kiểu T75. Tệp: `docs/trang-tri/t83/`, một dòng ở `docs/trang-tri/t69/dung.mjs`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | **Chờ chủ shop đồng ý đổi** | [Bản xem trước](trang-tri/t83/README.md). Chưa ghi lên website, Shopee, R2 |
+| T83 | Soạn bản xem trước đổi ảnh nhẫn #1521 trên hai sàn, thêm bảng size kiểu T75. Tệp: `docs/trang-tri/t83/`, một dòng ở `docs/trang-tri/t69/dung.mjs`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | ✅ **Đã đổi trên hai sàn 2026-12-31** | [Kết quả](trang-tri/t83/README.md). Đọc lại hai sàn: đủ ảnh, đúng thứ tự, chỉ ba câu đã duyệt đổi. Chưa thay bảng size trên Shopee, chờ chủ shop |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -311,6 +311,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-30 | Duyệt mẫu 4 cánh hoa #1525, dựng tiếp sáu đôi còn lại theo đúng mẫu này. Chưa phải duyệt đăng | Chủ shop |
 | 2026-12-30 | Duyệt cả 11 đôi bông tai còn lại của T78, dựng tiếp nhóm mặt dây. Chưa phải duyệt đăng | Chủ shop |
 | 2026-12-31 | Lòng vỏ ốc #3223 là bạc, không mạ vàng. Màu ngọc của #3223, #3248, #1540 và ba lắc tay đã giống viên thật. Dây chuyền #2740 là Bạc S925, khóa dây dựng đúng | Chủ shop |
+| 2026-12-31 | Đồng ý đổi ảnh nhẫn #1521 trên website và Shopee theo bản xem trước T83, kèm ba câu nói về ảnh. Chỉ cho món này |
 
 ## 10. Câu hỏi còn mở
 
@@ -347,6 +348,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 - **2026-12-31, Claude Code, T82** · Codex có lại hạn mức, đã vẽ nốt góc 05, 07 của #3248. Đủ chín tấm, chờ duyệt.
 - **2026-12-31, chủ shop** · Duyệt hình #3248, bảo gộp PR #87 đến #92 vào `main`. Chưa phải duyệt đăng. Chưa trả lời riêng về lòng vỏ bạc và màu ngọc.
 - **2026-12-31, Claude Code, T83** · Đọc hai trang đang bán của #1521 và soạn bản xem trước. Bộ mới thiếu bảng size nên dựng thêm một tấm; Shopee có ô Bảng quy đổi kích cỡ đang trống. Ba câu "tự chụp" phải sửa cùng lúc với ảnh.
+- **2026-12-31, Claude Code, T83** · Chủ shop đồng ý đổi. Website xong 11:21, mô tả Shopee 11:26, ảnh Shopee 11:29. Ô Bảng quy đổi kích cỡ đã có ảnh cũ, ghi "đang trống" ở dòng trên là sai, nên chưa động vào. Plugin chặn mô tả quá 18 hashtag, bài có 19 nên câu 6 sửa trong Kênh Người Bán.
 
 - **2026-12-30, Codex, T76** · Nhận ở `9e8ad73`. Ghi quyết định duyệt mẫu T75 và cách kiểm bóng vào [quy cách chung](trang-tri/CHUAN-BO-9-ANH.md). Các mốc chờ duyệt T75 trước đây là lịch sử. Không sửa ảnh hoặc plugin.
 
