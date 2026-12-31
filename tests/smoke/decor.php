@@ -20,6 +20,7 @@ use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\Originals;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoNeeds;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Catalog\Decor\Redrawn;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
@@ -30,6 +31,7 @@ use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Db\Tables;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Storage\R2Stores;
+use Opalina\ShopeeSync\Support\SyncException;
 use Opalina\ShopeeSync\Sync\ProductSync;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -1395,12 +1397,192 @@ opl_smoke_is( [ DraftRepository::DONE, [ 's-bong1.png', 's-bong3.png' ], '3:4' ]
 wp_delete_post( $white, true );
 wp_delete_post( $garnet, true );
 
+/* Bộ ảnh đã duyệt: tải lên kho R2, Bộ 9 Ảnh dùng đúng các tệp đó, một nút đổi cả hai sàn, mất ở đâu lấy lại được ở đó. */
+
+/** Upload one finished picture at "Bộ ảnh đã duyệt", as the page script does. */
+function opl_smoke_upload_ready( string $name, string $bytes ): array {
+	$path = wp_tempnam( 'opl-smoke-duyet' );
+	file_put_contents( $path, $bytes );
+	$_FILES = [ 'file' => [ 'name' => $name, 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $bytes ) ] ];
+	$answer = opl_smoke_ajax( 'decor_ready', 'decor_ready', [] );
+	$_FILES = [];
+	unlink( $path );
+	return [ $answer['ok'] ?? null, $answer['message'] ?? '' ];
+}
+
+/** Nine finished pictures of one product, number => JPG. */
+function opl_smoke_ready_set( string $name ): array {
+	$out = [];
+	foreach ( range( 1, 9 ) as $slot ) {
+		$out[ $slot ] = opl_smoke_photo( $name . $slot, 1200, 1200, 'jpeg' );
+	}
+	return $out;
+}
+
+/** Upload a whole set, true = everything was taken. */
+function opl_smoke_upload_set( int $id, array $set ): bool {
+	$ok = true;
+	foreach ( $set as $slot => $bytes ) {
+		$answer = opl_smoke_upload_ready( sprintf( '%d-%02d.jpg', $id, $slot ), $bytes );
+		$ok     = $ok && [ true, '' ] === $answer;
+	}
+	return $ok;
+}
+
+/** MD5 of the files a product shows on the website, the cover first. */
+function opl_smoke_prints( int $product_id ): array {
+	return array_map( static function ( int $id ): string { return (string) md5_file( get_attached_file( $id ) ); }, opl_smoke_gallery( $product_id ) );
+}
+
+if ( ! ( new SetStore() )->ready() ) {
+	opl_smoke_post( 'store_save', [ 'url' => $bucket, 'key_id' => str_repeat( 'A', 32 ), 'secret' => $secret ] );
+}
+ReadySet::forget();
+$promise = '<p>Bông tai bạc S925.</p><li>Sản phẩm y hình, do Opalina tự chụp trên mẫu thật.</li>';
+$says    = 'Bông tai bạc S925. Nội thành 1-2 ngày, các tỉnh 2-4 ngày. Ảnh do shop tự chụp trên mẫu thật, màu có thể chênh nhẹ tùy màn hình.';
+$ear     = opl_smoke_pair( $fake, 2071, 'Bông Tai Nụ Citrine 4 Li – Bạc S925', $promise, [ 'nu1.png', 'nu2.png', 'nu3.png' ], [ 'nu1.png' ] );
+$fake->items[2071]['base']['description'] = $says;
+$alone = opl_smoke_pair( $fake, 2072, 'Bông Tai Nụ Topaz 4 Li – Bạc S925', $promise, [ 'to1.png', 'to2.png' ], [ 'to1.png' ] );
+unset( $fake->items[2072] );
+( new ProductSync( $plugin->context() ) )->process( [ 2071 ] );
+do_action( Scheduler::H_CATALOG );
+$old   = opl_smoke_gallery( $ear );
+$store = [ 'view' => 'decor', 'part' => 'ready' ];
+$press = [ 'style' => 'chin', 'trio' => '1', 'frames' => '1', 'old' => '0', 'to' => 'both', 'ready' => '1' ];
+opl_smoke_has( 'Chưa có bộ nào đủ 9 tấm', opl_smoke_page( $page, $store ), 'Chưa có bộ nào thì nói rõ' );
+$set = opl_smoke_ready_set( 'duyet' );
+foreach ( [
+	'bong-tai-01.jpg'   => [ $set[1], 'Tên tệp phải là mã sản phẩm' ],
+	'99999999-01.jpg'   => [ $set[1], 'Không có sản phẩm website hay bài Shopee nào mã 99999999' ],
+	$ear . '-01.jpg'    => [ opl_smoke_photo( 'nho', 800, 800, 'jpeg' ), 'Cần ảnh vuông' ],
+	$ear . '-02.jpg'    => [ opl_smoke_photo( 'png', 1200, 1200 ), 'không phải ảnh JPG' ],
+] as $name => [ $bytes, $why ] ) {
+	$answer = opl_smoke_upload_ready( (string) $name, $bytes );
+	opl_smoke_is( [ false, true ], [ $answer[0], false !== strpos( $answer[1], $why ) ], 'Không nhận tệp sai: ' . $answer[1] );
+}
+opl_smoke_is( true, opl_smoke_upload_set( $ear, array_diff_key( $set, [ 9 => 1 ] ) ), 'Nhận tám tấm đầu' );
+opl_smoke_has( 'thiếu tấm 09', opl_smoke_page( $page, $store ), 'Bộ chưa đủ thì chưa dùng, nói thiếu tấm nào' );
+$rows = new DecorRows( 1, $plugin->settings() );
+opl_smoke_is( [], array_filter( array_column( array_column( $rows->plan( $rows->one( 2071 ), 'chin', $rows->usual( 'chin' ) )['shopee'], 'deco' ), 'ready' ) ), 'Bộ chưa đủ thì Bộ 9 Ảnh vẫn ghép như thường' );
+opl_smoke_is( true, opl_smoke_upload_set( $ear, [ 9 => $set[9] ] ), 'Nhận tấm thứ chín' );
+$other = opl_smoke_ready_set( 'topaz' );
+opl_smoke_is( true, opl_smoke_upload_set( $alone, $other ), 'Nhận bộ của sản phẩm chỉ có trên website' );
+$kept = preg_grep( '~^bo-anh-duyet/' . $ear . '-bong-tai-nu-citrine[a-z0-9-]*/0[1-9]-[a-f0-9]{8}\.jpg$~', array_keys( $fake->bucket ) );
+opl_smoke_is( 9, count( $kept ), 'Chín tệp nằm trong thư mục riêng của sản phẩm' );
+opl_smoke_is( [ $old, [ 's-nu1.png' ] ], [ opl_smoke_gallery( $ear ), opl_smoke_shows( $fake, 2071 ) ], 'Tải lên kho chưa đổi gì trên hai sàn' );
+$html = opl_smoke_page( $page, $store );
+foreach ( [ '>Đổi cả 2 sản phẩm trên hai sàn', 'Bộ ảnh đã duyệt', 'Sửa câu nói về ảnh', 'bo-anh-duyet/' . $ear . '-' ] as $text ) {
+	opl_smoke_has( $text, $html, 'Trang Bộ ảnh đã duyệt có: ' . $text );
+}
+$fake->refuse = [ 'image' => 'product.error_item_locked' ];
+opl_smoke_post( 'decor_apply', $press + [ 'go' => 'rows', 'rows' => [ '2071' ] ] );
+$draft = opl_smoke_decorate( $plugin, 2071 );
+
+$fake->refuse = [];
+opl_smoke_is( [ DraftRepository::FAILED, $says, [ 's-nu1.png' ] ], [ $draft['state'], $fake->items[2071]['base']['description'], opl_smoke_shows( $fake, 2071 ) ], 'Shopee khóa ảnh vì khuyến mãi thì câu chữ cũng chờ ' . $draft['error'] );
+opl_smoke_is( array_map( 'md5', array_values( $set ) ), opl_smoke_prints( $ear ), 'Website vẫn đổi xong, đúng từng tệp đã duyệt' );
+opl_smoke_has( '>Đổi cả 2 sản phẩm trên hai sàn', opl_smoke_page( $page, $store ), 'Còn thiếu một sàn thì vẫn đếm là cần đổi' );
+opl_smoke_post( 'decor_apply', $press + [ 'go' => 'all' ] );
+$draft = opl_smoke_decorate( $plugin, 2071 );
+$web   = ( new DraftRepository() )->find( 1, DraftRepository::DECOR, $alone );
+opl_smoke_is( [ DraftRepository::DONE, DraftRepository::DONE ], [ $draft['state'], $web['state'] ], 'Một nút đổi cả bài Shopee và sản phẩm chỉ có trên website ' . $draft['error'] . $web['error'] );
+$there = array_map( static function ( string $image ) use ( $fake ): string { return md5( $fake->files[ $image ] ); }, opl_smoke_shows( $fake, 2071 ) );
+opl_smoke_is( array_map( 'md5', array_values( $set ) ), $there, 'Shopee nhận đúng từng tệp đã duyệt, đúng thứ tự' );
+opl_smoke_is( array_map( 'md5', array_values( $other ) ), opl_smoke_prints( $alone ), 'Sản phẩm chỉ có trên website cũng vậy' );
+opl_smoke_is( [ true, false, false ], [ false !== strpos( $fake->items[2071]['base']['description'], 'các tỉnh 2-4 ngày. Ảnh trong bài là ảnh minh họa, dựng theo mẫu thật.' ), strpos( $fake->items[2071]['base']['description'], 'tự chụp' ), strpos( wc_get_product( $ear )->get_description(), 'tự chụp' ) ], 'Câu nói về ảnh đổi theo, phần còn lại giữ nguyên' );
+do_action( Scheduler::H_CATALOG );
+$html = opl_smoke_page( $page, $store );
+opl_smoke_has( '>Đổi cả 0 sản phẩm trên hai sàn', $html, 'Đổi xong thì không đòi đổi lại' );
+opl_smoke_is( false, strpos( $html, 'Xem lại lời văn' ), 'Không còn câu nào nói sai về ảnh' );
+$rows = new DecorRows( 1, $plugin->settings() );
+opl_smoke_is( [], array_intersect_key( Redrawn::board( $rows, $rows->every() ), [ 2071 => 1, $alone => 1 ] ), 'Trang Cập nhật mẫu không báo là ảnh cũ' );
+opl_smoke_is( [], array_diff( $old, $rows->one( 2071 )['photos'] ), 'Vẫn nhớ đủ ảnh gốc của sản phẩm' );
+opl_smoke_has( 'Đã đúng mẫu này', opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2071', 'to' => 'both' ] + $press ), 'Trang Chỉnh ảnh mở được và nói đã đúng' );
+
+/* Mất ảnh: website bị thay ảnh thì lấy lại từ kho; kho mất tệp thì lấy lại từ website; cả hai trục trặc thì không ghép ảnh khác thay vào. */
+
+$product = wc_get_product( $ear );
+$new9    = opl_smoke_gallery( $ear );
+$product->set_image_id( $old[0] );
+$product->set_gallery_image_ids( [] );
+$product->save();
+do_action( Scheduler::H_CATALOG );
+opl_smoke_has( '>Đổi cả 1 sản phẩm trên hai sàn', opl_smoke_page( $page, $store ), 'Website bị thay ảnh thì hiện lại là cần đổi' );
+opl_smoke_post( 'decor_apply', $press + [ 'go' => 'all' ] );
+$draft = opl_smoke_decorate( $plugin, 2071 );
+opl_smoke_is( [ DraftRepository::DONE, $new9 ], [ $draft['state'], opl_smoke_gallery( $ear ) ], 'Lấy lại đủ chín ảnh, không tạo tệp thừa ' . $draft['error'] );
+$lost  = current( $kept );
+$bytes = $fake->bucket[ $lost ];
+unset( $fake->bucket[ $lost ] );
+opl_smoke_post( 'store_do', [ 'go' => 'audit', 'store' => $kho ] );
+opl_smoke_has( 'đã cất lại từ Thư viện website', opl_smoke_notice(), 'Kiểm kê thấy thiếu thì cất lại từ website' );
+opl_smoke_is( true, $bytes === ( $fake->bucket[ $lost ] ?? '' ), 'Kho có lại đúng tệp cũ' );
+$rows = new DecorRows( 1, $plugin->settings() );
+$spec = $rows->plan( $rows->one( 2071 ), 'chin', $rows->usual( 'chin' ) )['shopee'][0]['deco'];
+
+$fake->bucket_error = 500;
+opl_smoke_is( $set[1], DecorStore::picture( $spec ), 'Kho không trả lời thì dùng đúng tệp đó ở website' );
+$fake->bucket_error = 0;
+opl_smoke_is( true, opl_smoke_upload_set( $ear, [ 1 => opl_smoke_photo( 'bia-moi', 1200, 1200, 'jpeg' ) ] ), 'Tải ảnh bìa bản mới' );
+opl_smoke_is( $bytes, $fake->bucket[ $lost ] ?? '', 'Bản cũ vẫn nằm trong kho' );
+$why = '';
+try {
+	DecorStore::picture( $spec );
+} catch ( SyncException $e ) {
+	$why = $e->getMessage();
+}
+opl_smoke_has( 'vừa được thay sau khi xem trước', $why, 'Ảnh vừa thay thì không ghi bản chưa ai xem' );
+opl_smoke_has( '>Đổi cả 1 sản phẩm trên hai sàn', opl_smoke_page( $page, $store ), 'Có bản mới thì sản phẩm đó cần đổi' );
+
+/* Ảnh đã đăng bằng tay từ trước: tải lên kho xong thì plugin nhận ra, không đòi đổi lại. Biến thể dùng chung ảnh cũ thì theo ảnh bìa mới. */
+
+$hand  = opl_smoke_ready_set( 'tay' );
+$files = [];
+foreach ( $hand as $slot => $bytes ) {
+	$upload  = wp_upload_bits( 'tay-' . $slot . '.jpg', null, $bytes );
+	$files[] = wp_insert_attachment( [ 'post_title' => 'tay ' . $slot, 'post_mime_type' => 'image/jpeg' ], $upload['file'] );
+	wp_update_attachment_metadata( end( $files ), [ 'width' => 1200, 'height' => 1200, 'file' => _wp_relative_upload_path( $upload['file'] ) ] );
+}
+$product = wc_get_product( $alone );
+$product->set_image_id( $files[0] );
+$product->set_gallery_image_ids( array_slice( $files, 1 ) );
+$product->save();
+opl_smoke_is( true, opl_smoke_upload_set( $alone, $hand ), 'Tải bộ đã đăng bằng tay lên kho' );
+$rows = new DecorRows( 1, $plugin->settings() );
+$row  = $rows->every()[ $alone ];
+opl_smoke_is( [ 'done', 'chin' ], [ $rows->outlook( $row, [ 'style' => 'chin', 'wish' => $rows->usual( 'chin' ), 'to' => 'both' ] )[2], $row['using']['woo'] ], 'Nhận ra ảnh đã đăng bằng tay' );
+$colour = new WC_Product_Attribute();
+$colour->set_name( 'Cỡ' );
+$colour->set_options( [ '3 li', '4 li' ] );
+$colour->set_variation( true );
+$parent = new WC_Product_Variable( $alone );
+$parent->set_sku( '' );
+$parent->set_attributes( [ $colour ] );
+$parent->set_image_id( $old[0] );
+$parent->set_gallery_image_ids( [] );
+$parent->save();
+$kids = [];
+foreach ( [ '3 li', '4 li' ] as $size ) {
+	$kid = new WC_Product_Variation();
+	$kid->set_props( [ 'parent_id' => $alone, 'sku' => 'DECO-2072-' . $size[0], 'regular_price' => '500000', 'attributes' => [ 'co' => $size ], 'image_id' => $old[1] ] );
+	$kids[] = $kid->save();
+}
+do_action( Scheduler::H_CATALOG );
+opl_smoke_post( 'decor_apply', $press + [ 'go' => 'rows', 'rows' => [ (string) $alone ] ] );
+opl_smoke_decorate( $plugin, 2071 );
+$web = ( new DraftRepository() )->find( 1, DraftRepository::DECOR, $alone );
+opl_smoke_is( [ DraftRepository::DONE, $files, [ $files[0], $files[0] ] ], [ $web['state'], opl_smoke_gallery( $alone ), array_map( static function ( int $id ): int { return (int) wc_get_product( $id )->get_image_id( 'edit' ); }, $kids ) ], 'Biến thể đang dùng chung ảnh cũ thì theo ảnh bìa mới ' . $web['error'] );
+wp_delete_post( $ear, true );
+wp_delete_post( $alone, true );
+$wpdb->delete( Tables::name( 'decor_sets' ), [ 'style' => ReadySet::STYLE ] );
+ReadySet::forget();
+
 /* Cài đặt: khai báo mức của hai loại shop. */
 
 $saved = $plugin->settings()->all();
 opl_smoke_is( [ 'mall', 9, 5000, 9, 3000 ], [ $saved['shop_kind'], $saved['mall_images'], $saved['mall_description'], $saved['normal_images'], $saved['normal_description'] ], 'Mức tối đa khai báo sẵn' );
 
-foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042, 2051, 2052, 2061 ] as $id ) {
+foreach ( [ 2001, 2002, 2003, 2004, 2041, 2042, 2051, 2052, 2061, 2071 ] as $id ) {
 	unset( $fake->items[ $id ] );
 }
 

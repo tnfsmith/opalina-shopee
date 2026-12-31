@@ -96,6 +96,11 @@ final class SyncWriter {
 			if ( isset( $this->progress['done'][ $part ] ) || isset( $this->progress['failed'][ $part ] ) ) {
 				continue;
 			}
+			if ( $this->is_decor() && isset( $this->progress['failed'][ str_replace( '_text', '_images', (string) $part ) ] ) ) {
+				$this->progress['failed'][ $part ] = 'chờ ảnh đổi được, vì câu mới nói về ảnh mới';
+				$this->save();
+				continue;
+			}
 			try {
 				$changed = ! $undo && $now[ $part ] !== ( $this->data['now'][ $part ] ?? '' );
 				if ( $changed && ! isset( $this->progress['sent'][ $part ] ) ) {

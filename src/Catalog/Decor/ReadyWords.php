@@ -24,6 +24,9 @@ final class ReadyWords {
 	/** Còn chữ này thì bài vẫn nói sai về ảnh. */
 	const WRONG = '/tự chụp|không dùng ảnh dựng/iu';
 
+	/** Có trong mọi câu mới. */
+	const NEW = 'inh họa, dựng theo mẫu thật';
+
 	/** Đá thiên nhiên: mỗi viên một sắc. */
 	const NATURAL = [ 'da', DecorConfig::MIXED ];
 
@@ -58,6 +61,11 @@ final class ReadyWords {
 		$tone = 'Màu có thể chênh nhẹ tùy ' . ( in_array( $line, self::NATURAL, true ) ? 'viên đá' : 'ánh sáng' ) . ' và màn hình.';
 		$full = (string) preg_replace( self::SHOPEE, 'Ảnh trong bài là ảnh minh họa, dựng theo mẫu thật. ' . $tone . ' Món trong ảnh gói quà chỉ minh họa cách gói.', $text );
 		return mb_strlen( $full ) <= $most ? $full : (string) preg_replace( self::SHOPEE, 'Ảnh minh họa, dựng theo mẫu thật. ' . $tone, $text );
+	}
+
+	/** Does the text say the pictures are illustrations? */
+	public static function told( string $text ): bool {
+		return false !== strpos( $text, self::NEW );
 	}
 
 	/** Does the text still say the shop took these pictures? */

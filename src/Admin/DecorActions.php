@@ -28,6 +28,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
+use Opalina\ShopeeSync\Catalog\Decor\ReadyWords;
 use Opalina\ShopeeSync\Catalog\Decor\Redrawn;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
@@ -114,6 +115,7 @@ final class DecorActions extends FormHandler {
 		$this->able( $back, 'before' !== $go );
 		$done = 0;
 		$skip = [];
+		$told = 0;
 		$web  = DecorRows::alone( $rows );
 		foreach ( $rows as $id => $row ) {
 			$here = CatalogDecor::fit( $choice, $row );
@@ -127,11 +129,12 @@ final class DecorActions extends FormHandler {
 			}
 			if ( '' === $why ) {
 				++$done;
+				$told += 'before' === $go && ( ReadyWords::told( $row['shopee']['text'] ?? '' ) || ReadyWords::told( $row['products'][0]['description'] ) ) ? 1 : 0;
 			} else {
 				$skip[ $why ] = ( $skip[ $why ] ?? 0 ) + 1;
 			}
 		}
-		$said = '';
+		$said = $told ? ' ' . $told . ' sản phẩm có câu "ảnh minh họa, dựng theo mẫu thật" trong bài: nút này chỉ trả ảnh. Muốn trả cả câu cũ thì bấm Khôi phục ở Shopee Sync → Ghép 2 sàn → tab Bản nháp.' : '';
 		foreach ( $skip as $why => $times ) {
 			$said .= ' Bỏ qua ' . $times . ': ' . rtrim( $why, '.' ) . '.';
 		}
