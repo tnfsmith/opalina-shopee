@@ -241,7 +241,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T82 | Dựng Bộ 9 Ảnh cho hai mặt dây ngọc trai theo chuẩn T75: #3223, #3248. Tệp: `docs/trang-tri/t82/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | **Chủ shop duyệt cả hai bộ ngày 2026-12-31** | [Bộ duyệt, nguồn ảnh, kết quả kiểm tra](trang-tri/t82/README.md). Hai bộ qua `kiem.py`. Không ghi lên website, Shopee, R2 |
 | T83 | Soạn bản xem trước đổi ảnh nhẫn #1521 trên hai sàn, thêm bảng size kiểu T75. Tệp: `docs/trang-tri/t83/`, một dòng ở `docs/trang-tri/t69/dung.mjs`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | ✅ **Đã đổi trên hai sàn 2026-12-31** | [Kết quả](trang-tri/t83/README.md). Đọc lại hai sàn: đủ ảnh, đúng thứ tự, chỉ ba câu đã duyệt đổi. Đã thay cả bảng size trên Shopee và ảnh 10 size trên website |
 | T84 | Soạn bản xem trước đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên hai sàn, thêm bốn bảng size. Tệp: `docs/trang-tri/t84/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | ✅ **Đã đổi trên hai sàn 2026-12-31** | [Kết quả](trang-tri/t84/README.md). Đọc lại hai sàn: đủ ảnh, đúng thứ tự, chỉ các câu đã duyệt đổi. Chưa ghi R2 |
-| T85 | Bản 0.47.0: đưa các bộ ảnh đã duyệt vào Bộ 9 Ảnh, cất trên R2, một lần bấm đổi cả hai sàn; rồi đổi 13 đôi bông tai #1525–#1529, #1541–#1546, #1553, #3671. Tệp: `src/Catalog/Decor/`, `src/Admin/`, `src/Catalog/SyncWriter.php`, `assets/decor.*`, `tests/`, `docs/trang-tri/t85/`, tài liệu | Claude Code, 2026-12-31 | Đang làm | Mục 26 |
+| T85 | Bản 0.47.0: đưa các bộ ảnh đã duyệt vào Bộ 9 Ảnh, cất trên R2, một lần bấm đổi cả hai sàn; rồi đổi 13 đôi bông tai #1525–#1529, #1541–#1546, #1553, #3671. Tệp: `src/Catalog/Decor/`, `src/Admin/`, `src/Catalog/SyncWriter.php`, `assets/decor.*`, `tests/`, `docs/trang-tri/t85/`, tài liệu | Claude Code, 2026-12-31 | Mã xong, duyệt phát hành 2026-12-31. Còn tải ảnh lên R2 và đổi 13 đôi | Mục 26 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -317,6 +317,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-31 | Đồng ý thay ảnh bảng size cũ của bài Shopee 50263321906 và đổi ảnh 10 size nhẫn #1521 trên website sang ảnh bìa mới | Chủ shop |
 | 2026-12-31 | Đồng ý đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên website và Shopee theo bản xem trước T84, kèm ba câu nói về ảnh, bảng size và ảnh 10 size. Chỉ cho bốn món này | Chủ shop |
 | 2026-12-31 | Đổi ảnh 13 đôi bông tai trên cả hai sàn theo bộ T75, T78. Đưa ảnh đã duyệt vào Bộ 9 Ảnh để đổi đồng loạt, giữ ảnh an toàn trên R2 và lấy từ R2 về lại hai sàn khi cần | Chủ shop |
+| 2026-12-31 | Đồng ý gộp PR #95 và phát hành 0.47.0, dùng câu mới về ảnh ở mục 26. Duyệt ba bộ cho bài Shopee bán sáu đôi (54863586985, 51713596207, 42687255000), bỏ dòng "Sáu Loại Đá 4 Li" trên ảnh bìa | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -923,4 +924,4 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 2. Lưu lại hiện trạng 13 đôi bông tai trên hai sàn.
 3. Tải bộ của năm nhẫn và 13 đôi bông tai lên kho. Năm nhẫn phải hiện **Đã đúng mẫu này**.
 4. Xem bảng, bấm đổi 13 đôi bông tai, đọc lại hai sàn.
-5. Ba bài Shopee bán nhiều đôi (54863586985, 51713596207, 42687255000) cần bộ riêng, chủ shop duyệt trước rồi mới tải lên.
+5. Ba bài Shopee bán nhiều đôi (54863586985, 51713596207, 42687255000) có bộ riêng, chủ shop đã duyệt ngày 2026-12-31. Tải lên cùng lượt.

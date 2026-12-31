@@ -22,8 +22,7 @@ function cover(){
 	start();
 	place(img.n1,cho[1]);
 	logo();rules(255,319);
-	const [tren,duoi]=name.split(' | ');
-	for(const [str,y] of [[tren,1720],[duoi,1835]])label(str,1000,y,1760,82,'italic 600 Lora',brown,'center',62);
+	label(name,1000,1778,1760,82,'italic 600 Lora',brown,'center',62);
 	end();
 }
 

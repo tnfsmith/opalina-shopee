@@ -1,6 +1,6 @@
 # T85 · Bộ ảnh cho ba bài Shopee bán sáu đôi
 
-**Ngày 31/12/2026. Chờ chủ shop duyệt.** Chưa tải lên kho R2, chưa ghi lên Shopee hay website.
+**Chủ shop duyệt ngày 31/12/2026**, bỏ dòng "Sáu Loại Đá 4 Li" trên ảnh bìa. Chưa tải lên kho R2, chưa ghi lên Shopee hay website.
 
 Ba bài này bán sáu loại đá trong một bài, nên không dùng bộ của riêng một đôi được: khách sẽ tưởng chỉ bán loại đó. Bộ mới dùng lại ảnh đã duyệt ở [T75](../t75/README.md) và [T78](../t78/README.md), chỉ dựng thêm bảng chọn đá, tấm thông số chung và tấm bảo hành chung.
 
@@ -26,4 +26,4 @@ python -B -X utf8 docs/trang-tri/t85/kiem.py 54863586985 docs/trang-tri/t85/duye
 
 ## Ảnh để tải lên kho
 
-18 bộ đã duyệt (năm nhẫn, 13 đôi bông tai) đã gom sẵn, 167 tệp, đúng tên trang **Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt** cần. Nhẫn có thêm tấm 10 là bảng size. Tệp nằm ở kho ảnh cạnh repo: `opalina-anh-nen-trang/bo-anh-duyet-tai-len/`.
+21 bộ đã duyệt (năm nhẫn, 13 đôi bông tai, ba bài Shopee bán sáu đôi) đã gom sẵn, 194 tệp, đúng tên trang **Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt** cần. Nhẫn có thêm tấm 10 là bảng size. Tệp nằm ở kho ảnh cạnh repo: `opalina-anh-nen-trang/bo-anh-duyet-tai-len/`.

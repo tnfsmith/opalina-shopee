@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.47.0] – beta – chờ phát hành
+## [0.47.0] – beta
 
 Bộ ảnh chủ shop đã duyệt nằm trong kho R2 và là một phần của **Bộ 9 Ảnh**: một nút đổi cả Shopee và website, mất ở đâu lấy lại được ở đó.
 
