@@ -27,7 +27,7 @@ Tấm 02 giữ nguyên ảnh chụp, chỉ cắt vuông.
 
 ## Cần chủ shop xem
 
-- **Màu ngọc:** ảnh chụp ngả vàng vì nắng. Mẫu dựng để trắng ngà theo chữ "trắng ngà" trên website. Cần so với viên thật.
+- **Màu ngọc:** ảnh chụp ngả vàng vì nắng. Mẫu dựng để trắng ngà theo chữ "trắng ngà" trên website. Chủ shop xác nhận giống viên thật, 31/12/2026.
 - **Độ dài lắc tay** chưa ghi trên website, nên tấm 04 không nói.
 - Thẻ bạc bầu dục để trơn, không khắc chữ, vì ảnh chụp không đọc được chữ nào.
 - Ảnh đeo 3178 của #3180 chỉ rộng 853 px, nên tấm 02 của món này mềm hơn hai món kia. Có ảnh gốc lớn hơn thì thay.

@@ -26,9 +26,9 @@
 
 ## Cần chủ shop xem
 
-- **#2740 là chất liệu gì?** Website và Shopee chưa ghi. Tấm 04 và 09 vì vậy không nói chất liệu, tấm 09 chỉ có thẻ bảo hành.
-- **Khóa dây ở tấm 06 của #2740** dựng từ một ảnh chụp nhỏ. Cần so với khóa thật.
-- **Màu ngọc của #1540:** ảnh chụp ngả vàng vì ánh sáng ấm. Mẫu dựng để trắng hồng nhẹ. Cần so với viên thật.
+- **#2740 là Bạc S925**, chủ shop xác nhận 31/12/2026. Tấm 04 dựng trước đó nên chưa ghi chất liệu; thêm dòng này trước khi đăng món này.
+- **Khóa dây ở tấm 06 của #2740** dựng từ một ảnh chụp nhỏ. Chủ shop xác nhận đúng, 31/12/2026.
+- **Màu ngọc của #1540:** ảnh chụp ngả vàng vì ánh sáng ấm. Mẫu dựng để trắng hồng nhẹ. Chủ shop xác nhận giống viên thật, 31/12/2026.
 - **#1540 không có ảnh người đeo.** Tấm 02 dùng ảnh bối cảnh thật của chính món này.
 - **Ảnh 2119 đang nằm nhầm chỗ:** ảnh người đeo dây bướm, nhưng website đang để trong #1539. Bộ mới dùng ảnh này cho #2859.
 - Độ dài dây của #1539 và #1540 chưa ghi ở đâu, nên tấm 04 không nói. Không có ảnh khóa của ba dây ngọc trai, nên không dựng khóa.

@@ -58,7 +58,7 @@ export function render(files,out,product=null){
 	if(!result) throw Error('Trình duyệt không trả ảnh. Kiểm tra EDGE_PATH và bộ nhớ.');
 	const data=JSON.parse(result[1]);
 	if(data.error) throw Error(data.error);
-	if(data.frames.length!==(product?9:11) || (!product && data.stress.length!==4)) throw Error('Thiếu tấm hoặc thiếu tên thử');
+	if(data.frames.length!==(product?product.so||9:11) || (!product && data.stress.length!==4)) throw Error('Thiếu tấm hoặc thiếu tên thử');
 	const outputs=data.frames.map((frame,i)=>[String(i+1).padStart(2,'0'),frame]);
 	outputs.push(['tong-quan',data.grid]);
 	if(!product) outputs.push(['so-sanh',data.compare]);
