@@ -1550,9 +1550,11 @@ $product->set_image_id( $files[0] );
 $product->set_gallery_image_ids( array_slice( $files, 1 ) );
 $product->save();
 opl_smoke_is( true, opl_smoke_upload_set( $alone, $hand ), 'Tải bộ đã đăng bằng tay lên kho' );
+do_action( Scheduler::H_CATALOG ); // Ảnh vừa đăng thì plugin xem ở nền trước đã.
 $rows = new DecorRows( 1, $plugin->settings() );
 $row  = $rows->every()[ $alone ];
-opl_smoke_is( [ 'done', 'chin' ], [ $rows->outlook( $row, [ 'style' => 'chin', 'wish' => $rows->usual( 'chin' ), 'to' => 'both' ] )[2], $row['using']['woo'] ], 'Nhận ra ảnh đã đăng bằng tay' );
+$look = $rows->outlook( $row, [ 'style' => 'chin', 'wish' => $rows->usual( 'chin' ), 'to' => 'both' ] );
+opl_smoke_is( [ 'done', [], '', 'chin' ], [ $look[2], array_keys( $look[1] ), $row['held'], $row['using']['woo'] ], 'Nhận ra ảnh đã đăng bằng tay' );
 $colour = new WC_Product_Attribute();
 $colour->set_name( 'Cỡ' );
 $colour->set_options( [ '3 li', '4 li' ] );
