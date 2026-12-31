@@ -7,6 +7,7 @@
 ### Fixed
 
 - **Ô tải ảnh ở trang Ảnh phân loại không nhận tệp.** Chọn tệp xong thì không có gì xảy ra. Nay chọn tệp là tải lên ngay, có dòng báo đang tải tới đâu. Trang: **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh phân loại**.
+- **Tên phân loại thừa một dấu cách vẫn nhận đúng ảnh.** Trước đây tên trên Shopee có hai dấu cách thì phân loại đó giữ ảnh cũ.
 
 ## [0.48.0] – beta
 
