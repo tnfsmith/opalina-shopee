@@ -1,0 +1,318 @@
+{
+	"shopee": {
+		"45763616738": [
+			{"ten": "Mặt MOI trắng 5 li", "anh": "mat-1548-5", "cu": "vn-11134207-81ztc-mszbhj13uya00a"},
+			{"ten": "Mặt MOI xanh lá 5 li", "anh": "mat-1547-5", "cu": "vn-11134207-81ztc-mszbhd8qbvuu23"},
+			{"ten": "Mặt trắng 5li + Dây", "anh": "day-1548-5", "cu": "vn-11134207-81ztc-mszbh4rwgyrs1b"},
+			{"ten": "Mặt xanh lá 5li +Dây", "anh": "day-1547-5", "cu": "vn-11134207-81ztc-mszbgpwylukpdb"},
+			{"ten": "Mặt MOI trắng 4 li", "anh": "mat-1548-4", "cu": "vn-11134207-81ztc-mszbg7zhhhja0b"},
+			{"ten": "Mặt MOI xanh lá 4 li", "anh": "mat-1547-4", "cu": "vn-11134207-81ztc-mszbfxhnku16bd"},
+			{"ten": "Mặt trắng 4li + Dây", "anh": "day-1548-4", "cu": "vn-11134207-81ztc-msza84q0l79g71"},
+			{"ten": "Mặt xanh lá 4li +Dây", "anh": "day-1547-4", "cu": "vn-11134207-81ztc-msza88cxgxs185"},
+			{"ten": "Mặt đỏ Garnet 4li", "anh": "mat-3653", "cu": "vn-11134207-81ztc-mwh8speisavdc6"},
+			{"ten": "Mặt Garnet 4li + dây", "anh": "day-3653", "cu": "vn-11134207-81ztc-mwh8speisavdc6"},
+			{"ten": "Mặt vàng Citrine 4li", "anh": "mat-3657", "cu": "vn-11134207-81ztc-mwh8sjp8hxjh16"},
+			{"ten": "MặtCitrine 4li l+dây", "anh": "day-3657", "cu": "vn-11134207-81ztc-mwh8sjp8hxjh16"},
+			{"ten": "Mặt tím Amethyst 4li", "anh": "mat-3661", "cu": "vn-11134207-81ztc-mwh8rn565dz998"},
+			{"ten": "MặtAmethyst 4li+dây", "anh": "day-3661", "cu": "vn-11134207-81ztc-mwh8rn565dz998"},
+			{"ten": "Mặt Topaz 4li", "anh": "mat-3665", "cu": "vn-11134207-81ztc-mwh8rvjja3nx69"},
+			{"ten": "MặtTopaz 4li+dây", "anh": "day-3665", "cu": "vn-11134207-81ztc-mwh8rvjja3nx69"},
+			{"ten": "Dây mắc xích,42cm", "anh": "day-mx-42", "cu": "vn-11134207-81ztc-mwh87io7d69se5"}
+		],
+		"54863586985": [
+			{"ten": "1 đôi 4li trắng", "anh": "doi-1546-4", "cu": "vn-11134207-81ztc-mt1yjl23aww06c"},
+			{"ten": "1 chiếc 4li trắng", "anh": "chiec-1546-4", "cu": "vn-11134207-81ztc-mt1yjl23aww06c"},
+			{"ten": "1 đôi 5li trắng", "anh": "doi-1546-5", "cu": "vn-11134207-81ztc-mt1yjyqmvsi17e"},
+			{"ten": "1 chiếc 5li trắng", "anh": "chiec-1546-5", "cu": "vn-11134207-81ztc-mt1yjyqmvsi17e"},
+			{"ten": "1 đôi 4li xanh lá", "anh": "doi-1545-4", "cu": "vn-11134207-81ztc-mwe1qn597ax228"},
+			{"ten": "1 chiếc 4li xanh lá", "anh": "chiec-1545-4", "cu": "vn-11134207-81ztc-mwe1si66lh524b"},
+			{"ten": "1 đôi 5li xanh lá", "anh": "doi-1545-5", "cu": "vn-11134207-81ztc-mwe1t1bqboqq1a"},
+			{"ten": "1 chiếc 5li xanh lá", "anh": "chiec-1545-5", "cu": "vn-11134207-81ztc-mwe1xnwv8wzmc6"},
+			{"ten": "1 chiếc 4li Amethyst", "anh": "chiec-1543-4", "cu": "vn-11134207-81ztc-mwe27p6k7fv2d3"},
+			{"ten": "1 đôi 4li Amethyst", "anh": "doi-1543-4", "cu": "vn-11134207-81ztc-mwf86m7tohl7c6"},
+			{"ten": "1 chiếc 4li Citrine", "anh": "chiec-1544-4", "cu": "vn-11134207-81ztc-mwe2fknuiv4499"},
+			{"ten": "1 đôi 4li Citrine", "anh": "doi-1544-4", "cu": "vn-11134207-81ztc-mwf8icqtyyh2c7"},
+			{"ten": "1 chiếc 4li Garnet", "anh": "chiec-1542-4", "cu": "vn-11134207-81ztc-mwe2i2c68cnc30"},
+			{"ten": "1 đôi 4li Garnet", "anh": "doi-1542-4", "cu": "vn-11134207-81ztc-mwf8m4fsick153"},
+			{"ten": "1 chiếc 4li Topaz", "anh": "chiec-1541-4", "cu": "vn-11134207-81ztc-mwe2lvrm3t3h78"},
+			{"ten": "1 đôi 4li Topaz", "anh": "doi-1541-4", "cu": "vn-11134207-81ztc-mwpi0sng92bz48"}
+		],
+		"51313538626": [
+			{"ten": "MOI trắng 4 li", "anh": "mat-1535", "cu": "vn-11134207-81ztc-mqmvwkfm639o59"},
+			{"ten": "MOI xanh lá 4 li", "anh": "mat-1537", "cu": "vn-11134207-81ztc-mqmw0l59gnil10"},
+			{"ten": "MOI trắng + dây", "anh": "day-1535", "cu": "vn-11134207-81ztc-mqmvwkfm639o59"},
+			{"ten": "MOI xanh lá + dây", "anh": "day-1537", "cu": "vn-11134207-81ztc-mqmw28h6r7cwc2"}
+		],
+		"50263321906": [
+			{"ten": "Size 8", "anh": "bia-1521", "cu": "vn-11134207-81ztc-mqmu6jf1mkua81"},
+			{"ten": "Size 9–17", "anh": "bia-1521", "cu": "vn-11134207-81ztc-mst8m2lw3xfp44"}
+		],
+		"29295212966": [
+			{"ten": "MOI xanh lá 4 li", "anh": "bia-1525", "cu": "vn-11134207-81ztc-mqmur0kbhmoecc"}
+		],
+		"40682354426": [
+			{"ten": "Mặt Amethyst 4 li", "anh": "mat-1533", "cu": "vn-11134207-81ztc-mqmvukgsbsb04f"},
+			{"ten": "Combo Mặt+Dây 42cm", "anh": "day42-1533", "cu": "sg-11134201-8259h-mx88w123qd5qa3"},
+			{"ten": "Combo Mặt+Dây 45cm", "anh": "day45-1533", "cu": "sg-11134201-825ai-mx88w2wpgd9b0a"}
+		],
+		"41232265724": [
+			{"ten": "Size 8", "anh": "bia-1522", "cu": "vn-11134207-81ztc-mqmuag3s8dtta7"},
+			{"ten": "Size 9–17", "anh": "bia-1522", "cu": "vn-11134207-81ztc-mst8cnvctreu12"}
+		],
+		"42687255000": [
+			{"ten": "Moissanite Trắng", "anh": "doi-1526", "cu": "vn-11134207-81ztc-mwbi1dhzqqkvff"},
+			{"ten": "Moissanite Xanh lá", "anh": "doi-1525", "cu": "vn-11134207-81ztc-mwbi9m2xr7ka73"},
+			{"ten": "Garnet Đỏ", "anh": "doi-1527", "cu": "vn-11134207-81ztc-mwbj4kmdvmdt2c"},
+			{"ten": "Amethyst Tím", "anh": "doi-1529", "cu": "vn-11134207-81ztc-mwbj7mvrfjm445"},
+			{"ten": "Citrine Vàng", "anh": "doi-1528", "cu": "vn-11134207-81ztc-mwbjasj8c1s606"},
+			{"ten": "Peridot Xanh chuối", "anh": "doi-3671", "cu": "vn-11134207-81ztc-mwbjd2gusumi04"}
+		],
+		"44613329718": [
+			{"ten": "Citrine 4 li", "anh": "bia-1544", "cu": "vn-11134207-81ztc-mqmwfhayy9sf72"}
+		],
+		"44863611130": [
+			{"ten": "Garnet 4 li", "anh": "bia-1542", "cu": "vn-11134207-81ztc-mqmwafmuornv9e"}
+		],
+		"45163612220": [
+			{"ten": "Mặt MOI xanh lá 5 li", "anh": "mat-1547-5", "cu": "vn-11134207-81ztc-mszbhd8qbvuu23"},
+			{"ten": "Mặt xanh lá 5li +Dây", "anh": "day-1547-5", "cu": "vn-11134207-81ztc-mszbgpwylukpdb"},
+			{"ten": "Mặt trắng 5li + Dây", "anh": "day-1548-5", "cu": "vn-11134207-81ztc-mszbh4rwgyrs1b"},
+			{"ten": "Mặt MOI trắng 5li", "anh": "mat-1548-5", "cu": "vn-11134207-81ztc-mszbhj13uya00a"},
+			{"ten": "Mặt MOI trắng 4 li", "anh": "mat-1548-4", "cu": "vn-11134207-81ztc-mszbg7zhhhja0b"},
+			{"ten": "Mặt MOI xanh lá 4 li", "anh": "mat-1547-4", "cu": "vn-11134207-81ztc-mszbfxhnku16bd"},
+			{"ten": "Mặt trắng 4li + Dây", "anh": "day-1548-4", "cu": "vn-11134207-81ztc-msza84q0l79g71"},
+			{"ten": "Mặt xanh lá 4li +Dây", "anh": "day-1547-4", "cu": "vn-11134207-81ztc-msza88cxgxs185"},
+			{"ten": "Mặt đỏ Garnet 4li", "anh": "mat-3653", "cu": "vn-11134207-81ztc-mwh8speisavdc6"},
+			{"ten": "Mặt Garnet 4li + dây", "anh": "day-3653", "cu": "vn-11134207-81ztc-mwh2o2rr2adk4c"},
+			{"ten": "Mặt vàng Citrine 4li", "anh": "mat-3657", "cu": "vn-11134207-81ztc-mwh2pb3n9f5w24"},
+			{"ten": "MặtCitrine 4li l+dây", "anh": "day-3657", "cu": "vn-11134207-81ztc-mwh8sjp8hxjh16"},
+			{"ten": "Mặt tím Amethyst 4li", "anh": "mat-3661", "cu": "vn-11134207-81ztc-mwh8rn565dz998"},
+			{"ten": "MặtAmethyst 4li+dây", "anh": "day-3661", "cu": "vn-11134207-81ztc-mwh2x0ex1hj649"},
+			{"ten": "Mặt Topaz 4li", "anh": "mat-3665", "cu": "vn-11134207-81ztc-mwh8rvjja3nx69"},
+			{"ten": "MặtTopaz 4li+dây", "anh": "day-3665", "cu": "vn-11134207-81ztc-mwh309fix2bq10"},
+			{"ten": "Dây mắc xích,42cm", "anh": "day-mx-42", "cu": "vn-11134207-81ztc-mwh87io7d69se5"}
+		],
+		"45613575647": [
+			{"ten": "Mặt MOI xanh lá 4 li", "anh": "mat-1537", "cu": "vn-11134207-81ztc-mqmw28h6pssg06"},
+			{"ten": "Mặt MOI trắng 4 li", "anh": "mat-1535", "cu": "vn-11134207-81ztc-mqmvyikq7d3g41"},
+			{"ten": "Mặt MOI xanh lá +Dây", "anh": "day-1537", "cu": "vn-11134207-81ztc-mqmw28h6pssg06"},
+			{"ten": "Mặt MOI trắng +Dây", "anh": "day-1535", "cu": "vn-11134207-81ztc-mqmvyikq7d3g41"}
+		],
+		"45716406951": [
+			{"ten": "Mặt dây 6 li", "anh": "mat-1532", "cu": "vn-11134207-81ztc-ms59fzrms1dtde"}
+		],
+		"47813341874": [
+			{"ten": "Mặt dây Garnet 4 li", "anh": "mat-1555", "cu": "vn-11134207-81ztc-mrijh99g3bb91b"},
+			{"ten": "Combo Mặt+Dây 42cm", "anh": "day42-1555", "cu": "sg-11134201-825a1-mx88ydbtem1f91"},
+			{"ten": "Combo Mặt+Dây 45cm", "anh": "day45-1555", "cu": "sg-11134201-825a9-mx88yett3zlse0"}
+		],
+		"50213280233": [
+			{"ten": "Size 8", "anh": "bia-1520", "cu": "vn-11134207-81ztc-mqmu28ax9ngv12"},
+			{"ten": "Size 9–17", "anh": "bia-1520", "cu": "vn-11134207-81ztc-mst8w058ccu809"}
+		],
+		"50663600835": [
+			{"ten": "Amethyst 4 li", "anh": "bia-1543", "cu": "vn-11134207-81ztc-mqmwchtbpy4ia3"}
+		],
+		"51663537608": [
+			{"ten": "Mặt dây Garnet 6 li", "anh": "mat-1530", "cu": "vn-11134207-81ztc-mrijla7fwn4532"}
+		],
+		"51713596207": [
+			{"ten": "1 đôi xanh lá 4 li", "anh": "doi-1545-4", "cu": "vn-11134207-81ztc-mt211rq9ul8i5e"},
+			{"ten": "1 chiếc xanh lá 4 li", "anh": "chiec-1545-4", "cu": "vn-11134207-81ztc-mt211rq9ul8i5e"},
+			{"ten": "1 đôi xanh lá 5 li", "anh": "doi-1545-5", "cu": "vn-11134207-81ztc-mt211h0xgt1db0"},
+			{"ten": "1 chiếc xanh lá 5 li", "anh": "chiec-1545-5", "cu": "vn-11134207-81ztc-mwfb41x8qeitc4"},
+			{"ten": "1 đôi trắng 4 li", "anh": "doi-1546-4", "cu": "vn-11134207-81ztc-mwfb3gaoulfl9a"},
+			{"ten": "1 chiếc trắng 4 li", "anh": "chiec-1546-4", "cu": "vn-11134207-81ztc-mwfb2omob0ng67"},
+			{"ten": "1 đôi trắng 5 li", "anh": "doi-1546-5", "cu": "vn-11134207-81ztc-mwfb17tu42kw84"},
+			{"ten": "1 chiếc trắng 5li", "anh": "chiec-1546-5", "cu": "vn-11134207-81ztc-mwfb0nn1cyrv65"},
+			{"ten": "1 đôi Amethyst 4 li", "anh": "doi-1543-4", "cu": "vn-11134207-81ztc-mwf86m7tohl7c6"},
+			{"ten": "1 chiếc Amethyst 4li", "anh": "chiec-1543-4", "cu": "vn-11134207-81ztc-mwe27p6k7fv2d3"},
+			{"ten": "1 đôi Citrine 4 li", "anh": "doi-1544-4", "cu": "vn-11134207-81ztc-mwfaqx11wl59e3"},
+			{"ten": "1 chiếc Citrine 4 li", "anh": "chiec-1544-4", "cu": "vn-11134207-81ztc-mwe2fknuiv4499"},
+			{"ten": "1 đôi Garnet 4 li", "anh": "doi-1542-4", "cu": "vn-11134207-81ztc-mwf8m4fsick153"},
+			{"ten": "1 chiếc Garnet 4li", "anh": "chiec-1542-4", "cu": "vn-11134207-81ztc-mwe2i2c68cnc30"},
+			{"ten": "1 đôi Topaz 4 li", "anh": "doi-1541-4", "cu": "vn-11134207-81ztc-mwf8n5pgdw5n5d"},
+			{"ten": "1 chiếc Topaz 4li", "anh": "chiec-1541-4", "cu": "vn-11134207-81ztc-mwe2lvrm3t3h78"}
+		],
+		"52016440909": [
+			{"ten": "Dây mắc xích", "anh": "day-mx", "cu": "vn-11134207-81ztc-mt5e9dxub6kn40"},
+			{"ten": "Dây chấm bi", "anh": "day-cb", "cu": "vn-11134207-81ztc-mt5e9dxw0zk8c0"}
+		],
+		"52613543244": [
+			{"ten": "Mặt MOI trắng 6 li", "anh": "mat-1536", "cu": "vn-11134207-81ztc-mqmvyiiyrdou92"},
+			{"ten": "Mặt MOI xanh lá 6 li", "anh": "mat-1538", "cu": "vn-11134207-81ztc-mqmw285bqk99c8"},
+			{"ten": "Mặt MOI trắng + dây", "anh": "day-1536", "cu": "vn-11134207-81ztc-mqmvyiiyrdou92"},
+			{"ten": "Mặt MOI xanh lá +Dây", "anh": "day-1538", "cu": "vn-11134207-81ztc-mqmw285bqk99c8"}
+		],
+		"52713595728": [
+			{"ten": "Citrine 4 li 1 đôi", "anh": "doi-1544-4", "cu": "vn-11134207-81ztc-mqmwfhb2yya3f1"},
+			{"ten": "Citrine 4 li 1 chiếc", "anh": "chiec-1544-4", "cu": "vn-11134207-81ztc-mt5fxo7b4005ac"}
+		],
+		"53113314088": [
+			{"ten": "Amethyst 4 li", "anh": "bia-1529", "cu": "vn-11134207-81ztc-mqmv7fuzz9xpf4"}
+		],
+		"53363312635": [
+			{"ten": "Size 8", "anh": "bia-1523", "cu": "vn-11134207-81ztc-mqmui424vkzw8f"},
+			{"ten": "Size 9–17", "anh": "bia-1523", "cu": "vn-11134207-81ztc-mst8i5xztlaea3"}
+		],
+		"53372630126": [
+			{"ten": "Ngọc trai 8 li", "anh": "bia-2859", "cu": "vn-11134207-81ztc-mwa30qasy9e7e7"}
+		],
+		"53963320880": [
+			{"ten": "MOI trắng 4 li", "anh": "bia-1526", "cu": "vn-11134207-81ztc-mqmuvvklmxho28"}
+		],
+		"55213528319": [
+			{"ten": "Mặt dây Citrine 4 li", "anh": "mat-1531", "cu": "vn-11134207-81ztc-mqmvo7o549vm28"},
+			{"ten": "Combo Mặt+Dây 42cm", "anh": "day42-1531", "cu": "sg-11134201-8258y-mx88izxr34ew3e"},
+			{"ten": "Combo Mặt+Dây 45cm", "anh": "day45-1531", "cu": "sg-11134201-825a3-mx88j1tbow7yf6"}
+		],
+		"55263313534": [
+			{"ten": "Garnet 4 li", "anh": "bia-1527", "cu": "vn-11134207-81ztc-mqmv1f509a8fcb"}
+		],
+		"56763551116": [
+			{"ten": "Ngọc trai 8 li", "anh": "bia-1540", "cu": "vn-11134207-81ztc-mqmw6i0yuxogdb"}
+		],
+		"57313320395": [
+			{"ten": "Size 8", "anh": "bia-1524", "cu": "vn-11134207-81ztc-mqmukpftvrwt81"},
+			{"ten": "Size 9–17", "anh": "bia-1524", "cu": "vn-11134207-81ztc-mst8rpvgxfd635"}
+		],
+		"57513540992": [
+			{"ten": "Mặt Amethyst 6 li", "anh": "mat-1534", "cu": "vn-11134207-81ztc-mqmvtre0jua726"}
+		],
+		"57713551008": [
+			{"ten": "Ngọc trai 8 li", "anh": "bia-1539", "cu": "vn-11134207-81ztc-mqmw4q7gyx3hae"}
+		],
+		"57913555765": [
+			{"ten": "Mặt MOI xanh lá 6 li", "anh": "mat-1538", "cu": "vn-11134207-81ztc-mqmw28h6pssg06"},
+			{"ten": "Mặt MOI trắng 6 li", "anh": "mat-1536", "cu": "vn-11134207-81ztc-mqmvyiiyrdou92"},
+			{"ten": "Mặt MOI xanh lá +Dây", "anh": "day-1538", "cu": "vn-11134207-81ztc-mqmw0l57jtouf0"},
+			{"ten": "Mặt MOI Trắng + Dây", "anh": "day-1536", "cu": "vn-11134207-81ztc-mqmvyiiyrdou92"}
+		]
+	},
+	"website": {
+		"1530": [
+			{"id": 2333, "sku": "OPL-PC-GAR-6-M", "ten": "Mặt dây", "anh": "mat-1530", "cu": 1495},
+			{"id": 2334, "sku": "OPL-PC-GAR-6-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2335, "sku": "OPL-PC-GAR-6-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1530", "cu": 1495},
+			{"id": 2729, "sku": "OPL-PC-GAR-6-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1530", "cu": 1495}
+		],
+		"1531": [
+			{"id": 2336, "sku": "OPL-PF-CIT-4-M", "ten": "Mặt dây", "anh": "mat-1531", "cu": 1497},
+			{"id": 2337, "sku": "OPL-PF-CIT-4-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2338, "sku": "OPL-PF-CIT-4-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1531", "cu": 1497},
+			{"id": 2737, "sku": "OPL-PF-CIT-4-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1531", "cu": 1497}
+		],
+		"1532": [
+			{"id": 2339, "sku": "OPL-PC-CIT-6-M", "ten": "Mặt dây", "anh": "mat-1532", "cu": 1496},
+			{"id": 2340, "sku": "OPL-PC-CIT-6-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2341, "sku": "OPL-PC-CIT-6-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1532", "cu": 1496},
+			{"id": 2734, "sku": "OPL-PC-CIT-6-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1532", "cu": 1496}
+		],
+		"1533": [
+			{"id": 2342, "sku": "OPL-PF-AME-4-M", "ten": "Mặt dây", "anh": "mat-1533", "cu": 1498},
+			{"id": 2343, "sku": "OPL-PF-AME-4-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2344, "sku": "OPL-PF-AME-4-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1533", "cu": 1498},
+			{"id": 2738, "sku": "OPL-PF-AME-4-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1533", "cu": 1498}
+		],
+		"1534": [
+			{"id": 2345, "sku": "OPL-PC-AME-6-M", "ten": "Mặt dây", "anh": "mat-1534", "cu": 1502},
+			{"id": 2346, "sku": "OPL-PC-AME-6-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2347, "sku": "OPL-PC-AME-6-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1534", "cu": 1502},
+			{"id": 2735, "sku": "OPL-PC-AME-6-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1534", "cu": 1502}
+		],
+		"1535": [
+			{"id": 2313, "sku": "OPL-PF-MSW-4-M", "ten": "Mặt dây", "anh": "mat-1535", "cu": 1503},
+			{"id": 2314, "sku": "OPL-PF-MSW-4-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2315, "sku": "OPL-PF-MSW-4-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1535", "cu": 1503},
+			{"id": 2707, "sku": "OPL-PF-MSW-4-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1535", "cu": 1503}
+		],
+		"1536": [
+			{"id": 2348, "sku": "OPL-PC-MSW-6-M", "ten": "Mặt dây", "anh": "mat-1536", "cu": 1504},
+			{"id": 2349, "sku": "OPL-PC-MSW-6-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2350, "sku": "OPL-PC-MSW-6-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1536", "cu": 1504},
+			{"id": 2685, "sku": "OPL-PC-MSW-6-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1536", "cu": 1504}
+		],
+		"1537": [
+			{"id": 2351, "sku": "OPL-PF-MSG-4-M", "ten": "Mặt dây", "anh": "mat-1537", "cu": 1505},
+			{"id": 2352, "sku": "OPL-PF-MSG-4-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2353, "sku": "OPL-PF-MSG-4-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1537", "cu": 1505},
+			{"id": 2708, "sku": "OPL-PF-MSG-4-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1537", "cu": 1505}
+		],
+		"1538": [
+			{"id": 2354, "sku": "OPL-PC-MSG-6-M", "ten": "Mặt dây", "anh": "mat-1538", "cu": 1506},
+			{"id": 2355, "sku": "OPL-PC-MSG-6-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2356, "sku": "OPL-PC-MSG-6-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1538", "cu": 1506},
+			{"id": 2686, "sku": "OPL-PC-MSG-6-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1538", "cu": 1506}
+		],
+		"1541": [
+			{"id": 3650, "sku": "OPL-E3-TPZ-4-DOI4", "ten": "1 đôi 4 li", "anh": "doi-1541-4", "cu": 3961},
+			{"id": 3651, "sku": "OPL-E3-TPZ-4-CHIEC4", "ten": "1 chiếc 4 li", "anh": "chiec-1541-4", "cu": 3961}
+		],
+		"1542": [
+			{"id": 3648, "sku": "OPL-E3-GAR-4-DOI4", "ten": "1 đôi 4 li", "anh": "doi-1542-4", "cu": 3931},
+			{"id": 3649, "sku": "OPL-E3-GAR-4-CHIEC4", "ten": "1 chiếc 4 li", "anh": "chiec-1542-4", "cu": 3931}
+		],
+		"1543": [
+			{"id": 3646, "sku": "OPL-E3-AME-4-DOI4", "ten": "1 đôi 4 li", "anh": "doi-1543-4", "cu": 3911},
+			{"id": 3647, "sku": "OPL-E3-AME-4-CHIEC4", "ten": "1 chiếc 4 li", "anh": "chiec-1543-4", "cu": 3911}
+		],
+		"1544": [
+			{"id": 2727, "sku": "OPL-E3-CIT-4-DOI4", "ten": "1 đôi 4 li", "anh": "doi-1544-4", "cu": 3921},
+			{"id": 2728, "sku": "OPL-E3-CIT-4-CHIEC4", "ten": "1 chiếc 4 li", "anh": "chiec-1544-4", "cu": 3921}
+		],
+		"1545": [
+			{"id": 2723, "sku": "OPL-E3-MSG-4-DOI4", "ten": "1 đôi 4 li", "anh": "doi-1545-4", "cu": 3991},
+			{"id": 2724, "sku": "OPL-E3-MSG-4-CHIEC4", "ten": "1 chiếc 4 li", "anh": "chiec-1545-4", "cu": 3991},
+			{"id": 2725, "sku": "OPL-E3-MSG-4-DOI5", "ten": "1 đôi 5 li", "anh": "doi-1545-5", "cu": 3991},
+			{"id": 2726, "sku": "OPL-E3-MSG-4-CHIEC5", "ten": "1 chiếc 5 li", "anh": "chiec-1545-5", "cu": 3991}
+		],
+		"1546": [
+			{"id": 2719, "sku": "OPL-E3-MSW-4-DOI4", "ten": "1 đôi 4 li", "anh": "doi-1546-4", "cu": 3951},
+			{"id": 2720, "sku": "OPL-E3-MSW-4-CHIEC4", "ten": "1 chiếc 4 li", "anh": "chiec-1546-4", "cu": 3951},
+			{"id": 2721, "sku": "OPL-E3-MSW-4-DOI5", "ten": "1 đôi 5 li", "anh": "doi-1546-5", "cu": 3951},
+			{"id": 2722, "sku": "OPL-E3-MSW-4-CHIEC5", "ten": "1 chiếc 5 li", "anh": "chiec-1546-5", "cu": 3951}
+		],
+		"1547": [
+			{"id": 2357, "sku": "OPL-PP-MSG-5-M", "ten": "Mặt dây 5 li", "anh": "mat-1547-5", "cu": 1515},
+			{"id": 2358, "sku": "OPL-PP-MSG-5-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2359, "sku": "OPL-PP-MSG-5-C", "ten": "Combo (Mặt 5 li + Dây)", "anh": "day-1547-5", "cu": 1515},
+			{"id": 2732, "sku": "OPL-PP-MSG-5-M4", "ten": "Mặt dây 4 li", "anh": "mat-1547-4", "cu": 1515},
+			{"id": 2733, "sku": "OPL-PP-MSG-5-C4", "ten": "Combo (Mặt 4 li + Dây)", "anh": "day-1547-4", "cu": 1515}
+		],
+		"1548": [
+			{"id": 2360, "sku": "OPL-PP-MSW-5-M", "ten": "Mặt dây 5 li", "anh": "mat-1548-5", "cu": 1516},
+			{"id": 2361, "sku": "OPL-PP-MSW-5-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2362, "sku": "OPL-PP-MSW-5-C", "ten": "Combo (Mặt 5 li + Dây)", "anh": "day-1548-5", "cu": 1516},
+			{"id": 2730, "sku": "OPL-PP-MSW-5-M4", "ten": "Mặt dây 4 li", "anh": "mat-1548-4", "cu": 1516},
+			{"id": 2731, "sku": "OPL-PP-MSW-5-C4", "ten": "Combo (Mặt 4 li + Dây)", "anh": "day-1548-4", "cu": 1516}
+		],
+		"1555": [
+			{"id": 2330, "sku": "OPL-PF-GAR-4-M", "ten": "Mặt dây", "anh": "mat-1555", "cu": 1554},
+			{"id": 2331, "sku": "OPL-PF-GAR-4-D", "ten": "Dây", "anh": "day-mx", "cu": 2328},
+			{"id": 2332, "sku": "OPL-PF-GAR-4-C", "ten": "Combo (Mặt + Dây 45cm)", "anh": "day45-1555", "cu": 1554},
+			{"id": 2736, "sku": "OPL-PF-GAR-4-C42", "ten": "Combo (Mặt + Dây 42cm)", "anh": "day42-1555", "cu": 1554}
+		],
+		"2740": [
+			{"id": 2742, "sku": "OPL-CH-MX-42", "ten": "Dây mắc xích 42cm", "anh": "day-mx-42", "cu": 2747},
+			{"id": 2743, "sku": "OPL-CH-MX-45", "ten": "Dây mắc xích 45cm", "anh": "day-mx-45", "cu": 2747},
+			{"id": 2744, "sku": "OPL-CH-CB-42", "ten": "Dây chấm bi 42cm", "anh": "day-cb-42", "cu": 2748},
+			{"id": 2745, "sku": "OPL-CH-CB-45", "ten": "Dây chấm bi 45cm", "anh": "day-cb-45", "cu": 2748}
+		],
+		"3653": [
+			{"id": 3654, "sku": "OPL-PP-GAR-4-M", "ten": "Mặt dây 4 li", "anh": "mat-3653", "cu": 4198},
+			{"id": 3655, "sku": "OPL-PP-GAR-4-C", "ten": "Combo (Mặt 4 li + Dây)", "anh": "day-3653", "cu": 4198}
+		],
+		"3657": [
+			{"id": 3658, "sku": "OPL-PP-CIT-4-M", "ten": "Mặt dây 4 li", "anh": "mat-3657", "cu": 4189},
+			{"id": 3659, "sku": "OPL-PP-CIT-4-C", "ten": "Combo (Mặt 4 li + Dây)", "anh": "day-3657", "cu": 4189}
+		],
+		"3661": [
+			{"id": 3662, "sku": "OPL-PP-AME-4-M", "ten": "Mặt dây 4 li", "anh": "mat-3661", "cu": 4180},
+			{"id": 3663, "sku": "OPL-PP-AME-4-C", "ten": "Combo (Mặt 4 li + Dây)", "anh": "day-3661", "cu": 4180}
+		],
+		"3665": [
+			{"id": 3666, "sku": "OPL-PP-TPZ-4-M", "ten": "Mặt dây 4 li", "anh": "mat-3665", "cu": 4207},
+			{"id": 3667, "sku": "OPL-PP-TPZ-4-C", "ten": "Combo (Mặt 4 li + Dây)", "anh": "day-3665", "cu": 4207}
+		]
+	}
+}
