@@ -125,7 +125,11 @@ opl_smoke_post( 'decor_options', [ 'go' => 'rows', 'rows' => [ 's-2081' ] ] );
 $drafts = opl_smoke_options_run();
 opl_smoke_is( DraftRepository::DONE, $drafts[2081]['state'], 'Bấm lại thì đổi được ' . $drafts[2081]['error'] );
 opl_smoke_is( [ [], [ md5( $art['mat-opt'] ), md5( $art['bia'] ) ], 'c' ], [ $drafts[2081]['issues'], [ md5( $fake->files[ $pieces()['Mặt dây'] ] ), md5( $fake->files[ $pieces()['Combo 42cm'] ] ) ], $pieces()['Hộp quà'] ], 'Shopee nhận đúng tệp, phân loại chưa gán giữ ảnh cũ' );
-opl_smoke_is( $models, $fake->items[2081]['models'], 'Phân loại, giá, tồn, SKU giữ nguyên' );
+$by_field = static function ( array $model ): array {
+	ksort( $model ); // Shopee trả các trường theo thứ tự nào cũng được, chỉ so nội dung.
+	return $model;
+};
+opl_smoke_is( array_map( $by_field, $models ), array_map( $by_field, $fake->items[2081]['models'] ), 'Phân loại, giá, tồn, SKU giữ nguyên' );
 opl_smoke_is( [ '/api/v2/media_space/upload_image' => 2, '/api/v2/product/update_tier_variation' => 1 ], array_map( 'count', $fake->writes ), 'Chỉ đúng hai loại lệnh' );
 $html = opl_smoke_page( $page, $small );
 opl_smoke_has( 'Đổi cả 0 dòng trên hai sàn', $html, 'Đổi xong thì không đòi đổi lại' );
