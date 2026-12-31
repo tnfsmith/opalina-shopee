@@ -1,6 +1,6 @@
 # T81 · Bộ 9 Ảnh cho ba lắc tay ngọc trai
 
-**Dựng xong ngày 31/12/2026. Chờ chủ shop duyệt.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
+**Dựng ngày 31/12/2026. Chủ shop duyệt cả ba bộ cùng ngày.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
 
 [Đặt cạnh ảnh chụp thật](doi-chieu-hang-that.jpg) · [Cả ba lắc tay](ba-lac-tay.jpg) · [Chuẩn T75](../CHUAN-BO-9-ANH.md)
 
