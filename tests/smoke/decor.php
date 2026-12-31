@@ -1474,12 +1474,12 @@ $html = opl_smoke_page( $page, $store );
 foreach ( [ '>Đổi cả 2 sản phẩm trên hai sàn', 'Bộ ảnh đã duyệt', 'Sửa câu nói về ảnh', 'bo-anh-duyet/' . $ear . '-' ] as $text ) {
 	opl_smoke_has( $text, $html, 'Trang Bộ ảnh đã duyệt có: ' . $text );
 }
-$fake->refuse = [ 'image' => 'product.error_item_locked' ];
+$fake->refuse = [ 'image' => 'product.error_item_in_promotion_lock' ];
 opl_smoke_post( 'decor_apply', $press + [ 'go' => 'rows', 'rows' => [ '2071' ] ] );
 $draft = opl_smoke_decorate( $plugin, 2071 );
 
 $fake->refuse = [];
-opl_smoke_is( [ DraftRepository::FAILED, $says, [ 's-nu1.png' ] ], [ $draft['state'], $fake->items[2071]['base']['description'], opl_smoke_shows( $fake, 2071 ) ], 'Shopee khóa ảnh vì khuyến mãi thì câu chữ cũng chờ ' . $draft['error'] );
+opl_smoke_is( [ DraftRepository::ERROR, $says, [ 's-nu1.png' ] ], [ $draft['state'], $fake->items[2071]['base']['description'], opl_smoke_shows( $fake, 2071 ) ], 'Shopee khóa ảnh vì khuyến mãi thì câu chữ cũng chờ ' . $draft['error'] );
 opl_smoke_is( array_map( 'md5', array_values( $set ) ), opl_smoke_prints( $ear ), 'Website vẫn đổi xong, đúng từng tệp đã duyệt' );
 opl_smoke_has( '>Đổi cả 2 sản phẩm trên hai sàn', opl_smoke_page( $page, $store ), 'Còn thiếu một sàn thì vẫn đếm là cần đổi' );
 opl_smoke_post( 'decor_apply', $press + [ 'go' => 'all' ] );

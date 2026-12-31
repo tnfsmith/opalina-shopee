@@ -883,3 +883,44 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 - Bông Tai Nụ Citrine #1544 dùng bóng riêng dưới từng chiếc. Phản chiếu mờ dần trước vùng chữ. Chỉ tăng nhẹ độ nét ở cạnh bên trong bông tai tách nền. Giữ màu chuẩn theo mục 24 và giữ phần ảnh chụp thật.
 - Giữ logo trên khung gốc. Dùng Lora cho tiêu đề và Plus Jakarta Sans cho chú thích. Đo cả dấu và nét nghiêng. Khi tên dài, xuống hai dòng, giữ đủ từ và đơn vị. Mẫu nhỏ nhất dùng chữ 60 px trên ảnh cạnh 2.000 px.
 - 11 tấm duyệt đều dưới 2 MB. Hai bìa 10 và 11 dành cho nhẫn và mặt dây, để riêng ngoài bộ Citrine. Bộ dựng chạy tại máy. Chưa thay mã ghép chữ trên website hoặc đổi ảnh đang bán.
+
+## 26. Bộ ảnh đã duyệt trong Bộ 9 Ảnh (T85, 0.47.0)
+
+**Vì sao làm.** Đổi ảnh năm nhẫn (T83, T84) phải làm tay từng bước: tải ảnh lên Thư viện, gắn vào sản phẩm, tải lên Kênh Người Bán, sửa câu chữ. Plugin lại không biết các ảnh đó, nên bấm đổi sang Bộ 9 Ảnh thì ảnh ghép cũ quay về. Chủ shop yêu cầu ngày 2026-12-31: đưa ảnh vào Bộ 9 Ảnh, đổi đồng loạt hai sàn, giữ ảnh an toàn trên R2 và lấy lại được từ đó.
+
+**Cách chạy**
+
+| Việc | Cách làm | Mã nguồn |
+|---|---|---|
+| Cất ảnh | Tải lên ở trang Bộ ảnh đã duyệt. Kiểm tra JPG, vuông, 1.200–2.000 px, dưới 2 MB. Cất vào `bo-anh-duyet/<mã>-<tên>/<số tấm>-<8 ký tự đầu MD5>.jpg`, đọc lại, so MD5. Bản mới không đè bản cũ | `Catalog/Decor/ReadySet.php` |
+| Sổ ảnh | Bảng `decor_sets`, mẫu `duyet`. Không thêm bảng, không đổi cấu trúc | như trên |
+| Chọn bộ | Bài Shopee: bộ mang mã của bài, không có thì bộ của sản phẩm website nếu bài chỉ bán một món. Website: bộ của sản phẩm. Thiếu một tấm hoặc hai tấm giống hệt thì chưa dùng | `ReadySet::of()` |
+| Tấm số 10 | Bảng size, chỉ website dùng. Trên Shopee, bảng size là mục riêng của bài | `ReadySet::SLOTS` |
+| Ghi | Vẫn đi qua `SyncWriter`: xem trước, bấm nút, ghi ở nền, khôi phục ở tab Bản nháp. Không thêm API ghi nào của Shopee | `Catalog/SyncWriter.php` |
+| Câu chữ | Chỉ thay các câu đã biết. Shopee chưa nhận ảnh thì giữ câu cũ | `Catalog/Decor/ReadyWords.php` |
+| Mất ảnh | Kho mất tệp thì lấy từ Thư viện website, so MD5 rồi cất lại. Cả hai đều mất thì báo tấm nào, không ghép ảnh khác thay vào | `ReadySet::bytes()`, `ReadySet::heal()` |
+| Trang quản trị | Tải lên, bộ còn thiếu, bảng đổi hai sàn | `Admin/Pages/DecorReady.php` |
+
+**Câu mới về ảnh**
+
+| Ở đâu | Câu cũ | Câu mới |
+|---|---|---|
+| Website, mục cam kết | Sản phẩm y hình, do Opalina tự chụp trên mẫu thật. | Giao đúng mẫu bông tai trong ảnh. Ảnh trên trang là ảnh minh họa, dựng theo mẫu thật. |
+| Website, câu hỏi về ảnh | Toàn bộ ảnh trên trang là ảnh do Opalina tự chụp trên mẫu thật, không dùng ảnh dựng… | Ảnh trên trang là ảnh minh họa, dựng theo mẫu thật. Đá thiên nhiên mỗi viên một sắc, nên màu có thể chênh nhẹ so với ảnh và tùy màn hình. Món trong ảnh gói quà chỉ minh họa cách gói. Opalina cam kết giao đúng mẫu bông tai như mô tả. |
+| Shopee, ba cách viết | Ảnh do shop tự chụp trên mẫu thật… | Ảnh trong bài là ảnh minh họa, dựng theo mẫu thật. Màu có thể chênh nhẹ tùy viên đá và màn hình. Món trong ảnh gói quà chỉ minh họa cách gói. |
+
+Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee đã dài quá mức khai báo thì dùng câu ngắn, bỏ phần gói quà.
+
+**Giới hạn đã biết**
+
+- Nút **Đưa các dòng đã đánh dấu về ảnh trước khi trang trí** chỉ trả ảnh, không trả câu cũ. Muốn trả cả hai thì bấm **Khôi phục** ở **Shopee Sync → Ghép 2 sàn → tab Bản nháp**.
+- Khôi phục ảnh website thì biến thể theo ảnh bìa cũ của sản phẩm, không về đúng ảnh riêng trước đó.
+- Bài đang trong chương trình khuyến mãi thì Shopee có thể từ chối ảnh. Plugin báo lại, website vẫn đổi. Hết khuyến mãi thì bấm **Thử lại**.
+
+**Thứ tự đưa lên**
+
+1. Chủ shop đồng ý phát hành, website lên 0.47.0.
+2. Lưu lại hiện trạng 13 đôi bông tai trên hai sàn.
+3. Tải bộ của năm nhẫn và 13 đôi bông tai lên kho. Năm nhẫn phải hiện **Đã đúng mẫu này**.
+4. Xem bảng, bấm đổi 13 đôi bông tai, đọc lại hai sàn.
+5. Ba bài Shopee bán nhiều đôi (54863586985, 51713596207, 42687255000) cần bộ riêng, chủ shop duyệt trước rồi mới tải lên.

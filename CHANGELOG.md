@@ -2,6 +2,25 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.47.0] – beta – chờ phát hành
+
+Bộ ảnh chủ shop đã duyệt nằm trong kho R2 và là một phần của **Bộ 9 Ảnh**: một nút đổi cả Shopee và website, mất ở đâu lấy lại được ở đó.
+
+### Added
+
+- **Bộ ảnh đã duyệt.** Trang mới ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt**. Tải ảnh hoàn chỉnh lên, tên tệp là mã sản phẩm và số tấm, ví dụ `1525-01.jpg`. Plugin cất vào kho R2 rồi đọc lại để chắc chắn tệp còn nguyên. Tải lên chưa đổi gì trên hai sàn.
+- **Một nút đổi cả hai sàn.** Bảng cho xem ảnh đang có và ảnh sau khi đổi của từng sản phẩm. Bấm **Đổi cả N sản phẩm trên hai sàn** thì plugin đưa đúng các tệp đã duyệt lên Shopee và website, không ghép lại, không nén lại.
+- **Lấy lại từ kho.** Sàn nào mất ảnh hoặc bị thay ảnh khác thì sản phẩm đó hiện lại là cần đổi, bấm nút để đưa ảnh từ kho về. Ngược lại, kho thiếu tệp thì lần kiểm kê cất lại từ Thư viện website.
+- **Câu nói về ảnh đổi theo ảnh.** Bài đang ghi ảnh do shop tự chụp thì câu đó đổi thành "ảnh minh họa, dựng theo mẫu thật". Chỉ đổi những câu plugin biết, phần còn lại giữ nguyên. Còn câu nào nói sai thì trang nhắc sửa tay. Shopee chưa nhận ảnh mới thì câu cũ cũng giữ nguyên.
+- **Nhận ra ảnh đã đăng bằng tay.** Tải lên kho đúng các tệp đang có trên website hoặc Shopee thì plugin biết đó là bộ đã duyệt, không đòi đổi lại.
+
+### Changed
+
+- **Bộ 9 Ảnh ưu tiên bộ đã duyệt.** Sản phẩm có đủ chín tấm đã duyệt thì mọi trang dùng bộ đó. Chưa có hoặc còn thiếu tấm thì plugin vẫn ghép như trước. Bài Shopee bán nhiều sản phẩm cần bộ riêng mang mã của bài, không mượn bộ của một món.
+- **"Cả Shopee và website" gồm cả sản phẩm chỉ có trên website.** Trước đây phải chọn "Chỉ website" và làm riêng một lượt.
+- **Biến thể theo ảnh bìa mới.** Mọi biến thể của một sản phẩm đang dùng chung một ảnh cũ thì chuyển sang ảnh bìa mới. Biến thể có ảnh riêng thì giữ nguyên.
+- **Kiểm kê kho R2** đếm riêng ảnh đã duyệt và nói rõ tấm nào mất.
+
 ## [0.46.0] – beta
 
 Giá đưa lên Shopee tính được từ giá gốc của website, tab So sánh 2 sàn bớt nhắc thừa.
