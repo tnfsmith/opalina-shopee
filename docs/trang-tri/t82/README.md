@@ -26,8 +26,8 @@ Tấm 02 giữ nguyên ảnh chụp, chỉ cắt vuông. Tấm 08, 09 dùng chun
 
 ## Cần chủ shop xem
 
-- Lòng vỏ ốc đúng là bạc, không mạ vàng?
-- Màu ngọc: #3223 dựng vàng champagne, #3248 dựng vàng kem, theo chữ trên website. Cần so với viên thật.
+- **Đã xác nhận 31/12/2026:** lòng vỏ ốc là bạc, không mạ vàng.
+- **Đã xác nhận 31/12/2026:** màu ngọc giống viên thật. #3223 vàng champagne, #3248 vàng kem.
 - #3248 tên là "Hoa" nhưng dáng thật là hai nhánh lá. Tên giữ nguyên, tấm 04 ghi kiểu dáng "Hai nhánh lá".
 - Mặt lưng vỏ ốc trên tấm 06 suy ra từ các ảnh khác, vì shop chưa có ảnh chụp mặt lưng.
 
