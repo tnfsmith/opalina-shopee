@@ -1,0 +1,6 @@
+# Ảnh người thật đeo, bảng có ảnh đó và ZIP chỉ để trên máy chủ shop.
+/local/
+/duyet/*/02.jpg
+/duyet/*/tong-quan.jpg
+/duyet/*/kiem-tra.json
+*.zip
