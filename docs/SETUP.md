@@ -578,6 +578,17 @@ Lần đầu nên đổi thử một sản phẩm bán chậm, mở trên Shopee
 
 Plugin quét mỗi ngày và khoảng 10 phút sau khi có sản phẩm được lưu trên website. Nó chỉ đếm và báo. Ảnh đang đăng chỉ đổi khi có người bấm. Muốn thôi theo dõi một sàn thì chọn **Không theo dõi** rồi lưu.
 
+**Bộ ảnh đã duyệt (từ 0.47.0)**
+
+Dùng cho bộ ảnh làm sẵn mà shop đã duyệt. Cần nối kho R2 trước.
+
+1. Đặt tên tệp: mã sản phẩm website, gạch ngang, số tấm. Ví dụ `1525-01.jpg` đến `1525-09.jpg`. Tấm `10` là bảng size, chỉ website dùng. Bài Shopee bán nhiều sản phẩm thì dùng mã bài Shopee.
+2. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt**, chọn ảnh. Chọn được nhiều bộ một lần. Ảnh chỉ vào kho, hai sàn chưa đổi.
+3. Xem bảng **Đưa lên hai sàn**. Mỗi dòng có ảnh đang đăng và ảnh sau khi đổi.
+4. Bấm **Đổi cả N sản phẩm trên hai sàn**, hoặc đánh dấu vài dòng rồi bấm **Chỉ đổi các dòng đã đánh dấu**.
+
+Sàn nào mất ảnh thì mở lại trang này: dòng đó hiện là cần đổi, bấm nút để lấy ảnh từ kho về. Bấm nhầm thì mở **Lần đổi gần nhất**, bấm **Khôi phục như trước lần ghi này**.
+
 **Cập nhật mẫu (từ 0.41.0)**
 
 Mẫu trong Kho mẫu có lúc được vẽ lại. Ảnh đã đăng vẫn là bản cũ cho tới khi có người cập nhật.

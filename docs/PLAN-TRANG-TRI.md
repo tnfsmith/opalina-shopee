@@ -241,6 +241,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T82 | Dựng Bộ 9 Ảnh cho hai mặt dây ngọc trai theo chuẩn T75: #3223, #3248. Tệp: `docs/trang-tri/t82/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | **Chủ shop duyệt cả hai bộ ngày 2026-12-31** | [Bộ duyệt, nguồn ảnh, kết quả kiểm tra](trang-tri/t82/README.md). Hai bộ qua `kiem.py`. Không ghi lên website, Shopee, R2 |
 | T83 | Soạn bản xem trước đổi ảnh nhẫn #1521 trên hai sàn, thêm bảng size kiểu T75. Tệp: `docs/trang-tri/t83/`, một dòng ở `docs/trang-tri/t69/dung.mjs`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | ✅ **Đã đổi trên hai sàn 2026-12-31** | [Kết quả](trang-tri/t83/README.md). Đọc lại hai sàn: đủ ảnh, đúng thứ tự, chỉ ba câu đã duyệt đổi. Đã thay cả bảng size trên Shopee và ảnh 10 size trên website |
 | T84 | Soạn bản xem trước đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên hai sàn, thêm bốn bảng size. Tệp: `docs/trang-tri/t84/`, kế hoạch này và `AGENTS.md` | Claude Code, 2026-12-31 | ✅ **Đã đổi trên hai sàn 2026-12-31** | [Kết quả](trang-tri/t84/README.md). Đọc lại hai sàn: đủ ảnh, đúng thứ tự, chỉ các câu đã duyệt đổi. Chưa ghi R2 |
+| T85 | Bản 0.47.0: đưa các bộ ảnh đã duyệt vào Bộ 9 Ảnh, cất trên R2, một lần bấm đổi cả hai sàn; rồi đổi 13 đôi bông tai #1525–#1529, #1541–#1546, #1553, #3671. Tệp: `src/Catalog/Decor/`, `src/Admin/`, `src/Catalog/SyncWriter.php`, `assets/decor.*`, `tests/`, `docs/trang-tri/t85/`, tài liệu | Claude Code, 2026-12-31 | Mã xong, duyệt phát hành 2026-12-31. Còn tải ảnh lên R2 và đổi 13 đôi | Mục 26 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -315,6 +316,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-31 | Đồng ý đổi ảnh nhẫn #1521 trên website và Shopee theo bản xem trước T83, kèm ba câu nói về ảnh. Chỉ cho món này | Chủ shop |
 | 2026-12-31 | Đồng ý thay ảnh bảng size cũ của bài Shopee 50263321906 và đổi ảnh 10 size nhẫn #1521 trên website sang ảnh bìa mới | Chủ shop |
 | 2026-12-31 | Đồng ý đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên website và Shopee theo bản xem trước T84, kèm ba câu nói về ảnh, bảng size và ảnh 10 size. Chỉ cho bốn món này | Chủ shop |
+| 2026-12-31 | Đổi ảnh 13 đôi bông tai trên cả hai sàn theo bộ T75, T78. Đưa ảnh đã duyệt vào Bộ 9 Ảnh để đổi đồng loạt, giữ ảnh an toàn trên R2 và lấy từ R2 về lại hai sàn khi cần | Chủ shop |
+| 2026-12-31 | Đồng ý gộp PR #95 và phát hành 0.47.0, dùng câu mới về ảnh ở mục 26. Duyệt ba bộ cho bài Shopee bán sáu đôi (54863586985, 51713596207, 42687255000), bỏ dòng "Sáu Loại Đá 4 Li" trên ảnh bìa | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -881,3 +884,44 @@ Sương Sớm, Rêu Đậm, Ô Màu và Trang Mục Lục chưa có bản đổi
 - Bông Tai Nụ Citrine #1544 dùng bóng riêng dưới từng chiếc. Phản chiếu mờ dần trước vùng chữ. Chỉ tăng nhẹ độ nét ở cạnh bên trong bông tai tách nền. Giữ màu chuẩn theo mục 24 và giữ phần ảnh chụp thật.
 - Giữ logo trên khung gốc. Dùng Lora cho tiêu đề và Plus Jakarta Sans cho chú thích. Đo cả dấu và nét nghiêng. Khi tên dài, xuống hai dòng, giữ đủ từ và đơn vị. Mẫu nhỏ nhất dùng chữ 60 px trên ảnh cạnh 2.000 px.
 - 11 tấm duyệt đều dưới 2 MB. Hai bìa 10 và 11 dành cho nhẫn và mặt dây, để riêng ngoài bộ Citrine. Bộ dựng chạy tại máy. Chưa thay mã ghép chữ trên website hoặc đổi ảnh đang bán.
+
+## 26. Bộ ảnh đã duyệt trong Bộ 9 Ảnh (T85, 0.47.0)
+
+**Vì sao làm.** Đổi ảnh năm nhẫn (T83, T84) phải làm tay từng bước: tải ảnh lên Thư viện, gắn vào sản phẩm, tải lên Kênh Người Bán, sửa câu chữ. Plugin lại không biết các ảnh đó, nên bấm đổi sang Bộ 9 Ảnh thì ảnh ghép cũ quay về. Chủ shop yêu cầu ngày 2026-12-31: đưa ảnh vào Bộ 9 Ảnh, đổi đồng loạt hai sàn, giữ ảnh an toàn trên R2 và lấy lại được từ đó.
+
+**Cách chạy**
+
+| Việc | Cách làm | Mã nguồn |
+|---|---|---|
+| Cất ảnh | Tải lên ở trang Bộ ảnh đã duyệt. Kiểm tra JPG, vuông, 1.200–2.000 px, dưới 2 MB. Cất vào `bo-anh-duyet/<mã>-<tên>/<số tấm>-<8 ký tự đầu MD5>.jpg`, đọc lại, so MD5. Bản mới không đè bản cũ | `Catalog/Decor/ReadySet.php` |
+| Sổ ảnh | Bảng `decor_sets`, mẫu `duyet`. Không thêm bảng, không đổi cấu trúc | như trên |
+| Chọn bộ | Bài Shopee: bộ mang mã của bài, không có thì bộ của sản phẩm website nếu bài chỉ bán một món. Website: bộ của sản phẩm. Thiếu một tấm hoặc hai tấm giống hệt thì chưa dùng | `ReadySet::of()` |
+| Tấm số 10 | Bảng size, chỉ website dùng. Trên Shopee, bảng size là mục riêng của bài | `ReadySet::SLOTS` |
+| Ghi | Vẫn đi qua `SyncWriter`: xem trước, bấm nút, ghi ở nền, khôi phục ở tab Bản nháp. Không thêm API ghi nào của Shopee | `Catalog/SyncWriter.php` |
+| Câu chữ | Chỉ thay các câu đã biết. Shopee chưa nhận ảnh thì giữ câu cũ | `Catalog/Decor/ReadyWords.php` |
+| Mất ảnh | Kho mất tệp thì lấy từ Thư viện website, so MD5 rồi cất lại. Cả hai đều mất thì báo tấm nào, không ghép ảnh khác thay vào | `ReadySet::bytes()`, `ReadySet::heal()` |
+| Trang quản trị | Tải lên, bộ còn thiếu, bảng đổi hai sàn | `Admin/Pages/DecorReady.php` |
+
+**Câu mới về ảnh**
+
+| Ở đâu | Câu cũ | Câu mới |
+|---|---|---|
+| Website, mục cam kết | Sản phẩm y hình, do Opalina tự chụp trên mẫu thật. | Giao đúng mẫu bông tai trong ảnh. Ảnh trên trang là ảnh minh họa, dựng theo mẫu thật. |
+| Website, câu hỏi về ảnh | Toàn bộ ảnh trên trang là ảnh do Opalina tự chụp trên mẫu thật, không dùng ảnh dựng… | Ảnh trên trang là ảnh minh họa, dựng theo mẫu thật. Đá thiên nhiên mỗi viên một sắc, nên màu có thể chênh nhẹ so với ảnh và tùy màn hình. Món trong ảnh gói quà chỉ minh họa cách gói. Opalina cam kết giao đúng mẫu bông tai như mô tả. |
+| Shopee, ba cách viết | Ảnh do shop tự chụp trên mẫu thật… | Ảnh trong bài là ảnh minh họa, dựng theo mẫu thật. Màu có thể chênh nhẹ tùy viên đá và màn hình. Món trong ảnh gói quà chỉ minh họa cách gói. |
+
+Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee đã dài quá mức khai báo thì dùng câu ngắn, bỏ phần gói quà.
+
+**Giới hạn đã biết**
+
+- Nút **Đưa các dòng đã đánh dấu về ảnh trước khi trang trí** chỉ trả ảnh, không trả câu cũ. Muốn trả cả hai thì bấm **Khôi phục** ở **Shopee Sync → Ghép 2 sàn → tab Bản nháp**.
+- Khôi phục ảnh website thì biến thể theo ảnh bìa cũ của sản phẩm, không về đúng ảnh riêng trước đó.
+- Bài đang trong chương trình khuyến mãi thì Shopee có thể từ chối ảnh. Plugin báo lại, website vẫn đổi. Hết khuyến mãi thì bấm **Thử lại**.
+
+**Thứ tự đưa lên**
+
+1. Chủ shop đồng ý phát hành, website lên 0.47.0.
+2. Lưu lại hiện trạng 13 đôi bông tai trên hai sàn.
+3. Tải bộ của năm nhẫn và 13 đôi bông tai lên kho. Năm nhẫn phải hiện **Đã đúng mẫu này**.
+4. Xem bảng, bấm đổi 13 đôi bông tai, đọc lại hai sàn.
+5. Ba bài Shopee bán nhiều đôi (54863586985, 51713596207, 42687255000) có bộ riêng, chủ shop đã duyệt ngày 2026-12-31. Tải lên cùng lượt.

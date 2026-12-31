@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Support\Lock;
 use Opalina\ShopeeSync\Support\Logger;
 use Opalina\ShopeeSync\Support\PhotoException;
@@ -148,7 +149,7 @@ final class PhotoJob {
 	 * @param array<string,mixed> $row One of DecorRows::every().
 	 */
 	public static function holds( Frames $frames, AiConfig $ai, array $row, string $style ): bool {
-		return $frames->nine( $style ) && PhotoReader::ready( $ai ) && self::unread( [ $row ] );
+		return $frames->nine( $style ) && PhotoReader::ready( $ai ) && ! ReadySet::whole( $row ) && self::unread( [ $row ] );
 	}
 
 	/**

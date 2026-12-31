@@ -18,11 +18,14 @@ use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\GroupSet;
 use Opalina\ShopeeSync\Catalog\Decor\NineSet;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoNeeds;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
+use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ShopLimits;
@@ -39,6 +42,7 @@ final class CatalogDecor {
 	const PARTS = [
 		''        => 'Đổi ảnh sản phẩm',
 		'renew'   => 'Cập nhật mẫu',
+		'ready'   => 'Bộ ảnh đã duyệt',
 		'need'    => 'Bổ sung ảnh',
 		'watch'   => 'Theo dõi mẫu',
 		'library' => 'Kho mẫu',
@@ -191,6 +195,8 @@ final class CatalogDecor {
 			( new DecorWatch( $this->plugin, $this->decor ) )->render( $rows + $more, array_map( 'intval', $busy ), $usual, $shop_id );
 		} elseif ( 'renew' === $part ) {
 			( new DecorRenew( $this->plugin, $this->decor, $this ) )->render( $rows + $more, $state, $shop_id );
+		} elseif ( 'ready' === $part ) {
+			( new DecorReady( $this->plugin, $this->decor, $this ) )->render( $rows, $more, $state );
 		} elseif ( 'need' === $part ) {
 			( new DecorNeeds( $this->decor ) )->render( $rows + $more, $shop_id );
 		} elseif ( 'cuts' === $part ) {
@@ -200,7 +206,7 @@ final class CatalogDecor {
 		} elseif ( $item ) {
 			$this->item( $item, ( $rows + $more )[ $item ] ?? null, $choice, ( new DraftRepository() )->with_told( array_intersect_key( $state, [ $item => 1 ] ) )[ $item ] ?? null );
 		} else {
-			$this->products( 'woo' === $choice['to'] ? DecorRows::alone( $rows ) + $more : $rows, $choice, $state, count( $more ) );
+			$this->products( DecorRows::on( $choice['to'], $rows, $more ), $choice, $state, count( $more ) );
 		}
 	}
 
@@ -306,6 +312,10 @@ final class CatalogDecor {
 	 * @param array<string,mixed> $entry DecorRows::plan() entry.
 	 */
 	public function picture( array $entry, string $size = 'medium' ): void {
+		if ( isset( $entry['deco']['ready'] ) ) {
+			$this->approved( $entry['deco'], $size );
+			return;
+		}
 		if ( isset( $entry['deco'] ) ) {
 			echo $this->preview( $entry['deco'], $size ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa trong preview().
 			return;
@@ -313,6 +323,20 @@ final class CatalogDecor {
 		$file = (int) ( $entry['id'] ?? 0 );
 		$full = $file ? (string) wp_get_attachment_image_url( $file, 'large' ) : (string) $entry['url'];
 		CatalogContent::picture( $file ? (string) wp_get_attachment_image_url( $file, $size ) : CatalogContent::shopee_thumb( $full ), $full );
+	}
+
+	/**
+	 * A picture of an approved set: the file the website has already, or the one in the bucket.
+	 *
+	 * @param array<string,mixed> $spec ReadySet::specs().
+	 */
+	private function approved( array $spec, string $size ): void {
+		[ $id, $slot ] = $spec['ready'];
+		$file          = ReadySet::all()[ $id ][ $slot ] ?? null;
+		$there         = DecorStore::attachment( $spec['key'] );
+		$link          = $there ? (string) wp_get_attachment_image_url( $there, $size ) : ( $file ? ( new SetStore() )->link( $file ) : '' );
+		$what          = 'Ảnh đã duyệt ' . ReadySet::number( $slot ) . ', ' . ( ReadySet::SLOTS[ $slot ][1] ?? '' );
+		echo '' !== $link ? '<img src="' . esc_url( $link ) . '" alt="' . esc_attr( $what ) . '" title="' . esc_attr( $what ) . '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="opl-deco-grid__none">chưa mở được</span>';
 	}
 
 	/**
@@ -372,7 +396,7 @@ final class CatalogDecor {
 	/**
 	 * @param array<string,string> $args Fields.
 	 */
-	private static function hidden( array $args ): void {
+	public static function hidden( array $args ): void {
 		foreach ( $args as $name => $value ) {
 			echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
 		}
@@ -446,7 +470,7 @@ final class CatalogDecor {
 	 * @param array<string,mixed> $row DecorRows row.
 	 */
 	private function lacks_white( array $row, string $style ): bool {
-		return $row['use'] && $this->decor->wants_white( $style ) && ! $this->decor->whole( $style, (int) $this->decor->lead( $style, $row['use'] )[0] );
+		return $row['use'] && ! ( $this->decor->frames->nine( $style ) && ReadySet::whole( $row ) ) && $this->decor->wants_white( $style ) && ! $this->decor->whole( $style, (int) $this->decor->lead( $style, $row['use'] )[0] );
 	}
 
 	/** How to get the best out of a style on a white page. */
@@ -549,8 +573,8 @@ final class CatalogDecor {
 
 		echo '<div class="opl-card"><h2>2. Xem trước rồi đổi ảnh</h2>';
 		echo '<p>Bảng dưới cho thấy từng sản phẩm <strong>sau khi đổi sang ' . esc_html( $name ) . '</strong>. Chưa có gì được ghi cho tới khi bấm nút. Ảnh gốc không bao giờ bị sửa, nên đổi qua đổi lại bao nhiêu lần cũng được. Tối đa ' . (int) ShopLimits::declared( $this->plugin->settings() )['images'] . ' ảnh mỗi sản phẩm Shopee (<a href="' . esc_url( SettingsPage::tab_url( SettingsPage::SYNC ) ) . '#opl-limits">đổi mức này</a>).</p>';
-		if ( $more && 'woo' !== $choice['to'] ) {
-			echo '<p class="opl-muted">Còn ' . (int) $more . ' sản phẩm website không có bài Shopee riêng. Chọn <strong>Ghi vào: Chỉ website</strong> ở trên để đổi ảnh cho cả các sản phẩm đó.</p>';
+		if ( $more && 'shopee' === $choice['to'] ) {
+			echo '<p class="opl-muted">Còn ' . (int) $more . ' sản phẩm website không có bài Shopee riêng. Chọn <strong>Ghi vào: Chỉ website</strong> hoặc <strong>Cả Shopee và website</strong> ở trên để đổi ảnh cho cả các sản phẩm đó.</p>';
 		}
 		$options = [ '' => 'Tất cả (' . count( $rows ) . ')' ];
 		foreach ( self::FILTERS as $key => $label ) {
@@ -617,9 +641,10 @@ final class CatalogDecor {
 	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more:bool},to:string} $choice choice().
 	 * @param array<string,mixed>|null                                        $draft  Its last change.
 	 */
-	private function row( int $item_id, array $row, array $choice, ?array $draft ): void {
-		$main = $row['products'][0];
-		$open = self::item_url( $item_id, self::args( $choice ) );
+	public function row( int $item_id, array $row, array $choice, ?array $draft ): void {
+		$main   = $row['products'][0];
+		$choice = self::fit( $choice, $row );
+		$open   = self::item_url( $item_id, self::args( $choice ) );
 		echo '<tr><th class="check-column"><input type="checkbox" name="rows[]" value="' . (int) $item_id . '"' . disabled( $row['busy'], true, false ) . ' aria-label="Đánh dấu sản phẩm này"></th><td class="opl-content__name"><a href="' . esc_url( $open ) . '"><strong>' . esc_html( $main['name'] ) . '</strong></a>';
 		echo wp_kses_post( ProductLinks::both( $this->shop_id, (int) $row['item']['id'], self::product_ids( $row ), $row['item']['status'] ) ) . '</td><td class="opl-content__strips">';
 		if ( 'woo' !== $choice['to'] ) {
@@ -652,6 +677,9 @@ final class CatalogDecor {
 			$lines[] = [ 'Phải xem riêng', 'warn', '' !== $why ? $why : self::ONLY_SHOPEE ];
 		} elseif ( 'done' === $row['kind'] ) {
 			$lines[] = [ 'Đã đúng mẫu này', 'ok', '' ];
+		}
+		foreach ( $this->decor->frames->nine( $choice['style'] ) ? $this->finished( $row, $choice['to'] ) : [] as $line ) {
+			$lines[] = $line;
 		}
 		if ( ! empty( $row['unseen'] ) ) {
 			$lines[] = [ 'Chờ AI xem ảnh', 'warn', 'đổi lúc này có thể thiếu tấm cận cảnh, nên nút đổi tất cả chưa tính sản phẩm này' ];
@@ -692,6 +720,40 @@ final class CatalogDecor {
 		if ( $draft ) {
 			echo '<p><a href="' . esc_url( CatalogPage::draft_url( (int) $draft['id'] ) ) . '">Lần đổi gần nhất</a> ' . wp_kses_post( CatalogPage::state( $draft ) ) . ( '' !== (string) $draft['error'] ? '<br><small class="opl-bad">' . esc_html( (string) $draft['error'] ) . '</small>' : '' ) . '</p>';
 		}
+	}
+
+	/**
+	 * What to know about the set the owner approved for this product.
+	 *
+	 * @param array<string,mixed> $row Row with want.
+	 * @param string              $to  One of DecorRows::TARGETS.
+	 * @return array<int,array{0:string,1:string,2:string}> Lines of verdict().
+	 */
+	public function finished( array $row, string $to ): array {
+		$out   = [];
+		$sides = array_filter(
+			[
+				'Shopee'  => 'woo' !== $to && empty( $row['web'] ) && ReadySet::of( $row, 'shopee' ),
+				'website' => 'shopee' !== $to && count( $row['products'] ) < 2 && ReadySet::of( $row, 'woo' ),
+			]
+		);
+		if ( ! $sides ) {
+			return [];
+		}
+		$out[] = [ 'Bộ ảnh đã duyệt', 'ok', implode( ', ', array_keys( $sides ) ) . ' dùng đúng các tệp này, plugin không ghép lại' ];
+		$texts = array_filter(
+			[
+				'Shopee'  => isset( $row['want']['shopee_text'] ),
+				'website' => isset( $row['want']['woo_text'] ),
+			]
+		);
+		if ( $texts ) {
+			$out[] = [ 'Sửa câu nói về ảnh', 'info', 'bài trên ' . implode( ' và ', array_keys( $texts ) ) . ' đang ghi ảnh do shop tự chụp. Câu đó đổi thành "ảnh minh họa, dựng theo mẫu thật", phần còn lại của bài giữ nguyên' ];
+		}
+		foreach ( array_intersect( DecorRows::still_wrong( $row, $row['want'] ), array_keys( $sides ) ) as $side ) {
+			$out[] = [ 'Xem lại lời văn', 'warn', 'bài trên ' . $side . ' còn chữ "tự chụp" hoặc "không dùng ảnh dựng" ở câu plugin không biết, cần sửa tay' ];
+		}
+		return $out;
 	}
 
 	/**
@@ -755,7 +817,10 @@ final class CatalogDecor {
 			echo '<p class="description">Mẫu này lấy ảnh nền trắng đầu tiên làm ảnh đại diện, dù ảnh đó đứng sau trong danh sách.</p>';
 		}
 		$nine = $this->decor->frames->nine( $choice['style'] );
-		if ( $nine && $row['members'] ) {
+		$done = $nine && ReadySet::whole( $row );
+		if ( $done ) {
+			echo '<p class="notice notice-info inline opl-decor__warn">Sản phẩm này có <a href="' . esc_url( self::url( [ 'part' => 'ready' ] ) ) . '">bộ ảnh đã duyệt</a>, Bộ 9 Ảnh dùng đúng bộ đó. Các mục chọn ảnh và chữ bên dưới chỉ dùng cho mẫu khác.</p>';
+		} elseif ( $nine && $row['members'] ) {
 			echo '<p class="description">Bài này bán ' . count( $row['members'] ) . ' sản phẩm website. Bộ ảnh lấy ảnh của từng sản phẩm, có một tấm bày mọi mẫu kèm tên để khách chọn. Tên trên ảnh là phần chung của các tên, giấy kiểm định ghi theo từng loại đá.</p>';
 		} elseif ( $nine ) {
 			$this->nine( $row, $choice['style'] );
@@ -775,7 +840,7 @@ final class CatalogDecor {
 			foreach ( $row['plan'][ $side ] as $i => $entry ) {
 				echo '<li>';
 				$this->picture( $entry, 'large' );
-				echo '<small>' . (int) ( $i + 1 ) . '. ' . esc_html( isset( $entry['deco'] ) ? Frames::KINDS[ $entry['deco']['kind'] ] : ( isset( $entry['id'] ) ? 'Ảnh gốc' : 'Ảnh đang có trên Shopee' ) );
+				echo '<small>' . (int) ( $i + 1 ) . '. ' . esc_html( isset( $entry['deco']['ready'] ) ? ReadySet::SLOTS[ $entry['deco']['ready'][1] ][1] : ( isset( $entry['deco'] ) ? Frames::KINDS[ $entry['deco']['kind'] ] : ( isset( $entry['id'] ) ? 'Ảnh gốc' : 'Ảnh đang có trên Shopee' ) ) );
 				if ( isset( $entry['deco'] ) ) {
 					echo ' · <a target="_blank" rel="noopener" href="' . esc_url( $this->picture_url( $item_id, $args + [ 'side' => $side ], $i ) ) . '">Xem ảnh thật</a>';
 				}
@@ -784,7 +849,7 @@ final class CatalogDecor {
 			echo '</ol></div>';
 		}
 		$this->photos( $row, $nine );
-		if ( $nine ) {
+		if ( $nine && ! $done ) {
 			$this->close( $row, $choice['style'] );
 		}
 		$this->texts( $row );

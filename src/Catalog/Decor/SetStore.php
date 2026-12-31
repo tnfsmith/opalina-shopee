@@ -172,7 +172,7 @@ final class SetStore {
 	}
 
 	/**
-	 * What is in the buckets this website can still open.
+	 * What is in the buckets this website can still open, without the finished sets (ReadySet).
 	 *
 	 * @return array<string,array<int,array<string,array{key:string,path:string,store:string,bytes:int,at:int}>>> Style => listing or product (0 = banners) => slot.
 	 */
@@ -181,7 +181,7 @@ final class SetStore {
 		$table = Tables::name( 'decor_sets' );
 		$known = ( new R2Stores() )->all();
 		$out   = [];
-		foreach ( (array) $wpdb->get_results( "SELECT * FROM {$table} ORDER BY id", ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed name.
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE style <> %s ORDER BY id", ReadySet::STYLE ), ARRAY_A ) as $row ) {
 			if ( empty( $known[ $row['store'] ]['since'] ) ) {
 				continue; // Kho đã bỏ khỏi website: coi như chưa có, thêm lại đúng kho đó thì dùng tiếp được.
 			}

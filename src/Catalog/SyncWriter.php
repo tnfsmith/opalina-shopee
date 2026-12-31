@@ -96,6 +96,11 @@ final class SyncWriter {
 			if ( isset( $this->progress['done'][ $part ] ) || isset( $this->progress['failed'][ $part ] ) ) {
 				continue;
 			}
+			if ( $this->is_decor() && isset( $this->progress['failed'][ str_replace( '_text', '_images', (string) $part ) ] ) ) {
+				$this->progress['failed'][ $part ] = 'chờ ảnh đổi được, vì câu mới nói về ảnh mới';
+				$this->save();
+				continue;
+			}
 			try {
 				$changed = ! $undo && $now[ $part ] !== ( $this->data['now'][ $part ] ?? '' );
 				if ( $changed && ! isset( $this->progress['sent'][ $part ] ) ) {
@@ -272,7 +277,7 @@ final class SyncWriter {
 			case 'shopee_text':
 				$fields = (array) ( $value['fields'] ?? [] );
 				$most   = ShopLimits::declared( new Settings() )['description'];
-				if ( empty( $this->data['undo'] ) && mb_strlen( $value['text'] ) > $most ) {
+				if ( empty( $this->data['undo'] ) && ! $this->is_decor() && mb_strlen( $value['text'] ) > $most ) { // Lần đổi ảnh chỉ thay một câu, không làm bài đang đăng dài quá mức.
 					throw new SyncException( 'dài ' . mb_strlen( $value['text'] ) . ' ký tự, mức tối đa đang khai báo là ' . $most . '. Bấm So lại từ đầu để rút gọn' );
 				}
 				if ( ! $fields && null !== ( $value['kept'] ?? null ) ) {
@@ -305,7 +310,7 @@ final class SyncWriter {
 			case 'woo_name':
 				$product = $this->product( $woo['id'] );
 				if ( 'woo_text' === $part ) {
-					$product->set_description( empty( $this->data['undo'] ) ? wp_kses_post( $value ) : $value );
+					$product->set_description( empty( $this->data['undo'] ) && ! $this->is_decor() ? wp_kses_post( $value ) : $value ); // Lần đổi ảnh chỉ thay một câu có sẵn trong plugin, phần còn lại giữ nguyên từng chữ.
 				} else {
 					$product->set_name( $value );
 				}
@@ -458,10 +463,35 @@ final class SyncWriter {
 		$product->set_gallery_image_ids( $ids );
 		$this->sending( 'woo_images' );
 		self::save_post( $product );
+		if ( $this->is_decor() && $all ) {
+			self::variations( $product, $all );
+		}
 		if ( ! ShopeeVideo::follow( $woo['id'], $woo['images'], $all ) ) {
 			$this->progress['notes'][] = 'Ảnh đang gắn video trên website đã bị bỏ khỏi bộ ảnh và không còn ảnh nào để gắn lại video đó.';
 		}
 		return null;
+	}
+
+	/**
+	 * Every variation shows the same picture, and it is none of the new ones: a customer who chooses one would see the old
+	 * picture again. Variations with pictures of their own are left alone.
+	 *
+	 * @param int[] $images What the product shows now, the cover first.
+	 */
+	private static function variations( \WC_Product $product, array $images ): void {
+		$all  = $product->is_type( 'variable' ) ? array_filter( array_map( 'wc_get_product', $product->get_children() ) ) : [];
+		$seen = [];
+		foreach ( $all as $variation ) {
+			$seen[] = (int) $variation->get_image_id( 'edit' );
+		}
+		$seen = array_values( array_unique( $seen ) );
+		if ( 1 !== count( $seen ) || ! $seen[0] || in_array( $seen[0], $images, true ) ) {
+			return;
+		}
+		foreach ( $all as $variation ) {
+			$variation->set_image_id( $images[0] );
+			$variation->save();
+		}
 	}
 
 	/**
@@ -588,7 +618,12 @@ final class SyncWriter {
 			return;
 		}
 		$same = [];
+		$old  = ContentCompare::agreed( $product_id, $item_id );
 		foreach ( [ 'images', 'text', 'video' ] as $kind ) {
+			$held = ( $old[ 'shopee_' . $kind ] ?? '' ) === ( $this->data['now'][ 'shopee_' . $kind ] ?? '-' ) && ( $old[ 'woo_' . $kind ] ?? '' ) === ( $this->data['now'][ 'woo_' . $kind ] ?? '-' );
+			if ( 'text' === $kind && $this->is_decor() && ! $held ) {
+				continue; // Đổi ảnh chỉ thay một câu: hai bài vốn khác nhau thì vẫn còn khác.
+			}
 			if ( array_intersect( [ 'shopee_' . $kind, 'woo_' . $kind ], $parts ) ) {
 				$same[ 'shopee_' . $kind ] = $now[ 'shopee_' . $kind ];
 				$same[ 'woo_' . $kind ]    = $now[ 'woo_' . $kind ];

@@ -372,6 +372,26 @@
 		} );
 	} );
 
+	/** Finished sets the owner approved: the name says whose picture it is and which one. */
+	document.querySelectorAll( '[data-opl-ready]' ).forEach( function ( box ) {
+		var most = Number( box.getAttribute( 'data-opl-most' ) );
+		var field = box.querySelector( '[data-opl-ready-pick]' );
+
+		field.addEventListener( 'change', function () {
+			var files = Array.prototype.slice.call( field.files );
+			field.value = '';
+			queue( box, files, 'Đang tải', function ( file ) {
+				return file.name;
+			}, function ( file ) {
+				return file.size > most ? Promise.reject( new Error( 'Tệp quá nặng.' ) ) : post( {
+					action: 'opl_shopee_decor_ready',
+					_wpnonce: box.getAttribute( 'data-opl-ready' ),
+					file: file,
+				} );
+			} );
+		} );
+	} );
+
 	/** Photos a set still needs: the server reads from the names where each belongs, the owner looks, then they go up. */
 	document.querySelectorAll( '[data-opl-need]' ).forEach( function ( box ) {
 		var most = Number( box.getAttribute( 'data-opl-most' ) );

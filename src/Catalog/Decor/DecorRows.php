@@ -191,11 +191,22 @@ final class DecorRows {
 	 * What can be changed on this side: listings, or the products of the website one by one.
 	 *
 	 * @param string $target One of TARGETS.
-	 * @return array<int,array<string,mixed>> all() and website().
+	 * @return array<int,array<string,mixed>> all() and website(). Both sides: every listing, and every product of the website
+	 *         that has none of its own.
 	 */
 	public function rows( string $target ): array {
 		$rows = $this->all();
-		return 'woo' === $target ? self::alone( $rows ) + $this->website( $rows ) : $rows;
+		return self::on( $target, $rows, 'shopee' === $target ? [] : $this->website( $rows ) );
+	}
+
+	/**
+	 * @param string                         $target One of TARGETS.
+	 * @param array<int,array<string,mixed>> $rows   all().
+	 * @param array<int,array<string,mixed>> $more   website().
+	 * @return array<int,array<string,mixed>> rows().
+	 */
+	public static function on( string $target, array $rows, array $more ): array {
+		return 'shopee' === $target ? $rows : ( 'woo' === $target ? self::alone( $rows ) : $rows ) + $more;
 	}
 
 	/**
@@ -670,7 +681,7 @@ final class DecorRows {
 	 * @param bool                $nine   It would get a set with a job for every picture, Frames::nine().
 	 */
 	public static function why_not( array $row, string $target, bool $nine ): string {
-		if ( 'woo' === $target ) {
+		if ( 'woo' === $target || ! empty( $row['web'] ) ) {
 			return $row['held'];
 		}
 		return '' === $row['skip'] && ! $nine ? $row['only'] : $row['skip'];
@@ -810,18 +821,20 @@ final class DecorRows {
 	 * @param int[]                       $photos Photos in order.
 	 * @param string                      $side   One of StyleWatch::SIDES.
 	 * @return array<int,array<string,mixed>> deco (spec()) or id (a photo as it is). Finished designs with words come last, as they are.
+	 *         A set the owner approved (ReadySet) takes the place of the one that would be drawn.
 	 */
 	private function entries( array $row, string $style, array $wish, array $photos, string $side, int $max ): array {
 		$out   = [];
 		$lead  = $this->lead( $style, $photos );
 		$kinds = $this->kinds( $style, $row['line'] );
 		$nine  = $this->frames->nine( $style );
-		if ( $nine && 'shopee' === $side && $row['members'] ) {
+		$ready = $nine ? ReadySet::specs( $row, $style, $side ) : [];
+		if ( $ready || ( $nine && 'shopee' === $side && $row['members'] ) ) {
 			return array_map(
 				static function ( array $spec ): array {
 					return [ 'deco' => $spec ];
 				},
-				$this->group( $row, $style, $kinds, $max, ! empty( $wish['more'] ) )
+				$ready ? ( $max ? array_slice( $ready, 0, $max ) : $ready ) : $this->group( $row, $style, $kinds, $max, ! empty( $wish['more'] ) )
 			);
 		}
 		foreach ( $nine ? $this->nine( $row, $style, $lead, $kinds, $side, $max, ! empty( $wish['more'] ) ) : [] as $spec ) {
@@ -1019,7 +1032,8 @@ final class DecorRows {
 
 	/**
 	 * Every decorated picture this product can need in a style, on either side and however the style is used: the cover and
-	 * the picture with three photos as they are planned now, and every single photo in the thin frame.
+	 * the picture with three photos as they are planned now, and every single photo in the thin frame. Pictures of a set the
+	 * owner approved are not drawn, so they are not among them.
 	 *
 	 * @param array<string,mixed> $row One of all().
 	 * @return array<string,array<string,mixed>> SetStore::slot() => spec(), in the order they are shown.
@@ -1033,7 +1047,7 @@ final class DecorRows {
 		];
 		foreach ( $row['members'] ? array_slice( $both, 0, 1, true ) : $both as $side => $photos ) { // Bài bán nhiều món: mỗi món có bộ ảnh website riêng, xem website().
 			foreach ( array_column( $this->entries( $row, $style, $wish, $photos, $side, 0 ), 'deco' ) as $spec ) {
-				$out += [ SetStore::slot( $spec ) => $spec ];
+				$out += isset( $spec['ready'] ) ? [] : [ SetStore::slot( $spec ) => $spec ];
 			}
 			foreach ( isset( $this->kinds( $style, $row['line'] )[ Frames::PHOTO ] ) ? $this->lead( $style, $photos ) : [] as $photo ) {
 				$spec = $this->spec( $style, Frames::PHOTO, [ $photo ], $row['focus'], $row['line'], $row['name'] );
@@ -1127,7 +1141,7 @@ final class DecorRows {
 	}
 
 	/**
-	 * What a change of this product would do.
+	 * What a change of this product would do. A product without a listing of its own only changes on the website.
 	 *
 	 * @param array<string,mixed>                                                     $row    One of every().
 	 * @param array{style:string,wish:array{trio:bool,frames:bool,old:bool,more?:bool},to:string} $choice Style and how it is used, where to.
@@ -1137,9 +1151,56 @@ final class DecorRows {
 		if ( ! $row['photos'] ) {
 			return [ [], [], 'skip' ];
 		}
+		$to   = empty( $row['web'] ) ? $choice['to'] : 'woo';
 		$plan = $this->plan( $row, $choice['style'], $choice['wish'] );
-		$want = self::want( $row, $plan, $choice['to'] );
-		return [ $plan, $want, '' !== self::why_not( $row, $choice['to'], $this->frames->nine( $choice['style'] ) ) || ( ! $want && self::shopee_only( $row, $choice['to'] ) ) ? 'skip' : ( $want ? 'todo' : 'done' ) ];
+		$want = self::want( $row, $plan, $to ) + ( $this->frames->nine( $choice['style'] ) ? $this->words( $row, $to ) : [] );
+		return [ $plan, $want, '' !== self::why_not( $row, $to, $this->frames->nine( $choice['style'] ) ) || ( ! $want && self::shopee_only( $row, $to ) ) ? 'skip' : ( $want ? 'todo' : 'done' ) ];
+	}
+
+	/**
+	 * Sentences that stop being true when approved illustrations take the place of the photos.
+	 *
+	 * @param array<string,mixed> $row    One of every().
+	 * @param string              $target One of TARGETS.
+	 * @return array<string,mixed> Parts for SyncWriter, only those that change.
+	 */
+	private function words( array $row, string $target ): array {
+		$out = [];
+		if ( 'woo' !== $target && ReadySet::of( $row, 'shopee' ) ) {
+			$text = ReadyWords::shopee( $row['shopee']['text'], $row['line'], max( ShopLimits::declared( $this->settings )['description'], mb_strlen( $row['shopee']['text'] ) ) );
+			if ( $text !== $row['shopee']['text'] ) {
+				$out['shopee_text'] = [
+					'text' => $text,
+					'kept' => $row['shopee']['extended'] ? $row['shopee']['kept'] : null,
+				];
+			}
+		}
+		if ( 'shopee' !== $target && count( $row['products'] ) < 2 && ReadySet::of( $row, 'woo' ) ) {
+			$main = $row['products'][0];
+			$text = ReadyWords::woo( $main['description'], $main['name'], $row['line'] );
+			if ( $text !== $main['description'] ) {
+				$out['woo_text'] = $text;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Does a side with an approved set still say, in words the plugin does not know, that the shop took the pictures?
+	 *
+	 * @param array<string,mixed> $row  One of every().
+	 * @param array<string,mixed> $want outlook().
+	 * @return string[] Names of the sides.
+	 */
+	public static function still_wrong( array $row, array $want ): array {
+		$out = [];
+		if ( empty( $row['web'] ) && ReadySet::of( $row, 'shopee' ) && ReadyWords::wrong( $want['shopee_text']['text'] ?? $row['shopee']['text'] ) ) {
+			$out[] = 'Shopee';
+		}
+		if ( count( $row['products'] ) < 2 && ReadySet::of( $row, 'woo' ) && ReadyWords::wrong( $want['woo_text'] ?? $row['products'][0]['description'] ) ) {
+			$out[] = 'website';
+		}
+		return $out;
 	}
 
 	/**

@@ -17,12 +17,14 @@ final class Redrawn {
 	const CONTENT = 'content';
 	const ADDED   = 'added';
 	const DROPPED = 'dropped';
+	const READY   = 'ready';
 
 	/** Vì sao một tấm phải thay. */
 	const WHY = [
 		self::DESIGN  => 'Mẫu được vẽ lại',
 		self::CONTENT => 'Ảnh gốc, tên hoặc lời cam kết đã đổi',
 		self::ADDED   => 'Tấm mới của mẫu, bài chưa có',
+		self::READY   => 'Ảnh đã duyệt thay ảnh plugin ghép',
 		self::DROPPED => 'Mẫu không còn dùng tấm này cho bài này',
 	];
 
@@ -93,8 +95,8 @@ final class Redrawn {
 							'kind'   => $spec['kind'],
 							'before' => $id,
 							'after'  => $spec,
-							'why'    => $drawn ? self::DESIGN : self::CONTENT,
-							'note'   => $drawn ? (string) ( $frame['note'] ?? '' ) : '',
+							'why'    => isset( $spec['ready'] ) ? self::READY : ( $drawn ? self::DESIGN : self::CONTENT ),
+							'note'   => $drawn && ! isset( $spec['ready'] ) ? (string) ( $frame['note'] ?? '' ) : '',
 						];
 						unset( $left[ $id ] );
 						break;
@@ -107,7 +109,7 @@ final class Redrawn {
 				'kind'   => $spec['kind'],
 				'before' => '',
 				'after'  => $spec,
-				'why'    => self::ADDED,
+				'why'    => isset( $spec['ready'] ) ? self::READY : self::ADDED,
 				'note'   => '',
 			];
 		}
