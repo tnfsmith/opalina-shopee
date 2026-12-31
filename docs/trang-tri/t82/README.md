@@ -1,6 +1,6 @@
 # T82 · Bộ 9 Ảnh cho hai mặt dây ngọc trai
 
-**Dựng ngày 31/12/2026, chờ chủ shop duyệt.** #3223 đủ chín tấm. #3248 còn thiếu **tấm 05 và 07** vì Codex hết hạn mức. Chưa ghi gì lên website, Shopee hay R2.
+**Dựng ngày 31/12/2026.** Cả hai bộ đủ chín tấm. **Chủ shop đã duyệt #3223 cùng ngày; #3248 chờ duyệt.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
 
 [Đặt cạnh ảnh chụp thật](doi-chieu-hang-that.jpg) · [Cả hai mặt dây](hai-mat-day.jpg) · [Chuẩn T75](../CHUAN-BO-9-ANH.md)
 
@@ -10,10 +10,10 @@
 
 ![Hai mặt dây](hai-mat-day.jpg)
 
-| Mã | Mặt dây | Xem | Tấm 02 (ảnh gốc) | Còn thiếu |
+| Mã | Mặt dây | Xem | Tấm 02 (ảnh gốc) | Trạng thái |
 |---|---|---|---|---|
-| #3223 | Mặt Dây Vỏ Ốc Ngọc Trai Biển 8 Li | [01](duyet/3223/01.jpg) [03](duyet/3223/03.jpg) [04](duyet/3223/04.jpg) [05](duyet/3223/05.jpg) [06](duyet/3223/06.jpg) [07](duyet/3223/07.jpg) | Đeo thật 3255 | Không |
-| #3248 | Mặt Dây Hoa Ngọc Trai Biển 8 Li | [01](duyet/3248/01.jpg) [03](duyet/3248/03.jpg) [04](duyet/3248/04.jpg) [06](duyet/3248/06.jpg) | Đeo thật 3254 | **05, 07** |
+| #3223 | Mặt Dây Vỏ Ốc Ngọc Trai Biển 8 Li | [01](duyet/3223/01.jpg) [03](duyet/3223/03.jpg) [04](duyet/3223/04.jpg) [05](duyet/3223/05.jpg) [06](duyet/3223/06.jpg) [07](duyet/3223/07.jpg) | Đeo thật 3255 | Đã duyệt |
+| #3248 | Mặt Dây Hoa Ngọc Trai Biển 8 Li | [01](duyet/3248/01.jpg) [03](duyet/3248/03.jpg) [04](duyet/3248/04.jpg) [05](duyet/3248/05.jpg) [06](duyet/3248/06.jpg) [07](duyet/3248/07.jpg) | Đeo thật 3254 | Chờ duyệt |
 
 Tấm 02 giữ nguyên ảnh chụp, chỉ cắt vuông. Tấm 08, 09 dùng chung của chuẩn T75.
 
@@ -31,12 +31,7 @@ Tấm 02 giữ nguyên ảnh chụp, chỉ cắt vuông. Tấm 08, 09 dùng chun
 - #3248 tên là "Hoa" nhưng dáng thật là hai nhánh lá. Tên giữ nguyên, tấm 04 ghi kiểu dáng "Hai nhánh lá".
 - Mặt lưng vỏ ốc trên tấm 06 suy ra từ các ảnh khác, vì shop chưa có ảnh chụp mặt lưng.
 
-**Trên máy chủ shop:** `duyet/<mã>/02.jpg`, `duyet/3223/tong-quan.jpg`, `Opalina-3223-T82.zip`. Các tệp này có ảnh người nên không đưa lên GitHub.
-
-## Làm nốt #3248
-
-1. Khi Codex có lại hạn mức, chạy lời dặn `l5` (góc thấp, ngọc ở trước) và `l7` (dây nằm thả tự nhiên). Lời dặn và ảnh mẫu ở kho ảnh cạnh repo, thư mục `mat-day-ngoc-trai-bo-9-anh-t82/loi-dan/`.
-2. Làm nền thành `nguon/3248/n5.png`, `n7.png`, xem lại vị trí tấm 05, 07 trong [mon.json](mon.json), rồi dựng và kiểm như dưới.
+**Trên máy chủ shop:** `duyet/<mã>/02.jpg`, `duyet/<mã>/tong-quan.jpg`, `Opalina-<mã>-T82.zip`. Các tệp này có ảnh người nên không đưa lên GitHub.
 
 ## Dựng lại
 
@@ -46,6 +41,6 @@ Tấm 02 giữ nguyên ảnh chụp, chỉ cắt vuông. Tấm 08, 09 dùng chun
 
 ## Đã kiểm tra
 
-- #3223 qua `kiem.py`: chín JPEG khác nhau, 2.000 × 2.000 px, nặng nhất dưới 0,7 MB. Thước tấm 04 lệch mép viên ngọc không quá 2 px.
-- #3248: tấm 01, 02, 03, 04, 06, 08, 09 đạt cùng các phép kiểm. **Chưa đủ bộ nên chưa đóng gói.**
+- Cả hai bộ qua `kiem.py`: mỗi bộ chín JPEG khác nhau, 2.000 × 2.000 px, nặng nhất dưới 0,7 MB. Thước tấm 04 lệch mép viên ngọc không quá 2 px.
+- Góc 05, 07 của #3248 dựng kèm ảnh mặt trước đã dựng làm mẫu, nên lá, đá và khoen giống các tấm kia.
 - Đã đếm lá, đá và so dáng với ảnh chụp. Đã xem ở bản thu nhỏ và cỡ thật.
