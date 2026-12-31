@@ -145,12 +145,22 @@ final class OptionRows {
 			'status'  => $status,
 			'options' => $options,
 			'todo'    => '' === $why && ! $busy ? $todo : 0,
-			'back'    => $busy ? 0 : count( array_intersect_key( (array) ( $draft['data']['before'] ?? [] ), $now ) ),
+			'back'    => $busy ? 0 : count( array_intersect_key( self::before( $draft ), $now ) ),
 			'why'     => $why,
 			'busy'    => $busy,
 			'notes'   => $notes,
 			'draft'   => $draft,
 		];
+	}
+
+	/**
+	 * Pictures to go back to: only of variations that show ours now. A change Shopee refused left nothing to bring back.
+	 *
+	 * @param array<string,mixed>|null $draft Last change.
+	 * @return array<int|string,int|string> Variation => picture.
+	 */
+	private static function before( ?array $draft ): array {
+		return array_intersect_key( (array) ( $draft['data']['before'] ?? [] ), (array) ( $draft['data']['mine'] ?? [] ) );
 	}
 
 	/**
@@ -162,7 +172,7 @@ final class OptionRows {
 	public function queue( array $row, bool $back, int $user_id ): bool {
 		$want   = [];
 		$seen   = [];
-		$before = (array) ( $row['draft']['data']['before'] ?? [] );
+		$before = self::before( $row['draft'] );
 		foreach ( $row['options'] as $key => $option ) {
 			if ( $back ? ! array_key_exists( $key, $before ) : ( ! $option['want'] || $option['done'] ) ) {
 				continue;

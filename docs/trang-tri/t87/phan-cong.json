@@ -1,0 +1,438 @@
+{
+	"shopee": {
+		"45763616738": {
+			"Mặt MOI trắng 5 li": "mat-1548-5",
+			"Mặt MOI xanh lá 5 li": "mat-1547-5",
+			"Mặt trắng 5li + Dây": "day-1548-5",
+			"Mặt xanh lá 5li +Dây": "day-1547-5",
+			"Mặt MOI trắng 4 li": "mat-1548-4",
+			"Mặt MOI xanh lá 4 li": "mat-1547-4",
+			"Mặt trắng 4li + Dây": "day-1548-4",
+			"Mặt xanh lá 4li +Dây": "day-1547-4",
+			"Mặt đỏ Garnet 4li": "mat-3653",
+			"Mặt Garnet 4li + dây": "day-3653",
+			"Mặt vàng Citrine 4li": "mat-3657",
+			"MặtCitrine 4li l+dây": "day-3657",
+			"Mặt tím Amethyst 4li": "mat-3661",
+			"MặtAmethyst 4li+dây": "day-3661",
+			"Mặt Topaz 4li": "mat-3665",
+			"MặtTopaz 4li+dây": "day-3665",
+			"Dây mắc xích,42cm": "day-mx-42"
+		},
+		"54863586985": {
+			"1 đôi 4li trắng": "doi-1546-4",
+			"1 chiếc 4li trắng": "chiec-1546-4",
+			"1 đôi 5li trắng": "doi-1546-5",
+			"1 chiếc 5li trắng": "chiec-1546-5",
+			"1 đôi 4li xanh lá": "doi-1545-4",
+			"1 chiếc 4li xanh lá": "chiec-1545-4",
+			"1 đôi 5li xanh lá": "doi-1545-5",
+			"1 chiếc 5li xanh lá": "chiec-1545-5",
+			"1 chiếc 4li Amethyst": "chiec-1543-4",
+			"1 đôi 4li Amethyst": "doi-1543-4",
+			"1 chiếc 4li Citrine": "chiec-1544-4",
+			"1 đôi 4li Citrine": "doi-1544-4",
+			"1 chiếc 4li Garnet": "chiec-1542-4",
+			"1 đôi 4li Garnet": "doi-1542-4",
+			"1 chiếc 4li Topaz": "chiec-1541-4",
+			"1 đôi 4li Topaz": "doi-1541-4"
+		},
+		"51313538626": {
+			"MOI trắng 4 li": "mat-1535",
+			"MOI xanh lá 4 li": "mat-1537",
+			"MOI trắng + dây": "day-1535",
+			"MOI xanh lá + dây": "day-1537"
+		},
+		"50263321906": {
+			"Size 8": "bia-1521",
+			"Size 9": "bia-1521",
+			"Size 10": "bia-1521",
+			"Size 11": "bia-1521",
+			"Size 12": "bia-1521",
+			"Size 13": "bia-1521",
+			"Size 14": "bia-1521",
+			"Size 15": "bia-1521",
+			"Size 16": "bia-1521",
+			"Size 17": "bia-1521"
+		},
+		"29295212966": {
+			"MOI xanh lá 4 li": "bia-1525"
+		},
+		"40682354426": {
+			"Mặt Amethyst 4 li": "mat-1533",
+			"Combo Mặt+Dây 42cm": "day42-1533",
+			"Combo Mặt+Dây 45cm": "day45-1533"
+		},
+		"41232265724": {
+			"Size 8": "bia-1522",
+			"Size 9": "bia-1522",
+			"Size 10": "bia-1522",
+			"Size 11": "bia-1522",
+			"Size 12": "bia-1522",
+			"Size 13": "bia-1522",
+			"Size 14": "bia-1522",
+			"Size 15": "bia-1522",
+			"Size 16": "bia-1522",
+			"Size 17": "bia-1522"
+		},
+		"42687255000": {
+			"Moissanite Trắng": "doi-1526",
+			"Moissanite Xanh lá": "doi-1525",
+			"Garnet Đỏ": "doi-1527",
+			"Amethyst Tím": "doi-1529",
+			"Citrine Vàng": "doi-1528",
+			"Peridot Xanh chuối": "doi-3671"
+		},
+		"44613329718": {
+			"Citrine 4 li": "bia-1544"
+		},
+		"44863611130": {
+			"Garnet 4 li": "bia-1542"
+		},
+		"45163612220": {
+			"Mặt MOI xanh lá 5 li": "mat-1547-5",
+			"Mặt xanh lá 5li +Dây": "day-1547-5",
+			"Mặt trắng 5li + Dây": "day-1548-5",
+			"Mặt MOI trắng 5li": "mat-1548-5",
+			"Mặt MOI trắng 4 li": "mat-1548-4",
+			"Mặt MOI xanh lá 4 li": "mat-1547-4",
+			"Mặt trắng 4li + Dây": "day-1548-4",
+			"Mặt xanh lá 4li +Dây": "day-1547-4",
+			"Mặt đỏ Garnet 4li": "mat-3653",
+			"Mặt Garnet 4li + dây": "day-3653",
+			"Mặt vàng Citrine 4li": "mat-3657",
+			"MặtCitrine 4li l+dây": "day-3657",
+			"Mặt tím Amethyst 4li": "mat-3661",
+			"MặtAmethyst 4li+dây": "day-3661",
+			"Mặt Topaz 4li": "mat-3665",
+			"MặtTopaz 4li+dây": "day-3665",
+			"Dây mắc xích,42cm": "day-mx-42"
+		},
+		"45613575647": {
+			"Mặt MOI xanh lá 4 li": "mat-1537",
+			"Mặt MOI trắng 4 li": "mat-1535",
+			"Mặt MOI xanh lá +Dây": "day-1537",
+			"Mặt MOI trắng +Dây": "day-1535"
+		},
+		"45716406951": {
+			"Mặt dây 6 li": "mat-1532"
+		},
+		"47813341874": {
+			"Mặt dây Garnet 4 li": "mat-1555",
+			"Combo Mặt+Dây 42cm": "day42-1555",
+			"Combo Mặt+Dây 45cm": "day45-1555"
+		},
+		"50213280233": {
+			"Size 8": "bia-1520",
+			"Size 9": "bia-1520",
+			"Size 10": "bia-1520",
+			"Size 11": "bia-1520",
+			"Size 12": "bia-1520",
+			"Size 13": "bia-1520",
+			"Size 14": "bia-1520",
+			"Size 15": "bia-1520",
+			"Size 16": "bia-1520",
+			"Size 17": "bia-1520"
+		},
+		"50663600835": {
+			"Amethyst 4 li": "bia-1543"
+		},
+		"51663537608": {
+			"Mặt dây Garnet 6 li": "mat-1530"
+		},
+		"51713596207": {
+			"1 đôi xanh lá 4 li": "doi-1545-4",
+			"1 chiếc xanh lá 4 li": "chiec-1545-4",
+			"1 đôi xanh lá 5 li": "doi-1545-5",
+			"1 chiếc xanh lá 5 li": "chiec-1545-5",
+			"1 đôi trắng 4 li": "doi-1546-4",
+			"1 chiếc trắng 4 li": "chiec-1546-4",
+			"1 đôi trắng 5 li": "doi-1546-5",
+			"1 chiếc trắng 5li": "chiec-1546-5",
+			"1 đôi Amethyst 4 li": "doi-1543-4",
+			"1 chiếc Amethyst 4li": "chiec-1543-4",
+			"1 đôi Citrine 4 li": "doi-1544-4",
+			"1 chiếc Citrine 4 li": "chiec-1544-4",
+			"1 đôi Garnet 4 li": "doi-1542-4",
+			"1 chiếc Garnet 4li": "chiec-1542-4",
+			"1 đôi Topaz 4 li": "doi-1541-4",
+			"1 chiếc Topaz 4li": "chiec-1541-4"
+		},
+		"52016440909": {
+			"Dây mắc xích": "day-mx",
+			"Dây chấm bi": "day-cb"
+		},
+		"52613543244": {
+			"Mặt MOI trắng 6 li": "mat-1536",
+			"Mặt MOI xanh lá 6 li": "mat-1538",
+			"Mặt MOI trắng + dây": "day-1536",
+			"Mặt MOI xanh lá +Dây": "day-1538"
+		},
+		"52713595728": {
+			"Citrine 4 li 1 đôi": "doi-1544-4",
+			"Citrine 4 li 1 chiếc": "chiec-1544-4"
+		},
+		"53113314088": {
+			"Amethyst 4 li": "bia-1529"
+		},
+		"53363312635": {
+			"Size 8": "bia-1523",
+			"Size 9": "bia-1523",
+			"Size 10": "bia-1523",
+			"Size 11": "bia-1523",
+			"Size 12": "bia-1523",
+			"Size 13": "bia-1523",
+			"Size 14": "bia-1523",
+			"Size 15": "bia-1523",
+			"Size 16": "bia-1523",
+			"Size 17": "bia-1523"
+		},
+		"53372630126": {
+			"Ngọc trai 8 li": "bia-2859"
+		},
+		"53963320880": {
+			"MOI trắng 4 li": "bia-1526"
+		},
+		"55213528319": {
+			"Mặt dây Citrine 4 li": "mat-1531",
+			"Combo Mặt+Dây 42cm": "day42-1531",
+			"Combo Mặt+Dây 45cm": "day45-1531"
+		},
+		"55263313534": {
+			"Garnet 4 li": "bia-1527"
+		},
+		"56763551116": {
+			"Ngọc trai 8 li": "bia-1540"
+		},
+		"57313320395": {
+			"Size 8": "bia-1524",
+			"Size 9": "bia-1524",
+			"Size 10": "bia-1524",
+			"Size 11": "bia-1524",
+			"Size 12": "bia-1524",
+			"Size 13": "bia-1524",
+			"Size 14": "bia-1524",
+			"Size 15": "bia-1524",
+			"Size 16": "bia-1524",
+			"Size 17": "bia-1524"
+		},
+		"57513540992": {
+			"Mặt Amethyst 6 li": "mat-1534"
+		},
+		"57713551008": {
+			"Ngọc trai 8 li": "bia-1539"
+		},
+		"57913555765": {
+			"Mặt MOI xanh lá 6 li": "mat-1538",
+			"Mặt MOI trắng 6 li": "mat-1536",
+			"Mặt MOI xanh lá +Dây": "day-1538",
+			"Mặt MOI Trắng + Dây": "day-1536"
+		}
+	},
+	"website": {
+		"1530": {
+			"2333": "mat-1530",
+			"2334": "day-mx",
+			"2335": "day45-1530",
+			"2729": "day42-1530"
+		},
+		"1531": {
+			"2336": "mat-1531",
+			"2337": "day-mx",
+			"2338": "day45-1531",
+			"2737": "day42-1531"
+		},
+		"1532": {
+			"2339": "mat-1532",
+			"2340": "day-mx",
+			"2341": "day45-1532",
+			"2734": "day42-1532"
+		},
+		"1533": {
+			"2342": "mat-1533",
+			"2343": "day-mx",
+			"2344": "day45-1533",
+			"2738": "day42-1533"
+		},
+		"1534": {
+			"2345": "mat-1534",
+			"2346": "day-mx",
+			"2347": "day45-1534",
+			"2735": "day42-1534"
+		},
+		"1535": {
+			"2313": "mat-1535",
+			"2314": "day-mx",
+			"2315": "day45-1535",
+			"2707": "day42-1535"
+		},
+		"1536": {
+			"2348": "mat-1536",
+			"2349": "day-mx",
+			"2350": "day45-1536",
+			"2685": "day42-1536"
+		},
+		"1537": {
+			"2351": "mat-1537",
+			"2352": "day-mx",
+			"2353": "day45-1537",
+			"2708": "day42-1537"
+		},
+		"1538": {
+			"2354": "mat-1538",
+			"2355": "day-mx",
+			"2356": "day45-1538",
+			"2686": "day42-1538"
+		},
+		"1541": {
+			"3650": "doi-1541-4",
+			"3651": "chiec-1541-4"
+		},
+		"1542": {
+			"3648": "doi-1542-4",
+			"3649": "chiec-1542-4"
+		},
+		"1543": {
+			"3646": "doi-1543-4",
+			"3647": "chiec-1543-4"
+		},
+		"1544": {
+			"2727": "doi-1544-4",
+			"2728": "chiec-1544-4"
+		},
+		"1545": {
+			"2723": "doi-1545-4",
+			"2724": "chiec-1545-4",
+			"2725": "doi-1545-5",
+			"2726": "chiec-1545-5"
+		},
+		"1546": {
+			"2719": "doi-1546-4",
+			"2720": "chiec-1546-4",
+			"2721": "doi-1546-5",
+			"2722": "chiec-1546-5"
+		},
+		"1547": {
+			"2357": "mat-1547-5",
+			"2358": "day-mx",
+			"2359": "day-1547-5",
+			"2732": "mat-1547-4",
+			"2733": "day-1547-4"
+		},
+		"1548": {
+			"2360": "mat-1548-5",
+			"2361": "day-mx",
+			"2362": "day-1548-5",
+			"2730": "mat-1548-4",
+			"2731": "day-1548-4"
+		},
+		"1555": {
+			"2330": "mat-1555",
+			"2331": "day-mx",
+			"2332": "day45-1555",
+			"2736": "day42-1555"
+		},
+		"2740": {
+			"2742": "day-mx-42",
+			"2743": "day-mx-45",
+			"2744": "day-cb-42",
+			"2745": "day-cb-45"
+		},
+		"3653": {
+			"3654": "mat-3653",
+			"3655": "day-3653"
+		},
+		"3657": {
+			"3658": "mat-3657",
+			"3659": "day-3657"
+		},
+		"3661": {
+			"3662": "mat-3661",
+			"3663": "day-3661"
+		},
+		"3665": {
+			"3666": "mat-3665",
+			"3667": "day-3665"
+		}
+	},
+	"alt": {
+		"chiec-1541-4": "1 chiếc, 4 li, Topaz thiên nhiên",
+		"chiec-1542-4": "1 chiếc, 4 li, Garnet thiên nhiên",
+		"chiec-1543-4": "1 chiếc, 4 li, Amethyst thiên nhiên",
+		"chiec-1544-4": "1 chiếc, 4 li, Citrine thiên nhiên",
+		"chiec-1545-4": "1 chiếc, 4 li, Moissanite xanh lá",
+		"chiec-1545-5": "1 chiếc, 5 li, Moissanite xanh lá",
+		"chiec-1546-4": "1 chiếc, 4 li, Moissanite trắng",
+		"chiec-1546-5": "1 chiếc, 5 li, Moissanite trắng",
+		"day-1535": "Mặt + dây, Moissanite trắng, 4 li",
+		"day-1536": "Mặt + dây, Moissanite trắng, 6 li",
+		"day-1537": "Mặt + dây, Moissanite xanh lá, 4 li",
+		"day-1538": "Mặt + dây, Moissanite xanh lá, 6 li",
+		"day-1547-4": "Mặt 4 li + dây, Moissanite xanh lá",
+		"day-1547-5": "Mặt 5 li + dây, Moissanite xanh lá",
+		"day-1548-4": "Mặt 4 li + dây, Moissanite trắng",
+		"day-1548-5": "Mặt 5 li + dây, Moissanite trắng",
+		"day-3653": "Mặt 4 li + dây, Garnet thiên nhiên",
+		"day-3657": "Mặt 4 li + dây, Citrine thiên nhiên",
+		"day-3661": "Mặt 4 li + dây, Amethyst thiên nhiên",
+		"day-3665": "Mặt 4 li + dây, Topaz thiên nhiên",
+		"day-cb": "Dây chấm bi, Bạc S925, cỡ 1 li",
+		"day-cb-42": "Dây chấm bi 42 cm, Bạc S925, cỡ 1 li",
+		"day-cb-45": "Dây chấm bi 45 cm, Bạc S925, cỡ 1 li",
+		"day-mx": "Dây mắc xích, Bạc S925, cỡ 1 li",
+		"day-mx-42": "Dây mắc xích 42 cm, Bạc S925, cỡ 1 li",
+		"day-mx-45": "Dây mắc xích 45 cm, Bạc S925, cỡ 1 li",
+		"day42-1530": "Mặt + dây 42 cm, Garnet thiên nhiên, 6 li",
+		"day42-1531": "Mặt + dây 42 cm, Citrine thiên nhiên, 4 li",
+		"day42-1532": "Mặt + dây 42 cm, Citrine thiên nhiên, 6 li",
+		"day42-1533": "Mặt + dây 42 cm, Amethyst thiên nhiên, 4 li",
+		"day42-1534": "Mặt + dây 42 cm, Amethyst thiên nhiên, 6 li",
+		"day42-1535": "Mặt + dây 42 cm, Moissanite trắng, 4 li",
+		"day42-1536": "Mặt + dây 42 cm, Moissanite trắng, 6 li",
+		"day42-1537": "Mặt + dây 42 cm, Moissanite xanh lá, 4 li",
+		"day42-1538": "Mặt + dây 42 cm, Moissanite xanh lá, 6 li",
+		"day42-1555": "Mặt + dây 42 cm, Garnet thiên nhiên, 4 li",
+		"day45-1530": "Mặt + dây 45 cm, Garnet thiên nhiên, 6 li",
+		"day45-1531": "Mặt + dây 45 cm, Citrine thiên nhiên, 4 li",
+		"day45-1532": "Mặt + dây 45 cm, Citrine thiên nhiên, 6 li",
+		"day45-1533": "Mặt + dây 45 cm, Amethyst thiên nhiên, 4 li",
+		"day45-1534": "Mặt + dây 45 cm, Amethyst thiên nhiên, 6 li",
+		"day45-1535": "Mặt + dây 45 cm, Moissanite trắng, 4 li",
+		"day45-1536": "Mặt + dây 45 cm, Moissanite trắng, 6 li",
+		"day45-1537": "Mặt + dây 45 cm, Moissanite xanh lá, 4 li",
+		"day45-1538": "Mặt + dây 45 cm, Moissanite xanh lá, 6 li",
+		"day45-1555": "Mặt + dây 45 cm, Garnet thiên nhiên, 4 li",
+		"doi-1525": "Moissanite xanh lá, 1 đôi, 4 li",
+		"doi-1526": "Moissanite trắng, 1 đôi, 4 li",
+		"doi-1527": "Garnet, 1 đôi, 4 li",
+		"doi-1528": "Citrine, 1 đôi, 4 li",
+		"doi-1529": "Amethyst, 1 đôi, 4 li",
+		"doi-1541-4": "1 đôi, 4 li, Topaz thiên nhiên",
+		"doi-1542-4": "1 đôi, 4 li, Garnet thiên nhiên",
+		"doi-1543-4": "1 đôi, 4 li, Amethyst thiên nhiên",
+		"doi-1544-4": "1 đôi, 4 li, Citrine thiên nhiên",
+		"doi-1545-4": "1 đôi, 4 li, Moissanite xanh lá",
+		"doi-1545-5": "1 đôi, 5 li, Moissanite xanh lá",
+		"doi-1546-4": "1 đôi, 4 li, Moissanite trắng",
+		"doi-1546-5": "1 đôi, 5 li, Moissanite trắng",
+		"doi-3671": "Peridot, 1 đôi, 4 li",
+		"mat-1530": "Mặt dây, Garnet thiên nhiên, 6 li",
+		"mat-1531": "Mặt dây, Citrine thiên nhiên, 4 li",
+		"mat-1532": "Mặt dây, Citrine thiên nhiên, 6 li",
+		"mat-1533": "Mặt dây, Amethyst thiên nhiên, 4 li",
+		"mat-1534": "Mặt dây, Amethyst thiên nhiên, 6 li",
+		"mat-1535": "Mặt dây, Moissanite trắng, 4 li",
+		"mat-1536": "Mặt dây, Moissanite trắng, 6 li",
+		"mat-1537": "Mặt dây, Moissanite xanh lá, 4 li",
+		"mat-1538": "Mặt dây, Moissanite xanh lá, 6 li",
+		"mat-1547-4": "Mặt dây 4 li, Moissanite xanh lá",
+		"mat-1547-5": "Mặt dây 5 li, Moissanite xanh lá",
+		"mat-1548-4": "Mặt dây 4 li, Moissanite trắng",
+		"mat-1548-5": "Mặt dây 5 li, Moissanite trắng",
+		"mat-1555": "Mặt dây, Garnet thiên nhiên, 4 li",
+		"mat-3653": "Mặt dây 4 li, Garnet thiên nhiên",
+		"mat-3657": "Mặt dây 4 li, Citrine thiên nhiên",
+		"mat-3661": "Mặt dây 4 li, Amethyst thiên nhiên",
+		"mat-3665": "Mặt dây 4 li, Topaz thiên nhiên"
+	}
+}

@@ -1,6 +1,6 @@
 # T87 · Rà soát hai sàn và ảnh nhỏ cho từng phân loại
 
-**Trạng thái ngày 31/12/2026: rà soát xong. 78 ảnh phân loại chờ chủ shop duyệt, chưa ghi lên website, Shopee hay R2.**
+**Trạng thái ngày 31/12/2026: rà soát xong, chủ shop đã duyệt 78 ảnh phân loại. Chưa ghi lên website, Shopee hay R2, chờ plugin 0.48.0.**
 
 ## 1. Rà soát Bộ 9 Ảnh
 
@@ -54,7 +54,7 @@ Món to, nền trắng, hai dòng chữ nói đúng thứ khách đang chọn. D
 
 Ảnh 4 li nhỏ hơn 5 li để dễ phân biệt, không phải tỷ lệ đo chính xác.
 
-[gan.json](gan.json) ghi từng phân loại dùng ảnh nào và mã ảnh cũ: 164 phân loại của 32 bài Shopee (tệp gộp Size 9–17 thành một dòng), 78 biến thể của 23 sản phẩm website. Các biến thể khác trên website đang tự theo ảnh bìa mới, không phải làm gì. Riêng #3223 và #3248 dùng loại dây khác, chưa có ảnh dây nên để theo ảnh bìa.
+[gan.json](gan.json) ghi từng phân loại dùng ảnh nào và mã ảnh cũ: 164 phân loại của 32 bài Shopee (tệp gộp Size 9–17 thành một dòng), 78 biến thể của 23 sản phẩm website. Các biến thể khác trên website đang tự theo ảnh bìa mới, không phải làm gì. [phan-cong.json](phan-cong.json) là cùng bảng đó ở dạng plugin 0.48.0 đọc được. Riêng #3223 và #3248 dùng loại dây khác, chưa có ảnh dây nên để theo ảnh bìa.
 
 Ảnh phân loại cũ trên Shopee đã tải về máy: `opalina-anh-nen-trang/ra-soat-t87/phan-loai-cu/`, 90 ảnh.
 

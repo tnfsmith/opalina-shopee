@@ -589,6 +589,18 @@ Dùng cho bộ ảnh làm sẵn mà shop đã duyệt. Cần nối kho R2 trư�
 
 Sàn nào mất ảnh thì mở lại trang này: dòng đó hiện là cần đổi, bấm nút để lấy ảnh từ kho về. Bấm nhầm thì mở **Lần đổi gần nhất**, bấm **Khôi phục như trước lần ghi này**.
 
+**Ảnh phân loại (từ 0.48.0)**
+
+Ảnh nhỏ khách thấy khi chọn phân loại.
+
+1. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh phân loại**, chọn cùng lúc các ảnh và tệp `phan-cong.json`. Ảnh chỉ vào kho, hai sàn chưa đổi.
+2. Bấm **Đọc lại từ Shopee** để trang hiện đúng ảnh đang đăng.
+3. Xem từng dòng: ảnh đang đăng ở trên, ảnh sau khi đổi ở dưới. Đánh dấu một dòng, bấm **Chỉ đổi các dòng đã đánh dấu** để thử.
+4. Ưng thì bấm **Đổi cả N dòng trên hai sàn**. Trang tự tải lại tới khi xong.
+5. Muốn quay lại thì bấm **Khôi phục ảnh cũ** ở dòng đó.
+
+Shopee từ chối vì khuyến mãi thì bài đó chưa đổi gì. Hết chương trình bấm lại.
+
 **Cập nhật mẫu (từ 0.41.0)**
 
 Mẫu trong Kho mẫu có lúc được vẽ lại. Ảnh đã đăng vẫn là bản cũ cho tới khi có người cập nhật.

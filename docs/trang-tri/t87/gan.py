@@ -81,6 +81,20 @@ thieu = [a for a in dung if a not in co and not a.startswith('bia-')]
 assert not thieu, thieu
 dong = lambda s: ',\n'.join(f'\t\t"{b}": [\n' + ',\n'.join('\t\t\t' + json.dumps(x, ensure_ascii=False) for x in c) + '\n\t\t]' for b, c in s.items())
 (O / 'gan.json').write_text('{\n\t"shopee": {\n' + dong(ra['shopee']) + '\n\t},\n\t"website": {\n' + dong(ra['website']) + '\n\t}\n}\n', 'utf8', newline='\n')
+# Tệp plugin 0.48.0 đọc: tên phân loại đầy đủ như trên Shopee ("Size 9–17" là chín phân loại), mã biến thể trên website.
+def mo(ten):
+    k = re.fullmatch(r'Size (\d+)–(\d+)', ten)
+    return [f'Size {i}' for i in range(int(k[1]), int(k[2]) + 1)] if k else [ten]
+
+
+chu = {d['ma']: ', '.join(d['chu']) for d in json.loads((O / 'duyet/danh-sach.json').read_text('utf8'))}
+phan = {
+    'shopee': {b: {t: x['anh'] for x in c for t in mo(x['ten'])} for b, c in ra['shopee'].items()},
+    'website': {b: {str(x['id']): x['anh'] for x in c} for b, c in ra['website'].items()},
+    'alt': {a: chu[a] for a in sorted(dung) if a in chu},
+}
+(O / 'phan-cong.json').write_text(json.dumps(phan, ensure_ascii=False, indent='\t') + '\n', 'utf8', newline='\n')
+print('phan-cong.json:', sum(map(len, phan['shopee'].values())), 'phân loại Shopee,', sum(map(len, phan['website'].values())), 'biến thể website,', len(phan['alt']), 'ảnh')
 for s, c in ra.items():
     print(s, len(c), 'bài hoặc sản phẩm,', sum(map(len, c.values())), 'phân loại')
 print('ảnh chưa dùng:', sorted(co - set(dung)) or 'không')
