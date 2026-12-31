@@ -1,6 +1,6 @@
 # T79 · Bộ 9 Ảnh cho 16 mặt dây đá
 
-**Ngày 30/12/2026. Chờ chủ shop duyệt.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
+**Dựng ngày 30/12/2026. Chủ shop duyệt cả 16 bộ ngày 31/12/2026.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
 
 [Đặt cạnh ảnh chụp thật](doi-chieu-hang-that.jpg) · [4 cánh hoa](bon-canh-hoa.jpg) · [3 cánh hoa](ba-canh-hoa.jpg) · [Một viên](mot-vien.jpg) · [Chuẩn T75](../CHUAN-BO-9-ANH.md)
 
