@@ -80,7 +80,7 @@ final class DecorStore {
 	}
 
 	/** A file made before that is the same picture, 0 = none that still exists. */
-	private static function attachment( string $key ): int {
+	public static function attachment( string $key ): int {
 		global $wpdb;
 		$table = Tables::name( 'decor' );
 		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT attachment_id FROM {$table} WHERE made_key = %s AND attachment_id > 0 ORDER BY id DESC", $key ) );
@@ -94,7 +94,8 @@ final class DecorStore {
 
 	/**
 	 * See through the frames: every decorated picture counts as the photo it was made from, on both sides. Pictures that
-	 * have no partner by nature (three photos in one, the same photo once more without a frame) are named in "extras".
+	 * have no partner by nature (three photos in one, the same photo once more without a frame) are named in "extras". A
+	 * picture on Shopee that was sent as a decorated file of the website is that decorated picture.
 	 *
 	 * @param array<int|string,array<string,mixed>> $rows Each with shopee (ContentSync::shopee()) and products (WooCatalog::content()).
 	 * @return array{0:array<int|string,array<string,mixed>>,1:array<string,int[]>} The rows, where both sides have decor (id =>
@@ -109,7 +110,15 @@ final class DecorStore {
 		}
 		$files            = ShopeeMedia::files( $images );
 		[ $there, $here ] = self::made( $images, $own );
-		$copies           = [];
+		$sent             = array_diff_key( $files, $there );
+		$known            = $sent ? self::made( [], array_merge( ...array_values( $sent ) ) )[1] : [];
+		foreach ( $sent as $image => $ids ) {
+			$made = array_intersect_key( $known, array_flip( $ids ) );
+			if ( $made ) {
+				$there[ $image ] = current( $made );
+			}
+		}
+		$copies = [];
 		foreach ( $rows as $row ) {
 			foreach ( $row['products'] as $product ) {
 				foreach ( array_filter( DecorPlan::stands( $here, $product['images'] ) ) as $id => $photo ) {
@@ -178,6 +187,9 @@ final class DecorStore {
 	 * @throws SyncException When it is not there and cannot be drawn.
 	 */
 	public static function picture( array $spec ): string {
+		if ( isset( $spec['ready'] ) ) {
+			return ReadySet::bytes( $spec ); // Ảnh đã duyệt thì dùng đúng tệp đó, không bao giờ ghép ảnh khác thay vào.
+		}
 		$ready = ( new SetStore() )->get( $spec );
 		return '' !== $ready ? $ready : self::compose( $spec );
 	}
@@ -233,7 +245,8 @@ final class DecorStore {
 	}
 
 	/**
-	 * The decorated picture as a file of the media library, made once. Lighter than the one for Shopee.
+	 * The decorated picture as a file of the media library, made once. Lighter than the one for Shopee, unless it was
+	 * finished and approved as it is.
 	 *
 	 * @param array<string,mixed> $spec DecorRows::spec().
 	 * @param string              $name File name without its ending.
@@ -248,8 +261,9 @@ final class DecorStore {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
-		$tmp = wp_tempnam( 'opl-trang-tri' );
-		file_put_contents( $tmp, Picture::lighter( self::picture( $spec ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
+		$bytes = self::picture( $spec );
+		$tmp   = wp_tempnam( 'opl-trang-tri' );
+		file_put_contents( $tmp, isset( $spec['ready'] ) ? $bytes : Picture::lighter( $bytes ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temporary file.
 		$id = ShopeeMedia::store_as_is( $tmp, $name . '.jpg', $product_id, $alt, 'không ghép được ảnh' );
 		update_post_meta( $id, '_wp_attachment_image_alt', $alt );
 		self::add( $spec, '', $id );

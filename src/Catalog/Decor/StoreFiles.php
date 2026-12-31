@@ -22,9 +22,11 @@ final class StoreFiles {
 	const SET      = 'set';
 	const CUT      = 'cut';
 	const ORIGINAL = 'original';
+	const READY    = 'ready';
 
 	const LABELS = [
 		self::SET      => 'ảnh ghép sẵn',
+		self::READY    => 'ảnh đã duyệt',
 		self::CUT      => 'ảnh tách nền',
 		self::ORIGINAL => 'bản gốc ảnh và video',
 	];
@@ -49,10 +51,10 @@ final class StoreFiles {
 		global $wpdb;
 		$table = Tables::name( 'decor_sets' );
 		$out   = [];
-		foreach ( (array) $wpdb->get_results( "SELECT id, path, store, bytes, hash FROM {$table}", ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed name.
+		foreach ( (array) $wpdb->get_results( "SELECT id, style, path, store, bytes, hash FROM {$table}", ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed name.
 			if ( '' === $store || $store === $row['store'] ) {
 				$out[] = [
-					'what'  => self::SET,
+					'what'  => ReadySet::STYLE === $row['style'] ? self::READY : self::SET,
 					'id'    => (int) $row['id'],
 					'meta'  => '',
 					'store' => (string) $row['store'],
@@ -180,7 +182,9 @@ final class StoreFiles {
 	/**
 	 * Look through a bucket. What can be made or sent again is forgotten when it is missing, so the next run puts it back.
 	 *
-	 * @return array{at:int,files:int,bytes:int,again:int,photos:int[],extra:int} photos = attachments whose cut-out is gone: only the owner can bring those back.
+	 * @return array{at:int,files:int,bytes:int,again:int,healed:int,ready:string[],photos:int[],extra:int} healed = approved pictures
+	 *         put back from the media library; ready = those that are nowhere, and photos = attachments whose cut-out is gone: only
+	 *         the owner can bring those back.
 	 * @throws SyncException When the bucket does not answer.
 	 */
 	public static function check( R2Stores $stores, string $id ): array {
@@ -203,12 +207,23 @@ final class StoreFiles {
 			'files'  => count( $there ),
 			'bytes'  => (int) array_sum( array_column( $there, 'bytes' ) ),
 			'again'  => 0,
+			'healed' => 0,
+			'ready'  => [],
 			'photos' => [],
 			'extra'  => count( $found['extra'] ),
 		];
 		foreach ( $found['lost'] as $record ) {
 			if ( self::CUT === $record['what'] ) {
 				$audit['photos'][] = $record['id'];
+				continue;
+			}
+			if ( self::READY === $record['what'] ) {
+				$gone = ReadySet::heal( $record['id'] );
+				if ( '' === $gone ) {
+					++$audit['healed'];
+				} else {
+					$audit['ready'][] = $gone;
+				}
 				continue;
 			}
 			++$audit['again'];
@@ -235,7 +250,7 @@ final class StoreFiles {
 				$logger->warning( 'catalog', 'Chưa kiểm kê được kho R2 "' . $store['name'] . '": ' . $e->getMessage() );
 				continue;
 			}
-			if ( $audit['again'] || $audit['photos'] ) {
+			if ( $audit['again'] || $audit['healed'] || $audit['ready'] || $audit['photos'] ) {
 				$logger->warning( 'catalog', 'Kiểm kê kho R2 "' . $store['name'] . '": ' . self::said( $audit ) );
 			}
 		}
@@ -252,7 +267,13 @@ final class StoreFiles {
 		if ( $audit['photos'] ) {
 			$out .= ' Mất ảnh tách nền của ảnh #' . implode( ', #', $audit['photos'] ) . ', cần tải lên lại.';
 		}
-		return $out . ( $audit['again'] || $audit['photos'] ? '' : ' Đủ, không thiếu tệp nào.' ) . ( $audit['extra'] ? ' Có ' . Money::number( $audit['extra'] ) . ' tệp cũ không còn dùng.' : '' );
+		if ( ! empty( $audit['healed'] ) ) {
+			$out .= ' Thiếu ' . Money::number( $audit['healed'] ) . ' ảnh đã duyệt, đã cất lại từ Thư viện website.';
+		}
+		if ( ! empty( $audit['ready'] ) ) {
+			$out .= ' Mất ảnh đã duyệt ' . implode( ', ', $audit['ready'] ) . ', cần tải lên lại.';
+		}
+		return $out . ( $audit['again'] || $audit['photos'] || ! empty( $audit['healed'] ) || ! empty( $audit['ready'] ) ? '' : ' Đủ, không thiếu tệp nào.' ) . ( $audit['extra'] ? ' Có ' . Money::number( $audit['extra'] ) . ' tệp cũ không còn dùng.' : '' );
 	}
 
 	/* ---------- Chuyển sang kho khác ---------- */
@@ -353,8 +374,9 @@ final class StoreFiles {
 	 */
 	private static function now_in( array $record, string $store ): void {
 		global $wpdb;
-		if ( self::SET === $record['what'] ) {
+		if ( in_array( $record['what'], [ self::SET, self::READY ], true ) ) {
 			$wpdb->update( Tables::name( 'decor_sets' ), [ 'store' => $store ], [ 'id' => $record['id'] ] );
+			ReadySet::forget();
 			return;
 		}
 		$saved = get_post_meta( $record['id'], $record['meta'], true );

@@ -118,7 +118,7 @@ final class StoreActions extends FormHandler {
 						Originals::restart();
 						$this->plugin->scheduler()->run_soon( Scheduler::H_SETS );
 					}
-					$tone = $audit['photos'] ? 'warning' : 'success';
+					$tone = $audit['photos'] || $audit['ready'] ? 'warning' : 'success';
 					$said = 'Kiểm kê kho ' . $name . ': ' . StoreFiles::said( $audit );
 					break;
 				case 'lead':

@@ -246,6 +246,11 @@ final class Frames {
 		return ! empty( $this->styles[ $style ]['nine'] );
 	}
 
+	/** The style with a job for every picture, '' = there is none. */
+	public function nine_style(): string {
+		return (string) current( array_filter( array_map( 'strval', array_keys( $this->styles ) ), [ $this, 'nine' ] ) );
+	}
+
 	/** Folder with the files of a style. */
 	public function files( string $style ): string {
 		return (string) ( $this->styles[ $style ]['like'] ?? $style );

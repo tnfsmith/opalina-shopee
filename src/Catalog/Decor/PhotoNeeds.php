@@ -105,6 +105,14 @@ final class PhotoNeeds {
 	 *         views of the same photos, facts = data the product lacks.
 	 */
 	public static function of( DecorRows $decor, array $row, string $style ): array {
+		if ( $decor->frames->nine( $style ) && ReadySet::of( $row, 'woo' ) ) {
+			return [
+				'have'   => NineSet::WHOLE,
+				'full'   => NineSet::WHOLE,
+				'places' => [],
+				'facts'  => [],
+			]; // Bộ ảnh đã duyệt là đủ, không cần chụp thêm.
+		}
 		$bare  = $decor->own( $row, $style, false );
 		$lead  = $decor->lead( $style, $row['use'] );
 		$roles = $decor->roles( $lead );
