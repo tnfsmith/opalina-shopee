@@ -81,7 +81,9 @@ $worn   = static function () use ( $kinds ): array {
 
 /* Tải lên: chưa đổi gì, tệp sai thì nói rõ. */
 
-opl_smoke_has( 'Chưa có bảng gán', opl_smoke_page( $page, $small ), 'Chưa có bảng gán thì nói rõ' );
+$html = opl_smoke_page( $page, $small );
+opl_smoke_has( 'Chưa có bảng gán', $html, 'Chưa có bảng gán thì nói rõ' );
+opl_smoke_has( 'id="opl-decor-data"', $html, 'Trang có dữ liệu để decor.js chạy, ô tải tệp mới dùng được' );
 $plan = wp_json_encode( [ 'shopee' => [ 2081 => [ 'Mặt dây' => 'mat-opt', 'Combo 42cm' => 'bia-' . $chain ] ], 'website' => [ $chain => [ $kinds[0] => 'mat-opt', $kinds[1] => 'day-opt' ] ], 'alt' => [ 'mat-opt' => 'Mặt dây Peridot, 6 li' ] ] );
 $art  = [];
 foreach ( [ 'mat-opt', 'day-opt', 'bia' ] as $name ) {

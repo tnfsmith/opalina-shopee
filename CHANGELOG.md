@@ -2,6 +2,12 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.48.1] – chờ phát hành
+
+### Fixed
+
+- **Ô tải ảnh ở trang Ảnh phân loại không nhận tệp.** Chọn tệp xong thì không có gì xảy ra. Nay chọn tệp là tải lên ngay, có dòng báo đang tải tới đâu. Trang: **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh phân loại**.
+
 ## [0.48.0] – beta
 
 Đổi được ảnh nhỏ của từng phân loại trên cả hai sàn bằng một nút, ảnh gốc giữ trong kho R2.
