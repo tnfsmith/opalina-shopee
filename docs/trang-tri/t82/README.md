@@ -1,6 +1,6 @@
 # T82 · Bộ 9 Ảnh cho hai mặt dây ngọc trai
 
-**Dựng ngày 31/12/2026.** Cả hai bộ đủ chín tấm. **Chủ shop đã duyệt #3223 cùng ngày; #3248 chờ duyệt.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
+**Dựng ngày 31/12/2026.** Cả hai bộ đủ chín tấm. **Chủ shop duyệt cả hai bộ cùng ngày.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
 
 [Đặt cạnh ảnh chụp thật](doi-chieu-hang-that.jpg) · [Cả hai mặt dây](hai-mat-day.jpg) · [Chuẩn T75](../CHUAN-BO-9-ANH.md)
 
@@ -13,7 +13,7 @@
 | Mã | Mặt dây | Xem | Tấm 02 (ảnh gốc) | Trạng thái |
 |---|---|---|---|---|
 | #3223 | Mặt Dây Vỏ Ốc Ngọc Trai Biển 8 Li | [01](duyet/3223/01.jpg) [03](duyet/3223/03.jpg) [04](duyet/3223/04.jpg) [05](duyet/3223/05.jpg) [06](duyet/3223/06.jpg) [07](duyet/3223/07.jpg) | Đeo thật 3255 | Đã duyệt |
-| #3248 | Mặt Dây Hoa Ngọc Trai Biển 8 Li | [01](duyet/3248/01.jpg) [03](duyet/3248/03.jpg) [04](duyet/3248/04.jpg) [05](duyet/3248/05.jpg) [06](duyet/3248/06.jpg) [07](duyet/3248/07.jpg) | Đeo thật 3254 | Chờ duyệt |
+| #3248 | Mặt Dây Hoa Ngọc Trai Biển 8 Li | [01](duyet/3248/01.jpg) [03](duyet/3248/03.jpg) [04](duyet/3248/04.jpg) [05](duyet/3248/05.jpg) [06](duyet/3248/06.jpg) [07](duyet/3248/07.jpg) | Đeo thật 3254 | Đã duyệt |
 
 Tấm 02 giữ nguyên ảnh chụp, chỉ cắt vuông. Tấm 08, 09 dùng chung của chuẩn T75.
 
