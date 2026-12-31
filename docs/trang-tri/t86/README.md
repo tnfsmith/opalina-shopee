@@ -2,7 +2,9 @@
 
 **Chủ shop đồng ý ngày 31/12/2026** đổi ảnh các bộ đã duyệt ở [T79](../t79/README.md), [T80](../t80/README.md), [T81](../t81/README.md), [T82](../t82/README.md): 25 sản phẩm website và 10 bài Shopee bán một sản phẩm. Đang làm.
 
-## Năm bài Shopee bán nhiều loại đá: chờ chủ shop duyệt
+## Năm bài Shopee bán nhiều loại đá
+
+**Chủ shop duyệt và đồng ý đổi ngày 31/12/2026.**
 
 Dùng bộ của riêng một món thì khách tưởng bài chỉ bán màu đó. Bộ mới dùng lại ảnh đã duyệt, chỉ dựng thêm bảng chọn đá, tấm thông số chung và tấm mua lẻ hoặc kèm dây.
 

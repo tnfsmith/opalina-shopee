@@ -318,6 +318,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-31 | Đồng ý đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên website và Shopee theo bản xem trước T84, kèm ba câu nói về ảnh, bảng size và ảnh 10 size. Chỉ cho bốn món này | Chủ shop |
 | 2026-12-31 | Đổi ảnh 13 đôi bông tai trên cả hai sàn theo bộ T75, T78. Đưa ảnh đã duyệt vào Bộ 9 Ảnh để đổi đồng loạt, giữ ảnh an toàn trên R2 và lấy từ R2 về lại hai sàn khi cần | Chủ shop |
 | 2026-12-31 | Đồng ý gộp PR #95 và phát hành 0.47.0, dùng câu mới về ảnh ở mục 26. Duyệt ba bộ cho bài Shopee bán sáu đôi (54863586985, 51713596207, 42687255000), bỏ dòng "Sáu Loại Đá 4 Li" trên ảnh bìa | Chủ shop |
+| 2026-12-31 | Đồng ý gộp PR #96 và đổi ảnh các bộ còn lại T79–T82 trên cả hai sàn | Chủ shop |
+| 2026-12-31 | Duyệt năm bộ T86 cho bài Shopee bán nhiều loại đá (51313538626, 45613575647, 52613543244, 57913555765, 45163612220) và đổi ảnh năm bài đó | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
