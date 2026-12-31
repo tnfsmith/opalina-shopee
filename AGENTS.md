@@ -58,7 +58,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | T79 · Bộ 9 Ảnh cho 16 mặt dây đá | `design/t79-mat-day` | **Chủ shop duyệt cả 16 mặt dây ngày 2026-12-31.** Claude Code dựng. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t79/README.md) |
 | T80 · Bộ 9 Ảnh cho bốn dây chuyền #1539, #1540, #2859, #2740 | `design/t80-day-chuyen` | **Chủ shop duyệt cả bốn bộ ngày 2026-12-31.** Claude Code dựng. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t80/README.md) |
 | T81 · Bộ 9 Ảnh cho ba lắc tay ngọc trai #3180, #3233, #3239 | `design/t81-vong-tay` | **Chủ shop duyệt cả ba bộ ngày 2026-12-31.** Claude Code dựng. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t81/README.md) |
-| T82 · Bộ 9 Ảnh cho hai mặt dây ngọc trai #3223, #3248 | `design/t82-mat-day-ngoc-trai` | Claude Code đang dựng, nhận ngày 2026-12-31. Chưa ghi lên website, Shopee hoặc R2 | [Kế hoạch](docs/PLAN-TRANG-TRI.md) |
+| T82 · Bộ 9 Ảnh cho hai mặt dây ngọc trai #3223, #3248 | `design/t82-mat-day-ngoc-trai` | Ngày 2026-12-31 dựng xong #3223, **chờ chủ shop duyệt**. #3248 còn thiếu tấm 05, 07, chờ hạn mức Codex. Claude Code dựng. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách làm nốt](docs/trang-tri/t82/README.md) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 
