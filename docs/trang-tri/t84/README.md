@@ -1,12 +1,33 @@
-# T84 · Xem trước: đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên hai sàn
+# T84 · Đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên hai sàn
 
-**Soạn ngày 31/12/2026. Chưa ghi gì lên website, Shopee hay R2.** Chờ chủ shop đồng ý rồi mới đổi. Làm giống hệt nhẫn #1521 ở [T83](../t83/README.md).
+**Chủ shop đồng ý và đã đổi trên hai sàn ngày 31/12/2026.** Chưa ghi gì vào R2. Làm giống nhẫn #1521 ở [T83](../t83/README.md).
+
+## Kết quả
+
+| Việc | Kết quả, 31/12/2026 |
+|---|---|
+| Website, 10 ảnh, hai câu, ảnh 10 size | Xong 12:02. Ảnh khách tải về giống hệt 40 tệp đã duyệt. So với bản lưu trước khi đổi: chỉ ảnh và hai câu khác; giá, tồn, SKU không đổi. Ảnh cũ còn trong Thư viện |
+| Shopee, một câu và bảng size | Xong trước 12:02, sửa trong Kênh Người Bán. So cả biểu mẫu trước và sau của từng bài: chỉ câu này và ảnh bảng size khác |
+| Shopee, 9 ảnh | Xong từ 12:08 đến 12:17 bằng plugin. Đọc lại trên Kênh Người Bán: mỗi bài đủ 9 ảnh, đúng thứ tự 01–09, đúng câu mới, đúng bảng size mới |
+
+| Nhẫn | Mã ảnh mới trên website, theo thứ tự 01–09 rồi bảng size |
+|---|---|
+| #1520 | 3838, 3841, 3839, 3840, 3837, 3842, 3843, 3844, 3846, 3845 |
+| #1522 | 3847, 3852, 3849, 3850, 3848, 3851, 3853, 3854, 3857, 3855 |
+| #1523 | 3856, 3862, 3859, 3860, 3858, 3861, 3864, 3866, 3867, 3863 |
+| #1524 | 3865, 3871, 3868, 3870, 3869, 3872, 3873, 3875, 3876, 3874 |
+
+Ba điều gặp khi làm, dùng cho các món sau:
+
+- Nút **Dùng bộ ảnh website** tải lại trang. Chờ dòng "Đang chọn: bộ ảnh website" rồi mới chọn lại tấm 01–09.
+- Khi plugin thấy một ảnh có ở cả hai bên, nó tự đánh dấu ghi cả về website. Bỏ dấu chiều website trước khi ghi.
+- Bài đã có bản so sánh cũ thì nút tên là **So lại**, không phải **So và đồng bộ**.
 
 Bộ ảnh mới là [bộ T77 đã duyệt](../t77/README.md). Bản đặt cạnh nhau có ảnh người đeo nên chỉ nằm trên máy chủ shop: `docs/trang-tri/t84/local/xem-truoc.jpg`.
 
-## Sẽ đổi những gì
+## Đã đổi những gì
 
-| Nhẫn | Bài Shopee | Website đang có | Bảng size mới | Ảnh size trên website |
+| Nhẫn | Bài Shopee | Website trước khi đổi | Bảng size mới | Ảnh size trên website |
 |---|---|---|---|---|
 | #1520 Moissanite Xanh Lá | 50213280233 | 10 ảnh | [xem](bang-size-1520.jpg) | 10 size, từ ảnh 1481 |
 | #1522 Amethyst | 41232265724 | 10 ảnh | [xem](bang-size-1522.jpg) | 10 size, từ ảnh 1483 |
@@ -16,7 +37,7 @@ Bộ ảnh mới là [bộ T77 đã duyệt](../t77/README.md). Bản đặt c�
 Mỗi nhẫn đổi như nhau:
 
 - **Website:** 9 ảnh mới theo thứ tự 01–09, rồi bảng size. Ảnh của 10 size đổi sang ảnh bìa mới, để khách chọn size không nhảy về ảnh cũ. Sửa hai câu.
-- **Shopee:** 9 ảnh mới theo thứ tự 01–09. Sửa một câu. Thay ảnh ở ô **Bảng quy đổi kích cỡ**: cả bốn bài đang dùng chung ảnh cũ như #1521 trước đây, có một chỗ chữ bị vỡ và có dòng dây 50 cm mà shop không bán.
+- **Shopee:** 9 ảnh mới theo thứ tự 01–09. Sửa một câu. Thay ảnh ở ô **Bảng quy đổi kích cỡ**: cả bốn bài trước đó dùng chung ảnh cũ như #1521, có một chỗ chữ bị vỡ và có dòng dây 50 cm mà shop không bán.
 
 Tên, giá, tồn kho, SKU, video và phần còn lại của bài giữ nguyên.
 
@@ -24,14 +45,14 @@ Tên, giá, tồn kho, SKU, video và phần còn lại của bài giữ nguyên
 
 Ba câu này ở cả bốn nhẫn đều giống nhau, mỗi câu có đúng một chỗ.
 
-**Website, mục Cam kết từ Opalina.** Đang ghi: "Sản phẩm y hình, do Opalina tự chụp trên mẫu thật."
+**Website, mục Cam kết từ Opalina.** Trước đây ghi: "Sản phẩm y hình, do Opalina tự chụp trên mẫu thật."
 
 | Nhẫn | Sửa thành |
 |---|---|
 | #1520, #1522, #1523 | Giao đúng mẫu nhẫn trong ảnh. Ảnh đeo tay chụp trên nhẫn thật, đã cân lại màu đá; ảnh nền trắng là ảnh minh họa dựng theo mẫu thật. |
 | #1524 | Giao đúng mẫu nhẫn trong ảnh. Ảnh đeo tay chụp trên nhẫn thật; ảnh nền trắng là ảnh minh họa dựng theo mẫu thật. |
 
-**Website, câu hỏi "Sản phẩm thật có giống ảnh không?"** Đang ghi: "Toàn bộ ảnh trên trang là ảnh do Opalina tự chụp trên mẫu thật, không dùng ảnh dựng. Màu sắc hiển thị có thể chênh nhẹ tùy màn hình của mỗi thiết bị. Opalina cam kết giao đúng sản phẩm như mô tả và hình ảnh."
+**Website, câu hỏi "Sản phẩm thật có giống ảnh không?"** Trước đây ghi: "Toàn bộ ảnh trên trang là ảnh do Opalina tự chụp trên mẫu thật, không dùng ảnh dựng. Màu sắc hiển thị có thể chênh nhẹ tùy màn hình của mỗi thiết bị. Opalina cam kết giao đúng sản phẩm như mô tả và hình ảnh."
 
 | Nhẫn | Sửa thành |
 |---|---|
@@ -39,7 +60,7 @@ Ba câu này ở cả bốn nhẫn đều giống nhau, mỗi câu có đúng m�
 | #1520 | Ảnh đeo tay chụp trên nhẫn thật, đã cân lại màu đá. Ảnh nền trắng là ảnh minh họa, dựng theo mẫu thật. Màu có thể chênh nhẹ so với ảnh, tùy ánh sáng và màn hình. Nhẫn trong ảnh gói quà chỉ minh họa cách gói. Opalina cam kết giao đúng mẫu nhẫn như mô tả. |
 | #1524 | Ảnh đeo tay chụp trên nhẫn thật. Ảnh nền trắng là ảnh minh họa, dựng theo mẫu thật. Màu có thể chênh nhẹ so với ảnh, tùy ánh sáng và màn hình. Nhẫn trong ảnh gói quà chỉ minh họa cách gói. Opalina cam kết giao đúng mẫu nhẫn như mô tả. |
 
-**Shopee, câu hỏi "Bao lâu nhận hàng, ảnh có thật không?"** Đang ghi: "Ảnh do shop tự chụp trên mẫu thật, màu có thể chênh nhẹ tùy màn hình." Câu về thời gian giao đứng trước giữ nguyên.
+**Shopee, câu hỏi "Bao lâu nhận hàng, ảnh có thật không?"** Trước đây ghi: "Ảnh do shop tự chụp trên mẫu thật, màu có thể chênh nhẹ tùy màn hình." Câu về thời gian giao đứng trước giữ nguyên.
 
 | Nhẫn | Sửa thành |
 |---|---|
@@ -49,9 +70,7 @@ Ba câu này ở cả bốn nhẫn đều giống nhau, mỗi câu có đúng m�
 
 #1524 không ghi "đã cân lại màu đá" vì ảnh đeo của nhẫn này không sửa gì. Hai nhẫn Moissanite không ghi "đá thiên nhiên" vì là đá nuôi cấy.
 
-## Thứ tự làm, khi được đồng ý
-
-Làm xong hẳn một nhẫn mới sang nhẫn sau.
+## Thứ tự đã làm
 
 1. Website: tải 10 ảnh lên Thư viện, đặt vào sản phẩm, đổi ảnh 10 size, sửa hai câu. Không xóa ảnh cũ.
 2. Kênh Người Bán: sửa câu trong mô tả và thay ảnh bảng size trong cùng một lần **Cập nhật**. Không ghi mô tả bằng plugin, vì plugin chặn bài quá 18 hashtag: #1520 có 20, #1522 và #1523 có 19, #1524 có 18.
@@ -69,15 +88,15 @@ Làm xong hẳn một nhẫn mới sang nhẫn sau.
 | #1523 | 3301, 3302, 3339, 3802, 3305, 3306, 3307, 3350, 3309, 3310, 3311, 3351 |
 | #1524 | 3279, 3280, 3333, 3282, 3283, 3284, 3285, 3334, 3290, 3335 |
 
-Ảnh Shopee: bấm **Khôi phục như trước lần ghi này** ở **Shopee Sync → Ghép 2 sàn → tab Bản nháp**. Câu chữ sửa tay theo bảng trên. Ảnh bảng size cũ nằm ở `opalina-anh-nen-trang/nhan-1521-truoc-khi-doi/`.
+Ảnh Shopee: bấm **Khôi phục như trước lần ghi này** ở **Shopee Sync → Ghép 2 sàn → tab Bản nháp**. Câu chữ sửa tay theo bảng trên. Ảnh 10 size trên website đặt lại mã 1481, 1483, 1484, 1485. Ảnh bảng size cũ nằm ở `opalina-anh-nen-trang/nhan-1521-truoc-khi-doi/`.
 
-## Cần biết trước
+## Cần biết
 
 - **Khuyến mãi:** cả bốn bài đang báo sắp có chương trình, một số phần bị khóa. #1521 cũng báo vậy mà ảnh, mô tả và bảng size vẫn đổi được.
-- **Ảnh sẽ không còn:** ảnh nhẫn thật trong hộp, ảnh phối cùng bộ và ảnh cận cảnh chụp thật. Ảnh gói quà mới có nhẫn khác trong hộp, câu chữ đã nói rõ.
-- **Màu đá** bộ mới đậm hơn ảnh đeo đang đăng, theo ảnh chuẩn chủ shop đã chốt.
-- **Tab Trang trí:** sau khi đổi, đừng đổi các nhẫn này sang Bộ 9 Ảnh trong plugin 0.46.0, vì ảnh kiểu cũ sẽ quay lại.
-- **Ảnh nhỏ từng size trên Shopee** của cả năm nhẫn vẫn là ảnh chụp cũ. Muốn đổi thì làm tay trong Kênh Người Bán, chưa nằm trong bản này.
+- **Ảnh không còn trên trang:** ảnh nhẫn thật trong hộp, ảnh phối cùng bộ và ảnh cận cảnh chụp thật. Ảnh gói quà mới có nhẫn khác trong hộp, câu chữ đã nói rõ.
+- **Màu đá** bộ mới đậm hơn ảnh đeo cũ, theo ảnh chuẩn chủ shop đã chốt.
+- **Tab Trang trí:** đừng đổi các nhẫn này sang Bộ 9 Ảnh trong plugin 0.46.0, vì ảnh kiểu cũ sẽ quay lại.
+- **Ảnh nhỏ từng size trên Shopee** của cả năm nhẫn vẫn là ảnh chụp cũ. Muốn đổi thì làm tay trong Kênh Người Bán, chưa làm.
 
 ## Dựng lại bảng size
 

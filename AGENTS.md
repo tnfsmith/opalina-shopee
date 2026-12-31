@@ -60,7 +60,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | T81 · Bộ 9 Ảnh cho ba lắc tay ngọc trai #3180, #3233, #3239 | Đã gộp, [PR #91](https://github.com/tnfsmith/opalina-shopee/pull/91) | **Chủ shop duyệt cả ba bộ ngày 2026-12-31.** Claude Code dựng. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t81/README.md) |
 | T82 · Bộ 9 Ảnh cho hai mặt dây ngọc trai #3223, #3248 | Đã gộp, [PR #92](https://github.com/tnfsmith/opalina-shopee/pull/92) | **Chủ shop duyệt cả hai bộ ngày 2026-12-31.** Claude Code dựng. Chưa ghi lên website, Shopee hoặc R2 | [Bộ duyệt và cách dựng](docs/trang-tri/t82/README.md) |
 | T83 · Đổi ảnh nhẫn #1521 trên hai sàn | Đã gộp, [PR #93](https://github.com/tnfsmith/opalina-shopee/pull/93) | **Chủ shop đồng ý, đã đổi trên website và Shopee ngày 2026-12-31**, đã đọc lại hai sàn. Gồm cả bảng size trên Shopee và ảnh 10 size trên website. Chỉ món này được đăng, các bộ T77–T82 khác vẫn phải hỏi | [Kết quả và cách quay lại](docs/trang-tri/t83/README.md) |
-| T84 · Xem trước đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 | `docs/t84-dang-bon-nhan` | Ngày 2026-12-31 soạn xong, **chờ chủ shop đồng ý đổi**. Chưa ghi lên website, Shopee hoặc R2 | [Bản xem trước và các bước](docs/trang-tri/t84/README.md) |
+| T84 · Đổi ảnh bốn nhẫn #1520, #1522, #1523, #1524 trên hai sàn | `docs/t84-dang-bon-nhan`, [PR #94](https://github.com/tnfsmith/opalina-shopee/pull/94) | **Chủ shop đồng ý, đã đổi trên website và Shopee ngày 2026-12-31**, đã đọc lại hai sàn. Vậy là đủ năm nhẫn. Bông tai, mặt dây, dây chuyền, lắc tay (T75, T78–T82) vẫn phải hỏi trước khi đăng | [Kết quả và cách quay lại](docs/trang-tri/t84/README.md) |
 
 Bản mới nhất đã phát hành: 0.46.0.
 
