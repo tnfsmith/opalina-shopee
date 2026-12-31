@@ -2,7 +2,7 @@
 
 **Ngày 30/12/2026.** Chưa ghi gì lên website, Shopee hay R2. Duyệt ở đây là duyệt hình, chưa phải duyệt đăng.
 
-## Năm đôi nụ tròn · dựng xong, chờ chủ shop duyệt
+## Năm đôi nụ tròn · chủ shop duyệt ngày 30/12/2026
 
 [Bảng năm đôi](nam-nu-tron.jpg) · [So với ảnh đang dùng](so-sanh-nu-tron.jpg) · [Chuẩn T75](../CHUAN-BO-9-ANH.md)
 
@@ -48,7 +48,7 @@ Chủ shop yêu cầu ngày 30/12/2026: dựng đúng ba ảnh chụp 1486, 1489
 
 **Nguồn:** tấm 01, 06, 07 đánh bóng từ ảnh tách nền thật 2110, 1486, 1489, giữ nguyên góc chụp. Tấm 03, 05 không có ảnh thật cùng góc, dựng từ cấu tạo trên. Vị trí đặt ảnh là kiểu `E4D` trong [mon.json](mon.json). Ảnh gốc, lời dặn: `bong-tai-bo-9-anh-t78/ban-codex-canh-day/`, bản đang dùng là `k1`, `k3`, `k5`, `k6`, `k7` trong thư mục con `thanh-hon/`.
 
-## Bảy đôi 4 cánh hoa · dựng xong theo mẫu #1525, sáu đôi chờ chủ shop duyệt
+## Bảy đôi 4 cánh hoa · chủ shop duyệt đủ ngày 30/12/2026
 
 [Bảng bảy đôi](bay-canh-hoa.jpg) · [Bản cánh mảnh đã bỏ và bản đang dùng](truoc-sau-canh-hoa.jpg) · [So với ảnh đang dùng](so-sanh-canh-hoa.jpg)
 
