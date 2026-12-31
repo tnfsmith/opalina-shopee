@@ -1447,6 +1447,7 @@ unset( $fake->items[2072] );
 ( new ProductSync( $plugin->context() ) )->process( [ 2071 ] );
 do_action( Scheduler::H_CATALOG );
 $old   = opl_smoke_gallery( $ear );
+$olds  = opl_smoke_gallery( $alone );
 $store = [ 'view' => 'decor', 'part' => 'ready' ];
 $press = [ 'style' => 'chin', 'trio' => '1', 'frames' => '1', 'old' => '0', 'to' => 'both', 'ready' => '1' ];
 opl_smoke_has( 'Chưa có bộ nào đủ 9 tấm', opl_smoke_page( $page, $store ), 'Chưa có bộ nào thì nói rõ' );
@@ -1465,7 +1466,8 @@ opl_smoke_has( 'thiếu tấm 09', opl_smoke_page( $page, $store ), 'Bộ chưa 
 $rows = new DecorRows( 1, $plugin->settings() );
 opl_smoke_is( [], array_filter( array_column( array_column( $rows->plan( $rows->one( 2071 ), 'chin', $rows->usual( 'chin' ) )['shopee'], 'deco' ), 'ready' ) ), 'Bộ chưa đủ thì Bộ 9 Ảnh vẫn ghép như thường' );
 opl_smoke_is( true, opl_smoke_upload_set( $ear, [ 9 => $set[9] ] ), 'Nhận tấm thứ chín' );
-$other = opl_smoke_ready_set( 'topaz' );
+$other = [ 8 => $set[8] ] + opl_smoke_ready_set( 'topaz' ); // Tấm gói quà giống hệt nhau ở nhiều sản phẩm.
+ksort( $other );
 opl_smoke_is( true, opl_smoke_upload_set( $alone, $other ), 'Nhận bộ của sản phẩm chỉ có trên website' );
 $kept = preg_grep( '~^bo-anh-duyet/' . $ear . '-bong-tai-nu-citrine[a-z0-9-]*/0[1-9]-[a-f0-9]{8}\.jpg$~', array_keys( $fake->bucket ) );
 opl_smoke_is( 9, count( $kept ), 'Chín tệp nằm trong thư mục riêng của sản phẩm' );
@@ -1496,7 +1498,7 @@ opl_smoke_has( '>Đổi cả 0 sản phẩm trên hai sàn', $html, 'Đổi xong
 opl_smoke_is( false, strpos( $html, 'Xem lại lời văn' ), 'Không còn câu nào nói sai về ảnh' );
 $rows = new DecorRows( 1, $plugin->settings() );
 opl_smoke_is( [], array_intersect_key( Redrawn::board( $rows, $rows->every() ), [ 2071 => 1, $alone => 1 ] ), 'Trang Cập nhật mẫu không báo là ảnh cũ' );
-opl_smoke_is( [], array_diff( $old, $rows->one( 2071 )['photos'] ), 'Vẫn nhớ đủ ảnh gốc của sản phẩm' );
+opl_smoke_is( [ $old, $olds ], [ opl_smoke_sorted( $rows->one( 2071 )['photos'] ), opl_smoke_sorted( $rows->every()[ $alone ]['photos'] ) ], 'Mỗi sản phẩm vẫn nhớ đúng ảnh gốc của mình, không lẫn của nhau' );
 opl_smoke_has( 'Đã đúng mẫu này', opl_smoke_page( $page, [ 'view' => 'decor', 'item' => '2071', 'to' => 'both' ] + $press ), 'Trang Chỉnh ảnh mở được và nói đã đúng' );
 
 /* Mất ảnh: website bị thay ảnh thì lấy lại từ kho; kho mất tệp thì lấy lại từ website; cả hai trục trặc thì không ghép ảnh khác thay vào. */

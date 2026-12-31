@@ -82,9 +82,14 @@ final class ReadySet {
 		self::$all = null;
 	}
 
-	/** By this key the picture is known on both sides, whatever version of the plugin sends it. */
-	public static function key( string $hash ): string {
-		return md5( self::STYLE . $hash );
+	/**
+	 * By this key the picture is known on both sides, whatever version of the plugin sends it. Many sets have the same
+	 * picture of the gift box: each keeps its own copy, or a product would take over the photos of another one.
+	 *
+	 * @param int $id Listing or product the set belongs to.
+	 */
+	public static function key( string $hash, int $id ): string {
+		return md5( self::STYLE . $id . '-' . $hash );
 	}
 
 	/**
@@ -166,7 +171,7 @@ final class ReadySet {
 	 */
 	private static function spec( string $style, int $slot, array $sources, string $hash, int $id ): array {
 		return [
-			'key'     => self::key( $hash ),
+			'key'     => self::key( $hash, $id ),
 			'style'   => $style,
 			'kind'    => self::SLOTS[ $slot ][0],
 			'sources' => $sources,
@@ -270,7 +275,7 @@ final class ReadySet {
 					'style'     => self::STYLE,
 					'item_id'   => $id,
 					'slot'      => self::number( $slot ),
-					'made_key'  => self::key( $hash ),
+					'made_key'  => self::key( $hash, $id ),
 					'hash'      => $hash,
 					'bytes'     => strlen( $bytes ),
 					'path'      => $path,

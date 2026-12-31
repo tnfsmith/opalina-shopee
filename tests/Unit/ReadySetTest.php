@@ -55,7 +55,7 @@ final class ReadySetTest extends TestCase {
 					'style'     => $style,
 					'item_id'   => $id,
 					'slot'      => ReadySet::number( $slot ),
-					'made_key'  => ReadySet::key( $hash ),
+					'made_key'  => ReadySet::key( $hash, $id ),
 					'hash'      => $hash,
 					'bytes'     => 1000,
 					'path'      => 'bo-anh-duyet/' . $id . '/' . $slot . '.jpg',
@@ -140,6 +140,7 @@ final class ReadySetTest extends TestCase {
 		$this->assertSame( [ Frames::COVER, Frames::VIEW, Frames::CLOSE, Frames::SPEC, Frames::VIEW, Frames::VIEW, Frames::VIEW, Frames::GIFT, Frames::CARE, Frames::SIZE ], array_column( $woo, 'kind' ) );
 		$this->assertSame( array_column( $shopee, 'key' ), array_slice( array_column( $woo, 'key' ), 0, 9 ), 'Hai sàn dùng cùng tệp.' );
 		$this->assertCount( 10, array_unique( array_column( $woo, 'key' ) ) );
+		$this->assertNotSame( ReadySet::key( 'x', 1525 ), ReadySet::key( 'x', 1526 ), 'Tấm gói quà giống nhau của hai món vẫn là hai ảnh, không lẫn ảnh gốc.' );
 		$this->assertSame( [ [ 11, 12, 13 ], [ 12, 13, 11 ], [ 13, 11, 12 ], [ 11, 12, 13 ] ], array_slice( array_column( $woo, 'sources' ), 0, 4 ), 'Tấm nào cũng nhớ đủ ảnh gốc.' );
 		$this->assertSame( [], ReadySet::turned( [], 3 ) );
 	}
