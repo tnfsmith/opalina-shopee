@@ -1,0 +1,76 @@
+Lời dặn Codex đã dùng cho nhẫn #1521 (T77). Mỗi lần gửi: ảnh nền cần sửa hoặc ảnh chụp thật cắt sát, và ảnh màu chuẩn 2091. Không gửi SKU, tên shop.
+Chuỗi bản được chọn: 01 = g1 > g1b > g1c · 02 = g2 (chỉ viên đá) · 03, 04 = g3 > g3c > g3d · 05 = g5 > g5b · 06 = g6 > g6c · 07 = g7 > g7b > g7c.
+Mỗi lời dặn đi kèm KHUNG CHUNG, trừ g2.
+
+=== KHUNG CHUNG
+
+THE RING (same in every picture, true to the real photographs): one round brilliant-cut honey-gold citrine held by EXACTLY SIX prongs, evenly spaced at 60 degrees. Under the six prongs sits one smooth thin polished silver disc, and under it a short round collar set with one row of small round white stones. Each shoulder of the band carries a single row of small round white stones with tiny shared beads between them, running from the collar to about one third of the way down. The rest of the band is plain, smooth, polished silver of even slender width, one closed perfect circle.
+
+PRONGS, the most important point: refined high-jewellery claws. Each prong is a slim, gracefully curved, tapering arm that gets thinner toward the top and ends in a tiny softly rounded tip that just overlaps the very edge of the stone. A tip is only about 6 percent of the stone diameter wide. No ball tips, no beads on the ends, no thick or chunky claws, no spikes. Almost the whole stone stays uncovered. Six prongs, not four, not five, not eight.
+
+STONE: colour exactly as in colour.png, warm honey gold with bright yellow highlights and amber depths, clean, transparent, crisp natural facets. Ignore the paler, dusty colour in the photographs.
+
+SILVER: freshly polished white silver in a bright softbox studio, clear light-to-mid grey gradients, crisp edges, fine highlights, real metal with believable tonal depth. Not plastic, not a chrome mirror, no black patches, no yellow or pink cast, no dust, no scratches, no engraving.
+
+LIGHT AND SHADOW: soft key light from the upper left. The ring stands naturally on a seamless pure white #ffffff surface. One natural soft shadow: narrow and darkest exactly where the ring touches the ground, then spreading gently to the lower right and melting into pure white. A very faint short reflection under the contact point is welcome. No floating, no second shadow, no hard or black shadow, no grey haze, no vignette. The background is pure white at all four edges and inside the ring opening.
+
+Photorealistic luxury product macro photograph, tack sharp from the front prong to the back prong, high resolution. No text, no logo, no hand, no stand, no box, no props.
+
+METAL FINISH: this must read as real polished white silver photographed with strip softboxes, not as white plastic or a 3D render. Long clean bright highlights run along the band next to smooth mid-grey and narrow darker grey reflections, with crisp thin edge lines; the inner surface of the band shows a clear gradient from light to dark grey. Good tonal range from about 40 percent grey to pure white, neutral colour, still bright overall.
+
+=== g1
+base.png is a ring picture to improve. photo.jpg is a photograph of the real ring from the same side: trust it for the shape of the prongs, disc, collar and shoulders. colour.png shows the right stone colour.
+Make one square 1:1 picture: keep the pose and camera of base.png, straight front view, camera slightly above so the stone table is visible, ring standing upright on the bottom of its band, perfectly symmetrical shoulders, one prong at the front centre, one at the back centre, two on each side. The thick ball-tipped prongs of base.png are wrong: replace all six with slim tapering claws as in photo.jpg, even a little finer. The whole ring must be inside the picture with generous white space on every side, about 12 percent at the top and 14 percent at the bottom.
+
+=== g1b
+base.png is an almost finished picture. photo.jpg is a photograph of the real ring, for the look of the metal and prongs. colour.png shows the right stone colour.
+Edit base.png, square 1:1. Keep exactly the same pose, camera, framing, size, prong positions, prong slimness, small stones, citrine and white space. Change only these: give the silver the real polished finish described below, because it now looks like matte white plastic; make the front centre prong a little slimmer; make the band a little slimmer and more elegant; add a very faint short mirror reflection of the lowest part of the band directly beneath the contact point, fading out quickly.
+
+=== g1c
+base.png is a finished picture of a ring. Edit base.png, square 1:1. The ring itself must stay exactly the same: same pose, size, position, prongs, stone, small stones, band and metal. Change ONLY the ground beneath it, which now has almost no shadow: paint one natural soft contact shadow, clearly visible even when the picture is shown very small. Directly under the lowest point of the band it is narrow and dark grey, about 45 percent grey; from there it spreads left and right as a wide soft flat ellipse about 60 percent as wide as the ring, a little longer to the right, light grey, melting into pure white. Beneath the contact point add a faint, short, blurred mirror reflection of the lowest part of the band, fading out within a tenth of the ring height.
+
+=== g2
+Use the tool to EDIT base.png (target.png is the same picture). colour.png shows two stones of the same gem in the correct colour. Use it only as the colour and brilliance example.
+base.png shows a round faceted yellow stone in a ring setting, photographed in sunlight, partly covered by its six metal prongs.
+Task: change ONLY the yellow stone in the centre. Give it the colour of colour.png: warm golden yellow to honey amber, darker amber depths, bright lemon-gold flashes. It must no longer look pale, washed out, greenish or beige. The red spots and the blue facet are reflections: turn them into amber and gold. The white specks are dust: remove them. The blown-out white facets keep a small bright core but carry gold colour.
+Keep everything else pixel for pixel: same framing, same scale, same position, same outline of the stone, same facet edges, every prong and piece of silver metal in exactly the same place with the same shape and the same colour, and the same skin. Do not move, rotate, crop or zoom. Do not add stones, prongs, text or marks. Square 1:1 image.
+
+=== g3
+photo.jpg is a close photograph of the real ring from the front and above. photo2.jpg shows the same ring from the front. colour.png shows the right stone colour.
+Make one square 1:1 picture: front close-up from above. The camera looks straight down onto the table of the stone, so the outline of the stone is a PERFECT CIRCLE, about 46 percent of the picture width, centred, with all six tiny prong tips evenly around its edge at 30, 90, 150, 210, 270 and 330 degrees. The two shoulders with their rows of small white stones run out left and right from beneath the stone, foreshortened, symmetrical, curving down and away, and the whole ring stays inside the picture with white space around it. The disc and collar are only just visible under the stone.
+
+=== g3c
+base.png is a picture to correct. photo.jpg is a close photograph of the real ring: trust it for the natural look of the gem facets. photo2.jpg shows the same ring from another side with the right slim prongs. colour.png shows the right stone colour and natural facets.
+Edit base.png, square 1:1. Keep its camera (from the front and above, looking onto the round table of the stone), the two symmetrical shoulders, the band, the shadow and the white space. Change only these: (1) the six prong tips are wrong, they are big pointed spikes lying on the stone: replace each with a tiny smooth ROUNDED silver tip, like a small half grain of rice, only about 5 percent of the stone diameter, just touching the outer edge of the stone, at the same six places. No points, no teardrops. (2) Make the citrine about 10 percent smaller in diameter, still a perfect circle, so that it is in true proportion to the ring. (3) The facets now look like a drawn star: make them those of a photographed natural round brilliant citrine as in colour.png, irregular light and dark honey-gold facets around a clear table, no single vertical line through the middle.
+
+=== g3d
+base.png is an almost finished picture. photo.jpg shows the same ring with the right prong ends: small, smooth and ROUND like a fingertip.
+Edit base.png, square 1:1. Keep everything the same: camera, framing, band, shoulders, small stones, collar, shadow, white space, the citrine with its size, colour and facets. Change only: (1) the ends of the six prongs, which now taper to sharp points lying on the stone: make each end short, smooth and semicircular, like the prong ends in photo.jpg, reaching only a hair's breadth over the edge of the stone; no sharp point anywhere. (2) The outline of the citrine becomes a clean perfect circle.
+
+=== g5
+base.png is a ring picture to improve. photo.jpg is a photograph of the real ring at that angle: trust it for the shape of the prongs, disc, collar and shoulders. colour.png shows the right stone colour.
+Make one square 1:1 picture: keep the pose and camera of base.png, a three-quarter view of the ring standing upright, turned about 40 degrees, the right shoulder with its row of stones toward the camera and the inside of the band visible on the left. The thick prongs of base.png are wrong: replace all six with slim tapering claws. The whole ring must be inside the picture with generous white space on every side.
+
+=== g5b
+base.png is an almost finished picture. photo.jpg is a photograph of the real ring, for the look of the metal. colour.png shows the right stone colour.
+Edit base.png, square 1:1. Keep exactly the same pose, camera, framing, size, six slim prongs, small stones and white space. Change only these: (1) between the front prongs, right under the citrine, there is a false clear crystal: remove it; there the pointed lower half of the SAME citrine continues down in honey gold and ends just above the disc, with open air around it; there is only ONE large stone. (2) The silver now looks a little like matte white plastic: give it the real polished finish described below. (3) Make the two front prongs a little slimmer.
+
+=== g6
+base.png shows the whole ring from the front. photo.jpg is a photograph of the real ring: trust it for the shape of the prongs, disc, collar and shoulders. colour.png shows the right stone colour.
+Make one square 1:1 picture of the same ring from a NEW angle: the ring lies down on its side on the white surface, resting on the edge of the band and on the side of the setting, stone pointing to the upper right, seen from behind and slightly above, so we look into the opening and see the smooth polished INNER surface of the band, the plain back of the band nearest to the camera, and the setting with its six slim prongs from the back and side, the underside of the citrine glowing between them. Correct perspective of a true circle, about 80 percent of the picture wide, whole ring inside the picture with generous white space.
+
+=== g6c
+base.png is a picture to correct. photo.jpg shows the same ring from another side with the right SLIM prongs. colour.png shows the right stone colour.
+Edit base.png, square 1:1. Keep exactly the same pose, camera, framing, size, shadow, band, collar, small stones and white space. Keep the same six prongs in the same places with the same course: every prong starts at the disc, runs along the outside of the stone and its tip hooks over the widest edge of the citrine. Change only their thickness: each prong is slimmed to about 55 percent of its present width along its whole length, tapering toward a tiny smooth rounded tip. Every prong still REACHES the widest edge of the stone; none may end in the middle of the stone, none may be missing. As the prongs are slimmer, more of the honey-gold underside of the citrine is visible between them.
+
+=== g7
+photo.jpg and photo2.jpg are photographs of the real ring. colour.png shows the right stone colour.
+Make one square 1:1 picture: extreme macro of the craftsmanship, low three-quarter side view. The setting fills about 70 percent of the picture height: the citrine in profile with its crown and pointed lower half visible between the six slim curved prongs, the smooth polished disc, the collar with its row of small round white stones, and the beginning of both shoulders with their evenly set small white stones and tiny beads. The two arms of the band run down toward the lower edge and fade softly into pure white before they reach it, so nothing is cut by the edge. No ground is visible here: only a very soft light grey shadow behind and under the collar gives depth.
+
+=== g7b
+base.png is a picture to correct. photo.jpg shows the same ring with the right SLIM prongs. colour.png shows the right stone colour and natural facets.
+Edit base.png, square 1:1. Keep the same camera, framing, stone size and position, disc, collar, shoulders with small stones, soft fade at the lower corners and white space. Change only these: (1) the six prongs are too thick and flat like petals: replace each with a slender round-section claw HALF as wide, the same graceful outward curve from the disc to the edge of the stone, tapering to a tiny smooth rounded tip that just hooks over the edge. Still exactly six, in the same places: two at the back, one on each side, two in front. (2) The large table and crown facets look flat and dull: give the citrine crisp, lively natural facets with bright gold flashes and amber depths as in colour.png.
+
+=== g7c
+base.png is an almost finished picture. photo.jpg shows the same ring from another side, for the look of the lower half of the stone.
+Edit base.png, square 1:1. Keep everything the same: camera, framing, six slim prongs, disc, collar, shoulders, small stones, soft fade at the lower corners, white space, size and colour of the citrine and the facets of its upper half. Change only the lower half of the citrine: it now looks like a second, smaller cone hanging below a ledge. Make it one continuous smooth pavilion of a single round brilliant stone: from the widest edge the facets run straight down on both sides, without a step or ledge, to one blunt point just above the disc, about 45 percent of the stone width deep. Long triangular honey-gold facets, transparent, bright.
