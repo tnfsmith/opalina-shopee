@@ -1520,7 +1520,7 @@ opl_smoke_post( 'store_do', [ 'go' => 'audit', 'store' => $kho ] );
 opl_smoke_has( 'đã cất lại từ Thư viện website', opl_smoke_notice(), 'Kiểm kê thấy thiếu thì cất lại từ website' );
 opl_smoke_is( true, $bytes === ( $fake->bucket[ $lost ] ?? '' ), 'Kho có lại đúng tệp cũ' );
 $rows = new DecorRows( 1, $plugin->settings() );
-$spec = $rows->plan( $rows->one( 2071 ), 'chin', $rows->usual( 'chin' ) )['shopee'][0]['deco'];
+$spec = ReadySet::specs( $rows->one( 2071 ), 'chin', 'shopee' )[0]; // Hai sàn đã có ảnh này nên kế hoạch không còn mục phải tạo.
 
 $fake->bucket_error = 500;
 opl_smoke_is( $set[1], DecorStore::picture( $spec ), 'Kho không trả lời thì dùng đúng tệp đó ở website' );
@@ -1560,13 +1560,13 @@ $colour->set_variation( true );
 $parent = new WC_Product_Variable( $alone );
 $parent->set_sku( '' );
 $parent->set_attributes( [ $colour ] );
-$parent->set_image_id( $old[0] );
+$parent->set_image_id( $olds[0] );
 $parent->set_gallery_image_ids( [] );
 $parent->save();
 $kids = [];
 foreach ( [ '3 li', '4 li' ] as $size ) {
 	$kid = new WC_Product_Variation();
-	$kid->set_props( [ 'parent_id' => $alone, 'sku' => 'DECO-2072-' . $size[0], 'regular_price' => '500000', 'attributes' => [ 'co' => $size ], 'image_id' => $old[1] ] );
+	$kid->set_props( [ 'parent_id' => $alone, 'sku' => 'DECO-2072-' . $size[0], 'regular_price' => '500000', 'attributes' => [ 'co' => $size ], 'image_id' => $olds[1] ] );
 	$kids[] = $kid->save();
 }
 do_action( Scheduler::H_CATALOG );
