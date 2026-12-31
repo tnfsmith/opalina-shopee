@@ -1,6 +1,6 @@
 # T83 · Đổi ảnh nhẫn Citrine #1521 trên hai sàn
 
-**Chủ shop đồng ý và đã đổi trên hai sàn ngày 31/12/2026.** Chưa ghi gì vào R2. Còn chờ chủ shop: bảng size trên Shopee.
+**Chủ shop đồng ý và đã đổi trên hai sàn ngày 31/12/2026.** Chưa ghi gì vào R2.
 
 ## Kết quả
 
@@ -10,7 +10,8 @@
 | Website, hai câu | Xong 11:21. So với bản lưu trước khi đổi: chỉ ảnh và hai câu này khác |
 | Shopee, câu hỏi 6 | Xong 11:26, sửa trong Kênh Người Bán. So từng dòng: chỉ câu này khác |
 | Shopee, 9 ảnh | Xong 11:29 bằng plugin. Đọc lại trên Kênh Người Bán: đủ 9, đúng thứ tự, đủ 10 SKU. Chương trình Giảm giá sâu 10/01/2027 không chặn |
-| Shopee, bảng size | **Chưa đổi.** Ô này đã có sẵn một ảnh, bản xem trước ghi "đang trống" là sai. Thay ảnh đang có thì phải hỏi lại |
+| Shopee, bảng size | Xong 11:35. Bản xem trước ghi ô này "đang trống" là sai, ô đã có sẵn một ảnh nên đã hỏi lại, chủ shop đồng ý thay. So cả biểu mẫu trước và sau: chỉ ảnh này khác |
+| Website, ảnh 10 size | Xong 11:35, chủ shop đồng ý thêm. Từ ảnh 1482 sang ảnh bìa mới 3827. Giá, tồn, SKU không đổi |
 
 Hai điều gặp khi làm, dùng cho các món sau:
 
@@ -48,7 +49,7 @@ Phần còn lại của bài, tên, giá, tồn kho, SKU, video và ảnh từng
 3. **Bảng size trên Shopee:** Kênh Người Bán → bài 50263321906 → Thông tin bán hàng → Bảng quy đổi kích cỡ → Hình ảnh.
 4. Mở hai trang xem lại từng ảnh, đếm đủ, đúng thứ tự.
 
-**Quay lại:** website đặt lại 10 mã ảnh ở bảng trên và hai câu cũ. Shopee bấm **Khôi phục như trước lần ghi này** ở **Shopee Sync → Ghép 2 sàn → tab Bản nháp** để lấy lại 9 ảnh, còn câu 6 sửa tay theo bảng trên.
+**Quay lại:** website đặt lại 10 mã ảnh ở bảng trên và hai câu cũ. Shopee bấm **Khôi phục như trước lần ghi này** ở **Shopee Sync → Ghép 2 sàn → tab Bản nháp** để lấy lại 9 ảnh, còn câu 6 sửa tay theo bảng trên. Ảnh 10 size đặt lại mã 1482. Ảnh bảng size cũ và 10 ảnh website cũ lưu trên máy chủ shop: `opalina-anh-nen-trang/nhan-1521-truoc-khi-doi/`.
 
 ## Cần biết trước
 
@@ -57,7 +58,7 @@ Phần còn lại của bài, tên, giá, tồn kho, SKU, video và ảnh từng
 - **Tab Trang trí:** plugin 0.46.0 chưa biết bộ ảnh mới. Sau khi đổi, đừng bấm **Đổi cả … sản phẩm sang Bộ 9 Ảnh** cho món này, vì sẽ đưa ảnh kiểu cũ trở lại.
 - **Tên trên Shopee** còn chữ "Kèm Kiểm Định", trong khi bài và tấm 09 ghi kiểm định theo yêu cầu, khách trả phí. Tên này nằm trong 12 tên chờ chủ shop đọc, lần này không đổi.
 - Ảnh nhỏ của 10 phân loại trên Shopee vẫn là ảnh cũ. Plugin không ghi phần này.
-- Trên website, 10 size cũng còn gắn ảnh cũ 1482. Khách chọn size thì ảnh lớn đổi sang ảnh cũ này. Chưa đổi vì ngoài phần đã duyệt.
+- Trên website, mỗi size có ảnh riêng. Đổi ảnh một món phải đổi cả ảnh các phân loại, nếu không khách chọn size là ảnh lớn nhảy về ảnh cũ.
 
 ## Dựng lại bảng size
 
