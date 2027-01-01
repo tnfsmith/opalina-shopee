@@ -1011,3 +1011,9 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 **Bot** sửa ở repo `opalina-n8n-hermes-fb`, PR #84: giữ nguyên chín ảnh khi cập nhật, báo rõ khi còn chờ bộ ảnh, bỏ câu "ảnh tự chụp". Bot chưa có bản đó thì website vẫn chặn đúng, chỉ là tin báo ghi như lỗi.
 
 **Thứ tự đưa lên:** gộp và phát hành 0.49.0 → cập nhật website → gộp PR #84, đẩy lên n8n → thử với một sản phẩm nháp.
+
+**Kết quả ngày 2027-01-01**
+
+- Website lên 0.49.0, công tắc đang bật. Đọc qua API: 43 sản phẩm công khai, cả 43 được nhận là đang dùng bộ đã duyệt. Theo dõi mẫu: Shopee 31, website 43, không có việc nào.
+- Bot bản mới bật lúc 15:03 (`b9636768`, bản trước `b7a34b8f`). Chạy mã đang bật trên dữ liệu thật của #3180, #3223, #3233, #3239, #3248, không ghi: cả năm giữ đúng chín ảnh, chỉ đổi clip.
+- Chưa thử: đăng một sản phẩm mới thật từ đầu tới cuối. Lần đầu có mẫu mới thì theo dõi.
