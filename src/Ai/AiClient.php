@@ -39,6 +39,12 @@ final class AiClient {
 		'max'    => 580,
 	];
 
+	/** image_detail = model đọc ảnh gửi kèm ở cỡ nào, không phải độ nét của ảnh vẽ ra. */
+	const DETOUR = [
+		'size'         => '2048x2048',
+		'image_detail' => 'original',
+	];
+
 	/** @var string */
 	private $url;
 
@@ -232,7 +238,10 @@ final class AiClient {
 		foreach ( $jpgs as $jpg ) {
 			$parts[] = [
 				'type'      => 'image_url',
-				'image_url' => [ 'url' => 'data:image/jpeg;base64,' . base64_encode( $jpg ) ], // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- cách gửi ảnh trong câu hỏi.
+				'image_url' => [
+					'url'    => 'data:image/jpeg;base64,' . base64_encode( $jpg ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- cách gửi ảnh trong câu hỏi.
+					'detail' => 'high', // Không thu nhỏ ảnh trước khi xem: đầu chấu chỉ vài chục px.
+				],
 			];
 		}
 		return $this->talk( $system, $parts, AiBudget::tokens( $system . $user ) + self::PICTURE_TOKENS * count( $jpgs ), $answer, $timeout );
@@ -267,6 +276,10 @@ final class AiClient {
 				array_values( $pictures )
 			),
 		];
+
+		if ( 0 === strpos( $model, 'cx/' ) && in_array( $quality, AiConfig::DETOUR, true ) ) {
+			$ask += self::DETOUR; // Chỉ đường vòng của 9Router nhận hai mục này; gửi ở mức khác thì nó cũng bị đẩy sang đường vòng.
+		}
 
 		wp_raise_memory_limit( 'image' );
 		$started = microtime( true );

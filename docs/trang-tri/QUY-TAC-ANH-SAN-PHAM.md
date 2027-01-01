@@ -16,6 +16,16 @@ Viết cho mọi người và mọi AI làm ảnh cho Opalina: Claude, Codex, Ge
 | Gói quà, bảo hành, kiểm định | Tấm dùng chung đã duyệt, chọn theo dòng hàng | Cam kết không được đổi theo món |
 | Đạt hay không | Máy đo trước, chủ shop duyệt sau | AI không tự chấm ảnh của mình |
 
+**Luật quan trọng nhất: chỉnh ảnh chụp, không vẽ món mới.** Ngày 2027-01-01 vẽ thử #1544 tám tấm kiểu "vẽ món này theo góc của món kia" đều sai: thừa hạt bạc, ổ đá thành vành kín, thanh ổ thẳng đơ, đá như tranh. Bộ T75 đúng vì sửa ngay trên ảnh chụp. Từ 0.52.0 plugin làm đúng như vậy, mọi công cụ khác cũng phải theo:
+
+1. Mỗi góc lấy **một ảnh chụp thật** làm gốc, giữ nguyên góc máy, dáng, chấu, ổ đá, chốt. AI chỉ bỏ nền, đánh bóng bạc, chỉnh màu đá, thêm bóng mềm.
+2. Gửi ảnh gốc **cắt sát món hàng** từ tệp gốc, cạnh từ 1.400 px. Không gửi cả khung cảnh thu nhỏ.
+3. **Ghi cấu tạo ra chữ trước khi vẽ:** số chấu, cỡ chấu, ổ đá hở hay kín, chốt, móc, đá tấm. Số đếm trên hàng thật luôn thắng điều AI đoán.
+4. Góc chưa chụp mới vẽ thêm, làm sau cùng, theo ảnh chụp và tấm đã chỉnh.
+5. Một AI khác so từng tấm với ảnh chụp. Sai cấu tạo thì vẽ lại, không trình.
+
+**Chụp đủ bốn góc** thì gần như không phải vẽ thêm: nghiêng, mặt bên thấy ổ đá, chính diện, cận cảnh một chiếc. Nét, sáng, thấy trọn món, không để bóng gương.
+
 ## 2. Các bước khi có sản phẩm mới
 
 1. **Ảnh gốc.** Chụp chính diện, nghiêng, mặt sau, cận chấu, ảnh đeo. Gửi qua bot Telegram hoặc content.opalina.vn như cũ. Đây là ảnh để dựng, chưa phải ảnh bán hàng.

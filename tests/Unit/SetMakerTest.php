@@ -10,7 +10,9 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 use Opalina\ShopeeSync\Ai\AiClient;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\ImageCheck;
+use Opalina\ShopeeSync\Ai\PieceReader;
 use Opalina\ShopeeSync\Ai\SetMaker;
+use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\MakePhoto;
 use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
 use Opalina\ShopeeSync\Catalog\Decor\MakeStore;
@@ -99,6 +101,67 @@ final class SetMakerTest extends TestCase {
 		$this->assertSame( [ 3 ], MakeStore::mixed( $job ), 'Khác chất lượng cũng là khác.' );
 	}
 
+	public function test_a_photo_is_retouched_and_not_drawn_anew(): void {
+		$job  = [ 'type' => MakePlan::EARRING, 'same' => false, 'code' => 'CIT', 'stone' => '', 'build' => '', 'facts' => [ 'Four prongs form an open V.' ] ];
+		$sent = [ 'photos' => 3, 'base' => true, 'made' => false, 'frame' => true, 'colour' => true ];
+		$text = MakePlan::words( $job, 1, $sent );
+		foreach ( [ 'RETOUCH THIS PHOTOGRAPH', 'Picture 4 is an approved', 'Picture 5 shows', 'same camera angle', '- Four prongs form an open V.' ] as $part ) {
+			$this->assertStringContainsString( $part, $text );
+		}
+		$this->assertStringNotContainsString( MakePlan::ANGLES[ MakePlan::EARRING ][1], $text, 'Góc là góc của ảnh chụp, không phải của khuôn.' );
+		$new = MakePlan::words( $job, 3, [ 'base' => false ] + $sent );
+		$this->assertStringContainsString( MakePlan::ANGLES[ MakePlan::EARRING ][3], $new );
+		$this->assertStringNotContainsString( 'RETOUCH', $new );
+		$this->assertSame( [ 1, 5, 3, 6, 7 ], SetMaker::order( [ 5, 1 ] ), 'Góc có ảnh chụp làm trước.' );
+	}
+
+	public function test_the_photos_are_cut_close(): void {
+		foreach ( [
+			[ [ 0.2, 0.4, 0.7, 0.6 ], [ 240, 1680, 2560, 2560 ] ],
+			[ [ 0.0, 0.0, 0.2, 0.1 ], [ 0, 0, 1024, 1024 ] ],
+			[ [ 0.0, 0.0, 1.0, 1.0 ], [ 0, 0, 4000, 6000 ] ],
+		] as [ $box, $want ] ) {
+			[ $left, $top, $width, $height ] = CutStore::window( 4000, 6000, $box );
+			$this->assertEqualsWithDelta( [ $want[2], $want[3] ], [ $width, $height ], 1 );
+			$this->assertTrue( $left >= 0 && $top >= 0 && $left + $width <= 4000 && $top + $height <= 6000, 'Không cắt ra ngoài ảnh.' );
+			$this->assertTrue( $left <= $box[0] * 4000 && $left + $width >= $box[2] * 4000 && $top <= $box[1] * 6000 && $top + $height >= $box[3] * 6000, 'Còn trọn khung.' );
+		}
+	}
+
+	public function test_what_the_ai_reads_from_the_photos(): void {
+		$answer = [
+			'facts'    => [ 'Four prongs.', '', 7 ],
+			'said'     => [ 'Bốn chấu.' ],
+			'photos'   => [ [ 'n' => 1, 'box' => [ 10, 20, 60, 50 ] ], [ 'n' => 2, 'box' => [ 0.1, 0.2, 0.6, 0.5 ] ], [ 'n' => 3, 'box' => null ], [ 'n' => 9, 'box' => [ 1, 2, 3, 4 ] ] ],
+			'pictures' => [ '1' => [ 'n' => 1 ], '3' => [ 'n' => 3 ], '5' => [ 'n' => 2 ], '6' => [ 'n' => 1 ], '7' => [ 'n' => 2, 'box' => [ 10, 20, 40, 50 ] ] ],
+		];
+		$piece = PieceReader::learnt( (string) json_encode( $answer ), [ 21, 22, 23 ] );
+		$this->assertSame( [ 'Four prongs.' ], $piece['facts'] );
+		$this->assertSame( [ 21 => [ 0.1, 0.2, 0.6, 0.5 ], 22 => [ 0.1, 0.2, 0.6, 0.5 ], 23 => null ], $piece['box'] );
+		$this->assertSame( [ 1 => [ 21, [ 0.1, 0.2, 0.6, 0.5 ] ], 5 => [ 22, [ 0.1, 0.2, 0.6, 0.5 ] ], 7 => [ 22, [ 0.1, 0.2, 0.4, 0.5 ] ] ], $piece['base'], 'Một ảnh chỉ làm một góc; ảnh không thấy trọn món thì bỏ.' );
+		$job = [ 'photos' => [ 21, 22, 23 ], 'piece' => $piece ];
+		$this->assertSame( [ 23, [ 0.0, 0.0, 1.0, 1.0 ] ], MakeStore::based( $job, 3, '23' )['piece']['base'][3] );
+		$this->assertArrayNotHasKey( 1, MakeStore::based( $job, 1, 'new' )['piece']['base'] );
+		$this->assertSame( [ $job, $job, $job ], [ MakeStore::based( $job, 1, '' ), MakeStore::based( $job, 1, '99' ), MakeStore::based( $job, 7, '22' ) ] );
+		$this->expectException( SyncException::class );
+		PieceReader::learnt( '{"facts":[]}', [ 21 ] );
+	}
+
+	public function test_the_second_pair_of_eyes(): void {
+		$faults = PieceReader::judged( '{"faults":[{"bad":true,"said":"Năm chấu.","fix":"Four prongs."},{"bad":"true","said":"Hơi sáng."},{"bad":true},"x"]}' );
+		$this->assertSame( [ [ true, 'Năm chấu.', 'Four prongs.' ], [ false, 'Hơi sáng.', '' ] ], array_map( 'array_values', $faults ) );
+		$this->assertSame( [], PieceReader::judged( '{"faults":[]}' ) );
+		$job = [ 'type' => MakePlan::EARRING, 'build' => '4 chấu', 'facts' => [ 'Four prongs.' ], 'slot' => 7 ];
+		$this->assertStringContainsString( 'only one piece of a pair', PieceReader::trial( $job, 2, true ) );
+		$this->assertStringNotContainsString( 'retouched from', PieceReader::trial( $job, 1, false ) );
+		foreach ( [ PieceReader::study( $job, 3 ), PieceReader::trial( $job, 2, true ) ] as $text ) {
+			$this->assertStringContainsString( '4 chấu', $text );
+			$this->assertStringNotContainsStringIgnoringCase( 'opalina', $text );
+		}
+		$this->expectException( SyncException::class );
+		PieceReader::judged( '{"ok":true}' );
+	}
+
 	public function test_people_are_never_sent(): void {
 		$GLOBALS['opl_test_meta'] = [];
 		foreach ( [ 1 => PhotoRole::WORN, 2 => PhotoRole::BOX, 3 => PhotoRole::ITEM ] as $photo => $role ) {
@@ -126,6 +189,10 @@ final class SetMakerTest extends TestCase {
 		$this->assertSame( [ AiConfig::IMAGE_MODEL, 'vẽ', [ 'data:image/jpeg;base64,YQ==', 'data:image/jpeg;base64,Yg==' ] ], [ $asked[0][2]['model'], $asked[0][2]['prompt'], $asked[0][2]['images'] ] );
 		$this->assertSame( [ 'background', 'images', 'model', 'prompt', 'quality' ], self::sorted( array_keys( $asked[0][2] ) ), 'Gửi size, n hay output_format thì 9Router đi đường vòng.' );
 		$this->assertSame( AiConfig::QUALITY, $asked[0][2]['quality'] );
+		$client( (string) json_encode( [ 'data' => [ [ 'b64_json' => base64_encode( $png ) ] ] ] ) )->draw( 'vẽ', [ 'a' ], AiConfig::IMAGE_MODEL, 'max' );
+		$client( (string) json_encode( [ 'data' => [ [ 'b64_json' => base64_encode( $png ) ] ] ] ) )->draw( 'vẽ', [ 'a' ], 'openai/gpt-image-2.6-sunburst', 'max' );
+		$this->assertSame( [ 'original', '2048x2048', false ], [ $asked[1][2]['image_detail'], $asked[1][2]['size'], isset( $asked[2][2]['image_detail'] ) ], 'Đường vòng mới nhận cỡ ảnh và cách đọc ảnh mẫu.' );
+		$asked = [];
 		$this->assertSame( [ 'a/ve', 'b/ve' ], $client( '{"data":[{"id":"b/ve"},{"id":"a/ve"},{"id":"b/ve"}]}' )->image_models() );
 		foreach ( [ '{"data":[]}', '{"data":[{"b64_json":"khong phai anh"}]}' ] as $answer ) {
 			try {

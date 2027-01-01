@@ -22,8 +22,9 @@ final class MakePlan {
 	/** Một tấm được vẽ tự động nhiều nhất chừng này lần. */
 	const TRIES = 3;
 
-	/** Gửi AI nhiều nhất chừng này ảnh chụp của món hàng. */
-	const PHOTOS = 3;
+	/** AI đọc nhiều nhất chừng này ảnh chụp, mỗi tấm gửi đi vẽ nhiều nhất chừng này ảnh. */
+	const PHOTOS = 5;
+	const SENT   = 3;
 
 	const RING     = 'ring';
 	const EARRING  = 'earring';
@@ -293,8 +294,11 @@ final class MakePlan {
 	 * The words that go with the pictures, in the order they are sent: photos of the piece, its approved close picture when
 	 * there is one, the picture that shows how to take it, the stone.
 	 *
-	 * @param array{type:string,same:bool,code:string,stone:string,build:string} $job   stone = the colour in the owner's words, for OTHER.
-	 * @param array{photos:int,made:bool,frame:bool,colour:bool}                 $sent  What is sent.
+	 * The approved sets were made by retouching the photographs, so that is what the AI is told whenever there is a photograph
+	 * for the picture (base). Only a side that nobody photographed is drawn new.
+	 *
+	 * @param array{type:string,same:bool,code:string,stone:string,build:string,facts?:string[]} $job  stone = the colour in the owner's words, for OTHER; facts = PieceReader::learn().
+	 * @param array{photos:int,made:bool,frame:bool,colour:bool,base?:bool}                      $sent What is sent; base = the first photo is the one to retouch.
 	 * @param string                                                             $again What was wrong the last time, or what the owner wants.
 	 */
 	public static function words( array $job, int $slot, array $sent, string $again = '' ): string {
@@ -313,10 +317,16 @@ final class MakePlan {
 			];
 			return implode( "\n", $lines ) . $extra;
 		}
-		$lines = [ 'The first ' . ( $sent['photos'] > 1 ? $sent['photos'] . ' pictures are photographs' : 'picture is a photograph' ) . ' of ONE real piece of silver jewellery, ' . $thing . '.' ];
-		$next  = $sent['photos'] + 1;
+		$base  = ! empty( $sent['base'] );
+		$lines = [];
+		if ( $base ) {
+			$lines[] = 'Picture 1 is a photograph of ONE real piece of silver jewellery, ' . $thing . '. RETOUCH THIS PHOTOGRAPH into a finished catalogue picture.' . ( $sent['photos'] > 1 ? ' The next ' . ( $sent['photos'] > 2 ? ( $sent['photos'] - 1 ) . ' pictures are photographs' : 'picture is a photograph' ) . ' of the same piece from other sides: only to understand how it is built.' : '' );
+		} else {
+			$lines[] = 'The first ' . ( $sent['photos'] > 1 ? $sent['photos'] . ' pictures are photographs' : 'picture is a photograph' ) . ' of ONE real piece of silver jewellery, ' . $thing . '.';
+		}
+		$next = $sent['photos'] + 1;
 		if ( $sent['made'] ) {
-			$lines[] = 'Picture ' . $next . ' is a finished catalogue picture of the SAME piece from another side: follow it for construction, silver and stone.';
+			$lines[] = 'Picture ' . $next . ' is a finished catalogue picture of the SAME piece from another side: follow it for silver, stone and light' . ( $base ? '' : ', and for construction' ) . '.';
 			++$next;
 		}
 		$lines[] = 'Picture ' . $next . ' is an approved catalogue picture of ANOTHER piece of the same shop.';
@@ -325,10 +335,19 @@ final class MakePlan {
 			++$next;
 			$lines[] = 'Picture ' . $next . ' shows a ' . ( $stone['is'] ?? 'stone' ) . ' in exactly the right colour.';
 		}
-		$lines[] = 'Make a new catalogue picture of the piece in the photographs, taken the way picture ' . $frame . ' was taken: same camera angle (' . ( self::ANGLES[ $job['type'] ][ $slot ] ?? 'as in that picture' ) . '), same size in the frame, same light, same bright silver, same kind of soft shadow. Take nothing of the design of picture ' . $frame . '.';
-		$lines[] = 'GEOMETRY IS SACRED: keep the shape and proportions of the photographed piece, the number of stones, the number and position of its prongs, and every link, ring and bail. Prongs are small, slim and round, never thicker than in the photographs. Do not add, remove or redesign any part. Parts that no photograph shows are plain and simple, as the visible construction demands.';
+		if ( $base ) {
+			$lines[] = 'Use picture ' . $frame . ' ONLY for the bright clean light, the finish of the silver, the softness of the shadow and how large a piece stands in the frame. Take nothing of its design and nothing of its camera angle.';
+			$lines[] = 'GEOMETRY IS SACRED: keep the piece exactly as it is in picture 1: same camera angle, same tilt and position of every part, same outline, same proportions, every prong, bar, stone, link, post, clutch, bail and band where it is. Do not straighten, turn, mirror, simplify, embellish or redesign anything. Only clean and polish it. Where picture 1 is blurred or too dark, complete the part the way the other photographs show it.' . ( 7 === $slot ? ' This is a close look: show the ONE piece or part in the middle of picture 1, large, and leave out what is cut off beside it.' : '' );
+		} else {
+			$lines[] = 'No photograph shows this side, so make a new catalogue picture of the piece in the photographs, taken the way picture ' . $frame . ' was taken: same camera angle (' . ( self::ANGLES[ $job['type'] ][ $slot ] ?? 'as in that picture' ) . '), same size in the frame, same light, same bright silver, same kind of soft shadow. Take nothing of the design of picture ' . $frame . '.';
+			$lines[] = 'GEOMETRY IS SACRED: it is the same object as in the photographs, only turned. Keep its shape and proportions, the number of stones, the number and position of its prongs, and every link, ring and bail. Do not add, remove or redesign any part. Parts that no photograph shows are plain and simple, as the visible construction demands.';
+		}
+		if ( ! empty( $job['facts'] ) ) {
+			$lines[] = "EXACT CONSTRUCTION of the real piece:\n- " . implode( "\n- ", $job['facts'] );
+		}
 		// Vẽ thử #1544 ngày 2027-01-01: ổ hở hình chữ V bị vẽ thành vành bạc kín.
-		$lines[] = 'THE SETTING UNDER THE STONE: look for it in every photograph, above all the side views. An open basket, prongs rising from one point with gaps between them, stays open and the side of the stone shows through the gaps. A closed rim or cup stays closed. Never turn one into the other.';
+		$lines[] = 'THE SETTING UNDER THE STONE: an open basket, prongs rising from one point with gaps between them, stays open and the side of the stone shows through the gaps. A closed rim or cup stays closed. Never turn one into the other.';
+		$lines[] = 'PRONG TIPS: tiny, smooth and round, close to the edge of the stone, never larger than in the photographs and rather a little finer, so that the stone stays free. No big balls, no spikes, no extra prongs, no added rim.';
 		if ( '' !== $job['build'] ) {
 			$lines[] = 'COUNTED ON THE REAL PIECE by the shop, in Vietnamese, this must be right: ' . $job['build'];
 		}
@@ -339,10 +358,10 @@ final class MakePlan {
 		if ( $pearl ) {
 			$lines[] = 'PEARL: perfectly round, ' . $colour . '. Metal keeps its own colour from the photographs. Small side stones colourless, each one separate and round.';
 		} elseif ( self::PLAIN !== $job['code'] ) {
-			$lines[] = 'MAIN STONE: cut as in the photographs, natural crisp facets, colour of ' . ( $sent['colour'] ? 'picture ' . $next : 'the description' ) . ' and not the colour cast of the photographs: ' . $colour . '. Small side stones colourless, each one separate and round.';
+			$lines[] = 'MAIN STONE: cut as in the photographs, ' . ( $base ? 'the facets and the lively, slightly irregular light of the real stone in picture 1, freed of dust and haze' : 'with the lively, slightly irregular facets of a real stone' ) . ', sharp and transparent, never an evenly drawn pattern; colour of ' . ( $sent['colour'] ? 'picture ' . $next : 'the description' ) . ' and not the colour cast of the photographs: ' . $colour . '. Small side stones colourless, each one separate and round.';
 		}
-		$lines[] = 'METAL: bright, freshly polished, real soft reflections, clean gradients with white highlights and a few narrow dark reflections; ' . ( $pearl || self::PLAIN === $job['code'] ? 'silver is neutral white, rose silver stays rose' : 'neutral white sterling silver, no yellow tint' ) . '; not chrome, not plastic, not grey, no scratches or dust; no coloured reflections of the stone.';
-		$lines[] = 'Remove hands, props, stone plates, chains that do not belong to the piece, and the old background. Pure white #ffffff background up to all edges, generous white margin' . ( in_array( $job['type'], [ self::CHAIN, self::BRACELET ], true ) ? ' except where a chain leaves picture ' . $frame : '' ) . '; the upper right corner stays empty. One soft natural contact shadow where the piece touches the surface, melting away. No double shadow, no black halo, no floating, no mirror copy. ' . $tail;
+		$lines[] = 'METAL: bright, freshly polished, real soft reflections, clean gradients with white highlights, mid greys and a few narrow dark reflections that show its form; crisp edges, every groove and seam of the real piece still there; ' . ( $pearl || self::PLAIN === $job['code'] ? 'silver is neutral white, rose silver stays rose' : 'neutral white sterling silver, no yellow tint' ) . '; not chrome, not plastic, not flat grey, not a computer drawing, no scratches, stains or dust; no coloured reflections of the stone.';
+		$lines[] = 'Remove hands, props, stone plates, mirror images on a glossy table, chains that do not belong to the piece, and the old background. Pure white #ffffff background up to all edges, generous white margin' . ( in_array( $job['type'], [ self::CHAIN, self::BRACELET ], true ) ? ' except where a chain leaves picture ' . $frame : '' ) . '; the upper right corner stays empty. One soft natural contact shadow where the piece touches the surface, melting away. No double shadow, no black halo, no floating, no mirror copy. ' . $tail;
 		return implode( "\n", $lines ) . $extra;
 	}
 

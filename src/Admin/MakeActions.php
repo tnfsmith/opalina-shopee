@@ -186,16 +186,18 @@ final class MakeActions extends FormHandler {
 		if ( ! $job || ( $slot && ! in_array( $slot, MakePlan::DRAWN, true ) ) ) {
 			$this->back_to( 'error', 'Bộ ảnh này không còn đang dựng.', self::url() );
 		}
-		$old     = $slot ? (string) ( $job['made'][ $slot ]['file'] ?? '' ) : '';
+		$old     = $slot ? array_filter( [ $job['made'][ $slot ]['file'] ?? '', $job['best'][ $slot ]['file'] ?? '', $job['test'][ $slot ]['file'] ?? '' ] ) : [];
+		$base    = self::text( $post, 'base' );
 		$model   = $this->plugin->ai()->image_model();
 		$quality = $this->plugin->ai()->image_quality();
 		MakeStore::change(
 			$product,
 			$job['stamp'],
-			static function ( array $now ) use ( $slot, $word, $model, $quality ): array {
+			static function ( array $now ) use ( $slot, $word, $model, $quality, $base ): array {
 				$now = MakeStore::drawn_by( $now, $model, $quality ); // Vẽ lại thì theo cài đặt đang dùng, không theo lúc bắt đầu.
 				if ( $slot ) {
-					unset( $now['made'][ $slot ] );
+					unset( $now['made'][ $slot ], $now['best'][ $slot ], $now['test'][ $slot ] );
+					$now                   = MakeStore::based( $now, $slot, $base );
 					$now['asked'][ $slot ] = $word;
 					$now['again'][ $slot ] = $word;
 				}
@@ -207,7 +209,7 @@ final class MakeActions extends FormHandler {
 				] + $now;
 			}
 		);
-		MakeStore::remove( $old );
+		array_map( [ MakeStore::class, 'remove' ], $old );
 		$this->plugin->scheduler()->run_soon( Scheduler::H_MAKE );
 		$this->back_to( 'success', $slot ? 'AI đang vẽ lại tấm ' . ReadySet::number( $slot ) . '.' : 'AI làm tiếp ở nền.', self::url( $product ) );
 	}

@@ -73,14 +73,15 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.50.1: trang AI dựng bộ ảnh mở được món đã có bài riêng trên Shopee | Đã gộp, [PR #107](https://github.com/tnfsmith/opalina-shopee/pull/107) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Bản 0.50.0 chưa vẽ thử được #1544, #1521, #1530 vì lỗi này. Claude Code sửa | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.51.0: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng ảnh | Đã gộp, [PR #108](https://github.com/tnfsmith/opalina-shopee/pull/108) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website đã chạy, cả sáu phần test đều đạt cùng ngày. Bốn tấm #1544 đã vẽ lại, chờ chủ shop xem. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.51.1: test vẽ ảnh báo mức chất lượng có tác dụng hay không, AI vẽ giữ đúng kiểu ổ đá | Đã gộp, [PR #109](https://github.com/tnfsmith/opalina-shopee/pull/109) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
+| 0.52.0: AI dựng bộ ảnh bằng cách chỉnh ảnh chụp thật, đọc cấu tạo món trước, so từng tấm với ảnh chụp | `feat/0-52-bam-anh-chup` | **Chủ shop cho tự gộp và phát hành ngày 2027-01-01.** Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 
-Bản mới nhất đã phát hành: 0.51.1.
+Bản mới nhất đã phát hành: 0.52.0.
 
 ## 3. Luật không được phá
 
 **Thiết kế Bộ 9 Ảnh:** Trước khi dựng mẫu mới, Claude, Codex và mọi agent đọc [chuẩn T75](docs/trang-tri/CHUAN-BO-9-ANH.md) và [màu đá mục 24](docs/PLAN-TRANG-TRI.md#24-ảnh-tách-nền-làm-lại-bằng-codex-giữ-đúng-màu-đá-2026-12-28). Mỗi sản phẩm tách nền phải có bóng mềm đúng điểm chạm hoặc dáng treo. Không bóng kép, không lơ lửng, không làm bóng giả phần bạc. Giữ logo, màu đá và cấu tạo thật. So ở 390 px và 100% trước khi trình. Duyệt phong cách không phải duyệt đăng.
 
-**Ảnh sản phẩm** (chủ shop yêu cầu ngày 2027-01-01). Ảnh lên website và Shopee phải là Bộ 9 Ảnh đã duyệt, làm theo [quy tắc ảnh sản phẩm](docs/trang-tri/QUY-TAC-ANH-SAN-PHAM.md), dù dùng AI nào. AI chỉ làm ảnh món hàng; logo, chữ, thước, tấm quà và bảo hành do mã dựng. Chạy `docs/trang-tri/kiem-bo.py` trước khi trình. Không nới số đo, không tắt **Chỉ nhận ảnh theo chuẩn** khi chủ shop chưa đồng ý. Đổi AI thì làm thử một món đã duyệt và trình trước.
+**Ảnh sản phẩm** (chủ shop yêu cầu ngày 2027-01-01). Ảnh lên website và Shopee phải là Bộ 9 Ảnh đã duyệt, làm theo [quy tắc ảnh sản phẩm](docs/trang-tri/QUY-TAC-ANH-SAN-PHAM.md), dù dùng AI nào. AI chỉ làm ảnh món hàng, bằng cách **chỉnh ảnh chụp thật, không vẽ món mới** (góc nào chưa chụp mới vẽ thêm); logo, chữ, thước, tấm quà và bảo hành do mã dựng. Chạy `docs/trang-tri/kiem-bo.py` trước khi trình. Không nới số đo, không tắt **Chỉ nhận ảnh theo chuẩn** khi chủ shop chưa đồng ý. Đổi AI thì làm thử một món đã duyệt và trình trước.
 
 **Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
 

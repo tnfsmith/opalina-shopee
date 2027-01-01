@@ -156,8 +156,11 @@ final class MakeStore {
 
 	/** The set is finished or given up. */
 	public static function drop( int $product ): void {
-		foreach ( self::of( $product )['made'] ?? [] as $made ) {
-			self::remove( (string) ( $made['file'] ?? '' ) );
+		$job = self::of( $product );
+		foreach ( [ 'made', 'best', 'test' ] as $part ) {
+			foreach ( $job[ $part ] ?? [] as $made ) {
+				self::remove( (string) ( $made['file'] ?? '' ) );
+			}
 		}
 		delete_post_meta( $product, self::META );
 	}
@@ -230,6 +233,22 @@ final class MakeStore {
 		}
 		sort( $out );
 		return $out;
+	}
+
+	/**
+	 * The owner says what this picture is made from.
+	 *
+	 * @param array<string,mixed> $job  of().
+	 * @param string              $base A photo, 'new' = another side than any photo, '' = as the AI chose.
+	 * @return array<string,mixed>
+	 */
+	public static function based( array $job, int $slot, string $base ): array {
+		if ( 'new' === $base ) {
+			unset( $job['piece']['base'][ $slot ] );
+		} elseif ( in_array( (int) $base, $job['photos'], true ) && ( $job['piece']['base'][ $slot ][0] ?? 0 ) !== (int) $base ) {
+			$job['piece']['base'][ $slot ] = [ (int) $base, $job['piece']['box'][ (int) $base ] ?? [ 0.0, 0.0, 1.0, 1.0 ] ];
+		}
+		return $job;
 	}
 
 	/**
