@@ -331,6 +331,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2027-01-01 | Ảnh đưa lên hai sàn phải theo đúng chuẩn Bộ 9 Ảnh hiện tại, không lệch khi đổi AI. Đặt quy tắc rõ ràng cho mọi nguồn, kể cả bot Telegram và content.opalina.vn | Chủ shop |
 | 2027-01-01 | Đồng ý gộp PR #102, phát hành 0.49.0. Website cập nhật xong thì gộp PR #84 ở repo bot và đưa bản bot mới lên n8n | Chủ shop |
 | 2027-01-01 | Đồng ý gộp PR #103. Muốn plugin dùng AI đang nối để dựng bộ ảnh cho sản phẩm mới, cùng một chuẩn. Skill Hermes đã cập nhật bản mới nhất | Chủ shop |
+| 2027-01-01 | Đồng ý gộp PR #104, phát hành 0.50.0. Sửa bot để bài Facebook soạn từ Telegram dùng Bộ 9 Ảnh đã duyệt khi sản phẩm đã có | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 

@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.50.0] – chờ phát hành
+## [0.50.0] – beta
 
 AI đang nối với plugin dựng Bộ 9 Ảnh cho sản phẩm mới, theo đúng khuôn các bộ đã duyệt.
 
