@@ -47,7 +47,7 @@ final class Opl_Smoke_Painter {
 		}
 		if ( false !== strpos( $body, '\"faults\"' ) ) {
 			$wrong = (string) array_shift( $this->wrong );
-			return '' === $wrong ? '{"faults":[]}' : (string) wp_json_encode( [ 'faults' => [ [ 'kind' => 'count', 'said' => $wrong, 'fix' => 'Exactly four prongs.' ] ] ] );
+			return '' === $wrong ? '{"faults":[]}' : (string) wp_json_encode( [ 'faults' => [ [ 'kind' => 0 === strpos( $wrong, 'Quay' ) ? 'turned' : 'count', 'said' => $wrong, 'fix' => 'Exactly four prongs.' ] ] ] );
 		}
 		return '{"khac":["Ảnh dựng thiếu một chấu"],"da":[55,42,82,69]}';
 	}
@@ -230,6 +230,12 @@ opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '3', 'word'
 opl_smoke_paint();
 $job = MakeStore::of( $new );
 opl_smoke_is( [ 2, $shots[1], true, [] ], [ count( $painter->asked ) - $count, $job['made'][3]['base'], false !== strpos( end( $painter->asked )['prompt'], 'CORRECT ONLY THIS: Exactly four prongs.' ), $job['made'][3]['warn'] ], 'Khác hàng thật thì sửa đúng chỗ đó trên tấm vừa vẽ; chọn được ảnh để chỉnh' );
+$painter->wrong = [ 'Quay ngược', '' ];
+opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '3', 'word' => '', 'base' => (string) $shots[1] ] );
+opl_smoke_paint();
+$said = end( $painter->asked )['prompt'];
+opl_smoke_is( [ 4, false, true ], [ count( $painter->asked ) - $count, false !== strpos( $said, 'CORRECT ONLY THIS' ), false !== strpos( $said, 'this was wrong before: Exactly four prongs.' ) ], 'Quay sai hướng thì chỉnh lại từ ảnh chụp, có nói rõ lỗi' );
+$count          = count( $painter->asked ) - 2;
 $painter->wrong = array_fill( 0, MakePlan::TRIES, 'Viên trái có năm chấu' );
 opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '3', 'word' => '', 'base' => 'new' ] );
 opl_smoke_paint();

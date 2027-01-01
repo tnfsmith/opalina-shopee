@@ -250,7 +250,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T91 | Bản 0.51.1: test vẽ ảnh báo mức chất lượng có tác dụng hay không, lời dặn giữ đúng kiểu ổ đá. Tệp: `src/Ai/ImageCheck.php`, `src/Admin/Pages/AiPage.php`, `src/Admin/Pages/DecorMake.php`, `src/Catalog/Decor/MakePlan.php`, `tests/Unit/`, tài liệu | Claude Code, 2027-01-01 | Đã phát hành 2027-01-01, PR #109 | Mục 29 |
 | T92 | Bản 0.52.0: AI dựng bộ ảnh bằng cách chỉnh ảnh chụp thật, đọc cấu tạo trước, so từng tấm với ảnh chụp; rồi vẽ lại #1544. Tệp: `src/Ai/PieceReader.php`, `src/Ai/SetMaker.php`, `src/Ai/AiClient.php`, `src/Catalog/Decor/Make*.php`, `src/Catalog/Decor/CutStore.php`, `src/Admin/MakeActions.php`, `src/Admin/Pages/DecorMake.php`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Đã phát hành 2027-01-01, PR #110, website đã chạy | Mục 29 |
 | T93 | Bản 0.53.0: sửa đúng chỗ sai trên tấm đã vẽ, đầu chấu nhỏ hơn, không chữ khắc giả; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-01 | Đã phát hành, PR #111, website đã chạy | Mục 29 |
-| T94 | Bản 0.53.1: chỉ tự sửa lỗi cấu tạo, món chiếm đủ khung, tấm 07 một chiếc; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-02 | Chủ shop cho tự phát hành | Mục 29 |
+| T94 | Bản 0.53.1: chỉ tự sửa lỗi cấu tạo, món chiếm đủ khung, tấm 07 một chiếc; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-02 | Đã phát hành, PR #112, website đã chạy | Mục 29 |
+| T95 | Bản 0.53.2: tấm 04 không xén mép bạc, bông tai giữ hướng từng chiếc. Tệp như T92, thêm `assets/make.js` | Claude Code, 2027-01-02 | Chủ shop cho tự phát hành | Mục 29 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -1107,10 +1108,12 @@ Tấm 03 vẫn là ảnh Flare chủ shop đã nhận. Chưa cho phép model nà
 
 | Thấy gì | Vì sao | Cách sửa |
 |---|---|---|
-| Tấm đẹp bị sửa nhiều lần | AI chê trụ "ngắn" do góc nhìn, hai chiếc "giống nhau quá" | Lỗi chia loại. Chỉ sáu loại ở `PieceReader::GRAVE` mới sửa, còn lại chỉ ghi |
+| Tấm đẹp bị sửa nhiều lần | AI chê trụ "ngắn" do góc nhìn, hai chiếc "giống nhau quá" | Lỗi chia loại. Chỉ các loại ở `PieceReader::GRAVE` mới sửa, còn lại chỉ ghi |
 | Chốt có dấu khắc méo | Ảnh chụp có dấu dập, AI chép theo | Dấu khắc là lỗi phải sửa |
 | Tấm 06 món nhỏ, chừng 45 % khung | Lấy cỡ theo khuôn dẹt của #1525 | Cạnh dài ít nhất 76 % khung, `MakePhoto::FULL` |
 | Tấm 07 vẽ cả đôi, trùng góc 05 | Phần ảnh cắt vuông dính chiếc bên cạnh | Cắt sát một chiếc, `CutStore::tight()`; AI so ảnh coi hai chiếc là lỗi |
+
+**Vẽ lại bằng 0.53.1, ngày 2027-01-02**, từ đầu, đủ năm tấm trong chừng mười phút. Tấm 03, 05, 06, 07 đạt khi nhìn: bốn chấu nhỏ, ổ hở đúng dáng, mỗi chiếc một trụ, không dấu khắc, món đủ lớn. Hai chỗ 0.53.2 sửa: tấm 01 quay chiếc trái song song với chiếc phải, khác ảnh chụp; tấm 04 xén mờ mép chốt vì mép bạc sáng nằm ngoài khung đo.
 
 **Giới hạn đã biết**
 

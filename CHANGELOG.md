@@ -2,6 +2,14 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.53.2] – beta
+
+### Fixed
+
+- Tấm 04 · Thông số không còn xén mờ mép bạc sáng của món hàng.
+- Bông tai: mỗi chiếc giữ đúng hướng như ảnh chụp. Quay sai hướng thì AI chỉnh lại từ ảnh chụp, không sửa chắp vá.
+- Thanh bạc chỉ mảnh hoặc dày hơn chút ít thì ghi lại, không tự sửa tấm đã đẹp.
+
 ## [0.53.1] – beta
 
 AI dựng bộ ảnh chấm lỗi công bằng hơn, món đủ lớn trong khung, tấm nhìn gần chỉ có một chiếc.
