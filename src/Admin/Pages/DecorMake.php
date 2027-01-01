@@ -284,9 +284,9 @@ final class DecorMake {
 			echo '<input type="hidden" name="product" value="' . (int) $id . '"><input type="hidden" name="slot" value="' . (int) $slot . '"><input type="text" name="word" maxlength="300" placeholder="Sai chỗ nào? Ví dụ: chấu to quá" aria-label="Sai chỗ nào"> ';
 			if ( ! $job['same'] ) {
 				$base = (int) ( $job['piece']['base'][ $slot ][0] ?? 0 );
-				echo '<select name="base" aria-label="Dựng từ ảnh nào">';
+				echo '<select name="base" aria-label="Cách vẽ lại"><option value="edit">Sửa đúng chỗ ghi ở trên, giữ nguyên phần khác</option>';
 				foreach ( $job['photos'] as $photo ) {
-					echo '<option value="' . (int) $photo . '"' . selected( $photo, $base, false ) . '>Chỉnh từ ảnh chụp #' . (int) $photo . '</option>';
+					echo '<option value="' . (int) $photo . '"' . selected( $photo, $base, false ) . '>Làm lại từ ảnh chụp #' . (int) $photo . '</option>';
 				}
 				echo '<option value="new"' . selected( 0, $base, false ) . '>Vẽ góc mới theo khuôn</option></select> ';
 			}

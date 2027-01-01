@@ -269,12 +269,15 @@ final class SetMaker {
 	 * @throws SyncException When the AI does not answer, or cannot do it.
 	 */
 	private function draw( int $id, array $job, int $slot ): void {
+		$old    = $job['best'][ $slot ] ?? [];
+		$again  = (string) ( $job['again'][ $slot ] ?? '' );
+		$fix    = empty( $old['fix'] ) ? '' : trim( $old['fix'] . ' ' . $again );
 		$stone  = MakePlan::STONES[ $job['code'] ] ?? null;
 		$frame  = MakePhoto::frame( ReadySet::picture( $job['like'], $slot ), $slot );
 		$colour = $stone && isset( ReadySet::all()[ $stone['sample'][0] ][3] ) ? MakePhoto::stone( ReadySet::picture( $stone['sample'][0], 3 ), array_slice( $stone['sample'], 1 ) ) : '';
 		$base   = $job['same'] ? null : ( $job['piece']['base'][ $slot ] ?? null );
 		$first  = $job['same'] || $base ? 0 : self::shown( $job, $slot );
-		$sheets = $job['same'] ? [] : self::photos( $job, $slot, self::PHOTO_SIDE );
+		$sheets = $job['same'] ? [] : self::photos( $job, $slot, self::PHOTO_SIDE, '' !== $fix ? 2 : MakePlan::SENT );
 		$sent   = [
 			'photos' => count( $sheets ),
 			'base'   => null !== $base,
@@ -282,19 +285,26 @@ final class SetMaker {
 			'frame'  => true,
 			'colour' => '' !== $colour,
 		];
-		if ( $first ) {
-			$sheets[] = MakePhoto::frame( MakeStore::get( $job['made'][ $first ]['file'] ), $first );
-		}
-		$sheets[] = $frame;
-		if ( '' !== $colour ) {
-			$sheets[] = $colour;
+		$asked  = [ 'facts' => $job['piece']['facts'] ?? [] ] + $job;
+		if ( '' !== $fix ) {
+			$words = MakePlan::correction( $asked, count( $sheets ), $fix );
+			array_unshift( $sheets, MakePhoto::frame( MakeStore::get( (string) $old['file'] ), $slot ) );
+		} else {
+			$words = MakePlan::words( $asked, $slot, $sent, $again );
+			if ( $first ) {
+				$sheets[] = MakePhoto::frame( MakeStore::get( $job['made'][ $first ]['file'] ), $first );
+			}
+			$sheets[] = $frame;
+			if ( '' !== $colour ) {
+				$sheets[] = $colour;
+			}
 		}
 		$client  = $this->ai->client();
 		$quality = AiConfig::quality( $job['quality'] ?? '' );
-		$bytes   = $client->draw( MakePlan::words( [ 'facts' => $job['piece']['facts'] ?? [] ] + $job, $slot, $sent, (string) ( $job['again'][ $slot ] ?? '' ) ), $sheets, $job['model'], $quality );
+		$bytes   = $client->draw( $words, $sheets, $job['model'], $quality );
 		$drawn   = $client->drawn();
 		unset( $sheets );
-		$this->logger->info( 'catalog', 'AI vẽ #' . $id . ', tấm ' . ReadySet::number( $slot ) . ( $base ? ' từ ảnh chụp #' . $base[0] : ' góc mới' ) . ': ' . $job['model'] . ', chất lượng ' . $quality . ', ' . implode( '×', $drawn['side'] ) . ' px, ' . round( $drawn['seconds'] ) . ' giây.' );
+		$this->logger->info( 'catalog', 'AI vẽ #' . $id . ', tấm ' . ReadySet::number( $slot ) . ( '' !== $fix ? ' sửa một chỗ' : ( $base ? ' từ ảnh chụp #' . $base[0] : ' góc mới' ) ) . ': ' . $job['model'] . ', chất lượng ' . $quality . ', ' . implode( '×', $drawn['side'] ) . ' px, ' . round( $drawn['seconds'] ) . ' giây.' );
 		$tries = (int) ( $job['tries'][ $slot ] ?? 0 ) + 1;
 		try {
 			$made = MakePhoto::finish( $bytes, $frame, $slot, $stone, in_array( $job['code'], [ 'PRL', 'PRG', MakePlan::PLAIN ], true ), $job['same'] );
@@ -307,7 +317,7 @@ final class SetMaker {
 		$made['model']   = $job['model'];
 		$made['quality'] = $quality;
 		$made['side']    = min( $drawn['side'] );
-		$made['base']    = $base ? $base[0] : 0;
+		$made['base']    = (int) ( '' !== $fix ? $old['base'] ?? 0 : $base[0] ?? 0 );
 		unset( $made['png'] );
 		if ( ! $job['same'] ) {
 			$kept = MakeStore::change(
@@ -354,7 +364,8 @@ final class SetMaker {
 
 	/**
 	 * A second pair of eyes holds the picture against the photos. What would mislead a customer is drawn again, with the reason.
-	 * After the last try the best one stays, and the owner reads what is still wrong with it.
+	 * The next try corrects the best picture so far in that one place. After the last try the best one stays, and the owner
+	 * reads what is still wrong with it.
 	 *
 	 * @param array<string,mixed> $job MakeStore::of().
 	 * @throws SyncException When the AI does not answer.
@@ -368,10 +379,18 @@ final class SetMaker {
 			'slot'  => $slot,
 		] + $job;
 		$faults   = ( new PieceReader( $this->ai->client( 'medium' ) ) )->judge( $sheets, $asked, (int) $made['base'] > 0 );
-		$bad      = array_values( array_filter( array_column( $faults, 'bad' ) ) );
+		$bad      = array_values(
+			array_filter(
+				$faults,
+				static function ( array $fault ): bool {
+					return $fault['bad'];
+				}
+			)
+		);
 
 		$made['warn'] = array_merge( $made['warn'], array_column( $faults, 'said' ) );
 		$made['bad']  = count( $bad );
+		$made['fix']  = implode( ' ', array_column( $bad, 'fix' ) );
 		$tries        = (int) ( $job['tries'][ $slot ] ?? 1 );
 		$best         = $job['best'][ $slot ] ?? null;
 		if ( $best && $best['bad'] <= $made['bad'] && $made['bad'] > 0 ) {
@@ -384,15 +403,7 @@ final class SetMaker {
 			$this->keep( $id, $job, $slot, $best );
 			return;
 		}
-		$worst = array_values(
-			array_filter(
-				$faults,
-				static function ( array $fault ): bool {
-					return $fault['bad'];
-				}
-			)
-		);
-		$kept  = MakeStore::change(
+		$kept = MakeStore::change(
 			$id,
 			$job['stamp'],
 			static function ( array $now ) use ( $slot, $best ): array {
@@ -405,7 +416,7 @@ final class SetMaker {
 			MakeStore::remove( (string) $best['file'] );
 			return;
 		}
-		$this->again( $id, $job, $slot, $tries, rtrim( $worst[0]['said'], '.' ), implode( ' ', array_column( $worst, 'fix' ) ) );
+		$this->again( $id, $job, $slot, $tries, rtrim( $bad[0]['said'], '.' ), '' ); // Lời sửa đi theo tấm khá nhất.
 	}
 
 	/**

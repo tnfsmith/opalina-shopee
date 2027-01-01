@@ -22,7 +22,11 @@ Viết cho mọi người và mọi AI làm ảnh cho Opalina: Claude, Codex, Ge
 2. Gửi ảnh gốc **cắt sát món hàng** từ tệp gốc, cạnh từ 1.400 px. Không gửi cả khung cảnh thu nhỏ.
 3. **Ghi cấu tạo ra chữ trước khi vẽ:** số chấu, cỡ chấu, ổ đá hở hay kín, chốt, móc, đá tấm. Số đếm trên hàng thật luôn thắng điều AI đoán.
 4. Góc chưa chụp mới vẽ thêm, làm sau cùng, theo ảnh chụp và tấm đã chỉnh.
-5. Một AI khác so từng tấm với ảnh chụp. Sai cấu tạo thì vẽ lại, không trình.
+5. Một AI khác so từng tấm với ảnh chụp. Sai cấu tạo thì chưa trình.
+6. **Sai một chỗ thì sửa đúng chỗ đó trên tấm vừa vẽ**, nói rõ chiếc trái hay phải, bỏ gì, giữ gì. Đừng vẽ lại cả tấm: #1544 vẽ lại ba lần vẫn thừa đúng một trụ.
+7. **Đầu chấu** chừng nửa bề rộng trên ảnh chụp: chấm bạc tròn, nhỏ, sát mép đá. Số chấu và vị trí giữ nguyên.
+8. **Không vẽ chữ, số, dấu khắc trên bạc.** Ảnh chụp có dấu thì để trơn, vì AI luôn vẽ ra chữ giả.
+9. Phần không thể thấy từ góc đó thì không được hiện. Nụ nhìn chính diện không thấy trụ.
 
 **Chụp đủ bốn góc** thì gần như không phải vẽ thêm: nghiêng, mặt bên thấy ổ đá, chính diện, cận cảnh một chiếc. Nét, sáng, thấy trọn món, không để bóng gương.
 
