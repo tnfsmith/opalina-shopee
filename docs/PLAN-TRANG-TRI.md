@@ -326,6 +326,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-31 | Duyệt 78 ảnh phân loại T87 và đồng ý làm bản 0.48.0. Plugin được đổi ảnh của phân loại đang bán, sau khi xem trước và bấm nút. Phát hành thì hỏi lại | Chủ shop |
 | 2026-12-31 | Đồng ý gộp PR #99 và phát hành 0.48.0 | Chủ shop |
 | 2026-12-31 | Đổi ảnh phân loại trên website và Shopee bằng 78 ảnh đã duyệt | Chủ shop |
+| 2027-01-01 | Đồng ý gộp PR #100 và phát hành 0.48.1 | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 

@@ -65,9 +65,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | T86 · Đổi ảnh mặt dây, dây chuyền, lắc tay trên hai sàn | Đã gộp, [PR #97](https://github.com/tnfsmith/opalina-shopee/pull/97) | **Chủ shop đồng ý, đã đổi ngày 2026-12-31**: 25 sản phẩm website và 15 bài Shopee, trong đó [năm bộ riêng](docs/trang-tri/t86/README.md#năm-bài-shopee-bán-nhiều-loại-đá) cho bài bán nhiều loại đá. Kho R2 đủ 51 bộ, 464 ảnh. Đã đọc lại hai sàn. Ảnh nhỏ từng phân loại chưa đổi. Không đổi mã plugin | [Kết quả và cách quay lại](docs/trang-tri/t86/README.md) |
 | T87 · Rà soát hai sàn, ảnh nhỏ cho từng phân loại | Đã gộp cùng [PR #99](https://github.com/tnfsmith/opalina-shopee/pull/99) | Ngày 2026-12-31 đã rà soát: đủ ảnh trên website và 31 trên 32 bài Shopee, R2 không thiếu tệp. **Chủ shop duyệt 78 ảnh phân loại cùng ngày.** Đã đổi trên hai sàn ở T88 | [Kết quả rà soát và ảnh mới](docs/trang-tri/t87/README.md) |
 | T88 · 0.48.0: đổi ảnh từng phân loại trên hai sàn, cất trên R2 | Đã gộp, [PR #99](https://github.com/tnfsmith/opalina-shopee/pull/99) | **Chủ shop đồng ý phát hành ngày 2026-12-31.** Website đã chạy 0.48.0. 78 ảnh đã lên R2. **Đã đổi 78 biến thể website và 147 phân loại của 31 bài Shopee trong đêm 31/12**, đã đọc lại hai sàn. Bài 45763616738 chờ Shopee duyệt. [Kết quả và cách quay lại](docs/trang-tri/t87/README.md#5-kết-quả-đổi-trên-hai-sàn) | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 27 |
-| 0.48.1: ô tải ảnh ở trang Ảnh phân loại nhận tệp, tên phân loại thừa dấu cách vẫn nhận ảnh | [PR #100](https://github.com/tnfsmith/opalina-shopee/pull/100) | Đã viết xong ngày 2027-01-01, **chờ chủ shop đồng ý phát hành** | [`CHANGELOG.md`](CHANGELOG.md) |
+| 0.48.1: ô tải ảnh ở trang Ảnh phân loại nhận tệp, tên phân loại thừa dấu cách vẫn nhận ảnh | Đã gộp, [PR #100](https://github.com/tnfsmith/opalina-shopee/pull/100) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website chờ cập nhật lên bản này | [`CHANGELOG.md`](CHANGELOG.md) |
 
-Bản mới nhất đã phát hành: 0.48.0.
+Bản mới nhất đã phát hành: 0.48.1.
 
 ## 3. Luật không được phá
 
