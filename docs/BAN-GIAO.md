@@ -10,7 +10,7 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 
 | Phần | Trạng thái |
 |---|---|
-| Plugin | 0.50.0 đã phát hành ngày 2027-01-01 (PR #104). Chủ shop đã cập nhật website tối cùng ngày. Đã đối chiếu ba tệp giao diện trên website với bản phát hành: khớp. Trang quản trị ghi v0.50.0. 0.50.1 (PR #107) phát hành và chạy cùng ngày, sửa lỗi không vẽ thử được món đã có bài Shopee. 0.51.0 chủ shop đồng ý phát hành cùng ngày: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng |
+| Plugin | 0.50.0 đã phát hành ngày 2027-01-01 (PR #104). Chủ shop đã cập nhật website tối cùng ngày. Đã đối chiếu ba tệp giao diện trên website với bản phát hành: khớp. Trang quản trị ghi v0.50.0. 0.50.1 (PR #107) phát hành và chạy cùng ngày, sửa lỗi không vẽ thử được món đã có bài Shopee. 0.51.0 (PR #108) phát hành cùng ngày, website đã chạy, đã kiểm: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng |
 | Nhánh `main` | Không còn PR mã nào mở. Issue còn mở: #10 (báo cáo kế toán), chờ chủ shop cho đóng |
 | Ảnh website | 43 trên 43 sản phẩm đang dùng Bộ 9 Ảnh đã duyệt và được khóa (kiểm ngày 2027-01-01) |
 | Ảnh Shopee | 31 trên 32 bài đã có Bộ 9 Ảnh và ảnh từng phân loại. Còn bài 45763616738, Shopee đang duyệt |
@@ -20,7 +20,7 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 | Đồng bộ tồn liên tục | Đang **tắt**. Tồn đã san bằng một lần ngày 2026-12-27 |
 | Bot Telegram, content.opalina.vn | Ở repo riêng, có tài liệu bàn giao riêng. Bài Facebook dùng Bộ 9 Ảnh từ 17:20 ngày 2027-01-01 |
 
-Không có mã viết dở. Mọi việc còn lại nằm ở mục 2.
+0.51.1 chủ shop đồng ý phát hành ngày 2027-01-01. Mọi việc còn lại nằm ở mục 2.
 
 ## 2. Việc còn lại
 
@@ -29,7 +29,7 @@ Không có mã viết dở. Mọi việc còn lại nằm ở mục 2.
 Trang: **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Mỗi tấm tốn một lượt vẽ.
 
 1. Lần đầu (Flare, 2027-01-01) không đạt: tấm 01, 05, 06, 07 có ba hạt bạc thừa trên viên đá. Chủ shop đã nhận cỡ chấu của tấm 03 và cho vẽ lại bốn tấm kia bằng model mới.
-2. Xem bốn tấm mới cạnh bộ T75: đếm chấu, không hạt thừa, màu Citrine đúng chuẩn. Đưa chủ shop xem.
+2. Bốn tấm đã vẽ lại hai lượt bằng Sunburst. Lượt hai hết hạt thừa, ổ đá hở đúng kiểu. Chờ chủ shop xem. Mức chất lượng chưa có tác dụng với tài khoản ChatGPT.
 3. Tấm 03 do Flare vẽ. Muốn bấm **Đạt** cho model mới thì tấm 03 cũng phải do model mới vẽ. **Chỉ chủ shop quyết định đạt hay không.**
 4. Kết quả từng lần và cách 9Router gọi model ảnh: [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 29.
 
@@ -105,7 +105,8 @@ Mỗi lần đổi ảnh trên hai sàn đều có README ghi kết quả, mã �
 
 Luật đầy đủ ở [`AGENTS.md`](../AGENTS.md) mục 3. Tóm tắt:
 
-- **Hỏi từng lần:** gộp PR, phát hành, ghi bất cứ gì lên Shopee hoặc website (ảnh, tên, mô tả, tồn, phân loại), xóa bất cứ gì, gọi AI vẽ tốn lượt.
+- **Claude Code được tự gộp PR và phát hành plugin** khi CI xanh (chủ shop cho phép ngày 2027-01-01).
+- **Hỏi từng lần:** ghi bất cứ gì lên Shopee hoặc website (ảnh, tên, mô tả, tồn, phân loại), xóa bất cứ gì, gọi AI vẽ tốn lượt.
 - **Duyệt hình chưa phải duyệt đăng.** Đồng ý đăng món này không phải đồng ý đăng món khác.
 - **Không làm, kể cả khi tiện:** sửa giá đang bán, sửa đơn hàng, xóa sản phẩm, dừng hay xóa chiến dịch, xóa tệp trong R2, mở kho R2 ra công khai.
 - **Không đưa vào AI, web hay tài liệu:** đơn hàng, tên người mua, khóa, token.

@@ -187,7 +187,7 @@ final class DecorMake {
 			echo '<option value="' . esc_attr( $key ) . '"' . selected( $key, $code, false ) . '>' . esc_html( $stone['name'] ) . '</option>';
 		}
 		echo '<option value="' . esc_attr( MakePlan::OTHER ) . '"' . selected( MakePlan::OTHER, $code, false ) . '>Loại khác</option><option value="' . esc_attr( MakePlan::PLAIN ) . '"' . selected( MakePlan::PLAIN, $code, false ) . '>Không có đá</option></select> <input type="text" class="regular-text" name="stone" maxlength="150" placeholder="Loại khác thì tả màu: hồng nhạt, trong suốt"><p class="description">Màu đá theo ảnh chuẩn của shop, không theo ảnh chụp.</p></td></tr>';
-		echo '<tr><th scope="row"><label for="opl-make-build">Đếm trên hàng thật</label></th><td><input type="text" class="large-text" id="opl-make-build" name="build" maxlength="300" placeholder="Ví dụ: 6 chấu giữ đá chủ, 12 viên đá tấm, chốt cánh bướm"><p class="description">Nên điền. AI hay vẽ sai số chấu khi ảnh chụp không rõ.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="opl-make-build">Đếm trên hàng thật</label></th><td><input type="text" class="large-text" id="opl-make-build" name="build" maxlength="300" placeholder="Ví dụ: 6 chấu giữ đá chủ, ổ đá hở hình chữ V, 12 viên đá tấm, chốt cánh bướm"><p class="description">Nên điền. AI hay vẽ sai số chấu và kiểu ổ đá (hở hay vành kín) khi ảnh chụp không rõ.</p></td></tr>';
 		echo '<tr><th scope="row">Ảnh chụp gửi AI</th><td><div class="opl-make__photos">';
 		$good = array_slice( SetMaker::usable( $row['photos'] ), 0, MakePlan::PHOTOS );
 		foreach ( $row['photos'] as $photo ) {

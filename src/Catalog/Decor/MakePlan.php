@@ -327,6 +327,8 @@ final class MakePlan {
 		}
 		$lines[] = 'Make a new catalogue picture of the piece in the photographs, taken the way picture ' . $frame . ' was taken: same camera angle (' . ( self::ANGLES[ $job['type'] ][ $slot ] ?? 'as in that picture' ) . '), same size in the frame, same light, same bright silver, same kind of soft shadow. Take nothing of the design of picture ' . $frame . '.';
 		$lines[] = 'GEOMETRY IS SACRED: keep the shape and proportions of the photographed piece, the number of stones, the number and position of its prongs, and every link, ring and bail. Prongs are small, slim and round, never thicker than in the photographs. Do not add, remove or redesign any part. Parts that no photograph shows are plain and simple, as the visible construction demands.';
+		// Vẽ thử #1544 ngày 2027-01-01: ổ hở hình chữ V bị vẽ thành vành bạc kín.
+		$lines[] = 'THE SETTING UNDER THE STONE: look for it in every photograph, above all the side views. An open basket, prongs rising from one point with gaps between them, stays open and the side of the stone shows through the gaps. A closed rim or cup stays closed. Never turn one into the other.';
 		if ( '' !== $job['build'] ) {
 			$lines[] = 'COUNTED ON THE REAL PIECE by the shop, in Vietnamese, this must be right: ' . $job['build'];
 		}

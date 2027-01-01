@@ -890,7 +890,7 @@ Trang **Shopee Sync → Cấu hình AI**. Không có AI thì mọi thứ ở m�
 | Tra cứu thị trường | Công cụ tìm kiếm của 9Router | Vài giây, nhiều nhất 1 credit |
 | | Khóa Tavily | Vài giây, không tốn credit |
 
-**Model vẽ ảnh và chất lượng (từ 0.51.0).** Nên dùng `cx/gpt-image-2.6-sunburst`, chất lượng **Cao**. Vừa và Cao được 9Router gọi thẳng cổng ảnh. Rất cao và Tối đa phải đi vòng qua một model viết, chậm hơn, có thể bị từ chối: test trước khi chọn. Đổi model hoặc chất lượng thì vẽ thử một món đã duyệt rồi mới dựng sản phẩm mới.
+**Model vẽ ảnh và chất lượng (từ 0.51.0).** Nên dùng `cx/gpt-image-2.6-sunburst`, chất lượng **Cao**. Model tên `cx/` nối bằng tài khoản ChatGPT nên OpenAI tự chọn mức, chưa theo ô này. Nút **Test** có dòng **Mức chất lượng** cho biết mức đã chọn có tác dụng hay không. Đổi model hoặc chất lượng thì vẽ thử một món đã duyệt rồi mới dựng sản phẩm mới.
 
 **Test model viết bài** thử đúng các giá trị đang điền trên trang, chưa cần lưu: kết nối, model nào thật sự trả lời (combo của 9Router có thể chuyển sang model khác), context, mức suy luận có được cổng nhận không, và độ dài có đủ cho một bài sản phẩm không. Khóa đã lưu chỉ được gửi tới máy chủ đã lưu; đổi địa chỉ thì phải dán khóa mới.
 

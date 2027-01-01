@@ -197,8 +197,15 @@ final class SetMakerTest extends TestCase {
 		}
 		$this->assertDoesNotMatchRegularExpression( '/\b(?:red|green|blue|purple|violet)\b/i', ImageCheck::WORDS, 'Lời dặn không được lộ màu.' );
 		$drawn = [ 'side' => [ 1254, 1254 ], 'seconds' => 90.0, 'sent' => 0, 'received' => 0 ];
-		$this->assertSame( [ 'ok', 'ok', 'ok' ], array_column( ImageCheck::rows( AiConfig::IMAGE_MODEL, 'high', $drawn, true, 'tím' ), 'tone' ) );
-		$this->assertSame( [ 'ok', 'bad', 'warn' ], array_column( ImageCheck::rows( AiConfig::IMAGE_MODEL, 'high', [ 'side' => [ 800, 800 ] ] + $drawn, false, 'tím' ), 'tone' ) );
+		$this->assertSame( [ 'ok', 'ok', 'ok', 'ok' ], array_column( ImageCheck::rows( AiConfig::IMAGE_MODEL, 'high', $drawn, true, 'tím' ), 'tone' ) );
+		$this->assertSame( [ 'ok', 'bad', 'warn', 'ok' ], array_column( ImageCheck::rows( AiConfig::IMAGE_MODEL, 'high', [ 'side' => [ 800, 800 ] ] + $drawn, false, 'tím' ), 'tone' ) );
+		// Số đo thật ngày 2027-01-01 qua tài khoản ChatGPT: Vừa và Cao đều 515 token, Tối đa chỉ có token của model chữ.
+		$rows = ImageCheck::rows( AiConfig::IMAGE_MODEL, 'high', [ 'received' => 515 ] + $drawn, true, 'tím' );
+		$this->assertSame( 'warn', $rows[3]['tone'] );
+		$this->assertStringContainsString( 'chưa có tác dụng: ảnh chỉ tốn 515 token', $rows[3]['text'] );
+		$rows = ImageCheck::rows( AiConfig::IMAGE_MODEL, 'max', [ 'received' => 156 ] + $drawn, true, 'tím' );
+		$this->assertStringContainsString( 'không đo được', $rows[3]['text'] );
+		$this->assertStringNotContainsString( '156', $rows[3]['text'] );
 	}
 
 	public function test_an_approved_picture_passes_again(): void {
