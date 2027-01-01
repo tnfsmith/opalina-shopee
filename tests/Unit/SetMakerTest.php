@@ -136,6 +136,30 @@ final class SetMakerTest extends TestCase {
 		}
 	}
 
+	public function test_the_closer_look_shows_one_of_a_pair(): void {
+		$this->assertSame( [ 352, 1056, 896, 2688 ], CutStore::tight( 4000, 6000, [ 0.1, 0.2, 0.3, 0.6 ] ) );
+		$this->assertSame( [ 0, 0, 4000, 6000 ], CutStore::tight( 4000, 6000, [ 0.0, 0.0, 1.0, 1.0 ] ) );
+		$read = static function ( array $box, bool $pair ): array {
+			return PieceReader::learnt( (string) json_encode( [ 'facts' => [ 'Four prongs.' ], 'photos' => [ [ 'n' => 1, 'box' => [ 10, 20, 90, 60 ] ] ], 'pictures' => [ '7' => [ 'n' => 1, 'box' => $box ] ] ] ), [ 21 ], $pair )['base'];
+		};
+		$this->assertSame( [], $read( [ 12, 20, 88, 60 ], true ), 'Cả đôi thì trùng góc với tấm khác.' );
+		$this->assertArrayHasKey( 7, $read( [ 12, 20, 45, 60 ], true ) );
+		$this->assertArrayHasKey( 7, $read( [ 12, 20, 88, 60 ], false ) );
+		$job = [ 'type' => MakePlan::EARRING, 'build' => '', 'facts' => [ 'Four prongs.' ] ];
+		$this->assertStringContainsString( 'exactly ONE earring', PieceReader::trial( [ 'slot' => 7 ] + $job, 1, true ) );
+		$this->assertStringNotContainsString( 'exactly ONE earring', PieceReader::trial( [ 'slot' => 5 ] + $job, 1, true ) );
+		$this->assertStringNotContainsString( 'exactly ONE earring', PieceReader::trial( [ 'slot' => 7, 'type' => MakePlan::RING ] + $job, 1, true ) );
+	}
+
+	/** Khuôn dẹt của mẫu khác không được làm món cao hơn bị nhỏ đi (#1544 theo khuôn #1525). */
+	public function test_the_piece_fills_the_frame(): void {
+		[ $left, $top, $side ] = MakePhoto::place( [ 0.1, 0.1, 0.9, 0.78 ], [ 0.06, 0.34, 0.94, 0.64 ], 6 );
+		$this->assertEqualsWithDelta( 1520, 0.8 * $side, 1 );
+		$this->assertTrue( $left + 0.1 * $side >= 80 && $top + 0.1 * $side >= 300 && $left + 0.9 * $side <= 1920 && $top + 0.78 * $side <= 1920 );
+		$same = MakePhoto::place( [ 0.2, 0.15, 0.8, 0.85 ], [ 0.2, 0.15, 0.8, 0.85 ], 7 );
+		$this->assertEqualsWithDelta( [ 0, 0, 2000 ], $same, 1, 'Cùng dáng với khuôn thì giữ nguyên cỡ.' );
+	}
+
 	public function test_what_the_ai_reads_from_the_photos(): void {
 		$answer = [
 			'facts'    => [ 'Four prongs.', '', 7 ],
@@ -156,8 +180,8 @@ final class SetMakerTest extends TestCase {
 	}
 
 	public function test_the_second_pair_of_eyes(): void {
-		$faults = PieceReader::judged( '{"faults":[{"bad":true,"said":"Năm chấu.","fix":"Four prongs."},{"bad":"true","said":"Hơi sáng."},{"bad":true},"x"]}' );
-		$this->assertSame( [ [ true, 'Năm chấu.', 'Four prongs.' ], [ false, 'Hơi sáng.', '' ] ], array_map( 'array_values', $faults ) );
+		$faults = PieceReader::judged( '{"faults":[{"kind":"count","said":"Năm chấu.","fix":"Four prongs."},{"kind":"small","said":"Hơi sáng."},{"kind":"extra"},{"kind":["count"],"said":"Hơi sáng."},"x"]}' );
+		$this->assertSame( [ [ true, 'Năm chấu.', 'Four prongs.' ], [ false, 'Hơi sáng.', '' ], [ false, 'Hơi sáng.', '' ] ], array_map( 'array_values', $faults ) );
 		$this->assertSame( [], PieceReader::judged( '{"faults":[]}' ) );
 		$job = [ 'type' => MakePlan::EARRING, 'build' => '4 chấu', 'facts' => [ 'Four prongs.' ], 'slot' => 7 ];
 		$this->assertStringContainsString( 'only one piece of a pair', PieceReader::trial( $job, 2, true ) );

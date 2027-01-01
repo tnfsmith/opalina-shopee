@@ -2,6 +2,20 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.53.1] – beta
+
+AI dựng bộ ảnh chấm lỗi công bằng hơn, món đủ lớn trong khung, tấm nhìn gần chỉ có một chiếc.
+
+### Changed
+
+- **Chỉ tự sửa lỗi cấu tạo:** sai số chấu, đá, trụ; ổ hở thành kín; thừa, thiếu, gãy bộ phận; có chữ hay dấu khắc. Trụ trông ngắn vì góc nhìn, ánh bạc quá đều, hai chiếc quá giống nhau thì chỉ ghi lại. Trước đây các điểm đó làm tấm đã đẹp bị sửa đi sửa lại.
+- Cạnh dài của món chiếm ít nhất 76 % khung như bìa T75, dù khuôn mẫu có dáng khác.
+
+### Fixed
+
+- Tấm 07 của bông tai chỉ có một chiếc, không còn trùng góc với tấm 05.
+- Dấu dập trên chốt bông tai được làm trơn, không thành chữ méo.
+
 ## [0.53.0] – beta
 
 AI dựng bộ ảnh sửa đúng chỗ sai trên tấm đã vẽ, thay vì vẽ lại cả tấm.

@@ -27,6 +27,8 @@ Viết cho mọi người và mọi AI làm ảnh cho Opalina: Claude, Codex, Ge
 7. **Đầu chấu** chừng nửa bề rộng trên ảnh chụp: chấm bạc tròn, nhỏ, sát mép đá. Số chấu và vị trí giữ nguyên.
 8. **Không vẽ chữ, số, dấu khắc trên bạc.** Ảnh chụp có dấu thì để trơn, vì AI luôn vẽ ra chữ giả.
 9. Phần không thể thấy từ góc đó thì không được hiện. Nụ nhìn chính diện không thấy trụ.
+10. **Cạnh dài của món chiếm ít nhất 76 % khung.** Tấm nhìn gần của bông tai chỉ có một chiếc, không lặp lại góc đã có.
+11. **Chỉ sửa lỗi làm khách nhận món khác ảnh:** sai số chấu, đá, trụ; sai kiểu ổ đá; thừa, thiếu, gãy bộ phận; có dấu khắc. Bộ phận trông ngắn vì góc nhìn hay ánh bạc đều không phải lỗi. Sửa nhiều lần làm ảnh mờ dần.
 
 **Chụp đủ bốn góc** thì gần như không phải vẽ thêm: nghiêng, mặt bên thấy ổ đá, chính diện, cận cảnh một chiếc. Nét, sáng, thấy trọn món, không để bóng gương.
 

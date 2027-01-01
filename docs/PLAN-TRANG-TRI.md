@@ -249,7 +249,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T90 | Bản 0.51.0: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng; rồi vẽ lại bốn tấm #1544. Tệp: `src/Ai/`, `src/Admin/Pages/AiPage.php`, `src/Admin/Pages/DecorMake.php`, `src/Admin/CatalogActions.php`, `src/Admin/MakeActions.php`, `src/Catalog/Decor/Make*.php`, `src/Db/Schema.php`, `assets/`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Đã phát hành 2027-01-01, PR #108, website đã chạy, đã kiểm. Bốn tấm #1544 đã vẽ lại hai lượt, chờ chủ shop xem | Mục 29 |
 | T91 | Bản 0.51.1: test vẽ ảnh báo mức chất lượng có tác dụng hay không, lời dặn giữ đúng kiểu ổ đá. Tệp: `src/Ai/ImageCheck.php`, `src/Admin/Pages/AiPage.php`, `src/Admin/Pages/DecorMake.php`, `src/Catalog/Decor/MakePlan.php`, `tests/Unit/`, tài liệu | Claude Code, 2027-01-01 | Đã phát hành 2027-01-01, PR #109 | Mục 29 |
 | T92 | Bản 0.52.0: AI dựng bộ ảnh bằng cách chỉnh ảnh chụp thật, đọc cấu tạo trước, so từng tấm với ảnh chụp; rồi vẽ lại #1544. Tệp: `src/Ai/PieceReader.php`, `src/Ai/SetMaker.php`, `src/Ai/AiClient.php`, `src/Catalog/Decor/Make*.php`, `src/Catalog/Decor/CutStore.php`, `src/Admin/MakeActions.php`, `src/Admin/Pages/DecorMake.php`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Đã phát hành 2027-01-01, PR #110, website đã chạy | Mục 29 |
-| T93 | Bản 0.53.0: sửa đúng chỗ sai trên tấm đã vẽ, đầu chấu nhỏ hơn, không chữ khắc giả; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-01 | Chủ shop cho tự phát hành | Mục 29 |
+| T93 | Bản 0.53.0: sửa đúng chỗ sai trên tấm đã vẽ, đầu chấu nhỏ hơn, không chữ khắc giả; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-01 | Đã phát hành, PR #111, website đã chạy | Mục 29 |
+| T94 | Bản 0.53.1: chỉ tự sửa lỗi cấu tạo, món chiếm đủ khung, tấm 07 một chiếc; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-02 | Chủ shop cho tự phát hành | Mục 29 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -1098,9 +1099,18 @@ Tấm 03 vẫn là ảnh Flare chủ shop đã nhận. Chưa cho phép model nà
 | 5. Đo | Như cũ: nền, màu đá, chỗ đứng | `MakePhoto` |
 | 6. So với ảnh chụp | Lỗi nặng thì sửa đúng chỗ đó trên tấm vừa vẽ (0.53.0), tối đa bốn lần, giữ tấm ít lỗi nhất | `PieceReader::judge()`, `MakePlan::correction()` |
 
-**Image Detail của 9Router** (`auto`, `low`, `high`, `original`) là cỡ ảnh mẫu khi AI **đọc vào**, không phải chất lượng ảnh **vẽ ra**. `original` là không thu nhỏ ảnh mẫu. Mức Vừa và Cao gọi thẳng cổng ảnh, cổng này luôn đọc kỹ ảnh mẫu và không nhận mục đó. Chỉ Rất cao và Tối đa mới nhận, nên plugin gửi `original` ở hai mức này.
+**Image Detail của 9Router** (`auto`, `low`, `high`, `original`) là cỡ ảnh mẫu khi AI **đọc vào**, không phải chất lượng ảnh **vẽ ra**. `original` là không thu nhỏ ảnh mẫu. Mức Vừa và Cao gọi thẳng cổng ảnh, cổng này luôn đọc kỹ ảnh mẫu và không nhận mục đó. Chỉ Rất cao và Tối đa mới nhận, nên plugin gửi `original` ở hai mức này. Đo trên website ngày 2027-01-02: Tối đa, `original`, xin ảnh 2.048 px thì vẫn nhận ảnh 1.254 px trong 32 giây, y như mức Cao. Tài khoản ChatGPT tự chọn mức và cỡ. **Nên để Cao.**
 
 **Vẽ lại #1544 bằng 0.52.0, ngày 2027-01-01, Sunburst, Cao.** AI đọc đúng hàng thật: bốn chấu đầu tròn, ổ hở, tay chấu cong ôm đá, chốt cánh bướm. Tấm 05, 06, 07 đạt khi nhìn: đá có vân thật, bạc thật, ổ đá đúng dáng. Tấm 01 thừa một trụ ở chiếc trái, AI so ảnh tự thấy nhưng vẽ lại ba lần vẫn mắc. Tấm 03 thấy trụ dựng sau viên đá dù nhìn chính diện, chốt có chữ khắc giả. 0.53.0 sửa các lỗi này.
+
+**Vẽ lại bằng 0.53.0, ngày 2027-01-02.** Tấm 01 hết trụ thừa nhờ sửa một chỗ. Còn bốn việc, 0.53.1 sửa:
+
+| Thấy gì | Vì sao | Cách sửa |
+|---|---|---|
+| Tấm đẹp bị sửa nhiều lần | AI chê trụ "ngắn" do góc nhìn, hai chiếc "giống nhau quá" | Lỗi chia loại. Chỉ sáu loại ở `PieceReader::GRAVE` mới sửa, còn lại chỉ ghi |
+| Chốt có dấu khắc méo | Ảnh chụp có dấu dập, AI chép theo | Dấu khắc là lỗi phải sửa |
+| Tấm 06 món nhỏ, chừng 45 % khung | Lấy cỡ theo khuôn dẹt của #1525 | Cạnh dài ít nhất 76 % khung, `MakePhoto::FULL` |
+| Tấm 07 vẽ cả đôi, trùng góc 05 | Phần ảnh cắt vuông dính chiếc bên cạnh | Cắt sát một chiếc, `CutStore::tight()`; AI so ảnh coi hai chiếc là lỗi |
 
 **Giới hạn đã biết**
 
