@@ -76,7 +76,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.52.0: AI dựng bộ ảnh bằng cách chỉnh ảnh chụp thật, đọc cấu tạo món trước, so từng tấm với ảnh chụp | Đã gộp, [PR #110](https://github.com/tnfsmith/opalina-shopee/pull/110) | **Chủ shop cho tự phát hành ngày 2027-01-01.** Website đã chạy. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.53.0: sửa đúng chỗ sai trên tấm đã vẽ, đầu chấu nhỏ như T75, không chữ khắc giả | Đã gộp, [PR #111](https://github.com/tnfsmith/opalina-shopee/pull/111) | **Chủ shop cho tự phát hành ngày 2027-01-01.** Website đã chạy. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.53.1: chỉ tự sửa lỗi cấu tạo, món đủ lớn trong khung, tấm 07 bông tai chỉ một chiếc | Đã gộp, [PR #112](https://github.com/tnfsmith/opalina-shopee/pull/112) | **Chủ shop cho tự phát hành ngày 2027-01-01.** Website đã chạy ngày 2027-01-02, #1544 vẽ lại đủ năm tấm đẹp như ảnh catalogue. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
-| 0.53.2: tấm 04 không xén mép bạc, bông tai giữ đúng hướng từng chiếc | `fix/0-53-2-giu-huong` | **Chủ shop cho tự phát hành ngày 2027-01-01.** Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
+| 0.53.2: tấm 04 không xén mép bạc, bông tai giữ đúng hướng từng chiếc | Đã gộp, [PR #113](https://github.com/tnfsmith/opalina-shopee/pull/113) | **Chủ shop cho tự phát hành ngày 2027-01-01.** Website đã chạy ngày 2027-01-02. Năm tấm #1544 đã xong, chờ chủ shop xem và bấm Đạt. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 
 Bản mới nhất đã phát hành: 0.53.2.
 
