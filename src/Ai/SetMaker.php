@@ -390,7 +390,8 @@ final class SetMaker {
 
 		$made['warn'] = array_merge( $made['warn'], array_column( $faults, 'said' ) );
 		$made['bad']  = count( $bad );
-		$made['fix']  = implode( ' ', array_column( $bad, 'fix' ) );
+		$whole        = (bool) array_filter( array_column( $bad, 'all' ) );
+		$made['fix']  = $whole ? '' : implode( ' ', array_column( $bad, 'fix' ) ); // Quay sai hướng thì chỉnh lại từ ảnh chụp.
 		$tries        = (int) ( $job['tries'][ $slot ] ?? 1 );
 		$best         = $job['best'][ $slot ] ?? null;
 		if ( $best && $best['bad'] <= $made['bad'] && $made['bad'] > 0 ) {
@@ -416,7 +417,7 @@ final class SetMaker {
 			MakeStore::remove( (string) $best['file'] );
 			return;
 		}
-		$this->again( $id, $job, $slot, $tries, rtrim( $bad[0]['said'], '.' ), '' ); // Lời sửa đi theo tấm khá nhất.
+		$this->again( $id, $job, $slot, $tries, rtrim( $bad[0]['said'], '.' ), $whole && '' === $best['fix'] ? implode( ' ', array_column( $bad, 'fix' ) ) : '' ); // Lời sửa đi theo tấm khá nhất.
 	}
 
 	/**

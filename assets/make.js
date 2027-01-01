@@ -358,17 +358,20 @@
 			c.restore();
 			fade( x0, y0, x1 - x0, y1 - y0, [ 60, x1 < W ? 140 : 0, 60, x0 > 0 ? 140 : 0 ] );
 		} else {
+			var room = [ 60, 60, 60, 60 ]; // Mép bạc sáng nằm ngoài khung đo: chừa đủ, không thì bị xén mờ.
 			if ( 'earring' === data.type ) {
 				var cut = gap( from );
 				from[ mid > cut ? 0 : 2 ] = cut;
+				room[ mid > cut ? 0 : 2 ] = 0;
 			}
-			from = [ Math.max( 0, from[0] - 20 ), Math.max( 0, from[1] - 30 ), Math.min( W, from[2] + 20 ), Math.min( W, from[3] + 30 ) ];
-			s    = Math.min( 985 / ( from[3] - from[1] ), 600 / Math.max( mid - from[0], from[2] - mid ) );
+			s    = Math.min( 985 / ( from[3] - from[1] + 60 ), 600 / ( Math.max( mid - from[0], from[2] - mid ) + 20 ) );
+			var y = 60 - ( from[1] - 30 - Math.max( 0, from[1] - room[1] ) ) * s;
+			from = [ Math.max( 0, from[0] - room[0] ), Math.max( 0, from[1] - room[1] ), Math.min( W, from[2] + room[2] ), Math.min( W, from[3] + room[3] ) ];
 			var w = ( from[2] - from[0] ) * s;
 			var h = ( from[3] - from[1] ) * s;
 			var x = 1000 - ( mid - from[0] ) * s;
-			c.drawImage( pics[ data.ruled ], from[0], from[1], from[2] - from[0], from[3] - from[1], x, 60, w, h );
-			fade( x, 60, w, h, [ 20, 20, 30, 20 ] );
+			c.drawImage( pics[ data.ruled ], from[0], from[1], from[2] - from[0], from[3] - from[1], x, y, w, h );
+			fade( x, y, w, h, [ 20, 20, 30, 20 ] );
 		}
 		logo( 'goc' );
 		ruler( 1000 - wide * s / 2, 1000 + wide * s / 2 );

@@ -20,7 +20,7 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 | Đồng bộ tồn liên tục | Đang **tắt**. Tồn đã san bằng một lần ngày 2026-12-27 |
 | Bot Telegram, content.opalina.vn | Ở repo riêng, có tài liệu bàn giao riêng. Bài Facebook dùng Bộ 9 Ảnh từ 17:20 ngày 2027-01-01 |
 
-0.51.1, 0.52.0, 0.53.0 đã phát hành ngày 2027-01-01, website đã chạy 0.53.0. 0.53.1 phát hành ngày 2027-01-02. Mọi việc còn lại nằm ở mục 2.
+0.51.1, 0.52.0, 0.53.0 đã phát hành ngày 2027-01-01, website đã chạy 0.53.0. 0.53.1, 0.53.2 phát hành ngày 2027-01-02. Mọi việc còn lại nằm ở mục 2.
 
 ## 2. Việc còn lại
 
@@ -30,7 +30,7 @@ Trang: **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ản
 
 1. Lần đầu (Flare, 2027-01-01) không đạt: tấm 01, 05, 06, 07 có ba hạt bạc thừa trên viên đá. Chủ shop đã nhận cỡ chấu của tấm 03 và cho vẽ lại bốn tấm kia bằng model mới.
 2. Bốn tấm đã vẽ lại hai lượt bằng Sunburst, vẫn kém T75 vì plugin bắt AI vẽ mới. Từ 0.52.0 plugin chỉnh ngay trên ảnh chụp như T75.
-3. Vẽ bằng 0.52.0 và 0.53.0: dáng đã đúng hàng thật. 0.53.1 sửa nốt dấu khắc méo, tấm 06 nhỏ, tấm 07 trùng góc. Vẽ lại cả năm tấm bằng 0.53.1 rồi trình. **Chỉ chủ shop bấm Đạt.**
+3. Vẽ bằng 0.52.0 và 0.53.0: dáng đã đúng hàng thật. 0.53.1 sửa nốt dấu khắc méo, tấm 06 nhỏ, tấm 07 trùng góc. Năm tấm vẽ bằng 0.53.1 đã đẹp, 0.53.2 sửa nốt hướng tấm 01 và mép tấm 04, rồi trình. **Chỉ chủ shop bấm Đạt.**
 4. Kết quả từng lần và cách 9Router gọi model ảnh: [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 29.
 
 ### 2.2 Theo dõi lần đầu

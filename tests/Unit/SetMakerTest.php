@@ -180,8 +180,8 @@ final class SetMakerTest extends TestCase {
 	}
 
 	public function test_the_second_pair_of_eyes(): void {
-		$faults = PieceReader::judged( '{"faults":[{"kind":"count","said":"Năm chấu.","fix":"Four prongs."},{"kind":"small","said":"Hơi sáng."},{"kind":"extra"},{"kind":["count"],"said":"Hơi sáng."},"x"]}' );
-		$this->assertSame( [ [ true, 'Năm chấu.', 'Four prongs.' ], [ false, 'Hơi sáng.', '' ], [ false, 'Hơi sáng.', '' ] ], array_map( 'array_values', $faults ) );
+		$faults = PieceReader::judged( '{"faults":[{"kind":"count","said":"Năm chấu.","fix":"Four prongs."},{"kind":"small","said":"Hơi sáng."},{"kind":"extra"},{"kind":["count"],"said":"Hơi sáng."},"x",{"kind":"turned","said":"Quay ngược."}]}' );
+		$this->assertSame( [ [ true, 'Năm chấu.', 'Four prongs.', false ], [ false, 'Hơi sáng.', '', false ], [ false, 'Hơi sáng.', '', false ], [ true, 'Quay ngược.', '', true ] ], array_map( 'array_values', $faults ) );
 		$this->assertSame( [], PieceReader::judged( '{"faults":[]}' ) );
 		$job = [ 'type' => MakePlan::EARRING, 'build' => '4 chấu', 'facts' => [ 'Four prongs.' ], 'slot' => 7 ];
 		$this->assertStringContainsString( 'only one piece of a pair', PieceReader::trial( $job, 2, true ) );

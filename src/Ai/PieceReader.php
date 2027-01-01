@@ -29,12 +29,16 @@ final class PieceReader {
 	 */
 	const GRAVE = [
 		'count'   => 'another number of prongs, stones, posts, bails, links or other parts than the real piece',
-		'setting' => 'an open setting drawn closed or a closed one drawn open, or another kind of setting',
+		'setting' => 'an open setting drawn closed or a closed one drawn open, or another kind of setting; bars or arms that are only a little thinner or thicker are "small"',
 		'extra'   => 'a part the real piece does not have, or one that could not be seen from this side',
 		'missing' => 'a part is missing that must be seen from this side',
 		'broken'  => 'parts bent, torn off, melted together or joined where they do not belong',
 		'marks'   => 'letters, numbers, hallmarks or anything that looks like them in the silver',
+		'turned'  => 'a whole piece is mirrored or faces the opposite way, so that its post or bail points to the other side than in picture 1; standing a little straighter is "small"',
 	];
+
+	/** Cả chiếc quay sai hướng thì không sửa một chỗ được: chỉnh lại từ ảnh chụp. */
+	const WHOLE = 'turned';
 
 	/** Nhiều câu hơn thì lời dặn vẽ loãng. */
 	const MOST = 10;
@@ -139,7 +143,7 @@ JSON: {"facts":["..."],"said":["..."],"photos":[{"n":1,"box":[20,35,80,70]}],"pi
 	 * @param string[]                                          $sheets JPGs: photographs, then the picture.
 	 * @param array{type:string,build:string,facts:string[]} $job    What is known.
 	 * @param bool                                              $kept   The picture was retouched from the first photograph.
-	 * @return array<int,array{bad:bool,said:string,fix:string}> What is wrong.
+	 * @return array<int,array{bad:bool,said:string,fix:string,all:bool}> What is wrong; all = it cannot be put right in one place.
 	 * @throws SyncException When there is no usable answer.
 	 */
 	public function judge( array $sheets, array $job, bool $kept ): array {
@@ -153,7 +157,9 @@ JSON: {"facts":["..."],"said":["..."],"photos":[{"n":1,"box":[20,35,80,70]}],"pi
 		$last  = $photos + 1;
 		$grave = [];
 		foreach ( self::GRAVE as $kind => $what ) {
-			$grave[] = '  "' . $kind . '" = ' . $what;
+			if ( $kept || self::WHOLE !== $kind ) { // Góc mới thì không có hướng nào để so.
+				$grave[] = '  "' . $kind . '" = ' . $what;
+			}
 		}
 		return ( $photos > 1 ? 'Pictures 1 to ' . $photos . ' are photographs' : 'Picture 1 is a photograph' ) . ' of ONE real piece of silver jewellery, ' . ( MakePlan::TYPES[ $job['type'] ][2] ?? 'a piece of jewellery' ) . '. Picture ' . $last . ' is a catalogue picture of it' . ( $kept ? ', retouched from picture 1 with the same camera angle' : ', taken from another side' ) . '. A customer buys after picture ' . $last . ', so it has to show the same piece.
 What is known about the real piece:
@@ -168,7 +174,7 @@ JSON: {"faults":[{"kind":"count","said":"Viên trái có 5 chấu, món thật c
 	}
 
 	/**
-	 * @return array<int,array{bad:bool,said:string,fix:string}>
+	 * @return array<int,array{bad:bool,said:string,fix:string,all:bool}>
 	 * @throws SyncException When it is no answer to the question.
 	 */
 	public static function judged( string $text ): array {
@@ -184,6 +190,7 @@ JSON: {"faults":[{"kind":"count","said":"Viên trái có 5 chấu, món thật c
 					'bad'  => is_string( $one['kind'] ?? null ) && isset( self::GRAVE[ $one['kind'] ] ),
 					'said' => $said[0],
 					'fix'  => self::lines( [ $one['fix'] ?? null ], 1, 300 )[0] ?? '',
+					'all'  => self::WHOLE === ( $one['kind'] ?? null ),
 				];
 			}
 		}
