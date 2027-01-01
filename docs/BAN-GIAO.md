@@ -20,7 +20,7 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 | Đồng bộ tồn liên tục | Đang **tắt**. Tồn đã san bằng một lần ngày 2026-12-27 |
 | Bot Telegram, content.opalina.vn | Ở repo riêng, có tài liệu bàn giao riêng. Bài Facebook dùng Bộ 9 Ảnh từ 17:20 ngày 2027-01-01 |
 
-0.51.1 đã viết xong, chờ chủ shop đồng ý phát hành. Mọi việc còn lại nằm ở mục 2.
+0.51.1 chủ shop đồng ý phát hành ngày 2027-01-01. Mọi việc còn lại nằm ở mục 2.
 
 ## 2. Việc còn lại
 
@@ -105,7 +105,8 @@ Mỗi lần đổi ảnh trên hai sàn đều có README ghi kết quả, mã �
 
 Luật đầy đủ ở [`AGENTS.md`](../AGENTS.md) mục 3. Tóm tắt:
 
-- **Hỏi từng lần:** gộp PR, phát hành, ghi bất cứ gì lên Shopee hoặc website (ảnh, tên, mô tả, tồn, phân loại), xóa bất cứ gì, gọi AI vẽ tốn lượt.
+- **Claude Code được tự gộp PR và phát hành plugin** khi CI xanh (chủ shop cho phép ngày 2027-01-01).
+- **Hỏi từng lần:** ghi bất cứ gì lên Shopee hoặc website (ảnh, tên, mô tả, tồn, phân loại), xóa bất cứ gì, gọi AI vẽ tốn lượt.
 - **Duyệt hình chưa phải duyệt đăng.** Đồng ý đăng món này không phải đồng ý đăng món khác.
 - **Không làm, kể cả khi tiện:** sửa giá đang bán, sửa đơn hàng, xóa sản phẩm, dừng hay xóa chiến dịch, xóa tệp trong R2, mở kho R2 ra công khai.
 - **Không đưa vào AI, web hay tài liệu:** đơn hàng, tên người mua, khóa, token.

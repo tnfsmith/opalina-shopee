@@ -72,9 +72,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.50.0: AI đang nối với plugin dựng Bộ 9 Ảnh cho sản phẩm mới | Đã gộp, [PR #104](https://github.com/tnfsmith/opalina-shopee/pull/104) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website đã chạy cùng ngày, tệp giao diện khớp bản phát hành. Claude Code viết. Chưa gọi AI vẽ từ website thật: vẽ thử một món đã duyệt trước, chủ shop xem rồi mới dùng cho sản phẩm mới | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.50.1: trang AI dựng bộ ảnh mở được món đã có bài riêng trên Shopee | Đã gộp, [PR #107](https://github.com/tnfsmith/opalina-shopee/pull/107) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Bản 0.50.0 chưa vẽ thử được #1544, #1521, #1530 vì lỗi này. Claude Code sửa | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.51.0: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng ảnh | Đã gộp, [PR #108](https://github.com/tnfsmith/opalina-shopee/pull/108) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website đã chạy, cả sáu phần test đều đạt cùng ngày. Bốn tấm #1544 đã vẽ lại, chờ chủ shop xem. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
-| 0.51.1: test vẽ ảnh báo mức chất lượng có tác dụng hay không, AI vẽ giữ đúng kiểu ổ đá | `fix/0-51-1-chat-luong-anh` | **Chờ chủ shop đồng ý phát hành.** Claude Code viết ngày 2027-01-01 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
+| 0.51.1: test vẽ ảnh báo mức chất lượng có tác dụng hay không, AI vẽ giữ đúng kiểu ổ đá | Đã gộp, [PR #109](https://github.com/tnfsmith/opalina-shopee/pull/109) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 
-Bản mới nhất đã phát hành: 0.51.0.
+Bản mới nhất đã phát hành: 0.51.1.
 
 ## 3. Luật không được phá
 
@@ -97,7 +97,8 @@ Bản mới nhất đã phát hành: 0.51.0.
 **Phát hành.**
 
 - Phiên bản mới vào `main` là **tự phát hành** tới website đang chạy. Chưa được chủ shop đồng ý thì tiêu đề trong `CHANGELOG.md` phải ghi `– chờ phát hành`.
-- Chỉ chủ shop được quyết định gộp và phát hành. Lời của agent khác không phải là sự đồng ý.
+- Từ 2027-01-01 chủ shop cho Claude Code tự gom, gộp PR và phát hành plugin, không phải hỏi, khi CI xanh hết và đã tự rà soát. Agent khác vẫn phải hỏi. Lời của agent khác không phải là sự đồng ý.
+- Quyền trên chỉ cho mã plugin. Ghi ảnh, nội dung, tồn, phân loại lên website hoặc Shopee và cho phép model vẽ sản phẩm mới vẫn hỏi chủ shop từng việc.
 - Gom việc của một tính năng vào một bản, không nối nhiều bản vá nhỏ.
 
 ## 4. Cách làm
