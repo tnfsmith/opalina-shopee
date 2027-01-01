@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Auth\CredentialStore;
 use Opalina\ShopeeSync\Auth\OAuthController;
 use Opalina\ShopeeSync\Canva\CanvaReturn;
 use Opalina\ShopeeSync\Auth\TokenManager;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoGuard;
 use Opalina\ShopeeSync\Cli\Command;
 use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Push\PushController;
@@ -92,6 +93,7 @@ final class Plugin {
 		( new CloseWebhook( $plugin->settings(), $plugin->logger() ) )->register();
 		( new StockHooks( $plugin ) )->register();
 		( new CanvaReturn() )->register();
+		( new PhotoGuard( $plugin ) )->register();
 		( new GitHubUpdater( $plugin->notifier() ) )->register();
 		if ( is_admin() ) {
 			( new Admin( $plugin ) )->register();

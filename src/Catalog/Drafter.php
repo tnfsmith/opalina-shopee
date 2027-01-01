@@ -11,7 +11,9 @@ namespace Opalina\ShopeeSync\Catalog;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiWriter;
 use Opalina\ShopeeSync\Api\ApiException;
+use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
+use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Stock\WooStock;
 use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -420,6 +422,9 @@ final class Drafter {
 		}
 		foreach ( (array) ( $data['ai_notes'] ?? [] ) as $note ) {
 			$out[] = Matcher::issue( Matcher::WARN, 'AI: ' . $note );
+		}
+		if ( ! $to_woo && ! DraftRepository::started( $data ) && ( new DecorConfig() )->strict() && ! ReadySet::shown( (int) $draft['source_id'], array_map( 'intval', $data['images'] ) ) ) {
+			$out[] = Matcher::issue( Matcher::BAD, 'Ảnh chưa phải Bộ 9 Ảnh đã duyệt. Tải bộ ảnh ở Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt, đổi ảnh trên website, rồi soạn lại bản nháp này.' );
 		}
 		return $to_woo ? $out : array_merge( $out, self::picture_issues( $data['images'] ) );
 	}

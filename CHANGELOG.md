@@ -2,6 +2,25 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.49.0] – beta
+
+Mọi ảnh sản phẩm lên hai sàn phải là Bộ 9 Ảnh đã duyệt, dù ảnh tới từ đâu và do AI nào làm.
+
+### Added
+
+- **Chỉ nhận ảnh theo chuẩn.** Công tắc ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Theo dõi mẫu**, bật sẵn.
+- **Ảnh đã duyệt không bị thay từ bên ngoài.** Bot Telegram và content.opalina.vn gửi ảnh khác cho sản phẩm đang dùng Bộ 9 Ảnh thì website giữ nguyên ảnh và trả lời lý do. Giá, chữ, tồn vẫn sửa được.
+- **Sản phẩm mới chờ đủ bộ ảnh mới công khai.** Bot đăng sản phẩm chưa có bộ ảnh thì website giữ ở bản nháp. Người làm trong WordPress thì không bị chặn.
+- **Kiểm từng tấm khi tải lên.** Đúng 2.000 × 2.000 px, logo Opalina gốc đúng chỗ, nền trắng. Tấm sai thì không nhận và nói rõ vì sao. Ngưỡng đo trên 459 ảnh đã duyệt: tất cả đều đạt, còn 133 ảnh cũ thì mọi tấm phải có logo đều không đạt.
+- **Danh sách sản phẩm chưa có bộ ảnh** ở trang **Bộ ảnh đã duyệt**.
+
+### Changed
+
+- **Plugin không tự ghép Bộ 9 Ảnh nữa** khi sản phẩm chưa có bộ đã duyệt: bản ghép tự động vẽ theo kiểu cũ, không có bóng mềm.
+- **Sáu mẫu còn lại ghi "Chưa theo chuẩn"** trong Kho mẫu. Vẫn làm được ảnh bìa gian hàng, không dùng cho sản phẩm.
+- **Bản nháp Shopee báo lỗi** khi ảnh chưa phải Bộ 9 Ảnh đã duyệt.
+- **Câu "ảnh do Opalina tự chụp"** trong mô tả tự đổi theo ảnh khi bot lưu sản phẩm đang dùng bộ đã duyệt.
+
 ## [0.48.1] – beta
 
 ### Fixed

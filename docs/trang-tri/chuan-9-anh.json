@@ -1,0 +1,33 @@
+{
+  "ghi_chu": "Số đo của Bộ 9 Ảnh chuẩn T75, cho người và máy cùng đọc. kiem-bo.py dùng tệp này. Plugin giữ cùng số ở src/Catalog/Decor/PhotoStandard.php, sửa một bên thì sửa bên kia.",
+  "anh": {"canh": 2000, "loai": "JPEG", "nang_toi_da": 2000000, "so_tam": 9},
+  "logo": {
+    "giua": {"tep": "assets/chuan/logo-giua.png", "khung": [786, 50, 428, 320]},
+    "goc": {"tep": "assets/chuan/logo-goc.png", "khung": [1640, 50, 280, 210]},
+    "lech_toi_da": 6.0
+  },
+  "nen_trang": {"vien_trang_it_nhat": 0.75, "sang_tu": 244},
+  "tam": {
+    "1": {"viec": "Bìa: trọn món, bóng mềm, tên ngắn", "logo": "giua", "nen_trang": true},
+    "2": {"viec": "Người đeo, thấy tỷ lệ thật", "logo": "", "nen_trang": false},
+    "3": {"viec": "Cận cảnh chính diện", "logo": "goc", "nen_trang": true},
+    "4": {"viec": "Thông số, thước đo đúng viên đá", "logo": "goc", "nen_trang": true},
+    "5": {"viec": "Góc nghiêng", "logo": "goc", "nen_trang": true},
+    "6": {"viec": "Mặt sau hoặc cạnh", "logo": "goc", "nen_trang": true},
+    "7": {"viec": "Chi tiết chế tác", "logo": "goc", "nen_trang": true},
+    "8": {"viec": "Gói quà", "logo": "", "nen_trang": false},
+    "9": {"viec": "Bảo hành, kiểm định đúng dòng hàng", "logo": "goc", "nen_trang": true}
+  },
+  "da": {
+    "ghi_chu": "Góc màu (độ) và độ sáng giữa của viên đá ở tấm 03, đo bằng mau-da/do.py trên các bộ đã duyệt T75, T77, T78, T79. Lệch quá thì phải xem lại bằng mắt.",
+    "lech_goc": 10,
+    "MSG": {"ten": "Moissanite Xanh Lá", "goc": 142, "sang": [30, 85]},
+    "AME": {"ten": "Amethyst", "goc": 278, "sang": [25, 90]},
+    "GAR": {"ten": "Garnet", "goc": 5, "sang": [15, 60]},
+    "CIT": {"ten": "Citrine", "goc": 38, "sang": [105, 170]},
+    "PER": {"ten": "Peridot", "goc": 71, "sang": [110, 165]},
+    "TPZ": {"ten": "Topaz xanh", "goc": 197, "sang": [85, 150], "cho_duyet": "Chủ shop chưa chốt màu chuẩn của Topaz."},
+    "MSW": {"ten": "Moissanite Trắng", "goc": null, "sang": null},
+    "PRL": {"ten": "Ngọc trai", "goc": null, "sang": null}
+  }
+}

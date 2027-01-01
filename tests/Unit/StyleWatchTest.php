@@ -25,6 +25,15 @@ use PHPUnit\Framework\TestCase;
 
 final class StyleWatchTest extends TestCase {
 
+	/** Các bài thử này nói về mẫu plugin tự ghép: tắt "Chỉ nhận ảnh theo chuẩn". */
+	protected function setUp(): void {
+		$GLOBALS['opl_test_options'][ DecorConfig::OPTION ]['strict'] = false;
+	}
+
+	protected function tearDown(): void {
+		unset( $GLOBALS['opl_test_options'][ DecorConfig::OPTION ]['strict'] );
+	}
+
 	public function test_only_what_one_press_can_change_is_counted_as_open(): void {
 		$one    = static function ( string $state ): array {
 			return [

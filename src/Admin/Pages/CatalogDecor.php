@@ -1033,9 +1033,14 @@ final class CatalogDecor {
 		$sample = $sample ?? current( array_filter( $rows, [ self::class, 'has_photos' ] ) );
 		$season = self::season( (int) wp_date( 'n' ) );
 		$late   = StyleWatch::saved()['old'];
-		echo '<p>Mỗi mẫu có đủ ảnh đại diện, ảnh chi tiết, ảnh ghép, ảnh bìa shop và banner, dùng chung cho Shopee và website. Đổi mẫu theo dịp, ảnh gốc luôn được giữ.</p><div class="opl-library">';
+		echo '<p>Mỗi mẫu có đủ ảnh đại diện, ảnh chi tiết, ảnh ghép, ảnh bìa shop và banner, dùng chung cho Shopee và website. Đổi mẫu theo dịp, ảnh gốc luôn được giữ.</p>';
+		$strict = $this->decor->config->strict();
+		if ( $strict ) {
+			echo '<p class="notice notice-info inline opl-decor__warn">Đang bật <strong>Chỉ nhận ảnh theo chuẩn</strong>: sản phẩm chỉ dùng <a href="' . esc_url( self::url( [ 'part' => 'ready' ] ) ) . '">Bộ ảnh đã duyệt</a>. Các mẫu ghi "Chưa theo chuẩn" còn dùng để làm ảnh bìa gian hàng.</p>';
+		}
+		echo '<div class="opl-library">';
 		foreach ( $this->decor->frames->styles() as $id => $style ) {
-			echo '<div class="opl-card"><h2>' . esc_html( $style['name'] ) . ' ' . ( $season === $id ? wp_kses_post( Html::badge( 'Hợp dịp này', 'ok' ) ) . ' ' : '' ) . wp_kses_post( Html::badge( isset( $used[ $id ] ) || isset( $there[ $id ] ) ? ( $used[ $id ] ?? 0 ) . ' bài Shopee, ' . ( $there[ $id ] ?? 0 ) . ' sản phẩm website đang dùng' : 'Chưa dùng', isset( $used[ $id ] ) || isset( $there[ $id ] ) ? 'info' : 'muted' ) ) . '</h2>';
+			echo '<div class="opl-card"><h2>' . esc_html( $style['name'] ) . ' ' . ( $season === $id ? wp_kses_post( Html::badge( 'Hợp dịp này', 'ok' ) ) . ' ' : '' ) . wp_kses_post( Html::badge( isset( $used[ $id ] ) || isset( $there[ $id ] ) ? ( $used[ $id ] ?? 0 ) . ' bài Shopee, ' . ( $there[ $id ] ?? 0 ) . ' sản phẩm website đang dùng' : 'Chưa dùng', isset( $used[ $id ] ) || isset( $there[ $id ] ) ? 'info' : 'muted' ) ) . ( $strict ? ' ' . wp_kses_post( $this->decor->frames->nine( (string) $id ) ? Html::badge( 'Mẫu chuẩn, dùng bộ đã duyệt', 'ok' ) : Html::badge( 'Chưa theo chuẩn', 'warn' ) ) : '' ) . '</h2>';
 			echo '<p><strong>Dùng cho:</strong> ' . esc_html( '' !== $style['when'] ? $style['when'] : 'mọi dịp' ) . ( '' !== $style['about'] ? '. ' . esc_html( $style['about'] ) : '' ) . '</p>';
 			$old = array_filter( [ 'trên Shopee' => (int) ( $late['shopee'][ $id ] ?? 0 ), 'trên website' => (int) ( $late['woo'][ $id ] ?? 0 ) ] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- một dòng dễ đọc hơn.
 			if ( $old ) {
@@ -1052,7 +1057,10 @@ final class CatalogDecor {
 				}
 				echo '</div>';
 			}
-			echo '<div class="opl-actions"><a class="button button-primary" href="' . esc_url( self::url( [ 'style' => $id ] ) ) . '">Dùng mẫu này cho sản phẩm</a> ';
+			echo '<div class="opl-actions">';
+			if ( ! $strict || $this->decor->frames->nine( (string) $id ) ) {
+				echo '<a class="button button-primary" href="' . esc_url( self::url( [ 'style' => $id ] ) ) . '">Dùng mẫu này cho sản phẩm</a> ';
+			}
 			if ( isset( $style['own'] ) ) {
 				Html::form_start( 'opl_shopee_decor_frame', 'opl-inline' );
 				echo '<input type="hidden" name="frame" value="' . esc_attr( $id ) . '"><button type="submit" class="button" name="go" value="delete" onclick="return confirm(\'Bỏ khung này khỏi kho? Ảnh đã đăng vẫn giữ nguyên.\');">Bỏ khỏi kho</button></form>';

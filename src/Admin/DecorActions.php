@@ -29,6 +29,7 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorStore;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\OptionPhotos;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoStandard;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Catalog\Decor\ReadyWords;
 use Opalina\ShopeeSync\Catalog\Decor\Redrawn;
@@ -224,6 +225,11 @@ final class DecorActions extends FormHandler {
 			$goals[ $side ] = isset( $styles[ $style ] ) ? $style : '';
 		}
 		$decor->config->save_goals( $goals );
+		$strict = '1' === self::text( $post, 'strict' );
+		if ( $strict !== $decor->config->strict() ) {
+			$decor->config->save_strict( $strict );
+			$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ( $strict ? ' bật' : ' tắt' ) . ' "Chỉ nhận ảnh theo chuẩn".' );
+		}
 		if ( ! array_filter( $goals ) ) {
 			$this->back_to( 'success', 'Đã dừng theo dõi mẫu.', $back );
 		}
@@ -249,8 +255,9 @@ final class DecorActions extends FormHandler {
 	 * @return string Why it was left out, '' = queued.
 	 */
 	private function change( DecorRows $decor, int $item_id, array $row, array $choice, bool $alone ): string {
-		$why = DecorRows::why_not( $row, $choice['to'], $decor->frames->nine( $choice['style'] ) );
-		if ( '' !== $why && ( ! $alone || ! $row['photos'] || ( 'woo' !== $choice['to'] && DecorRows::tall( $row ) && ! $decor->frames->nine( $choice['style'] ) ) ) ) {
+		$nine = $decor->frames->nine( $choice['style'] );
+		$why  = DecorRows::why_not( $row, $choice['to'], $nine );
+		if ( '' !== $why && ( ! $alone || '' !== DecorRows::below( $row, $choice['to'], $nine ) || ! $row['photos'] || ( 'woo' !== $choice['to'] && DecorRows::tall( $row ) && ! $nine ) ) ) {
 			return $why;
 		}
 		[ , $want ] = $decor->outlook( $row, $choice );
@@ -544,6 +551,9 @@ final class DecorActions extends FormHandler {
 			$shop             = (int) ( $this->plugin->connected_shop()['shop_id'] ?? 0 );
 			$title            = ReadySet::title( $shop, $id );
 			ReadySet::check( $bytes );
+			if ( ( new DecorConfig() )->strict() ) {
+				PhotoStandard::check( $bytes, $slot );
+			}
 			$known = true;
 			ReadySet::put( $id, $slot, $bytes, $title );
 		} catch ( SyncException $e ) {

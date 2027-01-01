@@ -681,10 +681,35 @@ final class DecorRows {
 	 * @param bool                $nine   It would get a set with a job for every picture, Frames::nine().
 	 */
 	public static function why_not( array $row, string $target, bool $nine ): string {
+		$below = self::below( $row, $target, $nine );
+		if ( '' !== $below ) {
+			return $below;
+		}
 		if ( 'woo' === $target || ! empty( $row['web'] ) ) {
 			return $row['held'];
 		}
 		return '' === $row['skip'] && ! $nine ? $row['only'] : $row['skip'];
+	}
+
+	/**
+	 * Why these pictures would not meet the standard, '' = they do, or nobody asks for it. Unlike why_not() this holds for one
+	 * product looked at alone too.
+	 *
+	 * @param array<string,mixed> $row    One of every().
+	 * @param string              $target One of TARGETS.
+	 * @param bool                $nine   Frames::nine().
+	 */
+	public static function below( array $row, string $target, bool $nine ): string {
+		if ( ! ( new DecorConfig() )->strict() ) {
+			return '';
+		}
+		if ( ! $nine ) {
+			return 'mẫu này chưa theo chuẩn ảnh, chỉ dùng Bộ 9 Ảnh đã duyệt';
+		}
+		$web    = ! empty( $row['web'] );
+		$shopee = 'woo' === $target || $web || ReadySet::of( $row, 'shopee' );
+		$woo    = ( 'shopee' === $target && ! $web ) || count( $row['products'] ) > 1 || ReadySet::of( $row, 'woo' );
+		return $shopee && $woo ? '' : 'chưa có Bộ 9 Ảnh đã duyệt';
 	}
 
 	/**

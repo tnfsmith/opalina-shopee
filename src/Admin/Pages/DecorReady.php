@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Admin\ProductLinks;
 use Opalina\ShopeeSync\Catalog\Decor\Composer;
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoStandard;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -80,6 +81,7 @@ final class DecorReady {
 		}
 		$this->intro();
 		$this->sets( $rows + $more );
+		$this->missing( $rows + $more );
 		$this->table( $list, $choice, $state );
 	}
 
@@ -93,8 +95,26 @@ final class DecorReady {
 		echo '<div class="opl-card"><h2>Bộ ảnh đã duyệt</h2><p>Ảnh hoàn chỉnh chủ shop đã duyệt. Có bộ ở đây thì mẫu <strong>' . esc_html( $this->decor->frames->name( $this->decor->frames->nine_style() ) ) . '</strong> dùng đúng các tệp này, không ghép lại. Bản gốc nằm trong kho R2. Tải bản mới lên thì bản cũ vẫn còn trong kho.</p>';
 		echo '<p>Trong kho: <strong>' . count( $sets ) . ' bộ, ' . (int) array_sum( array_map( 'count', $sets ) ) . ' ảnh</strong>' . ( $bytes ? ', ' . esc_html( (string) size_format( $bytes, 1 ) ) : '' ) . '.</p>';
 		echo '<div class="opl-cuts__upload" data-opl-ready="' . esc_attr( wp_create_nonce( 'opl_shopee_decor_ready' ) ) . '" data-opl-most="' . (int) $most . '"><h3>Tải bộ ảnh lên kho</h3>';
-		echo '<p>Tên tệp là mã sản phẩm website, hoặc mã bài Shopee nếu bài bán nhiều sản phẩm, rồi số tấm: <code>1525-01.jpg</code> đến <code>1525-09.jpg</code>. Tấm <code>10</code> là bảng size, chỉ website dùng. Ảnh JPG vuông, cạnh từ ' . (int) ReadySet::MIN_SIDE . ' px, tối đa 2 MB. Chọn được nhiều bộ một lần. <strong>Tải lên chỉ cất vào kho, chưa đổi gì trên hai sàn.</strong></p>';
+		echo '<p>Tên tệp là mã sản phẩm website, hoặc mã bài Shopee nếu bài bán nhiều sản phẩm, rồi số tấm: <code>1525-01.jpg</code> đến <code>1525-09.jpg</code>. Tấm <code>10</code> là bảng size, chỉ website dùng. ' . ( $this->decor->config->strict() ? 'Ảnh JPG đúng ' . (int) PhotoStandard::SIDE . ' × ' . (int) PhotoStandard::SIDE . ' px, tối đa 2 MB, logo Opalina đúng chỗ, nền trắng. Tấm nào sai thì không nhận' : 'Ảnh JPG vuông, cạnh từ ' . (int) ReadySet::MIN_SIDE . ' px, tối đa 2 MB' ) . '. Chọn được nhiều bộ một lần. <strong>Tải lên chỉ cất vào kho, chưa đổi gì trên hai sàn.</strong></p>';
 		echo '<p><label>Chọn ảnh <input type="file" multiple accept="image/jpeg" data-opl-ready-pick></label></p><div class="opl-cuts__said" role="status"></div></div></div>';
+	}
+
+	/**
+	 * Products nobody made a set for yet.
+	 *
+	 * @param array<int,array<string,mixed>> $rows DecorRows::every().
+	 */
+	private function missing( array $rows ): void {
+		$rows = array_diff_key( ReadySet::missing( $rows ), ReadySet::all() ); // Bộ đang thiếu tấm đã nằm ở bảng trên.
+		if ( ! $rows || ! $this->decor->config->strict() ) {
+			return;
+		}
+		echo '<div class="opl-card"><h2>Chưa có bộ ảnh (' . count( $rows ) . ')</h2><p>Ảnh các sản phẩm này giữ nguyên như đang có. Sản phẩm mới phải có bộ ảnh rồi mới công khai được từ bot Telegram và content.opalina.vn.</p><ul class="opl-issues">';
+		foreach ( $rows as $id => $row ) {
+			$main = $row['products'][0];
+			echo '<li><strong>#' . (int) $id . '</strong> ' . esc_html( $main['name'] . ( empty( $row['web'] ) ? ' (bài Shopee, website #' . $main['id'] . ')' : ( 'publish' === $main['status'] ? ' (website)' : ' (website, bản nháp)' ) ) ) . '</li>';
+		}
+		echo '</ul></div>';
 	}
 
 	/**
