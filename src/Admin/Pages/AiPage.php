@@ -57,6 +57,7 @@ final class AiPage extends BasePage {
 		}
 		echo '</datalist> <button type="button" class="button opl-ai" data-opl-ai-test="opl-ai-result">Test model</button>';
 		echo '<p class="description">' . ( $models ? 'Bấm vào ô để chọn trong ' . count( $models ) . ' model của cổng. Nên chọn model viết tiếng Việt tốt.' : 'Nhập khóa rồi bấm "Test model" để tải danh sách model.' ) . ' "Test model" thử đúng các giá trị đang điền trên trang này, chưa cần lưu.</p><div id="opl-ai-result" class="opl-ai-result" role="status" hidden></div></td></tr>';
+		echo '<tr><th scope="row"><label for="opl-ai-image-model">Model vẽ ảnh</label></th><td><input type="text" class="regular-text code" id="opl-ai-image-model" name="ai_image_model" value="' . esc_attr( $config->image_model() ) . '"><p class="description">Dùng ở Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh, chung địa chỉ và khóa với model ở trên. Mặc định là <code>' . esc_html( AiConfig::IMAGE_MODEL ) . '</code>. Đổi model thì phải làm thử một món đã duyệt trước.</p></td></tr>';
 		self::limits( $config, $models[ $config->model() ] ?? null );
 		$this->web_rows( $config );
 		echo '</tbody></table><p>';

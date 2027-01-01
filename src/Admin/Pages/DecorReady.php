@@ -109,7 +109,7 @@ final class DecorReady {
 		if ( ! $rows || ! $this->decor->config->strict() ) {
 			return;
 		}
-		echo '<div class="opl-card"><h2>Chưa có bộ ảnh (' . count( $rows ) . ')</h2><p>Ảnh các sản phẩm này giữ nguyên như đang có. Sản phẩm mới phải có bộ ảnh rồi mới công khai được từ bot Telegram và content.opalina.vn.</p><ul class="opl-issues">';
+		echo '<div class="opl-card"><h2>Chưa có bộ ảnh (' . count( $rows ) . ')</h2><p>Ảnh các sản phẩm này giữ nguyên như đang có. Sản phẩm mới phải có bộ ảnh rồi mới công khai được từ bot Telegram và content.opalina.vn. <a href="' . esc_url( CatalogDecor::url( [ 'part' => 'make' ] ) ) . '">Để AI dựng bộ ảnh</a>.</p><ul class="opl-issues">';
 		foreach ( $rows as $id => $row ) {
 			$main = $row['products'][0];
 			echo '<li><strong>#' . (int) $id . '</strong> ' . esc_html( $main['name'] . ( empty( $row['web'] ) ? ' (bài Shopee, website #' . $main['id'] . ')' : ( 'publish' === $main['status'] ? ' (website)' : ' (website, bản nháp)' ) ) ) . '</li>';

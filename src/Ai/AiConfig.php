@@ -20,6 +20,9 @@ final class AiConfig {
 
 	const DEFAULT_URL = 'https://9router.aivnd.com/v1';
 
+	/** Model vẽ ảnh đã dùng khi dựng các bộ ảnh chuẩn. */
+	const IMAGE_MODEL = 'cx/gpt-image-2.6-flare';
+
 	const KEY_OPTION = 'opl_shopee_ai_key';
 
 	/** Các khóa Tavily cho phần nghiên cứu nâng cao, mã hóa như khóa AI. */
@@ -122,6 +125,11 @@ final class AiConfig {
 
 	public function model(): string {
 		return (string) $this->settings->get( 'ai_model' );
+	}
+
+	/** Model that makes pictures. */
+	public function image_model(): string {
+		return (string) $this->settings->get( 'ai_image_model' );
 	}
 
 	/**

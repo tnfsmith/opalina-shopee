@@ -437,6 +437,26 @@ final class ReadySet {
 		return $bytes;
 	}
 
+	/**
+	 * One picture of a set as it was approved.
+	 *
+	 * @param int $id Listing or product.
+	 * @return string JPG.
+	 * @throws SyncException When it is nowhere.
+	 */
+	public static function picture( int $id, int $slot ): string {
+		$file = self::all()[ $id ][ $slot ] ?? null;
+		if ( ! $file ) {
+			throw new SyncException( 'Bộ ảnh đã duyệt #' . $id . ' không có tấm ' . self::number( $slot ) . '.' );
+		}
+		return self::bytes(
+			[
+				'key'   => $file['key'],
+				'ready' => [ $id, $slot, $file['hash'] ],
+			]
+		);
+	}
+
 	/** The same file in the media library, '' = none. */
 	private static function copy( string $key, string $hash ): string {
 		$there = DecorStore::attachment( $key );
