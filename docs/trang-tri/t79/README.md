@@ -24,11 +24,11 @@
 
 | Mã | Mặt dây | Xem | Tấm 02 (ảnh gốc) |
 |---|---|---|---|
-| #1531 | Mặt Dây 3 Cánh Hoa Citrine Thiên Nhiên 4 Li | [01](duyet/1531/01.jpg) [03](duyet/1531/03.jpg) [04](duyet/1531/04.jpg) [05](duyet/1531/05.jpg) [06](duyet/1531/06.jpg) [07](duyet/1531/07.jpg) | Bối cảnh thật 1497, giữ nguyên |
-| #1533 | Mặt Dây 3 Cánh Hoa Amethyst Thiên Nhiên 4 Li | [01](duyet/1533/01.jpg) [03](duyet/1533/03.jpg) [04](duyet/1533/04.jpg) [05](duyet/1533/05.jpg) [06](duyet/1533/06.jpg) [07](duyet/1533/07.jpg) | Bối cảnh thật 2139 |
-| #1535 | Mặt Dây 3 Cánh Hoa Moissanite Trắng 4 Li | [01](duyet/1535/01.jpg) [03](duyet/1535/03.jpg) [04](duyet/1535/04.jpg) [05](duyet/1535/05.jpg) [06](duyet/1535/06.jpg) [07](duyet/1535/07.jpg) [09](duyet/1535/09.jpg) | Bối cảnh thật 2146, giữ nguyên |
-| #1537 | Mặt Dây 3 Cánh Hoa Moissanite Xanh Lá 4 Li | [01](duyet/1537/01.jpg) [03](duyet/1537/03.jpg) [04](duyet/1537/04.jpg) [05](duyet/1537/05.jpg) [06](duyet/1537/06.jpg) [07](duyet/1537/07.jpg) [09](duyet/1537/09.jpg) | Bối cảnh thật 2144 |
-| #1555 | Mặt Dây 3 Cánh Hoa Garnet Thiên Nhiên 4 Li | [01](duyet/1555/01.jpg) [03](duyet/1555/03.jpg) [04](duyet/1555/04.jpg) [05](duyet/1555/05.jpg) [06](duyet/1555/06.jpg) [07](duyet/1555/07.jpg) | Bối cảnh thật 2142 |
+| #1531 | Mặt Dây 3 Cánh Hoa Citrine Thiên Nhiên 4 Li | [01](duyet/1531/01.jpg) [03](duyet/1531/03.jpg) [04](duyet/1531/04.jpg) [05](duyet/1531/05.jpg) [06](duyet/1531/06.jpg) [07](duyet/1531/07.jpg) | Ảnh ghép đeo trên cổ, từ 2027-01-01 |
+| #1533 | Mặt Dây 3 Cánh Hoa Amethyst Thiên Nhiên 4 Li | [01](duyet/1533/01.jpg) [03](duyet/1533/03.jpg) [04](duyet/1533/04.jpg) [05](duyet/1533/05.jpg) [06](duyet/1533/06.jpg) [07](duyet/1533/07.jpg) | Ảnh ghép đeo trên cổ, từ 2027-01-01 |
+| #1535 | Mặt Dây 3 Cánh Hoa Moissanite Trắng 4 Li | [01](duyet/1535/01.jpg) [03](duyet/1535/03.jpg) [04](duyet/1535/04.jpg) [05](duyet/1535/05.jpg) [06](duyet/1535/06.jpg) [07](duyet/1535/07.jpg) [09](duyet/1535/09.jpg) | Ảnh ghép đeo trên cổ, từ 2027-01-01 |
+| #1537 | Mặt Dây 3 Cánh Hoa Moissanite Xanh Lá 4 Li | [01](duyet/1537/01.jpg) [03](duyet/1537/03.jpg) [04](duyet/1537/04.jpg) [05](duyet/1537/05.jpg) [06](duyet/1537/06.jpg) [07](duyet/1537/07.jpg) [09](duyet/1537/09.jpg) | Ảnh ghép đeo trên cổ, từ 2027-01-01 |
+| #1555 | Mặt Dây 3 Cánh Hoa Garnet Thiên Nhiên 4 Li | [01](duyet/1555/01.jpg) [03](duyet/1555/03.jpg) [04](duyet/1555/04.jpg) [05](duyet/1555/05.jpg) [06](duyet/1555/06.jpg) [07](duyet/1555/07.jpg) | Ảnh ghép đeo trên cổ, từ 2027-01-01 |
 
 ## Mặt Dây Một Viên
 
@@ -56,7 +56,7 @@
 
 ## Cần chủ shop xem
 
-- **Không có ảnh người đeo** của năm mặt dây 3 cánh hoa và bốn mặt dây một viên 4 li. Tấm 02 của chín món này là ảnh chụp bối cảnh thật của chính món đó.
+- **Không có ảnh người đeo** của năm mặt dây 3 cánh hoa và bốn mặt dây một viên 4 li. Tấm 02 của bốn mặt dây một viên 4 li là ảnh chụp bối cảnh thật. Tấm 02 của năm mặt dây 3 cánh hoa là ảnh ghép, xem mục dưới.
 - Kho không có ảnh chụp mặt bên và mặt sau của mặt dây. Tấm 05, 06, 07 dựng từ cấu tạo nhìn thấy ở ảnh trước. Độ dày thành bạc nên so với hàng thật.
 - Bốn món 4 li và hai món 5 li một viên dùng chung khuôn, chỉ khác số đo ở tấm 04.
 - Topaz #3665 lấy màu theo ảnh chụp thật của món này trên website, đậm hơn Topaz ở bộ bông tai một chút.
@@ -78,3 +78,21 @@
 - Góc màu đá lệch ảnh chuẩn không quá 9°. Đá trắng trên ảnh dựng không ám màu.
 - Thước tấm 04 lệch mép viên đá không quá 8 px trên ảnh 2.000 px. Đá trắng đối chiếu qua bộ khác cùng khuôn.
 - Đã xem từng bảng tổng quan khi thu nhỏ và soi mép đá, đầu chấu, chân bóng ở cỡ thật.
+
+## Thay tấm 02 của năm mặt dây 3 cánh hoa (01/01/2027)
+
+Tấm 02 cũ chụp trên nền đá vàng nên nhìn như ảnh cũ chưa đổi. Chủ shop duyệt ảnh mới và đồng ý thay trên hai sàn ngày 01/01/2027. **Đã thay xong cùng ngày, đã đọc lại hai sàn.**
+
+- **Ảnh mới là ảnh ghép:** mặt dây của tấm 03 đặt lên ảnh cổ người thật của #1548. Tỷ lệ tính theo viên đá: 5 li trong ảnh gốc, 4 li trên mặt dây. Không gọi đây là ảnh đeo thật.
+- **Ảnh có người nên không đưa lên repo.** Tệp ở `local/tam-02-deo/` trên máy chủ shop, cách ghép ở kho ảnh cạnh repo: `opalina-anh-nen-trang/mat-day-bo-9-anh-t79/tam-02-deo/ghep.py`.
+- **Các tệp nén `Opalina-15xx-T79.zip` và ảnh tổng quan** dựng trước ngày này nên không có ảnh mới.
+
+| Sản phẩm | Bài Shopee | Mã ảnh mới | Mã ảnh cũ |
+|---|---|---|---|
+| #1531 | 55213528319 | 4325 | 4072 |
+| #1533 | 40682354426 | 4324 | 4062 |
+| #1535 | 51313538626 (bài chung) | 4327 | 4237 |
+| #1537 | 45613575647 (bài chung) | 4326 | 4217 |
+| #1555 | 47813341874 | 4323 | 4022 |
+
+Tệp trên website giống hệt tệp đã duyệt. Tám ảnh còn lại, tên, giá, SKU, tồn không đổi. Ảnh cũ còn trong Thư viện và trong kho R2.
