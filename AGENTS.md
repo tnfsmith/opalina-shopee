@@ -70,9 +70,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.48.1: ô tải ảnh ở trang Ảnh phân loại nhận tệp, tên phân loại thừa dấu cách vẫn nhận ảnh, tiền không bị đọc thành mức ROAS | Đã gộp, [PR #100](https://github.com/tnfsmith/opalina-shopee/pull/100) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website đã chạy, ô tải ảnh đã thử được cùng ngày | [`CHANGELOG.md`](CHANGELOG.md) |
 | 0.49.0: chỉ nhận ảnh theo chuẩn, khóa Bộ 9 Ảnh đã duyệt trước bot và content.opalina.vn | Đã gộp, [PR #102](https://github.com/tnfsmith/opalina-shopee/pull/102) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website đã chạy, đã kiểm tra cùng ngày: 43 trên 43 sản phẩm đang khóa đúng bộ đã duyệt. Bot đã lên n8n lúc 15:03 (PR #84 ở repo bot) | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 28 |
 | 0.50.0: AI đang nối với plugin dựng Bộ 9 Ảnh cho sản phẩm mới | Đã gộp, [PR #104](https://github.com/tnfsmith/opalina-shopee/pull/104) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website đã chạy cùng ngày, tệp giao diện khớp bản phát hành. Claude Code viết. Chưa gọi AI vẽ từ website thật: vẽ thử một món đã duyệt trước, chủ shop xem rồi mới dùng cho sản phẩm mới | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
-| 0.50.1: trang AI dựng bộ ảnh mở được món đã có bài riêng trên Shopee | `fix/0-50-1-ve-thu-mon-co-bai-shopee` | **Chờ chủ shop cho phát hành.** Website 0.50.0 chưa vẽ thử được #1544, #1521, #1530 vì lỗi này. Claude Code sửa ngày 2027-01-01 | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
+| 0.50.1: trang AI dựng bộ ảnh mở được món đã có bài riêng trên Shopee | Đã gộp, [PR #107](https://github.com/tnfsmith/opalina-shopee/pull/107) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Bản 0.50.0 chưa vẽ thử được #1544, #1521, #1530 vì lỗi này. Claude Code sửa | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 
-Bản mới nhất đã phát hành: 0.50.0.
+Bản mới nhất đã phát hành: 0.50.1.
 
 ## 3. Luật không được phá
 
