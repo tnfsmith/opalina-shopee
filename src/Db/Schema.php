@@ -8,15 +8,17 @@
 namespace Opalina\ShopeeSync\Db;
 
 use Opalina\ShopeeSync\Ads\AdsMetrics;
+use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Caps;
 use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
 use Opalina\ShopeeSync\Mapper\EscrowMapper;
+use Opalina\ShopeeSync\Support\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
 final class Schema {
 
-	const VERSION = '14';
+	const VERSION = '15';
 
 	const OPTION = 'opl_shopee_db_version';
 
@@ -33,6 +35,9 @@ final class Schema {
 		}
 		StoreFiles::settle();
 		Caps::add_to_roles();
+		if ( (int) get_option( self::OPTION, 0 ) < 15 ) {
+			AiConfig::renew_image_model( new Settings() );
+		}
 		update_option( self::OPTION, self::VERSION, true );
 	}
 

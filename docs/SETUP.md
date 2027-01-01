@@ -361,7 +361,7 @@ Tạo khóa ở GitHub: **Settings → Developer settings → Personal access to
 | Tab Ảnh và bài đăng đứng ở "Đang chờ so ảnh" | Tác vụ nền Ghép 2 sàn chưa chạy (xem dòng dưới), hoặc máy chủ không tải được ảnh từ máy chủ ảnh của Shopee. |
 | Bản nháp Ghép 2 sàn đứng ở "Đang soạn" hoặc "Đang tạo" quá 10 phút | Tác vụ nền không chạy (WP-Cron, mục 1). Bấm **Chạy ngay** ở **Đồng bộ → Từng tác vụ nền → Ghép 2 sàn**. Lượt bị ngắt giữa chừng tự làm tiếp sau khoảng 5–15 phút, không tạo trùng sản phẩm. |
 | Shopee từ chối tạo sản phẩm | Bản nháp hiện nguyên văn lý do của Shopee. Sửa rồi bấm tạo lại. Lỗi `error_permission`: bổ sung quyền Product, Media Space, Logistics trong Console rồi kết nối lại shop. |
-| AI báo "không nhận khóa" hoặc HTTP 5xx | Trang **Cấu hình AI → Lưu và kiểm tra**. Khóa tạo trong trang quản lý 9Router. HTTP 5xx là cổng AI hoặc nhà cung cấp model đang lỗi; bản nháp vẫn dùng được, chỉ là bài theo mẫu. |
+| AI báo "không nhận khóa" hoặc HTTP 5xx | Trang **Shopee Sync → Cấu hình AI**, thẻ **Kiểm tra**, bấm **Test** ở dòng **Kết nối và danh sách model**. Khóa tạo trong trang quản lý 9Router. HTTP 5xx là cổng AI hoặc nhà cung cấp model đang lỗi; bản nháp vẫn dùng được, chỉ là bài theo mẫu. |
 | Bot báo lỗi 401 hoặc "không trả JSON" | Xem mục Xử lý sự cố trong [`TELEGRAM-BOT.md`](TELEGRAM-BOT.md). |
 
 Chi tiết lỗi nằm ở **Shopee Sync → Đồng bộ → Nhật ký**. Nhật ký không bao giờ chứa token hay Partner Key.
@@ -876,10 +876,23 @@ Trang **Shopee Sync → Cấu hình AI**. Không có AI thì mọi thứ ở m�
 
 1. Mở trang quản lý 9Router, mục API keys, tạo một khóa cho plugin.
 2. Dán khóa vào ô **Khóa API**. Địa chỉ điền sẵn là `https://9router.aivnd.com/v1`. Không gửi khóa qua chat hay email.
-3. Bấm **Test model** (ngay sau ô Model) để tải danh sách model, chọn model rồi bấm **Test model** lần nữa. Mọi dòng có dấu ✓ là được.
-4. Đánh dấu **Dùng AI**, bấm **Lưu và kiểm tra**.
+3. Ở thẻ **Kiểm tra**, bấm **Test** dòng **Kết nối và danh sách model** để tải danh sách. Chọn model, bấm **Test** dòng **Model viết bài**.
+4. Đánh dấu **Dùng AI**, bấm **Lưu**. Lưu không tự chạy test.
 
-**Test model (từ 0.17.0)** thử đúng các giá trị đang điền trên trang, chưa cần lưu: kết nối, model nào thật sự trả lời (combo của 9Router có thể chuyển sang model khác), context, mức suy luận có được cổng nhận không, và độ dài có đủ cho một bài sản phẩm không. Khóa đã lưu chỉ được gửi tới máy chủ đã lưu; đổi địa chỉ thì phải dán khóa mới.
+**Test từng phần (từ 0.51.0).** Cần thử gì thì bấm đúng phần đó, hoặc bấm **Test cả nhóm**.
+
+| Nhóm | Phần | Mất bao lâu, tốn gì |
+|---|---|---|
+| Kết nối và viết bài | Kết nối và danh sách model | Vài giây, không tốn token |
+| | Model viết bài | 10 đến 60 giây, một câu hỏi ngắn |
+| Ảnh sản phẩm | AI xem ảnh | Khoảng 10 giây |
+| | Model vẽ ảnh | Vài phút, chạy ở nền, tốn một lượt vẽ. Lưu kết nối trước |
+| Tra cứu thị trường | Công cụ tìm kiếm của 9Router | Vài giây, nhiều nhất 1 credit |
+| | Khóa Tavily | Vài giây, không tốn credit |
+
+**Model vẽ ảnh và chất lượng (từ 0.51.0).** Nên dùng `cx/gpt-image-2.6-sunburst`, chất lượng **Cao**. Vừa và Cao được 9Router gọi thẳng cổng ảnh. Rất cao và Tối đa phải đi vòng qua một model viết, chậm hơn, có thể bị từ chối: test trước khi chọn. Đổi model hoặc chất lượng thì vẽ thử một món đã duyệt rồi mới dựng sản phẩm mới.
+
+**Test model viết bài** thử đúng các giá trị đang điền trên trang, chưa cần lưu: kết nối, model nào thật sự trả lời (combo của 9Router có thể chuyển sang model khác), context, mức suy luận có được cổng nhận không, và độ dài có đủ cho một bài sản phẩm không. Khóa đã lưu chỉ được gửi tới máy chủ đã lưu; đổi địa chỉ thì phải dán khóa mới.
 
 **Context và mức suy luận (từ 0.17.0).**
 
@@ -894,7 +907,7 @@ Suy luận tính chung vào độ dài trả lời, nên plugin tự chừa thê
 
 1. Điền địa chỉ, ví dụ `http://192.168.1.201:20128/v1`.
 2. Đánh dấu **Cho phép gọi trong mạng LAN bằng http hoặc https**.
-3. Dán khóa API (9Router vẫn đòi khóa khi gọi từ máy khác trong LAN), bấm **Test model**, rồi **Lưu và kiểm tra**.
+3. Dán khóa API (9Router vẫn đòi khóa khi gọi từ máy khác trong LAN), bấm **Test** ở dòng **Kết nối và danh sách model**, rồi **Lưu**.
 
 `http` chỉ dùng được cho IP nội bộ (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 127.x.x.x) và tên máy nội bộ, để khóa không đi qua Internet dạng chữ thường. Báo "Không kết nối được" thì kiểm tra từ chính máy chủ website: `curl http://192.168.1.201:20128/api/health` phải trả `{"ok":true}`; không được thì xem lại IP, cổng và tường lửa. Nên đặt IP tĩnh cho máy chạy 9Router.
 
@@ -1172,7 +1185,7 @@ Shopee không có API cho biết các chương trình đang mở đăng ký, nê
 **Bật tra cứu thị trường.**
 
 1. Trong 9Router → Media Providers → Web Fetch & Search, bật một công cụ tìm kiếm (Tavily, Exa, TinyFish hoặc SearXNG) và nhập khóa của công cụ đó ngay trong 9Router.
-2. Mở **Shopee Sync → Cấu hình AI**, ô **Tra cứu thị trường**, nhập tên công cụ, ví dụ `tavily`, hoặc tên combo đã tạo trong 9Router. Bấm **Lưu và kiểm tra**.
+2. Mở **Shopee Sync → Cấu hình AI**, ô **Tra cứu thị trường**, nhập tên công cụ, ví dụ `tavily`, hoặc tên combo đã tạo trong 9Router. Bấm **Test** cạnh ô, rồi **Lưu**.
 3. Mở **Shopee Sync → Quảng cáo → Đề xuất**, bấm **Phân tích ngay**.
 
 Plugin dùng cùng khóa 9Router của Cấu hình AI, gọi `/v1/search`. Mỗi ngày tìm một lần, tối đa 11 câu: giá của tối đa 4 sản phẩm (món chủ lực trước, rồi món tốn tiền quảng cáo nhất, rồi món điểm cao), xu hướng trang sức năm nay, năm sau và 2 dòng hàng bán nhiều nhất, đợt sale ngày đôi tới và 2 dịp tặng quà tới. Câu tìm chỉ có tên sản phẩm và từ khóa thị trường; trang của chính shop bị bỏ. Giá lấy từ đoạn trích của kết quả tìm, nên chỉ để tham khảo. Nguồn AI dẫn chỉ giữ được khi đúng là trang công cụ tìm đã trả về. Hermes đọc được kết quả tìm của ngày hôm đó qua `get_dossier` (phần `market`).
@@ -1240,7 +1253,7 @@ Nhận định về từng chiến dịch (lãi, lỗ, nên dừng hay thêm ti�
 
 1. Lấy khóa ở app.tavily.com → API Keys (bắt đầu bằng `tvly-`). Có thể dùng chung khóa đã nhập trong 9Router.
 2. Mở **Shopee Sync → Cấu hình AI**, ô **Nghiên cứu nâng cao**, chọn mức **mini** hoặc **pro** và số lần mỗi tuần, dán khóa vào ô **Khóa Tavily**. Hoặc khai báo trong wp-config.php: `define( 'OPL_SHOPEE_TAVILY_KEY', 'tvly-...' );`.
-3. Bấm **Lưu và kiểm tra**: plugin dò công cụ của 9Router, thử một câu tìm qua công cụ đã chọn, kiểm khóa Tavily và số credit.
+3. Bấm **Lưu**, rồi **Test cả nhóm** ở nhóm **Tra cứu thị trường**: plugin dò công cụ của 9Router, thử một câu tìm qua công cụ đã chọn, kiểm khóa Tavily và số credit.
 4. Mở **Shopee Sync → Quảng cáo → Đề xuất**, bấm **Phân tích ngay**. Lần đầu chờ thêm tối đa 4 phút (pro: 7 phút) để Tavily viết xong. Chưa xong thì lần phân tích sau lấy báo cáo, không tốn thêm credit.
 
 **Nhiều khóa Tavily (từ 0.22.1).** Dán thêm khóa ở ô **Thêm khóa Tavily** (nhiều khóa một lần, cách nhau bằng dấu phẩy hoặc dấu cách; tối đa 10). Bảng khóa ghi 4 ký tự cuối, credit đã dùng và còn lại, khóa đang dùng, khóa vừa bị từ chối; nút **Xóa** bỏ từng khóa. Mục **Khi có nhiều khóa** chọn cách dùng:

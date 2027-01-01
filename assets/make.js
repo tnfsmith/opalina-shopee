@@ -413,7 +413,8 @@
 	}
 
 	function show( slot ) {
-		var view = tile( slot ).querySelector( 'canvas' );
+		var fig  = tile( slot ); // Vẽ thử không có tấm 02, 08, 09.
+		var view = fig && fig.querySelector( 'canvas' );
 		if ( ! view || ! usable( slot ) ) {
 			return;
 		}

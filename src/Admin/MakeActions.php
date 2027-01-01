@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Admin;
 
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
+use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\PhotoReader;
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
@@ -102,8 +103,8 @@ final class MakeActions extends FormHandler {
 		}
 		MakeStore::start( $product, $job );
 		$this->plugin->scheduler()->run_soon( Scheduler::H_MAKE );
-		$this->plugin->logger()->info( 'catalog', 'Người dùng #' . get_current_user_id() . ' cho AI ' . ( $trial ? 'vẽ thử' : 'dựng' ) . ' bộ ảnh #' . $product . ' theo khuôn #' . $job['like'] . ', model ' . $job['model'] . '.' );
-		$this->back_to( 'success', 'AI đang vẽ ở nền, khoảng 2 đến 3 phút một tấm. Có thể đóng trang.', self::url( $product ) );
+		$this->plugin->logger()->info( 'catalog', 'Người dùng #' . get_current_user_id() . ' cho AI ' . ( $trial ? 'vẽ thử' : 'dựng' ) . ' bộ ảnh #' . $product . ' theo khuôn #' . $job['like'] . ', model ' . $job['model'] . ', chất lượng ' . $job['quality'] . '.' );
+		$this->back_to( 'success', 'AI đang vẽ ở nền, mỗi tấm vài phút. Có thể đóng trang.', self::url( $product ) );
 	}
 
 	/**
@@ -117,13 +118,14 @@ final class MakeActions extends FormHandler {
 		if ( ! $row ) {
 			throw new SyncException( 'Không thấy sản phẩm website này.' );
 		}
-		$whole = '' === ReadySet::lacks( ReadySet::all()[ $product ] ?? [] );
-		$model = $this->plugin->ai()->image_model();
+		$whole   = '' === ReadySet::lacks( ReadySet::all()[ $product ] ?? [] );
+		$model   = $this->plugin->ai()->image_model();
+		$quality = $this->plugin->ai()->image_quality();
 		if ( $trial !== $whole ) {
 			throw new SyncException( $whole ? 'Sản phẩm này đã có bộ ảnh duyệt. AI không vẽ đè lên.' : 'Chỉ làm thử trên sản phẩm đã có bộ ảnh duyệt, để so được hai bộ.' );
 		}
-		if ( ! $trial && ! MakeStore::trusts( $model ) ) {
-			throw new SyncException( 'Model ' . $model . ' chưa vẽ thử món đã duyệt. Làm thử trước.' );
+		if ( ! $trial && ! MakeStore::trusts( $model, $quality ) ) {
+			throw new SyncException( 'Model ' . $model . ', chất lượng ' . AiConfig::QUALITIES[ $quality ] . ', chưa vẽ thử món đã duyệt. Làm thử trước.' );
 		}
 		$models = MakeStore::models();
 		$like   = absint( $post['like'] ?? 0 );
@@ -158,17 +160,18 @@ final class MakeActions extends FormHandler {
 			throw new SyncException( 'Chọn ít nhất một ảnh chụp riêng món hàng.' );
 		}
 		return [
-			'trial'  => $trial,
-			'like'   => $like,
-			'type'   => $models[ $like ]['type'],
-			'same'   => $same,
-			'code'   => $code,
-			'stone'  => mb_substr( $stone, 0, 150 ),
-			'build'  => mb_substr( self::text( $post, 'build' ), 0, 300 ),
-			'photos' => array_slice( $photos, 0, MakePlan::PHOTOS ),
-			'all'    => $row['photos'],
-			'model'  => $model,
-			'asked'  => [],
+			'trial'   => $trial,
+			'like'    => $like,
+			'type'    => $models[ $like ]['type'],
+			'same'    => $same,
+			'code'    => $code,
+			'stone'   => mb_substr( $stone, 0, 150 ),
+			'build'   => mb_substr( self::text( $post, 'build' ), 0, 300 ),
+			'photos'  => array_slice( $photos, 0, MakePlan::PHOTOS ),
+			'all'     => $row['photos'],
+			'model'   => $model,
+			'quality' => $quality,
+			'asked'   => [],
 		];
 	}
 
@@ -183,11 +186,14 @@ final class MakeActions extends FormHandler {
 		if ( ! $job || ( $slot && ! in_array( $slot, MakePlan::DRAWN, true ) ) ) {
 			$this->back_to( 'error', 'Bộ ảnh này không còn đang dựng.', self::url() );
 		}
-		$old = $slot ? (string) ( $job['made'][ $slot ]['file'] ?? '' ) : '';
+		$old     = $slot ? (string) ( $job['made'][ $slot ]['file'] ?? '' ) : '';
+		$model   = $this->plugin->ai()->image_model();
+		$quality = $this->plugin->ai()->image_quality();
 		MakeStore::change(
 			$product,
 			$job['stamp'],
-			static function ( array $now ) use ( $slot, $word ): array {
+			static function ( array $now ) use ( $slot, $word, $model, $quality ): array {
+				$now = MakeStore::drawn_by( $now, $model, $quality ); // Vẽ lại thì theo cài đặt đang dùng, không theo lúc bắt đầu.
 				if ( $slot ) {
 					unset( $now['made'][ $slot ] );
 					$now['asked'][ $slot ] = $word;
@@ -222,9 +228,13 @@ final class MakeActions extends FormHandler {
 		if ( ! $job || ! $job['trial'] || MakeStore::LOOK !== $job['state'] ) {
 			$this->back_to( 'error', 'Chưa có bộ vẽ thử đủ tấm để duyệt.', self::url( $product ) );
 		}
-		MakeStore::trust( $job['model'], $product );
+		$mixed = MakeStore::mixed( $job );
+		if ( $mixed ) {
+			$this->back_to( 'error', 'Tấm ' . implode( ', ', array_map( [ ReadySet::class, 'number' ], $mixed ) ) . ' do model hoặc chất lượng khác vẽ, nên chưa nói được gì về model đang dùng. Vẽ lại các tấm đó trước.', self::url( $product ) );
+		}
+		MakeStore::trust( $job['model'], AiConfig::quality( $job['quality'] ?? '' ), $product );
 		MakeStore::drop( $product );
-		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' cho phép model ' . $job['model'] . ' dựng bộ ảnh, sau khi xem bản vẽ thử #' . $product . '.' );
+		$this->plugin->logger()->warning( 'catalog', 'Người dùng #' . get_current_user_id() . ' cho phép model ' . $job['model'] . ', chất lượng ' . AiConfig::quality( $job['quality'] ?? '' ) . ', dựng bộ ảnh, sau khi xem bản vẽ thử #' . $product . '.' );
 		$this->back_to( 'success', 'Model ' . $job['model'] . ' được dùng cho sản phẩm mới.', self::url() );
 	}
 

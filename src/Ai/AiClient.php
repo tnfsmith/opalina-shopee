@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 final class AiClient {
 
-	/** Câu trả lời từng mảnh nặng gấp hàng chục lần phần chữ, nhất là khi model gửi cả phần suy luận. */
-	const MAX_BODY = 16777216;
+	/** Câu trả lời từng mảnh nặng gấp hàng chục lần phần chữ, nhất là khi model gửi cả phần suy luận. Ảnh PNG lớn cũng nặng. */
+	const MAX_BODY = 33554432;
 
 	/** nginx, Cloudflare ngắt một câu trả lời đến quá chậm; 9Router báo 502 khi model im lặng quá 60 giây. */
 	const PROXY_TIMEOUTS = [ 408, 502, 504, 524 ];
@@ -31,8 +31,13 @@ final class AiClient {
 	/** Độ dài của một bài sản phẩm đầy đủ, còn dư nhiều. */
 	const POST_TOKENS = 16000;
 
-	/** Vẽ một ảnh thường mất một đến ba phút. */
-	const DRAWING = 280;
+	/** Giây chờ một ảnh, theo chất lượng. Phải ngắn hơn SetMaker::LONGEST. */
+	const DRAWING = [
+		'medium' => 280,
+		'high'   => 320,
+		'xhigh'  => 480,
+		'max'    => 580,
+	];
 
 	/** @var string */
 	private $url;
@@ -64,6 +69,14 @@ final class AiClient {
 		'received'   => 0,
 		'thought'    => 0,
 		'refused'    => '',
+	];
+
+	/** @var array{side:int[],seconds:float,sent:int,received:int} */
+	private $drawn = [
+		'side'     => [ 0, 0 ],
+		'seconds'  => 0.0,
+		'sent'     => 0,
+		'received' => 0,
 	];
 
 	/**
@@ -227,22 +240,27 @@ final class AiClient {
 
 	/**
 	 * Make one picture from others (9Router /v1/images/generations). The pictures keep their order, so the words can speak of
-	 * the first and the second one. No size is asked for: the picture then comes as the model made it.
+	 * the first and the second one. They have to go into "images": 9Router drops a list in "image" and any field it does not
+	 * know without a word, and answers with a picture made from the prompt alone. No size, number or format is asked for:
+	 * with one of these 9Router leaves the picture endpoint of the model for a detour through a chat model.
 	 *
 	 * @param string[] $pictures JPG.
 	 * @param string   $model    Model that makes pictures.
-	 * @param int      $timeout  Seconds to wait.
+	 * @param string   $quality  One of AiConfig::QUALITIES.
 	 * @return string PNG or JPG.
 	 * @throws SyncException When there is no picture.
 	 */
-	public function draw( string $prompt, array $pictures, string $model, int $timeout = self::DRAWING ): string {
+	public function draw( string $prompt, array $pictures, string $model, string $quality = AiConfig::QUALITY ): string {
 		if ( '' === $model ) {
 			throw new SyncException( 'Chưa chọn model vẽ ảnh. Vào Shopee Sync → Cấu hình AI để chọn.' );
 		}
-		$ask = [
-			'model'  => $model,
-			'prompt' => $prompt,
-			'images' => array_map(
+		$quality = AiConfig::quality( $quality );
+		$ask     = [
+			'model'      => $model,
+			'prompt'     => $prompt,
+			'quality'    => $quality,
+			'background' => 'opaque',
+			'images'     => array_map(
 				static function ( string $jpg ): string {
 					return 'data:image/jpeg;base64,' . base64_encode( $jpg ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- cách gửi ảnh cho cổng AI.
 				},
@@ -250,13 +268,48 @@ final class AiClient {
 			),
 		];
 
-		$data  = self::decode( $this->send( 'POST', '/images/generations?response_format=b64_json', self::json( $ask ), $timeout ) );
+		wp_raise_memory_limit( 'image' );
+		$started = microtime( true );
+		try {
+			$data = self::decode( $this->send( 'POST', '/images/generations?response_format=b64_json', self::json( $ask ), self::DRAWING[ $quality ] ) );
+		} catch ( SyncException $e ) {
+			throw $this->no_picture( $e, $quality );
+		}
 		$made  = $data['data'][0]['b64_json'] ?? '';
 		$bytes = is_string( $made ) ? (string) base64_decode( (string) preg_replace( '#^data:[^,]*,#', '', $made ), true ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- ảnh cổng AI trả về.
-		if ( '' === $bytes || false === @getimagesizefromstring( $bytes ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- không phải ảnh thì báo ở dưới.
+		$size  = '' !== $bytes ? @getimagesizefromstring( $bytes ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- không phải ảnh thì báo ở dưới.
+		if ( ! $size ) {
 			throw new SyncException( 'Model ' . $model . ' không trả ảnh về.', true );
 		}
+		$usage       = is_array( $data['usage'] ?? null ) ? $data['usage'] : [];
+		$this->drawn = [
+			'side'     => [ (int) $size[0], (int) $size[1] ],
+			'seconds'  => microtime( true ) - $started,
+			'sent'     => self::number( $usage, [ 'input_tokens', 'prompt_tokens' ] ),
+			'received' => self::number( $usage, [ 'output_tokens', 'completion_tokens' ] ),
+		];
 		return $bytes;
+	}
+
+	/**
+	 * How the last draw() went: width and height, seconds, tokens (0 = the gateway did not say; 9Router does since December 2026).
+	 *
+	 * @return array{side:int[],seconds:float,sent:int,received:int}
+	 */
+	public function drawn(): array {
+		return $this->drawn;
+	}
+
+	/** Say what the owner can do when the gateway gives no picture. */
+	private function no_picture( SyncException $e, string $quality ): SyncException {
+		if ( false !== stripos( $e->getMessage(), 'usage limit' ) ) {
+			// 9Router báo "reset after 7m" là giờ nó thử lại, không phải giờ hết hạn mức: thử lại mỗi vài phút chỉ vô ích.
+			return new SyncException( 'Hết lượt vẽ ảnh của tài khoản ChatGPT đang nối ở 9Router. Mọi model gpt-image dùng chung một hạn mức tính theo 24 giờ, đổi model không có thêm lượt. Chờ tới khi có lượt lại. ' . $e->getMessage(), false, $e );
+		}
+		if ( in_array( $quality, AiConfig::DETOUR, true ) && $this->status > 0 && 429 !== $this->status ) {
+			return new SyncException( $e->getMessage() . ' Đang dùng chất lượng "' . AiConfig::QUALITIES[ $quality ] . '". Lỗi lặp lại thì chọn "' . AiConfig::QUALITIES[ AiConfig::QUALITY ] . '" ở Shopee Sync → Cấu hình AI.', $e->is_retryable(), $e );
+		}
+		return $e;
 	}
 
 	/**

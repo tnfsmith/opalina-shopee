@@ -95,6 +95,12 @@ details.opl-card > summary { cursor: pointer; padding: 4px 0; }
 .opl-ai-result { max-width: 760px; margin-top: 10px; padding: 10px 14px; border: 1px solid #ddd0f7; border-radius: 8px; background: #faf8ff; }
 .opl-ai-result__row { position: relative; padding: 4px 0 4px 130px; line-height: 1.5; overflow-wrap: anywhere; }
 .opl-ai-result__row strong { position: absolute; left: 0; width: 122px; }
+.opl-ai-result__when { color: #646970; font-size: 12px; }
+.opl-ai-result__picture { display: block; width: 360px; max-width: 100%; height: auto; margin-top: 8px; border: 1px solid #dcdcde; border-radius: 6px; }
+.opl-ai-group { margin-top: 18px; }
+.opl-ai-group h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 6px; }
+.opl-ai-part { padding: 12px 0; border-top: 1px solid #f0f0f1; }
+.opl-ai-part__head { display: flex; align-items: flex-start; gap: 12px; }
 .opl-ai-result__row.is-ok strong::before { content: "✓ "; color: #1a7f37; }
 .opl-ai-result__row.is-warn strong::before { content: "! "; color: #9a6700; }
 .opl-ai-result__row.is-bad strong::before { content: "✕ "; color: var(--opl-bad); }

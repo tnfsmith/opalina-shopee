@@ -32,7 +32,7 @@ final class SetMaker {
 	const PHOTO_SIDE = 1400;
 
 	/** Một lượt lâu nhất chừng này giây. */
-	const LONGEST = 600;
+	const LONGEST = 660;
 
 	/** Vai của ảnh dùng được để vẽ, theo thứ tự ưu tiên. Không bao giờ gửi ảnh có người đeo đi vẽ. */
 	const USABLE = [ PhotoRole::ITEM, PhotoRole::SET, PhotoRole::BOX ];
@@ -212,8 +212,12 @@ final class SetMaker {
 		if ( '' !== $colour ) {
 			$sheets[] = $colour;
 		}
-		$bytes = $this->ai->client()->draw( MakePlan::words( $job, $slot, $sent, (string) ( $job['again'][ $slot ] ?? '' ) ), $sheets, $job['model'] );
+		$client  = $this->ai->client();
+		$quality = AiConfig::quality( $job['quality'] ?? '' );
+		$bytes   = $client->draw( MakePlan::words( $job, $slot, $sent, (string) ( $job['again'][ $slot ] ?? '' ) ), $sheets, $job['model'], $quality );
+		$drawn   = $client->drawn();
 		unset( $sheets );
+		$this->logger->info( 'catalog', 'AI vẽ #' . $id . ', tấm ' . ReadySet::number( $slot ) . ': ' . $job['model'] . ', chất lượng ' . $quality . ', ' . implode( '×', $drawn['side'] ) . ' px, ' . round( $drawn['seconds'] ) . ' giây.' );
 		$tries = (int) ( $job['tries'][ $slot ] ?? 0 ) + 1;
 		try {
 			$made = MakePhoto::finish( $bytes, $frame, $slot, $stone, in_array( $job['code'], [ 'PRL', 'PRG', MakePlan::PLAIN ], true ), $job['same'] );
@@ -221,8 +225,11 @@ final class SetMaker {
 			$this->again( $id, $job, $slot, $tries, $e );
 			return;
 		}
-		$made['file'] = MakeStore::put( $id, $slot, $made['png'] );
-		$made['at']   = time();
+		$made['file']    = MakeStore::put( $id, $slot, $made['png'] );
+		$made['at']      = time();
+		$made['model']   = $job['model'];
+		$made['quality'] = $quality;
+		$made['side']    = min( $drawn['side'] );
 		unset( $made['png'] );
 		$kept = MakeStore::change(
 			$id,

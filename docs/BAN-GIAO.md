@@ -10,7 +10,7 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 
 | Phần | Trạng thái |
 |---|---|
-| Plugin | 0.50.0 đã phát hành ngày 2027-01-01 (PR #104). Chủ shop đã cập nhật website tối cùng ngày. Đã đối chiếu ba tệp giao diện trên website với bản phát hành: khớp. Trang quản trị ghi v0.50.0. 0.50.1 (PR #107) chủ shop đồng ý phát hành cùng ngày, sửa lỗi không vẽ thử được món đã có bài Shopee |
+| Plugin | 0.50.0 đã phát hành ngày 2027-01-01 (PR #104). Chủ shop đã cập nhật website tối cùng ngày. Đã đối chiếu ba tệp giao diện trên website với bản phát hành: khớp. Trang quản trị ghi v0.50.0. 0.50.1 (PR #107) phát hành và chạy cùng ngày, sửa lỗi không vẽ thử được món đã có bài Shopee. 0.51.0 chủ shop đồng ý phát hành cùng ngày: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng |
 | Nhánh `main` | Không còn PR mã nào mở. Issue còn mở: #10 (báo cáo kế toán), chờ chủ shop cho đóng |
 | Ảnh website | 43 trên 43 sản phẩm đang dùng Bộ 9 Ảnh đã duyệt và được khóa (kiểm ngày 2027-01-01) |
 | Ảnh Shopee | 31 trên 32 bài đã có Bộ 9 Ảnh và ảnh từng phân loại. Còn bài 45763616738, Shopee đang duyệt |
@@ -24,14 +24,14 @@ Không có mã viết dở. Mọi việc còn lại nằm ở mục 2.
 
 ## 2. Việc còn lại
 
-### 2.1 Làm đầu tiên: vẽ thử bằng AI (cần 0.50.1)
+### 2.1 Làm đầu tiên: vẽ thử #1544 cho đạt
 
-0.50.0 không mở được #1544, #1521, #1530 vì cả ba đã có bài riêng trên Shopee. Website phải chạy 0.50.1.
+Trang: **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Mỗi tấm tốn một lượt vẽ.
 
-1. Chủ shop đăng nhập quản trị website trên trình duyệt có tiện ích Claude. Xem số phiên bản cạnh tiêu đề ở bất kỳ trang nào của menu Shopee Sync: phải là 0.50.0. Lướt qua các trang xem có lỗi không.
-2. Vào **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Vẽ thử một món đã duyệt: #1544, #1521 hoặc #1530. Việc này gọi AI, tốn lượt ảnh. Chủ shop đã đồng ý vẽ thử #1544 ngày 2027-01-01, chưa bấm được vì lỗi trên.
-3. Đưa chủ shop xem cạnh bộ đã duyệt. Chủ shop nói đạt thì mới dùng cho sản phẩm mới.
-4. Chưa ai gọi AI vẽ từ website thật. Cách làm và giới hạn: [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 29.
+1. Lần đầu (Flare, 2027-01-01) không đạt: tấm 01, 05, 06, 07 có ba hạt bạc thừa trên viên đá. Chủ shop đã nhận cỡ chấu của tấm 03 và cho vẽ lại bốn tấm kia bằng model mới.
+2. Xem bốn tấm mới cạnh bộ T75: đếm chấu, không hạt thừa, màu Citrine đúng chuẩn. Đưa chủ shop xem.
+3. Tấm 03 do Flare vẽ. Muốn bấm **Đạt** cho model mới thì tấm 03 cũng phải do model mới vẽ. **Chỉ chủ shop quyết định đạt hay không.**
+4. Kết quả từng lần và cách 9Router gọi model ảnh: [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 29.
 
 ### 2.2 Theo dõi lần đầu
 
