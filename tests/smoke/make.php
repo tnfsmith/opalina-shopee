@@ -47,7 +47,7 @@ final class Opl_Smoke_Painter {
 		}
 		if ( false !== strpos( $body, '\"faults\"' ) ) {
 			$wrong = (string) array_shift( $this->wrong );
-			return '' === $wrong ? '{"faults":[]}' : (string) wp_json_encode( [ 'faults' => [ [ 'bad' => true, 'said' => $wrong, 'fix' => 'Exactly four prongs.' ] ] ] );
+			return '' === $wrong ? '{"faults":[]}' : (string) wp_json_encode( [ 'faults' => [ [ 'kind' => 'count', 'said' => $wrong, 'fix' => 'Exactly four prongs.' ] ] ] );
 		}
 		return '{"khac":["Ảnh dựng thiếu một chấu"],"da":[55,42,82,69]}';
 	}

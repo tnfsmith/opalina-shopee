@@ -36,6 +36,9 @@ final class CutStore {
 	/** Chừa quanh khung AI khoanh, phần của cạnh dài: khung nó khoanh hay hụt một chút. */
 	const ROOM = 0.14;
 
+	/** Chỉ lấy một chiếc của đôi: chừa ít hơn, kẻo dính chiếc bên cạnh. */
+	const TIGHT = 0.06;
+
 	/** Cạnh dài nhất: lớn hơn thì máy chủ nặng mà ảnh ghép không nét thêm. */
 	const MAX_SIDE = 2400;
 
@@ -261,9 +264,10 @@ final class CutStore {
 	 *
 	 * @param int                                         $most Longest side.
 	 * @param array{0:float,1:float,2:float,3:float}|null $box  Only this part, PhotoRole::box(), with some room around it.
+	 * @param bool                                        $tight As little around it as possible.
 	 * @throws SyncException When it cannot be read.
 	 */
-	public static function sheet( int $photo, int $most, ?array $box = null ): string {
+	public static function sheet( int $photo, int $most, ?array $box = null, bool $tight = false ): string {
 		$path  = Picture::source( $photo );
 		$bytes = '' !== $path && is_readable( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
 		$info  = Picture::info( $bytes );
@@ -278,7 +282,7 @@ final class CutStore {
 			throw new PhotoException( 'Không đọc được tệp của ảnh #' . $photo . '.' );
 		}
 		if ( $box ) {
-			[ $left, $top, $width, $height ] = self::window( imagesx( $picture ), imagesy( $picture ), $box );
+			[ $left, $top, $width, $height ] = $tight ? self::tight( imagesx( $picture ), imagesy( $picture ), $box ) : self::window( imagesx( $picture ), imagesy( $picture ), $box );
 
 			$scale  = min( 1.0, $most / max( $width, $height ) );
 			$canvas = Picture::canvas( (int) round( $width * $scale ), (int) round( $height * $scale ), [ 255, 255, 255 ] );
@@ -305,6 +309,22 @@ final class CutStore {
 			$long          = (int) round( min( $side, $most ) );
 			$out[ $i ]     = (int) round( max( 0, min( $most - $long, ( $box[ $i ] + $box[ $i + 2 ] ) / 2 * $most - $long / 2 ) ) );
 			$out[ $i + 2 ] = $long;
+		}
+		return [ $out[0], $out[1], $out[2], $out[3] ];
+	}
+
+	/**
+	 * One piece of a pair: not square, or the other one is in the picture again.
+	 *
+	 * @param array{0:float,1:float,2:float,3:float} $box PhotoRole::box().
+	 * @return array{0:int,1:int,2:int,3:int} Left, top, width, height in px.
+	 */
+	public static function tight( int $width, int $height, array $box ): array {
+		$out = [];
+		foreach ( [ $width, $height ] as $i => $most ) {
+			$room          = self::TIGHT * ( $box[ $i + 2 ] - $box[ $i ] );
+			$out[ $i ]     = (int) round( max( 0.0, $box[ $i ] - $room ) * $most );
+			$out[ $i + 2 ] = max( 1, (int) round( min( 1.0, $box[ $i + 2 ] + $room ) * $most ) - $out[ $i ] );
 		}
 		return [ $out[0], $out[1], $out[2], $out[3] ];
 	}

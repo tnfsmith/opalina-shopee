@@ -240,7 +240,7 @@ final class SetMaker {
 	 */
 	private static function photos( array $job, int $slot, int $side, int $most = MakePlan::SENT ): array {
 		$base = $job['piece']['base'][ $slot ] ?? null;
-		$out  = $base ? [ CutStore::sheet( $base[0], $side, $base[1] ) ] : [];
+		$out  = $base ? [ CutStore::sheet( $base[0], $side, $base[1], 7 === $slot && MakePlan::EARRING === $job['type'] ) ] : [];
 		foreach ( $job['photos'] as $photo ) {
 			if ( count( $out ) < $most && ( ! $base || $photo !== $base[0] ) ) {
 				$out[] = CutStore::sheet( $photo, $side, $job['piece']['box'][ $photo ] ?? null );

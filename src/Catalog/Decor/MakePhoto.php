@@ -43,6 +43,9 @@ final class MakePhoto {
 		0 => [ 80, 300, 1920, 1920 ],
 	];
 
+	/** Cạnh dài của món chiếm ít nhất chừng này khung, như bìa T75, dù khuôn của mẫu dẹt hay cao hơn món. */
+	const FULL = 0.76;
+
 	/** Ảnh cùng dáng chỉ đổi đá thì ngoài viên đá phải gần như y ảnh gốc, thang 0–255. Thử thật: cùng món 4,7, khác món 30. */
 	const SAME_MOST = 12.0;
 
@@ -388,7 +391,7 @@ final class MakePhoto {
 
 	/**
 	 * Where the picture goes on the page, so that the piece stands where the one of the approved set stands: as large as
-	 * that one, or a little larger when it has another shape and there is room.
+	 * that one, or larger when it has another shape and there is room.
 	 *
 	 * @param float[] $seen Box of the piece, parts of 1.
 	 * @param float[] $want Box of the other piece, parts of 1.
@@ -407,7 +410,9 @@ final class MakePhoto {
 		$high = $seen[3] - $seen[1];
 		$fit  = min( ( $want[2] - $want[0] ) / $wide, ( $want[3] - $want[1] ) / $high );
 		$even = sqrt( ( $want[2] - $want[0] ) * ( $want[3] - $want[1] ) / ( $wide * $high ) );
-		$side = min( max( $fit, $even ), 1.3 * $fit, ( $room[2] - $room[0] ) / $wide, ( $room[3] - $room[1] ) / $high );
+		$full = self::FULL * self::SIDE;
+		$full = min( $full, max( $want[2] - $want[0], $want[3] - $want[1] ) ) / max( $wide, $high );
+		$side = min( max( min( max( $fit, $even ), 1.3 * $fit ), $full ), ( $room[2] - $room[0] ) / $wide, ( $room[3] - $room[1] ) / $high );
 		$x    = ( $want[0] + $want[2] ) / 2;
 		$y    = ( $want[1] + $want[3] ) / 2;
 		$x    = max( $room[0] + $wide * $side / 2, min( $room[2] - $wide * $side / 2, $x ) );

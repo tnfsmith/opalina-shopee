@@ -74,9 +74,10 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.51.0: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng ảnh | Đã gộp, [PR #108](https://github.com/tnfsmith/opalina-shopee/pull/108) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website đã chạy, cả sáu phần test đều đạt cùng ngày. Bốn tấm #1544 đã vẽ lại, chờ chủ shop xem. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.51.1: test vẽ ảnh báo mức chất lượng có tác dụng hay không, AI vẽ giữ đúng kiểu ổ đá | Đã gộp, [PR #109](https://github.com/tnfsmith/opalina-shopee/pull/109) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.52.0: AI dựng bộ ảnh bằng cách chỉnh ảnh chụp thật, đọc cấu tạo món trước, so từng tấm với ảnh chụp | Đã gộp, [PR #110](https://github.com/tnfsmith/opalina-shopee/pull/110) | **Chủ shop cho tự phát hành ngày 2027-01-01.** Website đã chạy. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
-| 0.53.0: sửa đúng chỗ sai trên tấm đã vẽ, đầu chấu nhỏ như T75, không chữ khắc giả | `feat/0-53-sua-dung-cho` | **Chủ shop cho tự phát hành ngày 2027-01-01.** Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
+| 0.53.0: sửa đúng chỗ sai trên tấm đã vẽ, đầu chấu nhỏ như T75, không chữ khắc giả | Đã gộp, [PR #111](https://github.com/tnfsmith/opalina-shopee/pull/111) | **Chủ shop cho tự phát hành ngày 2027-01-01.** Website đã chạy. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
+| 0.53.1: chỉ tự sửa lỗi cấu tạo, món đủ lớn trong khung, tấm 07 bông tai chỉ một chiếc | `fix/0-53-1-loi-nang` | **Chủ shop cho tự phát hành ngày 2027-01-01.** Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 
-Bản mới nhất đã phát hành: 0.53.0.
+Bản mới nhất đã phát hành: 0.53.1.
 
 ## 3. Luật không được phá
 
