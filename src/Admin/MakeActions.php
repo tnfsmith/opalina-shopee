@@ -113,7 +113,7 @@ final class MakeActions extends FormHandler {
 	 */
 	private function asked( int $product, bool $trial, array $post ): array {
 		$shop = (int) ( $this->plugin->connected_shop()['shop_id'] ?? 0 );
-		$row  = DecorRows::alone( ( new DecorRows( $shop, $this->plugin->settings() ) )->every() )[ $product ] ?? null;
+		$row  = DecorRows::by_product( ( new DecorRows( $shop, $this->plugin->settings() ) )->every() )[ $product ] ?? null;
 		if ( ! $row ) {
 			throw new SyncException( 'Không thấy sản phẩm website này.' );
 		}

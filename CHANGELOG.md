@@ -2,6 +2,12 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.50.1] – chờ phát hành
+
+### Fixed
+
+- **Vẽ thử và dựng bộ ảnh cho món đã có bài riêng trên Shopee.** Trang **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh** tìm món theo mã bài Shopee thay vì mã website, nên chỉ mở được món chưa có bài riêng. Nay #1544, #1521, #1530 đều có nút vẽ thử.
+
 ## [0.50.0] – beta
 
 AI đang nối với plugin dựng Bộ 9 Ảnh cho sản phẩm mới, theo đúng khuôn các bộ đã duyệt.

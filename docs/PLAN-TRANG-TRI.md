@@ -245,6 +245,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T86 | Đưa các bộ T79–T82 lên R2 và đổi trên hai sàn; dựng năm bộ cho bài Shopee bán nhiều loại đá. Tệp: `docs/trang-tri/t86/`, tấm 04 của #2740 ở `docs/trang-tri/t80/`, tài liệu | Claude Code, 2026-12-31 | Xong 2026-12-31. 25 sản phẩm website, 15 bài Shopee | [Kết quả](trang-tri/t86/README.md) |
 | T87 | Rà soát ảnh hai sàn và kho R2; dựng ảnh nhỏ cho từng phân loại. Tệp: `docs/trang-tri/t87/`, tài liệu | Claude Code, 2026-12-31 | Đã rà soát, đã dựng 78 ảnh, chủ shop duyệt 2026-12-31 | [Kết quả](trang-tri/t87/README.md) |
 | T88 | Bản 0.48.0: cất ảnh phân loại trên R2, gán cho từng phân loại, một nút đổi cả hai sàn, khôi phục được; rồi đổi 32 bài Shopee và 23 sản phẩm website. Tệp: `src/Catalog/Option*.php`, `src/Catalog/Decor/OptionPhotos.php`, `src/Admin/Pages/DecorOptions.php`, `src/Admin/DecorActions.php`, `assets/decor.*`, `tests/`, tài liệu | Claude Code, 2026-12-31 | Đã phát hành, PR #99. Đã đổi 23 sản phẩm website và 31 bài Shopee trong đêm 2026-12-31, bài 45763616738 chờ Shopee duyệt | Mục 27 |
+| T89 | Bản 0.50.1: trang AI dựng bộ ảnh mở được món đã có bài riêng trên Shopee. Tệp: `src/Catalog/Decor/DecorRows.php`, `src/Admin/Pages/DecorMake.php`, `src/Admin/MakeActions.php`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Chờ chủ shop cho phát hành | Mục 29 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -1046,6 +1047,8 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 - Bốn tấm vẽ bằng Codex với đúng lời dặn này (mặt dây 4 cánh hoa và mặt dây một viên) đều qua máy đo.
 - Dựng lại sáu bộ #1530, #1521, #1544, #1539, #3180, #2740 bằng trang mới từ phần ảnh món hàng của bộ đã duyệt: 42 tấm đều qua cửa kiểm, đặt cạnh bộ đã duyệt thấy khớp bố cục.
 - **Chưa thử:** gọi AI vẽ từ website thật. Đó là bước vẽ thử đầu tiên sau khi cập nhật.
+
+**0.50.1, sửa ngày 2027-01-01.** Lần đầu mở trang trên website thật để vẽ thử #1544 thì không có biểu mẫu. `DecorRows::alone()` đánh số dòng theo mã bài Shopee, còn trang và nút bắt đầu tìm theo mã website, nên món đã có bài riêng trên Shopee không mở được. Nay cả hai dùng `DecorRows::by_product()`. Bài thử cũ chỉ có món chưa lên Shopee nên không lộ lỗi; đã thêm bài thử với món đang có bài Shopee. Chưa gọi AI vẽ lần nào.
 
 **Giới hạn đã biết**
 

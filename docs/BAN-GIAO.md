@@ -10,8 +10,8 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 
 | Phần | Trạng thái |
 |---|---|
-| Plugin | 0.50.0 đã phát hành ngày 2027-01-01 (PR #104). Chủ shop đã cập nhật website tối cùng ngày. Đã đối chiếu ba tệp giao diện trên website với bản phát hành: khớp. Chưa xem trang quản trị sau khi cập nhật, vì trình duyệt bị đăng xuất |
-| Nhánh `main` | Không còn PR mã nào mở. Issue còn mở: #10 (báo cáo kế toán), chờ chủ shop cho đóng |
+| Plugin | 0.50.0 đã phát hành ngày 2027-01-01 (PR #104). Chủ shop đã cập nhật website tối cùng ngày. Đã đối chiếu ba tệp giao diện trên website với bản phát hành: khớp. Trang quản trị ghi v0.50.0. **0.50.1 đang chờ phát hành**, sửa lỗi không vẽ thử được món đã có bài Shopee |
+| Nhánh `main` | PR 0.50.1 đang mở, chờ chủ shop. Issue còn mở: #10 (báo cáo kế toán), chờ chủ shop cho đóng |
 | Ảnh website | 43 trên 43 sản phẩm đang dùng Bộ 9 Ảnh đã duyệt và được khóa (kiểm ngày 2027-01-01) |
 | Ảnh Shopee | 31 trên 32 bài đã có Bộ 9 Ảnh và ảnh từng phân loại. Còn bài 45763616738, Shopee đang duyệt |
 | Kho R2 | 51 bộ ảnh đã duyệt (464 ảnh), 78 ảnh phân loại |
@@ -20,14 +20,16 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 | Đồng bộ tồn liên tục | Đang **tắt**. Tồn đã san bằng một lần ngày 2026-12-27 |
 | Bot Telegram, content.opalina.vn | Ở repo riêng, có tài liệu bàn giao riêng. Bài Facebook dùng Bộ 9 Ảnh từ 17:20 ngày 2027-01-01 |
 
-Không có mã viết dở. Mọi việc còn lại nằm ở mục 2.
+Mã 0.50.1 đã xong, chờ phát hành. Mọi việc khác còn lại nằm ở mục 2.
 
 ## 2. Việc còn lại
 
-### 2.1 Làm đầu tiên: vẽ thử bằng AI (website đã chạy 0.50.0)
+### 2.1 Làm đầu tiên: vẽ thử bằng AI (cần 0.50.1)
+
+0.50.0 không mở được #1544, #1521, #1530 vì cả ba đã có bài riêng trên Shopee. Phát hành 0.50.1 và cập nhật website trước.
 
 1. Chủ shop đăng nhập quản trị website trên trình duyệt có tiện ích Claude. Xem số phiên bản cạnh tiêu đề ở bất kỳ trang nào của menu Shopee Sync: phải là 0.50.0. Lướt qua các trang xem có lỗi không.
-2. Vào **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Vẽ thử một món đã duyệt: #1544, #1521 hoặc #1530. Việc này gọi AI, tốn lượt ảnh. Ngày 2027-01-01 đã hỏi chủ shop về #1544, **chưa có câu trả lời**, nên hỏi lại trước khi bấm.
+2. Vào **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Vẽ thử một món đã duyệt: #1544, #1521 hoặc #1530. Việc này gọi AI, tốn lượt ảnh. Chủ shop đã đồng ý vẽ thử #1544 ngày 2027-01-01, chưa bấm được vì lỗi trên.
 3. Đưa chủ shop xem cạnh bộ đã duyệt. Chủ shop nói đạt thì mới dùng cho sản phẩm mới.
 4. Chưa ai gọi AI vẽ từ website thật. Cách làm và giới hạn: [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 29.
 
