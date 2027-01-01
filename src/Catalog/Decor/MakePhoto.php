@@ -476,7 +476,7 @@ final class MakePhoto {
 	 * The stone, by its colour. Of a pair the one on the right.
 	 *
 	 * @param resource $page Page.
-	 * @return float[]|null Left, top, right, bottom in px of the page; null = no colour to go by.
+	 * @return int[]|null Left, top, right, bottom in px of the page; null = no colour to go by.
 	 */
 	public static function gem( $page ): ?array {
 		$side  = 500;

@@ -39,6 +39,12 @@ final class MakeActions extends FormHandler {
 		foreach ( [ 'file', 'tile', 'done' ] as $action ) {
 			add_action( 'wp_ajax_opl_shopee_make_' . $action, [ $this, $action ] );
 		}
+		add_filter(
+			'woocommerce_duplicate_product_exclude_meta',
+			static function ( $keys ): array {
+				return array_merge( (array) $keys, [ MakeStore::META ] ); // Bản sao không được dùng chung ảnh đang chờ duyệt.
+			}
+		);
 	}
 
 	/** The page of one product. */

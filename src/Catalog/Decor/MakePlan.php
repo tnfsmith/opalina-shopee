@@ -225,10 +225,11 @@ final class MakePlan {
 	/** The name without stone and decoration: two products with the same form differ in the stone only. */
 	public static function form( string $name ): string {
 		$name = mb_strtolower( DecorPlan::short_name( $name ) );
+		$name = (string) preg_replace( '/xanh lá/u', 'xanh', $name ); // Trước khi bỏ tên đá, kẻo còn sót chữ "lá".
 		foreach ( self::STONES as $stone ) {
 			$name = (string) preg_replace( '/' . $stone['find'] . '/u', ' ', $name );
 		}
-		$name = (string) preg_replace( '/xanh lá|trắng|thiên nhiên|tự nhiên|biển/u', ' ', $name );
+		$name = (string) preg_replace( '/xanh|trắng|thiên nhiên|tự nhiên|biển/u', ' ', $name );
 		return trim( (string) preg_replace( '/[^\p{L}\p{N}]+/u', ' ', $name ) );
 	}
 

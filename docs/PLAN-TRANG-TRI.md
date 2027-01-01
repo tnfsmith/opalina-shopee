@@ -330,6 +330,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2027-01-01 | Duyệt năm ảnh ghép đeo trên cổ cho tấm 02 của mặt dây 3 cánh hoa, thay trên website và Shopee | Chủ shop |
 | 2027-01-01 | Ảnh đưa lên hai sàn phải theo đúng chuẩn Bộ 9 Ảnh hiện tại, không lệch khi đổi AI. Đặt quy tắc rõ ràng cho mọi nguồn, kể cả bot Telegram và content.opalina.vn | Chủ shop |
 | 2027-01-01 | Đồng ý gộp PR #102, phát hành 0.49.0. Website cập nhật xong thì gộp PR #84 ở repo bot và đưa bản bot mới lên n8n | Chủ shop |
+| 2027-01-01 | Đồng ý gộp PR #103. Muốn plugin dùng AI đang nối để dựng bộ ảnh cho sản phẩm mới, cùng một chuẩn. Skill Hermes đã cập nhật bản mới nhất | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -1017,3 +1018,37 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 - Website lên 0.49.0, công tắc đang bật. Đọc qua API: 43 sản phẩm công khai, cả 43 được nhận là đang dùng bộ đã duyệt. Theo dõi mẫu: Shopee 31, website 43, không có việc nào.
 - Bot bản mới bật lúc 15:03 (`b9636768`, bản trước `b7a34b8f`). Chạy mã đang bật trên dữ liệu thật của #3180, #3223, #3233, #3239, #3248, không ghi: cả năm giữ đúng chín ảnh, chỉ đổi clip.
 - Chưa thử: đăng một sản phẩm mới thật từ đầu tới cuối. Lần đầu có mẫu mới thì theo dõi.
+
+## 29. AI dựng bộ ảnh ngay trong plugin (0.50.0)
+
+**Vì sao làm.** Từ 0.49.0 sản phẩm mới phải có Bộ 9 Ảnh mới công khai được, nhưng bộ ảnh vẫn phải dựng trên máy. Chủ shop muốn dùng luôn AI đang nối với plugin.
+
+**Trang:** **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**.
+
+| Việc | Cách làm | Mã nguồn |
+|---|---|---|
+| Gọi AI vẽ | Cổng 9Router, `/images/generations`, cùng địa chỉ và khóa đang dùng. Model ở Cấu hình AI, đặt sẵn `cx/gpt-image-2.6-flare` | `Ai/AiClient.php` |
+| Lời dặn, loại món, màu đá, bảng thông số | Một nơi cho mọi model. Đá theo ảnh chuẩn ở mục 24 | `Catalog/Decor/MakePlan.php` |
+| Đo và chỉnh | Làm trắng nền, đo màu đá, đặt món đúng chỗ như tấm khuôn. Lệch màu dưới 25° thì chỉnh về chuẩn, hơn thì vẽ lại | `Catalog/Decor/MakePhoto.php` |
+| Chạy nền | Mỗi lượt một tấm: 3, 1, 5, 6, 7. AI bận thì nghỉ ba phút, sáu lần thì dừng | `Ai/SetMaker.php`, `Scheduler::H_MAKE` |
+| Chỗ chờ duyệt | Ghi cùng sản phẩm, ảnh ở `uploads/opl-shopee-make`, tên không đoán được. Duyệt hoặc bỏ thì xóa | `Catalog/Decor/MakeStore.php` |
+| Logo, chữ, thước | Vẽ trên trang, lấy nguyên cách đặt của T77–T81 | `assets/make.js` |
+| Cất bộ đã duyệt | Qua đúng cửa kiểm của 0.49.0. Không ghi đè bộ đã có | `Admin/MakeActions.php` |
+
+**Hai cách vẽ**
+
+- **Cùng dáng, khác đá:** AI sửa chính tấm đã duyệt, chỉ đổi màu đá. Phần còn lại lệch quá mức thì bị loại.
+- **Dáng mới:** AI vẽ theo ảnh chụp thật, góc và bố cục theo khuôn. Tấm 03 vẽ trước, các tấm sau theo tấm đó để năm tấm cùng một món.
+
+**Đã thử trên máy ngày 2027-01-01**
+
+- Bốn tấm vẽ bằng Codex với đúng lời dặn này (mặt dây 4 cánh hoa và mặt dây một viên) đều qua máy đo.
+- Dựng lại sáu bộ #1530, #1521, #1544, #1539, #3180, #2740 bằng trang mới từ phần ảnh món hàng của bộ đã duyệt: 42 tấm đều qua cửa kiểm, đặt cạnh bộ đã duyệt thấy khớp bố cục.
+- **Chưa thử:** gọi AI vẽ từ website thật. Đó là bước vẽ thử đầu tiên sau khi cập nhật.
+
+**Giới hạn đã biết**
+
+- Máy không đếm được chấu và đá tấm. Phải đếm trên hàng thật, điền vào ô **Đếm trên hàng thật**, rồi tự xem lại.
+- Tấm 02 cần ảnh người thật đang đeo đúng món. AI không vẽ người.
+- Ngọc trai và đá không màu không tự đo được mép viên. AI ước lượng, người duyệt kéo thước cho khớp.
+- Ảnh từng phân loại và bảng size vẫn tải lên riêng.

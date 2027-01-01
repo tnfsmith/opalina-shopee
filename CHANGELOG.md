@@ -2,6 +2,24 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.50.0] – chờ phát hành
+
+AI đang nối với plugin dựng Bộ 9 Ảnh cho sản phẩm mới, theo đúng khuôn các bộ đã duyệt.
+
+### Added
+
+- **AI dựng bộ ảnh.** Trang mới ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Chọn sản phẩm và một bộ đã duyệt làm khuôn, AI vẽ năm tấm ở nền, đóng trang vẫn chạy tiếp.
+- **AI chỉ vẽ món hàng.** Logo, tên, thước đo và bảng thông số do plugin đặt vào. Tấm gói quà và bảo hành lấy nguyên từ bộ đã duyệt có cùng loại giấy kiểm định.
+- **Máy tự đo từng tấm.** Nền trắng, màu đá, món hàng có bị cắt hay không. Tấm sai thì vẽ lại kèm lý do, nhiều nhất ba lần rồi dừng chờ người xem.
+- **AI so lại với ảnh chụp** và nêu chỗ nghi sai, ví dụ thiếu chấu. Lời này chỉ để nhắc, người duyệt quyết định.
+- **Xem đủ chín tấm cạnh bộ làm khuôn**, sửa chữ, kéo thước, vẽ lại từng tấm kèm lời dặn, rồi mới duyệt.
+- **Đổi model thì phải vẽ thử trước.** Model mới vẽ lại một món đã duyệt để so. Chủ shop bấm đạt thì mới dùng được cho sản phẩm mới.
+- **Chọn model vẽ ảnh** ở **Shopee Sync → Cấu hình AI**. Dùng chung địa chỉ và khóa AI đang có.
+
+### Security
+
+- Không gửi cho AI ảnh có người đeo, SKU, tên shop, giá hay đơn hàng. Duyệt xong bộ ảnh chỉ vào kho, hai sàn chưa đổi.
+
 ## [0.49.0] – beta
 
 Mọi ảnh sản phẩm lên hai sàn phải là Bộ 9 Ảnh đã duyệt, dù ảnh tới từ đâu và do AI nào làm.

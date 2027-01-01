@@ -565,6 +565,28 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 Các bước cho sản phẩm mới: [Quy tắc ảnh sản phẩm](trang-tri/QUY-TAC-ANH-SAN-PHAM.md).
 
+**AI dựng bộ ảnh cho sản phẩm mới (từ 0.50.0)**
+
+Cần bật AI ở **Shopee Sync → Cấu hình AI** và nối kho R2. Mở **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**.
+
+Lần đầu, và mỗi lần đổi model vẽ ảnh:
+
+1. Bấm **Vẽ thử** một món đã duyệt, rồi **Cho AI vẽ thử**. Bộ đang đăng không bị đụng tới.
+2. Khoảng 10 đến 20 phút sau mở lại, so năm tấm với bộ đã duyệt.
+3. Giống thì bấm **Đạt, cho model này dựng sản phẩm mới**. Chưa giống thì vẽ lại từng tấm, hoặc đổi model.
+
+Mỗi sản phẩm mới:
+
+1. Lưu sản phẩm ở dạng nháp, đủ tên, thông số và ảnh chụp: chính diện, nghiêng, cạnh, người đeo.
+2. Bấm **Dựng bộ ảnh**. Chọn bộ làm khuôn cùng loại. Món chỉ khác loại đá thì đánh dấu **Y hệt bộ trên, chỉ khác loại đá**.
+3. Đếm số chấu, số đá tấm trên hàng thật và điền vào.
+4. AI vẽ xong thì xem từng tấm, bấm đúp để xem đủ cỡ. Chọn ảnh người đeo cho tấm 02. Kéo thước ở tấm 04 cho chạm mép đá. Điền đủ bảng thông số.
+5. Tấm nào sai thì mở **Vẽ lại tấm này**, ghi sai chỗ nào.
+6. Đánh dấu đã xem, bấm **Duyệt, cất vào kho**. Hai sàn chưa đổi.
+7. Sang **Bộ ảnh đã duyệt** để đổi ảnh website, rồi **Shopee Sync → Ghép 2 sàn → tab Bản nháp** để tạo bài Shopee.
+
+AI bận hoặc website khởi động lại giữa chừng thì plugin tự làm tiếp từ tấm đang dở.
+
 **Đổi ảnh sản phẩm**
 
 1. Chọn mẫu. Thẻ mẫu dùng ảnh thật của shop, có nhãn **Hợp dịp này** theo tháng.
