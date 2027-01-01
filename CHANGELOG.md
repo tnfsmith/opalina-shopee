@@ -2,6 +2,25 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.53.0] – beta
+
+AI dựng bộ ảnh sửa đúng chỗ sai trên tấm đã vẽ, thay vì vẽ lại cả tấm.
+
+### Changed
+
+- **Tấm có một chỗ sai thì chỉ sửa chỗ đó**, phần đã đẹp giữ nguyên. Vẽ lại từ đầu hay mắc đúng lỗi cũ. Mỗi tấm được vẽ và sửa nhiều nhất 4 lần.
+- Đầu chấu nhỏ hơn: chừng nửa bề rộng trên ảnh chụp, chỉ như chấm bạc sát mép đá, đúng chuẩn T75.
+- Ảnh chụp có trụ cắm trong đệm vẫn được dùng làm gốc, phần trụ bị che lấy theo ảnh khác.
+
+### Added
+
+- Ở **Vẽ lại tấm này** có cách **Sửa đúng chỗ ghi ở trên, giữ nguyên phần khác**.
+
+### Fixed
+
+- Không vẽ chữ hay dấu khắc giả trên bạc.
+- Bông tai nụ: mỗi chiếc đúng một trụ. Nhìn chính diện thì không thấy trụ.
+
 ## [0.52.0] – beta
 
 AI dựng bộ ảnh bám đúng ảnh chụp thật, như cách đã làm bộ chuẩn T75.

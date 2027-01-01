@@ -115,6 +115,14 @@ final class SetMakerTest extends TestCase {
 		$this->assertSame( [ 1, 5, 3, 6, 7 ], SetMaker::order( [ 5, 1 ] ), 'Góc có ảnh chụp làm trước.' );
 	}
 
+	public function test_one_place_is_corrected_and_the_rest_stays(): void {
+		$text = MakePlan::correction( [ 'type' => MakePlan::EARRING, 'build' => '4 chấu', 'facts' => [ 'One post.' ] ], 2, 'Remove the second post of the left stud.' );
+		foreach ( [ 'CORRECT ONLY THIS: Remove the second post', 'next 2 pictures are photographs', 'Everything else stays exactly', '- One post.', '4 chấu', 'No text, no logo' ] as $part ) {
+			$this->assertStringContainsString( $part, $text );
+		}
+		$this->assertStringContainsString( 'Picture 2 is a photograph', MakePlan::correction( [ 'type' => MakePlan::RING, 'build' => '', 'facts' => [] ], 1, 'x' ) );
+	}
+
 	public function test_the_photos_are_cut_close(): void {
 		foreach ( [
 			[ [ 0.2, 0.4, 0.7, 0.6 ], [ 240, 1680, 2560, 2560 ] ],

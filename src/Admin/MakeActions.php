@@ -186,20 +186,32 @@ final class MakeActions extends FormHandler {
 		if ( ! $job || ( $slot && ! in_array( $slot, MakePlan::DRAWN, true ) ) ) {
 			$this->back_to( 'error', 'Bộ ảnh này không còn đang dựng.', self::url() );
 		}
-		$old     = $slot ? array_filter( [ $job['made'][ $slot ]['file'] ?? '', $job['best'][ $slot ]['file'] ?? '', $job['test'][ $slot ]['file'] ?? '' ] ) : [];
-		$base    = self::text( $post, 'base' );
+		$base = self::text( $post, 'base' );
+		$edit = 'edit' === $base && '' !== $word && isset( $job['made'][ $slot ] );
+		if ( 'edit' === $base && ! $edit ) {
+			$this->back_to( 'error', 'Ghi chỗ cần sửa trên tấm này, ví dụ: bỏ chấu thứ năm ở viên bên trái.', self::url( $product ) );
+		}
+		$old     = $slot ? array_filter( [ $edit ? '' : ( $job['made'][ $slot ]['file'] ?? '' ), $job['best'][ $slot ]['file'] ?? '', $job['test'][ $slot ]['file'] ?? '' ] ) : [];
 		$model   = $this->plugin->ai()->image_model();
 		$quality = $this->plugin->ai()->image_quality();
 		MakeStore::change(
 			$product,
 			$job['stamp'],
-			static function ( array $now ) use ( $slot, $word, $model, $quality, $base ): array {
+			static function ( array $now ) use ( $slot, $word, $model, $quality, $base, $edit ): array {
 				$now = MakeStore::drawn_by( $now, $model, $quality ); // Vẽ lại thì theo cài đặt đang dùng, không theo lúc bắt đầu.
 				if ( $slot ) {
+					$made = $now['made'][ $slot ] ?? [];
 					unset( $now['made'][ $slot ], $now['best'][ $slot ], $now['test'][ $slot ] );
-					$now                   = MakeStore::based( $now, $slot, $base );
-					$now['asked'][ $slot ] = $word;
-					$now['again'][ $slot ] = $word;
+					$now = MakeStore::based( $now, $slot, $base );
+					if ( $edit ) { // Người xem thấy sai nên tấm mới luôn được hơn tấm này.
+						$now['best'][ $slot ] = [
+							'bad'  => PHP_INT_MAX,
+							'fix'  => $word,
+							'warn' => [],
+						] + $made;
+					}
+					$now['asked'][ $slot ] = $edit ? '' : $word;
+					$now['again'][ $slot ] = $edit ? '' : $word;
 				}
 				return [
 					'state' => MakeStore::DRAW,
