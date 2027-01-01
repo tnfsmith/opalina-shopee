@@ -13,6 +13,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | Cách dùng từng trang, checklist kiểm thử | [`docs/SETUP.md`](docs/SETUP.md) |
 | Quảng cáo | [`docs/PLAN-QUANG-CAO.md`](docs/PLAN-QUANG-CAO.md) |
 | Trang trí ảnh và gian hàng | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) |
+| **Ảnh sản phẩm: quy tắc, các bước, lời dặn cho AI** | [`docs/trang-tri/QUY-TAC-ANH-SAN-PHAM.md`](docs/trang-tri/QUY-TAC-ANH-SAN-PHAM.md) |
 | Cách đặt SKU, đợt sửa ngày 2026-12-26 | [`docs/SKU.md`](docs/SKU.md) |
 | Từng bản đã đổi gì | [`CHANGELOG.md`](CHANGELOG.md) |
 
@@ -66,12 +67,15 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | T87 · Rà soát hai sàn, ảnh nhỏ cho từng phân loại | Đã gộp cùng [PR #99](https://github.com/tnfsmith/opalina-shopee/pull/99) | Ngày 2026-12-31 đã rà soát: đủ ảnh trên website và 31 trên 32 bài Shopee, R2 không thiếu tệp. **Chủ shop duyệt 78 ảnh phân loại cùng ngày.** Đã đổi trên hai sàn ở T88 | [Kết quả rà soát và ảnh mới](docs/trang-tri/t87/README.md) |
 | T88 · 0.48.0: đổi ảnh từng phân loại trên hai sàn, cất trên R2 | Đã gộp, [PR #99](https://github.com/tnfsmith/opalina-shopee/pull/99) | **Chủ shop đồng ý phát hành ngày 2026-12-31.** Website đã chạy 0.48.0. 78 ảnh đã lên R2. **Đã đổi 78 biến thể website và 147 phân loại của 31 bài Shopee trong đêm 31/12**, đã đọc lại hai sàn. Bài 45763616738 chờ Shopee duyệt. [Kết quả và cách quay lại](docs/trang-tri/t87/README.md#5-kết-quả-đổi-trên-hai-sàn) | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 27 |
 | 0.48.1: ô tải ảnh ở trang Ảnh phân loại nhận tệp, tên phân loại thừa dấu cách vẫn nhận ảnh, tiền không bị đọc thành mức ROAS | Đã gộp, [PR #100](https://github.com/tnfsmith/opalina-shopee/pull/100) | **Chủ shop đồng ý phát hành ngày 2027-01-01.** Website đã chạy, ô tải ảnh đã thử được cùng ngày | [`CHANGELOG.md`](CHANGELOG.md) |
+| 0.49.0: chỉ nhận ảnh theo chuẩn, khóa Bộ 9 Ảnh đã duyệt trước bot và content.opalina.vn | `feat/0-49-khoa-chuan-anh`, [PR #102](https://github.com/tnfsmith/opalina-shopee/pull/102) | **Chờ chủ shop cho gộp và phát hành.** Claude Code làm ngày 2027-01-01. Đi cùng PR #84 ở repo bot. Chưa ghi gì lên hai sàn | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 28 |
 
 Bản mới nhất đã phát hành: 0.48.1.
 
 ## 3. Luật không được phá
 
 **Thiết kế Bộ 9 Ảnh:** Trước khi dựng mẫu mới, Claude, Codex và mọi agent đọc [chuẩn T75](docs/trang-tri/CHUAN-BO-9-ANH.md) và [màu đá mục 24](docs/PLAN-TRANG-TRI.md#24-ảnh-tách-nền-làm-lại-bằng-codex-giữ-đúng-màu-đá-2026-12-28). Mỗi sản phẩm tách nền phải có bóng mềm đúng điểm chạm hoặc dáng treo. Không bóng kép, không lơ lửng, không làm bóng giả phần bạc. Giữ logo, màu đá và cấu tạo thật. So ở 390 px và 100% trước khi trình. Duyệt phong cách không phải duyệt đăng.
+
+**Ảnh sản phẩm** (chủ shop yêu cầu ngày 2027-01-01). Ảnh lên website và Shopee phải là Bộ 9 Ảnh đã duyệt, làm theo [quy tắc ảnh sản phẩm](docs/trang-tri/QUY-TAC-ANH-SAN-PHAM.md), dù dùng AI nào. AI chỉ làm ảnh món hàng; logo, chữ, thước, tấm quà và bảo hành do mã dựng. Chạy `docs/trang-tri/kiem-bo.py` trước khi trình. Không nới số đo, không tắt **Chỉ nhận ảnh theo chuẩn** khi chủ shop chưa đồng ý. Đổi AI thì làm thử một món đã duyệt và trình trước.
 
 **Ghi lên Shopee.** Mọi API ghi phải nằm trong danh sách cho phép ở `src/Api/Client.php`, có kiểm thử canh.
 

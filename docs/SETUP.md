@@ -554,6 +554,17 @@ Muốn chọn sẵn cho mọi sản phẩm thì đặt **Bộ ảnh chuẩn** �
 
 **Trước lần đầu:** vào **Shopee Sync → Cài đặt → tab Đồng bộ và giới hạn → Giới hạn đăng bài**, chọn loại shop và xem lại hai số tối đa. Đặt sẵn cho Shopee Mall là 9 ảnh, 5.000 ký tự. Plugin không gửi quá mức này; ngành hàng nào Shopee cho ít hơn thì lấy số của Shopee.
 
+**Chỉ nhận ảnh theo chuẩn (từ 0.49.0)**
+
+Ảnh sản phẩm trên hai sàn phải là Bộ 9 Ảnh anh đã duyệt. Công tắc ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Theo dõi mẫu**, bật sẵn. Khi bật:
+
+- Trang **Bộ ảnh đã duyệt** kiểm từng tấm lúc tải lên: đúng 2.000 × 2.000 px, logo Opalina gốc đúng chỗ, nền trắng. Tấm sai thì không nhận và nói rõ vì sao.
+- Bot Telegram và content.opalina.vn không thay được ảnh của sản phẩm đang dùng bộ đã duyệt.
+- Sản phẩm mới từ bot nằm ở bản nháp tới khi có đủ chín ảnh.
+- Sáu mẫu còn lại chỉ dùng làm ảnh bìa gian hàng.
+
+Các bước cho sản phẩm mới: [Quy tắc ảnh sản phẩm](trang-tri/QUY-TAC-ANH-SAN-PHAM.md).
+
 **Đổi ảnh sản phẩm**
 
 1. Chọn mẫu. Thẻ mẫu dùng ảnh thật của shop, có nhãn **Hợp dịp này** theo tháng.

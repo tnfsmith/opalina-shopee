@@ -1,6 +1,6 @@
 # Nguồn thiết kế các mẫu trang trí
 
-**Bộ 9 Ảnh mới:** đọc [chuẩn đã duyệt T75](CHUAN-BO-9-ANH.md) trước khi dựng. Bóng phải bám đúng món; kiểm ở cỡ điện thoại và cỡ thật. Hướng dẫn xuất khung bên dưới mô tả công cụ hiện hành, không có nghĩa plugin đã áp dụng T75.
+**Bộ 9 Ảnh mới:** đọc [quy tắc ảnh sản phẩm](QUY-TAC-ANH-SAN-PHAM.md) và [chuẩn đã duyệt T75](CHUAN-BO-9-ANH.md) trước khi dựng, chạy [kiem-bo.py](kiem-bo.py) trước khi trình. Bóng phải bám đúng món; kiểm ở cỡ điện thoại và cỡ thật. Hướng dẫn xuất khung bên dưới mô tả công cụ hiện hành, không có nghĩa plugin đã áp dụng T75.
 
 Kế hoạch, tiến độ và quyết định: [`../PLAN-TRANG-TRI.md`](../PLAN-TRANG-TRI.md). Thư mục này không vào file zip phát hành. Khung mà plugin dùng nằm ở `assets/frames/`, được xuất ra từ đây.
 

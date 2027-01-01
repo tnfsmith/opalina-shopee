@@ -53,6 +53,20 @@ final class PhotoStandardTest extends TestCase {
 		PhotoStandard::check( 'bảng size, chỉ cho website', 10 );
 	}
 
+	public function test_the_numbers_for_other_tools_are_the_same(): void {
+		$all = json_decode( (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/trang-tri/chuan-9-anh.json' ), true );
+		$this->assertSame( PhotoStandard::SIDE, $all['anh']['canh'] );
+		$this->assertSame( PhotoStandard::LOGO_MOST, $all['logo']['lech_toi_da'] );
+		$this->assertSame( [ PhotoStandard::WHITE_LEAST, PhotoStandard::WHITE_FROM ], array_values( $all['nen_trang'] ) );
+		foreach ( PhotoStandard::LOGOS as $place => $logo ) {
+			$this->assertSame( $logo, array_merge( [ basename( $all['logo'][ $place ]['tep'] ) ], $all['logo'][ $place ]['khung'] ) );
+		}
+		foreach ( $all['tam'] as $slot => $one ) {
+			$this->assertSame( PhotoStandard::SLOTS[ $slot ] ?? '', $one['logo'] );
+			$this->assertSame( isset( PhotoStandard::SLOTS[ $slot ] ), $one['nen_trang'] );
+		}
+	}
+
 	public function test_what_is_not_of_the_standard_is_refused(): void {
 		$this->refused( self::approved( 3 ), 1, 'giữa phía trên' );
 		$this->refused( self::approved( 1 ), 3, 'góc trên bên phải' );

@@ -328,6 +328,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-31 | Đổi ảnh phân loại trên website và Shopee bằng 78 ảnh đã duyệt | Chủ shop |
 | 2027-01-01 | Đồng ý gộp PR #100 và phát hành 0.48.1 | Chủ shop |
 | 2027-01-01 | Duyệt năm ảnh ghép đeo trên cổ cho tấm 02 của mặt dây 3 cánh hoa, thay trên website và Shopee | Chủ shop |
+| 2027-01-01 | Ảnh đưa lên hai sàn phải theo đúng chuẩn Bộ 9 Ảnh hiện tại, không lệch khi đổi AI. Đặt quy tắc rõ ràng cho mọi nguồn, kể cả bot Telegram và content.opalina.vn | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -977,3 +978,35 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 5. Đọc lại hai sàn, ghi kết quả.
 
 Đã làm đủ năm bước ngày 2026-12-31, [kết quả ở đây](trang-tri/t87/README.md#5-kết-quả-đổi-trên-hai-sàn).
+
+## 28. Chỉ nhận ảnh theo chuẩn (0.49.0)
+
+**Vì sao làm.** Kiểm ngày 2027-01-01: bot Telegram và content.opalina.vn dùng chung một luồng, tải thẳng ảnh gốc lên website rồi công khai ngay. Không có bước nào kiểm khổ, nền, logo hay đủ chín tấm. Năm sản phẩm từng lên theo cách này (#3180, #3223, #3233, #3239, #3248) nay đã có bộ duyệt, nhưng bấm **Cập nhật lên opalina.vn** ở bot là ảnh gốc có thể quay lại.
+
+| Việc | Cách làm | Mã nguồn |
+|---|---|---|
+| Kiểm từng tấm khi tải lên | Đúng 2.000 × 2.000 px. Tấm 01, 03–07, 09 so logo với mẫu cắt từ T75 và đo viền trắng. Tấm 02, 08 chỉ đo khổ | `Catalog/Decor/PhotoStandard.php`, mẫu ở `assets/chuan/` |
+| Khóa ảnh đã duyệt | Yêu cầu qua API của WooCommerce đổi ảnh sản phẩm đang dùng bộ duyệt: chỉ có ảnh thì từ chối (409), có cả chữ thì nhận chữ và giữ ảnh | `Catalog/Decor/PhotoGuard.php` |
+| Sản phẩm mới | API không công khai được khi chưa có bộ duyệt, sản phẩm ở lại bản nháp | như trên |
+| Báo cho bot biết | Trường `opalina_anh` trong API sản phẩm: đang khóa không, đã có bộ duyệt không | như trên |
+| Sáu mẫu chưa theo chuẩn | Không đổi được ảnh sản phẩm, ghi rõ lý do. Vẫn làm ảnh bìa gian hàng | `DecorRows::below()`, `CatalogDecor.php` |
+| Bản nháp Shopee | Báo lỗi khi ảnh chưa phải bộ duyệt | `Catalog/Drafter.php` |
+| Công tắc | **Chỉ nhận ảnh theo chuẩn**, ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Theo dõi mẫu**, bật sẵn | `DecorConfig::strict()` |
+
+**Đã đo**
+
+| Nhóm | Số ảnh | Lệch logo | Viền trắng |
+|---|---|---|---|
+| 51 bộ đã duyệt | 459 | cao nhất 0,084 | thấp nhất 0,805 |
+| Ảnh Shopee cũ | 133 | thấp nhất 11,78 ở tấm phải có logo | không dùng để kết luận |
+| Mức cho qua | | dưới 6 | từ 0,75 |
+
+**Giới hạn đã biết**
+
+- Máy không chấm được bóng, bạc, số chấu, dáng món, tấm 02 và 08. Chủ shop vẫn phải xem.
+- Người sửa ảnh trong WordPress hoặc Kênh Người Bán không bị chặn. Trang Theo dõi mẫu báo lệch.
+- Sản phẩm đã công khai mà chưa có bộ duyệt thì không bị khóa.
+
+**Bot** sửa ở repo `opalina-n8n-hermes-fb`, PR #84: giữ nguyên chín ảnh khi cập nhật, báo rõ khi còn chờ bộ ảnh, bỏ câu "ảnh tự chụp". Bot chưa có bản đó thì website vẫn chặn đúng, chỉ là tin báo ghi như lỗi.
+
+**Thứ tự đưa lên:** gộp và phát hành 0.49.0 → cập nhật website → gộp PR #84, đẩy lên n8n → thử với một sản phẩm nháp.

@@ -2,6 +2,8 @@
 
 **Chủ shop duyệt ngày 30/12/2026.** Dùng phong cách [bông tai nụ Citrine 4 li #1544](t75/README.md) cho các bộ làm tiếp theo. Mốc đối chiếu: `cfc759e`. Mẫu thống nhất về ánh sáng, bóng, logo, chữ và cách kể bằng hình. **Không sao chép hình dáng, kích thước, số chấu hoặc nội dung cam kết của Citrine sang món khác.** Đây là chuẩn thiết kế, không phải lệnh đổi ảnh đang bán hay phát hành plugin.
 
+**Quy trình từ ảnh gốc tới hai sàn, lời dặn chung cho AI và cách kiểm:** [Quy tắc ảnh sản phẩm](QUY-TAC-ANH-SAN-PHAM.md).
+
 | Bìa: bóng và khoảng thở | Chính diện: chấu nhỏ | Thông số: thước đúng tâm |
 |---|---|---|
 | [![Bìa T75](t75/duyet/01.jpg)](t75/duyet/01.jpg) | [![Chính diện T75](t75/duyet/03.jpg)](t75/duyet/03.jpg) | [![Thông số T75](t75/duyet/04.jpg)](t75/duyet/04.jpg) |
@@ -55,4 +57,4 @@
 - [ ] Đủ 9 JPEG khác nhau, mỗi tấm 2.000 × 2.000 px và dưới 2.000.000 byte. ZIP chỉ chứa 01–09, khớp từng tệp. Bảng tổng quan để riêng. Không đưa ảnh mẫu thật hoặc tệp chứa ảnh đó lên repo công khai.
 - [ ] Ghi mã sản phẩm, nguồn, tấm đã đổi, kết quả kiểm và điểm cần đối chiếu vào kế hoạch. Nếu lỗi, sửa tấm đó và kiểm lại cả bộ. Không ghi đè bản chuẩn. Chỉ đăng theo phạm vi chủ shop cho phép sau khi xem trước.
 
-[Kiểm tra T75](t75/kiem.py) chỉ kiểm được bản #1544 với vùng đo cố định. Với mã mới phải đặt lại vùng đo. Kiểm tự động không đánh giá được vẻ tự nhiên của bóng, chấu hay tỷ lệ đeo.
+[Kiểm tra T75](t75/kiem.py) chỉ kiểm được bản #1544 với vùng đo cố định. Với mã mới dùng [kiem-bo.py](kiem-bo.py), số đo ở [chuan-9-anh.json](chuan-9-anh.json). Kiểm tự động không đánh giá được vẻ tự nhiên của bóng, chấu hay tỷ lệ đeo.
