@@ -247,7 +247,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T88 | Bản 0.48.0: cất ảnh phân loại trên R2, gán cho từng phân loại, một nút đổi cả hai sàn, khôi phục được; rồi đổi 32 bài Shopee và 23 sản phẩm website. Tệp: `src/Catalog/Option*.php`, `src/Catalog/Decor/OptionPhotos.php`, `src/Admin/Pages/DecorOptions.php`, `src/Admin/DecorActions.php`, `assets/decor.*`, `tests/`, tài liệu | Claude Code, 2026-12-31 | Đã phát hành, PR #99. Đã đổi 23 sản phẩm website và 31 bài Shopee trong đêm 2026-12-31, bài 45763616738 chờ Shopee duyệt | Mục 27 |
 | T89 | Bản 0.50.1: trang AI dựng bộ ảnh mở được món đã có bài riêng trên Shopee. Tệp: `src/Catalog/Decor/DecorRows.php`, `src/Admin/Pages/DecorMake.php`, `src/Admin/MakeActions.php`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Chủ shop đồng ý phát hành 2027-01-01, PR #107 | Mục 29 |
 | T90 | Bản 0.51.0: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng; rồi vẽ lại bốn tấm #1544. Tệp: `src/Ai/`, `src/Admin/Pages/AiPage.php`, `src/Admin/Pages/DecorMake.php`, `src/Admin/CatalogActions.php`, `src/Admin/MakeActions.php`, `src/Catalog/Decor/Make*.php`, `src/Db/Schema.php`, `assets/`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Đã phát hành 2027-01-01, PR #108, website đã chạy, đã kiểm. Bốn tấm #1544 đã vẽ lại hai lượt, chờ chủ shop xem | Mục 29 |
-| T91 | Bản 0.51.1: test vẽ ảnh báo mức chất lượng có tác dụng hay không, lời dặn giữ đúng kiểu ổ đá. Tệp: `src/Ai/ImageCheck.php`, `src/Admin/Pages/AiPage.php`, `src/Admin/Pages/DecorMake.php`, `src/Catalog/Decor/MakePlan.php`, `tests/Unit/`, tài liệu | Claude Code, 2027-01-01 | Chủ shop đồng ý phát hành 2027-01-01, PR #109 | Mục 29 |
+| T91 | Bản 0.51.1: test vẽ ảnh báo mức chất lượng có tác dụng hay không, lời dặn giữ đúng kiểu ổ đá. Tệp: `src/Ai/ImageCheck.php`, `src/Admin/Pages/AiPage.php`, `src/Admin/Pages/DecorMake.php`, `src/Catalog/Decor/MakePlan.php`, `tests/Unit/`, tài liệu | Claude Code, 2027-01-01 | Đã phát hành 2027-01-01, PR #109 | Mục 29 |
+| T92 | Bản 0.52.0: AI dựng bộ ảnh bằng cách chỉnh ảnh chụp thật, đọc cấu tạo trước, so từng tấm với ảnh chụp; rồi vẽ lại #1544. Tệp: `src/Ai/PieceReader.php`, `src/Ai/SetMaker.php`, `src/Ai/AiClient.php`, `src/Catalog/Decor/Make*.php`, `src/Catalog/Decor/CutStore.php`, `src/Admin/MakeActions.php`, `src/Admin/Pages/DecorMake.php`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Chủ shop cho tự phát hành | Mục 29 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -1045,7 +1046,7 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 **Hai cách vẽ**
 
 - **Cùng dáng, khác đá:** AI sửa chính tấm đã duyệt, chỉ đổi màu đá. Phần còn lại lệch quá mức thì bị loại.
-- **Dáng mới:** AI vẽ theo ảnh chụp thật, góc và bố cục theo khuôn. Tấm 03 vẽ trước, các tấm sau theo tấm đó để năm tấm cùng một món.
+- **Dáng mới, từ 0.52.0:** AI chỉnh ngay trên ảnh chụp, xem mục con 0.52.0 ở cuối mục này. Trước đó AI vẽ mới theo góc của khuôn.
 
 **Đã thử trên máy ngày 2027-01-01**
 
@@ -1085,9 +1086,22 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 
 Tấm 03 vẫn là ảnh Flare chủ shop đã nhận. Chưa cho phép model nào.
 
+**0.52.0, bám ảnh chụp.** Đặt cạnh nhau thì T75 giống hàng thật hơn hẳn. Lý do không nằm ở model: T75 **chỉnh ảnh chụp**, còn plugin dặn AI **vẽ ảnh mới** theo góc của món khác và gửi ảnh chụp thu nhỏ, đôi bông tai chỉ còn khoảng 480 px bề ngang.
+
+| Bước | Cách làm | Mã nguồn |
+|---|---|---|
+| 1. Đọc ảnh chụp | AI ghi cấu tạo, khoanh món trong từng ảnh, chọn ảnh làm gốc cho từng tấm. Tấm 01, 03, 05, 06 mỗi tấm một ảnh khác nhau, 07 được dùng lại ảnh và khoanh một chiếc | `PieceReader::learn()` |
+| 2. Cắt sát | Từ tệp gốc, chừa 14 % quanh khung, cạnh tới 1.600 px | `CutStore::sheet()`, `window()` |
+| 3. Chỉnh | Ảnh gốc đứng đầu, thêm tối đa hai ảnh góc khác, tấm khuôn chỉ để lấy ánh sáng và bóng, ảnh chuẩn màu | `MakePlan::words()` |
+| 4. Vẽ góc còn thiếu | Sau cùng, theo ảnh chụp và tấm đã chỉnh | `SetMaker::order()`, `shown()` |
+| 5. Đo | Như cũ: nền, màu đá, chỗ đứng | `MakePhoto` |
+| 6. So với ảnh chụp | Lỗi nặng thì vẽ lại kèm lời sửa, tối đa ba lần, giữ tấm ít lỗi nhất | `PieceReader::judge()` |
+
+**Image Detail của 9Router** (`auto`, `low`, `high`, `original`) là cỡ ảnh mẫu khi AI **đọc vào**, không phải chất lượng ảnh **vẽ ra**. `original` là không thu nhỏ ảnh mẫu. Mức Vừa và Cao gọi thẳng cổng ảnh, cổng này luôn đọc kỹ ảnh mẫu và không nhận mục đó. Chỉ Rất cao và Tối đa mới nhận, nên plugin gửi `original` ở hai mức này.
+
 **Giới hạn đã biết**
 
-- Máy không đếm được chấu và đá tấm. Phải đếm trên hàng thật, điền vào ô **Đếm trên hàng thật**, rồi tự xem lại.
+- Máy đo không đếm được chấu và đá tấm, AI thì đếm được nhưng có lúc nhầm. Phải đếm trên hàng thật, điền vào ô **Đếm trên hàng thật**, rồi tự xem lại.
 - Tấm 02 cần ảnh người thật đang đeo đúng món. AI không vẽ người.
 - Ngọc trai và đá không màu không tự đo được mép viên. AI ước lượng, người duyệt kéo thước cho khớp.
 - Ảnh từng phân loại và bảng size vẫn tải lên riêng.

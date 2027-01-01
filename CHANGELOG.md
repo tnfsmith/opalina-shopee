@@ -2,6 +2,23 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.52.0] – beta
+
+AI dựng bộ ảnh bám đúng ảnh chụp thật, như cách đã làm bộ chuẩn T75.
+
+### Changed
+
+- **AI chỉnh ngay trên ảnh chụp, không vẽ món mới.** Góc nào có ảnh chụp rõ thì giữ nguyên góc máy và từng nét, chỉ làm sạch nền, đánh bóng bạc, chỉnh màu đá. Chỉ góc chưa ai chụp mới phải vẽ thêm, và vẽ sau theo tấm đã chỉnh.
+- **Ảnh chụp gửi AI được cắt sát món hàng** từ tệp gốc. Trước đây gửi cả khung cảnh thu nhỏ nên chấu và ổ đá chỉ còn vài chục điểm ảnh.
+- AI đọc tối đa 5 ảnh chụp, thay vì 3.
+- Mức Rất cao và Tối đa qua 9Router gửi thêm `image_detail: original` và cỡ 2048 px. `image_detail` là độ kỹ khi AI đọc ảnh mẫu, không phải độ nét của ảnh vẽ ra.
+
+### Added
+
+- **AI đọc cấu tạo món trước khi vẽ:** số chấu, cỡ chấu, ổ đá hở hay kín, chốt, móc, đá tấm. Trang hiện lại các điều này để người xem đối chiếu. Số đếm trên hàng thật do shop ghi luôn được ưu tiên.
+- **So từng tấm với ảnh chụp.** Sai số chấu, sai kiểu ổ đá, thừa hoặc thiếu chi tiết, nhìn như tranh vẽ thì tự vẽ lại, có nói rõ lỗi. Quá ba lần thì giữ tấm khá nhất và ghi lỗi còn lại dưới tấm.
+- Mỗi tấm ghi rõ chỉnh từ ảnh chụp nào. Khi bấm **Vẽ lại tấm này** chọn được ảnh khác để chỉnh, hoặc vẽ góc mới theo khuôn.
+
 ## [0.51.1] – beta
 
 ### Fixed

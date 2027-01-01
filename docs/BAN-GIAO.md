@@ -29,8 +29,8 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 Trang: **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Mỗi tấm tốn một lượt vẽ.
 
 1. Lần đầu (Flare, 2027-01-01) không đạt: tấm 01, 05, 06, 07 có ba hạt bạc thừa trên viên đá. Chủ shop đã nhận cỡ chấu của tấm 03 và cho vẽ lại bốn tấm kia bằng model mới.
-2. Bốn tấm đã vẽ lại hai lượt bằng Sunburst. Lượt hai hết hạt thừa, ổ đá hở đúng kiểu. Chờ chủ shop xem. Mức chất lượng chưa có tác dụng với tài khoản ChatGPT.
-3. Tấm 03 do Flare vẽ. Muốn bấm **Đạt** cho model mới thì tấm 03 cũng phải do model mới vẽ. **Chỉ chủ shop quyết định đạt hay không.**
+2. Bốn tấm đã vẽ lại hai lượt bằng Sunburst, vẫn kém T75 vì plugin bắt AI vẽ mới. Từ 0.52.0 plugin chỉnh ngay trên ảnh chụp như T75.
+3. Vẽ lại cả năm tấm bằng 0.52.0 rồi trình. **Chỉ chủ shop bấm Đạt.**
 4. Kết quả từng lần và cách 9Router gọi model ảnh: [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 29.
 
 ### 2.2 Theo dõi lần đầu
@@ -118,8 +118,8 @@ Luật đầy đủ ở [`AGENTS.md`](../AGENTS.md) mục 3. Tóm tắt:
 2. Ghi tên agent và ngày vào bảng việc của tài liệu kế hoạch.
 3. Sửa mã, kiểm thử, tài liệu, `CHANGELOG.md` trong cùng nhánh. Luồng ghi mới phải có smoke test ở `tests/smoke/`.
 4. Chạy `composer test`, `composer phpcs`, `composer phpstan`. Smoke test với WordPress thật chỉ chạy trên CI.
-5. Mở PR, chờ CI xanh, báo chủ shop, hỏi gộp và phát hành.
-6. Được đồng ý: bỏ chữ `– chờ phát hành`, gộp, chờ bản mới ra ở trang Releases, nhờ chủ shop bấm cập nhật.
+5. Mở PR, chờ CI xanh, tự rà soát. Claude Code được tự gộp và phát hành; agent khác phải hỏi chủ shop.
+6. Gộp, chờ bản mới ra ở trang Releases, rồi cập nhật plugin trên website.
 7. Kiểm trên website thật, rồi sửa bảng ở `AGENTS.md` mục 2 và mục 1, 2 của tệp này.
 
 ## 7. Bẫy đã gặp

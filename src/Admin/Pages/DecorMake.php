@@ -77,7 +77,7 @@ final class DecorMake {
 		$quality = $this->plugin->ai()->image_quality();
 		$trusted = MakeStore::trusts( $model, $quality );
 		echo '<div class="opl-card"><h2>AI dựng Bộ 9 Ảnh cho sản phẩm mới</h2><p>AI chỉ vẽ món hàng, theo ảnh chụp thật và theo khuôn của một bộ đã duyệt. Logo, tên, thước đo, gói quà và bảo hành do plugin đặt vào, giống hệt các bộ đang dùng.</p>';
-		echo '<ol><li>Chọn sản phẩm và bộ làm khuôn. AI vẽ 5 tấm ở nền.</li><li>Plugin tự đo nền trắng, màu đá, chỗ đứng của món. Tấm sai thì tự vẽ lại, nhiều nhất ' . (int) MakePlan::TRIES . ' lần.</li><li>Xem đủ 9 tấm cạnh bộ mẫu, sửa chữ, bấm Duyệt.</li><li>Đưa lên hai sàn ở <strong>Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt</strong>.</li></ol>';
+		echo '<ol><li>Chọn sản phẩm, ảnh chụp và bộ làm khuôn.</li><li>AI đọc ảnh chụp: số chấu, kiểu ổ đá, chốt, móc. Góc nào có ảnh chụp rõ thì AI chỉnh ngay trên ảnh đó, giữ nguyên từng nét. Góc chưa chụp thì mới vẽ thêm.</li><li>Plugin đo nền trắng, màu đá, chỗ đứng của món. AI khác so từng tấm với ảnh chụp. Tấm sai thì tự vẽ lại, nhiều nhất ' . (int) MakePlan::TRIES . ' lần.</li><li>Xem đủ 9 tấm cạnh bộ mẫu, sửa chữ, bấm Duyệt.</li><li>Đưa lên hai sàn ở <strong>Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt</strong>.</li></ol>';
 		echo '<p class="opl-muted">Chỉ gửi ảnh sản phẩm cho AI, không gửi ảnh có người đeo, SKU, giá hay đơn hàng. Chưa bấm Duyệt thì không có gì thay đổi.</p></div>';
 		echo '<div class="opl-card"><h2>Model vẽ ảnh</h2><p><code>' . esc_html( $model ) . '</code>, chất lượng ' . esc_html( AiConfig::QUALITIES[ $quality ] ) . ' ' . ( $trusted ? Html::badge( 'Đã vẽ thử đạt', 'ok' ) : Html::badge( 'Chưa vẽ thử', 'warn' ) ) . ' Đổi ở Shopee Sync → Cấu hình AI.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- badge() tự mã hóa.
 		$models = MakeStore::models();
@@ -195,7 +195,7 @@ final class DecorMake {
 			$worn = PhotoRole::WORN === $role;
 			echo '<label><img src="' . esc_url( (string) wp_get_attachment_image_url( $photo, 'medium' ) ) . '" alt="Ảnh #' . (int) $photo . '" loading="lazy"><input type="checkbox" name="photos[]" value="' . (int) $photo . '"' . checked( in_array( $photo, $good, true ), true, false ) . disabled( $worn, true, false ) . '> ' . esc_html( $worn ? 'Có người đeo, không gửi' : ( PhotoRole::LABELS[ $role ] ?? 'Chưa xem' ) ) . '</label>';
 		}
-		echo '</div><p class="description">Chọn tối đa ' . (int) MakePlan::PHOTOS . ' ảnh rõ nét, chỉ có món hàng, khác góc nhau. Không chọn thì AI tự xem và chọn. Tuyệt đối không chọn ảnh thấy người.</p></td></tr></tbody></table>';
+		echo '</div><p class="description">Chọn tối đa ' . (int) MakePlan::PHOTOS . ' ảnh rõ nét, chỉ có món hàng, khác góc nhau: nghiêng, mặt bên thấy ổ đá, chính diện, cận cảnh. <strong>Càng đủ góc thì ảnh càng đúng hàng thật</strong>, vì AI chỉnh ngay trên ảnh chụp. Không chọn thì AI tự xem và chọn. Tuyệt đối không chọn ảnh thấy người.</p></td></tr></tbody></table>';
 		echo '<p><button type="submit" class="button button-primary button-hero"' . disabled( '' !== MakeActions::problem( $this->plugin ), true, false ) . '>' . ( $trial ? 'Cho AI vẽ thử' : 'Cho AI vẽ' ) . '</button> <span class="opl-muted">5 tấm, khoảng 10 đến 30 phút tùy chất lượng ảnh, chạy ở nền.</span></p></form></div>';
 	}
 
@@ -216,6 +216,13 @@ final class DecorMake {
 			echo '</div>';
 		}
 		echo '<div class="opl-card" data-opl-make><h2>' . esc_html( ( $job['trial'] ? 'Vẽ thử: ' : '' ) . $name ) . '</h2><p class="opl-muted">Khuôn: ' . esc_html( DecorPlan::short_name( (string) get_the_title( $job['like'] ) ) ) . '. Model: ' . self::maker( $job ) . '.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- maker() tự mã hóa.
+		if ( ! empty( $job['piece']['said'] ) ) {
+			echo '<details open><summary>AI đọc được trên ảnh chụp</summary><ul class="opl-issues">';
+			foreach ( $job['piece']['said'] as $line ) {
+				echo '<li>' . esc_html( $line ) . '</li>';
+			}
+			echo '</ul><p class="description">Sai chỗ nào thì bỏ bộ này, dựng lại và ghi cho đúng ở ô "Đếm trên hàng thật".</p></details>';
+		}
 		$this->words( $id, $name, $job );
 		echo '<div class="opl-make__said" role="status"></div><div class="opl-make__tiles">';
 		foreach ( $job['trial'] ? [ 1, 3, 4, 5, 6, 7 ] : range( 1, ReadySet::NEED ) as $slot ) { // Vẽ thử thì tấm 02, 08, 09 không có gì mới để so.
@@ -269,12 +276,21 @@ final class DecorMake {
 			echo '<p class="opl-make__warn">' . esc_html( $line ) . '</p>';
 		}
 		if ( $drawn && isset( $made['model'] ) ) {
-			echo '<p class="opl-muted"><small>' . self::maker( $made ) . ( empty( $made['side'] ) ? '' : ', ' . (int) $made['side'] . ' px' ) . '</small></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- maker() tự mã hóa.
+			echo '<p class="opl-muted"><small>' . ( isset( $made['base'] ) ? ( $made['base'] ? 'Chỉnh từ ảnh chụp #' . (int) $made['base'] : 'Góc mới, chưa có ảnh chụp' ) . '. ' : '' ) . self::maker( $made ) . ( empty( $made['side'] ) ? '' : ', ' . (int) $made['side'] . ' px' ) . '</small></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- maker() tự mã hóa.
 		}
 		if ( $drawn && $made && MakeStore::DRAW !== $job['state'] ) {
 			echo '<details><summary>Vẽ lại tấm này</summary>';
 			Html::form_start( 'opl_shopee_make_redo' );
-			echo '<input type="hidden" name="product" value="' . (int) $id . '"><input type="hidden" name="slot" value="' . (int) $slot . '"><input type="text" name="word" maxlength="300" placeholder="Sai chỗ nào? Ví dụ: chấu to quá" aria-label="Sai chỗ nào"> <button type="submit" class="button">Vẽ lại</button></form></details>';
+			echo '<input type="hidden" name="product" value="' . (int) $id . '"><input type="hidden" name="slot" value="' . (int) $slot . '"><input type="text" name="word" maxlength="300" placeholder="Sai chỗ nào? Ví dụ: chấu to quá" aria-label="Sai chỗ nào"> ';
+			if ( ! $job['same'] ) {
+				$base = (int) ( $job['piece']['base'][ $slot ][0] ?? 0 );
+				echo '<select name="base" aria-label="Dựng từ ảnh nào">';
+				foreach ( $job['photos'] as $photo ) {
+					echo '<option value="' . (int) $photo . '"' . selected( $photo, $base, false ) . '>Chỉnh từ ảnh chụp #' . (int) $photo . '</option>';
+				}
+				echo '<option value="new"' . selected( 0, $base, false ) . '>Vẽ góc mới theo khuôn</option></select> ';
+			}
+			echo '<button type="submit" class="button">Vẽ lại</button></form></details>';
 		}
 		echo '</figure>';
 	}

@@ -33,6 +33,9 @@ final class CutStore {
 
 	const FOLDER = 'tach-nen';
 
+	/** Chừa quanh khung AI khoanh, phần của cạnh dài: khung nó khoanh hay hụt một chút. */
+	const ROOM = 0.14;
+
 	/** Cạnh dài nhất: lớn hơn thì máy chủ nặng mà ảnh ghép không nét thêm. */
 	const MAX_SIDE = 2400;
 
@@ -256,10 +259,11 @@ final class CutStore {
 	/**
 	 * The photo itself as a plain JPG: upright, in ordinary colours, not larger than this. Made of the best file there is.
 	 *
-	 * @param int $most Longest side.
+	 * @param int                                         $most Longest side.
+	 * @param array{0:float,1:float,2:float,3:float}|null $box  Only this part, PhotoRole::box(), with some room around it.
 	 * @throws SyncException When it cannot be read.
 	 */
-	public static function sheet( int $photo, int $most ): string {
+	public static function sheet( int $photo, int $most, ?array $box = null ): string {
 		$path  = Picture::source( $photo );
 		$bytes = '' !== $path && is_readable( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
 		$info  = Picture::info( $bytes );
@@ -273,10 +277,36 @@ final class CutStore {
 		if ( ! $picture ) {
 			throw new PhotoException( 'Không đọc được tệp của ảnh #' . $photo . '.' );
 		}
-		$canvas = self::scaled( $picture, $most );
+		if ( $box ) {
+			[ $left, $top, $width, $height ] = self::window( imagesx( $picture ), imagesy( $picture ), $box );
+
+			$scale  = min( 1.0, $most / max( $width, $height ) );
+			$canvas = Picture::canvas( (int) round( $width * $scale ), (int) round( $height * $scale ), [ 255, 255, 255 ] );
+			imagecopyresampled( $canvas, $picture, 0, 0, $left, $top, imagesx( $canvas ), imagesy( $canvas ), $width, $height );
+		} else {
+			$canvas = self::scaled( $picture, $most );
+		}
 		unset( $picture );
 		Colours::fix( $canvas, Colours::of( $bytes ) );
 		return Picture::jpeg( $canvas );
+	}
+
+	/**
+	 * The part of a photo around a box: with room on all sides, because nobody draws a box exactly, and square as far as the
+	 * photo allows.
+	 *
+	 * @param array{0:float,1:float,2:float,3:float} $box PhotoRole::box().
+	 * @return array{0:int,1:int,2:int,3:int} Left, top, width, height in px.
+	 */
+	public static function window( int $width, int $height, array $box ): array {
+		$side = ( 1 + 2 * self::ROOM ) * max( ( $box[2] - $box[0] ) * $width, ( $box[3] - $box[1] ) * $height );
+		$out  = [];
+		foreach ( [ $width, $height ] as $i => $most ) {
+			$long          = (int) round( min( $side, $most ) );
+			$out[ $i ]     = (int) round( max( 0, min( $most - $long, ( $box[ $i ] + $box[ $i + 2 ] ) / 2 * $most - $long / 2 ) ) );
+			$out[ $i + 2 ] = $long;
+		}
+		return [ $out[0], $out[1], $out[2], $out[3] ];
 	}
 
 	/* ---------- Ảnh đang dùng ---------- */

@@ -577,11 +577,11 @@ Lần đầu, và mỗi lần đổi model vẽ ảnh:
 
 Mỗi sản phẩm mới:
 
-1. Lưu sản phẩm ở dạng nháp, đủ tên, thông số và ảnh chụp: chính diện, nghiêng, cạnh, người đeo.
+1. Lưu sản phẩm ở dạng nháp, đủ tên, thông số và ảnh chụp: chính diện, nghiêng, cạnh, người đeo. Từ 0.52.0 AI chỉnh ngay trên ảnh chụp, nên chụp đủ góc và nét thì ảnh mới đúng hàng.
 2. Bấm **Dựng bộ ảnh**. Chọn bộ làm khuôn cùng loại. Món chỉ khác loại đá thì đánh dấu **Y hệt bộ trên, chỉ khác loại đá**.
 3. Đếm số chấu, số đá tấm trên hàng thật và điền vào.
 4. AI vẽ xong thì xem từng tấm, bấm đúp để xem đủ cỡ. Chọn ảnh người đeo cho tấm 02. Kéo thước ở tấm 04 cho chạm mép đá. Điền đủ bảng thông số.
-5. Tấm nào sai thì mở **Vẽ lại tấm này**, ghi sai chỗ nào.
+5. Tấm nào sai thì mở **Vẽ lại tấm này**, ghi sai chỗ nào. Chọn được ảnh chụp khác để chỉnh, hoặc vẽ góc mới theo khuôn.
 6. Đánh dấu đã xem, bấm **Duyệt, cất vào kho**. Hai sàn chưa đổi.
 7. Sang **Bộ ảnh đã duyệt** để đổi ảnh website, rồi **Shopee Sync → Ghép 2 sàn → tab Bản nháp** để tạo bài Shopee.
 
