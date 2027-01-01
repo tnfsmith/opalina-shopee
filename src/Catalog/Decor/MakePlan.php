@@ -275,6 +275,17 @@ final class MakePlan {
 	}
 
 	/**
+	 * The drawn picture that tile 04 is cut from, as in the approved sets: a bracelet shows one pearl up close in 05, a plain
+	 * chain all its kinds in 07.
+	 */
+	public static function ruled( string $type, string $code ): int {
+		if ( self::PLAIN === $code ) {
+			return 7;
+		}
+		return self::BRACELET === $type ? 5 : 3;
+	}
+
+	/**
 	 * The words that go with the pictures, in the order they are sent: photos of the piece, its approved close picture when
 	 * there is one, the picture that shows how to take it, the stone.
 	 *

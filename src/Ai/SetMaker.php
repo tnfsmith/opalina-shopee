@@ -288,25 +288,23 @@ final class SetMaker {
 			foreach ( $photos as $photo ) {
 				$sheets[] = CutStore::sheet( $photo, 900 );
 			}
-			foreach ( [ 3, 6 ] as $slot ) {
+			foreach ( [ MakePlan::ruled( $job['type'], $job['code'] ), 6 ] as $slot ) { // Tấm đầu là tấm có thước, để hỏi luôn mép viên đá.
 				$sheets[] = MakePhoto::frame( MakeStore::get( (string) $job['made'][ $slot ]['file'] ), $slot );
 			}
 			$answer = AiWriter::json( $this->ai->client( 'low' )->look( 'Bạn kiểm tra ảnh sản phẩm của một shop trang sức. Chỉ trả về JSON, không viết gì khác.', MakePlan::question( count( $photos ) ), $sheets, 1500, 120 ) );
 		} catch ( SyncException $e ) {
 			return $out;
 		}
-		$box = PhotoRole::box( is_array( $answer['da'] ?? null ) ? array_map(
-			static function ( $value ) {
-				return is_numeric( $value ) ? $value / 100 : null;
-			},
-			$answer['da']
-		) : null );
+		$box = [];
+		foreach ( is_array( $answer['da'] ?? null ) ? $answer['da'] : [] as $value ) {
+			$box[] = is_numeric( $value ) ? $value / 100 : null;
+		}
 		foreach ( array_slice( is_array( $answer['khac'] ?? null ) ? $answer['khac'] : [], 0, 8 ) as $line ) {
 			if ( is_string( $line ) && '' !== trim( $line ) ) {
 				$out['said'][] = mb_substr( sanitize_text_field( $line ), 0, 200 );
 			}
 		}
-		$out['stone'] = $box;
+		$out['stone'] = PhotoRole::box( $box );
 		$out['done']  = true;
 		return $out;
 	}

@@ -174,3 +174,32 @@
 	.opl-shopee .opl-watch .opl-todo { width: auto; min-width: 0; }
 	.opl-sets td[data-label]::before, .opl-watch td[data-label]::before { content: attr(data-label) ": "; }
 }
+
+/* AI dựng bộ ảnh */
+.opl-make__photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; max-width: 900px; }
+.opl-make__photos label { font-size: 12px; }
+.opl-make__photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 4px; border: 1px solid #dcdcde; border-radius: 6px; }
+.opl-make__words { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px 18px; margin: 12px 0; }
+.opl-make__words label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+.opl-make__words input { flex: 1 1 130px; min-width: 0; }
+.opl-make__words .opl-make__label { flex: 0 1 120px; }
+.opl-make__words .description { grid-column: 1 / -1; margin: 0; }
+.opl-make__said:not(:empty) { margin: 10px 0; padding: 10px 14px; border-left: 4px solid var(--opl-info); background: #f0f6fc; }
+.opl-make__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; margin: 14px 0; }
+.opl-make__tiles figure { margin: 0; min-width: 0; }
+.opl-make__tiles figcaption { margin-bottom: 6px; }
+.opl-make__tiles canvas, .opl-make__tiles details > img { display: block; width: 100%; height: auto; border: 1px solid #dcdcde; border-radius: 6px; background: #fff; }
+.opl-make__tiles details { margin-top: 6px; }
+.opl-make__tiles summary { cursor: pointer; color: var(--opl-info); }
+.opl-make__tiles label { display: block; margin-top: 6px; }
+.opl-make__tiles input[type="range"] { width: 100%; }
+.opl-make__tiles input[type="text"] { width: 100%; margin: 6px 0; }
+.opl-make__wait { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border: 1px dashed #c3c4c7; border-radius: 6px; color: #646970; }
+.opl-make__bad { margin: 6px 0 0; color: #9b1c1c; font-weight: 600; }
+.opl-make__warn { margin: 6px 0 0; color: #7a4a00; }
+.opl-make__drag { cursor: grab; touch-action: none; }
+.opl-make__pick { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; padding-bottom: 4px; }
+.opl-make__pick button { flex: 0 0 60px; padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; cursor: pointer; }
+.opl-make__pick button[aria-pressed="true"] { border-color: var(--opl-info); }
+.opl-make__pick img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+.opl-make__end { padding-top: 12px; border-top: 1px solid #dcdcde; }

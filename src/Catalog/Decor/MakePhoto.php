@@ -39,8 +39,8 @@ final class MakePhoto {
 
 	/** Chỗ món hàng được nằm trên khung 2.000 px: trái, trên, phải, dưới. Tấm bìa chừa logo và tên. */
 	const ROOM = [
-		1  => [ 120, 385, 1880, 1630 ],
-		0  => [ 80, 300, 1920, 1920 ],
+		1 => [ 120, 385, 1880, 1630 ],
+		0 => [ 80, 300, 1920, 1920 ],
 	];
 
 	/** Ảnh cùng dáng chỉ đổi đá thì ngoài viên đá phải gần như y ảnh gốc, thang 0–255. Thử thật: cùng món 4,7, khác món 30. */
@@ -120,7 +120,7 @@ final class MakePhoto {
 			throw self::again( 'không thấy món hàng trên nền trắng', 'The piece must be clearly visible on a pure white background.' );
 		}
 		$touch = array_diff( array_keys( array_filter( $seen['edge'] ) ), array_keys( array_filter( $want['edge'] ) ) );
-		if ( $touch || $seen['grey'] > 0.04 ) {
+		if ( $touch || $seen['grey'] > max( 0.04, $want['grey'] + 0.03 ) ) { // Khuôn cận cảnh có bóng mềm rộng thì được xám bằng khuôn.
 			throw self::again( $touch ? 'món hàng chạm mép ảnh' : 'nền chưa trắng', 'The background must be pure white #ffffff up to all edges and the piece must not touch the edges.' );
 		}
 		$runs = (bool) array_filter( $seen['edge'] ); // Dây chạy ra ngoài khung như ảnh mẫu: giữ nguyên khung hình.
@@ -307,11 +307,12 @@ final class MakePhoto {
 					$blue  = (int) round( $level + ( $blue - $level ) * $keep );
 				}
 				if ( 0.0 !== $turn && $deep > 40 ) {
-					$part                   = min( 1, ( $deep - 40 ) / 40 );
-					[ $r, $g, $b ]          = self::turned( $red, $green, $blue, $turn );
-					$red                    = (int) round( $red + ( $r - $red ) * $part );
-					$green                  = (int) round( $green + ( $g - $green ) * $part );
-					$blue                   = (int) round( $blue + ( $b - $blue ) * $part );
+					$part          = min( 1, ( $deep - 40 ) / 40 );
+					[ $r, $g, $b ] = self::turned( $red, $green, $blue, $turn );
+
+					$red   = (int) round( $red + ( $r - $red ) * $part );
+					$green = (int) round( $green + ( $g - $green ) * $part );
+					$blue  = (int) round( $blue + ( $b - $blue ) * $part );
 				}
 				imagesetpixel( $picture, $x, $y, ( $red << 16 ) | ( $green << 8 ) | $blue );
 			}
@@ -496,17 +497,21 @@ final class MakePhoto {
 		if ( ! $runs ) {
 			return null;
 		}
-		$most = max( array_column( $runs, 2 ) );
+		$most  = max( array_column( $runs, 2 ) );
+		$left  = 0;
+		$right = 0;
 		foreach ( $runs as $run ) {
 			if ( $run[2] >= 0.6 * $most ) {
 				[ $left, $right ] = $run; // Bông tai có hai viên như nhau: lấy viên sau cùng, bên phải.
 			}
 		}
-		$rows = [];
-		for ( $y = 0; $y < $side; $y++ ) {
-			$rows[ $y ] = count( array_filter( array_keys( $mask[ $y ] ?? [] ), static function ( int $x ) use ( $left, $right ): bool {
-				return $x >= $left && $x <= $right;
-			} ) );
+		$rows = array_fill( 0, $side, 0 );
+		foreach ( $mask as $y => $points ) {
+			foreach ( $points as $x => $on ) {
+				if ( $x >= $left && $x <= $right ) {
+					++$rows[ $y ];
+				}
+			}
 		}
 		$runs = self::runs( $rows, 4 );
 		if ( ! $runs ) {

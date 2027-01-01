@@ -17,7 +17,6 @@ use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
 use Opalina\ShopeeSync\Catalog\Decor\MakeStore;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
-use Opalina\ShopeeSync\Catalog\Decor\PhotoStandard;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Plugin;
@@ -40,12 +39,8 @@ final class DecorMake {
 	/** @var Plugin */
 	private $plugin;
 
-	/** @var DecorRows */
-	private $decor;
-
-	public function __construct( Plugin $plugin, DecorRows $decor ) {
+	public function __construct( Plugin $plugin ) {
 		$this->plugin = $plugin;
-		$this->decor  = $decor;
 	}
 
 	/**
@@ -220,7 +215,7 @@ final class DecorMake {
 		echo '<div class="opl-card" data-opl-make><h2>' . esc_html( ( $job['trial'] ? 'Vẽ thử: ' : '' ) . $name ) . '</h2><p class="opl-muted">Khuôn: ' . esc_html( DecorPlan::short_name( (string) get_the_title( $job['like'] ) ) ) . '. Model: <code>' . esc_html( $job['model'] ) . '</code>.</p>';
 		$this->words( $id, $name, $job );
 		echo '<div class="opl-make__said" role="status"></div><div class="opl-make__tiles">';
-		for ( $slot = 1; $slot <= ReadySet::NEED; $slot++ ) {
+		foreach ( $job['trial'] ? [ 1, 3, 4, 5, 6, 7 ] : range( 1, ReadySet::NEED ) as $slot ) { // Vẽ thử thì tấm 02, 08, 09 không có gì mới để so.
 			$this->tile( $id, $slot, $job );
 		}
 		echo '</div>';
@@ -253,12 +248,12 @@ final class DecorMake {
 	private function tile( int $id, int $slot, array $job ): void {
 		$drawn = in_array( $slot, MakePlan::DRAWN, true );
 		$made  = $job['made'][ $slot ] ?? null;
-		$from  = 4 === $slot ? 3 : $slot;
+		$from  = 4 === $slot ? MakePlan::ruled( $job['type'], $job['code'] ) : $slot;
 		echo '<figure data-opl-tile="' . (int) $slot . '"><figcaption><strong>' . esc_html( ReadySet::number( $slot ) . ' · ' . ReadySet::SLOTS[ $slot ][1] ) . '</strong></figcaption>';
 		if ( in_array( $from, MakePlan::DRAWN, true ) && ! isset( $job['made'][ $from ] ) ) {
 			echo '<div class="opl-make__wait">Chưa vẽ</div>';
 		} else {
-			echo '<canvas width="2000" height="2000" role="img" aria-label="' . esc_attr( ReadySet::SLOTS[ $slot ][1] ) . '"></canvas>';
+			echo '<canvas width="900" height="900" role="img" aria-label="' . esc_attr( ReadySet::SLOTS[ $slot ][1] ) . '"></canvas>';
 		}
 		echo '<details><summary>So với ' . ( $job['trial'] ? 'bộ đã duyệt' : 'bộ làm khuôn' ) . '</summary><img data-opl-like="' . (int) $slot . '" alt="Tấm mẫu"></details>';
 		if ( 2 === $slot ) {
@@ -339,10 +334,6 @@ final class DecorMake {
 		foreach ( self::FONTS as [ $family, $file, $weight, $style ] ) {
 			$fonts[] = [ $family, OPL_SHOPEE_URL . 'assets/fonts/' . $file . '?ver=' . OPL_SHOPEE_VERSION, $weight, $style ];
 		}
-		$logos = [];
-		foreach ( PhotoStandard::LOGOS as $place => [ $file, $x, $y, $width, $height ] ) {
-			$logos[ $place ] = [ OPL_SHOPEE_URL . 'assets/chuan/' . $file . '?ver=' . OPL_SHOPEE_VERSION, $x, $y, $width, $height ];
-		}
 		$data = [
 			'product' => $id,
 			'stamp'   => md5( $job['stamp'] ),
@@ -353,7 +344,8 @@ final class DecorMake {
 			'stone'   => $job['notes']['stone'] ?? null,
 			'photos'  => $worn,
 			'fonts'   => $fonts,
-			'logos'   => $logos,
+			'frame'   => OPL_SHOPEE_URL . 'assets/frames/chin/cover.webp?ver=' . OPL_SHOPEE_VERSION,
+			'ruled'   => MakePlan::ruled( $job['type'], $job['code'] ),
 			'most'    => 1990000,
 			'url'     => admin_url( 'admin-ajax.php' ),
 			'nonce'   => wp_create_nonce( MakeActions::NONCE ),

@@ -204,7 +204,7 @@ final class CatalogDecor {
 		} elseif ( 'ready' === $part ) {
 			( new DecorReady( $this->plugin, $this->decor, $this ) )->render( $rows, $more, $state );
 		} elseif ( 'make' === $part ) {
-			( new DecorMake( $this->plugin, $this->decor ) )->render( $rows + $more, $item );
+			( new DecorMake( $this->plugin ) )->render( $rows + $more, $item );
 		} elseif ( 'need' === $part ) {
 			( new DecorNeeds( $this->decor ) )->render( $rows + $more, $shop_id );
 		} elseif ( 'cuts' === $part ) {
