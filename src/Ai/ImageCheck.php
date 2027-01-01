@@ -36,6 +36,14 @@ final class ImageCheck {
 		'tím'        => [ 130, 40, 185 ],
 	];
 
+	/** Ảnh GPT Image 2.6 vuông tốn ít nhất chừng này token ở từng mức (bảng giá OpenAI, trừ hao cho ảnh không vuông). */
+	const DETAIL = [
+		'medium' => 1000,
+		'high'   => 1250,
+		'xhigh'  => 2200,
+		'max'    => 4900,
+	];
+
 	/** Lệch chừng này độ vẫn là cùng màu. */
 	const NEAR = 25;
 
@@ -147,8 +155,30 @@ final class ImageCheck {
 			? AiCheck::row( 'Ảnh gửi kèm', 'Model đã nhận: ảnh mẫu màu ' . $ink . ', viên đá vẽ ra cùng màu.', AiCheck::OK )
 			: AiCheck::row( 'Ảnh gửi kèm', 'Viên đá vẽ ra không theo màu ' . $ink . ' của ảnh mẫu. Cổng AI có thể đã bỏ ảnh gửi kèm. Thử lại một lần; vẫn vậy thì chưa dùng model này để dựng bộ ảnh.', AiCheck::BAD );
 		$small = min( $drawn['side'] ) < 900;
-		$out[] = AiCheck::row( 'Ảnh nhận về', $drawn['side'][0] . ' × ' . $drawn['side'][1] . ' px, sau ' . Money::number( $drawn['seconds'] ) . ' giây' . ( $drawn['received'] > 0 ? ', ' . Money::number( $drawn['received'] ) . ' token ảnh' : '' ) . ( $small ? '. Quá nhỏ để dựng bộ ảnh (cần từ 900 px).' : '.' ), $small ? AiCheck::WARN : AiCheck::OK );
+		$out[] = AiCheck::row( 'Ảnh nhận về', $drawn['side'][0] . ' × ' . $drawn['side'][1] . ' px, sau ' . Money::number( $drawn['seconds'], 1 ) . ' giây' . ( $small ? '. Quá nhỏ để dựng bộ ảnh (cần từ 900 px).' : '.' ), $small ? AiCheck::WARN : AiCheck::OK );
+		$out[] = self::detail( $model, $quality, $drawn['received'] );
 		return $out;
+	}
+
+	/**
+	 * Did the quality asked for reach the picture? The answer names no quality; the tokens of the picture give it away.
+	 * A ChatGPT account (cx/ in 9Router) picks the quality itself: medium and high both came back with 515 tokens on
+	 * 2027-01-01, where the paid API gives 1,449 and 1,756 for the same model.
+	 *
+	 * @return array{label:string,text:string,tone:string}
+	 */
+	private static function detail( string $model, string $quality, int $tokens ): array {
+		$name = AiConfig::QUALITIES[ $quality ] ?? $quality;
+		if ( 0 === strpos( $model, 'cx/' ) && in_array( $quality, AiConfig::DETOUR, true ) ) {
+			return AiCheck::row( 'Mức chất lượng', 'Đã gửi mức ' . $name . ' nhưng không đo được: ở mức này 9Router chỉ báo số token của model chữ đi kèm. Tài khoản ChatGPT thường tự chọn mức, nên so ảnh bằng mắt.', AiCheck::WARN );
+		}
+		if ( $tokens <= 0 || false === strpos( $model, 'gpt-image-2.6' ) ) {
+			return AiCheck::row( 'Mức chất lượng', 'Đã gửi mức ' . $name . '.' . ( $tokens > 0 ? ' Ảnh tốn ' . Money::number( $tokens ) . ' token.' : ' Cổng không báo số token nên không đo được.' ), AiCheck::OK );
+		}
+		if ( $tokens < self::DETAIL[ $quality ] ) {
+			return AiCheck::row( 'Mức chất lượng', 'Mức ' . $name . ' chưa có tác dụng: ảnh chỉ tốn ' . Money::number( $tokens ) . ' token, đúng mức ' . $name . ' thì từ ' . Money::number( self::DETAIL[ $quality ] ) . '. Model nối bằng tài khoản ChatGPT tự chọn mức, không theo cài đặt này.', AiCheck::WARN );
+		}
+		return AiCheck::row( 'Mức chất lượng', 'Đúng mức ' . $name . ': ảnh tốn ' . Money::number( $tokens ) . ' token.', AiCheck::OK );
 	}
 
 	/**

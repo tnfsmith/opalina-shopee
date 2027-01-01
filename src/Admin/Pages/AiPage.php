@@ -96,7 +96,7 @@ final class AiPage extends BasePage {
 		foreach ( AiConfig::QUALITIES as $value => $name ) {
 			echo '<option value="' . esc_attr( $value ) . '"' . selected( $config->image_quality(), $value, false ) . '>' . esc_html( $name . ' (' . $value . ')' . ( AiConfig::QUALITY === $value ? ' – nên dùng' : '' ) . ' – chờ tối đa ' . round( AiClient::DRAWING[ $value ] / 60 ) . ' phút' ) . '</option>';
 		}
-		echo '</select><p class="description">Mức càng cao càng nhiều chi tiết, chậm hơn và tốn lượt hơn. Vừa và Cao: 9Router gọi thẳng cổng ảnh của model. Rất cao và Tối đa: 9Router đi vòng qua một model chữ, chỉ bản Sunburst và Flare 2.5, 2.6 nhận; test trước khi dùng. Đổi model hoặc chất lượng thì phải vẽ thử lại một món đã duyệt.</p></td></tr>';
+		echo '</select><p class="description">Model nối bằng tài khoản ChatGPT (tên bắt đầu bằng cx/) hiện tự chọn mức, không theo ô này. Để Cao: 9Router gọi thẳng cổng ảnh của model. Rất cao và Tối đa phải đi vòng qua một model chữ. Nút Test cho biết mức đã chọn có tác dụng hay không. Đổi model hoặc chất lượng thì phải vẽ thử lại một món đã duyệt.</p></td></tr>';
 	}
 
 	/** One test for each thing the AI does, alone or in a group. They use the values on the page, saved or not. */

@@ -2,6 +2,14 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.51.1] – chờ phát hành
+
+### Fixed
+
+- **Test vẽ ảnh nói thật về chất lượng.** Thêm dòng **Mức chất lượng**: đo bằng số token của ảnh và báo khi mức đã chọn không có tác dụng. Model nối bằng tài khoản ChatGPT hiện tự chọn mức: Vừa và Cao đều ra 515 token.
+- Ở mức Rất cao và Tối đa, số token 9Router báo là của model chữ đi kèm, không còn ghi nhầm là token ảnh.
+- **Lời dặn AI vẽ giữ đúng kiểu ổ đá.** Ổ hở hình chữ V không được vẽ thành vành bạc kín, và ngược lại. Ô **Đếm trên hàng thật** nhắc ghi kiểu ổ đá.
+
 ## [0.51.0] – beta
 
 Trang Cấu hình AI: test riêng từng phần, model vẽ ảnh bản đẹp nhất, chọn được chất lượng ảnh.
