@@ -15,11 +15,14 @@ use Opalina\ShopeeSync\Admin\Pages\OrdersPage;
 use Opalina\ShopeeSync\Admin\Pages\SettingsPage;
 use Opalina\ShopeeSync\Admin\Pages\StockPage;
 use Opalina\ShopeeSync\Admin\Pages\SyncPage;
+use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Db\Schema;
 use Opalina\ShopeeSync\Db\WaybillRepository;
 use Opalina\ShopeeSync\Plugin;
 use Opalina\ShopeeSync\Reports\Queries;
 use Opalina\ShopeeSync\Stock\StockLevel;
 use Opalina\ShopeeSync\Stock\StockList;
+use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 require __DIR__ . '/lib.php';
@@ -198,7 +201,14 @@ do_action( 'admin_menu' );
 
 /* ---------- Nâng cấp CSDL ---------- */
 
-opl_smoke_is( '14', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 14' );
+opl_smoke_is( '15', get_option( 'opl_shopee_db_version' ), 'CSDL lên phiên bản 15' );
+foreach ( [ [ '14', AiConfig::IMAGE_MODEL, 'Lên 0.51.0 thì đổi model vẽ ảnh mặc định cũ sang bản đẹp nhất' ], [ '15', AiConfig::OLD_IMAGE_MODEL, 'Sau đó tự chọn lại Flare thì giữ nguyên' ] ] as [ $opl_from, $opl_want, $opl_what ] ) {
+	( new Settings() )->update( [ 'ai_image_model' => AiConfig::OLD_IMAGE_MODEL ] );
+	update_option( Schema::OPTION, $opl_from );
+	Schema::install();
+	opl_smoke_is( $opl_want, ( new Settings() )->get( 'ai_image_model' ), $opl_what );
+}
+( new Settings() )->update( [ 'ai_image_model' => AiConfig::IMAGE_MODEL ] );
 $prefix = $wpdb->prefix . 'opl_shopee_';
 foreach ( [ 'stock_sync', 'stock_moves', 'stock_log', 'stock_rules', 'catalog_drafts', 'waybills', 'decor' ] as $table ) {
 	opl_smoke_is( $prefix . $table, $wpdb->get_var( "SHOW TABLES LIKE '{$prefix}{$table}'" ), 'Có bảng ' . $table );

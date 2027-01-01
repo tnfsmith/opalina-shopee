@@ -22,6 +22,7 @@ use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
+use Opalina\ShopeeSync\Ai\ImageCheck;
 use Opalina\ShopeeSync\Ai\SetMaker;
 use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
@@ -259,7 +260,7 @@ final class Scheduler {
 			if ( PhotoJob::waits() || StyleWatch::waits() ) {
 				$this->enqueue( self::H_PHOTOS, 15 ); // Plugin vừa lên bản mới: không đợi tới lượt mỗi ngày.
 			}
-			if ( MakeStore::next() ) {
+			if ( MakeStore::next() || ImageCheck::waits() ) {
 				$this->enqueue( self::H_MAKE, 15 );
 			}
 			if ( SetJob::waits() || StoreFiles::moving() || Originals::waits( new R2Stores() ) ) {
@@ -495,6 +496,10 @@ final class Scheduler {
 			case self::H_MAKE:
 				if ( function_exists( 'set_time_limit' ) ) {
 					set_time_limit( SetMaker::LONGEST ); // Vẽ một tấm có thể mất vài phút.
+				}
+				if ( ImageCheck::waits() ) {
+					ImageCheck::run( $this->plugin->ai(), $this->plugin->logger() ); // Chủ shop đang chờ trên trang Cấu hình AI.
+					return 0 === MakeStore::next();
 				}
 				$maker       = new SetMaker( $this->plugin->ai(), $this->plugin->logger() );
 				$done        = $maker->run();

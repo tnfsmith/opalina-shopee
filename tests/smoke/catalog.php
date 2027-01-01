@@ -476,6 +476,9 @@ final class Opl_Smoke_Catalog {
 		if ( '/v1/models' === $path ) {
 			return '{"data":[{"id":"cc/claude-opus-5-5","context_length":200000,"max_completion_tokens":64000},{"id":"gc/gemini"}]}';
 		}
+		if ( '/v1/models/image' === $path ) {
+			return '{"data":[{"id":"cx/gpt-image-2.6-sunburst"},{"id":"cx/gpt-image-2.6-flare"}]}';
+		}
 		$ask           = (array) json_decode( $body, true );
 		$question      = (string) $ask['messages'][1]['content'];
 		$this->asked[] = $question;
@@ -681,16 +684,27 @@ $ai_page = new AiPage( $plugin );
 opl_smoke_has( 'https://9router.aivnd.com/v1', opl_smoke_page( $ai_page ), 'Trang AI điền sẵn địa chỉ 9Router' );
 opl_smoke_post( 'ai_settings', [ 'ai_enabled' => '1', 'ai_url' => 'http://khong-an-toan.test/v1', 'ai_key' => 'sk-smoke', 'save' => '1' ] );
 opl_smoke_is( '', $plugin->ai()->key(), 'Địa chỉ không an toàn thì không lưu khóa' );
-opl_smoke_post( 'ai_settings', [ 'ai_enabled' => '1', 'ai_url' => 'https://9router.aivnd.com', 'ai_key' => 'sk-smoke-bi-mat', 'ai_model' => 'cc/claude-opus-5-5', 'test' => '1' ] );
-opl_smoke_is( true, $plugin->ai()->ready(), 'AI sẵn sàng' );
+opl_smoke_post( 'ai_settings', [ 'ai_enabled' => '1', 'ai_url' => 'https://9router.aivnd.com', 'ai_key' => 'sk-smoke-bi-mat', 'ai_model' => 'cc/claude-opus-5-5', 'save' => '1' ] );
+opl_smoke_is( [ true, [] ], [ $plugin->ai()->ready(), $fake->keys ], 'AI sẵn sàng; lưu thì không tự test' );
+$form = [ 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_key' => '', 'ai_model' => 'cc/claude-opus-5-5', 'ai_image_model' => 'cx/gpt-image-2.6-sunburst' ];
+$json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'part' => 'link' ] + $form );
+opl_smoke_is( [ true, [ 'ok', 'ok', 'ok' ], [], [ 'cx/gpt-image-2.6-flare', 'cx/gpt-image-2.6-sunburst' ] ], [ $json['ok'], array_column( $json['rows'], 'tone' ), $fake->asked, $json['images'] ], 'Test kết nối không hỏi model nào' );
+$json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'part' => 'link', 'ai_image_model' => 'cx/khong-co' ] + $form );
+opl_smoke_has( 'cx/khong-co không có trong danh sách', $json['rows'][2]['text'], 'Gõ sai tên model ảnh thì báo' );
 opl_smoke_is( 'Bearer sk-smoke-bi-mat', end( $fake->keys ), 'Khóa gửi đúng kiểu' );
 $html = opl_smoke_page( $ai_page );
 opl_smoke_is( false, strpos( $html, 'sk-smoke-bi-mat' ), 'Khóa không hiện lại trên trang' );
 opl_smoke_has( 'gc/gemini', $html, 'Có danh sách model' );
+opl_smoke_has( '<option value="cx/gpt-image-2.6-flare">', $html, 'Có danh sách model vẽ ảnh' );
+foreach ( [ 'link', 'text', 'eyes', 'image', 'search', 'tavily' ] as $part ) {
+	opl_smoke_has( 'data-opl-ai-part="' . $part . '"', $html, 'Có nút test riêng ' . $part );
+}
+opl_smoke_has( 'data-opl-ai-group="search,tavily"', $html, 'Có nút test cả nhóm' );
+opl_smoke_has( 'Lần test gần nhất', $html, 'Trang nhớ kết quả lần test trước' );
 opl_smoke_has( 'Tự động theo model – đang là 200K', $html, 'Trang AI biết context của model' );
 $try  = [ 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_key' => '', 'ai_model' => 'gc/gemini', 'ai_context' => '128000', 'ai_reasoning' => 'high' ];
 $json = opl_smoke_ajax( 'ai_test', 'ai_settings', $try );
-opl_smoke_is( [ true, 'Kết nối', [ 'cc/claude-opus-5-5', 'gc/gemini' ] ], [ $json['ok'], $json['rows'][0]['label'], $json['models'] ], 'Nút Test model trả kết quả' );
+opl_smoke_is( [ true, 'Kết nối', [ 'cc/claude-opus-5-5', 'gc/gemini' ] ], [ $json['ok'], $json['rows'][0]['label'], $json['models'] ], 'Test model viết bài trả kết quả' );
 opl_smoke_is( [ 'high', 44000, true ], end( $fake->tuned ), 'Test model dùng đúng mức suy luận và độ dài đang điền' );
 opl_smoke_is( [ 'Bearer sk-smoke-bi-mat', 'cc/claude-opus-5-5', 'auto' ], [ end( $fake->keys ), $plugin->ai()->model(), $plugin->ai()->reasoning() ], 'Test model dùng khóa đã lưu và không lưu gì' );
 $json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'ai_url' => 'https://khac.test/v1' ] + $try );
@@ -719,12 +733,14 @@ opl_smoke_has( 'class="button opl-ai" name="op" value="audit"', $html, 'Nút AI 
 opl_smoke_is( '0', $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_value LIKE '%sk-smoke-bi-mat%'" ), 'Khóa không nằm trong CSDL dạng chữ thường' );
 
 opl_smoke_is( true, end( $fake->verify ), 'Ngoài Internet thì kiểm tra chứng chỉ' );
-$form = [ 'ai_enabled' => '1', 'ai_url' => 'http://192.168.1.10:20128/v1', 'ai_model' => 'cc/claude-opus-5-5', 'ai_reasoning' => 'medium', 'test' => '1' ];
+$form = [ 'ai_enabled' => '1', 'ai_url' => 'http://192.168.1.10:20128/v1', 'ai_model' => 'cc/claude-opus-5-5', 'ai_reasoning' => 'medium', 'save' => '1' ];
 opl_smoke_post( 'ai_settings', $form );
 opl_smoke_is( 'https://9router.aivnd.com/v1', $plugin->ai()->url(), 'Chưa cho phép LAN thì không lưu địa chỉ LAN' );
 opl_smoke_post( 'ai_settings', $form + [ 'ai_lan' => '1' ] );
+opl_smoke_ajax( 'ai_test', 'ai_settings', $form + [ 'ai_lan' => '1' ] );
 opl_smoke_is( [ 'http://192.168.1.10:20128/v1', '', '', false ], [ $plugin->ai()->url(), $plugin->ai()->key(), end( $fake->keys ), end( $fake->verify ) ], 'Gọi được cổng trong LAN; khóa của máy chủ cũ không bị gửi sang' );
 opl_smoke_post( 'ai_settings', $form + [ 'ai_lan' => '1', 'ai_key' => 'sk-smoke-bi-mat' ] );
+opl_smoke_ajax( 'ai_test', 'ai_settings', $form + [ 'ai_lan' => '1' ] );
 opl_smoke_is( 'Bearer sk-smoke-bi-mat', end( $fake->keys ), 'Khóa được gửi cho cổng trong LAN' );
 opl_smoke_has( 'name="ai_lan" value="1" checked', opl_smoke_page( $ai_page ), 'Trang AI nhớ tùy chọn LAN' );
 

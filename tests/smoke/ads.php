@@ -315,7 +315,7 @@ add_filter( 'pre_http_request', [ $fake, 'http' ], 10, 3 );
 ( new Admin( $plugin ) )->register();
 $prefix  = $wpdb->prefix . 'opl_shopee_';
 $shop_id = $plugin->report_shop_id();
-opl_smoke_is( '14', get_option( 'opl_shopee_db_version' ), 'CSDL phiên bản 14' );
+opl_smoke_is( '15', get_option( 'opl_shopee_db_version' ), 'CSDL phiên bản 15' );
 
 /* ---------- Một shop nhỏ: 6 sản phẩm, 14 tháng đơn hàng ---------- */
 
@@ -903,6 +903,14 @@ $ai_html = opl_smoke_page( new AiPage( $plugin ) );
 opl_smoke_has( '…7890', $ai_html, 'Trang Cấu hình AI liệt kê khóa bằng 4 ký tự cuối' );
 opl_smoke_is( false, strpos( $ai_html, 'tvly-thu-nghiem' ), 'Trang Cấu hình AI không hiện khóa' );
 opl_smoke_has( 'name="ai_tavily_rotate"', $ai_html, 'Có chỗ chọn cách xoay khóa' );
+$ai_form = [ 'ai_url' => $plugin->ai()->url(), 'ai_lan' => $plugin->ai()->lan_allowed() ? '1' : '', 'ai_model' => $plugin->ai()->model(), 'ai_search' => 'tavily' ];
+$ai_seen = [ count( $fake->asked ), count( $fake->searched ), count( $fake->researched ) ];
+$ai_json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'part' => 'search' ] + $ai_form );
+opl_smoke_is( [ true, [ 'ok', 'ok' ] ], [ $ai_json['ok'], array_column( $ai_json['rows'], 'tone' ) ], 'Test công cụ tìm kiếm' );
+$ai_json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'part' => 'tavily' ] + $ai_form );
+opl_smoke_is( [ true, 2 ], [ $ai_json['ok'], count( $ai_json['rows'] ) ], 'Test khóa Tavily, mỗi khóa một dòng' );
+opl_smoke_has( '40/1.000 credit', $ai_json['rows'][0]['text'], 'Đọc được credit của khóa' );
+opl_smoke_is( [ $ai_seen[0], $ai_seen[1] + 1, $ai_seen[2] ], [ count( $fake->asked ), count( $fake->searched ), count( $fake->researched ) ], 'Test phần tra cứu chỉ tìm một câu, không hỏi model, không chạy nghiên cứu' );
 
 $fake->tavily_refuse = [];
 $keys_state          = TavilyKeys::state(); // 6 giờ sau: khóa bị từ chối được thử lại như thường.

@@ -11,6 +11,7 @@ namespace Opalina\ShopeeSync\Admin\Pages;
 use Opalina\ShopeeSync\Admin\Html;
 use Opalina\ShopeeSync\Admin\MakeActions;
 use Opalina\ShopeeSync\Admin\ProductLinks;
+use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\SetMaker;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
@@ -72,11 +73,13 @@ final class DecorMake {
 	 * @param array<int,array<string,mixed>> $rows Product => its row.
 	 */
 	private function intro( array $rows ): void {
-		$model = $this->plugin->ai()->image_model();
+		$model   = $this->plugin->ai()->image_model();
+		$quality = $this->plugin->ai()->image_quality();
+		$trusted = MakeStore::trusts( $model, $quality );
 		echo '<div class="opl-card"><h2>AI dựng Bộ 9 Ảnh cho sản phẩm mới</h2><p>AI chỉ vẽ món hàng, theo ảnh chụp thật và theo khuôn của một bộ đã duyệt. Logo, tên, thước đo, gói quà và bảo hành do plugin đặt vào, giống hệt các bộ đang dùng.</p>';
 		echo '<ol><li>Chọn sản phẩm và bộ làm khuôn. AI vẽ 5 tấm ở nền.</li><li>Plugin tự đo nền trắng, màu đá, chỗ đứng của món. Tấm sai thì tự vẽ lại, nhiều nhất ' . (int) MakePlan::TRIES . ' lần.</li><li>Xem đủ 9 tấm cạnh bộ mẫu, sửa chữ, bấm Duyệt.</li><li>Đưa lên hai sàn ở <strong>Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt</strong>.</li></ol>';
 		echo '<p class="opl-muted">Chỉ gửi ảnh sản phẩm cho AI, không gửi ảnh có người đeo, SKU, giá hay đơn hàng. Chưa bấm Duyệt thì không có gì thay đổi.</p></div>';
-		echo '<div class="opl-card"><h2>Model vẽ ảnh</h2><p><code>' . esc_html( $model ) . '</code> ' . ( MakeStore::trusts( $model ) ? Html::badge( 'Đã vẽ thử đạt', 'ok' ) : Html::badge( 'Chưa vẽ thử', 'warn' ) ) . ' Đổi ở Shopee Sync → Cấu hình AI.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- badge() tự mã hóa.
+		echo '<div class="opl-card"><h2>Model vẽ ảnh</h2><p><code>' . esc_html( $model ) . '</code>, chất lượng ' . esc_html( AiConfig::QUALITIES[ $quality ] ) . ' ' . ( $trusted ? Html::badge( 'Đã vẽ thử đạt', 'ok' ) : Html::badge( 'Chưa vẽ thử', 'warn' ) ) . ' Đổi ở Shopee Sync → Cấu hình AI.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- badge() tự mã hóa.
 		$models = MakeStore::models();
 		$first  = array_intersect( self::TRIALS, array_keys( $models ), array_keys( $rows ) );
 		$tries  = $first ? $first : array_slice( array_keys( array_intersect_key( $models, $rows ) ), 0, 3 );
@@ -84,7 +87,7 @@ final class DecorMake {
 			echo '<p>Cần ít nhất hai bộ ảnh đã duyệt để làm khuôn.</p></div>';
 			return;
 		}
-		echo '<p>' . ( MakeStore::trusts( $model ) ? 'Muốn thử lại:' : '<strong>Việc đầu tiên:</strong> cho model vẽ lại một món đã duyệt rồi so hai bộ. Đạt thì mới dùng cho sản phẩm mới. Bộ đang đăng không bị đụng tới.' ) . '</p><p>';
+		echo '<p>' . ( $trusted ? 'Muốn thử lại:' : '<strong>Việc đầu tiên:</strong> cho model vẽ lại một món đã duyệt rồi so hai bộ. Đạt thì mới dùng cho sản phẩm mới. Bộ đang đăng không bị đụng tới.' ) . '</p><p>';
 		foreach ( $tries as $id ) {
 			echo '<a class="button" href="' . esc_url( MakeActions::url( (int) $id, true ) ) . '">Vẽ thử ' . esc_html( $models[ $id ]['name'] ) . '</a> ';
 		}
@@ -97,7 +100,7 @@ final class DecorMake {
 			return;
 		}
 		if ( MakeStore::next() ) {
-			echo '<div class="notice notice-info inline" data-opl-refresh="30"><p>AI đang vẽ ở nền, mỗi tấm khoảng 2 đến 3 phút. Trang tự tải lại; có thể đóng trang.</p></div>';
+			echo '<div class="notice notice-info inline" data-opl-refresh="30"><p>AI đang vẽ ở nền, mỗi tấm vài phút. Trang tự tải lại; có thể đóng trang.</p></div>';
 		}
 		echo '<div class="opl-card"><h2>Đang dựng (' . count( $jobs ) . ')</h2><table class="widefat striped opl-sets"><thead><tr><th>Sản phẩm</th><th>Đã vẽ</th><th>Tình trạng</th><th></th></tr></thead><tbody>';
 		foreach ( $jobs as $id => $job ) {
@@ -110,7 +113,7 @@ final class DecorMake {
 	 * @param array<int,array<string,mixed>> $rows Product => its row.
 	 */
 	private function todo( array $rows ): void {
-		$ready = MakeStore::trusts( $this->plugin->ai()->image_model() );
+		$ready = MakeStore::trusts( $this->plugin->ai()->image_model(), $this->plugin->ai()->image_quality() );
 		$rows  = array_diff_key( $rows, MakeStore::all() );
 		$rows  = array_filter(
 			$rows,
@@ -193,7 +196,7 @@ final class DecorMake {
 			echo '<label><img src="' . esc_url( (string) wp_get_attachment_image_url( $photo, 'medium' ) ) . '" alt="Ảnh #' . (int) $photo . '" loading="lazy"><input type="checkbox" name="photos[]" value="' . (int) $photo . '"' . checked( in_array( $photo, $good, true ), true, false ) . disabled( $worn, true, false ) . '> ' . esc_html( $worn ? 'Có người đeo, không gửi' : ( PhotoRole::LABELS[ $role ] ?? 'Chưa xem' ) ) . '</label>';
 		}
 		echo '</div><p class="description">Chọn tối đa ' . (int) MakePlan::PHOTOS . ' ảnh rõ nét, chỉ có món hàng, khác góc nhau. Không chọn thì AI tự xem và chọn. Tuyệt đối không chọn ảnh thấy người.</p></td></tr></tbody></table>';
-		echo '<p><button type="submit" class="button button-primary button-hero"' . disabled( '' !== MakeActions::problem( $this->plugin ), true, false ) . '>' . ( $trial ? 'Cho AI vẽ thử' : 'Cho AI vẽ' ) . '</button> <span class="opl-muted">5 tấm, khoảng 10 đến 20 phút, chạy ở nền.</span></p></form></div>';
+		echo '<p><button type="submit" class="button button-primary button-hero"' . disabled( '' !== MakeActions::problem( $this->plugin ), true, false ) . '>' . ( $trial ? 'Cho AI vẽ thử' : 'Cho AI vẽ' ) . '</button> <span class="opl-muted">5 tấm, khoảng 10 đến 30 phút tùy chất lượng ảnh, chạy ở nền.</span></p></form></div>';
 	}
 
 	/* ---------- Xem và duyệt ---------- */
@@ -212,7 +215,7 @@ final class DecorMake {
 			$this->button( 'redo', $id, 'Làm tiếp' );
 			echo '</div>';
 		}
-		echo '<div class="opl-card" data-opl-make><h2>' . esc_html( ( $job['trial'] ? 'Vẽ thử: ' : '' ) . $name ) . '</h2><p class="opl-muted">Khuôn: ' . esc_html( DecorPlan::short_name( (string) get_the_title( $job['like'] ) ) ) . '. Model: <code>' . esc_html( $job['model'] ) . '</code>.</p>';
+		echo '<div class="opl-card" data-opl-make><h2>' . esc_html( ( $job['trial'] ? 'Vẽ thử: ' : '' ) . $name ) . '</h2><p class="opl-muted">Khuôn: ' . esc_html( DecorPlan::short_name( (string) get_the_title( $job['like'] ) ) ) . '. Model: ' . self::maker( $job ) . '.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- maker() tự mã hóa.
 		$this->words( $id, $name, $job );
 		echo '<div class="opl-make__said" role="status"></div><div class="opl-make__tiles">';
 		foreach ( $job['trial'] ? [ 1, 3, 4, 5, 6, 7 ] : range( 1, ReadySet::NEED ) as $slot ) { // Vẽ thử thì tấm 02, 08, 09 không có gì mới để so.
@@ -236,7 +239,7 @@ final class DecorMake {
 		[ $facts, $options ] = WooCatalog::facts( $id );
 		echo '<div class="opl-make__words"><label>Tên trên ảnh bìa <input type="text" maxlength="90" data-opl-word="name" value="' . esc_attr( DecorPlan::short_name( $name ) ) . '"></label>';
 		echo '<label>Cỡ đá ghi trên thước <input type="text" maxlength="12" data-opl-word="size" value="' . esc_attr( MakePlan::size( $name ) ) . '"></label>';
-		foreach ( MakePlan::rows( $job['type'], $job['code'], $name, $facts, $options ) as $i => [ $label, $value ] ) {
+		foreach ( MakePlan::rows( $job['type'], $job['code'], $name, $facts, $options, $job['build'] ) as $i => [ $label, $value ] ) {
 			echo '<label><input type="text" class="opl-make__label" maxlength="20" aria-label="Tên dòng ' . ( (int) $i + 1 ) . '" data-opl-word="k' . (int) $i . '" value="' . esc_attr( $label ) . '"> <input type="text" maxlength="40" aria-label="Nội dung dòng ' . ( (int) $i + 1 ) . '" data-opl-word="v' . (int) $i . '" value="' . esc_attr( $value ) . '"></label>';
 		}
 		echo '<p class="description">Chỉ ghi điều có thật. Muốn xuống dòng ở tên thì thêm dấu <code>|</code>. Ô còn trống phải điền trước khi duyệt.</p></div>';
@@ -265,6 +268,9 @@ final class DecorMake {
 		foreach ( $made['warn'] ?? [] as $line ) {
 			echo '<p class="opl-make__warn">' . esc_html( $line ) . '</p>';
 		}
+		if ( $drawn && isset( $made['model'] ) ) {
+			echo '<p class="opl-muted"><small>' . self::maker( $made ) . ( empty( $made['side'] ) ? '' : ', ' . (int) $made['side'] . ' px' ) . '</small></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- maker() tự mã hóa.
+		}
 		if ( $drawn && $made && MakeStore::DRAW !== $job['state'] ) {
 			echo '<details><summary>Vẽ lại tấm này</summary>';
 			Html::form_start( 'opl_shopee_make_redo' );
@@ -288,12 +294,26 @@ final class DecorMake {
 		} else {
 			echo '<p>' . ( empty( $job['notes']['done'] ) ? 'AI chưa so được ảnh dựng với ảnh chụp. Hãy tự so kỹ.' : 'AI so với ảnh chụp: không thấy chỗ khác. Vẫn cần người xem lại.' ) . '</p>';
 		}
-		if ( $job['trial'] ) {
+		$mixed = $job['trial'] ? MakeStore::mixed( $job ) : [];
+		if ( $mixed ) {
+			echo '<p class="opl-make__warn">' . esc_html( 'Tấm ' . implode( ', ', array_map( [ ReadySet::class, 'number' ], $mixed ) ) . ' do model hoặc chất lượng khác vẽ. Vẽ lại các tấm đó rồi mới cho phép model được.' ) . '</p>';
+		} elseif ( $job['trial'] ) {
 			$this->button( 'trust', $id, 'Đạt, cho model này dựng sản phẩm mới', 'Đã so đủ 5 tấm với bộ đã duyệt?' );
 		} else {
 			echo '<p><label><input type="checkbox" data-opl-sure> Đã xem từng tấm: đúng số chấu, số đá, dáng món; đúng màu đá; thước chạm mép đá; chữ đủ dấu</label></p><p><button type="button" class="button button-primary button-hero" data-opl-approve disabled>Duyệt, cất vào kho</button> <span class="opl-muted">Chưa đổi gì trên hai sàn.</span></p>';
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Who drew it.
+	 *
+	 * @param array<string,mixed> $from A job, or one of its pictures.
+	 * @return string HTML.
+	 */
+	private static function maker( array $from ): string {
+		$quality = (string) ( $from['quality'] ?? '' );
+		return '<code>' . esc_html( (string) $from['model'] ) . '</code>' . ( '' !== $quality ? ', chất lượng ' . esc_html( AiConfig::QUALITIES[ $quality ] ?? $quality ) : '' );
 	}
 
 	private function button( string $action, int $id, string $label, string $ask = '' ): void {

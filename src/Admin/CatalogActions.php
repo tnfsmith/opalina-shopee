@@ -15,6 +15,7 @@ use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiCheck;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
+use Opalina\ShopeeSync\Ai\ImageCheck;
 use Opalina\ShopeeSync\Ai\TavilyKeys;
 use Opalina\ShopeeSync\Ai\TavilyResearch;
 use Opalina\ShopeeSync\Ai\WebTools;
@@ -24,6 +25,7 @@ use Opalina\ShopeeSync\Catalog\DraftInput;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Catalog\ListingCheck;
 use Opalina\ShopeeSync\Catalog\Matcher;
+use Opalina\ShopeeSync\Catalog\Picture;
 use Opalina\ShopeeSync\Catalog\PriceRule;
 use Opalina\ShopeeSync\Catalog\ShopeeCatalog;
 use Opalina\ShopeeSync\Catalog\SkuMerge;
@@ -33,9 +35,9 @@ use Opalina\ShopeeSync\Catalog\VariationWriter;
 use Opalina\ShopeeSync\Catalog\WooCatalog;
 use Opalina\ShopeeSync\Catalog\WooDraft;
 use Opalina\ShopeeSync\Catalog\WooStandard;
-use Opalina\ShopeeSync\Support\Money;
 use Opalina\ShopeeSync\Support\Settings;
 use Opalina\ShopeeSync\Support\SyncException;
+use Opalina\ShopeeSync\Support\Time;
 use Opalina\ShopeeSync\Sync\Context;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
@@ -630,8 +632,9 @@ final class CatalogActions extends FormHandler {
 			if ( wp_parse_url( $config->url(), PHP_URL_HOST ) !== wp_parse_url( AiConfig::sanitize_url( $typed['url'], $typed['lan'] ), PHP_URL_HOST ) ) {
 				$config->save_key( '' ); // Khóa của máy chủ cũ không được gửi sang máy chủ mới. Xóa trước khi đổi địa chỉ.
 				WebTools::forget();
+				AiCheck::forget();
 			}
-			$tavily = is_scalar( $post['tavily_key'] ?? null ) ? trim( (string) $post['tavily_key'] ) : ''; // Không làm sạch: chỉ đi trong tiêu đề Authorization tới Tavily.
+			$tavily = $typed['tavily'];
 			if ( '' !== $tavily && ! AiConfig::tavily_in_config() ) {
 				$added = $config->add_tavily_keys( $tavily );
 				AdsResearch::forget_error( $this->plugin );
@@ -645,7 +648,8 @@ final class CatalogActions extends FormHandler {
 					'ai_lan'            => $typed['lan'],
 					'ai_url'            => $typed['url'],
 					'ai_model'          => $typed['model'],
-					'ai_image_model'    => $post['ai_image_model'] ?? '',
+					'ai_image_model'    => $typed['image_model'],
+					'ai_image_quality'  => $typed['image_quality'],
 					'ai_context'        => $typed['context'],
 					'ai_reasoning'      => $typed['reasoning'],
 					'ai_search'         => AdsMarket::provider( $post['ai_search'] ?? '' ),
@@ -658,16 +662,6 @@ final class CatalogActions extends FormHandler {
 				$config->save_key( $typed['key'] );
 			}
 			$this->plugin->logger()->info( 'ai', self::user() . ' đã lưu cấu hình AI (' . $config->url() . ').' );
-			if ( isset( $post['test'] ) ) {
-				$result = [];
-				foreach ( AiCheck::run( $config, array_merge( $typed, [ 'key' => '' ] ) ) as $row ) {
-					$result[] = $row['label'] . ': ' . $row['text'];
-				}
-				foreach ( $this->web_check() as $row ) {
-					$result[] = $row;
-				}
-				$this->back( 'success', 'Đã lưu. ' . implode( ' ', $result ), 'ai' );
-			}
 		} catch ( SyncException $e ) {
 			$this->back( 'error', $e->getMessage(), 'ai' );
 		}
@@ -675,91 +669,92 @@ final class CatalogActions extends FormHandler {
 	}
 
 	/**
-	 * What "Lưu và kiểm tra" says about the web: the tools 9Router has, one real search with the tool chosen (one credit
-	 * at most), and the Tavily key with its credits. Research itself is not tried: it costs several credits.
-	 *
-	 * @return string[]
-	 */
-	private function web_check(): array {
-		$config = $this->plugin->ai();
-		$out    = [];
-		try {
-			$client = $config->client();
-		} catch ( SyncException $e ) {
-			return [ 'Công cụ web: ' . $e->getMessage() ];
-		}
-		$tools    = WebTools::detect( $client, $config->url(), time() );
-		$provider = AdsMarket::provider( $this->plugin->settings()->get( 'ai_search' ) );
-		if ( '' !== $tools['error'] ) {
-			$out[] = 'Công cụ web: không dò được (' . $tools['error'] . ').';
-		} else {
-			$out[] = 'Công cụ tìm kiếm của 9Router: ' . ( $tools['search'] ? implode( ', ', $tools['search'] ) : 'chưa có, thêm ở 9Router → Media Providers → Web Fetch & Search' ) . '.';
-		}
-		if ( '' !== $provider ) {
-			try {
-				$found = AdsMarket::read( $client->search( AdsMarket::request( $provider, 'xu hướng trang sức bạc', '', 1 ), 30 ) );
-				$out[] = 'Thử tìm qua ' . $provider . ': được' . ( $found['sources'] ? ' ("' . $found['sources'][0]['title'] . '").' : ', nhưng không có kết quả.' );
-			} catch ( SyncException $e ) {
-				$out[] = 'Thử tìm qua ' . $provider . ': lỗi, ' . $e->getMessage();
-			}
-		}
-		$keys = $config->tavily_ids();
-		if ( '' !== $config->research() && ! $keys ) {
-			$out[] = 'Tavily: chưa có khóa, nhập ở ô Khóa Tavily.';
-		}
-		if ( $keys ) {
-			foreach ( $keys as $id => $tail ) {
-				$name = 'Tavily' . ( count( $keys ) > 1 ? ' khóa ' . $tail : '' ) . ': ';
-				try {
-					$usage = $config->tavily( $id )->usage();
-					TavilyKeys::note( $id, $usage, time() );
-					$out[] = $name . 'dùng được' . ( $usage['limit'] > 0 ? ', đã dùng ' . Money::number( $usage['used'] ) . '/' . Money::number( $usage['limit'] ) . ' credit' : '' ) . '.';
-				} catch ( SyncException $e ) {
-					TavilyKeys::fail( $id, $e->getMessage(), time() );
-					$out[] = $name . $e->getMessage();
-				}
-			}
-		}
-		return $out;
-	}
-
-	/**
 	 * @param array<string,mixed> $post Settings form.
-	 * @return array{url:string,lan:bool,key:string,model:string,context:int,reasoning:string}
+	 * @return array{url:string,lan:bool,key:string,model:string,context:int,reasoning:string,image_model:string,image_quality:string,search:string,tavily:string}
 	 */
 	private static function typed_ai( array $post ): array {
 		$text = static function ( string $key ) use ( $post ): string {
 			return is_scalar( $post[ $key ] ?? null ) ? trim( (string) $post[ $key ] ) : '';
 		};
 		return [
-			'url'       => $text( 'ai_url' ),
-			'lan'       => ! empty( $post['ai_lan'] ),
-			'key'       => $text( 'ai_key' ), // Không làm sạch: khóa chỉ được gửi trong tiêu đề Authorization.
-			'model'     => $text( 'ai_model' ),
-			'context'   => absint( $text( 'ai_context' ) ),
-			'reasoning' => sanitize_key( $text( 'ai_reasoning' ) ),
+			'url'           => $text( 'ai_url' ),
+			'lan'           => ! empty( $post['ai_lan'] ),
+			'key'           => $text( 'ai_key' ), // Không làm sạch: khóa chỉ được gửi trong tiêu đề Authorization.
+			'model'         => $text( 'ai_model' ),
+			'context'       => absint( $text( 'ai_context' ) ),
+			'reasoning'     => sanitize_key( $text( 'ai_reasoning' ) ),
+			'image_model'   => $text( 'ai_image_model' ),
+			'image_quality' => sanitize_key( $text( 'ai_image_quality' ) ),
+			'search'        => $text( 'ai_search' ),
+			'tavily'        => $text( 'tavily_key' ), // Không làm sạch: chỉ đi trong tiêu đề Authorization tới Tavily.
 		];
 	}
 
-	/** "Test model" next to the model field: tries the values on the page without saving them. */
+	/** The "Test" buttons: one part at a time, with the values on the page, without saving them. */
 	public function ai_test(): void {
 		$this->guard( 'opl_shopee_ai_settings' );
-		if ( function_exists( 'set_time_limit' ) ) {
-			set_time_limit( 2 * AiCheck::TIMEOUT + 60 );
+		$post = self::post();
+		$part = is_scalar( $post['part'] ?? null ) ? sanitize_key( (string) $post['part'] ) : '';
+		$part = isset( AiCheck::PARTS[ $part ] ) ? $part : AiCheck::TEXT;
+		if ( AiCheck::IMAGE === $part ) {
+			if ( empty( $post['look'] ) ) {
+				$this->draw_test( $post );
+			}
+		} else {
+			if ( function_exists( 'set_time_limit' ) ) {
+				set_time_limit( 2 * AiCheck::TIMEOUT + 60 );
+			}
+			AiCheck::part( $part, $this->plugin->ai(), self::typed_ai( $post ) );
 		}
-		try {
-			$rows = AiCheck::run( $this->plugin->ai(), self::typed_ai( self::post() ) );
-			$ok   = true;
-		} catch ( SyncException $e ) {
-			$rows = [ AiCheck::row( 'Chưa được', $e->getMessage(), AiCheck::BAD ) ];
-			$ok   = false;
-		}
+		$last = AiCheck::last( $part );
 		wp_send_json(
 			[
-				'ok'     => $ok,
-				'rows'   => $rows,
+				'ok'     => ! in_array( AiCheck::BAD, array_column( $last['rows'], 'tone' ), true ),
+				'when'   => $last['at'] ? Time::format( $last['at'], 'H:i d/m/Y' ) : '',
 				'models' => array_map( 'strval', array_keys( AiConfig::models() ) ),
-			]
+				'images' => AiConfig::image_models(),
+			] + $last
 		);
+	}
+
+	/**
+	 * Have one picture drawn in the background. That takes longer than a page may wait, and the background only knows the
+	 * connection that is saved.
+	 *
+	 * @param array<string,mixed> $post Settings form.
+	 */
+	private function draw_test( array $post ): void {
+		$config  = $this->plugin->ai();
+		$typed   = self::typed_ai( $post );
+		$model   = AiConfig::sanitize_model( $typed['image_model'] );
+		$problem = $this->plugin->sync_blocker();
+		if ( '' !== $typed['key'] || $typed['lan'] !== $config->lan_allowed() || AiConfig::normalize( $typed['url'], $typed['lan'] ) !== $config->url() ) {
+			$problem = 'Địa chỉ hoặc khóa trên trang chưa lưu. Bấm Lưu trước, rồi test vẽ ảnh.';
+		} elseif ( '' === $model ) {
+			$problem = 'Chưa chọn model vẽ ảnh.';
+		} elseif ( ! Picture::available() ) {
+			$problem = 'Máy chủ website chưa có GD để xử lý ảnh.';
+		} elseif ( '' === $problem ) {
+			try {
+				$config->client();
+			} catch ( SyncException $e ) {
+				$problem = $e->getMessage();
+			}
+		}
+		if ( '' !== $problem ) {
+			wp_send_json(
+				[
+					'ok'      => false,
+					'rows'    => [ AiCheck::row( 'Chưa được', $problem, AiCheck::BAD ) ],
+					'pending' => false,
+				]
+			);
+		}
+		if ( AiCheck::last( AiCheck::IMAGE )['pending'] ) {
+			return; // Đang vẽ thử rồi: chờ ảnh đó, không tốn thêm lượt.
+		}
+		ImageCheck::start( $model, AiConfig::quality( $typed['image_quality'] ) );
+		$this->plugin->scheduler()->run_soon( Scheduler::H_MAKE );
+		$this->plugin->logger()->info( 'ai', self::user() . ' thử model vẽ ảnh ' . $model . '.' );
 	}
 }

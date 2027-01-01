@@ -12,6 +12,7 @@ use Opalina\ShopeeSync\Ads\AdsMarket;
 use Opalina\ShopeeSync\Ads\AdsResearch;
 use Opalina\ShopeeSync\Ai\AiBudget;
 use Opalina\ShopeeSync\Ai\AiCheck;
+use Opalina\ShopeeSync\Ai\AiClient;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\AiPrompts;
 use Opalina\ShopeeSync\Ai\TavilyKeys;
@@ -37,9 +38,9 @@ final class AiPage extends BasePage {
 		$in_cfg = AiConfig::key_in_config();
 		$stored = '' !== $config->key();
 
-		echo '<div class="opl-card' . ( $ready ? ' opl-card--active' : '' ) . '"><h2>Kết nối AI ' . wp_kses_post( Html::badge( $ready ? 'Đang bật' : 'Chưa dùng được', $ready ? 'ok' : 'muted' ) ) . '</h2>';
 		Html::form_start( 'opl_shopee_ai_settings' );
-		echo '<button type="submit" name="save" value="1" class="screen-reader-text" tabindex="-1">Chỉ lưu</button>'; // Bấm Enter trong ô nhập thì chỉ lưu, không trúng nút Xóa khóa.
+		echo '<div class="opl-card' . ( $ready ? ' opl-card--active' : '' ) . '"><h2>Kết nối AI ' . wp_kses_post( Html::badge( $ready ? 'Đang bật' : 'Chưa dùng được', $ready ? 'ok' : 'muted' ) ) . '</h2>';
+		echo '<button type="submit" name="save" value="1" class="screen-reader-text" tabindex="-1">Lưu</button>'; // Bấm Enter trong ô nhập thì chỉ lưu, không trúng nút Xóa khóa.
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th scope="row">Dùng AI</th><td><label><input type="checkbox" name="ai_enabled" value="1"' . checked( $config->enabled(), true, false ) . '> Bật các nút AI ở trang Ghép 2 sàn</label></td></tr>';
 		echo '<tr><th scope="row"><label for="opl-ai-url">Địa chỉ</label></th><td><input type="url" class="regular-text code" id="opl-ai-url" name="ai_url" value="' . esc_attr( $config->url() ) . '"><p class="description">Cổng kiểu OpenAI, kết thúc bằng <code>/v1</code>. Mặc định là 9Router của shop. Địa chỉ ngoài Internet phải là https.</p></td></tr>';
@@ -55,26 +56,73 @@ final class AiPage extends BasePage {
 		foreach ( $models as $model => $limits ) {
 			echo '<option value="' . esc_attr( (string) $model ) . '">' . esc_html( $limits['context'] > 0 ? 'context ' . AiBudget::short( $limits['context'] ) : '' ) . '</option>';
 		}
-		echo '</datalist> <button type="button" class="button opl-ai" data-opl-ai-test="opl-ai-result">Test model</button>';
-		echo '<p class="description">' . ( $models ? 'Bấm vào ô để chọn trong ' . count( $models ) . ' model của cổng. Nên chọn model viết tiếng Việt tốt.' : 'Nhập khóa rồi bấm "Test model" để tải danh sách model.' ) . ' "Test model" thử đúng các giá trị đang điền trên trang này, chưa cần lưu.</p><div id="opl-ai-result" class="opl-ai-result" role="status" hidden></div></td></tr>';
-		echo '<tr><th scope="row"><label for="opl-ai-image-model">Model vẽ ảnh</label></th><td><input type="text" class="regular-text code" id="opl-ai-image-model" name="ai_image_model" value="' . esc_attr( $config->image_model() ) . '"><p class="description">Dùng ở Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh, chung địa chỉ và khóa với model ở trên. Mặc định là <code>' . esc_html( AiConfig::IMAGE_MODEL ) . '</code>. Đổi model thì phải làm thử một món đã duyệt trước.</p></td></tr>';
+		echo '</datalist> ' . self::shortcut( AiCheck::TEXT ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shortcut() tự mã hóa.
+		echo '<p class="description">Viết bài, rà soát, phân tích quảng cáo và xem ảnh. ' . ( $models ? 'Bấm vào ô để chọn trong ' . count( $models ) . ' model của cổng. Nên chọn model viết tiếng Việt tốt.' : 'Nhập khóa rồi test phần Kết nối để tải danh sách model.' ) . '</p></td></tr>';
 		self::limits( $config, $models[ $config->model() ] ?? null );
+		self::image_rows( $config );
 		$this->web_rows( $config );
 		echo '</tbody></table><p>';
-		submit_button( 'Lưu và kiểm tra', 'primary', 'test', false );
-		echo ' ';
-		submit_button( 'Chỉ lưu', 'secondary', 'save', false );
+		submit_button( 'Lưu', 'primary', 'save', false );
 		if ( $stored && ! $in_cfg ) {
 			echo ' ';
 			submit_button( 'Xóa khóa', 'delete', 'forget', false, [ 'onclick' => "return confirm('Xóa khóa AI đã lưu và tắt AI?');" ] );
 		}
-		echo '</p></form></div>';
+		echo '</p></div>';
+		self::tests();
+		echo '</form>';
 
 		self::prompts();
 		echo '<div class="opl-card"><h2>An toàn dữ liệu</h2>';
 		echo '<p>AI viết chữ và đề xuất SKU. Giá, tồn kho và ảnh luôn lấy từ dữ liệu thật. SKU đề xuất được kiểm tra trùng, và mọi bài AI viết đều dừng ở bản nháp để người duyệt. Plugin chỉ gửi nội dung sản phẩm, <strong>không gửi đơn hàng hay thông tin người mua</strong>.</p>';
 		echo '<p class="opl-muted">Hermes agent cũng dùng được nếu mở API server: điền địa chỉ, khóa và model <code>hermes-agent</code> vào ô trên. Với việc viết bài, 9Router phù hợp hơn vì gọi thẳng model, nhanh và không kèm công cụ điều khiển máy.</p></div>';
 		Html::page_end();
+	}
+
+	/** Button next to a field: runs its test below and goes there. */
+	private static function shortcut( string $part ): string {
+		return '<button type="button" class="button button-small opl-ai" data-opl-ai-go="' . esc_attr( $part ) . '" aria-label="' . esc_attr( 'Test ' . AiCheck::PARTS[ $part ][0] ) . '">Test</button>';
+	}
+
+	/** The model that makes pictures, and how much detail it is asked for. */
+	private static function image_rows( AiConfig $config ): void {
+		echo '<tr><th scope="row"><label for="opl-ai-image-model">Model vẽ ảnh</label></th><td><input type="text" class="regular-text code" id="opl-ai-image-model" name="ai_image_model" list="opl-ai-image-models" value="' . esc_attr( $config->image_model() ) . '"><datalist id="opl-ai-image-models">';
+		$names = array_unique( array_merge( [ AiConfig::IMAGE_MODEL ], AiConfig::image_models() ) );
+		foreach ( $names as $name ) {
+			echo '<option value="' . esc_attr( $name ) . '"></option>';
+		}
+		echo '</datalist> ' . self::shortcut( AiCheck::IMAGE ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shortcut() tự mã hóa.
+		echo '<p class="description">Dùng ở Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh, chung địa chỉ và khóa với model ở trên. Nên dùng <code>' . esc_html( AiConfig::IMAGE_MODEL ) . '</code>: bản nhiều chi tiết nhất của GPT Image 2.6, giữ món hàng ổn định hơn giữa các góc. Bản Flare nhỏ hơn, nhanh hơn.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="opl-ai-image-quality">Chất lượng ảnh</label></th><td><select id="opl-ai-image-quality" name="ai_image_quality">';
+		foreach ( AiConfig::QUALITIES as $value => $name ) {
+			echo '<option value="' . esc_attr( $value ) . '"' . selected( $config->image_quality(), $value, false ) . '>' . esc_html( $name . ' (' . $value . ')' . ( AiConfig::QUALITY === $value ? ' – nên dùng' : '' ) . ' – chờ tối đa ' . round( AiClient::DRAWING[ $value ] / 60 ) . ' phút' ) . '</option>';
+		}
+		echo '</select><p class="description">Mức càng cao càng nhiều chi tiết, chậm hơn và tốn lượt hơn. Vừa và Cao: 9Router gọi thẳng cổng ảnh của model. Rất cao và Tối đa: 9Router đi vòng qua một model chữ, chỉ bản Sunburst và Flare 2.5, 2.6 nhận; test trước khi dùng. Đổi model hoặc chất lượng thì phải vẽ thử lại một món đã duyệt.</p></td></tr>';
+	}
+
+	/** One test for each thing the AI does, alone or in a group. They use the values on the page, saved or not. */
+	private static function tests(): void {
+		echo '<div class="opl-card" id="opl-ai-tests"><h2>Kiểm tra</h2><p>Test phần nào thì chỉ phần đó chạy, với các giá trị đang điền trên trang, chưa cần lưu. Lưu không tự chạy test.</p>';
+		foreach ( AiCheck::GROUPS as $group => [ $title, $parts ] ) {
+			echo '<section class="opl-ai-group"><h3>' . esc_html( $title ) . ' <button type="button" class="button button-small" data-opl-ai-group="' . esc_attr( implode( ',', $parts ) ) . '">Test cả nhóm</button></h3>';
+			foreach ( $parts as $part ) {
+				[ $name, $note ] = AiCheck::PARTS[ $part ];
+				$last            = AiCheck::last( $part );
+				echo '<div class="opl-ai-part" data-opl-ai-part="' . esc_attr( $part ) . '"' . ( $last['pending'] ? ' data-opl-ai-pending' : '' ) . '><div class="opl-ai-part__head"><button type="button" class="button opl-ai" data-opl-ai-run aria-label="' . esc_attr( 'Test ' . $name ) . '">Test</button><div><strong>' . esc_html( $name ) . '</strong><br><span class="opl-muted">' . esc_html( $note ) . '</span></div></div>';
+				echo '<div class="opl-ai-result" role="status"' . ( $last['rows'] ? '' : ' hidden' ) . '>';
+				if ( $last['rows'] ) {
+					echo '<div class="opl-ai-result__when">Lần test gần nhất: ' . esc_html( Time::format( $last['at'], 'H:i d/m/Y' ) ) . '</div>';
+				}
+				foreach ( $last['rows'] as $row ) {
+					echo '<div class="opl-ai-result__row is-' . esc_attr( $row['tone'] ) . '"><strong>' . esc_html( $row['label'] ) . '</strong>' . esc_html( $row['text'] ) . '</div>';
+				}
+				if ( '' !== $last['picture'] ) {
+					echo '<img class="opl-ai-result__picture" alt="Ảnh model vừa vẽ thử" src="data:image/jpeg;base64,' . esc_attr( $last['picture'] ) . '">';
+				}
+				echo '</div></div>';
+			}
+			echo '</section>';
+		}
+		echo '</div>';
 	}
 
 	/**
@@ -88,9 +136,9 @@ final class AiPage extends BasePage {
 		foreach ( $names ? array_combine( $names, $names ) : array_diff_key( AdsMarket::PROVIDERS, [ '' => '' ] ) as $value => $label ) {
 			echo '<option value="' . esc_attr( (string) $value ) . '">' . esc_html( (string) $label ) . '</option>';
 		}
-		echo '</datalist>';
+		echo '</datalist> ' . self::shortcut( AiCheck::SEARCH ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shortcut() tự mã hóa.
 		if ( ! $tools ) {
-			$seen = 'Chưa dò được công cụ của 9Router: lưu kết nối AI rồi bấm "Lưu và kiểm tra".';
+			$seen = 'Chưa dò được công cụ của 9Router: bấm Test ở bên cạnh.';
 		} elseif ( '' !== $tools['error'] ) {
 			$seen = 'Không dò được công cụ của 9Router (' . $tools['error'] . ').';
 		} else {
@@ -113,7 +161,7 @@ final class AiPage extends BasePage {
 		echo '</select><p class="description">Tìm kiếm chỉ lấy vài đoạn trích. Nghiên cứu nâng cao gửi Tavily Research một câu hỏi: Tavily tự tìm, đọc nhiều trang rồi viết báo cáo có nguồn, và AI đọc báo cáo cùng hồ sơ quảng cáo. 9Router chưa có phần này nên plugin gọi thẳng <code>api.tavily.com</code>. Mức pro đọc rộng hơn, chậm hơn, tốn credit hơn mức mini. Câu hỏi chỉ có tên sản phẩm, dòng hàng, giá đang bán, các dịp và quy định của Shopee; không có tên shop, đơn hàng hay người mua.</p>';
 		$this->pace( $config, $level, $keys );
 
-		echo '<h4 class="opl-tavily__title">Khóa Tavily</h4>';
+		echo '<h4 class="opl-tavily__title">Khóa Tavily ' . self::shortcut( AiCheck::TAVILY ) . '</h4>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- shortcut() tự mã hóa.
 		if ( $in_cfg ) {
 			echo '<p>Đang dùng ' . count( $keys ) . ' khóa Tavily khai báo trong <code>wp-config.php</code> (<code>OPL_SHOPEE_TAVILY_KEY</code>, nhiều khóa cách nhau bằng dấu phẩy).</p>';
 		}
@@ -201,7 +249,7 @@ final class AiPage extends BasePage {
 				echo esc_html( 'Đã dùng ' . Money::number( (int) $usage['used'] ) . '/' . Money::number( (int) $usage['limit'] ) . ', còn ' . Money::number( $left ) . ( '' !== (string) ( $usage['plan'] ?? '' ) ? ' · gói ' . $usage['plan'] : '' ) );
 				echo '<br><span class="opl-muted">' . esc_html( 'Tavily báo lúc ' . Time::format( (int) $usage['at'], 'H:i d/m/Y' ) . self::lag( $usage, $last ) ) . '</span>';
 			} else {
-				echo '<span class="opl-muted">Chưa đọc: bấm "Lưu và kiểm tra".</span>';
+				echo '<span class="opl-muted">Chưa đọc: bấm Test khóa Tavily.</span>';
 			}
 			echo '</td><td>';
 			if ( ! empty( $usage['error'] ) && ! empty( $usage['error_at'] ) ) {

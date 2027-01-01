@@ -243,9 +243,10 @@ final class MakePlan {
 	 *
 	 * @param array<int,array{name:string,values:string[]}> $facts   WooCatalog::facts().
 	 * @param string[]                                      $options What a customer can choose.
+	 * @param string                                        $build   What the shop counted on the real piece.
 	 * @return array<int,array{0:string,1:string}>
 	 */
-	public static function rows( string $type, string $code, string $name, array $facts, array $options ): array {
+	public static function rows( string $type, string $code, string $name, array $facts, array $options, string $build = '' ): array {
 		$known = [];
 		foreach ( $facts as $fact ) {
 			$known[ mb_strtolower( $fact['name'] ) ] = implode( ', ', $fact['values'] );
@@ -264,6 +265,8 @@ final class MakePlan {
 				$label = in_array( $code, [ 'PRL', 'PRG' ], true ) ? 'Ngọc chủ' : ( self::PLAIN === $code ? 'Kiểu dây' : $label );
 			} elseif ( 'Cỡ nhẫn' === $label && count( $sizes ) > 1 ) {
 				$value = 'Size ' . min( $sizes ) . ' đến ' . max( $sizes );
+			} elseif ( 'Kiểu chốt' === $label && preg_match( '/chốt\s+([^,.;]{2,30})/iu', $build, $found ) ) {
+				$value = mb_strtoupper( mb_substr( trim( $found[1] ), 0, 1 ) ) . mb_substr( trim( $found[1] ), 1 );
 			}
 			foreach ( '' === $value ? $known : [] as $fact => $said ) {
 				if ( false !== strpos( $fact, mb_strtolower( $label ) ) || ( 'Giác cắt' === $label && preg_match( '/giác|kiểu cắt/u', $fact ) ) || ( 'Đá viền' === $label && preg_match( '/đá (?:tấm|phụ)/u', $fact ) ) ) {
@@ -326,6 +329,10 @@ final class MakePlan {
 		$lines[] = 'GEOMETRY IS SACRED: keep the shape and proportions of the photographed piece, the number of stones, the number and position of its prongs, and every link, ring and bail. Prongs are small, slim and round, never thicker than in the photographs. Do not add, remove or redesign any part. Parts that no photograph shows are plain and simple, as the visible construction demands.';
 		if ( '' !== $job['build'] ) {
 			$lines[] = 'COUNTED ON THE REAL PIECE by the shop, in Vietnamese, this must be right: ' . $job['build'];
+		}
+		if ( self::EARRING === $job['type'] ) {
+			// Vẽ thử #1544 ngày 2027-01-01: mép lượn của chốt cánh bướm phía sau bị vẽ thành ba hạt bạc gắn trên ổ đá.
+			$lines[] = 'EAR STUDS: the scalloped rim, loops or embossed dots that show behind or beside the stone belong to the clutch on the back of the post. They are never beads, balls or extra prongs on the setting. Draw the clutch as it is, behind the stone, and keep the setting free of anything the photographs do not show on it.';
 		}
 		if ( $pearl ) {
 			$lines[] = 'PEARL: perfectly round, ' . $colour . '. Metal keeps its own colour from the photographs. Small side stones colourless, each one separate and round.';

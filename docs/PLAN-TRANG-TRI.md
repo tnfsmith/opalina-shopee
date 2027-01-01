@@ -246,6 +246,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T87 | Rà soát ảnh hai sàn và kho R2; dựng ảnh nhỏ cho từng phân loại. Tệp: `docs/trang-tri/t87/`, tài liệu | Claude Code, 2026-12-31 | Đã rà soát, đã dựng 78 ảnh, chủ shop duyệt 2026-12-31 | [Kết quả](trang-tri/t87/README.md) |
 | T88 | Bản 0.48.0: cất ảnh phân loại trên R2, gán cho từng phân loại, một nút đổi cả hai sàn, khôi phục được; rồi đổi 32 bài Shopee và 23 sản phẩm website. Tệp: `src/Catalog/Option*.php`, `src/Catalog/Decor/OptionPhotos.php`, `src/Admin/Pages/DecorOptions.php`, `src/Admin/DecorActions.php`, `assets/decor.*`, `tests/`, tài liệu | Claude Code, 2026-12-31 | Đã phát hành, PR #99. Đã đổi 23 sản phẩm website và 31 bài Shopee trong đêm 2026-12-31, bài 45763616738 chờ Shopee duyệt | Mục 27 |
 | T89 | Bản 0.50.1: trang AI dựng bộ ảnh mở được món đã có bài riêng trên Shopee. Tệp: `src/Catalog/Decor/DecorRows.php`, `src/Admin/Pages/DecorMake.php`, `src/Admin/MakeActions.php`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Chủ shop đồng ý phát hành 2027-01-01, PR #107 | Mục 29 |
+| T90 | Bản 0.51.0: trang Cấu hình AI test riêng từng phần, model vẽ ảnh Sunburst, chọn chất lượng; rồi vẽ lại bốn tấm #1544. Tệp: `src/Ai/`, `src/Admin/Pages/AiPage.php`, `src/Admin/Pages/DecorMake.php`, `src/Admin/CatalogActions.php`, `src/Admin/MakeActions.php`, `src/Catalog/Decor/Make*.php`, `src/Db/Schema.php`, `assets/`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Chủ shop đồng ý phát hành 2027-01-01 | Mục 29 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -334,6 +335,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2027-01-01 | Đồng ý gộp PR #103. Muốn plugin dùng AI đang nối để dựng bộ ảnh cho sản phẩm mới, cùng một chuẩn. Skill Hermes đã cập nhật bản mới nhất | Chủ shop |
 | 2027-01-01 | Đồng ý gộp PR #104, phát hành 0.50.0. Sửa bot để bài Facebook soạn từ Telegram dùng Bộ 9 Ảnh đã duyệt khi sản phẩm đã có | Chủ shop |
 | 2027-01-01 | Đồng ý gộp PR #107, phát hành 0.50.1, cập nhật website và vẽ thử #1544 | Chủ shop |
+| 2027-01-01 | Làm lại trang Cấu hình AI trước khi vẽ tiếp: model ảnh phải là `cx/gpt-image-2.6-sunburst`, chọn được chất lượng, test riêng hoặc theo nhóm. Đồng ý gộp, phát hành, cập nhật website. Nhận cỡ chấu tấm 03 của bộ vẽ thử #1544, cho vẽ lại 01, 05, 06, 07 | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -1030,7 +1032,7 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 
 | Việc | Cách làm | Mã nguồn |
 |---|---|---|
-| Gọi AI vẽ | Cổng 9Router, `/images/generations`, cùng địa chỉ và khóa đang dùng. Model ở Cấu hình AI, đặt sẵn `cx/gpt-image-2.6-flare` | `Ai/AiClient.php` |
+| Gọi AI vẽ | Cổng 9Router, `/images/generations`, cùng địa chỉ và khóa đang dùng. Model và chất lượng ở Cấu hình AI, đặt sẵn `cx/gpt-image-2.6-sunburst`, Cao (0.51.0) | `Ai/AiClient.php` |
 | Lời dặn, loại món, màu đá, bảng thông số | Một nơi cho mọi model. Đá theo ảnh chuẩn ở mục 24 | `Catalog/Decor/MakePlan.php` |
 | Đo và chỉnh | Làm trắng nền, đo màu đá, đặt món đúng chỗ như tấm khuôn. Lệch màu dưới 25° thì chỉnh về chuẩn, hơn thì vẽ lại | `Catalog/Decor/MakePhoto.php` |
 | Chạy nền | Mỗi lượt một tấm: 3, 1, 5, 6, 7. AI bận thì nghỉ ba phút, sáu lần thì dừng | `Ai/SetMaker.php`, `Scheduler::H_MAKE` |
@@ -1050,6 +1052,17 @@ Moissanite thì câu về màu ghi "tùy ánh sáng và màn hình". Bài Shopee
 - **Chưa thử:** gọi AI vẽ từ website thật. Đó là bước vẽ thử đầu tiên sau khi cập nhật.
 
 **0.50.1, sửa ngày 2027-01-01.** Lần đầu mở trang trên website thật để vẽ thử #1544 thì không có biểu mẫu. `DecorRows::alone()` đánh số dòng theo mã bài Shopee, còn trang và nút bắt đầu tìm theo mã website, nên món đã có bài riêng trên Shopee không mở được. Nay cả hai dùng `DecorRows::by_product()`. Bài thử cũ chỉ có món chưa lên Shopee nên không lộ lỗi; đã thêm bài thử với món đang có bài Shopee. Chưa gọi AI vẽ lần nào.
+
+**Vẽ thử #1544 lần đầu, ngày 2027-01-01, bằng Flare.** Năm tấm đều qua máy đo nhưng không đạt khi nhìn: bốn tấm 01, 05, 06, 07 có ba hạt bạc trên viên đá, là chốt cánh bướm phía sau bị vẽ thành hạt. Tấm 03 vẽ tới lần ba, chấu còn to hơn T75, chủ shop nhận cỡ chấu này.
+
+**0.51.0, chọn model và chất lượng.** Theo tài liệu OpenAI, trong GPT Image 2.6 thì Sunburst dành cho ảnh cần nhiều chi tiết và sửa chính xác, Flare nhỏ và nhanh hơn. Mức `xhigh`, `max` chỉ có ở hai model này từ bản 2.5.
+
+| Điều cần biết khi gọi qua 9Router | Plugin làm gì |
+|---|---|
+| Mức Vừa và Cao đi thẳng cổng ảnh của đúng model. Có ghi cỡ ảnh, nền trong, số ảnh trên 1 hoặc nén là bị đi vòng | Không gửi cỡ ảnh, số ảnh, định dạng. Chỉ gửi chất lượng và nền đục |
+| Mức Rất cao và Tối đa luôn đi vòng qua một model viết | Ghi rõ trên trang, lỗi thì gợi ý về Cao |
+| Ảnh mẫu chỉ nhận ở trường `images`. Trường lạ bị bỏ qua mà vẫn báo thành công | Gửi `images`. Test vẽ ảnh kiểm bằng một màu chỉ có trong ảnh mẫu |
+| Câu trả lời không ghi tên model đã vẽ | Ghi model, chất lượng, cỡ ảnh, số giây theo từng tấm |
 
 **Giới hạn đã biết**
 

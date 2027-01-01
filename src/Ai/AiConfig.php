@@ -20,8 +20,24 @@ final class AiConfig {
 
 	const DEFAULT_URL = 'https://9router.aivnd.com/v1';
 
-	/** Model vẽ ảnh đã dùng khi dựng các bộ ảnh chuẩn. */
-	const IMAGE_MODEL = 'cx/gpt-image-2.6-flare';
+	/** Model vẽ ảnh: Sunburst là bản nhiều chi tiết của GPT Image 2.6, Flare là bản nhỏ, nhanh (tài liệu OpenAI, 11/2026). */
+	const IMAGE_MODEL = 'cx/gpt-image-2.6-sunburst';
+
+	/** Model mặc định tới hết 0.50.1. */
+	const OLD_IMAGE_MODEL = 'cx/gpt-image-2.6-flare';
+
+	/** Chất lượng ảnh gửi cho model => tên trên trang. Mức low chỉ để phác nhanh nên không có ở đây. */
+	const QUALITIES = [
+		'medium' => 'Vừa',
+		'high'   => 'Cao',
+		'xhigh'  => 'Rất cao',
+		'max'    => 'Tối đa',
+	];
+
+	const QUALITY = 'high';
+
+	/** 9Router đưa hai mức này qua một model chữ trung gian, không gọi thẳng cổng ảnh. */
+	const DETOUR = [ 'xhigh', 'max' ];
 
 	const KEY_OPTION = 'opl_shopee_ai_key';
 
@@ -30,6 +46,9 @@ final class AiConfig {
 
 	/** Danh sách model của lần kiểm tra gần nhất: tên => context và độ dài trả lời. */
 	const MODELS_OPTION = 'opl_shopee_ai_models';
+
+	/** Các model vẽ ảnh của lần kiểm tra gần nhất. */
+	const IMAGES_OPTION = 'opl_shopee_ai_image_models';
 
 	/** Máy chủ trên chính máy này: luôn được dùng http vì khóa không đi ra mạng. */
 	const LOOPBACK = [ 'localhost', '127.0.0.1', '[::1]' ];
@@ -132,6 +151,25 @@ final class AiConfig {
 		return (string) $this->settings->get( 'ai_image_model' );
 	}
 
+	/** How much detail it is asked for, one of QUALITIES. */
+	public function image_quality(): string {
+		return self::quality( $this->settings->get( 'ai_image_quality' ) );
+	}
+
+	/**
+	 * @param mixed $quality Chosen value.
+	 */
+	public static function quality( $quality ): string {
+		return is_string( $quality ) && isset( self::QUALITIES[ $quality ] ) ? $quality : self::QUALITY;
+	}
+
+	/** Once, with 0.51.0: who still had the old default gets the better model. A choice made later stays. */
+	public static function renew_image_model( Settings $settings ): void {
+		if ( self::OLD_IMAGE_MODEL === $settings->get( 'ai_image_model' ) ) {
+			$settings->update( [ 'ai_image_model' => self::IMAGE_MODEL ] );
+		}
+	}
+
 	/**
 	 * @param mixed $model Typed name.
 	 */
@@ -172,6 +210,23 @@ final class AiConfig {
 	 */
 	public static function save_models( array $models ): void {
 		update_option( self::MODELS_OPTION, $models, false );
+	}
+
+	/**
+	 * Models that make pictures, of the last check.
+	 *
+	 * @return string[]
+	 */
+	public static function image_models(): array {
+		$saved = get_option( self::IMAGES_OPTION, [] );
+		return is_array( $saved ) ? array_map( 'strval', $saved ) : [];
+	}
+
+	/**
+	 * @param string[] $models AiClient::image_models().
+	 */
+	public static function save_image_models( array $models ): void {
+		update_option( self::IMAGES_OPTION, $models, false );
 	}
 
 	/** What one question may use, with the limits the gateway gives for this model. */

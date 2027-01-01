@@ -2,6 +2,30 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.51.0] – beta
+
+Trang Cấu hình AI: test riêng từng phần, model vẽ ảnh bản đẹp nhất, chọn được chất lượng ảnh.
+
+### Added
+
+- **Chất lượng ảnh** ở **Shopee Sync → Cấu hình AI**: Vừa, Cao, Rất cao, Tối đa. Đặt sẵn là Cao.
+- **Test riêng từng phần.** Thẻ **Kiểm tra** chia ba nhóm: kết nối và viết bài, ảnh sản phẩm, tra cứu thị trường. Mỗi phần có nút Test, mỗi nhóm có nút Test cả nhóm. Các phần trong nhóm chạy cùng lúc, kết quả lần gần nhất được giữ lại.
+- **Test model vẽ ảnh** vẽ thật một ảnh ở nền. Ảnh mẫu gửi kèm có một màu không ghi trong lời dặn, nên biết chắc cổng AI có đưa ảnh mẫu tới model hay không.
+- Bộ ảnh ghi rõ từng tấm do model nào vẽ, chất lượng nào, cỡ ảnh bao nhiêu.
+
+### Changed
+
+- **Model vẽ ảnh đặt sẵn là `cx/gpt-image-2.6-sunburst`**, bản nhiều chi tiết của GPT Image 2.6. Website đang để bản nhỏ `cx/gpt-image-2.6-flare` được chuyển sang một lần khi cập nhật.
+- **Nút Lưu chỉ lưu**, không kéo theo test. Trước đây một lần lưu thử hết mọi thứ nên rất chậm.
+- Chấp nhận model theo đúng cặp model và chất lượng. Đổi một trong hai thì vẽ thử lại.
+- Vẽ lại một tấm dùng model và chất lượng đang chọn. Bộ còn tấm do model khác vẽ thì chưa chấp nhận model được.
+- Lời dặn cho bông tai nụ nói rõ chốt cánh bướm nằm sau, không được vẽ thành hạt bạc quanh viên đá.
+
+### Fixed
+
+- Trang AI dựng bộ ảnh ở chế độ vẽ thử báo lỗi ngầm khi cập nhật tấm không có trên trang.
+- Ô **Kiểu chốt** được điền sẵn từ phần đã đếm trên hàng thật.
+
 ## [0.50.1] – beta
 
 ### Fixed

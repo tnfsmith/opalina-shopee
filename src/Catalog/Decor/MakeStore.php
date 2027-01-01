@@ -19,7 +19,7 @@ final class MakeStore {
 
 	const FOLDER = 'opl-shopee-make';
 
-	/** Model đã vẽ thử đạt: tên => ngày, người duyệt, món đã thử. */
+	/** Model đã vẽ thử đạt: "tên chất lượng" => ngày, người duyệt, món đã thử. */
 	const MODELS = 'opl_shopee_make_models';
 
 	const DRAW  = 'draw';
@@ -214,18 +214,54 @@ final class MakeStore {
 
 	/* ---------- Model ---------- */
 
-	/** Did the owner see a trial of this model on an approved product and say it is good? */
-	public static function trusts( string $model ): bool {
-		$all = get_option( self::MODELS, [] );
-		return is_array( $all ) && isset( $all[ $model ] );
+	/**
+	 * The pictures of a job that another model or quality drew than the one the job has now. Such a mix says nothing about
+	 * the model in use.
+	 *
+	 * @param array<string,mixed> $job of().
+	 * @return int[] Slots.
+	 */
+	public static function mixed( array $job ): array {
+		$out = [];
+		foreach ( $job['made'] as $slot => $made ) {
+			if ( isset( $made['model'] ) && [ $made['model'], $made['quality'] ?? '' ] !== [ $job['model'], $job['quality'] ?? '' ] ) {
+				$out[] = (int) $slot;
+			}
+		}
+		sort( $out );
+		return $out;
 	}
 
-	public static function trust( string $model, int $product ): void {
+	/**
+	 * From here on the job is drawn with this model. What is there already remembers who drew it.
+	 *
+	 * @param array<string,mixed> $job of().
+	 * @return array<string,mixed>
+	 */
+	public static function drawn_by( array $job, string $model, string $quality ): array {
+		foreach ( $job['made'] as $slot => $made ) {
+			$job['made'][ $slot ] += [
+				'model'   => $job['model'],
+				'quality' => $job['quality'] ?? '', // Trước 0.51.0 không gửi chất lượng, cổng tự chọn.
+			];
+		}
+		$job['model']   = $model;
+		$job['quality'] = $quality;
+		return $job;
+	}
+
+	/** Did the owner see a trial of this model, at this quality, on an approved product and say it is good? */
+	public static function trusts( string $model, string $quality ): bool {
+		$all = get_option( self::MODELS, [] );
+		return is_array( $all ) && isset( $all[ $model . ' ' . $quality ] );
+	}
+
+	public static function trust( string $model, string $quality, int $product ): void {
 		$all = get_option( self::MODELS, [] );
 		update_option(
 			self::MODELS,
 			[
-				$model => [
+				$model . ' ' . $quality => [
 					'at'   => time(),
 					'by'   => get_current_user_id(),
 					'with' => $product,

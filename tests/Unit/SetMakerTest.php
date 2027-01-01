@@ -9,6 +9,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Ai\AiClient;
 use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Ai\ImageCheck;
 use Opalina\ShopeeSync\Ai\SetMaker;
 use Opalina\ShopeeSync\Catalog\Decor\MakePhoto;
 use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
@@ -80,6 +81,24 @@ final class SetMakerTest extends TestCase {
 		}
 	}
 
+	public function test_the_clutch_is_not_part_of_the_setting(): void {
+		$sent = [ 'photos' => 2, 'made' => false, 'frame' => true, 'colour' => true ];
+		$job  = [ 'type' => MakePlan::EARRING, 'same' => false, 'code' => 'CIT', 'stone' => '', 'build' => '' ];
+		$this->assertStringContainsString( 'never beads, balls or extra prongs', MakePlan::words( $job, 3, $sent ) );
+		$this->assertStringNotContainsString( 'clutch', MakePlan::words( [ 'type' => MakePlan::RING ] + $job, 3, $sent ) );
+		$rows = MakePlan::rows( MakePlan::EARRING, 'CIT', 'Bông Tai Nụ Citrine 4 Li', [], [], '4 chấu tròn nhỏ giữ mỗi viên, không có đá tấm, chốt cánh bướm' );
+		$this->assertSame( [ 'Kiểu chốt', 'Cánh bướm' ], $rows[1], 'Đã đếm trên hàng thật thì điền sẵn.' );
+	}
+
+	public function test_a_mix_of_models_says_nothing_about_one(): void {
+		$job = [ 'model' => 'x/cu', 'made' => [ 3 => [ 'file' => 'a' ], 1 => [ 'file' => 'b' ] ] ];
+		$this->assertSame( [], MakeStore::mixed( $job ), 'Bộ vẽ trước 0.51.0 không ghi model từng tấm.' );
+		$job = MakeStore::drawn_by( $job, AiConfig::IMAGE_MODEL, 'max' );
+		$this->assertSame( [ AiConfig::IMAGE_MODEL, 'max', 'x/cu', [ 1, 3 ] ], [ $job['model'], $job['quality'], $job['made'][3]['model'], MakeStore::mixed( $job ) ] );
+		$job['made'] = [ 1 => [ 'model' => AiConfig::IMAGE_MODEL, 'quality' => 'max' ], 3 => [ 'model' => AiConfig::IMAGE_MODEL, 'quality' => 'high' ] ];
+		$this->assertSame( [ 3 ], MakeStore::mixed( $job ), 'Khác chất lượng cũng là khác.' );
+	}
+
 	public function test_people_are_never_sent(): void {
 		$GLOBALS['opl_test_meta'] = [];
 		foreach ( [ 1 => PhotoRole::WORN, 2 => PhotoRole::BOX, 3 => PhotoRole::ITEM ] as $photo => $role ) {
@@ -105,6 +124,8 @@ final class SetMakerTest extends TestCase {
 		$this->assertSame( $png, $client( (string) json_encode( [ 'data' => [ [ 'b64_json' => base64_encode( $png ) ] ] ] ) )->draw( 'vẽ', [ 'a', 'b' ], AiConfig::IMAGE_MODEL ) );
 		$this->assertSame( [ 'POST', 'https://ai.test/v1/images/generations?response_format=b64_json' ], array_slice( $asked[0], 0, 2 ) );
 		$this->assertSame( [ AiConfig::IMAGE_MODEL, 'vẽ', [ 'data:image/jpeg;base64,YQ==', 'data:image/jpeg;base64,Yg==' ] ], [ $asked[0][2]['model'], $asked[0][2]['prompt'], $asked[0][2]['images'] ] );
+		$this->assertSame( [ 'background', 'images', 'model', 'prompt', 'quality' ], self::sorted( array_keys( $asked[0][2] ) ), 'Gửi size, n hay output_format thì 9Router đi đường vòng.' );
+		$this->assertSame( AiConfig::QUALITY, $asked[0][2]['quality'] );
 		$this->assertSame( [ 'a/ve', 'b/ve' ], $client( '{"data":[{"id":"b/ve"},{"id":"a/ve"},{"id":"b/ve"}]}' )->image_models() );
 		foreach ( [ '{"data":[]}', '{"data":[{"b64_json":"khong phai anh"}]}' ] as $answer ) {
 			try {
@@ -115,6 +136,69 @@ final class SetMakerTest extends TestCase {
 				$this->assertStringContainsString( 'x/ve không trả ảnh về', $e->getMessage() );
 			}
 		}
+	}
+
+	/**
+	 * @param string[] $names Names.
+	 * @return string[]
+	 */
+	private static function sorted( array $names ): array {
+		sort( $names );
+		return $names;
+	}
+
+	private static function gateway( int $status, string $answer, array &$asked = [] ): AiClient {
+		return new AiClient(
+			'https://ai.test/v1',
+			'k',
+			'm',
+			static function ( $method, $url, $body, $key, $timeout ) use ( $status, $answer, &$asked ) {
+				$asked[] = (array) json_decode( (string) $body, true ) + [ 'timeout' => $timeout ];
+				return [ $status, $answer ];
+			}
+		);
+	}
+
+	public function test_the_quality_goes_along(): void {
+		$png   = base64_encode( self::png( imagecreatetruecolor( 12, 8 ) ) );
+		$asked = [];
+		$ai    = self::gateway( 200, (string) json_encode( [ 'data' => [ [ 'b64_json' => $png ] ], 'usage' => [ 'input_tokens' => 900, 'output_tokens' => 6200 ] ] ), $asked );
+		foreach ( array_keys( AiConfig::QUALITIES ) as $quality ) {
+			$ai->draw( 'vẽ', [ 'a' ], AiConfig::IMAGE_MODEL, $quality );
+			$this->assertSame( [ $quality, AiClient::DRAWING[ $quality ] ], [ end( $asked )['quality'], end( $asked )['timeout'] ] );
+			$this->assertLessThan( SetMaker::LONGEST, AiClient::DRAWING[ $quality ], 'Chờ ảnh phải xong trước khi lượt chạy bị ngắt.' );
+		}
+		$this->assertSame( [ [ 12, 8 ], 900, 6200 ], [ $ai->drawn()['side'], $ai->drawn()['sent'], $ai->drawn()['received'] ] );
+		$this->assertSame( [ 'high', 'high', 'max' ], [ AiConfig::quality( 'low' ), AiConfig::quality( null ), AiConfig::quality( 'max' ) ] );
+	}
+
+	public function test_no_picture_says_what_to_do(): void {
+		$tried = static function ( int $status, string $message, string $quality ): array {
+			try {
+				self::gateway( $status, (string) json_encode( [ 'error' => [ 'message' => $message ] ] ) )->draw( 'vẽ', [], AiConfig::IMAGE_MODEL, $quality );
+			} catch ( SyncException $e ) {
+				return [ $e->getMessage(), $e->is_retryable() ];
+			}
+			return [ '', false ];
+		};
+		[ $quota, $again ] = $tried( 429, '[codex/gpt-image-2.6-sunburst] [429]: The usage limit has been reached (reset after 7m)', 'high' );
+		$this->assertStringContainsString( 'Hết lượt vẽ ảnh', $quota );
+		$this->assertFalse( $again, 'Hạn mức tính theo ngày, thử lại sau vài phút là vô ích.' );
+		$this->assertStringContainsString( 'chọn "Cao"', $tried( 400, 'unsupported quality', 'max' )[0] );
+		$this->assertStringNotContainsString( 'chọn "Cao"', $tried( 400, 'bad request', 'high' )[0] );
+		$this->assertTrue( $tried( 503, 'busy', 'max' )[1] );
+	}
+
+	public function test_dropped_pictures_are_noticed(): void {
+		foreach ( array_keys( ImageCheck::INKS ) as $ink ) {
+			$other = 'tím' === $ink ? 'đỏ' : 'tím';
+			$this->assertSame( [ true, false ], [ ImageCheck::told( ImageCheck::disc( $ink ), $ink ), ImageCheck::told( ImageCheck::disc( $other ), $ink ) ], $ink );
+			$this->assertStringNotContainsStringIgnoringCase( $ink, ImageCheck::WORDS );
+		}
+		$this->assertDoesNotMatchRegularExpression( '/\b(?:red|green|blue|purple|violet)\b/i', ImageCheck::WORDS, 'Lời dặn không được lộ màu.' );
+		$drawn = [ 'side' => [ 1254, 1254 ], 'seconds' => 90.0, 'sent' => 0, 'received' => 0 ];
+		$this->assertSame( [ 'ok', 'ok', 'ok' ], array_column( ImageCheck::rows( AiConfig::IMAGE_MODEL, 'high', $drawn, true, 'tím' ), 'tone' ) );
+		$this->assertSame( [ 'ok', 'bad', 'warn' ], array_column( ImageCheck::rows( AiConfig::IMAGE_MODEL, 'high', [ 'side' => [ 800, 800 ] ] + $drawn, false, 'tím' ), 'tone' ) );
 	}
 
 	public function test_an_approved_picture_passes_again(): void {

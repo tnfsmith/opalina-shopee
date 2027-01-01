@@ -288,15 +288,28 @@
 		} );
 	}
 
-	/** Nút "Test model": gửi các giá trị đang điền, không lưu và không tải lại trang. */
+	/** Trang Cấu hình AI: mỗi phần một nút Test. Gửi các giá trị đang điền, không lưu và không tải lại trang. */
 	function aiTest() {
-		var button = document.querySelector( '[data-opl-ai-test]' );
-		if ( ! button || ! window.fetch || ! window.ajaxurl ) {
+		var card = document.getElementById( 'opl-ai-tests' );
+		if ( ! card || ! window.fetch || ! window.ajaxurl ) {
 			return;
 		}
-		var box = document.getElementById( button.getAttribute( 'data-opl-ai-test' ) );
-		function show( rows ) {
+		var form = card.closest( 'form' );
+		var running = {};
+
+		function part( name ) {
+			return card.querySelector( '[data-opl-ai-part="' + name + '"]' );
+		}
+
+		function show( name, rows, when, picture ) {
+			var box = part( name ).querySelector( '.opl-ai-result' );
 			box.textContent = '';
+			if ( when ) {
+				var time = document.createElement( 'div' );
+				time.className = 'opl-ai-result__when';
+				time.textContent = 'Lần test gần nhất: ' + when;
+				box.appendChild( time );
+			}
 			rows.forEach( function ( row ) {
 				var line = document.createElement( 'div' );
 				var label = document.createElement( 'strong' );
@@ -306,40 +319,112 @@
 				line.appendChild( document.createTextNode( row.text ) );
 				box.appendChild( line );
 			} );
+			if ( picture ) {
+				var img = document.createElement( 'img' );
+				img.className = 'opl-ai-result__picture';
+				img.alt = 'Ảnh model vừa vẽ thử';
+				img.src = 'data:image/jpeg;base64,' + picture;
+				box.appendChild( img );
+			}
 			box.hidden = false;
 		}
-		button.addEventListener( 'click', function () {
-			var data = new FormData( button.form );
-			var started = Date.now();
-			data.set( 'action', 'opl_shopee_ai_test' );
-			button.disabled = true;
-			function wait() {
-				show( [ { label: 'Đang hỏi model', text: Math.round( ( Date.now() - started ) / 1000 ) + ' giây…', tone: 'wait' } ] );
+
+		function fill( field, names ) {
+			var list = field && document.getElementById( field.getAttribute( 'list' ) );
+			if ( ! list || ! names || ! names.length ) {
+				return;
 			}
-			wait();
-			var timer = setInterval( wait, 1000 );
-			fetch( window.ajaxurl, { method: 'POST', body: data, credentials: 'same-origin' } ).then( function ( response ) {
+			list.textContent = '';
+			names.forEach( function ( name ) {
+				var option = document.createElement( 'option' );
+				option.value = name;
+				list.appendChild( option );
+			} );
+		}
+
+		function ask( name, look ) {
+			var data = new FormData( form );
+			data.set( 'action', 'opl_shopee_ai_test' );
+			data.set( 'part', name );
+			if ( look ) {
+				data.set( 'look', '1' );
+			}
+			return fetch( window.ajaxurl, { method: 'POST', body: data, credentials: 'same-origin' } ).then( function ( response ) {
 				return response.json().catch( function () {
 					throw new Error( 'Máy chủ website trả lời không đọc được (HTTP ' + response.status + '). Tải lại trang rồi thử lại; nếu vẫn lỗi, chọn mức suy luận thấp hơn.' );
 				} );
-			} ).then( function ( result ) {
-				var list = document.getElementById( button.form.elements.ai_model.getAttribute( 'list' ) );
-				if ( result.ok && list && result.models.length ) {
-					list.textContent = '';
-					result.models.forEach( function ( name ) {
-						var option = document.createElement( 'option' );
-						option.value = name;
-						list.appendChild( option );
-					} );
-				}
-				return result.rows;
+			} );
+		}
+
+		/** Vẽ ảnh chạy ở nền: hỏi lại mỗi 5 giây. Mất mạng một lần thì hỏi tiếp. */
+		function follow( name, result, missed ) {
+			if ( ! result.pending ) {
+				return result;
+			}
+			return new Promise( function ( done ) {
+				setTimeout( done, 5000 );
+			} ).then( function () {
+				return ask( name, true ).then( function ( next ) {
+					return follow( name, next, 0 );
+				}, function ( error ) {
+					if ( missed >= 5 ) {
+						throw error;
+					}
+					return follow( name, result, missed + 1 );
+				} );
+			} );
+		}
+
+		function run( name, look ) {
+			if ( running[ name ] ) {
+				return running[ name ];
+			}
+			var button = part( name ).querySelector( '[data-opl-ai-run]' );
+			var started = Date.now();
+			function wait() {
+				show( name, [ { label: 'Đang test', text: Math.round( ( Date.now() - started ) / 1000 ) + ' giây…' + ( 'image' === name ? ' Vẽ ở nền, có thể đóng trang rồi quay lại xem.' : '' ), tone: 'wait' } ] );
+			}
+			button.disabled = true;
+			wait();
+			var timer = setInterval( wait, 1000 );
+			running[ name ] = ask( name, look ).then( function ( result ) {
+				return follow( name, result, 0 );
 			} ).catch( function ( error ) {
-				return [ { label: 'Chưa được', text: error.message, tone: 'bad' } ];
-			} ).then( function ( rows ) {
+				return { rows: [ { label: 'Chưa được', text: error.message, tone: 'bad' } ] };
+			} ).then( function ( result ) {
 				clearInterval( timer );
 				button.disabled = false;
-				show( rows );
+				running[ name ] = null;
+				fill( form.elements.ai_model, result.models );
+				fill( form.elements.ai_image_model, result.images );
+				show( name, result.rows, result.when, result.picture );
 			} );
+			return running[ name ];
+		}
+
+		card.addEventListener( 'click', function ( event ) {
+			var one = event.target.closest( '[data-opl-ai-run]' );
+			var group = event.target.closest( '[data-opl-ai-group]' );
+			if ( one ) {
+				run( one.closest( '[data-opl-ai-part]' ).getAttribute( 'data-opl-ai-part' ) );
+			} else if ( group ) {
+				group.disabled = true;
+				Promise.all( group.getAttribute( 'data-opl-ai-group' ).split( ',' ).map( function ( name ) {
+					return run( name );
+				} ) ).then( function () {
+					group.disabled = false;
+				} );
+			}
+		} );
+		Array.prototype.forEach.call( form.querySelectorAll( '[data-opl-ai-go]' ), function ( button ) {
+			button.addEventListener( 'click', function () {
+				var name = button.getAttribute( 'data-opl-ai-go' );
+				run( name );
+				part( name ).scrollIntoView( { behavior: 'smooth', block: 'center' } );
+			} );
+		} );
+		Array.prototype.forEach.call( card.querySelectorAll( '[data-opl-ai-pending]' ), function ( box ) {
+			run( box.getAttribute( 'data-opl-ai-part' ), true );
 		} );
 	}
 

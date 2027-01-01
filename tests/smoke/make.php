@@ -7,7 +7,9 @@
  * @package OpalinaShopeeSync
  */
 
+use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Ai\ImageCheck;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
@@ -107,6 +109,27 @@ opl_smoke_is( [ [ $old ], false ], [ array_column( $paired[2091]['products'] ?? 
 $main = [ 'view' => 'decor', 'part' => 'make' ];
 $ask  = [ 'like' => (string) $like, 'code' => 'CIT', 'stone' => '', 'build' => '4 chấu, chốt cánh bướm', 'photos' => [ (string) $shots[0], (string) $shots[1] ] ];
 
+/* Test model vẽ ảnh ở trang Cấu hình AI: chạy nền, chỉ tốn một lượt. */
+
+$conf = [ 'part' => 'image', 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_model' => 'cc/claude-opus-5-5', 'ai_image_model' => AiConfig::IMAGE_MODEL, 'ai_image_quality' => 'max' ];
+$json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'ai_url' => 'https://khac.test/v1' ] + $conf );
+opl_smoke_has( 'Bấm Lưu trước', $json['rows'][0]['text'], 'Kết nối chưa lưu thì không test vẽ ảnh ở nền' );
+opl_smoke_ajax( 'ai_test', 'ai_settings', $conf );
+$json = opl_smoke_ajax( 'ai_test', 'ai_settings', $conf );
+opl_smoke_is( [ true, [] ], [ $json['pending'], $painter->asked ], 'Trang không phải chờ ảnh' );
+do_action( Scheduler::H_MAKE );
+$json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'look' => '1' ] + $conf );
+opl_smoke_is( [ true, false, 1, AiConfig::IMAGE_MODEL, 'max' ], [ $json['ok'], $json['pending'], count( $painter->asked ), $painter->asked[0]['model'], $painter->asked[0]['quality'] ], 'Vẽ thử đúng model, đúng chất lượng đang chọn, một lần ' . wp_json_encode( $json['rows'], JSON_UNESCAPED_UNICODE ) );
+opl_smoke_is( [ true, 'high' ], [ strlen( $json['picture'] ) > 1000, $plugin->ai()->image_quality() ], 'Có ảnh để xem, cài đặt chưa đổi' );
+opl_smoke_has( 'opl-ai-result__picture', opl_smoke_page( new AiPage( $plugin ) ), 'Mở lại trang vẫn thấy ảnh vừa thử' );
+$painter->asked = [];
+$painter->next  = [ 'ban' ];
+opl_smoke_ajax( 'ai_test', 'ai_settings', $conf );
+do_action( Scheduler::H_MAKE );
+$json = opl_smoke_ajax( 'ai_test', 'ai_settings', [ 'look' => '1' ] + $conf );
+opl_smoke_is( [ false, false, 1 ], [ $json['ok'], $json['pending'], count( $painter->asked ) ], 'Cổng bận thì báo lỗi, không tự vẽ lại' );
+$painter->asked = [];
+
 /* Model phải vẽ thử món đã duyệt trước. */
 
 $html = opl_smoke_page( $page, $main );
@@ -130,6 +153,7 @@ opl_smoke_paint();
 $job = MakeStore::of( $old );
 opl_smoke_is( [ MakeStore::LOOK, MakePlan::DRAWN, '' ], [ $job['state'], array_keys( $job['made'] ), $job['why'] ], 'Vẽ đủ năm tấm, chờ xem' );
 opl_smoke_is( [ 5, [ AiConfig::IMAGE_MODEL ] ], [ count( $painter->asked ), array_values( array_unique( array_column( $painter->asked, 'model' ) ) ) ], 'Mỗi tấm hỏi AI một lần, đúng model' );
+opl_smoke_is( [ [ 'high' ], [ 'opaque' ], false ], [ array_values( array_unique( array_column( $painter->asked, 'quality' ) ) ), array_values( array_unique( array_column( $painter->asked, 'background' ) ) ), isset( $painter->asked[0]['size'] ) ], 'Gửi đúng chất lượng, không gửi cỡ ảnh' );
 $words = implode( "\n", array_column( $painter->asked, 'prompt' ) );
 opl_smoke_has( '4 chấu, chốt cánh bướm', $words, 'AI được dặn số chấu đếm trên hàng thật' );
 opl_smoke_is( [ false, false ], [ strpos( $words, 'DUNG-0' ), stripos( $words, 'opalina' ) ], 'Không gửi SKU hay tên shop' );
@@ -137,8 +161,19 @@ $html = opl_smoke_page( $page, $main + [ 'item' => (string) $old ] );
 opl_smoke_has( 'Ảnh dựng thiếu một chấu', $html, 'Trang ghi điều AI thấy khác' );
 opl_smoke_has( 'Đạt, cho model này dựng sản phẩm mới', $html, 'Có nút cho phép model' );
 opl_smoke_is( false, opl_smoke_make_tile( $old, 1, $approved[1] )[0], 'Bộ vẽ thử không cất đè được lên bộ đã duyệt' );
+$plugin->settings()->update( [ 'ai_image_quality' => 'max' ] );
+opl_smoke_post( 'make_redo', [ 'product' => (string) $old, 'slot' => '5', 'word' => '' ] );
+opl_smoke_paint();
+opl_smoke_is( [ 'max', 'max', [ 1, 3, 6, 7 ] ], [ end( $painter->asked )['quality'], MakeStore::of( $old )['made'][5]['quality'], MakeStore::mixed( MakeStore::of( $old ) ) ], 'Vẽ lại thì theo cài đặt đang dùng' );
+opl_smoke_has( 'Tấm 01, 03, 06, 07 do model hoặc chất lượng khác vẽ', opl_smoke_page( $page, $main + [ 'item' => (string) $old ] ), 'Trang nói rõ tấm nào do cài đặt cũ vẽ' );
 opl_smoke_post( 'make_trust', [ 'product' => (string) $old ] );
-opl_smoke_is( [ true, null, $approved[1] ], [ MakeStore::trusts( AiConfig::IMAGE_MODEL ), MakeStore::of( $old ), ReadySet::picture( $old, 1 ) ], 'Cho phép model, bộ đã duyệt còn nguyên' );
+opl_smoke_is( false, MakeStore::trusts( AiConfig::IMAGE_MODEL, 'max' ), 'Bộ vẽ lẫn hai chất lượng thì chưa cho phép model' );
+$plugin->settings()->update( [ 'ai_image_quality' => 'high' ] );
+opl_smoke_post( 'make_redo', [ 'product' => (string) $old, 'slot' => '5', 'word' => '' ] );
+opl_smoke_paint();
+opl_smoke_post( 'make_trust', [ 'product' => (string) $old ] );
+opl_smoke_is( false, MakeStore::trusts( AiConfig::IMAGE_MODEL, 'max' ), 'Cho phép chất lượng này thì chưa cho phép chất lượng khác' );
+opl_smoke_is( [ true, null, $approved[1] ], [ MakeStore::trusts( AiConfig::IMAGE_MODEL, 'high' ), MakeStore::of( $old ), ReadySet::picture( $old, 1 ) ], 'Cho phép model, bộ đã duyệt còn nguyên' );
 
 /* Dựng cho sản phẩm mới. */
 
@@ -196,6 +231,7 @@ remove_filter( 'pre_http_request', [ $painter, 'answer' ], 4 );
 $plugin->settings()->update( [ 'ai_enabled' => $ai_on ] );
 ( new DecorConfig() )->save_strict( false );
 delete_option( MakeStore::MODELS );
+ImageCheck::forget();
 foreach ( $made as $id ) {
 	wp_delete_post( $id, true );
 }
