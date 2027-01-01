@@ -1590,6 +1590,10 @@ require __DIR__ . '/options.php';
 
 require __DIR__ . '/standard.php';
 
+/* AI dựng bộ ảnh. */
+
+require __DIR__ . '/make.php';
+
 /* Cài đặt: khai báo mức của hai loại shop. */
 
 $saved = $plugin->settings()->all();

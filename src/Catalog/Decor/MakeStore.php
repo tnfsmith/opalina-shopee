@@ -1,0 +1,237 @@
+<?php
+/**
+ * Sets that are being made: what was asked for, how far it is, and the pictures that wait for the owner. Kept with the
+ * product, the pictures in a folder of their own under names nobody can guess. All of it goes when the set is approved or
+ * given up; the media library, the website and Shopee never see it.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+namespace Opalina\ShopeeSync\Catalog\Decor;
+
+use Opalina\ShopeeSync\Support\SyncException;
+
+defined( 'ABSPATH' ) || exit;
+
+final class MakeStore {
+
+	const META = '_opl_shopee_make';
+
+	const FOLDER = 'opl-shopee-make';
+
+	/** Model đã vẽ thử đạt: tên => ngày, người duyệt, món đã thử. */
+	const MODELS = 'opl_shopee_make_models';
+
+	const DRAW  = 'draw';
+	const LOOK  = 'look';
+	const STUCK = 'stuck';
+
+	const STATES = [
+		self::DRAW  => 'AI đang vẽ',
+		self::LOOK  => 'Chờ xem và duyệt',
+		self::STUCK => 'Đang dừng',
+	];
+
+	/**
+	 * @return array<string,mixed>|null
+	 */
+	public static function of( int $product ): ?array {
+		$job = get_post_meta( $product, self::META, true );
+		return is_array( $job ) && isset( self::STATES[ $job['state'] ?? '' ], $job['stamp'] ) ? $job : null;
+	}
+
+	/**
+	 * @return array<int,array<string,mixed>> Product => its job, the oldest first.
+	 */
+	public static function all(): array {
+		global $wpdb;
+		$out = [];
+		foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s ORDER BY meta_id", self::META ) ) as $id ) {
+			$job = self::of( (int) $id );
+			if ( $job ) {
+				$out[ (int) $id ] = $job;
+			}
+		}
+		return $out;
+	}
+
+	/** The next product the AI has to draw for, 0 = none. */
+	public static function next(): int {
+		foreach ( self::all() as $id => $job ) {
+			if ( self::DRAW === $job['state'] ) {
+				return $id;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Complete sets of products of the website: what a new set can be made after.
+	 *
+	 * @return array<int,array{name:string,type:string,code:string,form:string,size:string}>
+	 */
+	public static function models(): array {
+		$out = [];
+		foreach ( ReadySet::all() as $id => $files ) {
+			if ( '' !== ReadySet::lacks( $files ) || 'product' !== get_post_type( $id ) ) {
+				continue;
+			}
+			$name = (string) get_the_title( $id );
+			$type = MakePlan::type( $name );
+			if ( '' !== $type ) {
+				$out[ $id ] = [
+					'name' => DecorPlan::short_name( $name ),
+					'type' => $type,
+					'code' => MakePlan::stone( $name ),
+					'form' => MakePlan::form( $name ),
+					'size' => MakePlan::size( $name ),
+				];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The set whose gift box and warranty pictures are right for this product: the same certificate, and for GRA the same
+	 * kind of jewellery, because the picture names it.
+	 *
+	 * @param array<int,array<string,string>> $models models().
+	 * @return int Product, 0 = none.
+	 */
+	public static function donor( array $models, string $type, string $code ): int {
+		$paper = MakePlan::paper( $code );
+		foreach ( $models as $id => $model ) {
+			if ( MakePlan::paper( $model['code'] ) === $paper && MakePlan::OTHER !== $model['code'] && ( 'gra' !== $paper || $model['type'] === $type ) ) {
+				return $id;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * @param array<string,mixed> $job What is asked for.
+	 */
+	public static function start( int $product, array $job ): void {
+		self::drop( $product );
+		self::save(
+			$product,
+			[
+				'stamp' => wp_generate_password( 20, false ),
+				'state' => self::DRAW,
+				'why'   => '',
+				'made'  => [],
+				'tries' => [],
+				'again' => [],
+				'notes' => null,
+				'busy'  => 0,
+				'by'    => get_current_user_id(),
+				'at'    => time(),
+			] + $job
+		);
+	}
+
+	/**
+	 * Change the job as it is now: the owner may have pressed a button while the AI was drawing.
+	 *
+	 * @param string   $stamp Of the job this is about.
+	 * @param callable $how   fn( array $job ): array.
+	 * @return bool The job is still there.
+	 */
+	public static function change( int $product, string $stamp, callable $how ): bool {
+		wp_cache_delete( $product, 'post_meta' );
+		$job = self::of( $product );
+		if ( ! $job || $job['stamp'] !== $stamp ) {
+			return false;
+		}
+		self::save( $product, [ 'at' => time() ] + $how( $job ) );
+		return true;
+	}
+
+	/**
+	 * @param array<string,mixed> $job Job.
+	 */
+	private static function save( int $product, array $job ): void {
+		update_post_meta( $product, self::META, wp_slash( $job ) );
+	}
+
+	/** The set is finished or given up. */
+	public static function drop( int $product ): void {
+		foreach ( self::of( $product )['made'] ?? [] as $made ) {
+			self::remove( (string) ( $made['file'] ?? '' ) );
+		}
+		delete_post_meta( $product, self::META );
+	}
+
+	/* ---------- Tệp ---------- */
+
+	/**
+	 * @throws SyncException When the folder cannot be made.
+	 */
+	private static function folder(): string {
+		$folder = trailingslashit( wp_upload_dir()['basedir'] ) . self::FOLDER;
+		if ( ! wp_mkdir_p( $folder ) ) {
+			throw new SyncException( 'Không tạo được thư mục ' . self::FOLDER . ' trong uploads.' );
+		}
+		if ( ! file_exists( $folder . '/index.html' ) ) {
+			file_put_contents( $folder . '/index.html', '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- chặn liệt kê thư mục.
+		}
+		return $folder;
+	}
+
+	/**
+	 * @return string Name of the file.
+	 * @throws SyncException When it cannot be written.
+	 */
+	public static function put( int $product, int $slot, string $png ): string {
+		$name = $product . '-' . ReadySet::number( $slot ) . '-' . strtolower( wp_generate_password( 24, false ) ) . '.png';
+		if ( strlen( $png ) !== file_put_contents( self::folder() . '/' . $name, $png ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- tệp tạm của plugin.
+			self::remove( $name );
+			throw new SyncException( 'Không ghi được ảnh vừa vẽ. Kiểm tra dung lượng ổ đĩa của website.' );
+		}
+		return $name;
+	}
+
+	/**
+	 * @throws SyncException When it is gone.
+	 */
+	public static function get( string $name ): string {
+		$path = self::folder() . '/' . $name;
+		if ( ! self::valid( $name ) || ! is_readable( $path ) ) {
+			throw new SyncException( 'Ảnh đang chờ xem không còn trên máy chủ. Bấm Vẽ lại tấm này.' );
+		}
+		return (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- tệp tạm của plugin.
+	}
+
+	public static function remove( string $name ): void {
+		if ( self::valid( $name ) ) {
+			wp_delete_file( trailingslashit( wp_upload_dir()['basedir'] ) . self::FOLDER . '/' . $name );
+		}
+	}
+
+	private static function valid( string $name ): bool {
+		return 1 === preg_match( '/^\d+-\d\d-[a-z0-9]{24}\.png$/', $name );
+	}
+
+	/* ---------- Model ---------- */
+
+	/** Did the owner see a trial of this model on an approved product and say it is good? */
+	public static function trusts( string $model ): bool {
+		$all = get_option( self::MODELS, [] );
+		return is_array( $all ) && isset( $all[ $model ] );
+	}
+
+	public static function trust( string $model, int $product ): void {
+		$all = get_option( self::MODELS, [] );
+		update_option(
+			self::MODELS,
+			[
+				$model => [
+					'at'   => time(),
+					'by'   => get_current_user_id(),
+					'with' => $product,
+				],
+			] + ( is_array( $all ) ? $all : [] ),
+			false
+		);
+	}
+}

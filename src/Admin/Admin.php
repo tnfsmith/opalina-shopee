@@ -49,6 +49,7 @@ final class Admin {
 		( new ContentActions( $this->plugin ) )->register();
 		( new DecorActions( $this->plugin ) )->register();
 		( new NeedActions( $this->plugin ) )->register();
+		( new MakeActions( $this->plugin ) )->register();
 		( new StoreActions( $this->plugin ) )->register();
 		( new AdsActions( $this->plugin ) )->register();
 	}
@@ -117,6 +118,9 @@ final class Admin {
 		if ( isset( $_GET['page'], $_GET['view'] ) && CatalogPage::SLUG === $_GET['page'] && 'decor' === $_GET['view'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ chọn tệp giao diện.
 			wp_enqueue_style( 'opl-shopee-decor', OPL_SHOPEE_URL . 'assets/decor.css', [], OPL_SHOPEE_VERSION );
 			wp_enqueue_script( 'opl-shopee-decor', OPL_SHOPEE_URL . 'assets/decor.js', [], OPL_SHOPEE_VERSION, true );
+			if ( 'make' === ( $_GET['part'] ?? '' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- chỉ chọn tệp giao diện.
+				wp_enqueue_script( 'opl-shopee-make', OPL_SHOPEE_URL . 'assets/make.js', [], OPL_SHOPEE_VERSION, true );
+			}
 		}
 	}
 

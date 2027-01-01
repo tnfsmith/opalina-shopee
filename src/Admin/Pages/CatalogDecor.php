@@ -42,6 +42,7 @@ final class CatalogDecor {
 	const PARTS = [
 		''        => 'Đổi ảnh sản phẩm',
 		'renew'   => 'Cập nhật mẫu',
+		'make'    => 'AI dựng bộ ảnh',
 		'ready'   => 'Bộ ảnh đã duyệt',
 		'options' => 'Ảnh phân loại',
 		'need'    => 'Bổ sung ảnh',
@@ -202,6 +203,8 @@ final class CatalogDecor {
 			( new DecorRenew( $this->plugin, $this->decor, $this ) )->render( $rows + $more, $state, $shop_id );
 		} elseif ( 'ready' === $part ) {
 			( new DecorReady( $this->plugin, $this->decor, $this ) )->render( $rows, $more, $state );
+		} elseif ( 'make' === $part ) {
+			( new DecorMake( $this->plugin ) )->render( $rows + $more, $item );
 		} elseif ( 'need' === $part ) {
 			( new DecorNeeds( $this->decor ) )->render( $rows + $more, $shop_id );
 		} elseif ( 'cuts' === $part ) {

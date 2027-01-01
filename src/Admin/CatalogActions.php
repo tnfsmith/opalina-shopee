@@ -645,6 +645,7 @@ final class CatalogActions extends FormHandler {
 					'ai_lan'            => $typed['lan'],
 					'ai_url'            => $typed['url'],
 					'ai_model'          => $typed['model'],
+					'ai_image_model'    => $post['ai_image_model'] ?? '',
 					'ai_context'        => $typed['context'],
 					'ai_reasoning'      => $typed['reasoning'],
 					'ai_search'         => AdsMarket::provider( $post['ai_search'] ?? '' ),

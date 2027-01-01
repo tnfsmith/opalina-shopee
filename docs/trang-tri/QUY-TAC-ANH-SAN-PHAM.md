@@ -22,6 +22,7 @@ Viết cho mọi người và mọi AI làm ảnh cho Opalina: Claude, Codex, Ge
 2. **Thông tin.** Loại đá, số li, số chấu, chất liệu, SKU. Thiếu thì hỏi, không đoán theo ảnh.
 3. **Lưu nháp.** Bấm **Lưu nháp WP** ở bot. Sản phẩm có đủ chữ, giá, phân loại, khách chưa thấy.
 4. **Dựng chín tấm** theo mục 1 và [chuẩn T75](CHUAN-BO-9-ANH.md). Lấy bộ cùng dòng đã duyệt làm khuôn: nhẫn [T77](t77/README.md), bông tai [T78](t78/README.md), mặt dây [T79](t79/README.md), dây chuyền [T80](t80/README.md), lắc tay [T81](t81/README.md), ngọc trai [T82](t82/README.md).
+   **Từ 0.50.0 làm ngay trong plugin:** **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Trang đó làm luôn các bước 4 tới 7. Dựng bằng công cụ khác thì theo bước 5 tới 7.
 5. **Máy kiểm:** `python -B -X utf8 docs/trang-tri/kiem-bo.py <thư mục> --ma <mã> --da <mã đá> --ra <thư mục ra>`. Chưa đạt thì sửa, không trình.
 6. **Chủ shop duyệt bằng mắt**, đặt cạnh T75, xem ở cỡ điện thoại và cỡ thật.
 7. **Tải bộ đã duyệt lên** ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt**. Plugin kiểm lại từng tấm rồi cất vào kho R2.
@@ -54,7 +55,8 @@ Màu đá lấy theo ảnh chuẩn, không theo ảnh chụp: [mục 24](../PLAN
 1. Cho AI mới làm lại một món đã có bộ duyệt: #1544 (bông tai), #1521 (nhẫn) hoặc #1530 (mặt dây). Dùng đúng lời dặn ở mục 4.
 2. Chạy `kiem-bo.py`. Đặt cạnh bộ đã duyệt, so số chấu, màu đá, độ sáng bạc, bóng.
 3. Trình chủ shop. Chủ shop đồng ý thì AI đó mới được làm món mới. Ghi ngày và tên model vào mục Quyết định của [kế hoạch](../PLAN-TRANG-TRI.md#9-quyết-định).
-4. Không đạt thì giữ AI cũ. Không hạ chuẩn, không nới số trong `chuan-9-anh.json` để ảnh lọt qua.
+4. Trong plugin, model mới chưa vẽ thử đạt thì không dựng được sản phẩm mới.
+5. Không đạt thì giữ AI cũ. Không hạ chuẩn, không nới số trong `chuan-9-anh.json` để ảnh lọt qua.
 
 ## 6. Các mẫu khác trong Kho mẫu
 

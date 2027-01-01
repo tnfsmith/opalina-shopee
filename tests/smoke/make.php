@@ -1,0 +1,188 @@
+<?php
+/**
+ * Smoke test of "AI dựng bộ ảnh": a model is tried on an approved product first, then it draws the set of a new product in
+ * the background, a wrong picture is drawn again, and only the owner's approval puts the set into the store. The website and
+ * Shopee do not change. Part of decor.php ($fake, $plugin, $page), after standard.php ($approved), with its bucket connected.
+ *
+ * @package OpalinaShopeeSync
+ */
+
+use Opalina\ShopeeSync\Ai\AiConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
+use Opalina\ShopeeSync\Catalog\Decor\MakeStore;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
+use Opalina\ShopeeSync\Db\Tables;
+use Opalina\ShopeeSync\Sync\Scheduler;
+
+/** The gateway: draws the frame it was sent once more, or what the test wants it to get wrong. */
+final class Opl_Smoke_Painter {
+
+	/** @var array<int,array{prompt:string,images:string[],model:string}> */
+	public $asked = [];
+
+	/** @var string[] Answers of the next calls: '' = draw properly, 'trong' = an empty page, 'ban' = busy. */
+	public $next = [];
+
+	public function answer( $pre, array $args, string $url ) {
+		if ( '9router.aivnd.com' !== wp_parse_url( $url, PHP_URL_HOST ) ) {
+			return $pre;
+		}
+		$code = 200;
+		if ( false === strpos( $url, '/images/generations' ) ) {
+			$body = wp_json_encode( [ 'choices' => [ [ 'message' => [ 'content' => '{"khac":["Ảnh dựng thiếu một chấu"],"da":[55,42,82,69]}' ], 'finish_reason' => 'stop' ] ] ] );
+		} else {
+			$ask           = (array) json_decode( (string) $args['body'], true );
+			$this->asked[] = $ask;
+			$how           = (string) array_shift( $this->next );
+			$canvas        = imagecreatefromstring( (string) base64_decode( substr( (string) end( $ask['images'] ), 23 ) ) );
+			if ( 'trong' === $how ) {
+				imagefill( $canvas, 0, 0, 0xFFFFFF );
+				imagefilledrectangle( $canvas, 0, 0, imagesx( $canvas ), imagesy( $canvas ), 0xFFFFFF );
+			}
+			ob_start();
+			imagepng( $canvas );
+			$body = wp_json_encode( [ 'data' => [ [ 'b64_json' => base64_encode( (string) ob_get_clean() ) ] ] ] );
+			if ( 'ban' === $how ) {
+				$code = 503;
+				$body = '{"error":{"message":"busy"}}';
+			}
+		}
+		return [ 'headers' => [], 'body' => $body, 'response' => [ 'code' => $code, 'message' => '' ], 'cookies' => [], 'filename' => null ];
+	}
+}
+
+/** Let the background job work until nothing is left to draw; returns how often it ran. */
+function opl_smoke_paint( int $most = 20 ): int {
+	$times = 0;
+	while ( MakeStore::next() && $times < $most ) {
+		do_action( Scheduler::H_MAKE );
+		++$times;
+	}
+	return $times;
+}
+
+/** One finished picture of the set, as the page sends it. */
+function opl_smoke_make_tile( int $product, int $slot, string $bytes ): array {
+	$path = wp_tempnam( 'opl-smoke-dung' );
+	file_put_contents( $path, $bytes );
+	$_FILES = [ 'file' => [ 'name' => 'tam.jpg', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $bytes ) ] ];
+	$answer = opl_smoke_ajax( 'make_tile', 'make', [ 'product' => (string) $product, 'slot' => (string) $slot ] );
+	$_FILES = [];
+	unlink( $path );
+	return [ $answer['ok'] ?? null, $answer['message'] ?? '' ];
+}
+
+$painter = new Opl_Smoke_Painter();
+add_filter( 'pre_http_request', [ $painter, 'answer' ], 4, 3 );
+$ai_on = (bool) $plugin->settings()->get( 'ai_enabled' );
+opl_smoke_post( 'ai_settings', [ 'ai_enabled' => '1', 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_key' => 'sk-smoke', 'ai_model' => 'cc/claude-opus-5-5', 'save' => '1' ] );
+( new DecorConfig() )->save_strict( true );
+
+$shots = [ opl_smoke_picture( 'dung1.png', 1200 ), opl_smoke_picture( 'dung2.png', 1200 ), opl_smoke_picture( 'dung3.png', 1200 ) ];
+$made  = [];
+foreach ( [ 'Bông Tai Nụ Citrine 4 Li', 'Bông Tai Nụ Garnet 4 Li', 'Bông Tai Nụ Citrine 5 Li' ] as $i => $name ) {
+	$one = new WC_Product_Simple();
+	$one->set_props( [ 'name' => $name . ' – Bạc S925', 'sku' => 'DUNG-' . $i, 'regular_price' => '500000', 'status' => 2 === $i ? 'draft' : 'publish', 'image_id' => $shots[0], 'gallery_image_ids' => array_slice( $shots, 1 ) ] );
+	$made[] = $one->save();
+}
+[ $old, $like, $new ] = $made;
+do_action( Scheduler::H_CATALOG );
+opl_smoke_is( [ true, true ], [ opl_smoke_upload_set( $old, $approved ), opl_smoke_upload_set( $like, $approved ) ], 'Hai sản phẩm đã có bộ ảnh duyệt' );
+$main = [ 'view' => 'decor', 'part' => 'make' ];
+$ask  = [ 'like' => (string) $like, 'code' => 'CIT', 'stone' => '', 'build' => '4 chấu, chốt cánh bướm', 'photos' => [ (string) $shots[0], (string) $shots[1] ] ];
+
+/* Model phải vẽ thử món đã duyệt trước. */
+
+$html = opl_smoke_page( $page, $main );
+opl_smoke_has( 'Chưa vẽ thử', $html, 'Model mới thì báo chưa vẽ thử' );
+opl_smoke_has( 'Bông Tai Nụ Citrine 5 Li', $html, 'Có tên sản phẩm chưa có bộ ảnh, kể cả bản nháp' );
+opl_smoke_post( 'make_start', [ 'product' => (string) $new ] + $ask );
+opl_smoke_has( 'Làm thử trước', opl_smoke_notice(), 'Chưa vẽ thử thì chưa dựng cho sản phẩm mới' );
+opl_smoke_post( 'make_start', [ 'product' => (string) $old ] + $ask );
+opl_smoke_has( 'AI không vẽ đè lên', opl_smoke_notice(), 'Không vẽ đè lên bộ đã duyệt' );
+PhotoRole::set( $shots[2], PhotoRole::WORN );
+opl_smoke_post( 'make_start', [ 'product' => (string) $old, 'trial' => '1', 'photos' => [ (string) $shots[2] ] ] + $ask );
+opl_smoke_has( 'có người đeo', opl_smoke_notice(), 'Ảnh có người đeo không được gửi đi vẽ' );
+opl_smoke_is( [ 0, [] ], [ MakeStore::next(), $painter->asked ], 'Bị từ chối thì chưa gọi AI' );
+$html = opl_smoke_page( $page, $main + [ 'item' => (string) $old, 'try' => '1' ] );
+opl_smoke_has( 'Cho AI vẽ thử', $html, 'Trang vẽ thử mở được' );
+opl_smoke_has( 'Có người đeo, không gửi', $html, 'Trang ghi rõ ảnh nào không gửi' );
+opl_smoke_post( 'make_start', [ 'product' => (string) $old, 'trial' => '1' ] + $ask );
+opl_smoke_has( 'AI đang vẽ', opl_smoke_page( $page, $main + [ 'item' => (string) $old ] ), 'Trang nói AI đang vẽ' );
+opl_smoke_paint();
+$job = MakeStore::of( $old );
+opl_smoke_is( [ MakeStore::LOOK, MakePlan::DRAWN, '' ], [ $job['state'], array_keys( $job['made'] ), $job['why'] ], 'Vẽ đủ năm tấm, chờ xem' );
+opl_smoke_is( [ 5, [ AiConfig::IMAGE_MODEL ] ], [ count( $painter->asked ), array_values( array_unique( array_column( $painter->asked, 'model' ) ) ) ], 'Mỗi tấm hỏi AI một lần, đúng model' );
+$words = implode( "\n", array_column( $painter->asked, 'prompt' ) );
+opl_smoke_has( '4 chấu, chốt cánh bướm', $words, 'AI được dặn số chấu đếm trên hàng thật' );
+opl_smoke_is( [ false, false ], [ strpos( $words, 'DUNG-0' ), stripos( $words, 'opalina' ) ], 'Không gửi SKU hay tên shop' );
+$html = opl_smoke_page( $page, $main + [ 'item' => (string) $old ] );
+opl_smoke_has( 'Ảnh dựng thiếu một chấu', $html, 'Trang ghi điều AI thấy khác' );
+opl_smoke_has( 'Đạt, cho model này dựng sản phẩm mới', $html, 'Có nút cho phép model' );
+opl_smoke_is( false, opl_smoke_make_tile( $old, 1, $approved[1] )[0], 'Bộ vẽ thử không cất đè được lên bộ đã duyệt' );
+opl_smoke_post( 'make_trust', [ 'product' => (string) $old ] );
+opl_smoke_is( [ true, null, $approved[1] ], [ MakeStore::trusts( AiConfig::IMAGE_MODEL ), MakeStore::of( $old ), ReadySet::picture( $old, 1 ) ], 'Cho phép model, bộ đã duyệt còn nguyên' );
+
+/* Dựng cho sản phẩm mới. */
+
+opl_smoke_has( 'Cho AI vẽ', opl_smoke_page( $page, $main + [ 'item' => (string) $new ] ), 'Trang dựng bộ ảnh mở được' );
+$painter->asked = [];
+$painter->next  = [ 'ban', 'trong' ];
+opl_smoke_post( 'make_start', [ 'product' => (string) $new, 'like' => (string) $old ] + $ask );
+do_action( Scheduler::H_MAKE );
+opl_smoke_is( [ MakeStore::DRAW, 1 ], [ MakeStore::of( $new )['state'], MakeStore::of( $new )['busy'] ], 'Cổng AI bận thì chờ, không dừng' );
+do_action( Scheduler::H_MAKE );
+opl_smoke_has( 'đang vẽ lại', MakeStore::of( $new )['why'], 'Tấm sai bị máy phát hiện' );
+opl_smoke_paint();
+$job = MakeStore::of( $new );
+opl_smoke_is( [ MakeStore::LOOK, 7, true ], [ $job['state'], count( $painter->asked ), false !== strpos( $painter->asked[2]['prompt'], 'this was wrong before' ) ], 'Vẽ lại có nói rõ lỗi, rồi đủ năm tấm' );
+$first = $job['made'][5]['file'];
+opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '5', 'word' => 'chấu to quá' ] );
+opl_smoke_paint();
+$job = MakeStore::of( $new );
+opl_smoke_is( [ MakeStore::LOOK, true, false ], [ $job['state'], false !== strpos( end( $painter->asked )['prompt'], 'chấu to quá' ), file_exists( wp_upload_dir()['basedir'] . '/' . MakeStore::FOLDER . '/' . $first ) ], 'Vẽ lại một tấm theo lời dặn, bỏ tệp cũ' );
+$html = opl_smoke_page( $page, $main + [ 'item' => (string) $new ] );
+opl_smoke_has( 'data-opl-approve', $html, 'Có nút Duyệt' );
+preg_match( '~id="opl-make-data">(.*?)</script>~s', $html, $found );
+$data = (array) json_decode( $found[1] ?? '', true );
+opl_smoke_is( [ 'earring', 3, [ 1, 3, 5, 6, 7 ], $shots[2] ], [ $data['type'] ?? '', $data['ruled'] ?? 0, array_keys( $data['made'] ?? [] ), $data['photos'][0]['id'] ?? 0 ], 'Trang có đủ dữ liệu để đặt logo, chữ và thước' );
+
+/* Duyệt. */
+
+$shown = opl_smoke_gallery( $new );
+$no    = opl_smoke_ajax( 'make_done', 'make', [ 'product' => (string) $new ] );
+opl_smoke_is( [ false, true ], [ $no['ok'] ?? null, MakeStore::of( $new ) !== null ], 'Thiếu tấm thì chưa xong: ' . ( $no['message'] ?? '' ) );
+opl_smoke_is( false, opl_smoke_make_tile( $new, 3, $approved[1] )[0], 'Tấm sai chuẩn không được nhận' );
+foreach ( range( 1, 7 ) as $slot ) {
+	opl_smoke_is( [ true, '' ], opl_smoke_make_tile( $new, $slot, $approved[ $slot ] ), 'Nhận tấm ' . $slot );
+}
+$yes = opl_smoke_ajax( 'make_done', 'make', [ 'product' => (string) $new ] );
+opl_smoke_is( [ true, '', null ], [ $yes['ok'] ?? null, ReadySet::lacks( ReadySet::all()[ $new ] ?? [] ), MakeStore::of( $new ) ], 'Đủ bộ thì cất xong ' . ( $yes['message'] ?? '' ) );
+opl_smoke_is( [ $approved[8], $approved[9] ], [ ReadySet::picture( $new, 8 ), ReadySet::picture( $new, 9 ) ], 'Gói quà và bảo hành lấy nguyên từ bộ đã duyệt' );
+opl_smoke_is( [ $shown, 'draft' ], [ opl_smoke_gallery( $new ), get_post_status( $new ) ], 'Website chưa đổi gì' );
+opl_smoke_is( [], glob( wp_upload_dir()['basedir'] . '/' . MakeStore::FOLDER . '/*.png' ), 'Không để lại tệp tạm' );
+opl_smoke_post( 'decor_apply', [ 'style' => 'chin', 'trio' => '1', 'frames' => '1', 'old' => '0', 'to' => 'woo', 'go' => 'rows', 'rows' => [ (string) $new ] ] );
+$web = opl_smoke_decorate( $plugin, $new );
+opl_smoke_is( array_map( 'md5', array_values( $approved ) ), opl_smoke_prints( $new ), 'Nút đổi ảnh có sẵn đưa bộ mới lên website ' . $web['error'] );
+
+/* Bỏ giữa chừng. */
+
+ReadySet::forget();
+$wpdb->delete( Tables::name( 'decor_sets' ), [ 'style' => ReadySet::STYLE, 'item_id' => $new ] );
+ReadySet::forget();
+opl_smoke_post( 'make_start', [ 'product' => (string) $new, 'like' => (string) $old ] + $ask );
+do_action( Scheduler::H_MAKE );
+opl_smoke_post( 'make_drop', [ 'product' => (string) $new ] );
+opl_smoke_is( [ null, 0, [] ], [ MakeStore::of( $new ), MakeStore::next(), glob( wp_upload_dir()['basedir'] . '/' . MakeStore::FOLDER . '/*.png' ) ], 'Bỏ thì không để lại gì' );
+
+remove_filter( 'pre_http_request', [ $painter, 'answer' ], 4 );
+$plugin->settings()->update( [ 'ai_enabled' => $ai_on ] );
+( new DecorConfig() )->save_strict( false );
+delete_option( MakeStore::MODELS );
+foreach ( $made as $id ) {
+	wp_delete_post( $id, true );
+}
+$wpdb->delete( Tables::name( 'decor_sets' ), [ 'style' => ReadySet::STYLE ] );
+ReadySet::forget();

@@ -16,11 +16,13 @@ use Opalina\ShopeeSync\Api\ApiException;
 use Opalina\ShopeeSync\Catalog\CatalogJob;
 use Opalina\ShopeeSync\Catalog\ContentCompare;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\MakeStore;
 use Opalina\ShopeeSync\Catalog\Decor\Originals;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\StoreFiles;
 use Opalina\ShopeeSync\Catalog\Decor\StyleWatch;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
+use Opalina\ShopeeSync\Ai\SetMaker;
 use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\DraftRepository;
 use Opalina\ShopeeSync\Db\ReturnRepository;
@@ -52,6 +54,7 @@ final class Scheduler {
 	const H_CATALOG          = 'opl_shopee_catalog';
 	const H_SETS             = 'opl_shopee_decor_sets';
 	const H_PHOTOS           = 'opl_shopee_new_photos';
+	const H_MAKE             = 'opl_shopee_make_sets';
 	const H_ADS              = 'opl_shopee_ads';
 	const H_ADS_BACKFILL     = 'opl_shopee_ads_backfill';
 	const H_ADS_EXTRAS       = 'opl_shopee_ads_extras';
@@ -73,7 +76,7 @@ final class Scheduler {
 	];
 
 	/** Hook chạy nối tiếp (một lần, tự lên lịch tiếp đến khi xong). */
-	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG, self::H_SETS, self::H_PHOTOS, self::H_ADS_BACKFILL, self::H_ADS_EXTRAS, self::H_ADS_ADVICE ];
+	const CHAINED = [ self::H_ORDERS_BACKFILL, self::H_RETURNS_BACKFILL, self::H_RETURN_DETAILS, self::H_PUSH, self::H_STOCK, self::H_CATALOG, self::H_SETS, self::H_PHOTOS, self::H_MAKE, self::H_ADS_BACKFILL, self::H_ADS_EXTRAS, self::H_ADS_ADVICE ];
 
 	const LABELS = [
 		self::H_ORDERS           => 'Đơn hàng (cập nhật mới)',
@@ -92,6 +95,7 @@ final class Scheduler {
 		self::H_CATALOG          => 'Ghép 2 sàn (soạn, tạo sản phẩm, đồng bộ ảnh và bài)',
 		self::H_SETS             => 'Kho ảnh trang trí trên R2',
 		self::H_PHOTOS           => 'Ảnh sản phẩm mới (AI nhận ảnh, Canva tách nền, so với mẫu)',
+		self::H_MAKE             => 'AI dựng bộ ảnh sản phẩm mới',
 		self::H_ADS              => 'Quảng cáo',
 		self::H_ADS_BACKFILL     => 'Quảng cáo (lịch sử 6 tháng)',
 		self::H_ADS_EXTRAS       => 'Quảng cáo (sự kiện, gợi ý của Shopee)',
@@ -117,6 +121,7 @@ final class Scheduler {
 		'catalog'          => self::H_CATALOG,
 		'decor-sets'       => self::H_SETS,
 		'new-photos'       => self::H_PHOTOS,
+		'make-sets'        => self::H_MAKE,
 		'ads'              => self::H_ADS,
 		'ads-backfill'     => self::H_ADS_BACKFILL,
 		'ads-extras'       => self::H_ADS_EXTRAS,
@@ -253,6 +258,9 @@ final class Scheduler {
 			}
 			if ( PhotoJob::waits() || StyleWatch::waits() ) {
 				$this->enqueue( self::H_PHOTOS, 15 ); // Plugin vừa lên bản mới: không đợi tới lượt mỗi ngày.
+			}
+			if ( MakeStore::next() ) {
+				$this->enqueue( self::H_MAKE, 15 );
 			}
 			if ( SetJob::waits() || StoreFiles::moving() || Originals::waits( new R2Stores() ) ) {
 				$this->enqueue( self::H_SETS, 60 );
@@ -483,6 +491,14 @@ final class Scheduler {
 					}
 					StyleWatch::run( $decor, $this->plugin->logger() );
 				}
+				return $done;
+			case self::H_MAKE:
+				if ( function_exists( 'set_time_limit' ) ) {
+					set_time_limit( SetMaker::LONGEST ); // Vẽ một tấm có thể mất vài phút.
+				}
+				$maker       = new SetMaker( $this->plugin->ai(), $this->plugin->logger() );
+				$done        = $maker->run();
+				$this->pause = $maker->pause();
 				return $done;
 			case self::H_ADS:
 				$ads         = new AdsSync( $ctx, $this->plugin->settings() );

@@ -31,6 +31,9 @@ final class AiClient {
 	/** Độ dài của một bài sản phẩm đầy đủ, còn dư nhiều. */
 	const POST_TOKENS = 16000;
 
+	/** Vẽ một ảnh thường mất một đến ba phút. */
+	const DRAWING = 280;
+
 	/** @var string */
 	private $url;
 
@@ -220,6 +223,60 @@ final class AiClient {
 			];
 		}
 		return $this->talk( $system, $parts, AiBudget::tokens( $system . $user ) + self::PICTURE_TOKENS * count( $jpgs ), $answer, $timeout );
+	}
+
+	/**
+	 * Make one picture from others (9Router /v1/images/generations). The pictures keep their order, so the words can speak of
+	 * the first and the second one. No size is asked for: the picture then comes as the model made it.
+	 *
+	 * @param string[] $pictures JPG.
+	 * @param string   $model    Model that makes pictures.
+	 * @param int      $timeout  Seconds to wait.
+	 * @return string PNG or JPG.
+	 * @throws SyncException When there is no picture.
+	 */
+	public function draw( string $prompt, array $pictures, string $model, int $timeout = self::DRAWING ): string {
+		if ( '' === $model ) {
+			throw new SyncException( 'Chưa chọn model vẽ ảnh. Vào Shopee Sync → Cấu hình AI để chọn.' );
+		}
+		$ask = [
+			'model'  => $model,
+			'prompt' => $prompt,
+			'images' => array_map(
+				static function ( string $jpg ): string {
+					return 'data:image/jpeg;base64,' . base64_encode( $jpg ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- cách gửi ảnh cho cổng AI.
+				},
+				array_values( $pictures )
+			),
+		];
+
+		$data  = self::decode( $this->send( 'POST', '/images/generations?response_format=b64_json', self::json( $ask ), $timeout ) );
+		$made  = $data['data'][0]['b64_json'] ?? '';
+		$bytes = is_string( $made ) ? (string) base64_decode( (string) preg_replace( '#^data:[^,]*,#', '', $made ), true ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- ảnh cổng AI trả về.
+		if ( '' === $bytes || false === @getimagesizefromstring( $bytes ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- không phải ảnh thì báo ở dưới.
+			throw new SyncException( 'Model ' . $model . ' không trả ảnh về.', true );
+		}
+		return $bytes;
+	}
+
+	/**
+	 * The models that make pictures (9Router GET /v1/models/image).
+	 *
+	 * @return string[]
+	 * @throws SyncException When the gateway has no such list.
+	 */
+	public function image_models( int $timeout = 10 ): array {
+		$data = self::decode( $this->send( 'GET', '/models/image', null, $timeout ) );
+		$out  = [];
+		foreach ( is_array( $data['data'] ?? null ) ? $data['data'] : [] as $row ) {
+			$id = is_array( $row ) ? AiConfig::sanitize_model( $row['id'] ?? '' ) : '';
+			if ( '' !== $id ) {
+				$out[] = $id;
+			}
+		}
+		$out = array_values( array_unique( $out ) );
+		sort( $out );
+		return $out;
 	}
 
 	/** Which model of which gateway this is, without saying it. */

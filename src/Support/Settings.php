@@ -63,6 +63,7 @@ final class Settings {
 		'ai_lan'                   => false,
 		'ai_url'                   => AiConfig::DEFAULT_URL,
 		'ai_model'                 => '',
+		'ai_image_model'           => AiConfig::IMAGE_MODEL,
 		'ai_context'               => 0,
 		'ai_reasoning'             => AiBudget::AUTO,
 		'ai_search'                => '',
@@ -182,6 +183,8 @@ final class Settings {
 		$out['ai_lan']            = ! empty( $v['ai_lan'] );
 		$out['ai_url']            = AiConfig::sanitize_url( $v['ai_url'] ?? '', $out['ai_lan'] );
 		$out['ai_model']          = AiConfig::sanitize_model( $v['ai_model'] ?? '' );
+		$image                    = AiConfig::sanitize_model( $v['ai_image_model'] ?? '' );
+		$out['ai_image_model']    = '' !== $image ? $image : AiConfig::IMAGE_MODEL;
 		$out['ai_context']        = in_array( $context, AiBudget::CONTEXTS, true ) ? $context : 0;
 		$out['ai_reasoning']      = isset( AiBudget::LEVELS[ $reasoning ] ) ? $reasoning : AiBudget::AUTO;
 		$out['ai_search']         = AdsMarket::provider( $v['ai_search'] ?? '' );
