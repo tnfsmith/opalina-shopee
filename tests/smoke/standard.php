@@ -26,9 +26,16 @@ function opl_smoke_bot( string $method, int $product, array $body ): array {
 
 ( new DecorConfig() )->save_strict( true );
 $approved = [];
-foreach ( range( 1, 9 ) as $slot ) {
+foreach ( [ 1, 3, 4, 5, 6, 7, 8, 9 ] as $slot ) {
 	$approved[ $slot ] = (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/trang-tri/t75/duyet/' . ReadySet::number( $slot ) . '.jpg' );
 }
+// Tấm 02 có ảnh người đeo nên không nằm trong kho mã.
+$worn = imagecreatetruecolor( 2000, 2000 );
+imagefill( $worn, 0, 0, 0xC8A890 );
+ob_start();
+imagejpeg( $worn, null, 90 );
+$approved[2] = (string) ob_get_clean();
+ksort( $approved );
 $raw  = [ opl_smoke_picture( 'tho1.png', 1100 ), opl_smoke_picture( 'tho2.png', 1100 ), opl_smoke_picture( 'tho3.png', 1100 ) ];
 $said = '<li>Sản phẩm y hình, do Opalina tự chụp trên mẫu thật.</li>';
 $body = [
