@@ -327,6 +327,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2026-12-31 | Đồng ý gộp PR #99 và phát hành 0.48.0 | Chủ shop |
 | 2026-12-31 | Đổi ảnh phân loại trên website và Shopee bằng 78 ảnh đã duyệt | Chủ shop |
 | 2027-01-01 | Đồng ý gộp PR #100 và phát hành 0.48.1 | Chủ shop |
+| 2027-01-01 | Duyệt năm ảnh ghép đeo trên cổ cho tấm 02 của mặt dây 3 cánh hoa, thay trên website và Shopee | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
