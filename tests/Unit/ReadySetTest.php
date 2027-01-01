@@ -9,6 +9,7 @@
 namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\Frames;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Catalog\Decor\ReadyWords;
@@ -128,6 +129,16 @@ final class ReadySetTest extends TestCase {
 		$web = self::row( 1525, 1525 );
 		$this->assertSame( [ 1525, true ], [ ReadySet::of( $web, 'woo' ), ReadySet::whole( $web ) ] );
 		$this->assertFalse( ReadySet::whole( self::row( 901, 1527 ) ) );
+	}
+
+	public function test_without_an_approved_set_nothing_is_drawn_in_its_place(): void {
+		self::has( 1525, range( 1, 9 ) );
+		$none = 'chưa có Bộ 9 Ảnh đã duyệt';
+		$this->assertSame( '', DecorRows::below( self::row( 900, 1525 ), 'both', true ) );
+		$this->assertSame( $none, DecorRows::below( self::row( 901, 1526 ), 'both', true ) );
+		$this->assertSame( $none, DecorRows::below( self::row( 1526, 1526 ), 'shopee', true ), 'Sản phẩm chỉ có trên website thì xét bộ của website.' );
+		$this->assertSame( $none, DecorRows::below( self::row( 900, 1525, 1526 ), 'shopee', true ), 'Bài bán hai sản phẩm phải có bộ riêng.' );
+		$this->assertSame( [ 901 ], array_keys( ReadySet::missing( [ 900 => self::row( 900, 1525 ), 901 => self::row( 901, 1526 ) ] ) ) );
 	}
 
 	public function test_the_size_chart_stays_on_the_website(): void {

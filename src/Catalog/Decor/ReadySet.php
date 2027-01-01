@@ -148,6 +148,43 @@ final class ReadySet {
 	}
 
 	/**
+	 * Rows that still need a set of their own.
+	 *
+	 * @param array<int,array<string,mixed>> $rows DecorRows::every().
+	 * @return array<int,array<string,mixed>> The same rows.
+	 */
+	public static function missing( array $rows ): array {
+		return array_filter(
+			$rows,
+			static function ( array $row ): bool {
+				return ! self::whole( $row );
+			}
+		);
+	}
+
+	/**
+	 * Does this product of the website show its approved set, and nothing besides?
+	 *
+	 * @param int[] $images Files it shows, the cover first.
+	 */
+	public static function shown( int $product_id, array $images ): bool {
+		$files = self::all()[ $product_id ] ?? [];
+		if ( ! $files || '' !== self::lacks( $files ) || count( $images ) < self::NEED ) {
+			return false;
+		}
+		$made = DecorStore::made( [], $images )[1];
+		$here = [];
+		foreach ( $images as $image ) {
+			$here[] = $made[ $image ]['key'] ?? '';
+		}
+		$want = [];
+		foreach ( $files as $file ) {
+			$want[] = $file['key'];
+		}
+		return array_slice( $want, 0, self::NEED ) === array_slice( $here, 0, self::NEED ) && ! array_diff( $here, $want );
+	}
+
+	/**
 	 * The pictures of a set in the form of DecorRows::spec().
 	 *
 	 * @param array<string,mixed> $row  One of DecorRows::every().

@@ -556,6 +556,7 @@ require_once ABSPATH . 'wp-admin/includes/admin.php';
 wp_set_current_user( 1 );
 $fake   = new Opl_Smoke_Catalog();
 $plugin = Plugin::instance();
+( new \Opalina\ShopeeSync\Catalog\Decor\DecorConfig() )->save_strict( false ); // Phần "Chỉ nhận ảnh theo chuẩn" thử riêng ở standard.php.
 add_filter( 'pre_http_request', [ $fake, 'http' ], 10, 3 );
 ( new Admin( $plugin ) )->register();
 do_action( 'admin_menu' );

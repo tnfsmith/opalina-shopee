@@ -248,8 +248,17 @@ final class WooCatalog {
 	/**
 	 * @return int[] Attachment ids, the cover first; files that were deleted are left out.
 	 */
-	private static function images( \WC_Product $product ): array {
-		$ids = array_values( array_unique( array_filter( array_map( 'intval', array_merge( [ $product->get_image_id() ], $product->get_gallery_image_ids() ) ) ) ) );
+	public static function images( \WC_Product $product ): array {
+		return self::pictures( $product->get_image_id(), $product->get_gallery_image_ids() );
+	}
+
+	/**
+	 * @param mixed $cover   Attachment id.
+	 * @param mixed $gallery Attachment ids.
+	 * @return int[] The same for what is saved, see images().
+	 */
+	public static function pictures( $cover, $gallery ): array {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', array_merge( [ $cover ], (array) $gallery ) ) ) ) );
 		return array_values( array_filter( $ids, 'wp_attachment_is_image' ) );
 	}
 

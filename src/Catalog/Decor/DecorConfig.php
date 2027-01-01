@@ -183,6 +183,15 @@ final class DecorConfig {
 		$this->put( 'goals', array_filter( array_intersect_key( $goals, StyleWatch::SIDES ) ) );
 	}
 
+	/** Are only pictures taken that meet the standard? Yes, until the owner says otherwise. */
+	public function strict(): bool {
+		return (bool) ( $this->saved['strict'] ?? true );
+	}
+
+	public function save_strict( bool $on ): void {
+		$this->put( 'strict', $on );
+	}
+
 	/** @param mixed $value Value. */
 	private function put( string $key, $value ): void {
 		$this->saved[ $key ] = $value;

@@ -280,6 +280,7 @@ opl_smoke_has( 'Lời cam kết trên ảnh', $html, 'Kho mẫu có chỗ sửa 
 opl_smoke_post( 'decor_lines', [ 'lines' => [ 'da' => [ 1 => [ 'cert', 'Kiểm định', 'khi yêu cầu' ] ] ] ] );
 opl_smoke_is( [ [ 'cert', 'Kiểm định', 'khi yêu cầu' ], [ 'cert', 'Moissanite', 'kiểm định GRA' ] ], [ ( new DecorConfig() )->lines()['da'][1], ( new DecorConfig() )->lines()['moi'][1] ], 'Lưu được lời cam kết từng dòng hàng' );
 delete_option( DecorConfig::OPTION );
+( new DecorConfig() )->save_strict( false ); // Các bài thử này dùng cả những mẫu chưa theo chuẩn, xem standard.php.
 opl_smoke_post( 'decor_frame', [ 'go' => 'add', 'name' => 'Thiếu tệp' ] );
 opl_smoke_has( 'Cần tên khung và một tệp PNG', opl_smoke_notice(), 'Thiếu tệp thì nói rõ' );
 $border = imagecreatetruecolor( 1200, 1200 );
@@ -1584,6 +1585,10 @@ ReadySet::forget();
 /* Ảnh nhỏ của từng phân loại. */
 
 require __DIR__ . '/options.php';
+
+/* Chỉ nhận ảnh theo chuẩn. */
+
+require __DIR__ . '/standard.php';
 
 /* Cài đặt: khai báo mức của hai loại shop. */
 

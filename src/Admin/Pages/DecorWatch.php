@@ -14,6 +14,7 @@ use Opalina\ShopeeSync\Ai\PhotoReader;
 use Opalina\ShopeeSync\Canva\CanvaConfig;
 use Opalina\ShopeeSync\Canva\PhotoJob;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Catalog\Decor\Redrawn;
 use Opalina\ShopeeSync\Catalog\Decor\SetJob;
 use Opalina\ShopeeSync\Catalog\Decor\SetStore;
@@ -75,7 +76,8 @@ final class DecorWatch {
 			}
 			echo '</select></label> ';
 		}
-		echo '<button type="submit" class="button' . ( $chosen ? '' : ' button-primary' ) . '">' . ( $chosen ? 'Lưu' : 'Bắt đầu theo dõi' ) . '</button></form></div>';
+		echo '<label title="Ảnh phải qua bước kiểm cỡ, logo, nền trắng và được chủ shop duyệt"><input type="checkbox" name="strict" value="1"' . checked( $this->decor->config->strict(), true, false ) . '> <strong>Chỉ nhận ảnh theo chuẩn</strong></label> ';
+		echo '<button type="submit" class="button' . ( $chosen ? '' : ' button-primary' ) . '">' . ( $chosen ? 'Lưu' : 'Bắt đầu theo dõi' ) . '</button></form><p class="description"><strong>Chỉ nhận ảnh theo chuẩn</strong>: hai sàn chỉ dùng Bộ 9 Ảnh đã duyệt. Bot Telegram và content.opalina.vn không thay được ảnh đã duyệt, và không công khai được sản phẩm mới khi chưa có bộ ảnh. Tắt thì plugin lại tự ghép ảnh như trước 0.49.0.</p></div>';
 	}
 
 	/**
@@ -241,11 +243,51 @@ final class DecorWatch {
 	}
 
 	/**
+	 * What happens to a new product, step by step, when only pictures are taken that meet the standard.
+	 *
+	 * @param array<int,array<string,mixed>> $rows DecorRows::every().
+	 */
+	private function standard( array $rows ): void {
+		$lack  = count( ReadySet::missing( $rows ) );
+		$hand  = [ 'Người làm', 'info' ];
+		$self  = [ 'Tự kiểm', 'ok' ];
+		$press = [ 'Cần bấm nút', 'info' ];
+		$ready = '<a href="' . esc_url( CatalogDecor::url( [ 'part' => 'ready' ] ) ) . '">Bộ ảnh đã duyệt</a>';
+		self::steps(
+			'Khi có sản phẩm mới',
+			[
+				[ 'Gửi ảnh chụp thật và thông tin món hàng', $hand, 'Gửi qua bot Telegram hoặc content.opalina.vn như mọi khi. Website lưu thành <strong>bản nháp</strong>, khách chưa thấy.' ],
+				[ 'Dựng đủ chín tấm theo mẫu chuẩn', $hand, 'AI chỉ làm phần ảnh món hàng. Logo, chữ, thước đo, tấm gói quà và bảo hành dùng mẫu có sẵn, nên đổi AI khác thì bố cục vẫn vậy.' ],
+				[ 'Chủ shop xem và duyệt bằng mắt', $hand, 'Bóng, độ sáng của bạc, số chấu, màu đá: máy không chấm thay được.' ],
+				[ 'Tải lên kho, plugin kiểm từng tấm', $self, 'Ở ' . $ready . '. Tấm sai cỡ, sai logo hoặc không phải nền trắng thì không nhận, và nói rõ tấm nào.' ],
+				[ 'Đưa bộ ảnh lên website', $press, $lack ? '<strong>' . $lack . ' sản phẩm chưa có bộ ảnh</strong>, xem ở ' . $ready . '.' : 'Mọi sản phẩm đều đã có bộ ảnh.' ],
+				[ 'Công khai sản phẩm', $self, 'Bấm Đăng lại ở bot, hoặc Đăng trong WordPress. Đăng từ bot hay content.opalina.vn mà chưa có bộ ảnh thì website giữ ở bản nháp.' ],
+				[ 'Tạo bài Shopee từ sản phẩm đó', $press, 'Ảnh lấy đúng từ website. Chưa có bộ ảnh thì bản nháp báo lỗi, chưa gửi được.' ],
+			]
+		);
+	}
+
+	/**
+	 * @param array<int,array{0:string,1:array{0:string,1:string},2:string}> $steps Name, badge, and how it stands.
+	 */
+	private static function steps( string $title, array $steps ): void {
+		echo '<div class="opl-card"><h2>' . esc_html( $title ) . '</h2><table class="widefat striped opl-sets"><thead><tr><th>Bước</th><th>Cách chạy</th><th>Hiện giờ</th></tr></thead><tbody>';
+		foreach ( $steps as $i => [ $name, $badge, $now ] ) {
+			echo '<tr><td data-label="Bước">' . (int) ( $i + 1 ) . '. ' . esc_html( $name ) . '</td><td data-label="Cách chạy">' . wp_kses_post( Html::badge( $badge[0], $badge[1] ) ) . '</td><td data-label="Hiện giờ">' . wp_kses_post( $now ) . '</td></tr>';
+		}
+		echo '</tbody></table></div>';
+	}
+
+	/**
 	 * What happens to a new product or photo, step by step, and which steps are turned on.
 	 *
 	 * @param array<int,array<string,mixed>> $rows DecorRows::every().
 	 */
 	public function flow( array $rows ): void {
+		if ( $this->decor->config->strict() ) {
+			$this->standard( $rows );
+			return;
+		}
 		$canva   = new CanvaConfig();
 		$sets    = SetJob::state();
 		$ai      = PhotoReader::ready( $this->plugin->ai() );
@@ -269,10 +311,6 @@ final class DecorWatch {
 			[ 'So từng sản phẩm với mẫu đang theo', $on ? $self : $off, $on ? 'Số sản phẩm còn thiếu hiện ở tên tab Trang trí và ở menu.' : 'Chọn mẫu ở <a href="' . esc_url( CatalogDecor::url( [ 'part' => 'watch' ] ) ) . '">Theo dõi mẫu</a>.' ],
 			[ 'Đổi ảnh đang đăng trên Shopee và website', [ 'Cần bấm nút', 'info' ], 'Xem trước, rồi bấm một lần cho mọi sản phẩm còn thiếu.' ],
 		];
-		echo '<div class="opl-card"><h2>Khi có sản phẩm hoặc ảnh mới</h2><table class="widefat striped opl-sets"><thead><tr><th>Bước</th><th>Cách chạy</th><th>Hiện giờ</th></tr></thead><tbody>';
-		foreach ( $steps as $i => [ $name, $badge, $now ] ) {
-			echo '<tr><td data-label="Bước">' . (int) ( $i + 1 ) . '. ' . esc_html( $name ) . '</td><td data-label="Cách chạy">' . wp_kses_post( Html::badge( $badge[0], $badge[1] ) ) . '</td><td data-label="Hiện giờ">' . wp_kses_post( $now ) . '</td></tr>';
-		}
-		echo '</tbody></table></div>';
+		self::steps( 'Khi có sản phẩm hoặc ảnh mới', $steps );
 	}
 }

@@ -33,7 +33,7 @@ final class StyleWatch {
 		self::OK   => [ 'Đúng mẫu', 'ok', 'Ảnh đang đăng đúng mẫu đã chọn và mới nhất.' ],
 		self::NEW  => [ 'Chưa theo mẫu', 'warn', 'Đang dùng ảnh gốc hoặc một mẫu khác.' ],
 		self::OLD  => [ 'Cần cập nhật', 'warn', 'Đã theo mẫu, nhưng từ đó tới nay có ảnh mới, lời cam kết đổi, hoặc mẫu được vẽ đẹp hơn.' ],
-		self::LOOK => [ 'Phải xem riêng', 'bad', 'Plugin không chắc ảnh nào thuộc bài nào, nên không đổi cùng lúc với các bài khác.' ],
+		self::LOOK => [ 'Phải xem riêng', 'bad', 'Chưa có Bộ 9 Ảnh đã duyệt, hoặc plugin không chắc ảnh nào thuộc bài nào. Lý do ghi ở từng dòng.' ],
 		self::BUSY => [ 'Đang đổi', 'info', 'Đang được ghi ở nền.' ],
 	];
 
