@@ -48,7 +48,7 @@ final class DecorMake {
 	 * @param int                            $item Product, 0 = the list.
 	 */
 	public function render( array $rows, int $item ): void {
-		$rows    = DecorRows::alone( $rows );
+		$rows    = DecorRows::by_product( $rows );
 		$problem = MakeActions::problem( $this->plugin );
 		if ( '' !== $problem ) {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html( $problem ) . '</p></div>';

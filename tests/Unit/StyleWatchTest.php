@@ -77,6 +77,15 @@ final class StyleWatchTest extends TestCase {
 			16 => $row( [ 9 ], 'có thể SKU ghép nhầm' ),
 		];
 		$this->assertSame( [ 12, 13, 16 ], array_keys( DecorRows::alone( $rows ) ), 'Ưu tiên bài không có nghi vấn, rồi tới bài đứng trước.' );
+		$this->assertSame(
+			[
+				5 => $rows[12],
+				6 => $rows[13],
+				9 => $rows[16],
+			],
+			DecorRows::by_product( $rows ),
+			'Tìm theo mã sản phẩm website, không theo mã bài Shopee.'
+		);
 	}
 
 	public function test_what_is_newer_in_a_style_that_is_used_already(): void {

@@ -231,6 +231,21 @@ final class DecorRows {
 	}
 
 	/**
+	 * The same rows, found by the product of the website. The key of a listing is its number on Shopee, which says nothing
+	 * to whoever starts from a product.
+	 *
+	 * @param array<int,array<string,mixed>> $rows every().
+	 * @return array<int,array<string,mixed>> Product => its row.
+	 */
+	public static function by_product( array $rows ): array {
+		$out = [];
+		foreach ( self::alone( $rows ) as $row ) {
+			$out[ $row['products'][0]['id'] ] = $row;
+		}
+		return $out;
+	}
+
+	/**
 	 * Every listing, and every product of the website that has none of its own.
 	 *
 	 * @return array<int,array<string,mixed>> all() and website().

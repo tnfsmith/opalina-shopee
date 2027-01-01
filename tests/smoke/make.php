@@ -9,11 +9,13 @@
 
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
+use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
 use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
 use Opalina\ShopeeSync\Catalog\Decor\MakeStore;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Db\Tables;
+use Opalina\ShopeeSync\Sync\ProductSync;
 use Opalina\ShopeeSync\Sync\Scheduler;
 
 /** The gateway: draws the frame it was sent once more, or what the test wants it to get wrong. */
@@ -88,8 +90,20 @@ foreach ( [ 'Bông Tai Nụ Citrine 4 Li', 'Bông Tai Nụ Garnet 4 Li', 'Bông 
 	$made[] = $one->save();
 }
 [ $old, $like, $new ] = $made;
+
+/* Món đã duyệt đang có bài riêng trên Shopee, như mọi món bán thật: trang vẫn phải tìm theo mã website. */
+
+$fake->files['s-dung1.png'] = opl_smoke_photo( 'dung1.png', 700 );
+$fake->items[2091]          = [
+	'base'   => [ 'item_id' => 2091, 'item_name' => 'Bông Tai Nụ Citrine 4 Li – Bạc S925', 'item_sku' => 'DUNG-0', 'item_status' => 'NORMAL', 'has_model' => false, 'category_id' => 101, 'description' => 'Bông tai bạc S925.', 'image' => Opl_Smoke_Catalog::images( [ 's-dung1.png' ] ), 'stock_info_v2' => Opl_Smoke_Catalog::stock( 5 ) ],
+	'tiers'  => [],
+	'models' => [],
+];
+( new ProductSync( $plugin->context() ) )->process( [ 2091 ] );
 do_action( Scheduler::H_CATALOG );
 opl_smoke_is( [ true, true ], [ opl_smoke_upload_set( $old, $approved ), opl_smoke_upload_set( $like, $approved ) ], 'Hai sản phẩm đã có bộ ảnh duyệt' );
+$paired = ( new DecorRows( 1, $plugin->settings() ) )->every();
+opl_smoke_is( [ [ $old ], false ], [ array_column( $paired[2091]['products'] ?? [], 'id' ), isset( $paired[ $old ] ) ], 'Món thử đi cùng bài Shopee của nó' );
 $main = [ 'view' => 'decor', 'part' => 'make' ];
 $ask  = [ 'like' => (string) $like, 'code' => 'CIT', 'stone' => '', 'build' => '4 chấu, chốt cánh bướm', 'photos' => [ (string) $shots[0], (string) $shots[1] ] ];
 
@@ -97,6 +111,7 @@ $ask  = [ 'like' => (string) $like, 'code' => 'CIT', 'stone' => '', 'build' => '
 
 $html = opl_smoke_page( $page, $main );
 opl_smoke_has( 'Chưa vẽ thử', $html, 'Model mới thì báo chưa vẽ thử' );
+opl_smoke_has( 'Vẽ thử Bông Tai Nụ Citrine 4 Li', $html, 'Món đang bán trên Shopee có nút vẽ thử' );
 opl_smoke_has( 'Bông Tai Nụ Citrine 5 Li', $html, 'Có tên sản phẩm chưa có bộ ảnh, kể cả bản nháp' );
 opl_smoke_post( 'make_start', [ 'product' => (string) $new ] + $ask );
 opl_smoke_has( 'Làm thử trước', opl_smoke_notice(), 'Chưa vẽ thử thì chưa dựng cho sản phẩm mới' );
@@ -184,5 +199,6 @@ delete_option( MakeStore::MODELS );
 foreach ( $made as $id ) {
 	wp_delete_post( $id, true );
 }
+unset( $fake->items[2091] );
 $wpdb->delete( Tables::name( 'decor_sets' ), [ 'style' => ReadySet::STYLE ] );
 ReadySet::forget();
