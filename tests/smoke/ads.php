@@ -13,6 +13,7 @@ use Opalina\ShopeeSync\Admin\Admin;
 use Opalina\ShopeeSync\Admin\Pages\AdsPage;
 use Opalina\ShopeeSync\Admin\Pages\AiPage;
 use Opalina\ShopeeSync\Ai\TavilyKeys;
+use Opalina\ShopeeSync\Ai\WebTools;
 use Opalina\ShopeeSync\Ads\AdsAdvisor;
 use Opalina\ShopeeSync\Ads\AdsDossier;
 use Opalina\ShopeeSync\Ads\AdsEvidence;
@@ -448,6 +449,7 @@ opl_smoke_has( 'từ tệp', opl_smoke_page( $page, [ 'view' => 'months' ] ), 'B
 
 $plugin->settings()->update( [ 'ai_enabled' => true, 'ai_url' => 'https://9router.aivnd.com/v1', 'ai_lan' => false, 'ai_model' => 'cc/claude-opus-5-5', 'ai_search' => 'tavily' ] );
 $plugin->ai()->save_key( 'sk-thu-nghiem' );
+WebTools::forget(); // Bài thử trước dùng cổng giả không có công cụ tìm kiếm.
 $bar = opl_smoke_page( $page, [ 'view' => 'advice' ] );
 opl_smoke_has( 'Đang bật: tavily', $bar, 'Thanh Phân tích ngay cho biết công cụ tìm kiếm đang dùng' );
 opl_smoke_has( 'Nghiên cứu nâng cao (Tavily Research):', $bar, 'Thanh Phân tích ngay cho biết mức nghiên cứu' );
