@@ -97,6 +97,33 @@ final class OptionRows {
 	}
 
 	/**
+	 * The list under the names Shopee has: a space more or less, which nobody sees, is still the same option (pure).
+	 *
+	 * @param array<int|string,string> $want  Name in the list => picture.
+	 * @param array<int,int|string>    $names Names on Shopee.
+	 * @return array<int|string,string> Name on Shopee => picture; names Shopee does not have stay as they are.
+	 */
+	public static function named( array $want, array $names ): array {
+		$plain = static function ( $name ): string {
+			return trim( (string) preg_replace( '/[\s\x{00a0}]+/u', ' ', (string) $name ) );
+		};
+		$out   = $want;
+		foreach ( array_diff( array_map( 'strval', array_keys( $want ) ), array_map( 'strval', $names ) ) as $name ) {
+			$same = array_filter(
+				$names,
+				static function ( $other ) use ( $plain, $name, $want ): bool {
+					return ! isset( $want[ $other ] ) && $plain( $other ) === $plain( $name );
+				}
+			);
+			if ( 1 === count( $same ) ) {
+				$out[ reset( $same ) ] = $want[ $name ];
+				unset( $out[ $name ] );
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Compare what is there with what is wanted (pure, but for the files).
 	 *
 	 * @param string                                             $side  shopee or woo.
@@ -111,6 +138,7 @@ final class OptionRows {
 		$options = [];
 		$todo    = 0;
 		$lost    = [];
+		$want    = 'shopee' === $side ? self::named( $want, array_keys( $now ) ) : $want;
 		foreach ( $now as $key => [ $label, $image ] ) {
 			$file = isset( $want[ $key ] ) ? OptionPhotos::find( $want[ $key ] ) : null;
 			$done = $file && ( 'woo' === $side ? OptionPhotos::shown( (int) $image ) === $file['hash'] : [ $image, $file['hash'] ] === ( $mine[ $key ] ?? null ) );

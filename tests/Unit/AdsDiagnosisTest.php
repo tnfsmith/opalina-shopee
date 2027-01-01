@@ -850,6 +850,24 @@ final class AdsDiagnosisTest extends TestCase {
 		$this->assertStringContainsString( 'chính sách và tin tức · "Phí cố định phụ kiện', AdsEvidence::explain( $dossier, 'market.facts.policy.0.means' ) );
 	}
 
+	/** Ngày 01/01/2027: "4.836 ₫" bị đọc thành 4,83 và 6, nên "ROAS 6" do AI bịa lọt qua. */
+	public function test_money_in_a_sentence_about_roas_is_not_a_roas(): void {
+		$dossier = [
+			'campaigns' => [
+				22 => [
+					'check' => [
+						'Mỗi lượt bấm tốn 8.502 ₫, cả shop 4.836 ₫: ROAS mục tiêu thấp nên máy trả giá cao.',
+						'Đã chạy: tiêu 7.236.000 ₫, 11 đơn, ROAS khoảng 3,68, trên mức hòa vốn 3,56. Đo tới 07/12/2026, sai số 45%.',
+					],
+				],
+			],
+		];
+		foreach ( [ '6', '4,83', '8,5', '7', '12', '11', '45' ] as $number ) {
+			$this->assertSame( [ $number ], AdsAnswer::wrong_roas( 'Chạy lại với ROAS ' . $number . '.', $dossier ), $number );
+		}
+		$this->assertSame( [], AdsAnswer::wrong_roas( 'ROAS 3,68 cao hơn mức hòa vốn, tức ROAS 3,56.', $dossier ) );
+	}
+
 	/** Quy định chung ai cũng đọc được; điều chủ shop cần là với số của shop thì sao. */
 	public function test_the_rules_of_shopee_with_the_numbers_of_the_shop(): void {
 		foreach ( AdsPolicy::RULES as $key => [ $name, $rule, $from, $url ] ) {

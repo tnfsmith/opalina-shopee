@@ -238,4 +238,23 @@ final class OptionWriterTest extends TestCase {
 		self::assertSame( [], ( new DraftRepository() )->all( FakeShopee::SHOP ) );
 		self::assertNotNull( ( new DraftRepository() )->next_in( FakeShopee::SHOP, time() ), 'Vẫn được làm ở nền' );
 	}
+
+	public function test_a_space_too_many_is_still_the_same_option(): void {
+		$list = [
+			'1 đôi xanh lá 4 li' => 'doi-4',
+			'1 đôi đỏ 4 li'      => 'do-4',
+			'Hộp quà'            => 'hop',
+		];
+		$this->assertSame(
+			[
+				'1 đôi đỏ 4 li'       => 'do-4',
+				'Hộp quà'             => 'hop',
+				'1 đôi xanh lá  4 li' => 'doi-4',
+			],
+			OptionRows::named( $list, [ '1 đôi xanh lá  4 li', '1 đôi đỏ 4 li' ] ),
+			'Tên trên Shopee có hai dấu cách vẫn nhận ảnh; tên Shopee không có thì để nguyên để trang báo.'
+		);
+		$two = [ '1 đôi xanh lá  4 li', "1 đôi xanh lá\u{00a0}4 li" ];
+		$this->assertSame( $list, OptionRows::named( $list, $two ), 'Hai tên cùng giống thì không đoán.' );
+	}
 }

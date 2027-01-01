@@ -172,11 +172,11 @@ final class CatalogDecor {
 		if ( '' !== $problem ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( $problem ) . '</p></div>';
 		}
+		$this->data(); // decor.js không chạy gì khi trang thiếu phần này, kể cả ô tải tệp.
 		if ( 'options' === $part ) {
 			( new DecorOptions( $this->plugin, $shop_id ) )->render();
 			return;
 		}
-		$this->data();
 		$rows = $this->decor->all();
 		$more = $this->decor->website( $rows );
 		$this->look( $rows + $more );

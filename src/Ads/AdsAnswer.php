@@ -622,7 +622,8 @@ final class AdsAnswer {
 				$out[] = (float) $value;
 			} elseif ( is_string( $value ) && false !== stripos( $value, 'ROAS' ) ) {
 				// Câu do plugin viết sẵn ("ROAS 2,10 với 25 đơn…") cũng là số có thật.
-				preg_match_all( '/\d{1,3}(?:[.,]\d{1,2})?/', $value, $found );
+				// Tiền ("4.836 ₫"), ngày tháng, phần trăm và số đơn thì không phải mức ROAS.
+				preg_match_all( '/(?<![\d.,\/])\d{1,3}(?:[.,]\d{1,2})?(?![.,\/]?\d)(?!\s*(?:%|₫|đ\b|đơn\b))/u', $value, $found );
 				foreach ( $found[0] as $number ) {
 					$out[] = (float) str_replace( ',', '.', $number );
 				}

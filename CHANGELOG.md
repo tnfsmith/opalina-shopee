@@ -2,6 +2,14 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.48.1] – beta
+
+### Fixed
+
+- **Ô tải ảnh ở trang Ảnh phân loại không nhận tệp.** Chọn tệp xong thì không có gì xảy ra. Nay chọn tệp là tải lên ngay, có dòng báo đang tải tới đâu. Trang: **Shopee Sync → Ghép 2 sàn → tab Trang trí → Ảnh phân loại**.
+- **Tên phân loại thừa một dấu cách vẫn nhận đúng ảnh.** Trước đây tên trên Shopee có hai dấu cách thì phân loại đó giữ ảnh cũ.
+- **Mức ROAS do AI viết sai không còn lọt qua.** Khi đối chiếu, plugin đọc nhầm số tiền "4.836 ₫" thành 6, nên có ngày tưởng "ROAS 6" là số có thật. Nay tiền, ngày tháng, phần trăm và số đơn không bị coi là mức ROAS. Trang: **Shopee Sync → Quảng cáo → tab Đề xuất**.
+
 ## [0.48.0] – beta
 
 Đổi được ảnh nhỏ của từng phân loại trên cả hai sàn bằng một nút, ảnh gốc giữ trong kho R2.
