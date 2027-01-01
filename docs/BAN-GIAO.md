@@ -2,13 +2,15 @@
 
 Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao đổi cũ. Cập nhật 2027-01-01, buổi tối, giờ Việt Nam.
 
+**Lời dán cho Claude mới:** [`PROMPT-CLAUDE-TIEP-THEO.md`](PROMPT-CLAUDE-TIEP-THEO.md).
+
 Đọc theo thứ tự: [`AGENTS.md`](../AGENTS.md) (luật), tệp này (đang ở đâu, việc gì chờ), rồi tài liệu của đúng phần sắp sửa (mục 3). Repo này **công khai**: tệp này không ghi khóa, email, đường dẫn máy hay số liệu kinh doanh. Chủ shop giữ thư mục bàn giao riêng cho những thứ đó.
 
 ## 1. Đang ở đâu
 
 | Phần | Trạng thái |
 |---|---|
-| Plugin | 0.50.0 đã phát hành ngày 2027-01-01 (PR #104). Lúc xem khoảng 17:25 website còn chạy 0.49.0, chờ chủ shop bấm cập nhật |
+| Plugin | 0.50.0 đã phát hành ngày 2027-01-01 (PR #104). Chủ shop đã cập nhật website tối cùng ngày. Đã đối chiếu ba tệp giao diện trên website với bản phát hành: khớp. Chưa xem trang quản trị sau khi cập nhật, vì trình duyệt bị đăng xuất |
 | Nhánh `main` | Không còn PR mã nào mở. Issue còn mở: #10 (báo cáo kế toán), chờ chủ shop cho đóng |
 | Ảnh website | 43 trên 43 sản phẩm đang dùng Bộ 9 Ảnh đã duyệt và được khóa (kiểm ngày 2027-01-01) |
 | Ảnh Shopee | 31 trên 32 bài đã có Bộ 9 Ảnh và ảnh từng phân loại. Còn bài 45763616738, Shopee đang duyệt |
@@ -22,10 +24,10 @@ Không có mã viết dở. Mọi việc còn lại nằm ở mục 2.
 
 ## 2. Việc còn lại
 
-### 2.1 Làm ngay khi chủ shop cập nhật 0.50.0
+### 2.1 Làm đầu tiên: vẽ thử bằng AI (website đã chạy 0.50.0)
 
-1. Xem số phiên bản cạnh tiêu đề ở bất kỳ trang nào của menu Shopee Sync: phải là 0.50.0.
-2. Vào **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Vẽ thử một món đã duyệt: #1544, #1521 hoặc #1530. Việc này gọi AI, tốn lượt ảnh, nên hỏi chủ shop trước khi bấm.
+1. Chủ shop đăng nhập quản trị website trên trình duyệt có tiện ích Claude. Xem số phiên bản cạnh tiêu đề ở bất kỳ trang nào của menu Shopee Sync: phải là 0.50.0. Lướt qua các trang xem có lỗi không.
+2. Vào **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Vẽ thử một món đã duyệt: #1544, #1521 hoặc #1530. Việc này gọi AI, tốn lượt ảnh. Ngày 2027-01-01 đã hỏi chủ shop về #1544, **chưa có câu trả lời**, nên hỏi lại trước khi bấm.
 3. Đưa chủ shop xem cạnh bộ đã duyệt. Chủ shop nói đạt thì mới dùng cho sản phẩm mới.
 4. Chưa ai gọi AI vẽ từ website thật. Cách làm và giới hạn: [`PLAN-TRANG-TRI.md`](PLAN-TRANG-TRI.md) mục 29.
 
@@ -44,7 +46,6 @@ Không có mã viết dở. Mọi việc còn lại nằm ở mục 2.
 
 ### 2.4 Chủ shop tự làm
 
-- Cập nhật plugin lên 0.50.0.
 - Sửa giá 17 phân loại (10 SKU) còn lệch ở Kênh Người Bán. Plugin bị cấm sửa giá món đang bán.
 - Đưa banner lên Shopee (22 bộ đã có sẵn trong plugin).
 
