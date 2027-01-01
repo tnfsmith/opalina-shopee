@@ -316,6 +316,7 @@ final class DecorMake {
 				'at'    => $one['at'],
 			];
 		}
+		ksort( $made );
 		$worn = [];
 		foreach ( $row['photos'] as $photo ) {
 			$worn[] = [

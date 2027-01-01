@@ -181,6 +181,7 @@
 .opl-make__photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 4px; border: 1px solid #dcdcde; border-radius: 6px; }
 .opl-make__words { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px 18px; margin: 12px 0; }
 .opl-make__words label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+.opl-make__words label:first-child { grid-column: 1 / -1; max-width: 640px; }
 .opl-make__words input { flex: 1 1 130px; min-width: 0; }
 .opl-make__words .opl-make__label { flex: 0 1 120px; }
 .opl-make__words .description { grid-column: 1 / -1; margin: 0; }
