@@ -44,10 +44,12 @@ final class PhotoStandardTest extends TestCase {
 	}
 
 	public function test_the_standard_set_passes(): void {
-		foreach ( range( 1, 9 ) as $slot ) {
+		// Tấm 02 có ảnh người đeo nên không nằm trong kho mã; ở đó plugin chỉ đo cỡ ảnh.
+		foreach ( [ 1, 3, 4, 5, 6, 7, 8, 9 ] as $slot ) {
 			PhotoStandard::check( self::approved( $slot ), $slot );
 			$this->addToAssertionCount( 1 );
 		}
+		PhotoStandard::check( self::jpg( imagecreatetruecolor( 2000, 2000 ) ), 2 );
 		PhotoStandard::check( 'bảng size, chỉ cho website', 10 );
 	}
 
