@@ -8,6 +8,7 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 
 | Cần biết | Đọc |
 |---|---|
+| **Mới nhận việc: đang ở đâu, việc nào còn lại, bẫy đã gặp** | [`docs/BAN-GIAO.md`](docs/BAN-GIAO.md) |
 | Kiến trúc, bảng dữ liệu, quyết định đã chốt, mốc | [`docs/PLAN.md`](docs/PLAN.md) |
 | API Shopee nào được dùng, giới hạn, điểm hay nhầm | [`docs/API-SHOPEE.md`](docs/API-SHOPEE.md) |
 | Cách dùng từng trang, checklist kiểm thử | [`docs/SETUP.md`](docs/SETUP.md) |
