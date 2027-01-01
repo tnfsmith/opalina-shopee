@@ -2,7 +2,7 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
-## [0.49.0] – beta – chờ phát hành
+## [0.49.0] – beta
 
 Mọi ảnh sản phẩm lên hai sàn phải là Bộ 9 Ảnh đã duyệt, dù ảnh tới từ đâu và do AI nào làm.
 

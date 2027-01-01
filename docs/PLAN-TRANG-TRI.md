@@ -329,6 +329,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2027-01-01 | Đồng ý gộp PR #100 và phát hành 0.48.1 | Chủ shop |
 | 2027-01-01 | Duyệt năm ảnh ghép đeo trên cổ cho tấm 02 của mặt dây 3 cánh hoa, thay trên website và Shopee | Chủ shop |
 | 2027-01-01 | Ảnh đưa lên hai sàn phải theo đúng chuẩn Bộ 9 Ảnh hiện tại, không lệch khi đổi AI. Đặt quy tắc rõ ràng cho mọi nguồn, kể cả bot Telegram và content.opalina.vn | Chủ shop |
+| 2027-01-01 | Đồng ý gộp PR #102, phát hành 0.49.0. Website cập nhật xong thì gộp PR #84 ở repo bot và đưa bản bot mới lên n8n | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
