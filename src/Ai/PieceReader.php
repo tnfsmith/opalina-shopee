@@ -9,6 +9,7 @@
 
 namespace Opalina\ShopeeSync\Ai;
 
+use Opalina\ShopeeSync\Catalog\Decor\Build;
 use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -29,6 +30,7 @@ final class PieceReader {
 	 */
 	const GRAVE = [
 		'count'   => 'another number of prongs, stones, posts, bails, links or other parts than the real piece',
+		'prong'   => 'another KIND of prong than the real piece has, such as round dots or balls where it has flat strips, or flat strips where it has round bars; prongs of the right kind that are only slimmer or cleaner are "small"',
 		'setting' => 'an open setting drawn closed or a closed one drawn open, or another kind of setting; bars or arms that are only a little thinner or thicker are "small"',
 		'extra'   => 'a part the real piece does not have, or one that could not be seen from this side',
 		'missing' => 'a part is missing that must be seen from this side',
@@ -56,40 +58,45 @@ final class PieceReader {
 	 * How the piece is built, and what to retouch.
 	 *
 	 * @param array<int,string>                $sheets Photo => JPG.
-	 * @param array{type:string,build:string} $job    What the shop knows.
-	 * @return array{facts:string[],said:string[],box:array<int,array{0:float,1:float,2:float,3:float}|null>,base:array<int,array{0:int,1:array{0:float,1:float,2:float,3:float}|null}>}
+	 * @param array{type:string,build:string,code?:string,parts?:array<string,int|string>} $job What the shop knows.
+	 * @return array<string,mixed> learnt().
 	 * @throws SyncException When there is no usable answer.
 	 */
 	public function learn( array $sheets, array $job ): array {
-		return self::learnt( $this->client->look( self::SYSTEM, self::study( $job, count( $sheets ) ), array_values( $sheets ), self::ANSWER, self::SECONDS ), array_keys( $sheets ), MakePlan::EARRING === $job['type'] );
+		return self::learnt( $this->client->look( self::SYSTEM, self::study( $job, count( $sheets ) ), array_values( $sheets ), self::ANSWER, self::SECONDS ), array_keys( $sheets ), MakePlan::EARRING === $job['type'], Build::fields( $job['type'], $job['code'] ?? '' ) );
 	}
 
 	/**
-	 * @param array{type:string,build:string} $job What the shop knows.
+	 * @param array{type:string,build:string,code?:string,parts?:array<string,int|string>} $job What the shop knows.
 	 */
 	public static function study( array $job, int $count ): string {
 		$views = [];
 		foreach ( MakePlan::ANGLES[ $job['type'] ] ?? [] as $slot => $view ) {
 			$views[] = '  ' . $slot . ' = ' . $view;
 		}
+		$told = MakePlan::declared( $job );
 		return 'There are ' . $count . ' photographs, numbered from 1, of ONE real piece of silver jewellery: ' . ( MakePlan::TYPES[ $job['type'] ][2] ?? 'a piece of jewellery' ) . '. They will be retouched into catalogue pictures, and nothing of the real piece may change.
-' . ( '' !== $job['build'] ? 'The shop counted on the real piece, in Vietnamese, and this is right: ' . $job['build'] . "\n" : '' ) . 'Return:
-- "facts": 4 to ' . self::MOST . ' short English sentences that describe the construction so exactly that somebody who never saw it could draw it. Number of main stones and their cut; prongs for EACH main stone: how many, where they sit, shape and width of the tip in percent of the stone; the setting under the stone: open or closed, shape, thickness and curve of its bars or walls, where they meet; small side stones: how many, how set; bail, post, clutch, band, chain and how they are joined; their size compared with the stone, but no length of a part that is seen at an angle. Name everything that is easily misread, for example a part of the clutch behind the stone that looks like beads on the setting. Only what the photographs show.
+' . ( '' !== $told ? $told . "\n" : '' ) . 'Return:
+- "facts": 4 to ' . self::MOST . ' short English sentences that describe the construction so exactly that somebody who never saw it could draw it. Number of main stones and their cut; prongs for EACH main stone: how many, where they sit, shape of arm and tip seen from the front and from the side (flat strip, round bar, bead, pointed claw), with the width in percent of the stone; the setting under the stone: open or closed, shape, thickness and curve of its bars or walls, where they meet; small side stones: how many, how set; bail, post, clutch, band, chain and how they are joined; their size compared with the stone, but no length of a part that is seen at an angle. Name everything that is easily misread, for example a part of the clutch behind the stone that looks like beads on the setting. Only what the photographs show.
 - "said": the same facts for the owner, up to 6 short sentences in Vietnamese.
+- "parts": the kind of each part. Enlarge the photographs in your mind and compare the prongs from the front AND from the side: a flat strip that is bent over the stone looks like a small dot from the front, but it is "la" and not "hat". null when the photographs do not show it clearly; never guess:
+' . implode( "\n", Build::choices( Build::fields( $job['type'], $job['code'] ?? '' ) ) ) . '
+- "detail": {"n":1,"box":[left,top,right,bottom]}, in percent of the photograph: the ONE place where the prongs and the setting of a main stone are largest and sharpest, seen from the side or at an angle if possible; the rectangle goes closely round that one stone with its prongs and setting. null when no photograph shows them sharply.
 - "photos": for every photograph {"n":1,"box":[left,top,right,bottom]}, the smallest rectangle around the WHOLE piece (for a pair: both), with posts, clutches and bail, in percent of the photograph from 0 to 100. Leave out mirror images on a glossy table, shadows and props. null only when the photograph itself cuts off the piece or the main part is not sharp. The end of a post that stands in a cushion or a part behind another one is no reason for null: it is completed from the other photographs.
 - "pictures": which photograph each catalogue picture is retouched from, keeping the camera angle of the photograph:
 ' . implode( "\n", $views ) . '
   The angle does not have to match, any view that differs from the others is welcome; sharp and well lit counts more. Every photograph with a box should be used once before a picture is left null. Use one photograph for only ONE of 1, 3, 5 and 6, and fill 1 first, then 5, then 6. 3 only from a photograph taken straight from the front. 7 is a closer look: take the photograph where the setting is sharpest, it may be used again, and add "box": for a pair the rectangle around ONE complete piece with post and clutch, otherwise around the part where setting and stone are seen best. null when no photograph is good enough.
-JSON: {"facts":["..."],"said":["..."],"photos":[{"n":1,"box":[20,35,80,70]}],"pictures":{"1":{"n":1},"3":null,"5":{"n":2},"6":null,"7":{"n":2,"box":[20,40,50,70]}}}';
+JSON: {"facts":["..."],"said":["..."],"parts":{"prong":"...","count":null,"at":null},"detail":{"n":2,"box":[40,30,55,48]},"photos":[{"n":1,"box":[20,35,80,70]}],"pictures":{"1":{"n":1},"3":null,"5":{"n":2},"6":null,"7":{"n":2,"box":[20,40,50,70]}}}';
 	}
 
 	/**
-	 * @param int[] $photos The photos in the order they were sent.
-	 * @param bool  $pair   Two pieces: the closer look shows one of them.
-	 * @return array{facts:string[],said:string[],box:array<int,array{0:float,1:float,2:float,3:float}|null>,base:array<int,array{0:int,1:array{0:float,1:float,2:float,3:float}|null}>}
+	 * @param int[]    $photos The photos in the order they were sent.
+	 * @param bool     $pair   Two pieces: the closer look shows one of them.
+	 * @param string[] $fields Build::fields().
+	 * @return array{facts:string[],said:string[],parts:array<string,int|string>,detail:array{0:int,1:array{0:float,1:float,2:float,3:float}}|null,box:array<int,array{0:float,1:float,2:float,3:float}|null>,base:array<int,array{0:int,1:array{0:float,1:float,2:float,3:float}|null}>}
 	 * @throws SyncException When the answer has nothing usable.
 	 */
-	public static function learnt( string $text, array $photos, bool $pair = false ): array {
+	public static function learnt( string $text, array $photos, bool $pair = false, array $fields = [] ): array {
 		$answer = AiWriter::json( $text );
 		$facts  = self::lines( $answer['facts'] ?? null, self::MOST, 400 );
 		if ( ! $facts ) {
@@ -119,11 +126,15 @@ JSON: {"facts":["..."],"said":["..."],"photos":[{"n":1,"box":[20,35,80,70]}],"pi
 				$used[ $photo ] = true;
 			}
 		}
+		$photo = self::photo( $answer['detail'] ?? null, $photos );
+		$box   = self::box( $answer['detail'] ?? null );
 		return [
-			'facts' => $facts,
-			'said'  => self::lines( $answer['said'] ?? null, 6, 250 ),
-			'box'   => $boxes,
-			'base'  => $base,
+			'facts'  => $facts,
+			'said'   => self::lines( $answer['said'] ?? null, 6, 250 ),
+			'parts'  => Build::clean( $answer['parts'] ?? null, $fields ),
+			'detail' => $photo && $box ? [ $photo, $box ] : null,
+			'box'    => $boxes,
+			'base'   => $base,
 		];
 	}
 
@@ -141,7 +152,7 @@ JSON: {"facts":["..."],"said":["..."],"photos":[{"n":1,"box":[20,35,80,70]}],"pi
 	 * Does this picture show the real piece?
 	 *
 	 * @param string[]                                          $sheets JPGs: photographs, then the picture.
-	 * @param array{type:string,build:string,facts:string[]} $job    What is known.
+	 * @param array{type:string,build:string,facts:string[],detail?:bool} $job    What is known; detail = the last photograph is an enlarged part.
 	 * @param bool                                              $kept   The picture was retouched from the first photograph.
 	 * @return array<int,array{bad:bool,said:string,fix:string,all:bool}> What is wrong; all = it cannot be put right in one place.
 	 * @throws SyncException When there is no usable answer.
@@ -151,21 +162,22 @@ JSON: {"facts":["..."],"said":["..."],"photos":[{"n":1,"box":[20,35,80,70]}],"pi
 	}
 
 	/**
-	 * @param array{type:string,build:string,facts:string[]} $job What is known.
+	 * @param array{type:string,build:string,facts:string[],detail?:bool,parts?:array<string,int|string>} $job What is known.
 	 */
 	public static function trial( array $job, int $photos, bool $kept ): string {
 		$last  = $photos + 1;
+		$told  = MakePlan::declared( $job );
 		$grave = [];
 		foreach ( self::GRAVE as $kind => $what ) {
 			if ( $kept || self::WHOLE !== $kind ) { // Góc mới thì không có hướng nào để so.
 				$grave[] = '  "' . $kind . '" = ' . $what;
 			}
 		}
-		return ( $photos > 1 ? 'Pictures 1 to ' . $photos . ' are photographs' : 'Picture 1 is a photograph' ) . ' of ONE real piece of silver jewellery, ' . ( MakePlan::TYPES[ $job['type'] ][2] ?? 'a piece of jewellery' ) . '. Picture ' . $last . ' is a catalogue picture of it' . ( $kept ? ', retouched from picture 1 with the same camera angle' : ', taken from another side' ) . '. A customer buys after picture ' . $last . ', so it has to show the same piece.
+		return ( $photos > 1 ? 'Pictures 1 to ' . $photos . ' are photographs' : 'Picture 1 is a photograph' ) . ' of ONE real piece of silver jewellery, ' . ( MakePlan::TYPES[ $job['type'] ][2] ?? 'a piece of jewellery' ) . '. ' . ( empty( $job['detail'] ) ? '' : 'Picture ' . $photos . ' is an enlarged part of one of them and shows the true shape of the prongs. ' ) . 'Picture ' . $last . ' is a catalogue picture of it' . ( $kept ? ', retouched from picture 1 with the same camera angle' : ', taken from another side' ) . '. A customer buys after picture ' . $last . ', so it has to show the same piece.
 What is known about the real piece:
-- ' . implode( "\n- ", $job['facts'] ) . ( '' !== $job['build'] ? "\n- Counted by the shop, in Vietnamese: " . $job['build'] : '' ) . '
-Check picture ' . $last . ' part by part: count the prongs on each stone one by one; size of the prong tips; setting open or closed, shape and thickness of its bars or walls; number and place of the small stones; bail, post, clutch, band and links complete, straight and joined where they belong; nothing added, doubled or melted together; nothing in sight that could not be seen from this side, such as a post that stands up behind a stone seen straight from the front' . ( $kept ? '; same camera angle and position of each part as in picture 1' : '' ) . '; readable or made-up letters and numbers in the silver; marks in the silver.
-These are wanted and no fault: white background, clean polished silver, another stone colour than in the photographs, prong tips that are much smaller than in the photographs, missing hallmarks and engraved marks, a soft shadow, parts that are hidden at this angle, a post or bar that looks shorter because of the angle, two pieces of a pair that look alike, very even light and silver, missing hands, props and mirror images' . ( 7 === ( $job['slot'] ?? 0 ) ? ', only one piece of a pair, parts outside the frame' : '' ) . '.' . ( 7 === ( $job['slot'] ?? 0 ) && MakePlan::EARRING === $job['type'] ? ' This picture has to show exactly ONE earring; a second one in it is a fault of the kind "extra".' : '' ) . '
+- ' . implode( "\n- ", $job['facts'] ) . ( '' !== $told ? "\n" . $told : '' ) . '
+Check picture ' . $last . ' part by part: count the prongs on each stone one by one; KIND of the prongs, their face, edges and tip, next to the enlarged photograph; setting open or closed, shape and thickness of its bars or walls; number and place of the small stones; bail, post, clutch, band and links complete, straight and joined where they belong; nothing added, doubled or melted together; nothing in sight that could not be seen from this side, such as a post that stands up behind a stone seen straight from the front' . ( $kept ? '; same camera angle and position of each part as in picture 1' : '' ) . '; readable or made-up letters and numbers in the silver; marks in the silver.
+These are wanted and no fault: white background, clean polished silver, another stone colour than in the photographs, prongs of the right kind that are slimmer and cleaner than in the photographs, missing hallmarks and engraved marks, a soft shadow, parts that are hidden at this angle, a post or bar that looks shorter because of the angle, two pieces of a pair that look alike, very even light and silver, missing hands, props and mirror images' . ( 7 === ( $job['slot'] ?? 0 ) ? ', only one piece of a pair, parts outside the frame' : '' ) . '.' . ( 7 === ( $job['slot'] ?? 0 ) && MakePlan::EARRING === $job['type'] ? ' This picture has to show exactly ONE earring; a second one in it is a fault of the kind "extra".' : '' ) . '
 Return "faults": only what you see clearly, [] when there is none. Count again before you name a wrong number. "kind": one of
 ' . implode( "\n", $grave ) . '
   "small" = anything else worth telling the owner

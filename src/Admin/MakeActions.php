@@ -1,6 +1,6 @@
 <?php
 /**
- * Buttons of "AI dựng bộ ảnh": start, draw one picture again, give up, approve. An approved set goes into the same store as
+ * Buttons of "AI dựng bộ ảnh": start, say how the piece is built, draw one picture again, give up, approve. An approved set goes into the same store as
  * the sets that are uploaded by hand, through the same checks; the website and Shopee change only with their own button.
  *
  * @package OpalinaShopeeSync
@@ -11,9 +11,11 @@ namespace Opalina\ShopeeSync\Admin;
 use Opalina\ShopeeSync\Admin\Pages\CatalogDecor;
 use Opalina\ShopeeSync\Ai\AiConfig;
 use Opalina\ShopeeSync\Ai\PhotoReader;
+use Opalina\ShopeeSync\Catalog\Decor\Build;
 use Opalina\ShopeeSync\Catalog\Decor\CutStore;
 use Opalina\ShopeeSync\Catalog\Decor\DecorPlan;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\MakeAuto;
 use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
 use Opalina\ShopeeSync\Catalog\Decor\MakeStore;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
@@ -34,7 +36,7 @@ final class MakeActions extends FormHandler {
 	const NONCE = 'opl_shopee_make';
 
 	public function register(): void {
-		foreach ( [ 'start', 'redo', 'drop', 'trust' ] as $action ) {
+		foreach ( [ 'start', 'build', 'redo', 'drop', 'trust' ] as $action ) {
 			add_action( 'admin_post_opl_shopee_make_' . $action, [ $this, $action ] );
 		}
 		foreach ( [ 'file', 'tile', 'done' ] as $action ) {
@@ -43,7 +45,7 @@ final class MakeActions extends FormHandler {
 		add_filter(
 			'woocommerce_duplicate_product_exclude_meta',
 			static function ( $keys ): array {
-				return array_merge( (array) $keys, [ MakeStore::META ] ); // Bản sao không được dùng chung ảnh đang chờ duyệt.
+				return array_merge( (array) $keys, [ MakeStore::META, MakeAuto::DONE, Build::META ] ); // Bản sao không được dùng chung ảnh đang chờ duyệt, và phải tự khai báo cấu tạo.
 			}
 		);
 	}
@@ -104,7 +106,7 @@ final class MakeActions extends FormHandler {
 		MakeStore::start( $product, $job );
 		$this->plugin->scheduler()->run_soon( Scheduler::H_MAKE );
 		$this->plugin->logger()->info( 'catalog', 'Người dùng #' . get_current_user_id() . ' cho AI ' . ( $trial ? 'vẽ thử' : 'dựng' ) . ' bộ ảnh #' . $product . ' theo khuôn #' . $job['like'] . ', model ' . $job['model'] . ', chất lượng ' . $job['quality'] . '.' );
-		$this->back_to( 'success', 'AI đang vẽ ở nền, mỗi tấm vài phút. Có thể đóng trang.', self::url( $product ) );
+		$this->back_to( 'success', $job['same'] || $job['sure'] ? 'AI đang vẽ ở nền, mỗi tấm vài phút. Có thể đóng trang.' : 'AI đang đọc ảnh chụp, khoảng 2 phút. Xong thì trang hỏi lại cấu tạo món trước khi vẽ.', self::url( $product ) );
 	}
 
 	/**
@@ -159,20 +161,67 @@ final class MakeActions extends FormHandler {
 		if ( ! $same && ! $photos && ! PhotoReader::ready( $this->plugin->ai() ) ) {
 			throw new SyncException( 'Chọn ít nhất một ảnh chụp riêng món hàng.' );
 		}
+		$type  = $models[ $like ]['type'];
+		$saved = Build::saved( $product, $type, $code );
+		$note  = mb_substr( self::text( $post, 'build' ), 0, 300 );
+		$note  = '' !== $note ? $note : $saved['note'];
 		return [
 			'trial'   => $trial,
 			'like'    => $like,
-			'type'    => $models[ $like ]['type'],
+			'type'    => $type,
 			'same'    => $same,
 			'code'    => $code,
 			'stone'   => mb_substr( $stone, 0, 150 ),
-			'build'   => mb_substr( self::text( $post, 'build' ), 0, 300 ),
+			'build'   => $note,
+			'parts'   => $saved['parts'],
+			'sure'    => ! Build::missing( $saved['parts'], Build::fields( $type, $code ), $note ), // Đã khai báo lần trước thì không hỏi lại.
 			'photos'  => array_slice( $photos, 0, MakePlan::PHOTOS ),
 			'all'     => $row['photos'],
 			'model'   => $model,
 			'quality' => $quality,
 			'asked'   => [],
 		];
+	}
+
+	/** The owner checked how the piece is built. Only now the AI draws. */
+	public function build(): void {
+		$this->guard( 'opl_shopee_make_build' );
+		$post    = (array) wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() kiểm tra nonce.
+		$product = absint( $post['product'] ?? 0 );
+		$job     = MakeStore::of( $product );
+		if ( ! $job ) {
+			$this->back_to( 'error', 'Bộ ảnh này không còn đang dựng.', self::url() );
+		}
+		$models = MakeStore::models();
+		$same   = '1' === self::text( $post, 'same' ) && in_array( $job['like'], MakeStore::near( $models, (string) get_the_title( $product ) )['twins'], true );
+		$fields = Build::fields( $job['type'], $job['code'] );
+		$parts  = Build::clean( $post['parts'] ?? null, $fields );
+		$note   = mb_substr( self::text( $post, 'build' ), 0, 300 );
+		$lacks  = $same ? [] : Build::missing( $parts, $fields, $note );
+		if ( $lacks ) {
+			$this->back_to( 'error', 'AI chưa vẽ. Còn thiếu: ' . implode( '; ', $lacks ) . '.', self::url( $product ) );
+		}
+		$model   = $this->plugin->ai()->image_model();
+		$quality = $this->plugin->ai()->image_quality();
+		if ( ! $job['trial'] && ! MakeStore::trusts( $model, $quality ) ) {
+			$this->back_to( 'error', 'Model ' . $model . ', chất lượng ' . AiConfig::QUALITIES[ $quality ] . ', chưa vẽ thử món đã duyệt. Làm thử trước.', self::url( $product ) );
+		}
+		if ( ! $same ) {
+			Build::save( $product, $parts, $note );
+		}
+		$kept = MakeStore::change(
+			$product,
+			$job['stamp'],
+			static function ( array $now ) use ( $parts, $note, $same, $model, $quality ): array {
+				return MakeStore::built( MakeStore::drawn_by( $now, $model, $quality ), $parts, $note, $same );
+			}
+		);
+		if ( $kept ) {
+			MakeStore::clear( $job );
+		}
+		$this->plugin->scheduler()->run_soon( Scheduler::H_MAKE );
+		$this->plugin->logger()->info( 'catalog', 'Người dùng #' . get_current_user_id() . ' khai báo cấu tạo #' . $product . ': ' . ( $same ? 'cùng khuôn với #' . $job['like'] . ', chỉ khác loại đá' : implode( ', ', Build::said( $parts ) ) . ( '' !== $note ? '. ' . $note : '' ) ) . '.' );
+		$this->back_to( 'success', 'Đã ghi cấu tạo. AI đang vẽ ở nền, mỗi tấm vài phút. Có thể đóng trang.', self::url( $product ) );
 	}
 
 	/** Draw one picture again with a word of the owner, or go on after a stop. */
@@ -273,6 +322,8 @@ final class MakeActions extends FormHandler {
 				$bytes = ReadySet::picture( $job['trial'] ? $product : $job['like'], $number );
 			} elseif ( 'donor' === $what ) {
 				$bytes = ReadySet::picture( MakeStore::donor( MakeStore::models(), $job['type'], $job['code'] ), $number );
+			} elseif ( 'detail' === $what && ! empty( $job['piece']['detail'] ) ) {
+				$bytes = CutStore::sheet( $job['piece']['detail'][0], self::WORN_SIDE, $job['piece']['detail'][1] );
 			} elseif ( 'photo' === $what && in_array( $number, $job['all'], true ) ) {
 				$bytes = CutStore::sheet( $number, self::WORN_SIDE );
 			} else {

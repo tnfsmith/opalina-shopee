@@ -20,26 +20,49 @@ Viết cho mọi người và mọi AI làm ảnh cho Opalina: Claude, Codex, Ge
 
 1. Mỗi góc lấy **một ảnh chụp thật** làm gốc, giữ nguyên góc máy, dáng, chấu, ổ đá, chốt. AI chỉ bỏ nền, đánh bóng bạc, chỉnh màu đá, thêm bóng mềm.
 2. Gửi ảnh gốc **cắt sát món hàng** từ tệp gốc, cạnh từ 1.400 px. Không gửi cả khung cảnh thu nhỏ.
-3. **Ghi cấu tạo ra chữ trước khi vẽ:** số chấu, cỡ chấu, ổ đá hở hay kín, chốt, móc, đá tấm. Số đếm trên hàng thật luôn thắng điều AI đoán.
+3. **Khai báo cấu tạo trước khi vẽ**, từng bộ phận theo [bảng ở mục 1a](#1a-khai-báo-cấu-tạo-theo-loại-món). Còn một ô chưa rõ thì chưa vẽ. Điều thấy trên hàng thật luôn thắng điều AI đoán.
 4. Góc chưa chụp mới vẽ thêm, làm sau cùng, theo ảnh chụp và tấm đã chỉnh.
 5. Một AI khác so từng tấm với ảnh chụp. Sai cấu tạo thì chưa trình.
 6. **Sai một chỗ thì sửa đúng chỗ đó trên tấm vừa vẽ**, nói rõ chiếc trái hay phải, bỏ gì, giữ gì. Đừng vẽ lại cả tấm: #1544 vẽ lại ba lần vẫn thừa đúng một trụ.
-7. **Đầu chấu** chừng nửa bề rộng trên ảnh chụp: chấm bạc tròn, nhỏ, sát mép đá. Số chấu và vị trí giữ nguyên.
+7. **Chấu giữ đúng kiểu của món thật**, không phải món nào cũng là chấm tròn. Số chấu và vị trí giữ nguyên. Lá dẹp được làm mảnh hơn nhiều nhất một phần tư, kiểu khác một phần ba. Gửi kèm một ảnh cắt sát chấu. (Chủ shop dặn ngày 2027-01-02, thay quy tắc cũ "chấm bạc tròn nhỏ bằng nửa thật".)
 8. **Không vẽ chữ, số, dấu khắc trên bạc.** Ảnh chụp có dấu thì để trơn, vì AI luôn vẽ ra chữ giả.
 9. Phần không thể thấy từ góc đó thì không được hiện. Nụ nhìn chính diện không thấy trụ.
 10. **Cạnh dài của món chiếm ít nhất 76 % khung.** Tấm nhìn gần của bông tai chỉ có một chiếc, không lặp lại góc đã có.
 11. **Chỉ sửa lỗi làm khách nhận món khác ảnh:** sai số chấu, đá, trụ; sai kiểu ổ đá; thừa, thiếu, gãy bộ phận; có dấu khắc. Bộ phận trông ngắn vì góc nhìn hay ánh bạc đều không phải lỗi. Sửa nhiều lần làm ảnh mờ dần.
 12. **Đá phải đủ đậm như các bộ đã duyệt,** không chỉ đúng sắc. Ảnh chụp dưới đèn hay làm đá nhạt và AI giữ luôn. Nhạt thì chỉ tô lại viên đá theo ảnh màu chuẩn. Mức ít nhất từng loại đá là số `dam` trong [`chuan-9-anh.json`](chuan-9-anh.json).
 
+### 1a. Khai báo cấu tạo theo loại món
+
+Trong plugin, AI điền sẵn rồi người quản trị kiểm với hàng thật. Dùng công cụ khác thì chép đủ các dòng này vào lời dặn. Lời tả tiếng Anh của từng kiểu nằm ở `src/Catalog/Decor/Build.php`, chép nguyên văn.
+
+| Kiểu chấu | Nhận ra thế nào | Món thật đã xem |
+|---|---|---|
+| Lá dẹp | Dải bạc dẹt, rộng hơn dày, mặt phẳng, hai cạnh rõ, uốn gập lên mép đá. **Nhìn thẳng dễ tưởng là chấm tròn**, phải xem ảnh chụp nghiêng | Bông tai nụ #1544, nhẫn #1521 |
+| Thanh tròn | Cọng bạc tròn đều, đứng cạnh đá, đầu hơi bo | Bông tai bốn cánh hoa #1486 |
+| Hạt tròn | Nhìn trước chỉ thấy viên bi nhỏ chồng lên mép đá | Mặt dây một viên #1515 |
+| Vuốt nhọn | Thuôn dần, đầu nhọn cong xuống đá | |
+| Chấu đôi, chữ V | Hai chấu sát nhau mỗi chỗ; mũ chữ V ôm góc đá | |
+| Không chấu | Viền kín quanh đá, hai má ôm hai bên, hoặc ngọc cắm đinh | |
+
+| Loại món | Phải khai báo |
+|---|---|
+| Mọi món có đá | Kiểu chấu, số chấu mỗi viên, chỗ đặt (chéo ×, thẳng +, cách đều), ổ đá (hở chụm một gốc, giỏ có vòng ngang, ổ cao trên đai, đứng trên đế, chén kín, đinh cắm ngọc), dáng đá, đá nhỏ, màu bạc |
+| Nhẫn | Thêm mặt ngoài của đai: phẳng, vòm, sống nhọn, xoắn, hở |
+| Bông tai | Thêm chốt: cánh bướm, vít, móc câu, khuyên bật, silicon, tròn đặc |
+| Mặt dây | Thêm móc treo: dải gập trơn, dải có đá hoặc rãnh, vòng tròn, giấu sau, khoen hai bên |
+| Dây chuyền, lắc tay | Thêm mắt dây; lắc tay thêm khóa |
+
+Mã ở cột cuối của bảng kiểu chấu: #1544, #1521 là mã sản phẩm; #1486, #1515 là mã ảnh.
+
 **Chụp đủ bốn góc** thì gần như không phải vẽ thêm: nghiêng, mặt bên thấy ổ đá, chính diện, cận cảnh một chiếc. Nét, sáng, thấy trọn món, không để bóng gương.
 
 ## 2. Các bước khi có sản phẩm mới
 
 1. **Ảnh gốc.** Chụp chính diện, nghiêng, mặt sau, cận chấu, ảnh đeo. Gửi qua bot Telegram hoặc content.opalina.vn như cũ. Đây là ảnh để dựng, chưa phải ảnh bán hàng.
-2. **Thông tin.** Loại đá, số li, số chấu, chất liệu, SKU. Thiếu thì hỏi, không đoán theo ảnh.
+2. **Thông tin.** Loại đá, số li, kiểu chấu, số chấu, chất liệu, SKU. Thiếu thì hỏi, không đoán theo ảnh.
 3. **Lưu nháp.** Bấm **Lưu nháp WP** ở bot. Sản phẩm có đủ chữ, giá, phân loại, khách chưa thấy.
 4. **Dựng chín tấm** theo mục 1 và [chuẩn T75](CHUAN-BO-9-ANH.md). Lấy bộ cùng dòng đã duyệt làm khuôn: nhẫn [T77](t77/README.md), bông tai [T78](t78/README.md), mặt dây [T79](t79/README.md), dây chuyền [T80](t80/README.md), lắc tay [T81](t81/README.md), ngọc trai [T82](t82/README.md).
-   **Từ 0.50.0 làm ngay trong plugin:** **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Trang đó làm luôn các bước 4 tới 7. Dựng bằng công cụ khác thì theo bước 5 tới 7.
+   **Từ 0.50.0 làm ngay trong plugin:** **Shopee Sync → Ghép 2 sàn → tab Trang trí → AI dựng bộ ảnh**. Bot lưu nháp xong thì plugin tự đọc ảnh, người quản trị chỉ kiểm cấu tạo rồi cho vẽ (từ 0.54.0). Trang đó làm luôn các bước 4 tới 7. Dựng bằng công cụ khác thì theo bước 5 tới 7.
 5. **Máy kiểm:** `python -B -X utf8 docs/trang-tri/kiem-bo.py <thư mục> --ma <mã> --da <mã đá> --ra <thư mục ra>`. Chưa đạt thì sửa, không trình.
 6. **Chủ shop duyệt bằng mắt**, đặt cạnh T75, xem ở cỡ điện thoại và cỡ thật.
 7. **Tải bộ đã duyệt lên** ở **Shopee Sync → Ghép 2 sàn → tab Trang trí → Bộ ảnh đã duyệt**. Plugin kiểm lại từng tấm rồi cất vào kho R2.
@@ -63,7 +86,7 @@ Người làm trực tiếp trong WordPress hoặc Kênh Người Bán thì khô
 
 Dùng nguyên văn cho mọi model, kèm ảnh chụp thật của món và ảnh chuẩn màu cùng loại đá. Không đưa SKU, tên shop, thông tin khách.
 
-> Edit the supplied photo of a piece of silver jewelry. Keep the piece exactly identical: same shape, proportions, number of stones, number, position and slimness of prongs, same bail, post or ring band. Do not add, remove or redesign any part. Stones are round brilliant cut with natural facets; match the stone colour of the second reference image, not the colour cast of the photo. Metal is bright polished sterling silver with real soft reflections, not chrome, not white plastic, not grey. Pure white background. One soft natural contact shadow under the points where the piece touches the surface, fading out smoothly; for a hanging piece, a faint soft shadow that follows its outline instead. No double shadow, no black halo, no floating, no mirror copy. No text, no logo, no watermark, no props, no hands, no sparkles.
+> Edit the supplied photo of a piece of silver jewelry. Keep the piece exactly identical: same shape, proportions, number of stones, number, position and KIND of prongs (flat strips stay flat strips, round bars stay round bars, beads stay beads), same bail, post or ring band. Do not add, remove or redesign any part. Stones are round brilliant cut with natural facets; match the stone colour of the second reference image, not the colour cast of the photo. Metal is bright polished sterling silver with real soft reflections, not chrome, not white plastic, not grey. Pure white background. One soft natural contact shadow under the points where the piece touches the surface, fading out smoothly; for a hanging piece, a faint soft shadow that follows its outline instead. No double shadow, no black halo, no floating, no mirror copy. No text, no logo, no watermark, no props, no hands, no sparkles.
 
 Màu đá lấy theo ảnh chuẩn, không theo ảnh chụp: [mục 24](../PLAN-TRANG-TRI.md#24-ảnh-tách-nền-làm-lại-bằng-codex-giữ-đúng-màu-đá-2026-12-28).
 

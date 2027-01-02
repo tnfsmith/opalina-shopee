@@ -223,6 +223,7 @@ final class DecorCuts {
 			echo '<p class="opl-bad">' . esc_html( $problem ) . '</p>';
 		}
 		echo '<p>Plugin gửi ảnh sản phẩm lên mục Tải lên của tài khoản Canva, nhờ Canva tách nền, rồi lấy kết quả về kho R2. Mỗi ảnh dùng một lượt AI của gói Canva Pro. Ảnh đã gửi vẫn nằm trong mục Tải lên của Canva. Plugin không xem và không sửa được thiết kế nào.</p>';
+		echo '<p><strong>Khi nào cần Canva:</strong> khi dùng các mẫu trang trí cũ có nền trắng, và khi làm ảnh bìa gian hàng. <strong>Bộ 9 Ảnh không cần Canva:</strong> AI ở trang AI dựng bộ ảnh tự làm nền trắng, bóng và màu đá. Chỉ làm Bộ 9 Ảnh thì bỏ dấu "Tự xử lý ảnh mới" để đỡ tốn lượt.</p>';
 		if ( $on ) {
 			$today = PhotoJob::today();
 			Html::form_start( 'opl_shopee_decor_canva' );

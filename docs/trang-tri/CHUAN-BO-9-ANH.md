@@ -19,7 +19,7 @@
 
 | Dòng hàng | Căn bóng và kiểm hình |
 |---|---|
-| Bông tai | Căn từng chiếc theo chân riêng, kể cả khi hai chiếc cao thấp khác nhau. Giữ chốt và đủ chấu; đầu chấu nụ chỉ như chấm bạc sát đá. [So trước và sau](t75/so-sanh.jpg). |
+| Bông tai | Căn từng chiếc theo chân riêng, kể cả khi hai chiếc cao thấp khác nhau. Giữ chốt, đủ chấu, **đúng kiểu chấu của món thật**: lá dẹp, thanh tròn hay hạt tròn (chủ shop dặn ngày 2027-01-02; T75 vẽ chấm tròn trong khi nụ thật là lá dẹp). [So trước và sau](t75/so-sanh.jpg). |
 | Nhẫn | Bóng sát phần vòng chạm nền, không đặt dưới viên đá đang ở trên cao. Vòng khép kín, không ép méo; lòng nhẫn thông, hai vai cân, ổ và số chấu đúng mẫu thật. |
 | Mặt dây, dây chuyền | Nếu đang treo, dùng bóng mềm theo dáng dây và mặt, không thêm bóng sàn hay ảnh lật dưới món. Nếu đặt nằm, bám mép tiếp xúc. Không cắt khoen, mất mắt dây hoặc thêm dây cho bài chỉ bán mặt. |
 | Ngọc trai, vòng tay | Bóng bám từng vùng chạm, giữ lỗ thoáng, độ tròn và ánh ngọc. Không vẽ một đĩa xám đặc dưới vòng. |
