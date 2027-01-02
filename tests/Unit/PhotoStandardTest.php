@@ -10,6 +10,7 @@ namespace Opalina\ShopeeSync\Tests\Unit;
 
 use Opalina\ShopeeSync\Catalog\Decor\DecorConfig;
 use Opalina\ShopeeSync\Catalog\Decor\DecorRows;
+use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoStandard;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -64,6 +65,11 @@ final class PhotoStandardTest extends TestCase {
 		foreach ( $all['tam'] as $slot => $one ) {
 			$this->assertSame( PhotoStandard::SLOTS[ $slot ] ?? '', $one['logo'] );
 			$this->assertSame( isset( PhotoStandard::SLOTS[ $slot ] ), $one['nen_trang'] );
+		}
+		foreach ( MakePlan::STONES as $code => $stone ) {
+			if ( isset( $all['da'][ $code ] ) && null !== $stone['hue'] ) {
+				$this->assertSame( [ $stone['hue'], $stone['light'], $stone['deep'] ], [ $all['da'][ $code ]['goc'], $all['da'][ $code ]['sang'], $all['da'][ $code ]['dam'] ], $code );
+			}
 		}
 	}
 

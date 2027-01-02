@@ -27,7 +27,7 @@ final class Opl_Smoke_Painter {
 	/** @var array<int,array{prompt:string,images:string[],model:string}> */
 	public $asked = [];
 
-	/** @var string[] Answers of the next calls: '' = draw properly, 'trong' = an empty page, 'ban' = busy. */
+	/** @var string[] Answers of the next calls: '' = draw properly, 'trong' = an empty page, 'nhat' = a pale stone, 'ban' = busy. */
 	public $next = [];
 
 	/** @var string[] Questions about pictures. */
@@ -63,10 +63,15 @@ final class Opl_Smoke_Painter {
 			$ask           = (array) json_decode( (string) $args['body'], true );
 			$this->asked[] = $ask;
 			$how           = (string) array_shift( $this->next );
-			$canvas        = imagecreatefromstring( (string) base64_decode( substr( (string) ( false !== strpos( $ask['prompt'], 'CORRECT ONLY THIS' ) ? $ask['images'][0] : end( $ask['images'] ) ), 23 ) ) );
+			$canvas        = imagecreatefromstring( (string) base64_decode( substr( (string) ( false !== strpos( $ask['prompt'], 'CORRECT ONLY THIS' ) && false === strpos( $ask['prompt'], 'LAST picture' ) ? $ask['images'][0] : end( $ask['images'] ) ), 23 ) ) );
 			if ( 'trong' === $how ) {
 				imagefill( $canvas, 0, 0, 0xFFFFFF );
 				imagefilledrectangle( $canvas, 0, 0, imagesx( $canvas ), imagesy( $canvas ), 0xFFFFFF );
+			}
+			if ( 'nhat' === $how ) {
+				$grey = imagecreatefromstring( (string) base64_decode( substr( (string) end( $ask['images'] ), 23 ) ) );
+				imagefilter( $grey, IMG_FILTER_GRAYSCALE );
+				imagecopymerge( $canvas, $grey, 0, 0, 0, 0, imagesx( $canvas ), imagesy( $canvas ), 35 );
 			}
 			ob_start();
 			imagepng( $canvas );
@@ -230,6 +235,14 @@ opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '3', 'word'
 opl_smoke_paint();
 $job = MakeStore::of( $new );
 opl_smoke_is( [ 2, $shots[1], true, [] ], [ count( $painter->asked ) - $count, $job['made'][3]['base'], false !== strpos( end( $painter->asked )['prompt'], 'CORRECT ONLY THIS: Exactly four prongs.' ), $job['made'][3]['warn'] ], 'Khác hàng thật thì sửa đúng chỗ đó trên tấm vừa vẽ; chọn được ảnh để chỉnh' );
+$painter->next = [ 'nhat' ];
+$count         = count( $painter->asked );
+opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '3', 'word' => '', 'base' => (string) $shots[1] ] );
+opl_smoke_paint();
+$job  = MakeStore::of( $new );
+$last = end( $painter->asked );
+opl_smoke_is( [ 2, true, false, [] ], [ count( $painter->asked ) - $count, false !== strpos( $last['prompt'], 'LAST picture shows a stone in exactly the right colour' ), $job['made'][3]['pale'], $job['made'][3]['warn'] ], 'Đá nhạt hơn màu chuẩn thì tự tô lại theo ảnh màu chuẩn' );
+$count          = count( $painter->asked ) - 2;
 $painter->wrong = [ 'Quay ngược', '' ];
 opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '3', 'word' => '', 'base' => (string) $shots[1] ] );
 opl_smoke_paint();

@@ -38,6 +38,15 @@ def vien_trang(im):
     return sum(min(d) >= CHUAN['nen_trang']['sang_tu'] for d in diem) / len(diem)
 
 
+def do_dam(im):
+    """Độ đậm của viên đá ở tấm 03, 0–1. Bạc phản màu đá thì nhạt dưới 0,35 nên không tính."""
+    n = im.copy()
+    n.paste((255, 255, 255), (1600, 0, 2000, 300))  # logo
+    hsv = n.resize((600, 600), Image.LANCZOS).convert('HSV').tobytes()
+    dam = sorted(s / 255 for s in hsv[1::3] if s >= 0.35 * 255)
+    return dam[len(dam) // 2] if dam else 0
+
+
 def kiem(tep_cua, da=''):
     """Danh sách lỗi của bộ ảnh; rỗng là đạt phần máy đo được."""
     loi, da_co, anh = [], {}, CHUAN['anh']
@@ -73,6 +82,8 @@ def kiem(tep_cua, da=''):
                 loi.append(f'tấm 03 màu đá lệch {goc:+.0f}° so với {mau["ten"]} chuẩn')
             if not mau['sang'][0] <= k['sang'] <= mau['sang'][1]:
                 loi.append(f'tấm 03 đá {"tối" if k["sang"] < mau["sang"][0] else "sáng"} hơn {mau["ten"]} chuẩn')
+            if do_dam(im) < mau['dam']:
+                loi.append(f'tấm 03 đá nhạt hơn {mau["ten"]} chuẩn')
     return loi
 
 

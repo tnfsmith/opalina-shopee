@@ -285,10 +285,14 @@ final class SetMaker {
 			'frame'  => true,
 			'colour' => '' !== $colour,
 		];
+		$pale   = '' !== $fix && '' !== $colour && ! empty( $old['pale'] );
 		$asked  = [ 'facts' => $job['piece']['facts'] ?? [] ] + $job;
 		if ( '' !== $fix ) {
-			$words = MakePlan::correction( $asked, count( $sheets ), $fix );
+			$words = MakePlan::correction( $asked, count( $sheets ), $fix, $pale );
 			array_unshift( $sheets, MakePhoto::frame( MakeStore::get( (string) $old['file'] ), $slot ) );
+			if ( $pale ) {
+				$sheets[] = $colour;
+			}
 		} else {
 			$words = MakePlan::words( $asked, $slot, $sent, $again );
 			if ( $first ) {
@@ -319,6 +323,9 @@ final class SetMaker {
 		$made['side']    = min( $drawn['side'] );
 		$made['base']    = (int) ( '' !== $fix ? $old['base'] ?? 0 : $base[0] ?? 0 );
 		unset( $made['png'] );
+		if ( $job['same'] && $made['pale'] ) {
+			$made['warn'][] = MakePlan::PALE[0]; // Chỉ đổi đá thì không có lượt so ảnh: báo cho người xem.
+		}
 		if ( ! $job['same'] ) {
 			$kept = MakeStore::change(
 				$id,
@@ -379,7 +386,15 @@ final class SetMaker {
 			'slot'  => $slot,
 		] + $job;
 		$faults   = ( new PieceReader( $this->ai->client( 'medium' ) ) )->judge( $sheets, $asked, (int) $made['base'] > 0 );
-		$bad      = array_values(
+		if ( ! empty( $made['pale'] ) ) { // Máy đo chắc hơn mắt AI.
+			$faults[] = [
+				'bad'  => true,
+				'said' => MakePlan::PALE[0],
+				'fix'  => MakePlan::PALE[1],
+				'all'  => false,
+			];
+		}
+		$bad = array_values(
 			array_filter(
 				$faults,
 				static function ( array $fault ): bool {
