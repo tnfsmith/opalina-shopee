@@ -72,8 +72,9 @@ final class DecorMake {
 			return;
 		}
 		$this->intro( $rows );
-		$this->jobs();
+		$this->jobs( $rows );
 		$this->todo( $rows );
+		$this->lines();
 	}
 
 	/**
@@ -101,7 +102,58 @@ final class DecorMake {
 		echo '</p></div>';
 	}
 
-	private function jobs(): void {
+	/**
+	 * Which approved sets each line of the shop is made after, and the lines that have none yet.
+	 */
+	private function lines(): void {
+		$models = MakeStore::models();
+		echo '<div class="opl-card"><h2>Bộ mẫu từng dòng</h2><p>Sản phẩm mới lấy góc chụp, cỡ món và bố cục theo bộ mẫu của dòng mình. Có bộ cùng dáng hơn thì plugin chọn bộ đó trước. Lúc bắt đầu vẫn đổi được.</p><table class="widefat striped opl-sets"><thead><tr><th>Dòng hàng</th><th>Bộ mẫu</th><th>Đã duyệt</th><th>Tấm 08, 09</th></tr></thead><tbody>';
+		foreach ( MakePlan::TYPES as $type => [ , $label ] ) {
+			foreach ( MakePlan::GROUPS as $group => $of ) {
+				$own   = array_filter(
+					$models,
+					static function ( array $model ) use ( $type, $group ): bool {
+						return $model['type'] === $type && MakePlan::group( $model['code'] ) === $group;
+					}
+				);
+				$best  = array_values( array_intersect( MakePlan::LINES[ $type ][ $group ] ?? [], array_keys( $own ) ) );
+				$best  = $best ? $best : array_slice( array_keys( $own ), 0, 1 );
+				$names = array_map(
+					static function ( int $id ) use ( $models ): string {
+						return esc_html( $models[ $id ]['name'] ) . ' <small class="opl-muted">#' . (int) $id . '</small>';
+					},
+					$best
+				);
+				echo '<tr><td data-label="Dòng hàng"><strong>' . esc_html( $label ) . '</strong> ' . esc_html( $of ) . '</td><td data-label="Bộ mẫu">' . ( $names ? implode( '<br>', $names ) : '<span class="opl-muted">Shop chưa bán món nào. Tạm theo khuôn ' . esc_html( mb_strtolower( $label ) ) . ' gần nhất</span>' ) . '</td><td data-label="Đã duyệt">' . count( $own ) . '</td><td data-label="Tấm 08, 09">' . esc_html( self::papers( $models, $type, $group ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- đã mã hóa ở trên.
+			}
+		}
+		echo '</tbody></table></div>';
+	}
+
+	/**
+	 * Are the gift box and warranty pictures there for every stone of a line?
+	 *
+	 * @param array<int,array<string,string>> $models MakeStore::models().
+	 */
+	private static function papers( array $models, string $type, string $group ): string {
+		$out = [];
+		foreach ( [
+			'da'    => [
+				'MSW' => 'GRA',
+				'GAR' => 'DOJILAB',
+			],
+			'ngoc'  => [ 'PRL' => 'DOJILAB' ],
+			'khong' => [ MakePlan::PLAIN => 'thẻ bảo hành' ],
+		][ $group ] as $code => $paper ) {
+			$out[] = ( MakeStore::shared( $models, $type, $code, '' ) ? 'Đủ ' : 'Thiếu ' ) . $paper;
+		}
+		return implode( ', ', $out );
+	}
+
+	/**
+	 * @param array<int,array<string,mixed>> $rows Product => its row.
+	 */
+	private function jobs( array $rows ): void {
 		$jobs = MakeStore::all();
 		if ( ! $jobs ) {
 			return;
@@ -111,7 +163,14 @@ final class DecorMake {
 		}
 		echo '<div class="opl-card"><h2>Đang dựng (' . count( $jobs ) . ')</h2><table class="widefat striped opl-sets"><thead><tr><th>Sản phẩm</th><th>Đã vẽ</th><th>Tình trạng</th><th></th></tr></thead><tbody>';
 		foreach ( $jobs as $id => $job ) {
-			echo '<tr><td data-label="Sản phẩm"><strong>' . esc_html( (string) get_the_title( $id ) ) . '</strong>' . ( $job['trial'] ? ' <small class="opl-muted">vẽ thử</small>' : '' ) . '</td><td data-label="Đã vẽ">' . count( $job['made'] ) . ' / ' . count( MakePlan::DRAWN ) . '</td><td data-label="Tình trạng">' . esc_html( MakeStore::STATES[ $job['state'] ] . ( '' !== $job['why'] ? '. ' . $job['why'] : '' ) ) . '</td><td><a class="button' . ( isset( self::TURN[ $job['state'] ] ) ? ' button-primary' : '' ) . '" href="' . esc_url( MakeActions::url( $id ) ) . '">' . esc_html( self::TURN[ $job['state'] ] ?? 'Mở' ) . '</a></td></tr>';
+			echo '<tr><td data-label="Sản phẩm"><strong>' . esc_html( (string) get_the_title( $id ) ) . '</strong>' . ( $job['trial'] ? ' <small class="opl-muted">vẽ thử</small>' : '' ) . '</td><td data-label="Đã vẽ">' . count( $job['made'] ) . ' / ' . count( MakePlan::DRAWN ) . '</td><td data-label="Tình trạng">' . esc_html( MakeStore::STATES[ $job['state'] ] . ( '' !== $job['why'] ? '. ' . $job['why'] : '' ) ) . '</td><td>';
+			if ( ! isset( $rows[ $id ] ) ) {
+				echo '<p class="opl-muted">Sản phẩm đang ở thùng rác hoặc đã ẩn.</p>';
+				$this->button( 'drop', $id, 'Bỏ bộ ảnh này', 'Bỏ các ảnh AI đã vẽ của sản phẩm này?' );
+				echo '</td></tr>';
+				continue;
+			}
+			echo '<a class="button' . ( isset( self::TURN[ $job['state'] ] ) ? ' button-primary' : '' ) . '" href="' . esc_url( MakeActions::url( $id ) ) . '">' . esc_html( self::TURN[ $job['state'] ] ?? 'Mở' ) . '</a></td></tr>';
 		}
 		echo '</tbody></table></div>';
 	}
@@ -175,7 +234,7 @@ final class DecorMake {
 			}
 			echo $group ? '</optgroup>' : '';
 		}
-		echo '</select><p class="description">Góc chụp, cỡ món hàng và bố cục lấy theo bộ này. Chọn bộ cùng loại.</p></td></tr>';
+		echo '</select><p class="description">Góc chụp, cỡ món hàng và bố cục lấy theo bộ này. Chọn bộ cùng loại.' . ( $like && MakePlan::group( $models[ $like ]['code'] ) !== MakePlan::group( $code ) ? ' <strong>Dòng này chưa có bộ mẫu riêng</strong>, đang tạm theo khuôn gần nhất. Xem kỹ từng tấm trước khi duyệt.' : '' ) . '</p></td></tr>';
 		echo '<tr><th scope="row">Cùng dáng</th><td><label><input type="checkbox" name="same" value="1"' . checked( $same, true, false ) . '> Y hệt bộ trên, chỉ khác loại đá</label><p class="description">Chỉ đánh dấu khi hai món cùng khuôn đúc, cùng cỡ. AI khi đó chỉ đổi màu đá, mọi nét khác giữ nguyên.</p></td></tr>';
 		echo '<tr><th scope="row"><label for="opl-make-code">Đá chủ</label></th><td><select id="opl-make-code" name="code">';
 		foreach ( MakePlan::STONES as $key => $stone ) {

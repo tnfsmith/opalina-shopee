@@ -296,6 +296,12 @@ opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '3', 'word'
 opl_smoke_paint();
 $job = MakeStore::of( $new );
 opl_smoke_is( [ 1, true, [], 5 ], [ count( $painter->asked ) - $count, false !== strpos( end( $painter->asked )['prompt'], 'CORRECT ONLY THIS: bỏ chấu thứ năm' ), $job['made'][3]['warn'], count( glob( wp_upload_dir()['basedir'] . '/' . MakeStore::FOLDER . '/*.png' ) ) ], 'Người xem bảo sửa chỗ nào thì chỉ sửa chỗ đó, thay tấm cũ' );
+$painter->next = array_fill( 0, MakePlan::TRIES, 'trong' );
+opl_smoke_post( 'make_redo', [ 'product' => (string) $new, 'slot' => '3', 'word' => 'chấu nhỏ lại', 'base' => 'edit' ] );
+opl_smoke_paint();
+$job = MakeStore::of( $new );
+opl_smoke_is( [ MakeStore::LOOK, [] ], [ $job['state'], $painter->next ], 'Sửa một chỗ mà lần nào cũng hỏng thì giữ tấm cũ' );
+opl_smoke_has( 'đây vẫn là tấm cũ', implode( ' ', $job['made'][3]['warn'] ), 'Tấm cũ được ghi rõ là chưa sửa' );
 $html = opl_smoke_page( $page, $main + [ 'item' => (string) $new ] );
 opl_smoke_has( 'data-opl-approve', $html, 'Có nút Duyệt' );
 preg_match( '~id="opl-make-data">(.*?)</script>~s', $html, $found );
@@ -332,6 +338,42 @@ opl_smoke_is( 1, count( MakeStore::of( $new )['test'] ), 'Có một tấm đang 
 opl_smoke_post( 'make_drop', [ 'product' => (string) $new ] );
 opl_smoke_is( 'la', get_post_meta( $new, Build::META, true )['parts']['prong'], 'Dựng lại món đã khai báo thì không hỏi lại cấu tạo' );
 opl_smoke_is( [ null, 0, [] ], [ MakeStore::of( $new ), MakeStore::next(), glob( wp_upload_dir()['basedir'] . '/' . MakeStore::FOLDER . '/*.png' ) ], 'Bỏ thì không để lại gì' );
+
+/* Máy chủ ngắt giữa chừng mãi thì dừng, không vẽ tốn lượt. */
+
+$count = count( $painter->asked );
+opl_smoke_post( 'make_start', [ 'product' => (string) $new, 'like' => (string) $old ] + $ask );
+MakeStore::change( $new, MakeStore::of( $new )['stamp'], static function ( array $now ): array { return [ 'dead' => 3 ] + $now; } );
+do_action( Scheduler::H_MAKE );
+opl_smoke_is( [ MakeStore::STUCK, 0, 0, $count ], [ MakeStore::of( $new )['state'], MakeStore::of( $new )['dead'], MakeStore::next(), count( $painter->asked ) ], 'Ngắt ba lần liền thì dừng' );
+opl_smoke_has( 'ngắt giữa chừng', MakeStore::of( $new )['why'], 'Nói rõ vì sao dừng' );
+
+/* Ảnh tự chọn mà chưa ai xem: có người đeo thì bỏ ra trước khi gửi đi vẽ. */
+
+delete_post_meta( $shots[2], PhotoRole::META );
+opl_smoke_post( 'make_start', [ 'product' => (string) $new, 'like' => (string) $old, 'photos' => array_map( 'strval', $shots ) ] + $ask );
+foreach ( [ $shots[0], $shots[1] ] as $photo ) {
+	delete_post_meta( $photo, PhotoRole::META );
+}
+do_action( Scheduler::H_MAKE );
+do_action( Scheduler::H_MAKE );
+opl_smoke_is( [ [ $shots[0], $shots[1] ], PhotoRole::WORN ], [ MakeStore::of( $new )['photos'], PhotoRole::saved( $shots[2] )['role'] ], 'Ảnh có người đeo bị bỏ ra' );
+
+/* Sản phẩm vào thùng rác, rồi xóa hẳn. */
+
+opl_smoke_is( $new, MakeStore::next(), 'Đang chờ vẽ' );
+MakeStore::change( $new, MakeStore::of( $new )['stamp'], static function ( array $now ) use ( $new ): array { return [ 'made' => [ 3 => [ 'file' => MakeStore::put( $new, 3, 'thử' ), 'at' => 1 ] ] ] + $now; } );
+wp_trash_post( $new );
+opl_smoke_is( [ 0, 0 ], [ MakeStore::next(), MakeStore::waiting() ], 'Ở thùng rác thì không vẽ, không báo chờ' );
+opl_smoke_has( 'đang ở thùng rác', opl_smoke_page( $page, $main ), 'Danh sách có nút Bỏ cho món ở thùng rác' );
+wp_delete_post( $new, true );
+opl_smoke_is( [ null, [] ], [ MakeStore::of( $new ), glob( wp_upload_dir()['basedir'] . '/' . MakeStore::FOLDER . '/*.png' ) ], 'Xóa hẳn sản phẩm thì ảnh đang chờ cũng mất' );
+
+/* Bộ mẫu từng dòng. */
+
+$html = opl_smoke_page( $page, $main );
+opl_smoke_has( 'Bộ mẫu từng dòng', $html, 'Trang có bảng bộ mẫu từng dòng' );
+opl_smoke_has( 'Shop chưa bán món nào', $html, 'Dòng chưa có bộ mẫu được ghi rõ' );
 
 /* Bot Telegram lưu nháp: plugin tự đọc ảnh, rồi chờ người kiểm cấu tạo. */
 

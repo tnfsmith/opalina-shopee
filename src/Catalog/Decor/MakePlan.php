@@ -147,6 +147,40 @@ final class MakePlan {
 	/** Loại đá khác: người dùng tự tả màu. */
 	const OTHER = 'KHAC';
 
+	/** Nhóm của một dòng hàng. Ngọc, đá và món không đá cần khuôn khác nhau. */
+	const GROUPS = [
+		'da'    => 'đá quý và Moissanite',
+		'ngoc'  => 'ngọc trai',
+		'khong' => 'không đá',
+	];
+
+	/**
+	 * Bộ mẫu từng dòng: sản phẩm có bộ chủ shop đã duyệt, bộ chuẩn nhất đứng đầu. Dòng không ghi ở đây là shop chưa bán món nào,
+	 * nên chưa có ảnh chụp thật để làm bộ mẫu: tạm theo khuôn gần nhất cùng loại món.
+	 */
+	const LINES = [
+		self::RING     => [ 'da' => [ 1521, 1524 ] ],
+		self::EARRING  => [ 'da' => [ 1544, 1527 ] ],
+		self::PENDANT  => [
+			'da'   => [ 1530, 1555, 3653 ],
+			'ngoc' => [ 3223, 3248 ],
+		],
+		self::CHAIN    => [
+			'ngoc'  => [ 1539, 2859 ],
+			'khong' => [ 2740 ],
+		],
+		self::BRACELET => [ 'ngoc' => [ 3180, 3233 ] ],
+	];
+
+	/** Tấm 09 có GRA gọi tên loại món. Loại chưa có bộ Moissanite nào thì dùng tấm dựng sẵn này, cùng cách đặt với các bộ đã duyệt. */
+	const GRA = [
+		self::CHAIN    => '09-gra-day-chuyen.jpg',
+		self::BRACELET => '09-gra-lac-tay.jpg',
+	];
+
+	/** Đá làm ra chứ không khai thác: không hứa phiếu kiểm định đá thiên nhiên. */
+	const MADE = '/nhân tạo|tổng hợp|phòng thí nghiệm|\blab\b|\bcz\b|cubic/u';
+
 	/** Góc chụp từng tấm, theo bộ mẫu từng loại. Ảnh mẫu gửi kèm nói rõ hơn lời. */
 	const ANGLES = [
 		self::RING     => [
@@ -198,11 +232,30 @@ final class MakePlan {
 		self::BRACELET => [ 'Đá chủ', 'Chất liệu', 'Kiểu dáng', 'Độ dài' ],
 	];
 
+	/** Ngọc không có giác cắt. Dòng theo các bộ ngọc trai đã duyệt (T80, T81, T82). */
+	const PEARL_ROWS = [
+		self::RING     => [ 'Đá chủ', 'Cỡ nhẫn', 'Chất liệu', 'Nguồn gốc' ],
+		self::EARRING  => [ 'Đá chủ', 'Kiểu chốt', 'Chất liệu', 'Nguồn gốc' ],
+		self::PENDANT  => [ 'Đá chủ', 'Chất liệu', 'Kiểu dáng', 'Nguồn gốc' ],
+		self::CHAIN    => [ 'Đá chủ', 'Chất liệu', 'Kiểu dáng', 'Nguồn gốc' ],
+		self::BRACELET => [ 'Đá chủ', 'Chất liệu', 'Kiểu dáng', 'Nguồn gốc' ],
+	];
+
+	/** Món không có đá chủ. */
+	const PLAIN_ROWS = [
+		self::RING     => [ 'Kiểu dáng', 'Cỡ nhẫn', 'Chất liệu', 'Kiểu đai' ],
+		self::EARRING  => [ 'Kiểu dáng', 'Kiểu chốt', 'Chất liệu', 'Đá viền' ],
+		self::PENDANT  => [ 'Kiểu dáng', 'Chất liệu', 'Móc treo', 'Đá viền' ],
+		self::CHAIN    => [ 'Kiểu dây', 'Chất liệu', 'Kiểu dáng', 'Độ dài dây' ],
+		self::BRACELET => [ 'Kiểu dây', 'Chất liệu', 'Kiểu dáng', 'Độ dài' ],
+	];
+
 	/** Dòng nào điền được từ khai báo cấu tạo. */
 	const DECLARED = [
 		'Giác cắt'  => 'cut',
 		'Kiểu chốt' => 'back',
 		'Kiểu dây'  => 'link',
+		'Kiểu đai'  => 'band',
 		'Đá viền'   => 'side',
 	];
 
@@ -241,9 +294,35 @@ final class MakePlan {
 		return $stone . ( '' !== $stone && 'dojilab' === self::paper( $code ) && 'PRG' !== $code && false !== strpos( $name, 'thiên nhiên' ) ? ' thiên nhiên' : '' );
 	}
 
-	/** Which gift box and warranty picture goes with it: with GRA, with DOJILAB on request, or without a certificate. */
-	public static function paper( string $code ): string {
-		return in_array( $code, [ 'MSG', 'MSW' ], true ) ? 'gra' : ( self::PLAIN === $code ? '' : 'dojilab' );
+	/**
+	 * Which gift box and warranty picture goes with it: with GRA, with DOJILAB on request, or without a certificate. A stone that
+	 * is not one of ours gets the DOJILAB picture only when the name of the product says which natural stone it is.
+	 */
+	public static function paper( string $code, string $name = '' ): string {
+		if ( in_array( $code, [ 'MSG', 'MSW' ], true ) ) {
+			return 'gra';
+		}
+		$name = mb_strtolower( DecorPlan::short_name( $name ) );
+		if ( self::PLAIN === $code || preg_match( self::MADE, $name ) || ( self::OTHER === $code && ! DecorPlan::has_stone( $name ) ) ) {
+			return '';
+		}
+		return 'dojilab';
+	}
+
+	/** One of GROUPS. */
+	public static function group( string $code ): string {
+		return in_array( $code, [ 'PRL', 'PRG' ], true ) ? 'ngoc' : ( self::PLAIN === $code ? 'khong' : 'da' );
+	}
+
+	/** How much two forms have in common, without the size: 0 to 100. */
+	public static function alike( string $one, string $other ): int {
+		$words = static function ( string $form ): array {
+			return array_unique( array_filter( explode( ' ', (string) preg_replace( '/\d+(?: \d+)? (?:li|ly|mm)\b/u', '', $form ) ) ) );
+		};
+		$one   = $words( $one );
+		$other = $words( $other );
+		$all   = count( array_unique( array_merge( $one, $other ) ) );
+		return $all ? (int) round( 100 * count( array_intersect( $one, $other ) ) / $all ) : 0;
 	}
 
 	/** The name without stone and decoration: two products with the same form differ in the stone only. */
@@ -282,16 +361,24 @@ final class MakePlan {
 				$sizes[] = (int) $found[1];
 			}
 		}
-		$out = [];
-		foreach ( self::ROWS[ $type ] ?? self::ROWS[ self::PENDANT ] as $label ) {
+		$table = [
+			'da'    => self::ROWS,
+			'ngoc'  => self::PEARL_ROWS,
+			'khong' => self::PLAIN_ROWS,
+		][ self::group( $code ) ];
+		$out   = [];
+		foreach ( $table[ $type ] ?? $table[ self::PENDANT ] as $label ) {
 			$value = '';
 			if ( 'Đá chủ' === $label ) {
 				$value = self::called( $code, $name );
-				$label = in_array( $code, [ 'PRL', 'PRG' ], true ) ? 'Ngọc chủ' : ( self::PLAIN === $code ? 'Kiểu dây' : $label );
+				$label = 'ngoc' === self::group( $code ) ? 'Ngọc chủ' : $label;
 			} elseif ( 'Cỡ nhẫn' === $label && count( $sizes ) > 1 ) {
 				$value = 'Size ' . min( $sizes ) . ' đến ' . max( $sizes );
 			} elseif ( 'Kiểu chốt' === $label && preg_match( '/chốt\s+([^,.;]{2,30})/iu', $build, $found ) ) {
 				$value = mb_strtoupper( mb_substr( trim( $found[1] ), 0, 1 ) ) . mb_substr( trim( $found[1] ), 1 );
+			}
+			if ( 'Nguồn gốc' === $label && false !== strpos( mb_strtolower( $name ), 'ngọc trai biển' ) ) {
+				$value = 'Nuôi cấy nước mặn';
 			}
 			foreach ( '' === $value ? $known : [] as $fact => $said ) {
 				if ( false !== strpos( $fact, mb_strtolower( $label ) ) || ( 'Giác cắt' === $label && preg_match( '/giác|kiểu cắt/u', $fact ) ) || ( 'Đá viền' === $label && preg_match( '/đá (?:tấm|phụ)/u', $fact ) ) ) {
@@ -308,10 +395,10 @@ final class MakePlan {
 
 	/**
 	 * The drawn picture that tile 04 is cut from, as in the approved sets: a bracelet shows one pearl up close in 05, a plain
-	 * chain all its kinds in 07.
+	 * chain or bracelet all of it in 07.
 	 */
 	public static function ruled( string $type, string $code ): int {
-		if ( self::PLAIN === $code ) {
+		if ( self::PLAIN === $code && in_array( $type, [ self::CHAIN, self::BRACELET ], true ) ) {
 			return 7;
 		}
 		return self::BRACELET === $type ? 5 : 3;
@@ -451,7 +538,7 @@ final class MakePlan {
 	/** The question for the AI that looks at the finished pictures next to the photos. */
 	public static function question( int $photos ): string {
 		return 'Ảnh 1' . ( $photos > 1 ? ' đến ' . $photos : '' ) . ' là ảnh chụp thật một món trang sức. ' . ( 1 + $photos ) . ' và ' . ( 2 + $photos ) . ' là hai ảnh dựng lại của chính món đó, nhìn gần và nhìn cạnh.
-So từng chi tiết: số chấu và kiểu chấu giữ viên chính (lá dẹp, thanh tròn, hạt tròn, vuốt nhọn), số đá nhỏ nhìn thấy, hình dáng khung, móc treo, chuôi, mắt dây. Chỉ nêu điều nhìn thấy rõ, không đoán. Màu nền, ánh sáng, tay người không tính là khác.
+So từng chi tiết: số chấu và kiểu chấu giữ viên chính (lá dẹp, thanh tròn, hạt tròn, vuốt nhọn), số đá nhỏ nhìn thấy, hình dáng khung, móc treo, chuôi, mắt dây. Chỉ nêu điều nhìn thấy rõ, không đoán. Màu nền, ánh sáng, tay người không tính là khác. Những thứ sau cố ý bỏ đi, cũng không tính: dấu dập, chữ và số khắc trên bạc, vết xước, sợi dây luồn qua móc treo của mặt dây, hộp và đồ bày kèm.
 - "khac": danh sách chỗ ảnh dựng lại khác món thật, mỗi chỗ một câu tiếng Việt ngắn. Không có thì để [].
 - "da": trong ảnh ' . ( 1 + $photos ) . ', hình chữ nhật sát mép viên đá hoặc viên ngọc chính (không tính chấu): [trái, trên, phải, dưới], phần trăm của ảnh từ 0 đến 100. Có hai viên bằng nhau thì lấy viên bên phải. Không có thì null.
 Trả về JSON: {"khac":["Ảnh dựng có 4 chấu, món thật có 6 chấu"],"da":[40,35,62,57]}';

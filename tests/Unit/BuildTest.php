@@ -146,6 +146,6 @@ final class BuildTest extends TestCase {
 		foreach ( [ 5 => 'Nhẫn Citrine 7 Li', 6 => 'Bông Tai Nụ Peridot 5 Li', 7 => 'Bông Tai Nụ Garnet 4 Li', 8 => 'Bông Tai Nụ Citrine 4 Li' ] as $id => $name ) {
 			$models[ $id ] = [ 'name' => $name, 'type' => MakePlan::type( $name ), 'code' => MakePlan::stone( $name ), 'form' => MakePlan::form( $name ), 'size' => MakePlan::size( $name ) ];
 		}
-		$this->assertSame( [ 'twins' => [ 7 ], 'peers' => [ 6, 7, 8 ] ], MakeStore::near( $models, 'Bông Tai Nụ Citrine 4 Li – Bạc S925' ) );
+		$this->assertSame( [ 'twins' => [ 7 ], 'peers' => [ 7, 8, 6 ] ], MakeStore::near( $models, 'Bông Tai Nụ Citrine 4 Li – Bạc S925' ) );
 	}
 }

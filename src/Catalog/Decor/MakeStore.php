@@ -60,7 +60,7 @@ final class MakeStore {
 	/** The next product the AI has to draw for, 0 = none. */
 	public static function next(): int {
 		foreach ( self::all() as $id => $job ) {
-			if ( self::DRAW === $job['state'] ) {
+			if ( self::DRAW === $job['state'] && ! self::binned( $id ) ) {
 				return $id;
 			}
 		}
@@ -69,8 +69,16 @@ final class MakeStore {
 
 	/** Jobs that wait for the owner: to check the construction, or to look at the pictures. */
 	public static function waiting(): int {
-		$jobs = array_column( self::all(), 'state' );
-		return count( array_intersect( $jobs, [ self::ASK, self::LOOK ] ) );
+		$count = 0;
+		foreach ( self::all() as $id => $job ) {
+			$count += in_array( $job['state'], [ self::ASK, self::LOOK ], true ) && ! self::binned( $id ) ? 1 : 0;
+		}
+		return $count;
+	}
+
+	/** The product lies in the bin: nothing is drawn for it. */
+	public static function binned( int $product ): bool {
+		return in_array( get_post_status( $product ), [ 'trash', false ], true );
 	}
 
 	/**
@@ -100,7 +108,8 @@ final class MakeStore {
 	}
 
 	/**
-	 * Approved sets that are closest to a product: the same form and size with another stone first, then the same kind.
+	 * Approved sets that are closest to a product: the same form and size with another stone (twins), and all of its kind
+	 * (peers). Both start with the best frame: pearl for pearl, the same form, the chosen sets of the line (MakePlan::LINES).
 	 *
 	 * @param array<int,array{name:string,type:string,code:string,form:string,size:string}> $models models().
 	 * @return array{twins:int[],peers:int[]}
@@ -110,6 +119,10 @@ final class MakeStore {
 		$code = MakePlan::stone( $name );
 		$form = MakePlan::form( $name );
 		$size = MakePlan::size( $name );
+		$kind = MakePlan::group( $code );
+		$sets = MakePlan::LINES[ $type ] ?? [ [] ];
+		$line = array_flip( $sets[ $kind ] ?? reset( $sets ) ); // Dòng chưa có bộ mẫu riêng thì theo bộ chuẩn của cùng loại món.
+		$rank = [];
 		$out  = [
 			'twins' => [],
 			'peers' => [],
@@ -122,25 +135,62 @@ final class MakeStore {
 			if ( MakePlan::PLAIN !== $code && $model['code'] !== $code && $model['form'] === $form && $model['size'] === $size ) {
 				$out['twins'][] = $id;
 			}
+			$rank[ $id ] = [
+				- ( MakePlan::group( $model['code'] ) === $kind ? 1000 : 0 ) - 5 * MakePlan::alike( $form, $model['form'] ) - ( $model['size'] === $size ? 5 : 0 ) - ( isset( $line[ $id ] ) ? 20 - $line[ $id ] : 0 ),
+				count( $rank ),
+			];
+		}
+		foreach ( $out as $part => $ids ) {
+			usort(
+				$ids,
+				static function ( int $a, int $b ) use ( $rank ): int {
+					return $rank[ $a ] <=> $rank[ $b ];
+				}
+			);
+			$out[ $part ] = $ids;
 		}
 		return $out;
 	}
 
 	/**
-	 * The set whose gift box and warranty pictures are right for this product: the same certificate, and for GRA the same
-	 * kind of jewellery, because the picture names it.
+	 * Where the gift box and warranty pictures for this product come from: an approved set with the same certificate, and for GRA
+	 * of the same kind of jewellery, because the picture names it. A kind without such a set has its picture in the plugin.
 	 *
 	 * @param array<int,array<string,string>> $models models().
-	 * @return int Product, 0 = none.
+	 * @return array<int,int|string> Slot => product, or a file of the plugin. Empty = there is none.
 	 */
-	public static function donor( array $models, string $type, string $code ): int {
-		$paper = MakePlan::paper( $code );
+	public static function shared( array $models, string $type, string $code, string $name ): array {
+		$paper = MakePlan::paper( $code, $name );
+		$gift  = 0;
 		foreach ( $models as $id => $model ) {
-			if ( MakePlan::paper( $model['code'] ) === $paper && MakePlan::OTHER !== $model['code'] && ( 'gra' !== $paper || $model['type'] === $type ) ) {
-				return $id;
+			if ( MakePlan::paper( $model['code'], $model['name'] ?? '' ) !== $paper || MakePlan::OTHER === $model['code'] ) {
+				continue;
 			}
+			if ( 'gra' !== $paper || $model['type'] === $type ) {
+				return array_fill_keys( MakePlan::SHARED, $id );
+			}
+			$gift = $gift ? $gift : $id;
 		}
-		return 0;
+		return $gift && isset( MakePlan::GRA[ $type ] ) ? array_combine( MakePlan::SHARED, [ $gift, MakePlan::GRA[ $type ] ] ) : [];
+	}
+
+	/**
+	 * One of the pictures of shared().
+	 *
+	 * @param array<int,int|string> $shared shared().
+	 * @return string JPG.
+	 * @throws SyncException When it cannot be had.
+	 */
+	public static function shared_picture( array $shared, int $slot ): string {
+		$from = $shared[ $slot ] ?? 0;
+		if ( is_int( $from ) ) {
+			return ReadySet::picture( $from, $slot );
+		}
+		$path = OPL_SHOPEE_DIR . 'assets/chuan/' . $from;
+		if ( ! is_readable( $path ) ) {
+			throw new SyncException( 'Thiếu tệp ' . $from . ' trong plugin. Cài lại plugin.' );
+		}
+		return (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- tệp của plugin.
 	}
 
 	/**

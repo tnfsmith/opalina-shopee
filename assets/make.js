@@ -29,7 +29,7 @@
 	var c;     // Bút vẽ của tấm đang dựng.
 	var lines; // Chữ đã đặt trên tấm đang dựng, để không chồng nhau.
 
-	var state = { words: {}, edges: null, worn: 0, zoom: 1, x: 0.5, y: 0.5 };
+	var state = { words: {}, first: {}, edges: null, edged: 0, worn: 0, zoom: 1, x: 0.5, y: 0.5 };
 	try {
 		var kept = JSON.parse( window.localStorage.getItem( KEY ) || '{}' );
 		Object.keys( state ).forEach( function ( key ) {
@@ -561,10 +561,11 @@
 	function words() {
 		all( '[data-opl-word]' ).forEach( function ( input ) {
 			var key = input.getAttribute( 'data-opl-word' );
-			if ( state.words[ key ] !== undefined ) {
+			if ( state.words[ key ] !== undefined && ( state.first[ key ] === undefined || state.first[ key ] === input.defaultValue ) ) {
 				input.value = state.words[ key ];
 			}
 			state.words[ key ] = input.value;
+			state.first[ key ] = input.defaultValue; // Khai báo lại cấu tạo thì chữ điền sẵn đổi theo, không giữ chữ cũ.
 			input.addEventListener( 'input', function () {
 				state.words[ key ] = input.value;
 				keep();
@@ -586,6 +587,10 @@
 			data.made[ data.ruled ].stone = data.stone.map( function ( part ) {
 				return part * W;
 			} );
+		}
+		if ( state.edged !== data.made[ data.ruled ].at ) { // Tấm có thước vừa vẽ lại: mép đá đã ở chỗ khác.
+			state.edges = null;
+			state.edged = data.made[ data.ruled ].at;
 		}
 		if ( ! state.edges ) {
 			state.edges = found ? [ Math.round( found[0] ), Math.round( found[2] ) ] : null;

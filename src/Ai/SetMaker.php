@@ -32,6 +32,9 @@ final class SetMaker {
 	/** Ảnh chụp gửi cho AI, đã cắt sát món hàng: cạnh dài nhất, px. */
 	const PHOTO_SIDE = 1600;
 
+	/** Máy chủ ngắt giữa chừng chừng này lần liền ở cùng một món thì dừng: vẽ mãi chỉ mất lượt. */
+	const DEAD_TIMES = 3;
+
 	/** Một lượt lâu nhất chừng này giây. */
 	const LONGEST = 660;
 
@@ -68,12 +71,33 @@ final class SetMaker {
 		if ( ! $job ) {
 			return true;
 		}
+		$dead = (int) ( $job['dead'] ?? 0 );
+		if ( $dead >= self::DEAD_TIMES ) {
+			self::mark( $id, $job, 0 );
+			$this->trouble( $id, $job, new SyncException( 'Máy chủ website ngắt giữa chừng ' . $dead . ' lần liền. Bấm Làm tiếp; vẫn vậy thì báo nhà cung cấp hosting kiểm giới hạn bộ nhớ và thời gian chạy.' ) );
+			return 0 === MakeStore::next();
+		}
+		self::mark( $id, $job, $dead + 1 ); // Còn số này ở lượt sau nghĩa là lượt này không chạy tới cuối.
 		try {
 			$this->step( $id, $job );
 		} catch ( SyncException $e ) {
 			$this->trouble( $id, $job, $e );
 		}
+		self::mark( $id, $job, 0 );
 		return 0 === MakeStore::next();
+	}
+
+	/**
+	 * @param array<string,mixed> $job MakeStore::of().
+	 */
+	private static function mark( int $id, array $job, int $dead ): void {
+		MakeStore::change(
+			$id,
+			$job['stamp'],
+			static function ( array $now ) use ( $dead ): array {
+				return [ 'dead' => $dead ] + $now;
+			}
+		);
 	}
 
 	/**
@@ -103,6 +127,9 @@ final class SetMaker {
 	 * @throws SyncException When something does not work.
 	 */
 	private function step( int $id, array $job ): void {
+		if ( ! $job['same'] && empty( $job['piece'] ) && $job['photos'] && $this->checked( $id, $job ) ) {
+			return;
+		}
 		if ( ! $job['same'] && ! $job['photos'] ) {
 			$photos = $this->sorted( $id, $job );
 			if ( null !== $photos ) {
@@ -151,6 +178,55 @@ final class SetMaker {
 	}
 
 	/**
+	 * The owner may have chosen photos nobody looked at yet. One with a person on it must not be sent to be drawn.
+	 *
+	 * @param array<string,mixed> $job MakeStore::of().
+	 * @return bool Something was done in this step.
+	 * @throws SyncException When the AI does not answer.
+	 */
+	private function checked( int $id, array $job ): bool {
+		$unread = array_values( array_filter( $job['photos'], [ PhotoRole::class, 'unread' ] ) );
+		if ( $unread && PhotoReader::ready( $this->ai ) ) {
+			$this->read( $id, $unread );
+			return true;
+		}
+		$worn = array_filter(
+			$job['photos'],
+			static function ( int $photo ): bool {
+				return PhotoRole::WORN === ( PhotoRole::saved( $photo )['role'] ?? '' );
+			}
+		);
+		if ( ! $worn ) {
+			return false;
+		}
+		MakeStore::change(
+			$id,
+			$job['stamp'],
+			static function ( array $now ) use ( $worn ): array {
+				return [ 'photos' => array_values( array_diff( $now['photos'], $worn ) ) ] + $now;
+			}
+		);
+		$this->logger->info( 'catalog', 'AI dựng bộ ảnh #' . $id . ': bỏ ảnh #' . implode( ', #', $worn ) . ' vì có người đeo.' );
+		return true;
+	}
+
+	/**
+	 * Find out what some photos show.
+	 *
+	 * @param int[] $unread Photos.
+	 * @throws SyncException When the AI does not answer.
+	 */
+	private function read( int $id, array $unread ): void {
+		$reader = PhotoReader::of( $this->ai );
+		$reader->test();
+		$photos = array_slice( $unread, 0, PhotoReader::AT_ONCE );
+		$told   = $reader->read( $photos, (string) get_the_title( $id ) );
+		foreach ( array_diff( $photos, array_keys( $told ) ) as $photo ) {
+			PhotoRole::passed_over( $photo );
+		}
+	}
+
+	/**
 	 * The photos to draw after, when the owner chose none.
 	 *
 	 * @param array<string,mixed> $job MakeStore::of().
@@ -160,13 +236,7 @@ final class SetMaker {
 	private function sorted( int $id, array $job ): ?array {
 		$unread = array_values( array_filter( $job['all'], [ PhotoRole::class, 'unread' ] ) );
 		if ( $unread && PhotoReader::ready( $this->ai ) ) {
-			$reader = PhotoReader::of( $this->ai );
-			$reader->test();
-			$photos = array_slice( $unread, 0, PhotoReader::AT_ONCE );
-			$told   = $reader->read( $photos, (string) get_the_title( $id ) );
-			foreach ( array_diff( $photos, array_keys( $told ) ) as $photo ) {
-				PhotoRole::passed_over( $photo );
-			}
+			$this->read( $id, $unread );
 			return null;
 		}
 		$photos = self::usable( $job['all'] );
@@ -413,6 +483,10 @@ final class SetMaker {
 			)
 		);
 
+		foreach ( $bad as $i => $fault ) {
+			$bad[ $i ]['fix'] = '' !== $fault['fix'] ? $fault['fix'] : $fault['said']; // AI quên lời sửa thì lần vẽ sau vẫn phải biết sai chỗ nào.
+		}
+
 		$made['warn'] = array_merge( $made['warn'], array_column( $faults, 'said' ) );
 		$made['bad']  = count( $bad );
 		$whole        = (bool) array_filter( array_column( $bad, 'all' ) );
@@ -455,7 +529,11 @@ final class SetMaker {
 	private function again( int $id, array $job, int $slot, int $tries, string $why, string $words ): void {
 		$stop = $tries >= MakePlan::TRIES;
 		if ( $stop && ! empty( $job['best'][ $slot ] ) ) {
-			$this->keep( $id, $job, $slot, $job['best'][ $slot ] );
+			$best = $job['best'][ $slot ];
+			if ( PHP_INT_MAX === ( $best['bad'] ?? 0 ) ) { // Tấm cũ người xem đã chê: đừng để tưởng là đã sửa.
+				$best['warn'] = [ 'Sửa ' . $tries . ' lần chưa được, đây vẫn là tấm cũ. Lần cuối: ' . $why . '.' ];
+			}
+			$this->keep( $id, $job, $slot, $best );
 			return;
 		}
 		MakeStore::change(

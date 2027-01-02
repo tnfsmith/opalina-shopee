@@ -146,7 +146,7 @@ final class MakeActions extends FormHandler {
 		if ( $same && ( MakePlan::PLAIN === $code || MakePlan::PLAIN === $models[ $like ]['code'] ) ) {
 			throw new SyncException( 'Món không có đá thì không dùng được cách "chỉ khác loại đá".' );
 		}
-		if ( ! $trial && ! MakeStore::donor( $models, $models[ $like ]['type'], $code ) ) {
+		if ( ! $trial && ! MakeStore::shared( $models, $models[ $like ]['type'], $code, (string) get_the_title( $product ) ) ) {
 			throw new SyncException( 'Chưa có tấm gói quà và bảo hành mẫu cho ' . mb_strtolower( MakePlan::TYPES[ $models[ $like ]['type'] ][1] ) . ' loại đá này. Cần làm một bộ bằng tay trước.' );
 		}
 		$photos = array_values( array_intersect( array_map( 'absint', (array) ( $post['photos'] ?? [] ) ), $row['photos'] ) );
@@ -325,7 +325,7 @@ final class MakeActions extends FormHandler {
 			} elseif ( 'like' === $what ) {
 				$bytes = ReadySet::picture( $job['trial'] ? $product : $job['like'], $number );
 			} elseif ( 'donor' === $what ) {
-				$bytes = ReadySet::picture( MakeStore::donor( MakeStore::models(), $job['type'], $job['code'] ), $number );
+				$bytes = MakeStore::shared_picture( MakeStore::shared( MakeStore::models(), $job['type'], $job['code'], (string) get_the_title( $product ) ), $number );
 			} elseif ( 'detail' === $what && ! empty( $job['piece']['detail'] ) ) {
 				$bytes = CutStore::sheet( $job['piece']['detail'][0], self::WORN_SIDE, $job['piece']['detail'][1] );
 			} elseif ( 'photo' === $what && in_array( $number, $job['all'], true ) ) {
@@ -405,9 +405,9 @@ final class MakeActions extends FormHandler {
 		try {
 			[ $product, $job ] = self::ripe();
 
-			$donor = MakeStore::donor( MakeStore::models(), $job['type'], $job['code'] );
+			$shared = MakeStore::shared( MakeStore::models(), $job['type'], $job['code'], (string) get_the_title( $product ) );
 			foreach ( MakePlan::SHARED as $slot ) {
-				ReadySet::put( $product, $slot, ReadySet::picture( $donor, $slot ), (string) get_the_title( $product ) );
+				ReadySet::put( $product, $slot, MakeStore::shared_picture( $shared, $slot ), (string) get_the_title( $product ) );
 			}
 			$lacks = ReadySet::lacks( ReadySet::all()[ $product ] ?? [] );
 			if ( '' !== $lacks ) {

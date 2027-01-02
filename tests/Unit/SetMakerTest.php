@@ -17,6 +17,7 @@ use Opalina\ShopeeSync\Catalog\Decor\MakePhoto;
 use Opalina\ShopeeSync\Catalog\Decor\MakePlan;
 use Opalina\ShopeeSync\Catalog\Decor\MakeStore;
 use Opalina\ShopeeSync\Catalog\Decor\PhotoRole;
+use Opalina\ShopeeSync\Catalog\Decor\PhotoStandard;
 use Opalina\ShopeeSync\Catalog\Decor\ReadySet;
 use Opalina\ShopeeSync\Support\PhotoException;
 use Opalina\ShopeeSync\Support\SyncException;
@@ -60,13 +61,63 @@ final class SetMakerTest extends TestCase {
 			2 => [ 'type' => MakePlan::EARRING, 'code' => 'CIT' ],
 			3 => [ 'type' => MakePlan::EARRING, 'code' => 'MSG' ],
 		];
-		$this->assertSame( [ 3, 1, 2, 0 ], [ MakeStore::donor( $models, MakePlan::EARRING, 'MSW' ), MakeStore::donor( $models, MakePlan::RING, 'MSG' ), MakeStore::donor( $models, MakePlan::RING, 'AME' ), MakeStore::donor( $models, MakePlan::PENDANT, 'MSW' ) ], 'GRA phải đúng loại trang sức, DOJILAB dùng chung.' );
+		$from = static function ( string $type, string $code, string $name = '' ) use ( $models ): array {
+			return array_values( MakeStore::shared( $models, $type, $code, $name ) );
+		};
+		$this->assertSame( [ [ 3, 3 ], [ 1, 1 ], [ 2, 2 ], [] ], [ $from( MakePlan::EARRING, 'MSW' ), $from( MakePlan::RING, 'MSG' ), $from( MakePlan::RING, 'AME' ), $from( MakePlan::PENDANT, 'MSW' ) ], 'GRA phải đúng loại trang sức, DOJILAB dùng chung.' );
+		$this->assertSame( [ [ 1, '09-gra-day-chuyen.jpg' ], [ 1, '09-gra-lac-tay.jpg' ] ], [ $from( MakePlan::CHAIN, 'MSW' ), $from( MakePlan::BRACELET, 'MSG' ) ], 'Dây chuyền, lắc tay Moissanite dùng tấm 09 dựng sẵn trong plugin.' );
+		$this->assertSame( [], array_values( MakeStore::shared( [ 2 => $models[2] ], MakePlan::CHAIN, 'MSW', '' ) ), 'Chưa có tấm gói quà GRA thì chưa đủ.' );
+		$this->assertSame( [ 'dojilab', '', '', '', 'dojilab' ], [ MakePlan::paper( MakePlan::OTHER, 'Nhẫn Ruby 6 Li – Bạc S925' ), MakePlan::paper( MakePlan::OTHER, 'Nhẫn Ruby Nhân Tạo 6 Li' ), MakePlan::paper( MakePlan::OTHER, 'Nhẫn Đá Hồng 6 Li' ), MakePlan::paper( 'TPZ', 'Mặt Dây Topaz Nhân Tạo' ), MakePlan::paper( 'GAR', 'Mặt Dây Garnet – Bạc S925 Viền Đá CZ' ) ], 'Không hứa phiếu DOJILAB cho đá nhân tạo.' );
+	}
+
+	public function test_the_pictures_the_plugin_brings_are_up_to_standard(): void {
+		foreach ( MakePlan::GRA as $file ) {
+			$bytes = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/chuan/' . $file );
+			$this->assertSame( [ 2000, 2000, IMAGETYPE_JPEG ], array_slice( (array) getimagesizefromstring( $bytes ), 0, 3 ), $file );
+			$this->assertLessThan( 2000000, strlen( $bytes ) );
+			PhotoStandard::check( $bytes, 9 );
+		}
+	}
+
+	public function test_every_line_has_its_frames(): void {
+		$models = [];
+		foreach ( [
+			1548 => 'Mặt Dây Moissanite Trắng 5 Li',
+			1535 => 'Mặt Dây 3 Cánh Hoa Moissanite Trắng 4 Li',
+			1530 => 'Mặt Dây 4 Cánh Hoa Garnet Thiên Nhiên 6 Li',
+			3223 => 'Mặt Dây Vỏ Ốc Ngọc Trai Biển 8 Li',
+			1540 => 'Dây Chuyền Xuyên Tâm Ngọc Trai Biển 8 Li',
+			1539 => 'Dây Chuyền Xuyên Tâm Ngọc Trai Biển 8 Li',
+			2740 => 'Dây Chuyền Mắc Xích & Dây Chuyền Chấm Bi',
+			1520 => 'Nhẫn Moissanite Xanh Lá 7 Li',
+			1521 => 'Nhẫn Citrine Thiên Nhiên 7 Li',
+		] as $id => $name ) {
+			$models[ $id ] = [ 'name' => $name, 'type' => MakePlan::type( $name ), 'code' => MakePlan::stone( $name ), 'form' => MakePlan::form( $name ), 'size' => MakePlan::size( $name ) ];
+		}
+		$first = static function ( string $name ) use ( $models ): int {
+			return MakeStore::near( $models, $name )['peers'][0];
+		};
+		$this->assertSame(
+			[ 3223, 1530, 1535, 1539, 2740, 1521, 1521 ],
+			array_map( $first, [ 'Mặt Dây Giọt Nước Ngọc Trai Biển 9 Li', 'Mặt Dây 5 Cánh Hoa Ruby 6 Li', 'Mặt Dây 3 Cánh Hoa Topaz 4 Li', 'Dây Chuyền Ngọc Trai Biển 7 Li', 'Dây Chuyền Mắt Xoắn 2 Li', 'Nhẫn Ngọc Trai 8 Li', 'Nhẫn Garnet 7 Li' ] )
+		);
+		foreach ( MakePlan::LINES as $type => $groups ) {
+			$this->assertArrayHasKey( $type, MakePlan::TYPES );
+			$this->assertSame( [], array_diff( array_keys( $groups ), array_keys( MakePlan::GROUPS ) ) );
+		}
+	}
+
+	public function test_the_table_fits_pearls_and_plain_silver(): void {
+		$this->assertSame( [ [ 'Ngọc chủ', 'Ngọc trai biển' ], [ 'Chất liệu', '' ], [ 'Kiểu dáng', '' ], [ 'Nguồn gốc', 'Nuôi cấy nước mặn' ] ], MakePlan::rows( MakePlan::PENDANT, 'PRL', 'Mặt Dây Hoa Ngọc Trai Biển 8 Li', [], [] ) );
+		$this->assertSame( [ 'Nguồn gốc', '' ], MakePlan::rows( MakePlan::EARRING, 'PRL', 'Bông Tai Ngọc Trai 7 Li', [], [] )[3], 'Tên không ghi ngọc trai biển thì để trống.' );
+		$this->assertSame( [ [ 'Kiểu dáng', '' ], [ 'Cỡ nhẫn', '' ], [ 'Chất liệu', '' ], [ 'Kiểu đai', 'Mặt ngoài phẳng' ] ], MakePlan::rows( MakePlan::RING, MakePlan::PLAIN, 'Nhẫn Trơn Bạc S925', [], [], '', [ 'band' => 'phang' ] ) );
+		$this->assertSame( 'Kiểu dây', MakePlan::rows( MakePlan::CHAIN, MakePlan::PLAIN, 'Dây Chuyền Mắc Xích', [], [] )[0][0] );
 	}
 
 	public function test_the_table_leaves_unknown_things_empty(): void {
 		$rows = MakePlan::rows( MakePlan::RING, 'CIT', 'Nhẫn Citrine Thiên Nhiên 7 Li', [ [ 'name' => 'Chất liệu', 'values' => [ 'Bạc S925 xi bạch kim' ] ] ], [ 'Size 8', 'Size 12', 'Size 17' ] );
 		$this->assertSame( [ [ 'Đá chủ', 'Citrine thiên nhiên' ], [ 'Cỡ nhẫn', 'Size 8 đến 17' ], [ 'Chất liệu', 'Bạc S925 xi bạch kim' ], [ 'Giác cắt', '' ] ], $rows );
-		$this->assertSame( [ 3, 5, 7 ], [ MakePlan::ruled( MakePlan::RING, 'CIT' ), MakePlan::ruled( MakePlan::BRACELET, 'PRL' ), MakePlan::ruled( MakePlan::CHAIN, MakePlan::PLAIN ) ] );
+		$this->assertSame( [ 3, 5, 7, 3 ], [ MakePlan::ruled( MakePlan::RING, 'CIT' ), MakePlan::ruled( MakePlan::BRACELET, 'PRL' ), MakePlan::ruled( MakePlan::CHAIN, MakePlan::PLAIN ), MakePlan::ruled( MakePlan::RING, MakePlan::PLAIN ) ] );
 	}
 
 	public function test_what_the_ai_is_told(): void {

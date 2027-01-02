@@ -33,6 +33,14 @@ final class MakeAuto {
 
 	public function register(): void {
 		add_action( 'woocommerce_rest_insert_product_object', [ $this, 'saved' ], 20 );
+		add_action(
+			'before_delete_post',
+			static function ( $id ): void {
+				if ( MakeStore::of( (int) $id ) ) {
+					MakeStore::drop( (int) $id ); // Xóa hẳn sản phẩm thì ảnh đang chờ cũng đi theo.
+				}
+			}
+		);
 	}
 
 	/**
@@ -56,7 +64,7 @@ final class MakeAuto {
 		$models  = MakeStore::models();
 		$near    = MakeStore::near( $models, $name );
 		$like    = (int) ( $near['twins'][0] ?? $near['peers'][0] ?? 0 );
-		if ( ! $like || MakePlan::OTHER === $code || ! MakeStore::donor( $models, $type, $code ) || ! MakeStore::trusts( $model, $quality ) || ! PhotoReader::ready( $ai ) || '' !== MakeActions::problem( $this->plugin ) ) {
+		if ( ! $like || MakePlan::OTHER === $code || ! MakeStore::shared( $models, $type, $code, $name ) || ! MakeStore::trusts( $model, $quality ) || ! PhotoReader::ready( $ai ) || '' !== MakeActions::problem( $this->plugin ) ) {
 			return; // Còn thiếu gì thì trang AI dựng bộ ảnh nói rõ, người dùng tự bắt đầu.
 		}
 		$saved = Build::saved( $id, $type, $code );
