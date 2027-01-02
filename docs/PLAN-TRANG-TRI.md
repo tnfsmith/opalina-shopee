@@ -1148,7 +1148,7 @@ Tấm 03 vẫn là ảnh Flare chủ shop đã nhận. Chưa cho phép model nà
 | Món | Khai báo | Khi nhìn, so với ảnh chụp phóng lớn |
 |---|---|---|
 | Bông tai #1544 | Lá dẹp, 4, chéo, ổ chụm một gốc, tròn, cánh bướm, bạc trắng | Năm tấm đều ra dải bạc dẹp uốn lên mép đá, hông đá hở. Tấm 03 (góc không có ảnh chụp) lúc đầu đầu chấu rộng 20 % viên đá, hàng thật khoảng 15 %; nói một câu thì AI sửa đúng |
-| Nhẫn #1521 | Lá dẹp, 6, cách đều, ổ cao, tròn, đá nhỏ đính sát, bạc trắng | Năm tấm đều đủ sáu chấu lá dẹp, gốc rộng, đầu nhỏ, đĩa bạc và vòng đá nhỏ quanh cổ đúng hàng thật. Tấm 05 thiếu một viên đá nhỏ trên vai phải (5, hàng thật 6), đã nhờ AI sửa, chưa chắc đủ: chủ shop đếm lại khi xem |
+| Nhẫn #1521 | Lá dẹp, 6, cách đều, ổ cao, tròn, đá nhỏ đính sát, bạc trắng | Năm tấm đều đủ sáu chấu lá dẹp, gốc rộng, đầu nhỏ, đĩa bạc và vòng đá nhỏ quanh cổ đúng hàng thật. Tấm 05 thiếu một viên đá nhỏ trên vai phải (5, hàng thật 6), nhờ AI sửa hai lần vẫn 5. AI chưa đếm đúng đá nhỏ, nên khi duyệt phải đọc lời ghi dưới từng tấm |
 | Mặt dây #1530 | Chưa khai | Hai ảnh chụp không thấy rõ chấu dẹp hay tròn. Chờ chủ shop nhìn hàng thật rồi khai |
 
 **0.54.1**, ba chỗ thấy khi vẽ:
