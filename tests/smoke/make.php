@@ -50,6 +50,9 @@ final class Opl_Smoke_Painter {
 		if ( false !== strpos( $body, 'Trong ảnh có một số' ) ) {
 			return '';
 		}
+		if ( false !== strpos( $body, '\"loai\"' ) ) {
+			return '{"anh":[{"so":1,"loai":"item","da":null,"khung":null},{"so":2,"loai":"item","da":null,"khung":null},{"so":3,"loai":"worn","da":null,"khung":null}]}';
+		}
 		if ( false !== strpos( $body, '\"facts\"' ) ) {
 			return '{"facts":["Exactly four prongs on each stone."],"said":["Bốn chấu mỗi viên."],"parts":' . wp_json_encode( $this->parts ) . ',"detail":{"n":2,"box":[30,30,60,60]},"photos":[{"n":1,"box":[10,10,90,90]},{"n":2,"box":[20,20,80,80]}],"pictures":{"1":{"n":1},"3":null,"5":{"n":2},"6":{"n":1},"7":{"n":2,"box":[20,20,50,80]}}}';
 		}
@@ -330,12 +333,10 @@ opl_smoke_is( [ null, 0, [] ], [ MakeStore::of( $new ), MakeStore::next(), glob(
 
 /* Bot Telegram lưu nháp: plugin tự đọc ảnh, rồi chờ người kiểm cấu tạo. */
 
-PhotoRole::set( $shots[0], PhotoRole::ITEM );
-PhotoRole::set( $shots[1], PhotoRole::ITEM );
 $count = count( $painter->asked );
 $bot   = static function ( string $name, array $more = [] ) use ( $shots, &$made ): int {
 	$request = new WP_REST_Request( 'POST', '/wc/v3/products' );
-	$request->set_body_params( $more + [ 'name' => $name, 'type' => 'simple', 'status' => 'draft', 'images' => [ [ 'id' => $shots[0] ], [ 'id' => $shots[1] ] ], 'meta_data' => [ [ 'key' => MakeAuto::BOT, 'value' => 'D1' ] ] ] );
+	$request->set_body_params( $more + [ 'name' => $name, 'type' => 'simple', 'status' => 'draft', 'images' => [ [ 'id' => $shots[0] ], [ 'id' => $shots[1] ], [ 'id' => $shots[2] ] ], 'meta_data' => [ [ 'key' => MakeAuto::BOT, 'value' => 'D1' ] ] ] );
 	$id     = (int) ( rest_do_request( $request )->get_data()['id'] ?? 0 );
 	$made[] = $id;
 	return $id;
@@ -344,7 +345,8 @@ opl_smoke_is( null, MakeStore::of( $bot( 'Bông Tai Nụ Peridot 4 Li', [ 'meta_
 $raw = $bot( 'Bông Tai Nụ Peridot 4 Li' );
 opl_smoke_is( [ MakeStore::DRAW, 'PER', false ], [ MakeStore::of( $raw )['state'] ?? '', MakeStore::of( $raw )['code'] ?? '', MakeStore::of( $raw )['same'] ?? null ], 'Bot lưu nháp thì plugin tự nhận' );
 opl_smoke_paint();
-opl_smoke_is( [ MakeStore::ASK, $count ], [ MakeStore::of( $raw )['state'], count( $painter->asked ) ], 'Chỉ đọc ảnh, chưa vẽ' );
+$job = MakeStore::of( $raw );
+opl_smoke_is( [ MakeStore::ASK, $count, [ $shots[0], $shots[1] ] ], [ $job['state'], count( $painter->asked ), $job['photos'] ], 'Chỉ đọc ảnh, chưa vẽ, không lấy ảnh có người đeo ' . $job['why'] );
 $html = opl_smoke_page( $page, $main + [ 'item' => (string) $raw ] );
 opl_smoke_has( 'chỉ khác loại đá', $html, 'Có món cùng dáng thì cho chọn chỉ đổi màu đá' );
 opl_smoke_has( 'Kiểm cấu tạo', opl_smoke_page( $page, $main ), 'Danh sách có nút Kiểm cấu tạo' );
