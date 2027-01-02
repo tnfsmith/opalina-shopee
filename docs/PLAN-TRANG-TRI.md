@@ -253,6 +253,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T94 | Bản 0.53.1: chỉ tự sửa lỗi cấu tạo, món chiếm đủ khung, tấm 07 một chiếc; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-02 | Đã phát hành, PR #112, website đã chạy | Mục 29 |
 | T95 | Bản 0.53.2: tấm 04 không xén mép bạc, bông tai giữ hướng từng chiếc. Tệp như T92, thêm `assets/make.js` | Claude Code, 2027-01-02 | Đã phát hành, PR #113, website đã chạy. Năm tấm #1544 chờ chủ shop xem | Mục 29 |
 | T96 | Vẽ thử nhẫn #1521, mặt dây #1530; bản 0.53.3: đo độ đậm của đá, nhạt thì tự tô lại. Tệp như T92, thêm `docs/trang-tri/chuan-9-anh.json`, `docs/trang-tri/kiem-bo.py` | Claude Code, 2027-01-02 | Đã phát hành. Chờ chủ shop xem ba món | Mục 29 |
+| T97 | Bản 0.54.0: khai báo cấu tạo từng bộ phận trước khi AI vẽ, bot lưu nháp thì tự đọc ảnh. Tệp: `src/Catalog/Decor/Build.php`, `MakeAuto.php`, `MakePlan.php`, `MakeStore.php`, `src/Ai/PieceReader.php`, `SetMaker.php`, `src/Admin/MakeActions.php`, `src/Admin/Pages/DecorMake.php`, `tests/` | Claude Code, 2027-01-02 | Xong mã, kiểm thử trên máy đạt. Chưa vẽ thử bằng bản này |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -343,6 +344,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | 2027-01-01 | Đồng ý gộp PR #107, phát hành 0.50.1, cập nhật website và vẽ thử #1544 | Chủ shop |
 | 2027-01-01 | Làm lại trang Cấu hình AI trước khi vẽ tiếp: model ảnh phải là `cx/gpt-image-2.6-sunburst`, chọn được chất lượng, test riêng hoặc theo nhóm. Đồng ý gộp, phát hành, cập nhật website. Nhận cỡ chấu tấm 03 của bộ vẽ thử #1544, cho vẽ lại 01, 05, 06, 07 | Chủ shop |
 | 2027-01-01 | Đồng ý phát hành 0.51.1, vẽ lại tấm 03 của #1544, thử mức `original` của 9Router. Từ nay Claude Code được tự gộp PR và phát hành plugin. Làm tới khi ảnh đẹp, chi tiết, chính xác, có luật rõ để không phải chỉnh lại | Chủ shop |
+| 2027-01-02 | Ảnh AI phải đúng kiểu chấu của món thật: chấu lá dẹp không được vẽ thành thanh tròn hay chấm tròn. Khai báo cấu tạo chi tiết từng loại món trước khi vẽ, không để AI đoán. Hoàn chỉnh luồng ảnh thô từ Telegram tới Facebook, website, Shopee | Chủ shop |
 
 ## 10. Câu hỏi còn mở
 
@@ -1129,9 +1131,25 @@ Tấm 03 vẫn là ảnh Flare chủ shop đã nhận. Chưa cho phép model nà
 - Mặt dây chỉ có hai ảnh chụp, đều gần chính diện. Tấm 05, 06 là AI đoán phần dày và mặt bên, phải so với hàng thật.
 - **Đá nhạt mà máy không báo:** tấm 03 nhẫn đúng sắc (37°), đúng độ sáng, nhưng độ đậm chỉ 0,76 trong khi tấm 03 của các bộ Citrine đã duyệt từ 0,89. 0.53.3 đo thêm độ đậm, mức ít nhất 0,80; riêng tấm 07 nhìn gần được thấp hơn 0,1, vì bộ T75 đo được 0,77. Nhạt thì AI tô lại viên đá theo ảnh màu chuẩn. Sửa thử: lên 0,97, chấu và bạc giữ nguyên.
 
+**0.54.0, khai báo cấu tạo trước khi vẽ** (chủ shop yêu cầu ngày 2027-01-02). Chủ shop chỉ ra chấu thật là lá dẹp mà ảnh vẽ thành chấm tròn. Xem lại thì lỗi do plugin: lời dặn bắt mọi món vẽ đầu chấu thành "chấm bạc tròn, bằng nửa bề rộng", không chỗ nào hỏi kiểu chấu, và tấm khuôn của món khác làm AI bắt chước thêm.
+
+| Việc | Cách làm | Mã nguồn |
+|---|---|---|
+| Danh sách bộ phận, kiểu, lời tả tiếng Anh | Một bảng duy nhất, khóa => tên Việt, lời cho AI. Thêm kiểu mới thì thêm một dòng | `Catalog/Decor/Build.php` |
+| AI điền sẵn | Trả khóa của từng bộ phận, không chắc thì `null`, kèm khung chỗ chấu rõ nhất | `PieceReader::study()`, `learnt()` |
+| Dừng chờ người | Trạng thái `ask`. Thiếu ô nào thì không vẽ được. Sửa khác điều AI đọc thì đọc lại ảnh theo khai báo | `MakeStore::built()`, `MakeActions::build()` |
+| Nhắc ở mọi lời dặn | Vẽ, sửa một chỗ, so ảnh đều kèm khai báo, ghi rõ là đúng hơn ảnh chụp | `MakePlan::declared()` |
+| Ảnh cắt sát chấu | Gửi sau các ảnh chụp khi vẽ, sửa, so | `SetMaker::photos()` |
+| Sai kiểu chấu là lỗi phải sửa | Loại lỗi `prong` | `PieceReader::GRAVE` |
+| Bot lưu nháp | Tự bắt đầu, chỉ đọc ảnh, mỗi sản phẩm một lần | `Catalog/Decor/MakeAuto.php` |
+
+Cách viết lời dặn lấy từ hướng dẫn sửa ảnh của OpenAI (đánh số ảnh, nói vai từng ảnh, tách phần đổi và phần giữ, mỗi lượt sửa một việc, nhắc lại điều không được đổi) và tên gọi trong nghề của GIA: bead, claw, flat, V, bezel, basket, peg head.
+
+**Canva.** Kết nối Canva Pro chỉ tách nền, dùng cho các mẫu trang trí cũ và ảnh bìa gian hàng. Bộ 9 Ảnh không dùng. Từ 2026-11-27 Canva có lệnh sửa ảnh theo ảnh mẫu cho ứng dụng nối ngoài, 3 credit mỗi ảnh, cùng quyền đang có; còn là bản thử nghiệm. Chưa nối vào plugin: phải vẽ thử món đã duyệt trước như mọi model khác.
+
 **Giới hạn đã biết**
 
-- Máy đo không đếm được chấu và đá tấm, AI thì đếm được nhưng có lúc nhầm. Phải đếm trên hàng thật, điền vào ô **Đếm trên hàng thật**, rồi tự xem lại.
+- Máy đo không đếm được chấu và đá tấm, AI thì đếm được nhưng có lúc nhầm. Phải kiểm bảng cấu tạo với hàng thật, rồi tự xem lại từng tấm.
 - Tấm 02 cần ảnh người thật đang đeo đúng món. AI không vẽ người.
 - Ngọc trai và đá không màu không tự đo được mép viên. AI ước lượng, người duyệt kéo thước cho khớp.
 - Ảnh từng phân loại và bảng size vẫn tải lên riêng.

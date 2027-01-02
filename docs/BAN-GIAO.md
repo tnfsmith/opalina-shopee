@@ -20,7 +20,7 @@ Dành cho Claude (hoặc người) nhận việc mà không thấy cuộc trao �
 | Đồng bộ tồn liên tục | Đang **tắt**. Tồn đã san bằng một lần ngày 2026-12-27 |
 | Bot Telegram, content.opalina.vn | Ở repo riêng, có tài liệu bàn giao riêng. Bài Facebook dùng Bộ 9 Ảnh từ 17:20 ngày 2027-01-01 |
 
-0.51.1, 0.52.0, 0.53.0 đã phát hành ngày 2027-01-01, 0.53.1, 0.53.2, 0.53.3 phát hành ngày 2027-01-02. Mọi việc còn lại nằm ở mục 2.
+0.51.1, 0.52.0, 0.53.0 đã phát hành ngày 2027-01-01, 0.53.1, 0.53.2, 0.53.3, 0.54.0 phát hành ngày 2027-01-02. Mọi việc còn lại nằm ở mục 2.
 
 ## 2. Việc còn lại
 
@@ -136,6 +136,8 @@ Luật đầy đủ ở [`AGENTS.md`](../AGENTS.md) mục 3. Tóm tắt:
 - **PHP 7.4 xếp thứ tự khác PHP 8** khi hai mục bằng nhau: ghi rõ cách xếp.
 - **Trang quản trị mới phải bấm thử trên trình duyệt thật,** không chỉ xem trang tĩnh từ CI.
 - **Lỗi AI hay gặp khi vẽ món hàng:** thừa hoặc thiếu chấu, bạc che mép đá, vẽ vạch khắc giả, hai tấm gần trùng góc, màu đá theo ảnh chụp bị ám vàng. Đếm chấu và so màu chuẩn từng tấm.
+- **Cập nhật plugin trên website thì mở trang cập nhật thật**, đừng gọi ngầm bằng mã. Ngày 2027-01-02 gọi ngầm làm plugin bị tắt hai phút. Xong thì xem ngay plugin còn bật không.
+- **Chấu dẹp nhìn thẳng giống chấm tròn.** AI và người đều dễ nhầm. Xem ảnh chụp nghiêng trước khi chọn kiểu chấu.
 - **Không vẽ lại chữ khắc, không sửa nội dung giấy kiểm định.**
 
 ## 8. Chuyển sang tài khoản Claude khác

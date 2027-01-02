@@ -22,11 +22,13 @@ final class MakeStore {
 	/** Model đã vẽ thử đạt: "tên chất lượng" => ngày, người duyệt, món đã thử. */
 	const MODELS = 'opl_shopee_make_models';
 
+	const ASK   = 'ask';
 	const DRAW  = 'draw';
 	const LOOK  = 'look';
 	const STUCK = 'stuck';
 
 	const STATES = [
+		self::ASK   => 'Chờ kiểm cấu tạo',
 		self::DRAW  => 'AI đang vẽ',
 		self::LOOK  => 'Chờ xem và duyệt',
 		self::STUCK => 'Đang dừng',
@@ -65,6 +67,12 @@ final class MakeStore {
 		return 0;
 	}
 
+	/** Jobs that wait for the owner: to check the construction, or to look at the pictures. */
+	public static function waiting(): int {
+		$jobs = array_column( self::all(), 'state' );
+		return count( array_intersect( $jobs, [ self::ASK, self::LOOK ] ) );
+	}
+
 	/**
 	 * Complete sets of products of the website: what a new set can be made after.
 	 *
@@ -86,6 +94,33 @@ final class MakeStore {
 					'form' => MakePlan::form( $name ),
 					'size' => MakePlan::size( $name ),
 				];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Approved sets that are closest to a product: the same form and size with another stone first, then the same kind.
+	 *
+	 * @param array<int,array{name:string,type:string,code:string,form:string,size:string}> $models models().
+	 * @return array{twins:int[],peers:int[]}
+	 */
+	public static function near( array $models, string $name ): array {
+		$type = MakePlan::type( $name );
+		$code = MakePlan::stone( $name );
+		$form = MakePlan::form( $name );
+		$size = MakePlan::size( $name );
+		$out  = [
+			'twins' => [],
+			'peers' => [],
+		];
+		foreach ( $models as $id => $model ) {
+			if ( $model['type'] !== $type ) {
+				continue;
+			}
+			$out['peers'][] = $id;
+			if ( MakePlan::PLAIN !== $code && $model['code'] !== $code && $model['form'] === $form && $model['size'] === $size ) {
+				$out['twins'][] = $id;
 			}
 		}
 		return $out;
@@ -157,12 +192,58 @@ final class MakeStore {
 	/** The set is finished or given up. */
 	public static function drop( int $product ): void {
 		$job = self::of( $product );
+		delete_post_meta( $product, self::META );
+		self::clear( $job ?? [] );
+	}
+
+	/**
+	 * Throw the drawn pictures of a job away.
+	 *
+	 * @param array<string,mixed> $job of().
+	 */
+	public static function clear( array $job ): void {
 		foreach ( [ 'made', 'best', 'test' ] as $part ) {
 			foreach ( $job[ $part ] ?? [] as $made ) {
 				self::remove( (string) ( $made['file'] ?? '' ) );
 			}
 		}
-		delete_post_meta( $product, self::META );
+	}
+
+	/**
+	 * The owner says how the piece is built. What the AI read and drew under another idea of it is done again.
+	 *
+	 * @param array<string,mixed>      $job   of().
+	 * @param array<string,int|string> $parts Build::clean(), nothing missing.
+	 * @param string                   $note  The owner's own words.
+	 * @param bool                     $same  The piece is the model with another stone: only the stone is changed.
+	 * @return array<string,mixed>
+	 */
+	public static function built( array $job, array $parts, string $note, bool $same ): array {
+		$read = $job['piece']['parts'] ?? null;
+		if ( is_array( $read ) ) {
+			ksort( $read );
+		}
+		$told = $parts;
+		ksort( $told );
+		if ( ! $same && ( $read !== $told || $note !== $job['build'] || $job['made'] ) ) {
+			unset( $job['piece'] ); // Đọc lại ảnh chụp theo khai báo, kẻo lời tả của AI nói ngược.
+		}
+		return [
+			'state' => self::DRAW,
+			'sure'  => true,
+			'parts' => $parts,
+			'build' => $note,
+			'same'  => $same,
+			'made'  => [],
+			'tries' => [],
+			'again' => [],
+			'asked' => [],
+			'best'  => [],
+			'test'  => [],
+			'notes' => null,
+			'busy'  => 0,
+			'why'   => '',
+		] + $job;
 	}
 
 	/* ---------- Tệp ---------- */

@@ -2,6 +2,26 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.54.0] – beta
+
+Khai báo cấu tạo từng bộ phận trước khi AI vẽ: kiểu chấu, ổ đá, chốt, móc đúng hàng thật.
+
+### Added
+
+- **Bảng khai báo cấu tạo theo từng loại món:** kiểu chấu (lá dẹp, thanh tròn, hạt tròn, vuốt nhọn, chấu đôi, chữ V, viền kín, ôm hai bên, ngọc cắm đinh), số chấu, chỗ đặt, ổ đá, dáng đá, đá nhỏ, đai nhẫn, chốt bông tai, móc treo, mắt dây, khóa, màu bạc.
+- **AI đọc ảnh chụp rồi điền sẵn, người quản trị kiểm từng dòng với hàng thật.** Chưa đủ ô hoặc chưa xác nhận thì AI chưa vẽ. Chỗ AI đọc không chắc thì để trống, có đánh dấu.
+- AI được gửi thêm một ảnh cắt sát chấu để thấy đúng hình chấu.
+- Tấm vẽ sai kiểu chấu bị coi là lỗi phải sửa, như sai số chấu.
+- **Bot Telegram lưu nháp thì plugin tự đọc ảnh** và chờ kiểm cấu tạo. Số trên menu Ghép 2 sàn đếm cả món đang chờ.
+- Khai báo được lưu theo sản phẩm. Món cùng dáng được điền sẵn theo món đã khai báo.
+
+### Changed
+
+- Bỏ lời dặn cũ bắt mọi món vẽ đầu chấu thành chấm tròn nhỏ bằng nửa thật. Chấu giữ đúng kiểu, chỉ được mảnh hơn nhiều nhất một phần tư (lá dẹp) hoặc một phần ba (kiểu khác).
+- AI không được lấy chấu và ổ đá của tấm khuôn, vì khuôn là món khác.
+- Lời dặn về đá và bóng rõ hơn: mặt sáng cạnh mặt tối, bóng đậm nhất ở chỗ chạm nền.
+- Trang Nối với Canva Pro ghi rõ khi nào cần Canva. Bộ 9 Ảnh không cần.
+
 ## [0.53.3] – beta
 
 AI dựng bộ ảnh tự sửa viên đá nhạt màu.

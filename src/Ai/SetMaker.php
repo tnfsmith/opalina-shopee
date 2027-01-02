@@ -1,7 +1,7 @@
 <?php
 /**
  * Draws the set of nine of new products in the background, one step a run: sort the photos, learn from them how the piece is
- * built, retouch a photo or draw a side nobody photographed, measure it, hold it against the photos, and draw it again when
+ * built, let the owner check that, retouch a photo or draw a side nobody photographed, measure it, hold it against the photos, and draw it again when
  * it is not right. Then it waits for the owner. It writes nothing to the website, to Shopee or into the approved sets, and
  * sends nothing but product photos without people.
  *
@@ -223,6 +223,7 @@ final class SetMaker {
 			static function ( array $now ) use ( $piece ): array {
 				return [
 					'piece' => $piece,
+					'state' => empty( $now['sure'] ) ? MakeStore::ASK : $now['state'],
 					'busy'  => 0,
 					'why'   => '',
 				] + $now;
@@ -232,19 +233,24 @@ final class SetMaker {
 	}
 
 	/**
-	 * Photos for one picture, cut close to the piece, the one to retouch first.
+	 * Photos for one picture, cut close to the piece, the one to retouch first, the enlarged prongs last.
 	 *
 	 * @param array<string,mixed> $job MakeStore::of().
 	 * @return string[] JPGs.
 	 * @throws SyncException When one cannot be read.
 	 */
 	private static function photos( array $job, int $slot, int $side, int $most = MakePlan::SENT ): array {
-		$base = $job['piece']['base'][ $slot ] ?? null;
-		$out  = $base ? [ CutStore::sheet( $base[0], $side, $base[1], 7 === $slot && MakePlan::EARRING === $job['type'] ) ] : [];
+		$base   = $job['piece']['base'][ $slot ] ?? null;
+		$detail = $job['piece']['detail'] ?? null;
+		$most  -= $detail ? 1 : 0;
+		$out    = $base ? [ CutStore::sheet( $base[0], $side, $base[1], 7 === $slot && MakePlan::EARRING === $job['type'] ) ] : [];
 		foreach ( $job['photos'] as $photo ) {
 			if ( count( $out ) < $most && ( ! $base || $photo !== $base[0] ) ) {
 				$out[] = CutStore::sheet( $photo, $side, $job['piece']['box'][ $photo ] ?? null );
 			}
+		}
+		if ( $detail ) {
+			$out[] = CutStore::sheet( $detail[0], $side, $detail[1] );
 		}
 		return $out;
 	}
@@ -278,8 +284,10 @@ final class SetMaker {
 		$base   = $job['same'] ? null : ( $job['piece']['base'][ $slot ] ?? null );
 		$first  = $job['same'] || $base ? 0 : self::shown( $job, $slot );
 		$sheets = $job['same'] ? [] : self::photos( $job, $slot, self::PHOTO_SIDE, '' !== $fix ? 2 : MakePlan::SENT );
+		$detail = ! $job['same'] && ! empty( $job['piece']['detail'] );
 		$sent   = [
-			'photos' => count( $sheets ),
+			'photos' => count( $sheets ) - ( $detail ? 1 : 0 ),
+			'detail' => $detail,
 			'base'   => null !== $base,
 			'made'   => $first > 0,
 			'frame'  => true,
@@ -288,7 +296,7 @@ final class SetMaker {
 		$pale   = '' !== $fix && '' !== $colour && ! empty( $old['pale'] );
 		$asked  = [ 'facts' => $job['piece']['facts'] ?? [] ] + $job;
 		if ( '' !== $fix ) {
-			$words = MakePlan::correction( $asked, count( $sheets ), $fix, $pale );
+			$words = MakePlan::correction( $asked, $sent['photos'], $fix, $pale, $detail );
 			array_unshift( $sheets, MakePhoto::frame( MakeStore::get( (string) $old['file'] ), $slot ) );
 			if ( $pale ) {
 				$sheets[] = $colour;
@@ -379,11 +387,13 @@ final class SetMaker {
 	 */
 	private function judge( int $id, array $job, int $slot ): void {
 		$made     = $job['test'][ $slot ];
-		$sheets   = self::photos( $job, $slot, PieceReader::SIDE, 2 );
+		$detail   = ! empty( $job['piece']['detail'] );
+		$sheets   = self::photos( $job, $slot, PieceReader::SIDE, $detail ? 3 : 2 );
 		$sheets[] = MakePhoto::frame( MakeStore::get( (string) $made['file'] ), $slot );
 		$asked    = [
-			'facts' => $job['piece']['facts'],
-			'slot'  => $slot,
+			'facts'  => $job['piece']['facts'],
+			'slot'   => $slot,
+			'detail' => $detail,
 		] + $job;
 		$faults   = ( new PieceReader( $this->ai->client( 'medium' ) ) )->judge( $sheets, $asked, (int) $made['base'] > 0 );
 		if ( ! empty( $made['pale'] ) ) { // Máy đo chắc hơn mắt AI.
