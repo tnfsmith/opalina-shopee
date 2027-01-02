@@ -162,8 +162,15 @@ final class Build {
 
 	/** Chấu được làm gọn tới đâu: dải dẹp mà gọt nhiều thì thành chấm tròn. */
 	const SLIM = [
-		'la' => 'Keep this flat leaf shape on every prong in every picture, also where it is small. Clean its edges and make it at most a quarter slimmer than in the photographs; never round it off into a dot.',
-		''   => 'Keep this kind of prong on every stone in every picture. Clean it and make it at most a third slimmer than in the photographs, neat and close to the stone.',
+		'la' => 'Keep this flat leaf shape on every prong in every picture, also where it is small. Clean its edges and make it at most a quarter slimmer than in the photographs, never wider; never round it off into a dot.',
+		''   => 'Keep this kind of prong on every stone in every picture. Clean it and make it at most a third slimmer than in the photographs, never thicker, neat and close to the stone.',
+	];
+
+	/** Chữ ở ô Ghi thêm chỉ rõ một kiểu chấu => những kiểu chọn được cùng với nó. */
+	const WORDS = [
+		'chấu tròn|chấu thanh tròn|thanh tròn|hạt tròn|chấu hạt|chấu bi' => [ 'tron', 'hat', 'doi' ],
+		'lá dẹp|lá dẹt|chấu dẹp|chấu dẹt|chấu lá' => [ 'la', 'doi' ],
+		'vuốt nhọn|chấu nhọn'                     => [ 'nhon', 'doi' ],
 	];
 
 	/**
@@ -221,6 +228,31 @@ final class Build {
 		}
 		if ( ! $out && in_array( self::OTHER, $parts, true ) && mb_strlen( trim( $note ) ) < 5 ) {
 			$out[] = 'ô Ghi thêm (đã chọn "Khác")';
+		}
+		return $out;
+	}
+
+	/**
+	 * Where the owner's own words say the opposite of what was chosen. The AI would have to guess which is right: #1544 still
+	 * said "4 chấu tròn nhỏ" when flat leaves were chosen (2027-01-02).
+	 *
+	 * @param array<string,int|string> $parts clean().
+	 * @param string                   $note  The owner's own words.
+	 * @return string[] Sentences for the owner.
+	 */
+	public static function against( array $parts, string $note ): array {
+		// Bỏ phần đứng sau chữ "không" và những câu nói về đá nhỏ: chấu hạt giữ đá nhỏ trên vai không ngược với chấu đá chủ.
+		$said  = preg_split( '/[.,;\r\n]+/u', (string) preg_replace( '/(?<!\p{L})không(?!\p{L})[^.,;\r\n]*/u', '', mb_strtolower( $note ) ) );
+		$note  = implode( '. ', preg_grep( '/đá nhỏ|đá tấm|đá phụ|đá trắng|vai nhẫn|đai nhẫn|halo/u', $said ? $said : [], PREG_GREP_INVERT ) );
+		$prong = (string) ( $parts['prong'] ?? '' );
+		$out   = [];
+		foreach ( '' === $prong || self::OTHER === $prong ? [] : self::WORDS as $words => $kinds ) {
+			if ( ! in_array( $prong, $kinds, true ) && preg_match( '/(?:' . $words . ')(?!\p{L})/u', $note, $found ) ) {
+				$out[] = 'ghi "' . $found[0] . '" mà Kiểu chấu chọn "' . self::kind( $parts, 'prong' ) . '"';
+			}
+		}
+		if ( isset( $parts['count'] ) && preg_match( '/(?<!\d)(\d{1,2})\s*chấu/u', $note, $found ) && (int) $found[1] !== (int) $parts['count'] ) {
+			$out[] = 'ghi "' . $found[0] . '" mà Số chấu chọn ' . $parts['count'];
 		}
 		return $out;
 	}

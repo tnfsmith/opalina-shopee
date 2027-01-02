@@ -174,7 +174,7 @@ final class MakeActions extends FormHandler {
 			'stone'   => mb_substr( $stone, 0, 150 ),
 			'build'   => $note,
 			'parts'   => $saved['parts'],
-			'sure'    => ! Build::missing( $saved['parts'], Build::fields( $type, $code ), $note ), // Đã khai báo lần trước thì không hỏi lại.
+			'sure'    => ! Build::missing( $saved['parts'], Build::fields( $type, $code ), $note ) && ! Build::against( $saved['parts'], $note ), // Đã khai báo lần trước thì không hỏi lại.
 			'photos'  => array_slice( $photos, 0, MakePlan::PHOTOS ),
 			'all'     => $row['photos'],
 			'model'   => $model,
@@ -200,6 +200,10 @@ final class MakeActions extends FormHandler {
 		$lacks  = $same ? [] : Build::missing( $parts, $fields, $note );
 		if ( $lacks ) {
 			$this->back_to( 'error', 'AI chưa vẽ. Còn thiếu: ' . implode( '; ', $lacks ) . '.', self::url( $product ) );
+		}
+		$odd = $same ? [] : Build::against( $parts, $note );
+		if ( $odd ) {
+			$this->back_to( 'error', 'AI chưa vẽ. Ô Ghi thêm ' . implode( '; ', $odd ) . '. Sửa một trong hai cho khớp hàng thật.', self::url( $product ) );
 		}
 		$model   = $this->plugin->ai()->image_model();
 		$quality = $this->plugin->ai()->image_quality();

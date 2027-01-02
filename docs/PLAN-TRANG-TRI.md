@@ -253,7 +253,7 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T94 | Bản 0.53.1: chỉ tự sửa lỗi cấu tạo, món chiếm đủ khung, tấm 07 một chiếc; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-02 | Đã phát hành, PR #112, website đã chạy | Mục 29 |
 | T95 | Bản 0.53.2: tấm 04 không xén mép bạc, bông tai giữ hướng từng chiếc. Tệp như T92, thêm `assets/make.js` | Claude Code, 2027-01-02 | Đã phát hành, PR #113, website đã chạy. Năm tấm #1544 chờ chủ shop xem | Mục 29 |
 | T96 | Vẽ thử nhẫn #1521, mặt dây #1530; bản 0.53.3: đo độ đậm của đá, nhạt thì tự tô lại. Tệp như T92, thêm `docs/trang-tri/chuan-9-anh.json`, `docs/trang-tri/kiem-bo.py` | Claude Code, 2027-01-02 | Đã phát hành. Chờ chủ shop xem ba món | Mục 29 |
-| T97 | Bản 0.54.0: khai báo cấu tạo từng bộ phận trước khi AI vẽ, bot lưu nháp thì tự đọc ảnh. Tệp: `src/Catalog/Decor/Build.php`, `MakeAuto.php`, `MakePlan.php`, `MakeStore.php`, `src/Ai/PieceReader.php`, `SetMaker.php`, `src/Admin/MakeActions.php`, `src/Admin/Pages/DecorMake.php`, `tests/` | Claude Code, 2027-01-02 | Xong mã, kiểm thử trên máy đạt. Chưa vẽ thử bằng bản này |
+| T97 | Bản 0.54.0: khai báo cấu tạo từng bộ phận trước khi AI vẽ, bot lưu nháp thì tự đọc ảnh. Tệp: `src/Catalog/Decor/Build.php`, `MakeAuto.php`, `MakePlan.php`, `MakeStore.php`, `src/Ai/PieceReader.php`, `SetMaker.php`, `src/Admin/MakeActions.php`, `src/Admin/Pages/DecorMake.php`, `tests/` | Claude Code, 2027-01-02 | Đã phát hành, PR #116. Vẽ lại #1544, #1521: chấu đúng lá dẹp. 0.54.1 sửa ba chỗ thấy khi vẽ. Chờ chủ shop xem |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -1142,6 +1142,20 @@ Tấm 03 vẫn là ảnh Flare chủ shop đã nhận. Chưa cho phép model nà
 | Ảnh cắt sát chấu | Gửi sau các ảnh chụp khi vẽ, sửa, so | `SetMaker::photos()` |
 | Sai kiểu chấu là lỗi phải sửa | Loại lỗi `prong` | `PieceReader::GRAVE` |
 | Bot lưu nháp | Tự bắt đầu, chỉ đọc ảnh, mỗi sản phẩm một lần | `Catalog/Decor/MakeAuto.php` |
+
+**Vẽ lại bằng 0.54.0, cùng ngày** (ảnh đang bán không đổi). Bảng so trước và sau: `so-sanh-0-54-0.jpg` trong `ve-thu-ai-<mã>` của kho ảnh gốc.
+
+| Món | Khai báo | Khi nhìn, so với ảnh chụp phóng lớn |
+|---|---|---|
+| Bông tai #1544 | Lá dẹp, 4, chéo, ổ chụm một gốc, tròn, cánh bướm, bạc trắng | Năm tấm đều ra dải bạc dẹp uốn lên mép đá, hông đá hở. Tấm 03 (góc không có ảnh chụp) lúc đầu đầu chấu rộng 20 % viên đá, hàng thật khoảng 15 %; nói một câu thì AI sửa đúng |
+| Nhẫn #1521 | Lá dẹp, 6, cách đều, ổ cao, tròn, đá nhỏ đính sát, bạc trắng | Năm tấm đều đủ sáu chấu lá dẹp, gốc rộng, đầu nhỏ, đĩa bạc và vòng đá nhỏ quanh cổ đúng hàng thật. Tấm 05 thiếu một viên đá nhỏ trên vai phải (5, hàng thật 6), đã nhờ AI sửa, chưa chắc đủ: chủ shop đếm lại khi xem |
+| Mặt dây #1530 | Chưa khai | Hai ảnh chụp không thấy rõ chấu dẹp hay tròn. Chờ chủ shop nhìn hàng thật rồi khai |
+
+**0.54.1**, ba chỗ thấy khi vẽ:
+
+- Ô Ghi thêm của #1544 còn câu cũ "4 chấu tròn nhỏ" trong khi đã chọn Lá dẹp. AI mà nhận hai lời ngược nhau thì phải đoán, nên trang không cho vẽ và chỉ rõ chỗ ngược (`Build::against()`). Phần sau chữ "không" và câu nói về đá nhỏ không tính.
+- Dặn thêm: đầu chấu không lớn hơn ảnh chụp, tính theo bề ngang viên đá.
+- Món cao như nhẫn gần chạm logo ở ảnh bìa. `assets/make.js` đo mép món rồi hạ, thu vừa khoảng 430–1652 trên khung 2000.
 
 Cách viết lời dặn lấy từ hướng dẫn sửa ảnh của OpenAI (đánh số ảnh, nói vai từng ảnh, tách phần đổi và phần giữ, mỗi lượt sửa một việc, nhắc lại điều không được đổi) và tên gọi trong nghề của GIA: bead, claw, flat, V, bezel, basket, peg head.
 

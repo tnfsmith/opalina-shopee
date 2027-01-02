@@ -79,8 +79,9 @@ Plugin WordPress **Opalina Shopee Sync**: nối website opalina.vn (WooCommerce,
 | 0.53.2: tấm 04 không xén mép bạc, bông tai giữ đúng hướng từng chiếc | Đã gộp, [PR #113](https://github.com/tnfsmith/opalina-shopee/pull/113) | **Chủ shop cho tự phát hành ngày 2027-01-01.** Website đã chạy ngày 2027-01-02. Năm tấm #1544 đã xong, chờ chủ shop xem và bấm Đạt. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.53.3: đá nhạt hơn màu chuẩn thì AI tự tô lại; đã vẽ thử nhẫn #1521, mặt dây #1530 | `fix/0-53-3-do-dam-da` | **Chủ shop cho tự phát hành ngày 2027-01-01.** Ba món thử #1544, #1521, #1530 chờ chủ shop xem rồi bấm Đạt. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 | 0.54.0: khai báo cấu tạo từng bộ phận (kiểu chấu, ổ đá, chốt, móc) trước khi AI vẽ; bot lưu nháp thì plugin tự đọc ảnh | [PR #116](https://github.com/tnfsmith/opalina-shopee/pull/116) | **Chủ shop cho tự phát hành ngày 2027-01-01.** Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
+| 0.54.1: ghi thêm nói ngược với ô đã chọn thì chưa vẽ, chấu không lớn hơn ảnh chụp, ảnh bìa không chạm logo | [PR #117](https://github.com/tnfsmith/opalina-shopee/pull/117) | **Chủ shop cho tự phát hành ngày 2027-01-01.** #1544, #1521 đã vẽ lại với chấu lá dẹp, chờ chủ shop xem. Claude Code viết | [`docs/PLAN-TRANG-TRI.md`](docs/PLAN-TRANG-TRI.md) mục 29 |
 
-Bản mới nhất đã phát hành: 0.54.0.
+Bản mới nhất đã phát hành: 0.54.1.
 
 ## 3. Luật không được phá
 

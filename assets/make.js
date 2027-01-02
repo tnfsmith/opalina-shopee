@@ -19,6 +19,8 @@
 	var TITLE = 'italic 600 {}px Lora';
 	var BOLD  = '700 {}px Lora';
 	var PLAIN = '600 {}px Jakarta';
+	var HIGH  = 430;  // Khoảng đặt món trên bìa: dưới logo, trên tên. Các bìa đã duyệt đo được 400–540 và 1380–1700.
+	var LOW   = 1652;
 	var KEY   = 'opl-make-' + data.product + '-' + data.stamp;
 	var pics  = {};
 	var frame;
@@ -202,8 +204,44 @@
 		return best.two;
 	}
 
+	/** Mép trên, mép dưới và giữa món trên ảnh nền trắng, tính theo khung 2000. Bóng nhạt không tính. */
+	function extent( img ) {
+		var n     = 400;
+		var el    = document.createElement( 'canvas' );
+		el.width  = n;
+		el.height = n;
+		var pen   = el.getContext( '2d' );
+		pen.fillStyle = '#fff';
+		pen.fillRect( 0, 0, n, n );
+		pen.drawImage( img, 0, 0, n, n );
+		var q   = pen.getImageData( 0, 0, n, n ).data;
+		var out = { top: n, bottom: 0, left: n, right: 0 };
+		for ( var y = 0; y < n; y++ ) {
+			for ( var x = 0; x < n; x++ ) {
+				var i = 4 * ( y * n + x );
+				if ( Math.min( q[ i ], q[ i + 1 ], q[ i + 2 ] ) < 205 ) {
+					out.top    = Math.min( out.top, y );
+					out.bottom = Math.max( out.bottom, y + 1 );
+					out.left   = Math.min( out.left, x );
+					out.right  = Math.max( out.right, x + 1 );
+				}
+			}
+		}
+		return { top: out.top * W / n, bottom: out.bottom * W / n, middle: ( out.left + out.right ) / 2 * W / n };
+	}
+
+	/** Món cao quá thì chạm logo hoặc tên: hạ xuống, thu lại vừa khoảng trống như các bìa đã duyệt. */
 	function cover() {
-		c.drawImage( pics[1], 0, 0, W, W );
+		var at = extent( pics[1] );
+		var s  = 1;
+		var x  = 0;
+		var y  = 0;
+		if ( at.bottom > at.top && ( at.top < HIGH || at.bottom > LOW + 50 ) ) {
+			s = Math.min( 1, ( LOW - HIGH ) / ( at.bottom - at.top ) );
+			x = s < 1 ? W / 2 - at.middle * s : 0;
+			y = at.top < HIGH ? HIGH - at.top * s : LOW - at.bottom * s;
+		}
+		c.drawImage( pics[1], x, y, W * s, W * s );
 		logo( 'giua' );
 		rules( 255, 319 );
 		if ( ! word( 'name' ) ) {
