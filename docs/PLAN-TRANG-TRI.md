@@ -1127,7 +1127,7 @@ Tấm 03 vẫn là ảnh Flare chủ shop đã nhận. Chưa cho phép model nà
 
 - Ảnh 2160 đang có trên trang #1521 là một chiếc nhẫn khác: không có hàng đá quanh cổ ổ. Không gửi cho AI, chờ chủ shop quyết định có thay không.
 - Mặt dây chỉ có hai ảnh chụp, đều gần chính diện. Tấm 05, 06 là AI đoán phần dày và mặt bên, phải so với hàng thật.
-- **Đá nhạt mà máy không báo:** tấm 03 nhẫn đúng sắc (37°), đúng độ sáng, nhưng độ đậm chỉ 0,76 trong khi các bộ Citrine đã duyệt từ 0,89. 0.53.3 đo thêm độ đậm. Nhạt thì AI tô lại viên đá theo ảnh màu chuẩn. Sửa thử: lên 0,97, chấu và bạc giữ nguyên.
+- **Đá nhạt mà máy không báo:** tấm 03 nhẫn đúng sắc (37°), đúng độ sáng, nhưng độ đậm chỉ 0,76 trong khi tấm 03 của các bộ Citrine đã duyệt từ 0,89. 0.53.3 đo thêm độ đậm, mức ít nhất 0,80; riêng tấm 07 nhìn gần được thấp hơn 0,1, vì bộ T75 đo được 0,77. Nhạt thì AI tô lại viên đá theo ảnh màu chuẩn. Sửa thử: lên 0,97, chấu và bạc giữ nguyên.
 
 **Giới hạn đã biết**
 

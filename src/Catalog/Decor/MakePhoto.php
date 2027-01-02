@@ -40,6 +40,9 @@ final class MakePhoto {
 	/** Chỉ những điểm đậm từ mức này là mặt đá; bạc phản màu đá nhạt hơn. */
 	const DEEP = 0.35;
 
+	/** Tấm 07 nhìn gần có nhiều mảng sáng hơn: bộ T75 đã duyệt đo được 0,77, bốn tấm kia từ 0,83. */
+	const CLOSE = 0.1;
+
 	/** Chỗ món hàng được nằm trên khung 2.000 px: trái, trên, phải, dưới. Tấm bìa chừa logo và tên. */
 	const ROOM = [
 		1 => [ 120, 385, 1880, 1630 ],
@@ -119,7 +122,7 @@ final class MakePhoto {
 			if ( $colour['light'] < $stone['light'][0] - self::HUE_OK || $colour['light'] > $stone['light'][1] + self::HUE_OK ) {
 				$warn[] = 'Viên đá ' . ( $colour['light'] < $stone['light'][0] ? 'tối' : 'sáng' ) . ' hơn bộ ảnh chuẩn.';
 			}
-			$pale = $colour['deep'] < ( $stone['deep'] ?? 0.0 );
+			$pale = $colour['deep'] < ( $stone['deep'] ?? 0.0 ) - ( 7 === $slot ? self::CLOSE : 0.0 );
 		}
 		$picture = self::clean( $picture, self::WHITE[ $pearl ? 'pearl' : 'silver' ], ! $pearl, abs( $turn ) > self::HUE_OK / 2 ? $turn : 0.0 );
 		$seen    = self::measure( $picture );

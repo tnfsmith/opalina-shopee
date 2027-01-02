@@ -44,7 +44,7 @@ final class MakePlan {
 	/** Đá nhạt hơn màu chuẩn: câu cho người xem, câu cho AI. */
 	const PALE = [
 		'Viên đá nhạt hơn màu chuẩn.',
-		'The main stone is too pale or has whitish, grey or brownish patches. Give the whole stone the deep, full, even colour of the right sample, with its bright flashes; keep its facets, outline and prongs.',
+		'The main stone is too pale or has whitish, grey or brownish patches. Make its colour deep, full and even through the whole stone; keep its facets, outline and prongs. The right colour: ',
 	];
 
 	/**

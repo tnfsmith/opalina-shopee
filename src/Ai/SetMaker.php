@@ -390,7 +390,7 @@ final class SetMaker {
 			$faults[] = [
 				'bad'  => true,
 				'said' => MakePlan::PALE[0],
-				'fix'  => MakePlan::PALE[1],
+				'fix'  => MakePlan::PALE[1] . ( MakePlan::STONES[ $job['code'] ]['colour'] ?? '' ) . '.',
 				'all'  => false,
 			];
 		}

@@ -308,7 +308,7 @@ final class SetMakerTest extends TestCase {
 	}
 
 	public function test_an_approved_picture_passes_again(): void {
-		foreach ( [ 1, 3, 6 ] as $slot ) {
+		foreach ( [ 1, 3, 5, 6, 7 ] as $slot ) {
 			$frame = MakePhoto::frame( self::approved( $slot ), $slot );
 			$made  = MakePhoto::finish( $frame, $frame, $slot, MakePlan::STONES['CIT'], false, false );
 			$size  = getimagesizefromstring( $made['png'] );
