@@ -204,6 +204,8 @@ $leaf = [ 'prong' => 'la', 'count' => '4', 'at' => 'cheo', 'head' => 'chum', 'cu
 opl_smoke_post( 'make_build', [ 'product' => (string) $old, 'parts' => [ 'head' => '' ] + $leaf, 'build' => '' ] );
 opl_smoke_has( 'Còn thiếu: Ổ đá phía dưới', opl_smoke_notice(), 'Còn ô trống thì chưa vẽ' );
 opl_smoke_is( MakeStore::ASK, MakeStore::of( $old )['state'], 'Vẫn chờ' );
+opl_smoke_post( 'make_build', [ 'product' => (string) $old, 'parts' => $leaf, 'build' => '4 chấu tròn nhỏ' ] );
+opl_smoke_has( 'Sửa một trong hai', opl_smoke_notice(), 'Ghi thêm nói ngược với kiểu đã chọn thì chưa vẽ' );
 opl_smoke_post( 'make_build', [ 'product' => (string) $old, 'parts' => $leaf, 'build' => '4 chấu, chốt cánh bướm' ] );
 do_action( Scheduler::H_MAKE );
 opl_smoke_is( [ true, [], 'la' ], [ false !== strpos( end( $painter->looked ), 'FLAT LEAF PRONGS. Each prong' ) && false !== strpos( end( $painter->looked ), 'DECLARED BY THE SHOP' ), $painter->asked, get_post_meta( $old, Build::META, true )['parts']['prong'] ], 'AI đọc nhầm kiểu chấu thì đọc lại theo khai báo rồi mới vẽ' );

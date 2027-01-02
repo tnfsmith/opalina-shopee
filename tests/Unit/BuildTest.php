@@ -74,6 +74,16 @@ final class BuildTest extends TestCase {
 		$this->assertSame( [], Build::clean( 'la', $fields ) );
 	}
 
+	public function test_the_owners_words_do_not_say_the_opposite(): void {
+		$this->assertSame( [ 'ghi "chấu tròn" mà Kiểu chấu chọn "Lá dẹp"' ], Build::against( self::STUD, '4 Chấu tròn nhỏ giữ mỗi viên' ) );
+		$this->assertSame( [ 'ghi "6 chấu" mà Số chấu chọn 4' ], Build::against( self::STUD, '6 chấu mảnh' ) );
+		$this->assertSame( [ 'ghi "lá dẹp" mà Kiểu chấu chọn "Thanh tròn"' ], Build::against( [ 'prong' => 'tron' ] + self::STUD, 'dải lá dẹp' ) );
+		foreach ( [ '', '4 chấu, chốt cánh bướm', 'chấu lá dẹp, đầu chấu nhỏ bo tròn', 'không phải chấu tròn', 'chấu lá dẹp, không phải chấu thanh tròn', 'đá nhỏ trên vai nhẫn giữ bằng 2 chấu hạt', '12 viên đá nhỏ quanh cổ tròn' ] as $note ) {
+			$this->assertSame( [], Build::against( self::STUD, $note ), $note );
+		}
+		$this->assertSame( [], Build::against( [ 'prong' => Build::OTHER ] + self::STUD, 'chấu tròn có khía' ), 'Chọn Khác thì lời tả là khai báo.' );
+	}
+
 	public function test_a_flat_leaf_is_never_told_to_become_a_dot(): void {
 		$sent = [ 'photos' => 2, 'base' => true, 'detail' => true, 'made' => false, 'frame' => true, 'colour' => true ];
 		$leaf = MakePlan::words( self::job(), 1, $sent );

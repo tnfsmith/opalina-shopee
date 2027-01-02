@@ -20,7 +20,7 @@ Viết cho mọi người và mọi AI làm ảnh cho Opalina: Claude, Codex, Ge
 
 1. Mỗi góc lấy **một ảnh chụp thật** làm gốc, giữ nguyên góc máy, dáng, chấu, ổ đá, chốt. AI chỉ bỏ nền, đánh bóng bạc, chỉnh màu đá, thêm bóng mềm.
 2. Gửi ảnh gốc **cắt sát món hàng** từ tệp gốc, cạnh từ 1.400 px. Không gửi cả khung cảnh thu nhỏ.
-3. **Khai báo cấu tạo trước khi vẽ**, từng bộ phận theo [bảng ở mục 1a](#1a-khai-báo-cấu-tạo-theo-loại-món). Còn một ô chưa rõ thì chưa vẽ. Điều thấy trên hàng thật luôn thắng điều AI đoán.
+3. **Khai báo cấu tạo trước khi vẽ**, từng bộ phận theo [bảng ở mục 1a](#1a-khai-báo-cấu-tạo-theo-loại-món). Còn một ô chưa rõ, hoặc ô Ghi thêm nói ngược với ô đã chọn, thì chưa vẽ. Điều thấy trên hàng thật luôn thắng điều AI đoán.
 4. Góc chưa chụp mới vẽ thêm, làm sau cùng, theo ảnh chụp và tấm đã chỉnh.
 5. Một AI khác so từng tấm với ảnh chụp. Sai cấu tạo thì chưa trình.
 6. **Sai một chỗ thì sửa đúng chỗ đó trên tấm vừa vẽ**, nói rõ chiếc trái hay phải, bỏ gì, giữ gì. Đừng vẽ lại cả tấm: #1544 vẽ lại ba lần vẫn thừa đúng một trụ.

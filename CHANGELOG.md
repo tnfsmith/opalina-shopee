@@ -2,6 +2,16 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.54.1] – beta
+
+Chặn lời khai báo mâu thuẫn và chấu to hơn thật, những chỗ thấy khi vẽ thử bằng 0.54.0.
+
+### Fixed
+
+- **Ô Ghi thêm nói ngược với phần đã chọn thì AI chưa vẽ.** Ví dụ chọn "Lá dẹp" mà còn ghi "4 chấu tròn nhỏ", hoặc chọn 4 chấu mà ghi "6 chấu". Trang chỉ rõ chỗ nào ngược để sửa.
+- Góc không có ảnh chụp: AI được dặn đầu chấu không lớn hơn ảnh chụp, tính theo bề ngang viên đá.
+- Ảnh bìa: món cao như nhẫn không còn chạm logo. Trang tự hạ và thu ảnh vừa khoảng trống giữa logo và tên, đúng như các bìa đã duyệt.
+
 ## [0.54.0] – beta
 
 Khai báo cấu tạo từng bộ phận trước khi AI vẽ: kiểu chấu, ổ đá, chốt, móc đúng hàng thật.
