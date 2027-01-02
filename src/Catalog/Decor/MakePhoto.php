@@ -37,6 +37,12 @@ final class MakePhoto {
 	const HUE_OK  = 10;
 	const HUE_FIX = 25;
 
+	/** Chỉ những điểm đậm từ mức này là mặt đá; bạc phản màu đá nhạt hơn. */
+	const DEEP = 0.35;
+
+	/** Tấm 07 nhìn gần có nhiều mảng sáng hơn: bộ T75 đã duyệt đo được 0,77, bốn tấm kia từ 0,83. */
+	const CLOSE = 0.1;
+
 	/** Chỗ món hàng được nằm trên khung 2.000 px: trái, trên, phải, dưới. Tấm bìa chừa logo và tên. */
 	const ROOM = [
 		1 => [ 120, 385, 1880, 1630 ],
@@ -85,10 +91,10 @@ final class MakePhoto {
 	 *
 	 * @param string                                        $bytes PNG or JPG.
 	 * @param string                                        $frame frame() it was drawn after.
-	 * @param array{hue:int|null,light:int[]|null}|null     $stone One of MakePlan::STONES, null = no number for it.
+	 * @param array{hue:int|null,light:int[]|null,deep?:float}|null $stone One of MakePlan::STONES, null = no number for it.
 	 * @param bool                                          $pearl Pearl, rose silver or plain chain: pale colours stay.
 	 * @param bool                                          $same  Only the stone was to change.
-	 * @return array{png:string,box:float[],stone:float[]|null,hue:float|null,warn:string[]}
+	 * @return array{png:string,box:float[],stone:float[]|null,hue:float|null,warn:string[],pale:bool}
 	 * @throws PhotoException When it has to be drawn again; the message says why, getPrevious() says it for the AI.
 	 */
 	public static function finish( string $bytes, string $frame, int $slot, ?array $stone, bool $pearl, bool $same ): array {
@@ -103,6 +109,7 @@ final class MakePhoto {
 		$turn    = 0.0;
 		$warn    = [];
 		$colour  = null;
+		$pale    = false;
 		if ( $stone && null !== $stone['hue'] ) {
 			$colour = self::colour( $picture );
 			if ( ! $colour ) {
@@ -115,6 +122,7 @@ final class MakePhoto {
 			if ( $colour['light'] < $stone['light'][0] - self::HUE_OK || $colour['light'] > $stone['light'][1] + self::HUE_OK ) {
 				$warn[] = 'Viên đá ' . ( $colour['light'] < $stone['light'][0] ? 'tối' : 'sáng' ) . ' hơn bộ ảnh chuẩn.';
 			}
+			$pale = $colour['deep'] < ( $stone['deep'] ?? 0.0 ) - ( 7 === $slot ? self::CLOSE : 0.0 );
 		}
 		$picture = self::clean( $picture, self::WHITE[ $pearl ? 'pearl' : 'silver' ], ! $pearl, abs( $turn ) > self::HUE_OK / 2 ? $turn : 0.0 );
 		$seen    = self::measure( $picture );
@@ -158,6 +166,7 @@ final class MakePhoto {
 			'stone' => $gem,
 			'hue'   => $colour ? round( fmod( $colour['hue'] + ( abs( $turn ) > self::HUE_OK / 2 ? $turn : 0.0 ) + 360, 360 ) ) : null,
 			'warn'  => $warn,
+			'pale'  => $pale, // Nhẫn #1521 ngày 2027-01-02: AI giữ màu nhạt dưới đèn của ảnh chụp.
 		];
 	}
 
@@ -241,7 +250,7 @@ final class MakePhoto {
 	 * Colour of the stone, the way docs/trang-tri/mau-da/do.py measures it: only points that have a colour.
 	 *
 	 * @param resource $picture Picture.
-	 * @return array{hue:float,light:int}|null null = hardly any.
+	 * @return array{hue:float,light:int,deep:float}|null deep = how full the colour is, 0–1; null = hardly any.
 	 */
 	public static function colour( $picture ): ?array {
 		$side  = 600;
@@ -249,6 +258,7 @@ final class MakePhoto {
 		$x     = 0.0;
 		$y     = 0.0;
 		$light = [];
+		$full  = [];
 		for ( $row = 0; $row < $side; $row++ ) {
 			for ( $column = 0; $column < $side; $column++ ) {
 				$colour = imagecolorat( $small, $column, $row );
@@ -263,15 +273,20 @@ final class MakePhoto {
 				$x             += cos( deg2rad( $hue ) ) * $weight;
 				$y             += sin( deg2rad( $hue ) ) * $weight;
 				$light[]        = (int) ( 0.299 * $red + 0.587 * $green + 0.114 * $blue );
+				if ( $deep >= self::DEEP ) {
+					$full[] = $deep;
+				}
 			}
 		}
 		if ( count( $light ) < 200 ) {
 			return null;
 		}
 		sort( $light );
+		sort( $full );
 		return [
 			'hue'   => fmod( rad2deg( atan2( $y, $x ) ) + 360, 360 ),
 			'light' => $light[ intdiv( count( $light ), 2 ) ],
+			'deep'  => $full ? round( $full[ intdiv( count( $full ), 2 ) ], 2 ) : 0.0,
 		];
 	}
 

@@ -308,16 +308,39 @@ final class SetMakerTest extends TestCase {
 	}
 
 	public function test_an_approved_picture_passes_again(): void {
-		foreach ( [ 1, 3, 6 ] as $slot ) {
+		foreach ( [ 1, 3, 5, 6, 7 ] as $slot ) {
 			$frame = MakePhoto::frame( self::approved( $slot ), $slot );
 			$made  = MakePhoto::finish( $frame, $frame, $slot, MakePlan::STONES['CIT'], false, false );
 			$size  = getimagesizefromstring( $made['png'] );
 			$this->assertSame( [ 2000, 2000, IMAGETYPE_PNG, [] ], [ $size[0], $size[1], $size[2], $made['warn'] ], 'Tấm ' . $slot );
 			$this->assertEqualsWithDelta( MakePlan::STONES['CIT']['hue'], $made['hue'], MakePhoto::HUE_OK );
 			$this->assertNotNull( $made['stone'] );
+			$this->assertFalse( $made['pale'] );
 			$page = imagecreatefromstring( $made['png'] );
 			$this->assertSame( 0xFFFFFF, imagecolorat( $page, 1780, 100 ) & 0xFFFFFF, 'Chỗ logo để trống cho plugin đặt.' );
 		}
+	}
+
+	/** Nhẫn #1521 ngày 2027-01-02: đúng sắc, đúng độ sáng mà vẫn nhạt hơn màu chuẩn. */
+	public function test_a_pale_stone_is_seen_and_corrected(): void {
+		$frame = MakePhoto::frame( self::approved( 3 ), 3 );
+		$pale  = imagecreatefromstring( $frame );
+		$side  = imagesx( $pale );
+		for ( $y = 0; $y < $side; $y++ ) {
+			for ( $x = 0; $x < $side; $x++ ) {
+				$colour = imagecolorat( $pale, $x, $y );
+				$parts  = [ ( $colour >> 16 ) & 255, ( $colour >> 8 ) & 255, $colour & 255 ];
+				$most   = max( $parts );
+				foreach ( $parts as $i => $part ) {
+					$parts[ $i ] = (int) round( $most - 0.75 * ( $most - $part ) );
+				}
+				imagesetpixel( $pale, $x, $y, ( $parts[0] << 16 ) | ( $parts[1] << 8 ) | $parts[2] );
+			}
+		}
+		$this->assertTrue( MakePhoto::finish( self::png( $pale ), $frame, 3, MakePlan::STONES['CIT'], false, false )['pale'] );
+		$text = MakePlan::correction( [ 'type' => MakePlan::RING, 'build' => '', 'facts' => [] ], 1, MakePlan::PALE[1], true );
+		$this->assertStringContainsString( 'The LAST picture shows a stone in exactly the right colour', $text );
+		$this->assertStringNotContainsString( 'and its colour', $text );
 	}
 
 	public function test_wrong_pictures_are_drawn_again(): void {

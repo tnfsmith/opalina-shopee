@@ -251,7 +251,8 @@ Trạng thái: ⬜ chưa làm · 🔵 đang làm · ✅ xong · ⛔ chờ.
 | T92 | Bản 0.52.0: AI dựng bộ ảnh bằng cách chỉnh ảnh chụp thật, đọc cấu tạo trước, so từng tấm với ảnh chụp; rồi vẽ lại #1544. Tệp: `src/Ai/PieceReader.php`, `src/Ai/SetMaker.php`, `src/Ai/AiClient.php`, `src/Catalog/Decor/Make*.php`, `src/Catalog/Decor/CutStore.php`, `src/Admin/MakeActions.php`, `src/Admin/Pages/DecorMake.php`, `tests/`, tài liệu | Claude Code, 2027-01-01 | Đã phát hành 2027-01-01, PR #110, website đã chạy | Mục 29 |
 | T93 | Bản 0.53.0: sửa đúng chỗ sai trên tấm đã vẽ, đầu chấu nhỏ hơn, không chữ khắc giả; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-01 | Đã phát hành, PR #111, website đã chạy | Mục 29 |
 | T94 | Bản 0.53.1: chỉ tự sửa lỗi cấu tạo, món chiếm đủ khung, tấm 07 một chiếc; rồi vẽ lại #1544. Tệp như T92 | Claude Code, 2027-01-02 | Đã phát hành, PR #112, website đã chạy | Mục 29 |
-| T95 | Bản 0.53.2: tấm 04 không xén mép bạc, bông tai giữ hướng từng chiếc. Tệp như T92, thêm `assets/make.js` | Claude Code, 2027-01-02 | Đã phát hành, PR #113, website đã chạy. Chờ chủ shop xem năm tấm #1544 | Mục 29 |
+| T95 | Bản 0.53.2: tấm 04 không xén mép bạc, bông tai giữ hướng từng chiếc. Tệp như T92, thêm `assets/make.js` | Claude Code, 2027-01-02 | Đã phát hành, PR #113, website đã chạy. Năm tấm #1544 chờ chủ shop xem | Mục 29 |
+| T96 | Vẽ thử nhẫn #1521, mặt dây #1530; bản 0.53.3: đo độ đậm của đá, nhạt thì tự tô lại. Tệp như T92, thêm `docs/trang-tri/chuan-9-anh.json`, `docs/trang-tri/kiem-bo.py` | Claude Code, 2027-01-02 | Đã phát hành. Chờ chủ shop xem ba món | Mục 29 |
 | T68 | Sửa màu đá 28 ảnh nhẫn, mặt dây theo ảnh chuẩn, thay trên website và Shopee. [Bàn giao](BAN-GIAO-MAU-DA-NHAN-MAT-DAY.md) | Codex nhận 2026-12-29, chủ shop giao 2026-12-28 | Xong ngày 2026-12-29, `2cacfdb`, [PR #85](https://github.com/tnfsmith/opalina-shopee/pull/85) | Đủ 28 ảnh nguồn. Bản nháp: Đã ghi 14/14 dòng. Đã kiểm 11 bài Shopee và 9 sản phẩm website. Cập nhật mẫu 0/0. Kho R2 báo Đủ 2.415/2.415 lúc 13:52 |
 | T45 | Đổi ảnh hàng loạt sang Bộ 9 Ảnh: 14 bài Shopee và 33 sản phẩm website còn lại | Claude Code, chủ shop duyệt | ✅ 2026-12-26 19:03 | 14 bài Shopee xong 18:23, đã xem từng ảnh đang đăng. 33 sản phẩm website xong 19:03, đã xem từng ảnh; tên, SKU, giá, tồn, mô tả không đổi. 10 bài Shopee "Phải xem riêng" để riêng vì SKU ghép nhầm hoặc còn màu chưa ghép |
 | T24 | Cất đủ sáu mẫu cho mọi sản phẩm | Claude Code | ✅ 2026-12-25 12:32 | Đọc trang Kho ảnh R2: 1.425 trên 1.425 ảnh, 1,6 GB, nặng nhất 1,9 MB, không ô nào thiếu |
@@ -1115,7 +1116,18 @@ Tấm 03 vẫn là ảnh Flare chủ shop đã nhận. Chưa cho phép model nà
 
 **Vẽ lại bằng 0.53.1, ngày 2027-01-02**, từ đầu, đủ năm tấm trong chừng mười phút. Tấm 03, 05, 06, 07 đạt khi nhìn: bốn chấu nhỏ, ổ hở đúng dáng, mỗi chiếc một trụ, không dấu khắc, món đủ lớn. Hai chỗ 0.53.2 sửa: tấm 01 quay chiếc trái song song với chiếc phải, khác ảnh chụp; tấm 04 xén mờ mép chốt vì mép bạc sáng nằm ngoài khung đo.
 
-**Làm lại tấm 01 bằng 0.53.2, cùng ngày.** Lượt đầu thừa một trụ ở chiếc trái, AI so ảnh bắt được, lượt hai sửa đúng chỗ đó là sạch. Hai chiếc đúng hướng ảnh chụp, tấm 04 hết xén. Ba điểm khác hàng thật là cố ý: đầu chấu nhỏ hơn, tay ổ đá mảnh hơn một chút, không có dấu dập trên chốt. Chưa thử trên nhẫn, mặt dây.
+**Làm lại tấm 01 bằng 0.53.2, cùng ngày.** Lượt đầu thừa một trụ ở chiếc trái, AI so ảnh bắt được, lượt hai sửa đúng chỗ đó là sạch. Hai chiếc đúng hướng ảnh chụp, tấm 04 hết xén. Ba điểm khác hàng thật là cố ý: đầu chấu nhỏ hơn, tay ổ đá mảnh hơn một chút, không có dấu dập trên chốt. Nhẫn, mặt dây xem ngay dưới.
+
+**Vẽ thử nhẫn #1521 và mặt dây #1530, ngày 2027-01-02** (chủ shop đồng ý, ảnh đang bán không đổi). Ba món thử đều chờ chủ shop xem rồi mới bấm **Đạt**.
+
+| Món | Ảnh gửi AI | Khi nhìn, so với ảnh chụp | Phải sửa |
+|---|---|---|---|
+| Nhẫn #1521 | 1482, 2161, 2163 | Đủ sáu chấu, một hàng đá nhỏ quanh cổ ổ, sáu viên mỗi vai | Tấm 03 lúc đầu bảy viên mỗi vai, và đá nhạt hơn màu chuẩn |
+| Mặt dây #1530 | 1495, 2131 | Đủ bốn chấu, 12 viên đá nhỏ, móc ba gân như hàng thật | Tấm 03 có đốm trắng trong đá, khoen và móc hơi to |
+
+- Ảnh 2160 đang có trên trang #1521 là một chiếc nhẫn khác: không có hàng đá quanh cổ ổ. Không gửi cho AI, chờ chủ shop quyết định có thay không.
+- Mặt dây chỉ có hai ảnh chụp, đều gần chính diện. Tấm 05, 06 là AI đoán phần dày và mặt bên, phải so với hàng thật.
+- **Đá nhạt mà máy không báo:** tấm 03 nhẫn đúng sắc (37°), đúng độ sáng, nhưng độ đậm chỉ 0,76 trong khi tấm 03 của các bộ Citrine đã duyệt từ 0,89. 0.53.3 đo thêm độ đậm, mức ít nhất 0,80; riêng tấm 07 nhìn gần được thấp hơn 0,1, vì bộ T75 đo được 0,77. Nhạt thì AI tô lại viên đá theo ảnh màu chuẩn. Sửa thử: lên 0,97, chấu và bạc giữ nguyên.
 
 **Giới hạn đã biết**
 

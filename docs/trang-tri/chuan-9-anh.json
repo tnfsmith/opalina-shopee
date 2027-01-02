@@ -19,14 +19,14 @@
     "9": {"viec": "Bảo hành, kiểm định đúng dòng hàng", "logo": "goc", "nen_trang": true}
   },
   "da": {
-    "ghi_chu": "Góc màu (độ) và độ sáng giữa của viên đá ở tấm 03, đo bằng mau-da/do.py trên các bộ đã duyệt T75, T77, T78, T79. Lệch quá thì phải xem lại bằng mắt.",
+    "ghi_chu": "Góc màu (độ) và độ sáng giữa của viên đá ở tấm 03, đo bằng mau-da/do.py trên các bộ đã duyệt T75, T77, T78, T79. dam = độ đậm ít nhất, 0–1, lấy điểm giữa của những điểm đậm từ 0,35 (kiem-bo.py). Lệch quá thì phải xem lại bằng mắt.",
     "lech_goc": 10,
-    "MSG": {"ten": "Moissanite Xanh Lá", "goc": 142, "sang": [30, 85]},
-    "AME": {"ten": "Amethyst", "goc": 278, "sang": [25, 90]},
-    "GAR": {"ten": "Garnet", "goc": 5, "sang": [15, 60]},
-    "CIT": {"ten": "Citrine", "goc": 38, "sang": [105, 170]},
-    "PER": {"ten": "Peridot", "goc": 71, "sang": [110, 165]},
-    "TPZ": {"ten": "Topaz xanh", "goc": 197, "sang": [85, 150], "cho_duyet": "Chủ shop chưa chốt màu chuẩn của Topaz."},
+    "MSG": {"ten": "Moissanite Xanh Lá", "goc": 142, "sang": [30, 85], "dam": 0.65},
+    "AME": {"ten": "Amethyst", "goc": 278, "sang": [25, 90], "dam": 0.55},
+    "GAR": {"ten": "Garnet", "goc": 5, "sang": [15, 60], "dam": 0.8},
+    "CIT": {"ten": "Citrine", "goc": 38, "sang": [105, 170], "dam": 0.8},
+    "PER": {"ten": "Peridot", "goc": 71, "sang": [110, 165], "dam": 0.44},
+    "TPZ": {"ten": "Topaz xanh", "goc": 197, "sang": [85, 150], "dam": 0.7, "cho_duyet": "Chủ shop chưa chốt màu chuẩn của Topaz."},
     "MSW": {"ten": "Moissanite Trắng", "goc": null, "sang": null},
     "PRL": {"ten": "Ngọc trai", "goc": null, "sang": null}
   }

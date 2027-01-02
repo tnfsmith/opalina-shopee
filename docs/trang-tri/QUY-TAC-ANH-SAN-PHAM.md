@@ -29,6 +29,7 @@ Viết cho mọi người và mọi AI làm ảnh cho Opalina: Claude, Codex, Ge
 9. Phần không thể thấy từ góc đó thì không được hiện. Nụ nhìn chính diện không thấy trụ.
 10. **Cạnh dài của món chiếm ít nhất 76 % khung.** Tấm nhìn gần của bông tai chỉ có một chiếc, không lặp lại góc đã có.
 11. **Chỉ sửa lỗi làm khách nhận món khác ảnh:** sai số chấu, đá, trụ; sai kiểu ổ đá; thừa, thiếu, gãy bộ phận; có dấu khắc. Bộ phận trông ngắn vì góc nhìn hay ánh bạc đều không phải lỗi. Sửa nhiều lần làm ảnh mờ dần.
+12. **Đá phải đủ đậm như các bộ đã duyệt,** không chỉ đúng sắc. Ảnh chụp dưới đèn hay làm đá nhạt và AI giữ luôn. Nhạt thì chỉ tô lại viên đá theo ảnh màu chuẩn. Mức ít nhất từng loại đá là số `dam` trong [`chuan-9-anh.json`](chuan-9-anh.json).
 
 **Chụp đủ bốn góc** thì gần như không phải vẽ thêm: nghiêng, mặt bên thấy ổ đá, chính diện, cận cảnh một chiếc. Nét, sáng, thấy trọn món, không để bóng gương.
 

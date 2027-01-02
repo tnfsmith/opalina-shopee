@@ -2,6 +2,15 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.53.3] – beta
+
+AI dựng bộ ảnh tự sửa viên đá nhạt màu.
+
+### Fixed
+
+- **Đo thêm độ đậm của đá.** Trước đây chỉ đo sắc và độ sáng, nên đá nhạt như dưới đèn chụp vẫn lọt. Nay đá nhạt hơn các bộ đã duyệt thì AI tô lại viên đá theo ảnh màu chuẩn, giữ nguyên chấu, mặt cắt và phần bạc.
+- Sửa hết lượt mà đá vẫn nhạt thì trang ghi rõ "Viên đá nhạt hơn màu chuẩn".
+
 ## [0.53.2] – beta
 
 ### Fixed

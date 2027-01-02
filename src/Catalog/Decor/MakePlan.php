@@ -41,8 +41,14 @@ final class MakePlan {
 		self::RING     => [ 'nhẫn', 'Nhẫn', 'a ring' ],
 	];
 
+	/** Đá nhạt hơn màu chuẩn: câu cho người xem, câu cho AI. */
+	const PALE = [
+		'Viên đá nhạt hơn màu chuẩn.',
+		'The main stone is too pale or has whitish, grey or brownish patches. Make its colour deep, full and even through the whole stone; keep its facets, outline and prongs. The right colour: ',
+	];
+
 	/**
-	 * Đá chủ: tên trong bảng thông số, từ nhận ra trong tên sản phẩm, lời tả màu cho AI, góc màu và độ sáng đúng (null =
+	 * Đá chủ: tên trong bảng thông số, từ nhận ra trong tên sản phẩm, lời tả màu cho AI, góc màu, độ sáng và độ đậm ít nhất (null =
 	 * không đo được bằng màu), ảnh mẫu (sản phẩm đã duyệt, khung viên đá ở tấm 03). Số đo giữ giống docs/trang-tri/chuan-9-anh.json.
 	 */
 	const STONES = [
@@ -53,6 +59,7 @@ final class MakePlan {
 			'colour' => 'deep, rich emerald to bluish teal green, dark green depths, bright green and cyan flashes, a few tiny golden sparks. Never yellow-green, olive, pale or milky',
 			'hue'    => 142,
 			'light'  => [ 30, 85 ],
+			'deep'   => 0.65,
 			'sample' => [ 1538, 748, 1064, 1248, 1560 ],
 		],
 		'MSW' => [
@@ -71,6 +78,7 @@ final class MakePlan {
 			'colour' => 'deep, cool violet to royal purple, dark violet depths, lighter lavender flashes. Never pink, magenta, brownish or grey',
 			'hue'    => 278,
 			'light'  => [ 25, 90 ],
+			'deep'   => 0.55,
 			'sample' => [ 1534, 748, 1064, 1248, 1560 ],
 		],
 		'GAR' => [
@@ -80,6 +88,7 @@ final class MakePlan {
 			'colour' => 'deep, rich garnet red, dark wine-red depths, bright orange-red flashes. Never pale, flat orange, brownish or black',
 			'hue'    => 5,
 			'light'  => [ 15, 60 ],
+			'deep'   => 0.8,
 			'sample' => [ 1530, 748, 1064, 1248, 1560 ],
 		],
 		'CIT' => [
@@ -89,6 +98,7 @@ final class MakePlan {
 			'colour' => 'warm, saturated golden amber yellow, deep honey-orange depths, bright yellow flashes. Never pale lemon, brown or greenish',
 			'hue'    => 38,
 			'light'  => [ 105, 170 ],
+			'deep'   => 0.8,
 			'sample' => [ 1532, 748, 1064, 1248, 1560 ],
 		],
 		'PER' => [
@@ -98,6 +108,7 @@ final class MakePlan {
 			'colour' => 'fresh, lively yellow-green, darker olive-green depths, bright lime flashes. Never emerald, bluish, brown or pale',
 			'hue'    => 71,
 			'light'  => [ 110, 165 ],
+			'deep'   => 0.44,
 			'sample' => [ 3671, 325, 762, 758, 1187 ],
 		],
 		'TPZ' => [
@@ -107,6 +118,7 @@ final class MakePlan {
 			'colour' => 'bright, clear Swiss blue, light sky-blue and aqua flashes beside deeper blue facets. Never green, turquoise, navy, pale or grey',
 			'hue'    => 197,
 			'light'  => [ 85, 150 ],
+			'deep'   => 0.7,
 			'sample' => [ 3665, 688, 1080, 1312, 1600 ],
 		],
 		'PRG' => [
@@ -373,13 +385,14 @@ final class MakePlan {
 	 * @param array{type:string,build:string,facts:string[]} $job    What is known.
 	 * @param int                                              $photos Photographs that are sent after the picture.
 	 * @param string                                           $fix    What is wrong.
+	 * @param bool                                             $colour The last picture shows the right colour of the stone.
 	 */
-	public static function correction( array $job, int $photos, string $fix ): string {
+	public static function correction( array $job, int $photos, string $fix, bool $colour = false ): string {
 		$lines = [
 			'Picture 1 is a nearly finished catalogue picture of ONE real piece of silver jewellery, ' . ( self::TYPES[ $job['type'] ][2] ?? 'a piece of jewellery' ) . '. ' . ( $photos > 1 ? 'The next ' . $photos . ' pictures are photographs' : 'Picture 2 is a photograph' ) . ' of the real piece: only to see how it is built.',
-			'Edit picture 1. CORRECT ONLY THIS: ' . $fix,
+			'Edit picture 1. CORRECT ONLY THIS: ' . $fix . ( $colour ? ' The LAST picture shows a stone in exactly the right colour: use it only for that colour.' : '' ),
 			'Take away completely what does not belong there, and close the place cleanly with what lies behind it: white background, silver or stone.',
-			'Everything else stays exactly as it is in picture 1: camera, framing, position and size of every part, outline, each stone with its facets and its colour, the bright polished silver, the soft shadow, the pure white #ffffff background up to all edges. Do not move, turn, mirror, crop or zoom. Do not add, remove or redesign anything else.',
+			'Everything else stays exactly as it is in picture 1: camera, framing, position and size of every part, outline, each stone with its facets' . ( $colour ? '' : ' and its colour' ) . ', the bright polished silver, the soft shadow, the pure white #ffffff background up to all edges. Do not move, turn, mirror, crop or zoom. Do not add, remove or redesign anything else.',
 		];
 		if ( $job['facts'] ) {
 			$lines[] = "The real piece:\n- " . implode( "\n- ", $job['facts'] );
